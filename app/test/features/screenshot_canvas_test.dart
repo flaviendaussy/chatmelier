@@ -82,6 +82,6 @@ void main() {
 
     final dir = Directory('/home/flavien-daussy/.gemini/antigravity/brain/317339a5-0319-42fe-82ff-2181e50518fd');
     File('${dir.path}/canvas_france_after.png').writeAsBytesSync(bytes);
-    print('Saved ${bytes.length} bytes to canvas_france_after.png');
+    debugPrint('Saved ${bytes.length} bytes to canvas_france_after.png');
   });
 }

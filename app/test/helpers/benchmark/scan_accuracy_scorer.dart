@@ -84,11 +84,15 @@ class MenuEvaluationReport {
     buffer.writeln('Statut: [${passed ? "SUCCÈS ✅" : "RÉGRESSION ❌"}]');
     if (missingWines.isNotEmpty) {
       buffer.writeln('  ⚠️ Vins manqués (${missingWines.length}):');
-      for (final m in missingWines) buffer.writeln('    - $m');
+      for (final m in missingWines) {
+        buffer.writeln('    - $m');
+      }
     }
     if (falsePositives.isNotEmpty) {
       buffer.writeln('  ⚠️ Faux positifs (${falsePositives.length}):');
-      for (final f in falsePositives) buffer.writeln('    - $f');
+      for (final f in falsePositives) {
+        buffer.writeln('    - $f');
+      }
     }
     buffer.writeln('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     return buffer.toString();
@@ -181,8 +185,11 @@ class ScanAccuracyScorer {
     double ampScore = 0.0;
     if (actual.alcoholPct != null) {
       final alcDiff = (expected.alcoholPct - actual.alcoholPct!).abs();
-      if (alcDiff <= 0.5) ampScore += 7.5;
-      else if (alcDiff <= 1.0) ampScore += 4.0;
+      if (alcDiff <= 0.5) {
+        ampScore += 7.5;
+      } else if (alcDiff <= 1.0) {
+        ampScore += 4.0;
+      }
     } else {
       ampScore += 3.0; // Partial score if alcohol not on front label
     }

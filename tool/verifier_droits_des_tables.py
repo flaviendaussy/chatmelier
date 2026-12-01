@@ -6,7 +6,7 @@ supabase-js, donc l'app ET les fonctions edge en service_role) aux NOUVELLES tab
 schéma public. Une table créée sans GRANT répond « permission denied », même si ses règles
 RLS sont justes. Les tables existantes gardent leurs droits.
 
-    python3 tool/verifier_droits_des_tables.py          # migrations à venir (≥ 075) : échec si oubli
+    python3 tool/verifier_droits_des_tables.py          # migrations à partir de la 075 : échec si oubli
     python3 tool/verifier_droits_des_tables.py --tout   # aussi les anciennes, pour information
 
 Une migration passe si, pour chaque `CREATE TABLE public.x`, le même fichier contient un
@@ -19,7 +19,20 @@ import sys
 
 PREMIERE_CONCERNEE = 75  # 074 et avant sont appliquées : leurs tables gardent leurs droits
 
-racine = pathlib.Path(__file__).resolve().parent.parent / 'supabase' / 'migrations'
+supabase = pathlib.Path(__file__).resolve().parent.parent / 'supabase'
+# L'archive (posées à la main, déjà en production) d'abord, puis celles qu'envoie `supabase db push`. Deux
+# écritures : `083_nom.sql`, et `20261201233000_nom.sql` depuis le 01/12/2026.
+NOM = re.compile(r'^(\d{3}|\d{14})_\w[\w.-]*\.sql$')
+fichiers = []
+for dossier in ('migrations_archive', 'migrations'):
+    for f in sorted((supabase / dossier).glob('*.sql')):
+        if not NOM.match(f.name):
+            sys.exit(f'❌ {dossier}/{f.name} : un nom de migration commence par trois chiffres, ou par AAAAMMJJHHMMSS.')
+        fichiers.append(f)
+debuts = [f.name.split('_')[0] for f in fichiers]
+doubles = sorted({d for d in debuts if debuts.count(d) > 1})
+if doubles:
+    sys.exit(f"❌ deux migrations portent le même début : {', '.join(doubles)} (l'historique de la base n'en retiendrait qu'une).")
 tout = '--tout' in sys.argv
 
 creation = re.compile(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?(\w+)"?', re.I)
@@ -32,8 +45,8 @@ def sans_commentaires(sql: str) -> str:
 
 
 oublis = 0
-for f in sorted(racine.glob('[0-9][0-9][0-9]_*.sql')):
-    numero = int(f.name[:3])
+for f in fichiers:
+    numero = int(f.name.split('_')[0])
     if numero < PREMIERE_CONCERNEE and not tout:
         continue
     sql = sans_commentaires(f.read_text(encoding='utf-8'))
@@ -60,5 +73,5 @@ if oublis:
           '(anon seulement si la table doit servir sans compte ; une colonne bigserial demande\n'
           ' aussi GRANT USAGE ON SEQUENCE public.x_id_seq TO … pour insérer.)')
     sys.exit(1)
-print('✅ toutes les tables des migrations à venir disent qui y a droit'
+print(f'✅ toutes les tables des {len(fichiers)} migrations concernées disent qui y a droit'
       if not tout else '\n(les ℹ️ ne comptent que pour recréer un projet neuf depuis les migrations)')

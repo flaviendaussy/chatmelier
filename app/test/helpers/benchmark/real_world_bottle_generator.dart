@@ -381,10 +381,7 @@ class RealWorldBottleGenerator {
         final noiseType = r.nextInt(3);
         if (noiseType == 0) {
           // Replace 'O' with '0', 'I' with '1', 'l' with '|'
-          if (char == 'O') noisy.add('0');
-          else if (char == 'I') noisy.add('1');
-          else if (char == 'l') noisy.add('|');
-          else noisy.add(char.toLowerCase());
+          noisy.add(switch (char) { 'O' => '0', 'I' => '1', 'l' => '|', _ => char.toLowerCase() });
         } else if (noiseType == 1) {
           // Skip character
           continue;

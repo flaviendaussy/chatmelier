@@ -1,0 +1,117 @@
+name: Supabase
+
+# Envoie les migrations (supabase/migrations/) et les fonctions edge à la production. Lancement à la main :
+#
+#   gh workflow run supabase-deploy.yml                       essai à blanc : rien n'est modifié
+#   gh workflow run supabase-deploy.yml -f dry_run=false      pour de vrai : migrations, puis toutes les fonctions
+#   gh workflow run supabase-deploy.yml -f dry_run=false -f migrations=false -f fonctions=chat,scan-label
+#
+# Deux secrets du dépôt, que seul Flavien crée : SUPABASE_ACCESS_TOKEN et SUPABASE_DB_PASSWORD. Les journaux de ce
+# dépôt sont publics : l'outil (tool/ci/supabase_deploiement.py) n'imprime ni mot de passe, ni jeton, ni réglage.
+#
+# Le plan doit être exactement « les migrations du dépôt que l'historique n'a pas » : une migration archivée (001 à
+# 080, posées à la main) arrête tout, avant la moindre écriture.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Essai à blanc : montre ce qui partirait, sans rien modifier"
+        type: boolean
+        default: true
+      migrations:
+        description: "Les migrations"
+        type: boolean
+        default: true
+      fonctions:
+        description: "Les fonctions : all, une liste séparée par des virgules, ou rien"
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+env:
+  PROJET: fvnybncauhbpsnikzeeq
+
+jobs:
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Chaque table dit qui y a droit
+        run: python3 tool/verifier_droits_des_tables.py
+
+      # La version « latest » du 01/12/2026, celle avec laquelle l'outil a été essayé sur une copie de la base
+      # (Postgres 17). Épinglée : de la v2 à la v3, `db push` a changé de cible par défaut (la base locale).
+      - name: CLI Supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+          github-token: ${{ github.token }}
+
+      # `link` affiche les écarts entre config.toml et les réglages du projet : ils n'ont rien à faire dans un
+      # journal public. On ne montre que l'échec. Il trouve aussi le pooler (les machines de GitHub sont en IPv4).
+      - name: Lier le projet
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if supabase link --project-ref "$PROJET" --yes --agent no > "$RUNNER_TEMP/lien.txt" 2>&1; then
+            echo "Projet lié, CLI $(supabase --version)."
+          else
+            echo "❌ supabase link a échoué :"; grep -iE 'error|fail|denied|unauthor|invalid' "$RUNNER_TEMP/lien.txt" | head -5; exit 1
+          fi
+
+      - name: L'état de la base, avant
+        if: ${{ inputs.migrations }}
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tool/ci/supabase_deploiement.py controler
+
+      - name: Les migrations, à blanc
+        if: ${{ inputs.migrations }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: python3 tool/ci/supabase_deploiement.py plan
+
+      - name: Les migrations
+        if: ${{ inputs.migrations && !inputs.dry_run }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: python3 tool/ci/supabase_deploiement.py pousser
+
+      - name: L'état de la base, après
+        if: ${{ inputs.migrations && !inputs.dry_run }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tool/ci/supabase_deploiement.py controler --bloquant
+
+      - name: Les fonctions
+        if: ${{ inputs.fonctions != '' && !inputs.dry_run }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          VOULUES: ${{ inputs.fonctions }}
+        run: python3 tool/ci/supabase_deploiement.py fonctions "$VOULUES"
+
+      - name: Résumé
+        if: always()
+        env:
+          A_BLANC: ${{ inputs.dry_run }}
+        run: |
+          if [ "$A_BLANC" = true ]; then
+            echo "_Essai à blanc : rien n'a été modifié en production._" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "_Déploiement en production, commit ${GITHUB_SHA:0:7}._" >> "$GITHUB_STEP_SUMMARY"
+          fi

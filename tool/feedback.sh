@@ -43,7 +43,7 @@
 # Mise en place :
 #   1. sudo apt install postgresql-client
 #   2. SQL Editor :  CREATE ROLE chatmelier_feedback_ro LOGIN PASSWORD '…';
-#   3. appliquer supabase/migrations/033_feedback_readonly_role.sql
+#   3. appliquer supabase/migrations_archive/033_feedback_readonly_role.sql
 #   4. URI du **Session pooler** (Dashboard → Connect), pas la connexion directe : celle-ci
 #      n'est plus joignable qu'en IPv6, et un réseau sans IPv6 échoue avec « réseau non
 #      accessible ». Utilisateur : chatmelier_feedback_ro.<ref du projet>.

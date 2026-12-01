@@ -273,7 +273,7 @@ void main() {
     });
 
     test('aucune clé Gemini n\'est compilée dans l\'app', () {
-      for (final script in ['../build_bundle.sh', '../build_apk.sh', '../build_and_sync_web.sh', '../.github/workflows/ios.yml']) {
+      for (final script in ['../build_bundle.sh', '../build_apk.sh', '../build_and_sync_web.sh', '../.github/workflows/ios.yml', '../.github/workflows/android.yml']) {
         final f = File(script);
         if (f.existsSync()) expect(f.readAsStringSync(), isNot(contains('dart-define=GEMINI_API_KEY')), reason: script);
       }

@@ -10,12 +10,7 @@ import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
 import 'package:chatmelier/features/journal/presentation/journal_screen.dart';
 
-class TestHttpOverrides extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    return super.createHttpClient(context);
-  }
-}
+class TestHttpOverrides extends HttpOverrides {}
 
 void main() {
   setUpAll(() {
@@ -89,6 +84,6 @@ void main() {
 
     final dir = Directory('/home/flavien-daussy/.gemini/antigravity/brain/317339a5-0319-42fe-82ff-2181e50518fd');
     File('${dir.path}/scratch_map_mobile_after.png').writeAsBytesSync(bytes);
-    print('Saved ${bytes.length} bytes to scratch_map_mobile_after.png');
+    debugPrint('Saved ${bytes.length} bytes to scratch_map_mobile_after.png');
   });
 }

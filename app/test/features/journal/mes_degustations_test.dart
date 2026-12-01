@@ -23,7 +23,7 @@ TastingEntry d(String id, String? qui, {double? note}) => TastingEntry.fromJson(
     });
 
 void main() {
-  final caro = const User(id: 'caro', appMetadata: {}, userMetadata: {}, aud: 'authenticated', createdAt: '2026-09-01T00:00:00Z');
+  const caro = User(id: 'caro', appMetadata: {}, userMetadata: {}, aud: 'authenticated', createdAt: '2026-09-01T00:00:00Z');
 
   Future<List<String>> lues(User? moi) async {
     final c = ProviderContainer(overrides: [

@@ -6,12 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chatmelier/features/cellar/presentation/terroir_map_view.dart';
 
-class TestHttpOverrides extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    return super.createHttpClient(context);
-  }
-}
+class TestHttpOverrides extends HttpOverrides {}
 
 void main() {
   setUpAll(() {
@@ -55,6 +50,6 @@ void main() {
 
     final dir = Directory('/home/flavien-daussy/.gemini/antigravity/brain/317339a5-0319-42fe-82ff-2181e50518fd');
     File('${dir.path}/test_terroir_pauillac_after.png').writeAsBytesSync(bytes);
-    print('Saved ${bytes.length} bytes to test_terroir_pauillac_after.png');
+    debugPrint('Saved ${bytes.length} bytes to test_terroir_pauillac_after.png');
   });
 }

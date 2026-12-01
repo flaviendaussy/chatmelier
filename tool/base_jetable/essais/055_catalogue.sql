@@ -10,7 +10,7 @@ INSERT INTO public.wines (id, name, producer, vintage, wine_type, appellation, e
  -- Une fiche déjà corrigée à la main : la migration ne doit pas y toucher.
  ('87f6eefd-9862-47f9-9aff-946bd2bbfca1', 'Sarget de Gruaud Larose', 'Château Gruaud Larose', 2019, 'red', 'Saint-Julien', 'barrique', 18, false, 2024, 2035, 2026, 2031, '[]'),
  ('a4ee879a-3031-4c0f-94fa-a44f57eed887', 'Cotswolds Dry Gin', 'Cotswolds Distillery', NULL, 'fortified', 'Gin', NULL, NULL, false, NULL, NULL, NULL, NULL, '[]');
-\i supabase/migrations/055_catalogue_corrige.sql
+\i supabase/migrations_archive/055_catalogue_corrige.sql
 DO $$
 DECLARE r RECORD;
 BEGIN

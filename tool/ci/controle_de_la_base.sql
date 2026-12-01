@@ -1,0 +1,26 @@
+-- L'état de la base après les migrations, en un tableau (lu par `supabase-deploy.yml`, en lecture seule ; se colle
+-- aussi dans le SQL Editor). Une ligne par point : « tout est en place », ou « ❌ À REGARDER ».
+-- Une migration qui ferme ou ouvre quelque chose ajoute ici sa ligne.
+SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END AS etat FROM (VALUES
+  ('signaler et bloquer (081)',         to_regclass('public.blocages') IS NOT NULL AND to_regclass('public.signalements') IS NOT NULL
+                                          AND to_regprocedure('public.bloquer(uuid)') IS NOT NULL),
+  ('chaque compte a son profil (082)',  NOT EXISTS (SELECT 1 FROM auth.users u LEFT JOIN public.profiles p ON p.id = u.id WHERE p.id IS NULL)),
+  ('chaque compte a sa cave (082)',     NOT EXISTS (SELECT 1 FROM auth.users u WHERE NOT coalesce(u.is_anonymous, false) AND u.created_at >= '2026-10-18'
+                                          AND NOT EXISTS (SELECT 1 FROM public.cellar_members m WHERE m.user_id = u.id))),
+  ('publicité coupée',                  EXISTS (SELECT 1 FROM public.app_config WHERE cle = 'politique_pub'
+                                          AND valeur -> 'videos' = 'false'::jsonb AND valeur -> 'annonce_tous_les' = '0'::jsonb)),
+  ('invitations réservées aux admins',  NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'cellar_invites' AND policyname LIKE 'Invited users%')),
+  ('écritures directes fermées',        NOT has_table_privilege('authenticated', 'public.friendships', 'INSERT') AND NOT has_table_privilege('authenticated', 'public.user_notifications', 'INSERT')),
+  ('annuaire fermé',                    NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'profiles' AND policyname LIKE 'Public profiles%')),
+  ('blocage respecté partout',          (SELECT bool_and(position('est_bloque' IN pg_get_functiondef(p.oid)) > 0) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                                          WHERE n.nspname = 'public' AND p.proname IN ('proposer_degustation', 'palais_d_un_ami', 'inviter_a_noter', 'request_friend_cellar_access', 'signaler_ajout_en_cave', 'chercher_des_membres'))),
+  ('chemins de recherche fixés',        NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace LEFT JOIN pg_depend d ON d.objid = p.oid AND d.deptype = 'e'
+                                          WHERE n.nspname = 'public' AND p.prosecdef AND p.prokind = 'f' AND d.objid IS NULL
+                                            AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%'))),
+  ('phase de test refermée',            (SELECT count(*) FROM app_config WHERE (cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb) OR (cle = 'admin_detail_nominatif' AND valeur = 'false'::jsonb)) = 2),
+  ('facture de l''IA',                   to_regprocedure('public.consommer_suite_de_scan(uuid,uuid)') IS NOT NULL
+                                          AND EXISTS (SELECT 1 FROM app_config WHERE cle = 'quotas_ia' AND valeur ? 'fiche_recherche')),
+  ('ménage de nuit planifié',           CASE WHEN to_regclass('cron.job') IS NULL THEN true ELSE
+                                          (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM cron.job WHERE jobname IN (''chatmelier_purge_anonymes'', ''chatmelier_purge_tables'', ''chatmelier_menage'', ''chatmelier_durees'', ''purge-cartes-de-lieux'')', false, true, '')))[1]::text::int = 5 END),
+  ('favoris et corrections',            to_regclass('public.vins_favoris') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'palais_utilisateur' AND column_name = 'corrections'))
+) AS v(point, fait);

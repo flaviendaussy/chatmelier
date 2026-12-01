@@ -85,3 +85,6 @@ __pycache__/
 /canvaskit/
 /icons/
 /table/
+
+# Copies placées le temps d’un déploiement (tool/ci/supabase_deploiement.py) : jamais versées
+supabase/migrations/*_deja_dans_l_historique.sql

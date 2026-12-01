@@ -10,12 +10,7 @@ import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
 import 'package:chatmelier/features/journal/presentation/journal_screen.dart';
 
-class TestHttpOverrides extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    return super.createHttpClient(context);
-  }
-}
+class TestHttpOverrides extends HttpOverrides {}
 
 void main() {
   setUpAll(() {
@@ -105,7 +100,7 @@ void main() {
 
     final dir = Directory('/home/flavien-daussy/.gemini/antigravity/brain/317339a5-0319-42fe-82ff-2181e50518fd');
     File('${dir.path}/scratch_map_mobile.png').writeAsBytesSync(bytesMobile);
-    print('Saved ${bytesMobile.length} bytes to scratch_map_mobile.png');
+    debugPrint('Saved ${bytesMobile.length} bytes to scratch_map_mobile.png');
 
     // 2. Desktop Capture (1200 x 800)
     tester.view.physicalSize = const Size(1200 * 2, 800 * 2);
@@ -137,6 +132,6 @@ void main() {
     final bytesDesktop = byteDataDesktop!.buffer.asUint8List();
 
     File('${dir.path}/scratch_map_desktop.png').writeAsBytesSync(bytesDesktop);
-    print('Saved ${bytesDesktop.length} bytes to scratch_map_desktop.png');
+    debugPrint('Saved ${bytesDesktop.length} bytes to scratch_map_desktop.png');
   });
 }

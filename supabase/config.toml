@@ -26,7 +26,7 @@ redirect_uri = ""
 [db]
 port = 54322
 shadow_port = 54320
-major_version = 15
+major_version = 17
 
 [storage]
 file_size_limit = "52428800"

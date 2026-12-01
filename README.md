@@ -99,11 +99,11 @@ Add to `claude_desktop_config.json`:
 
 | Migration | Focus |
 |---|---|
-| [`001_initial_schema.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations/001_initial_schema.sql) | Core tables (`profiles`, `cellars`, `cellar_members`, `wines`, `bottles`, `bottle_photos`, `tasting_log`, `chat_messages`), pgvector extension, HNSW index |
-| [`002_rls_policies.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations/002_rls_policies.sql) | Comprehensive Row Level Security (RLS) policies |
-| [`003_functions.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations/003_functions.sql) | RPC functions: `search_bottles`, `find_similar_photos`, `get_drink_soon_bottles`, `get_monthly_consumption` |
-| [`004_invites.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations/004_invites.sql) | Complete cellar invitation system with `accept_invite`, `decline_invite`, link codes, and role management |
-| [`005_advanced_enrichment_and_multi_cellar.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations/005_advanced_enrichment_and_multi_cellar.sql) | Multi-cellar locations/nicknames, `critic_scores`, `cuvee_parcel`, `estimated_market_value`, `valuation_history`, 6-month revaluation RPCs, deduplication cache |
+| [`001_initial_schema.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations_archive/001_initial_schema.sql) | Core tables (`profiles`, `cellars`, `cellar_members`, `wines`, `bottles`, `bottle_photos`, `tasting_log`, `chat_messages`), pgvector extension, HNSW index |
+| [`002_rls_policies.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations_archive/002_rls_policies.sql) | Comprehensive Row Level Security (RLS) policies |
+| [`003_functions.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations_archive/003_functions.sql) | RPC functions: `search_bottles`, `find_similar_photos`, `get_drink_soon_bottles`, `get_monthly_consumption` |
+| [`004_invites.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations_archive/004_invites.sql) | Complete cellar invitation system with `accept_invite`, `decline_invite`, link codes, and role management |
+| [`005_advanced_enrichment_and_multi_cellar.sql`](file:///home/flavien-daussy/.gemini/antigravity/scratch/chatmelier/supabase/migrations_archive/005_advanced_enrichment_and_multi_cellar.sql) | Multi-cellar locations/nicknames, `critic_scores`, `cuvee_parcel`, `estimated_market_value`, `valuation_history`, 6-month revaluation RPCs, deduplication cache |
 
 ---
 

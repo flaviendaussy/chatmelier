@@ -22,6 +22,36 @@ S2 données du goût → S3 restaurant → S4 comptoir → S5 mesure.
 4. **Ne pas casser la suite de tests** : 478 verts aujourd'hui, `flutter analyze` à 0 erreur.
    Vérifier les deux après chaque étape.
 
+### Déployer (depuis le 01/12/2026) : tout passe par GitHub Actions
+
+Plus rien ne se colle à la main : ni SQL, ni fonction edge, ni AAB. Les secrets (Supabase, Play Store, signature, Apple)
+sont dans les secrets du dépôt, posés par Flavien ; on ne les lit pas, on lance les flux. **Un déploiement en production
+se demande** : le feu vert de Flavien vaut pour ce qu'il nomme, pas pour la fois d'après.
+
+| Quoi | Commande |
+|---|---|
+| Base et fonctions, à blanc (rien n'est modifié) | `gh workflow run supabase-deploy.yml` |
+| Base et fonctions, pour de vrai | `gh workflow run supabase-deploy.yml -f dry_run=false` |
+| Quelques fonctions seulement | `gh workflow run supabase-deploy.yml -f dry_run=false -f migrations=false -f fonctions=chat,scan-label` |
+| Android, piste interne | `gh workflow run android.yml -f piste=internal -f statut=completed` |
+| Android, compiler et signer sans déposer | `gh workflow run android.yml -f envoyer=false` |
+| iPhone, compiler sans envoyer / envoyer sur TestFlight | `gh workflow run ios.yml` / `gh workflow run ios.yml -f envoyer=true` |
+| Le site officiel | `./build_and_sync_web.sh` (un push sur master ne met à jour que le miroir, `deploy.yml`) |
+| Suivre, et lire un échec | `gh run watch <id>` · `gh run view <id> --log-failed` |
+
+- **Toujours à blanc d'abord.** Le plan doit être exactement les migrations du dépôt que l'historique n'a pas ;
+  l'outil (`tool/ci/supabase_deploiement.py`) refuse tout le reste avant d'écrire.
+- **Une migration neuve** : `supabase/migrations/AAAAMMJJHHMMSS_nom.sql`, idempotente, ses essais dans
+  `tool/base_jetable/essais/AAAAMMJJHHMMSS_*.sql`, et sa ligne dans `tool/ci/controle_de_la_base.sql` si elle ouvre ou
+  ferme quelque chose. Avant de pousser : `tool/base_jetable/base_jetable.sh … a_venir`,
+  `tool/base_jetable/base_fidele.sh a_venir` et `python3 tool/verifier_droits_des_tables.py` au vert. Une migration
+  déployée ne se modifie plus : on en écrit une autre.
+- **`supabase/migrations_archive/`** (001 à 080) : posées à la main, déjà en production. Elles ne se rejouent jamais.
+- **Une fonction edge neuve** : son `verify_jwt` dans `supabase/config.toml`, sinon le déploiement refuse.
+- **Android** : monter `version:` dans `app/pubspec.yaml` (nom ET build), les notes dans `app/android/whatsnew/`
+  (500 caractères par langue). Jamais `GEMINI_API_KEY`. La piste `production` ne se lance que si Flavien la nomme.
+- **Les journaux et artefacts de ce dépôt sont publics** : un flux n'imprime ni secret, ni réglage du projet, ni donnée.
+
 ### Pour repasser en mode audit lecture seule
 
 Remplacer cette section par l'ancienne directive (récupérable dans l'historique git de ce

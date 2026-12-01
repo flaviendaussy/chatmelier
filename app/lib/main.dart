@@ -14,12 +14,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'features/offline/presentation/sync_provider.dart';
 import 'features/auth/data/ai_cost_tracker_service.dart';
+import 'features/auth/data/compte_complet.dart';
 import 'features/auth/data/palais_distant.dart';
 import 'features/auth/domain/retour_du_lien.dart';
-import 'features/monetization/admob_service.dart';
 import 'features/monetization/domain/reglages_de_la_pub.dart';
 import 'features/monetization/mesure_des_pubs.dart';
 import 'shared/utils/app_logger.dart';
+import 'features/offline/data/coupure_reseau.dart';
+import 'shared/services/client_qui_rejoue.dart';
+import 'shared/services/nettoyage_de_session.dart';
+import 'features/offline/data/offline_storage_service.dart';
 
 /// Gardé en vie : il relance l'envoi des retours en attente au retour au premier plan.
 // ignore: unused_element
@@ -76,9 +80,17 @@ void main() async {
       'SUPABASE_ANON_KEY',
       defaultValue: 'sb_publishable_P3P36VFswbjyOXxplwniPg_D_NuGYNF',
     ),
+    httpClient: ClientQuiRejoue(),
   );
 
   AppLogger.init(Supabase.instance.client);
+  // Un compte, un téléphone : ce qu'un autre compte a laissé ici est rangé avant le premier écran.
+  OfflineStorageService.compteConnecte = () => Supabase.instance.client.auth.currentUser?.id;
+  try {
+    await NettoyageDeSession.auCompte(prefs, Supabase.instance.client.auth.currentUser?.id);
+  } catch (e) {
+    AppLogger.warning('SESSION', 'Téléphone non vérifié au lancement : $e');
+  }
   // Un lien ouvert dans un autre navigateur que celui qui l'a demandé ne connecte personne,
   // et le SDK n'en dit rien : Camille revenait à l'écran de l'adresse sans un mot (Q11).
   final apresLeLien = Supabase.instance.client.auth.currentUser;
@@ -104,20 +116,33 @@ void main() async {
   // un appareil vierge — au lancement, et à chaque connexion (nouvel appareil, reprise).
   PalaisDistant.actif = true;
   unawaited(PalaisDistant.recuperer().then((rapatrie) {
-    // Rien à rapatrier : c'est ce téléphone qui sait, il envoie sa copie.
-    if (!rapatrie) PalaisDistant.planifierEnvoi();
+    // Rien à rapatrier : c'est ce téléphone qui sait, il envoie sa copie si elle a changé.
+    if (!rapatrie) unawaited(PalaisDistant.envoyerAuLancement());
   }));
+  // Un compte sans profil ne peut rien faire (Axel, 29/11) : vérifié au lancement et à la connexion.
+  unawaited(CompteComplet.assurer(Supabase.instance.client));
   Supabase.instance.client.auth.onAuthStateChange.listen((etat) {
     if (etat.event == AuthChangeEvent.signedIn) {
       // Connecté : l'avis sur un lien et l'adresse du dernier lien n'ont plus d'objet (Q11).
       lienSansEffet.value = null;
       adresseDuDernierLien.value = null;
-      unawaited(PalaisDistant.recuperer());
-      unawaited(Croissance.noterPremiereOuvertureSiBesoin());
+      unawaited(() async {
+        // D'abord ranger ce qu'un autre compte aurait laissé : rien de lui ne doit partir ici.
+        await NettoyageDeSession.auCompte(prefs, etat.session?.user.id);
+        unawaited(CompteComplet.assurer(Supabase.instance.client));
+        unawaited(PalaisDistant.recuperer());
+        unawaited(Croissance.noterPremiereOuvertureSiBesoin());
+      }());
     }
   }, onError: (Object erreur, StackTrace _) {
     // Le SDK range ici l'échec d'un lien de connexion, et rien ne l'écoutait (Q11). Le
     // motif seulement : jamais de code ni de jeton dans les journaux.
+    // Sans réseau, le SDK réessaie seul et le redit à chaque essai : une fois suffit (47 lignes
+    // identiques pour une seule coupure, 30/11).
+    if (estUneCoupureReseau(erreur)) {
+      if (AppLogger.premiereFois(erreur)) AppLogger.warning('AUTH_RESEAU', 'Session non renouvelée faute de réseau');
+      return;
+    }
     final motif = erreur is AuthException ? (erreur.code ?? erreur.message) : erreur.runtimeType.toString();
     AppLogger.warning('AUTH', 'Connexion refusée : ${motif.length > 160 ? motif.substring(0, 160) : motif}');
     if (erreur is AuthException && erreur.message.contains('Code verifier')) {
@@ -150,17 +175,6 @@ void main() async {
     AppLogger.error('ASYNC_UNCAUGHT', error.toString(), error, stack);
     return true;
   };
-
-  // La pub ne retarde plus l'ouverture (V2.5 · E7) : son initialisation (consentement, puis
-  // le SDK) faisait attendre jusqu'à trois secondes avant le premier écran, et occupait le
-  // fil principal d'Android (vu le 17/10 : 222 images perdues au démarrage, 15 s avant la
-  // première image sur l'émulateur). Elle part après la première image ; une pub demandée
-  // avant qu'elle soit prête est simplement sautée.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(AdMobService().initialize().catchError((Object e) {
-      AppLogger.warning('ADMOB_INIT', 'Failed to initialize AdMob SDK: $e', e);
-    }));
-  });
 
   runApp(
     ProviderScope(

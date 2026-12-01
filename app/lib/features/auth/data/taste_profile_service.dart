@@ -9,6 +9,7 @@ import '../domain/palais.dart';
 import '../domain/taste_profile.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import '../domain/taste_evidence.dart';
+import '../domain/taste_undo.dart';
 import '../domain/taste_profile_history.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../cellar/domain/bottle.dart';
@@ -19,6 +20,7 @@ import '../../friends/domain/friend.dart';
 import '../../journal/domain/questionnaire_de_degustation.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
 import 'palais_distant.dart';
+import 'corrections_de_la_carte.dart';
 
 /// Seuils d'apprentissage, sur l'échelle /10.
 ///
@@ -156,6 +158,8 @@ class TasteProfileService {
         observationsPalais: const {},
       );
       await saveProfiles(profiles);
+      // Ses places données à la main sur la carte des goûts partent avec.
+      if (existing.isPrimary) await CorrectionsDeLaCarte.vider();
     }
   }
 
@@ -265,6 +269,10 @@ class TasteProfileService {
     required double rating,
     bool hadFault = false,
     String? tastingId,
+    // Une note corrigée n'est pas une dégustation de plus, et ne redit rien des axes dont la
+    // personne a parlé ([sansCibles], « axe:rouge:tannin »).
+    bool correction = false,
+    Set<String> sansCibles = const {},
   }) async {
     if (hadFault) {
       AppLogger.info('TASTE_PROFILE', 'Dégustation ignorée (vin défectueux) pour $nameOrId');
@@ -322,7 +330,7 @@ class TasteProfileService {
         favoriteGrapes: favGrapes,
         // Le compteur s'incrémente pour TOUTE dégustation, y compris décevante : il mesure
         // l'expérience accumulée, pas le nombre de bons souvenirs.
-        questionnairesCompleted: profile.questionnairesCompleted + 1,
+        questionnairesCompleted: profile.questionnairesCompleted + (correction ? 0 : 1),
       );
       // Une note seule dit encore quelque chose du palais (V2.6 · P4) : le vin aimé tire
       // ses axes d'un demi-pas, son âge et une douceur écrite comptent.
@@ -336,6 +344,7 @@ class TasteProfileService {
           source: 'degustation',
           tastingId: tastingId,
           wineName: wine.name,
+          sansCibles: sansCibles,
         );
       }
       await updateProfile(updated);
@@ -369,6 +378,35 @@ class TasteProfileService {
       }
     } catch (e) {
       AppLogger.warning('TASTE_PROFILE', 'Could not record tasting experience for $nameOrId: $e');
+    }
+  }
+
+  /// Changer sa note après coup (Flavien, 21/11). Ce que la personne a dit du vin (« trop
+  /// boisé », la bouche décrite) reste appris ; ce que sa note seule avait fait — régions et
+  /// cépages favoris, axes déduits — est défait, puis rappris avec la nouvelle note. Les notes du
+  /// journal, elles, se relisent : la carte des goûts suit toute seule.
+  Future<void> corrigerLaNote({required String tastingId, required Wine vin, required double note}) async {
+    try {
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final moi = await getPrimaryProfile();
+      final toutes = registre.pourDegustation(tastingId);
+      final dites = [for (final e in toutes) if (e.cible.startsWith('axe:') && e.compte) e];
+      final deduites = [for (final e in toutes) if (!dites.contains(e)) e];
+      if (deduites.isNotEmpty) {
+        final r = TasteUndo.annuler(profil: moi, contributions: deduites, registre: registre);
+        await updateProfile(r.profil.copyWith(questionnairesCompleted: moi.questionnairesCompleted));
+        await registre.remplacer(tastingId, dites);
+      }
+      await recordTastingExperience(
+        nameOrId: moi.id,
+        wine: vin,
+        rating: note,
+        tastingId: tastingId,
+        correction: true,
+        sansCibles: {for (final e in dites) e.cible},
+      );
+    } catch (e) {
+      AppLogger.warning('TASTE_PROFILE', 'Note corrigée non apprise : $e');
     }
   }
 
@@ -837,6 +875,7 @@ class TasteProfileService {
     required String source,
     String? tastingId,
     String? wineName,
+    Set<String> sansCibles = const {},
   }) async {
     final changements = ApprentissageDuPalais.apprendre(
       profil: profile,
@@ -845,7 +884,7 @@ class TasteProfileService {
       jugements: jugements,
       mesures: mesures,
       vin: vin,
-    );
+    ).where((c) => !sansCibles.contains('axe:${c.famille}:${c.axe}')).toList();
     if (changements.isEmpty) return profile;
     final maintenant = DateTime.now();
     final traces = <TasteEvidenceEntry>[];
@@ -903,6 +942,8 @@ class TasteProfileService {
 
     ajouter(AxesDuPalais.fraicheur, r.acidity);
     ajouter(AxesDuPalais.corps, r.body);
+    // Le bois senti, demandé quand l'élevage n'est pas connu (28/10).
+    ajouter(AxesDuPalais.boise, r.oak);
     if (rouge && (r.tannins ?? 0) > 0) ajouter(AxesDuPalais.tanins, r.tannins);
     switch (r.mouthfeelTexture) {
       case 'silky_lacy':

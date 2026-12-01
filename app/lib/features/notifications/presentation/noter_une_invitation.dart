@@ -7,7 +7,9 @@ import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/user_notification.dart';
 import '../../journal/data/degustation_rapide.dart';
 import '../../journal/data/format_du_questionnaire.dart';
-import '../../journal/presentation/journal_screen.dart' show tastingLogProvider;
+import '../../journal/domain/meme_verre.dart';
+import '../../journal/domain/tasting_entry.dart';
+import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider, tastingLogProvider;
 import '../../journal/presentation/tasting_questionnaire_sheet.dart';
 import '../../sommelier/data/cepages_du_vin.dart';
 import '../data/invitations_notees.dart';
@@ -50,9 +52,30 @@ Future<void> noterUneInvitation(BuildContext context, UserNotification notif) as
 
   // La dégustation de l'invitation, écrite une seule fois : un second passage rouvre la
   // même au lieu d'en créer une autre.
+  // Déjà au journal par un autre chemin (la dégustation qu'un ami proposait, acceptée) : c'est elle
+  // qu'on complète, au lieu d'en écrire une seconde (Caro, 06/11).
+  TastingEntry? autre;
+  if (deja == null) {
+    try {
+      final journal = await conteneur.read(mesDegustationsProvider.future).timeout(const Duration(seconds: 4));
+      autre = MemeVerre.dejaAuJournal(journal,
+          nom: nom, producteur: vin['producteur']?.toString(), millesime: annee, quand: notif.createdAt);
+    } catch (_) {}
+  }
+  if (autre != null && autre.rating != null) {
+    await InvitationsNotees.retenir(
+        notif.id, InvitationNotee(tastingId: autre.id, note: autre.displayRating, defaut: autre.fault, terminee: true));
+    conteneur.invalidate(invitationsNoteesProvider);
+    messager?.showSnackBar(SnackBar(content: Text(tr('Déjà noté : il est dans votre journal.', 'Already rated: it is in your journal.'))));
+    return;
+  }
+
   String tastingId;
   if (deja != null) {
     tastingId = deja.tastingId;
+  } else if (autre != null) {
+    tastingId = autre.id;
+    await InvitationsNotees.retenir(notif.id, InvitationNotee(tastingId: tastingId));
   } else {
     try {
       final ecrite = await conteneur.read(degustationRapideProvider).enregistrer(VinBuDehors(

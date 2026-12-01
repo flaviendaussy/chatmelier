@@ -12,6 +12,8 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Le gras : doré sur fond sombre, bordeaux sur fond clair, où le doré ne se lisait pas.
+    final accent = theme.brightness == Brightness.dark ? const Color(0xFFE2C480) : const Color(0xFF8B1E3F);
 
     if (isUser) {
       return Align(
@@ -98,7 +100,7 @@ class ChatBubble extends StatelessWidget {
                       ),
                       strong: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFE2C480), // Elegant champagne gold accent for bold highlights
+                        color: accent,
                         fontSize: 14,
                       ),
                       em: theme.textTheme.bodyMedium?.copyWith(
@@ -107,15 +109,15 @@ class ChatBubble extends StatelessWidget {
                       ),
                       h1: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFE2C480),
+                        color: accent,
                       ),
                       h2: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFE2C480),
+                        color: accent,
                       ),
                       h3: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFE2C480),
+                        color: accent,
                       ),
                       listBullet: theme.textTheme.bodyMedium?.copyWith(
                         color: const Color(0xFFD4AF37),

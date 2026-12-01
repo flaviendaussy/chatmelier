@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,18 +17,36 @@ import '../../../shared/utils/app_logger.dart';
 /// secondes après), et un appareil vierge la rapatrie.
 ///
 /// Règle de prudence : on ne remplace jamais un palais local qui a de vraies observations
-/// par celui du serveur — sauf reprise explicite d'une soirée (code de reprise).
+/// par celui du serveur — sauf reprise explicite d'une soirée (code de reprise), ou si un
+/// autre appareil y a écrit depuis un palais plus riche.
+///
+/// Un palais ne part que s'il a changé depuis le dernier envoi (30/11). Jusqu'à la 88, chaque
+/// appareil renvoyait le sien à chaque lancement, même vieux de deux mois : le dernier lancé
+/// effaçait ce que les autres avaient appris.
 class PalaisDistant {
   /// Les trois mémoires du téléphone, dans l'ordre des colonnes de `palais_utilisateur`.
   static const Map<String, String> colonnes = {
     'chatmelier_taste_profiles_v2': 'profils',
     'chatmelier_taste_evidence_v1': 'preuves',
     'chatmelier_taste_history_v1': 'historique',
+    // Les places données à la main sur la carte des goûts (083) : elles ne vivaient que sur ce
+    // téléphone, et un nouvel appareil montrait une autre carte.
+    'chatmelier_corrections_carte_v1': 'corrections',
   };
+
+  /// Faux si le serveur n'a pas (encore) la colonne `corrections` : migration 083 non collée.
+  static bool _corrections = true;
 
   /// Le compte à qui appartient le palais local. Sur un téléphone partagé, le palais de
   /// l'un ne doit jamais partir dans le compte de l'autre.
   static const String cleProprietaire = 'chatmelier_palais_proprietaire';
+
+  /// Le palais tel que le serveur l'a reçu ou donné pour la dernière fois, et quand.
+  static const String cleEmpreinte = 'chatmelier_palais_empreinte_envoyee';
+  static const String cleMajLe = 'chatmelier_palais_maj_le';
+
+  /// Le palais local remplacé par celui du serveur, au cas où.
+  static const String cleSauvegarde = 'chatmelier_palais_avant_rapatriement';
 
   /// Allumé par `main.dart` seulement : dans les tests, pas d'envoi ni de minuterie.
   static bool actif = false;
@@ -50,7 +70,11 @@ class PalaisDistant {
         (t.contains('does not exist') || t.contains('Could not find') || t.contains('PGRST205') || t.contains('42P01'));
   }
 
+  @visibleForTesting
+  static SupabaseClient? clientDEssai;
+
   static SupabaseClient? _client() {
+    if (clientDEssai != null) return clientDEssai;
     try {
       return Supabase.instance.client;
     } catch (_) {
@@ -66,8 +90,25 @@ class PalaisDistant {
     _minuterie = Timer(delaiDeRegroupement, () => unawaited(envoyer()));
   }
 
-  /// Envoie tout de suite ce que le téléphone sait. Faux sans session ou en cas d'échec :
-  /// la prochaine sauvegarde réessaiera.
+  /// L'empreinte du palais local, pour ce compte.
+  static String _empreinte(SharedPreferences prefs, String moi) =>
+      sha1.convert(utf8.encode('$moi|${colonnes.keys.map((c) => prefs.getString(c) ?? '').join('|')}')).toString();
+
+  /// Au lancement. Un palais déjà au serveur (c'était le cas de tous jusqu'à la 88) n'y retourne
+  /// pas ; on note seulement qu'il y est.
+  static Future<bool> envoyerAuLancement() async {
+    final moi = _client()?.auth.currentUser;
+    if (moi == null) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(cleEmpreinte) == null && prefs.getString(cleProprietaire) == moi.id) {
+      await prefs.setString(cleEmpreinte, _empreinte(prefs, moi.id));
+      return false;
+    }
+    return envoyer();
+  }
+
+  /// Envoie tout de suite ce que le téléphone sait, si le serveur ne l'a pas déjà. Faux sans
+  /// session ou en cas d'échec : la prochaine sauvegarde réessaiera.
   static Future<bool> envoyer() async {
     final client = _client();
     final moi = client?.auth.currentUser;
@@ -79,13 +120,28 @@ class PalaisDistant {
         // Le palais local est celui d'un autre compte : on ne l'envoie pas ici.
         return false;
       }
+      final empreinte = _empreinte(prefs, moi.id);
+      if (prefs.getString(cleEmpreinte) == empreinte) return true;
+      if (await _unAutreAppareilEnSaitPlus(client, moi.id, prefs)) return false;
+      final maintenant = DateTime.now().toUtc();
       final ligne = <String, dynamic>{
         'user_id': moi.id,
-        'maj_le': DateTime.now().toUtc().toIso8601String(),
-        for (final e in colonnes.entries) e.value: _lire(prefs.getString(e.key)),
+        'maj_le': maintenant.toIso8601String(),
+        for (final e in colonnes.entries)
+          if (e.value != 'corrections') e.value: _lire(prefs.getString(e.key)),
       };
-      await client.from('palais_utilisateur').upsert(ligne);
+      final corrections = {'corrections': _lire(prefs.getString('chatmelier_corrections_carte_v1'), vide: const <String, dynamic>{})};
+      try {
+        await client.from('palais_utilisateur').upsert({...ligne, if (_corrections) ...corrections});
+      } on PostgrestException catch (e) {
+        // PGRST204 : la colonne manque. Le reste du palais part quand même.
+        if (!_corrections || (e.code != 'PGRST204' && !e.message.contains('corrections'))) rethrow;
+        _corrections = false;
+        await client.from('palais_utilisateur').upsert(ligne);
+      }
       await prefs.setString(cleProprietaire, moi.id);
+      await prefs.setString(cleEmpreinte, empreinte);
+      await prefs.setInt(cleMajLe, maintenant.millisecondsSinceEpoch);
       return true;
     } catch (e) {
       if (_estTableAbsente(e)) {
@@ -96,6 +152,22 @@ class PalaisDistant {
       }
       return false;
     }
+  }
+
+  /// Un autre appareil a-t-il écrit, depuis, un palais plus riche que celui-ci ? On le prend alors,
+  /// au lieu de l'écraser par le nôtre (l'ancien est gardé de côté).
+  static Future<bool> _unAutreAppareilEnSaitPlus(SupabaseClient client, String moi, SharedPreferences prefs) async {
+    final ligne = await client.from('palais_utilisateur').select('maj_le, profils').eq('user_id', moi).maybeSingle();
+    final ecrit = DateTime.tryParse('${ligne?['maj_le'] ?? ''}')?.millisecondsSinceEpoch;
+    if (ligne == null || ecrit == null) return false;
+    final connu = prefs.getInt(cleMajLe);
+    if (connu != null && (ecrit - connu).abs() < 1000) return false;
+    final la = richesse(jsonEncode(ligne['profils']));
+    final ici = richesse(prefs.getString(colonnes.keys.first));
+    if (la <= ici) return false;
+    AppLogger.info('PALAIS', 'Palais plus riche au serveur ($la observations, $ici ici) : il revient sur cet appareil');
+    await prefs.setString(cleSauvegarde, jsonEncode({for (final c in colonnes.keys) c: prefs.getString(c)}));
+    return recuperer(forcer: true);
   }
 
   /// Rapatrie le palais du serveur.
@@ -121,6 +193,8 @@ class PalaisDistant {
         for (final cle in colonnes.keys) {
           await prefs.remove(cle);
         }
+        await prefs.remove(cleEmpreinte);
+        await prefs.remove(cleMajLe);
         await prefs.setString(cleProprietaire, moi.id);
         _annoncer();
         return true;
@@ -128,13 +202,16 @@ class PalaisDistant {
       if (!remplacer && vierge(jsonEncode(ligne['profils']))) return false; // rien de mieux là-haut
       for (final e in colonnes.entries) {
         final valeur = ligne[e.value];
-        if (valeur is List && valeur.isNotEmpty) {
+        if ((valeur is List && valeur.isNotEmpty) || (valeur is Map && valeur.isNotEmpty)) {
           await prefs.setString(e.key, jsonEncode(valeur));
-        } else if (remplacer) {
+        } else if (remplacer && ligne.containsKey(e.value)) {
           await prefs.remove(e.key);
         }
       }
       await prefs.setString(cleProprietaire, moi.id);
+      await prefs.setString(cleEmpreinte, _empreinte(prefs, moi.id));
+      final ecrit = DateTime.tryParse('${ligne['maj_le'] ?? ''}')?.millisecondsSinceEpoch;
+      if (ecrit != null) await prefs.setInt(cleMajLe, ecrit);
       AppLogger.info('PALAIS', forcer ? 'Palais repris d\'une soirée' : 'Palais rapatrié sur cet appareil');
       _annoncer();
       return true;
@@ -150,12 +227,20 @@ class PalaisDistant {
 
   static void _annoncer() => _rapatriements.add(++_n);
 
-  static dynamic _lire(String? brut) {
-    if (brut == null || brut.isEmpty) return const [];
+  static dynamic _lire(String? brut, {Object vide = const []}) {
+    if (brut == null || brut.isEmpty) return vide;
     try {
       return jsonDecode(brut);
     } catch (_) {
-      return const [];
+      return vide;
+    }
+  }
+
+  /// Le palais est au serveur : ce téléphone peut l'oublier (déconnexion). Il en reviendra à la
+  /// prochaine connexion, à jour de ce que les autres appareils auront appris.
+  static Future<void> oublierIci(SharedPreferences prefs) async {
+    for (final cle in [...colonnes.keys, cleProprietaire, cleEmpreinte, cleMajLe, cleSauvegarde]) {
+      await prefs.remove(cle);
     }
   }
 
@@ -185,5 +270,33 @@ class PalaisDistant {
       if (palais is Map && palais.values.any((m) => m is Map && m.isNotEmpty)) return false;
     }
     return true;
+  }
+
+  /// Ce qu'un palais (JSON des profils) a appris, en nombre : questionnaires et observations.
+  static int richesse(String? jsonProfils) {
+    if (jsonProfils == null || jsonProfils.isEmpty) return 0;
+    final dynamic liste;
+    try {
+      liste = jsonDecode(jsonProfils);
+    } catch (_) {
+      return 0;
+    }
+    if (liste is! List) return 0;
+    var n = 0;
+    void compter(Object? x) {
+      if (x is num) {
+        n += x.toInt();
+      } else if (x is Map) {
+        x.values.forEach(compter);
+      }
+    }
+
+    for (final p in liste) {
+      if (p is! Map) continue;
+      compter(p['questionnaires_completed']);
+      compter(p['axis_observations']);
+      compter(p['observations_palais']);
+    }
+    return n;
   }
 }

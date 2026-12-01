@@ -26,6 +26,8 @@ import '../../../config/router.dart';
 import '../data/post_tasting_notification_service.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   final String? bottleId;
@@ -62,6 +64,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('deboucher');
     _loadData();
   }
 
@@ -701,7 +704,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.red),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -968,7 +971,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.red),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -1274,7 +1277,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.red));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

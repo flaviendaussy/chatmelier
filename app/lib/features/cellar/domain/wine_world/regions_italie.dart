@@ -212,7 +212,7 @@ const List<RegionVin> regionsItalie = [
     pays: 'Italie',
     nom: 'Sicile & Etna',
     elevages: {'red': Elevage(ContenantElevage.foudre, 12)},
-    alias: ['etna', 'sicilia', 'nero d\'avola', 'cerasuolo di vittoria',
+    alias: ['terre siciliane', 'siciliane', 'etna', 'sicilia', 'nero d\'avola', 'cerasuolo di vittoria',
       'marsala'],
     cepages: ['Nerello Mascalese', 'Nero d\'Avola', 'Carricante'],
     longevites: {

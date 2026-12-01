@@ -38,6 +38,37 @@ void main() {
     expect(find.text('La cave'), findsOneWidget);
   });
 
+  // Audit du 01/12 : le consentement de la pub, le suivi d'Apple et les rappels partaient au
+  // lancement, par-dessus la question de l'âge.
+  testWidgets('ce qui peut ouvrir une fenêtre attend que l\'âge soit déclaré, et ne part qu\'une fois', (tester) async {
+    var departs = 0;
+    Future<void> monter(Map<String, Object> valeurs) async {
+      SharedPreferences.setMockInitialValues(valeurs);
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [sharedPreferencesInstanceProvider.overrideWithValue(prefs)],
+        child: MaterialApp(home: PorteDeLAge(quandOuverte: () => departs++, child: const Text('La cave'))),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await monter({});
+    expect(departs, 0, reason: 'la question est à l\'écran');
+    await tester.tap(find.text('Je ne l\'ai pas'));
+    await tester.pumpAndSettle();
+    expect(departs, 0);
+    await tester.tap(find.text('Revenir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('J\'ai l\'âge légal'));
+    await tester.pumpAndSettle();
+    expect(departs, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(departs, 1);
+    await monter({PorteDeLAge.cle: true});
+    expect(departs, 2, reason: 'déjà déclaré : tout de suite, au lancement suivant');
+  });
+
   testWidgets('un « non » ne laisse pas passer, et n\'est pas retenu', (tester) async {
     final prefs = await ouvrir(tester, {});
     await tester.tap(find.text('Je ne l\'ai pas'));

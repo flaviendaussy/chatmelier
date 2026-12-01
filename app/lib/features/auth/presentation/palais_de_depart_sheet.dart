@@ -31,6 +31,8 @@ class PalaisDeDepartSheet extends ConsumerWidget {
       if (!context.mounted) return;
       await showModalBottomSheet<void>(
         context: context,
+        // Devant la barre d'onglets et le bouton « + », qui mordait sur « Enregistrer ».
+        useRootNavigator: true,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (_) => const PalaisDeDepartSheet(),

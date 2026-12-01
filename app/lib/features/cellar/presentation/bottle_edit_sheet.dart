@@ -13,6 +13,7 @@ import 'bottle_provenance_picker.dart';
 import 'custom_bottle_size_dialog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class BottleEditSheet extends ConsumerStatefulWidget {
   final Bottle bottle;
@@ -433,7 +434,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': e})),
+            content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': messageDErreur(e)})),
             backgroundColor: Colors.redAccent,
           ),
         );

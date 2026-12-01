@@ -208,21 +208,21 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
         userPreferenceLabelFr: 'Tannique & Structuré',
         userPreferenceLabelEn: 'Tannic & Structured',
         isEligible: (pool) =>
-            pool.any((w) => w.isRed && (w.metrics.tannins >= 5.0 || w.tags.contains('tannique'))) &&
+            pool.any((w) => w.isRed && (w.metrics.tannins >= 5.0 || w.aLeGout('tannique'))) &&
             pool.any((w) => w.metrics.tannins < 5.0),
         filter: (pool, answerYes) {
           final filtered = answerYes
               ? pool
                   .where((w) =>
                       w.metrics.tannins >= 5.0 ||
-                      w.tags.contains('tannique') ||
+                      w.aLeGout('tannique') ||
                       w.metrics.body >= 6.0)
                   .toList()
               : pool
                   .where((w) =>
                       w.metrics.tannins < 5.0 ||
-                      w.tags.contains('léger') ||
-                      w.tags.contains('fruité'))
+                      w.aLeGout('léger') ||
+                      w.aLeGout('fruité'))
                   .toList();
           return filtered.isNotEmpty ? filtered : pool;
         },
@@ -240,20 +240,20 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
         userPreferenceLabelFr: 'Minéral & Vif',
         userPreferenceLabelEn: 'Mineral & Crisp',
         isEligible: (pool) =>
-            pool.any((w) => w.metrics.minerality >= 5.5 || w.tags.contains('minéral') || w.metrics.acidity >= 6.5) &&
-            pool.any((w) => w.metrics.minerality < 5.5 && !w.tags.contains('minéral')),
+            pool.any((w) => w.metrics.minerality >= 5.5 || w.aLeGout('minéral') || w.metrics.acidity >= 6.5) &&
+            pool.any((w) => w.metrics.minerality < 5.5 && !w.aLeGout('minéral')),
         filter: (pool, answerYes) {
           final filtered = answerYes
               ? pool
                   .where((w) =>
                       w.metrics.minerality >= 5.5 ||
-                      w.tags.contains('minéral') ||
+                      w.aLeGout('minéral') ||
                       w.metrics.acidity >= 6.0)
                   .toList()
               : pool
                   .where((w) =>
                       w.metrics.minerality < 6.0 &&
-                      !w.tags.contains('minéral'))
+                      !w.aLeGout('minéral'))
                   .toList();
           return filtered.isNotEmpty ? filtered : pool;
         },
@@ -271,20 +271,20 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
         userPreferenceLabelFr: 'Beurré & Rond',
         userPreferenceLabelEn: 'Buttery & Round',
         isEligible: (pool) =>
-            pool.any((w) => w.isWhite && (w.metrics.butteriness >= 4.0 || w.tags.contains('beurré') || w.tags.contains('rond'))) &&
+            pool.any((w) => w.isWhite && (w.metrics.butteriness >= 4.0 || w.aLeGout('beurré') || w.aLeGout('rond'))) &&
             pool.any((w) => w.metrics.butteriness < 4.0),
         filter: (pool, answerYes) {
           final filtered = answerYes
               ? pool
                   .where((w) =>
                       w.metrics.butteriness >= 4.0 ||
-                      w.tags.contains('beurré') ||
-                      w.tags.contains('rond'))
+                      w.aLeGout('beurré') ||
+                      w.aLeGout('rond'))
                   .toList()
               : pool
                   .where((w) =>
                       w.metrics.butteriness < 4.5 &&
-                      !w.tags.contains('beurré'))
+                      !w.aLeGout('beurré'))
                   .toList();
           return filtered.isNotEmpty ? filtered : pool;
         },
@@ -302,11 +302,11 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
         userPreferenceLabelFr: 'Léger & Fruité',
         userPreferenceLabelEn: 'Light & Fruity',
         isEligible: (pool) =>
-            pool.any((w) => w.tags.contains('léger') || w.tags.contains('fruité') || (w.metrics.body <= 5.0 && w.metrics.fruit >= 5.5)) &&
+            pool.any((w) => w.aLeGout('léger') || w.aLeGout('fruité') || (w.metrics.body <= 5.0 && w.metrics.fruit >= 5.5)) &&
             pool.any((w) => w.metrics.body > 5.5),
         filter: (pool, answerYes) {
           final filtered = answerYes
-              ? pool.where((w) => w.tags.contains('léger') || w.tags.contains('fruité') || w.metrics.body <= 5.0).toList()
+              ? pool.where((w) => w.aLeGout('léger') || w.aLeGout('fruité') || w.metrics.body <= 5.0).toList()
               : pool.where((w) => w.metrics.body >= 5.0).toList();
           return filtered.isNotEmpty ? filtered : pool;
         },
@@ -324,11 +324,11 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
         userPreferenceLabelFr: 'Boisé & Fût',
         userPreferenceLabelEn: 'Oaked & Barrel-Aged',
         isEligible: (pool) =>
-            pool.any((w) => w.metrics.oak >= 5.0 || w.tags.contains('boisé')) &&
+            pool.any((w) => w.metrics.oak >= 5.0 || w.aLeGout('boisé')) &&
             pool.any((w) => w.metrics.oak < 4.5),
         filter: (pool, answerYes) {
           final filtered = answerYes
-              ? pool.where((w) => w.metrics.oak >= 4.5 || w.tags.contains('boisé')).toList()
+              ? pool.where((w) => w.metrics.oak >= 4.5 || w.aLeGout('boisé')).toList()
               : pool.where((w) => w.metrics.oak < 5.0).toList();
           return filtered.isNotEmpty ? filtered : pool;
         },

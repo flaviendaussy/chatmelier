@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/navigator_keys.dart';
-import '../../config/garde_de_version.dart';
+import '../../config/version_disponible.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../feedback/data/shake_feedback_service.dart';
@@ -217,7 +217,7 @@ class _PriseEnMainAuDemarrageState extends State<PriseEnMainAuDemarrage> {
   }
 
   /// La version proposée, sans attendre plus de huit secondes : hors ligne, l'astuce passe.
-  Future<ExigenceDeVersion?> _versionDisponible() async {
+  Future<VersionDisponible?> _versionDisponible() async {
     try {
       return await ProviderScope.containerOf(context, listen: false)
           .read(versionDisponibleProvider.future)

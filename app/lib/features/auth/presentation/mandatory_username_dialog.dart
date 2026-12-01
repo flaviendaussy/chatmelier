@@ -6,6 +6,7 @@ import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../domain/user_profile.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class MandatoryUsernameDialog extends ConsumerStatefulWidget {
   final VoidCallback? onCompleted;
@@ -200,7 +201,9 @@ class _MandatoryUsernameDialogState extends ConsumerState<MandatoryUsernameDialo
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _usernameError = tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': e});
+          _usernameError = e is ErreurDite
+              ? e.phrase
+              : tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': messageDErreur(e)});
         });
       }
     }
@@ -225,7 +228,7 @@ class _MandatoryUsernameDialogState extends ConsumerState<MandatoryUsernameDialo
       AppLogger.error('AUTH', 'Error signing out from mandatory username dialog', e);
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(tr('Déconnexion impossible : {e}', 'Couldn\'t sign out: {e}', {'e': e})), backgroundColor: Colors.red),
+        SnackBar(content: Text(tr('Déconnexion impossible : {e}', 'Couldn\'t sign out: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.red),
       );
     }
   }

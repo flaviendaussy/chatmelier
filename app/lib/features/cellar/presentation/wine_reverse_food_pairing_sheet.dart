@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../domain/wine.dart';
 import '../domain/wine_reverse_pairing_engine.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 class WineReverseFoodPairingSheet extends StatefulWidget {
   final Wine wine;
@@ -32,6 +33,7 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
   @override
   void initState() {
     super.initState();
+    Usage.trace('plats_pour_ce_vin');
     _pairings = WineReversePairingEngine.getPairingsForWine(widget.wine);
   }
 

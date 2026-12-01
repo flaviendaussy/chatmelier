@@ -8,6 +8,7 @@ import '../../features/cellar/domain/cellar_furniture.dart';
 import '../../features/offline/presentation/sync_provider.dart';
 import '../../features/offline/data/offline_storage_service.dart';
 import '../../features/offline/data/sync_service.dart';
+import 'auth_provider.dart';
 import 'supabase_provider.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/cellar/domain/apogee_backfill.dart';
@@ -81,6 +82,7 @@ final currentCellarRoleProvider = Provider<String>((ref) {
 });
 
 final userCellarsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
   return repo.getUserCellarsWithRole();
 });
@@ -112,6 +114,7 @@ void notifyCellarChangedIn(ProviderContainer container, [String? cellarId]) {
 
 final cellarFurnitureProvider = FutureProvider.family<List<CellarFurniture>, String>((ref, cellarId) async {
   ref.watch(cellarVersionProvider);
+  ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
   return repo.getCellarFurniture(cellarId);
 });
@@ -131,6 +134,8 @@ final bottlesProvider = FutureProvider.family<List<Bottle>, String?>((ref, cella
 Future<List<Bottle>> _chargerLesBouteilles(Ref ref, String? cellarId) async {
   // Automatically reload whenever cellarVersion changes
   ref.watch(cellarVersionProvider);
+  // Un autre compte sur ce téléphone : une autre cave.
+  ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
   if (cellarId == null) {
     final storage = ref.watch(offlineStorageServiceProvider);
@@ -225,7 +230,23 @@ final elevageBackfillProvider = FutureProvider<int>((ref) async {
 
 final bottleDetailProvider = FutureProvider.family<Bottle, String>((ref, id) async {
   ref.watch(cellarVersionProvider);
+  ref.watch(monIdentifiantProvider);
   return ref.watch(cellarRepositoryProvider).getBottleById(id);
+});
+
+/// Les bouteilles de toutes les caves de la personne, une fois chacune.
+final bouteillesDeMesCavesProvider = FutureProvider<List<Bottle>>((ref) async {
+  final ids = <String>{
+    for (final c in await ref.watch(userCellarsProvider.future))
+      if ('${(c['cellars'] is Map ? c['cellars']['id'] : null) ?? c['cellar_id'] ?? ''}' case final id when id.isNotEmpty) id,
+  };
+  final parId = <String, Bottle>{};
+  for (final id in ids) {
+    for (final b in await ref.watch(bottlesProvider(id).future)) {
+      parId[b.id] = b;
+    }
+  }
+  return parId.values.toList();
 });
 
 /// Provider to select a specific cellar or 'overall' (all cellars aggregated) for Statistics
@@ -233,6 +254,7 @@ final statsSelectedCellarIdProvider = StateProvider<String?>((ref) => 'overall')
 
 final statsBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
   ref.watch(cellarVersionProvider);
+  ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
   final selected = ref.watch(statsSelectedCellarIdProvider);
 

@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -9,7 +10,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Pas de SCHEDULE_EXACT_ALARM : les rappels sont programmés « à peu près » (inexactAllowWhileIdle),
+         ce qui suffit, et Google Play réserve l'heure exacte aux réveils et aux agendas. Un greffon la
+         redemanderait dans son propre manifeste : on la retire aussi de là. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove"/>
 
     <!-- Google Mobile Ads Advertising ID permission for test devices & personalized ads -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
@@ -17,7 +22,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 
+    <!-- Rien ne part dans la sauvegarde automatique de Google : la session et le palais y seraient
+         restaurés sur un autre téléphone, pour un autre compte. Le serveur garde déjà ce qui compte. -->
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Chatmelier"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

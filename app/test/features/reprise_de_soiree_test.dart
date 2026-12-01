@@ -33,8 +33,8 @@ void main() {
       expect(PalaisDistant.vierge(questionne), isFalse);
     });
 
-    test('les trois mémoires du téléphone sont bien celles qu\'on recopie', () {
-      expect(PalaisDistant.colonnes.values, ['profils', 'preuves', 'historique']);
+    test('les mémoires du téléphone sont bien celles qu\'on recopie (les corrections depuis le 01/12)', () {
+      expect(PalaisDistant.colonnes.values, ['profils', 'preuves', 'historique', 'corrections']);
       expect(PalaisDistant.colonnes.keys.first, 'chatmelier_taste_profiles_v2');
     });
   });

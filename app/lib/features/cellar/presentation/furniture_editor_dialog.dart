@@ -6,6 +6,8 @@ import '../../../shared/utils/app_logger.dart';
 import '../data/furniture_vision_service.dart';
 import '../domain/cellar_furniture.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/messages_devant.dart';
 
 class FurnitureEditorDialog extends ConsumerStatefulWidget {
   final CellarFurniture? initialFurniture;
@@ -22,8 +24,8 @@ class FurnitureEditorDialog extends ConsumerStatefulWidget {
     CellarFurniture? initialFurniture,
     required String cellarId,
   }) {
-    return showDialog<CellarFurniture>(
-      context: context,
+    return montrerAvecMessages<CellarFurniture>(
+      context,
       barrierDismissible: false,
       builder: (ctx) => FurnitureEditorDialog(
         initialFurniture: initialFurniture,
@@ -127,6 +129,8 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
     final image = await picker.pickImage(
       source: ImageSource.camera,
       imageQuality: 85,
+      maxWidth: 2048, // au-delà de 5 Mo, le serveur refuse la photo
+      maxHeight: 2048,
     );
     if (image == null) return;
 
@@ -211,7 +215,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': e})),
+            content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': messageDErreur(e)})),
             backgroundColor: Colors.red,
           ),
         );

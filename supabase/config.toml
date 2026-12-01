@@ -30,3 +30,40 @@ major_version = 15
 
 [storage]
 file_size_limit = "52428800"
+
+# La vérification du jeton à l'entrée, fonction par fonction (audit du 01/12). Chaque fonction vérifie
+# aussi la session elle-même : ce réglage est une seconde porte, jamais la seule.
+
+[functions.chat]
+verify_jwt = true
+
+[functions.menu-chat]
+verify_jwt = true
+
+[functions.scan-label]
+verify_jwt = true
+
+[functions.scan-menu]
+verify_jwt = true
+
+[functions.taches-ia]
+verify_jwt = true
+
+[functions.revoquer-apple]
+verify_jwt = true
+
+[functions.sign-feedback-capture]
+verify_jwt = true
+
+[functions.update-wine-values]
+verify_jwt = true
+
+[functions.generate-embedding]
+verify_jwt = true
+
+[functions.visual-match]
+verify_jwt = true
+
+# Appelée par la base (pg_net), sans session : protégée par `x-push-secret` (Vault).
+[functions.envoyer-push]
+verify_jwt = false

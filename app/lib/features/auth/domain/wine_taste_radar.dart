@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'aversion.dart';
 import 'package:flutter/material.dart';
 import 'taste_profile.dart';
 
@@ -440,27 +441,17 @@ class WineTasteRadarCalculator {
     });
 
     // 7. Disliked characteristics (penalties)
-    for (final d in profile.dislikedCharacteristics) {
-      final low = d.toLowerCase();
-      if (low.contains('boisé') || low.contains('chêne') || low.contains('bois') || low.contains('vanille')) {
-        oak = math.max(1.0, oak - 3.0);
-      }
-      if (low.contains('acide') || low.contains('vert') || low.contains('vif')) {
-        acidity = math.max(1.0, acidity - 3.0);
-      }
-      if (low.contains('tann') || low.contains('astringent') || low.contains('lourd')) {
-        tannin = math.max(1.0, tannin - 3.0);
-        body = math.max(1.0, body - 1.5);
-      }
-      if (low.contains('puissant') || low.contains('alcool') || low.contains('chaud')) {
-        body = math.max(1.0, body - 3.0);
-      }
-      if (low.contains('minéral') || low.contains('caillou')) {
-        minerality = math.max(1.0, minerality - 2.5);
-      }
-      if (low.contains('sucré') || low.contains('sucre') || low.contains('doux')) {
-        ripeFruit = math.max(1.0, ripeFruit - 2.0);
-      }
+    final aversions = Aversion.lire(profile.dislikedCharacteristics);
+    if (aversions.contains(Aversion.boise)) oak = math.max(1.0, oak - 3.0);
+    if (aversions.contains(Aversion.acidite)) acidity = math.max(1.0, acidity - 3.0);
+    if (aversions.contains(Aversion.tanins)) {
+      tannin = math.max(1.0, tannin - 3.0);
+      body = math.max(1.0, body - 1.5);
+    }
+    if (aversions.contains(Aversion.alcool)) body = math.max(1.0, body - 3.0);
+    if (aversions.contains(Aversion.douceur)) ripeFruit = math.max(1.0, ripeFruit - 2.0);
+    if (profile.dislikedCharacteristics.map((d) => d.toLowerCase()).any((d) => d.contains('minéral') || d.contains('caillou'))) {
+      minerality = math.max(1.0, minerality - 2.5);
     }
 
     // 8. Liked traits bonus

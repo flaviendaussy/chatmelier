@@ -24,21 +24,6 @@ class BottleCard extends StatelessWidget {
     this.onLongPress,
   });
 
-  Color _getMaturityColor(DrinkWindowStatus status) {
-    switch (status) {
-      case DrinkWindowStatus.inPeak:
-        return const Color(0xFF2E7D32); // Vert émeraude apogée
-      case DrinkWindowStatus.drinkSoon:
-        return const Color(0xFFE65100); // Orange alerte
-      case DrinkWindowStatus.aging:
-        return const Color(0xFF1565C0); // Bleu garde
-      case DrinkWindowStatus.tooYoung:
-        return const Color(0xFF0288D1); // Cyan jeune
-      case DrinkWindowStatus.pastPeak:
-        return const Color(0xFF757575); // Gris passé
-    }
-  }
-
   String _getMaturityLabel(DrinkWindowStatus status, bool isFr) {
     switch (status) {
       case DrinkWindowStatus.inPeak:
@@ -72,7 +57,8 @@ class BottleCard extends StatelessWidget {
     }
     final photo = WineImageService.resolveBottleDisplayImage(bottle, wine);
     final status = wine?.windowStatus ?? DrinkWindowStatus.inPeak;
-    final maturityColor = _getMaturityColor(status);
+    // Sur la photo assombrie : les couleurs claires du statut, celles de la jauge.
+    final maturityColor = status.color;
     final maturityText = _getMaturityLabel(status, isFr);
     final displayPrice = bottle.purchasePrice ?? wine?.valeurFiable;
     final hasAppellation = wine != null && (wine.appellation?.isNotEmpty ?? false);

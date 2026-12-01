@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:uuid/uuid.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../auth/domain/taste_profile.dart';
@@ -12,6 +11,7 @@ import '../domain/cellar_access_request.dart';
 import '../domain/friend.dart';
 import '../domain/user_notification.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 final friendsRepositoryProvider = Provider<FriendsRepository>((ref) {
   final client = ref.watch(supabaseProvider);
@@ -412,50 +412,12 @@ class FriendsRepository {
   Future<void> sendFriendRequest(UserProfile targetUser) async {
     final user = _client.auth.currentUser;
     if (user == null) return;
-    if (user.id == targetUser.id) throw Exception(tr('Vous ne pouvez pas vous ajouter vous-même en ami.', 'You can\'t add yourself as a friend.'));
+    if (user.id == targetUser.id) throw ErreurDite(tr('Vous ne pouvez pas vous ajouter vous-même en ami.', 'You can\'t add yourself as a friend.'));
 
     // Par le serveur (074, Q1b) : la demande et sa notification s'écrivent ensemble, et une
-    // notification écrite par le serveur part aussi en push (075). L'ancien chemin ne sert
-    // plus que si la fonction manque.
-    try {
-      await _client.rpc('demander_amitie', params: {'p_ami': targetUser.id}).timeout(_delaiReseau);
-      AppLogger.info('FRIENDS', 'Sent friend request to ${targetUser.displayName} (${targetUser.id})');
-      return;
-    } on PostgrestException catch (e) {
-      if (!_fonctionAbsente(e)) rethrow;
-    }
-
-    final friendshipId = const Uuid().v4();
-
-    // 1. Insert friendship row with status = 'pending'
-    await _client.from('friendships').upsert({
-      'id': friendshipId,
-      'user_id': user.id,
-      'friend_id': targetUser.id,
-      'status': 'pending',
-      'created_at': DateTime.now().toIso8601String(),
-    });
-
-    // 2. Send notification to target user
-    final myDisplayName = user.userMetadata?['display_name'] as String? ?? 'Un utilisateur';
-    try {
-      await _client.from('user_notifications').insert({
-        'user_id': targetUser.id,
-        'actor_id': user.id,
-        'type': 'friend_request',
-        'title': 'Nouvelle demande d\'ami 🍷',
-        'body': '$myDisplayName (@${user.userMetadata?['username'] ?? "sommelier"}) vous a envoyé une demande d\'ami pour partager vos goûts et vos caves.',
-        'data': {
-          'friendship_id': friendshipId,
-          'requester_id': user.id,
-          'requester_name': myDisplayName,
-          if (user.userMetadata?['username'] != null) 'requester_username': user.userMetadata!['username'],
-        },
-      });
-    } catch (e) {
-      AppLogger.warning('FRIENDS', 'Could not send friend request notification: $e');
-    }
-
+    // notification écrite par le serveur part aussi en push (075). Plus aucun autre chemin : la 083
+    // ferme les écritures directes.
+    await _client.rpc('demander_amitie', params: {'p_ami': targetUser.id}).timeout(_delaiReseau);
     AppLogger.info('FRIENDS', 'Sent friend request to ${targetUser.displayName} (${targetUser.id})');
   }
 
@@ -467,37 +429,7 @@ class FriendsRepository {
     if (user == null) return;
 
     // Par le serveur (074, Q1b) : seul le destinataire accepte, et l'avis part en push (075).
-    try {
-      await _client.rpc('accepter_amitie', params: {'p_demandeur': friendUserId}).timeout(_delaiReseau);
-      AppLogger.info('FRIENDS', 'Accepted friend request $friendshipId from $friendUserId');
-      return;
-    } on PostgrestException catch (e) {
-      if (!_fonctionAbsente(e)) rethrow;
-    }
-
-    // 1. Update status to accepted
-    await _client
-        .from('friendships')
-        .update({'status': 'accepted', 'updated_at': DateTime.now().toIso8601String()})
-        .eq('id', friendshipId);
-
-    // 2. Notify friend that their request was accepted
-    final myDisplayName = user.userMetadata?['display_name'] as String? ?? 'Votre ami';
-    try {
-      await _client.from('user_notifications').insert({
-        'user_id': friendUserId,
-        'actor_id': user.id,
-        'type': 'friend_accepted',
-        'title': 'Demande d\'ami acceptée ! 🎉',
-        'body': '$myDisplayName a accepté votre demande d\'ami. Vous avez désormais accès à sa Carte des Goûts et pouvez demander l\'accès à sa cave !',
-        'data': {
-          'friend_user_id': user.id,
-        },
-      });
-    } catch (e) {
-      AppLogger.warning('FRIENDS', 'Could not send friend accepted notification: $e');
-    }
-
+    await _client.rpc('accepter_amitie', params: {'p_demandeur': friendUserId}).timeout(_delaiReseau);
     AppLogger.info('FRIENDS', 'Accepted friend request $friendshipId from $friendUserId');
   }
 
@@ -526,6 +458,29 @@ class FriendsRepository {
     }
   }
 
+  /// Bloquer quelqu'un (081, 29/10) : l'amitié et ses demandes disparaissent, ses
+  /// notifications quittent la boîte, et plus aucune demande ne passe entre nous. Rien ne le
+  /// lui dit.
+  Future<void> bloquer(String cible) async {
+    await _client.rpc('bloquer', params: {'p_cible': cible}).timeout(_delaiReseau);
+    final cached = await _loadCachedFriends();
+    cached.removeWhere((f) => f.friendUserId == cible);
+    await _saveCachedFriends(cached);
+    AppLogger.info('FRIENDS', 'Personne bloquée : $cible');
+  }
+
+  /// Signaler quelqu'un (081, 29/10) : Flavien le lit et y répond sous vingt-quatre heures,
+  /// comme l'App Store le demande. [motif] : offensant, harcelement, usurpation, spam, autre.
+  Future<void> signaler({required String cible, required String motif, String? detail}) async {
+    final texte = detail?.trim();
+    await _client.from('signalements').insert({
+      'cible': cible,
+      'motif': motif,
+      if (texte != null && texte.isNotEmpty) 'detail': texte.length > 1000 ? texte.substring(0, 1000) : texte,
+    }).timeout(_delaiReseau);
+    AppLogger.warning('FRIENDS', 'Signalement ($motif) de $cible');
+  }
+
   // ---------------------------------------------------------------------------
   // 7. Request Cellar Access (Friend asks to view / edit a friend's cellar)
   // ---------------------------------------------------------------------------
@@ -537,120 +492,27 @@ class FriendsRepository {
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) return;
-    if (user.id == ownerId) throw Exception(tr('Vous êtes déjà propriétaire de cette cave.', 'You already own this cellar.'));
+    if (user.id == ownerId) throw ErreurDite(tr('Vous êtes déjà propriétaire de cette cave.', 'You already own this cellar.'));
 
-    // 1. Try server-side RPC (bypasses RLS restrictions cleanly)
+    // Le serveur choisit la cave de la personne, écrit la demande et la prévient (074). L'ancien
+    // chemin, qui écrivait lui-même dans sa boîte, n'existe plus (083).
     try {
-      final rpcRes = await _client.rpc(
-        'request_friend_cellar_access',
-        params: {
-          'p_target_owner_id': ownerId,
-          'p_requested_role': requestedRole,
-          'p_cellar_id': cellarId,
-          'p_message': message,
-        },
-      );
-      if (rpcRes != null) {
-        AppLogger.info('FRIENDS', 'Successfully requested cellar access via RPC: $rpcRes');
-        return;
-      }
-    } catch (rpcErr) {
-      AppLogger.warning('FRIENDS', 'RPC request_friend_cellar_access fallback: $rpcErr');
+      await _client.rpc('request_friend_cellar_access', params: {
+        'p_target_owner_id': ownerId,
+        'p_requested_role': requestedRole,
+        'p_cellar_id': cellarId == null || cellarId.isEmpty || cellarId == ownerId ? null : cellarId,
+        'p_message': message,
+      }).timeout(_delaiReseau);
+    } on PostgrestException catch (e) {
+      throw _phraseDuPartage(e) ?? e;
     }
-
-    // 2. Client-side fallback if RPC unavailable
-    String targetCellarId = cellarId ?? '';
-    String targetCellarName = 'Cave Partagée';
-
-    if (targetCellarId.isEmpty || targetCellarId == ownerId) {
-      try {
-        final cellarRes = await _client
-            .from('cellars')
-            .select('id, name')
-            .eq('owner_id', ownerId)
-            .limit(1)
-            .maybeSingle();
-        if (cellarRes != null && cellarRes['id'] != null) {
-          targetCellarId = cellarRes['id'].toString();
-          targetCellarName = cellarRes['name']?.toString() ?? 'Cave Partagée';
-        }
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-    }
-
-    if (targetCellarId.isEmpty || targetCellarId == ownerId) {
-      try {
-        final memberRes = await _client
-            .from('cellar_members')
-            .select('cellar_id, cellars(id, name)')
-            .eq('user_id', ownerId)
-            .eq('role', 'admin')
-            .limit(1)
-            .maybeSingle();
-        if (memberRes != null) {
-          targetCellarId = memberRes['cellar_id']?.toString() ?? '';
-          final cMap = memberRes['cellars'] as Map<String, dynamic>?;
-          if (cMap != null && cMap['name'] != null) {
-            targetCellarName = cMap['name'].toString();
-          }
-        }
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-    }
-
-    final requestId = const Uuid().v4();
-
-    // Insert into cellar_access_requests if targetCellarId is a valid cellar UUID
-    if (targetCellarId.isNotEmpty && targetCellarId != ownerId) {
-      try {
-        await _client.from('cellar_access_requests').upsert({
-          'id': requestId,
-          'cellar_id': targetCellarId,
-          'owner_id': ownerId,
-          'requester_id': user.id,
-          'requested_role': requestedRole,
-          'status': 'pending',
-          'message': message,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      } catch (err) {
-        AppLogger.warning('FRIENDS', 'Could not upsert into cellar_access_requests: $err');
-      }
-    }
-
-    // 2. Always notify cellar owner
-    final myDisplayName = user.userMetadata?['display_name'] as String? ?? 'Un ami';
-    final roleLabel = requestedRole == 'editor' ? 'Écriture / Sommelier délégué ✍️' : 'Consultation (Lecture seule) 👁️';
-
-    try {
-      await _client.from('user_notifications').insert({
-        'user_id': ownerId,
-        'actor_id': user.id,
-        'type': 'cellar_request',
-        'title': 'Demande d\'accès à votre Cave 🍷',
-        'body': '$myDisplayName souhaite accéder à votre cave en mode "$roleLabel".',
-        'data': {
-          'request_id': requestId,
-          'cellar_id': targetCellarId,
-          'cellar_name': targetCellarName,
-          'requester_id': user.id,
-          'requester_name': myDisplayName,
-          'requested_role': requestedRole,
-          'message': message,
-        },
-      });
-    } catch (e) {
-      AppLogger.warning('FRIENDS', 'Could not send cellar access notification: $e');
-    }
-
-    AppLogger.info('FRIENDS', 'Requested cellar access for owner $ownerId (cellar: $targetCellarId, role: $requestedRole)');
+    AppLogger.info('FRIENDS', 'Requested cellar access for owner $ownerId (role: $requestedRole)');
   }
 
   // ---------------------------------------------------------------------------
   // 8. Respond to Cellar Access Request (Accept / Refuse with Role selection)
   // ---------------------------------------------------------------------------
+  /// Le serveur accorde (ou refuse), classe la demande et prévient la personne, en une fois (083).
   Future<void> respondCellarAccess({
     required String requestId,
     required String cellarId,
@@ -662,98 +524,39 @@ class FriendsRepository {
     final user = _client.auth.currentUser;
     if (user == null) return;
 
-    // Resolve owner's actual cellar if cellarId was blank
-    String targetCellarId = cellarId;
-    if (targetCellarId.isEmpty) {
-      try {
-        final myCellar = await _client.from('cellars').select('id, name').eq('owner_id', user.id).limit(1).maybeSingle();
-        if (myCellar != null && myCellar['id'] != null) {
-          targetCellarId = myCellar['id'].toString();
-          cellarName ??= myCellar['name']?.toString();
-        }
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
+    try {
+      await _client.rpc('repondre_acces_cave', params: {
+        'p_demandeur': requesterId,
+        'p_accepter': accept,
+        'p_role': role,
+        'p_demande': _uuidOuNul(requestId),
+        'p_cave': _uuidOuNul(cellarId),
+      }).timeout(_delaiReseau);
+      return;
+    } on PostgrestException catch (e) {
+      if (!_fonctionAbsente(e)) throw _phraseDuPartage(e) ?? e;
     }
 
-    if (targetCellarId.isEmpty) {
-      try {
-        final myMember = await _client.from('cellar_members').select('cellar_id').eq('user_id', user.id).eq('role', 'admin').limit(1).maybeSingle();
-        if (myMember != null && myMember['cellar_id'] != null) {
-          targetCellarId = myMember['cellar_id'].toString();
-        }
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-    }
+    // Tant que la 083 n'est pas posée : l'accès s'écrit d'ici, sans avis.
+    if (accept) await _ajouterAuxMembres(cellarId, requesterId, role, user.id);
+    await classerLaDemande(requestId: requestId, requesterId: requesterId, acceptee: accept);
+  }
 
-    if (accept) {
-      // 1. Update request to accepted
-      try {
+  /// La demande quitte la boîte, sans rien accorder ni prévenir : « plus tard », ou après avoir
+  /// ouvert d'autres caves que celle demandée.
+  Future<void> classerLaDemande({required String requestId, required String requesterId, required bool acceptee}) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      if (_uuidOuNul(requestId) != null) {
         await _client
             .from('cellar_access_requests')
-            .update({'status': 'accepted', 'responded_at': DateTime.now().toIso8601String()})
+            .update({'status': acceptee ? 'accepted' : 'rejected', 'responded_at': DateTime.now().toIso8601String()})
             .eq('id', requestId);
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
       }
-
-      // 2. Add member to cellar_members
-      if (targetCellarId.isNotEmpty) {
-        await _client.from('cellar_members').upsert({
-          'cellar_id': targetCellarId,
-          'user_id': requesterId,
-          'role': role,
-          'invited_at': DateTime.now().toIso8601String(),
-        });
-      }
-
-      // 3. Notify requester
-      final myName = user.userMetadata?['display_name'] as String? ?? 'Le propriétaire';
-      final roleText = role == 'editor' ? 'Éditeur (ajout & retrait)' : 'Lecteur (consultation)';
-      try {
-        await _client.from('user_notifications').insert({
-          'user_id': requesterId,
-          'actor_id': user.id,
-          'type': 'cellar_granted',
-          'title': 'Accès à la cave accordé ! 🍾',
-          'body': '$myName a accepté votre demande d\'accès à sa cave "${cellarName ?? "Ma Cave"}" avec les droits "$roleText".',
-          'data': {
-            'cellar_id': targetCellarId,
-            'role': role,
-            if (cellarName != null) 'cellar_name': cellarName,
-          },
-        });
-      } catch (e) {
-        AppLogger.warning('FRIENDS', 'Could not send cellar granted notification: $e');
-      }
-    } else {
-      // Reject request
-      try {
-        await _client
-            .from('cellar_access_requests')
-            .update({'status': 'rejected', 'responded_at': DateTime.now().toIso8601String()})
-            .eq('id', requestId);
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-
-      final myName = user.userMetadata?['display_name'] as String? ?? 'Le propriétaire';
-      try {
-        await _client.from('user_notifications').insert({
-          'user_id': requesterId,
-          'actor_id': user.id,
-          'type': 'cellar_rejected',
-          'title': 'Demande d\'accès cave refusée',
-          'body': '$myName a décliné votre demande d\'accès à sa cave.',
-          'data': {'cellar_id': targetCellarId},
-        });
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
+    } catch (e) {
+      AppLogger.debug('FRIENDS', 'Repli : $e');
     }
-
-    // Always remove/mark read related notifications for the owner
     try {
       await _client
           .from('user_notifications')
@@ -761,54 +564,16 @@ class FriendsRepository {
           .eq('user_id', user.id)
           .eq('actor_id', requesterId)
           .eq('type', 'cellar_request');
-    } catch (_) {
-      try {
-        await _client
-            .from('user_notifications')
-            .update({'is_read': true})
-            .eq('user_id', user.id)
-            .eq('type', 'cellar_request');
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
+    } catch (e) {
+      AppLogger.debug('FRIENDS', 'Repli : $e');
     }
   }
 
   Future<void> dismissCellarRequest({
     required String requestId,
     required String requesterId,
-  }) async {
-    final user = _client.auth.currentUser;
-    if (user == null) return;
-
-    try {
-      await _client
-          .from('cellar_access_requests')
-          .update({'status': 'rejected', 'responded_at': DateTime.now().toIso8601String()})
-          .eq('id', requestId);
-    } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-
-    try {
-      await _client
-          .from('user_notifications')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('actor_id', requesterId)
-          .eq('type', 'cellar_request');
-    } catch (_) {
-      try {
-        await _client
-            .from('user_notifications')
-            .update({'is_read': true})
-            .eq('user_id', user.id)
-            .eq('type', 'cellar_request');
-      } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-    }
-  }
+  }) =>
+      classerLaDemande(requestId: requestId, requesterId: requesterId, acceptee: false);
 
   // ---------------------------------------------------------------------------
   // 9. Proactively Grant Cellar Access to a Friend (Owner-Initiated)
@@ -822,55 +587,48 @@ class FriendsRepository {
     final user = _client.auth.currentUser;
     if (user == null) return;
 
-    // Resolve cellar ID if empty
-    String targetCellarId = cellarId;
-    if (targetCellarId.isEmpty) {
-      final myCellar = await _client.from('cellars').select('id, name').eq('owner_id', user.id).limit(1).maybeSingle();
-      if (myCellar != null && myCellar['id'] != null) {
-        targetCellarId = myCellar['id'].toString();
-        cellarName ??= myCellar['name']?.toString();
-      }
+    final cave = cellarId.isNotEmpty ? cellarId : await _maCave(user.id);
+    if (cave == null) throw const AucuneCaveAPartager();
+
+    try {
+      await _client
+          .rpc('accorder_acces_cave', params: {'p_cave': cave, 'p_ami': friendUserId, 'p_role': role}).timeout(_delaiReseau);
+    } on PostgrestException catch (e) {
+      if (!_fonctionAbsente(e)) throw _phraseDuPartage(e) ?? e;
+      await _ajouterAuxMembres(cave, friendUserId, role, user.id);
     }
+    AppLogger.info('FRIENDS', 'Owner granted cellar $cave access to friend $friendUserId as $role');
+  }
 
-    if (targetCellarId.isEmpty) {
-      final myMember = await _client.from('cellar_members').select('cellar_id').eq('user_id', user.id).eq('role', 'admin').limit(1).maybeSingle();
-      if (myMember != null && myMember['cellar_id'] != null) {
-        targetCellarId = myMember['cellar_id'].toString();
-      }
-    }
+  /// Ma cave, quand l'écran n'en a pas précisé : celle que je possède, sinon une que j'administre.
+  Future<String?> _maCave(String moi) async {
+    final mienne = await _client.from('cellars').select('id').eq('owner_id', moi).limit(1).maybeSingle();
+    if (mienne?['id'] != null) return '${mienne!['id']}';
+    final admin = await _client.from('cellar_members').select('cellar_id').eq('user_id', moi).eq('role', 'admin').limit(1).maybeSingle();
+    return admin?['cellar_id'] == null ? null : '${admin!['cellar_id']}';
+  }
 
-    if (targetCellarId.isEmpty) throw const AucuneCaveAPartager();
-
-    // Upsert into cellar_members
+  Future<void> _ajouterAuxMembres(String cave, String personne, String role, String moi) async {
+    final cible = cave.isNotEmpty ? cave : await _maCave(moi);
+    if (cible == null) throw const AucuneCaveAPartager();
     await _client.from('cellar_members').upsert({
-      'cellar_id': targetCellarId,
-      'user_id': friendUserId,
+      'cellar_id': cible,
+      'user_id': personne,
       'role': role,
       'invited_at': DateTime.now().toIso8601String(),
     });
-
-    // Notify friend
-    final myName = user.userMetadata?['display_name'] as String? ?? 'Votre ami';
-    final roleText = role == 'editor' ? 'Éditeur (Sommelier délégué ✍️)' : 'Lecteur (Consultation 👁️)';
-
-    try {
-      await _client.from('user_notifications').insert({
-        'user_id': friendUserId,
-        'actor_id': user.id,
-        'type': 'cellar_granted',
-        'title': 'Accès à la cave accordé ! 🍷',
-        'body': '$myName vous a accordé l\'accès à sa cave "${cellarName ?? "Ma Cave"}" en mode $roleText.',
-        'data': {
-          'cellar_id': targetCellarId,
-          'role': role,
-        },
-      });
-    } catch (e) {
-        AppLogger.debug('FRIENDS', 'Repli : $e');
-      }
-
-    AppLogger.info('FRIENDS', 'Owner granted cellar $targetCellarId access to friend $friendUserId as $role');
   }
+
+  static final _formeUuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+  static String? _uuidOuNul(String s) => _formeUuid.hasMatch(s) ? s : null;
+
+  /// Les refus du serveur qu'une personne peut comprendre.
+  static ErreurDite? _phraseDuPartage(PostgrestException e) => switch (e.message) {
+        'pas_ami' => ErreurDite(tr('il faut être amis pour partager une cave.', 'you need to be friends to share a cellar.')),
+        'aucune_demande' => ErreurDite(tr('cette demande n\'existe plus.', 'this request no longer exists.')),
+        'pas_admin' => ErreurDite(tr('seul un administrateur de la cave peut la partager.', 'only an admin of the cellar can share it.')),
+        _ => null,
+      };
 
   // ---------------------------------------------------------------------------
   // 10. Revoke Cellar Access

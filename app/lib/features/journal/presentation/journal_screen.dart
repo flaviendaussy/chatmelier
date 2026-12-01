@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/utils/responsive_layout.dart';
@@ -10,6 +11,7 @@ import '../data/tasting_deletion_service.dart';
 import '../domain/filtres_du_journal.dart';
 import '../domain/tasting_entry.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/data/zones_du_palais_sync.dart';
 import 'external_tasting_dialog.dart';
 import 'feuille_des_filtres.dart';
 import 'tasting_questionnaire_sheet.dart';
@@ -22,11 +24,16 @@ import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/pays.dart';
 import '../../../shared/widgets/onglets.dart';
+import '../../friends/data/friends_repository.dart';
+import '../../friends/domain/friend.dart';
 import '../../monetization/presentation/annonce_native.dart';
+import '../../../shared/utils/usage.dart';
 
 final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
   final supabase = ref.watch(supabaseProvider);
   final offlineStorage = ref.watch(offlineStorageServiceProvider);
+  // Un autre compte sur ce téléphone : un autre journal.
+  ref.watch(currentUserProvider);
   final user = supabase.auth.currentUser;
 
   final List<TastingEntry> entries = [];
@@ -52,7 +59,10 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
           .map((j) => Map<String, dynamic>.from(j as Map))
           .toList();
 
-      if (remoteMaps.isNotEmpty) {
+      {
+        // Un journal vide au serveur est une réponse comme une autre : le cache la suit, sinon les
+        // dégustations d'un autre compte ou d'une cave quittée restaient affichées.
+        //
         // Fusionner le serveur avec les dégustations encore en attente de synchronisation.
         //
         // Une entrée du cache absente du serveur peut signifier deux choses opposées :
@@ -119,6 +129,7 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
       if (!alreadyPresent) {
         entries.insert(0, TastingEntry(
           id: action.id,
+          userId: user?.id,
           bottleId: rawBottleId,
           wineId: data['wine_id'] as String? ?? '',
           wineName: wineName,
@@ -148,6 +159,17 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
 });
 
 
+/// Mes dégustations : les miennes seules, parmi celles d'une cave partagée.
+///
+/// Tout ce qui parle de « moi » lit ceci : la carte des goûts, les badges, les terroirs, ce que
+/// le sommelier sait de mes habitudes. Dans la cave London, sept notes de Flavien comptaient
+/// dans le palais de Caro (revue du 30/11).
+final mesDegustationsProvider = FutureProvider<List<TastingEntry>>((ref) async {
+  final moi = ref.watch(monIdentifiantProvider);
+  final toutes = await ref.watch(tastingLogProvider.future);
+  return [for (final e in toutes) if (e.estDe(moi)) e];
+});
+
 /// Un identifiant fabriqué localement est un horodatage, pas un UUID : c'est ce qui permet
 /// de reconnaître, parmi les entrées mises en cache avant l'introduction du marqueur de
 /// synchronisation, celles qui n'ont jamais atteint la base.
@@ -163,11 +185,21 @@ class JournalScreen extends ConsumerStatefulWidget {
 }
 
 class _JournalScreenState extends ConsumerState<JournalScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('journal');
+  }
+
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String? _selectedYear;
   String _selectedOriginFilter = 'all'; // 'all', 'cellar', 'external'
   bool _onlyFavorites = false;
+
+  /// Le journal est le sien. Dans une cave partagée, les dégustations des autres membres se
+  /// montrent à la demande (Caro, 06/11 : « pas la note de Flavien »).
+  bool _touteLaCave = false;
 
   /// Pays, couleur, appellation, lieu, note minimale (V2.5 · F6). « Coups de cœur » en est
   /// le raccourci : une note d'au moins 8.
@@ -238,6 +270,14 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     }).toList();
   }
 
+  /// Le nom d'un autre membre, s'il est parmi ses amis.
+  String _nomDuMembre(String? id) {
+    for (final a in ref.read(friendsListProvider).valueOrNull ?? const <Friend>[]) {
+      if (a.friendUserId == id) return a.displayName;
+    }
+    return tr('Un autre membre', 'Another member');
+  }
+
   String _formatDate(DateTime dt, [bool isFr = true]) {
     try {
       return DateFormat('d MMMM yyyy', trSi(isFr, 'fr_FR', 'en_US')).format(dt);
@@ -249,6 +289,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   @override
   Widget build(BuildContext context) {
     final entriesAsync = ref.watch(tastingLogProvider);
+    // La carte des goûts suit le journal : ce qui plaît, axe par axe, passe dans le palais.
+    ref.watch(zonesDuPalaisSyncProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
@@ -284,8 +326,14 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           ),
         ),
         data: (toutes) {
-          final allEntries = toutes.where((e) => !_enSuppression.contains(e.id)).toList();
-          if (allEntries.isEmpty) {
+          final moi = ref.watch(monIdentifiantProvider);
+          final dAutres = toutes.any((e) => !e.estDe(moi));
+          // Leurs noms, lus quand on les montre.
+          if (dAutres && _touteLaCave) ref.watch(friendsListProvider);
+          final allEntries = toutes
+              .where((e) => !_enSuppression.contains(e.id) && (_touteLaCave || e.estDe(moi)))
+              .toList();
+          if (allEntries.isEmpty && !dAutres) {
             return SingleChildScrollView(
               child: Column(
                 children: [
@@ -383,6 +431,18 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                                   onChanged: (f) => setState(() => _filtres = f),
                                 ),
                               ),
+                              if (dAutres) ...[
+                                const SizedBox(width: 6),
+                                FilterChip(
+                                  key: const ValueKey('journal-toute-la-cave'),
+                                  avatar: const Icon(Icons.groups_2_outlined, size: 16, color: Color(0xFF8B1E3F)),
+                                  label: Text(trSi(isFr, 'Toute la cave', 'Whole cellar')),
+                                  selected: _touteLaCave,
+                                  showCheckmark: false,
+                                  selectedColor: const Color(0xFF8B1E3F).withValues(alpha: 0.2),
+                                  onSelected: (sel) => setState(() => _touteLaCave = sel),
+                                ),
+                              ],
                               const SizedBox(width: 6),
                               // All / Cave / Hors-cave Segmented Filter
                               FilterChip(
@@ -664,7 +724,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
 
     return Dismissible(
       key: ObjectKey(entry),
-      direction: DismissDirection.endToStart,
+      // La dégustation d'un autre membre ne se supprime pas d'ici : le serveur le refuserait en silence.
+      direction: entry.estDe(ref.read(monIdentifiantProvider)) ? DismissDirection.endToStart : DismissDirection.none,
       background: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -919,6 +980,17 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                 spacing: 6,
                 runSpacing: 4,
                 children: [
+                  // Dans « Toute la cave », de qui est cette note.
+                  if (!entry.estDe(ref.read(monIdentifiantProvider)))
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text('👤 ${_nomDuMembre(entry.userId)}',
+                          style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFFD4AF37) : const Color(0xFF8A6D1B))),
+                    ),
                   if (entry.isExternal)
                     Container(
                       padding: const EdgeInsets.symmetric(

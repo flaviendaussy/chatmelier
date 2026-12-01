@@ -16,6 +16,7 @@ import '../domain/comptoir.dart';
 import '../domain/fin_de_soiree.dart';
 import '../domain/menu_wine.dart';
 import 'note_d_un_geste_sheet.dart';
+import '../../../shared/utils/usage.dart';
 
 /// Le comptoir à plusieurs (V2.3 · J4) : autour d'une ardoise, chacun note chaque verre
 /// d'un geste sur son téléphone, et le comptoir dit à la fin qui a aimé quoi.
@@ -47,6 +48,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('comptoir');
     WidgetsBinding.instance.addPostFrameCallback((_) => _ouvrir());
   }
 

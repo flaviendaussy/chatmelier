@@ -30,6 +30,8 @@ class _Palais extends Fake implements TasteProfileService {
     required double rating,
     bool hadFault = false,
     String? tastingId,
+    bool correction = false,
+    Set<String> sansCibles = const {},
   }) async =>
       appris.add('$nameOrId:${wine.name}:$rating');
 

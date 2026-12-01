@@ -68,6 +68,9 @@ const List<RegionVin> regionsFrance = [
     id: 'fr_medoc_haut',
     pays: 'France',
     nom: 'Haut-Médoc & Médoc',
+    // Les crus bourgeois du Médoc passent un an environ en barrique (28/10 : un Médoc goûté
+    // restait sans élevage connu).
+    elevages: {'red': Elevage(ContenantElevage.barrique, 12)},
     alias: ['haut-medoc', 'haut medoc', 'medoc'],
     cepages: ['Cabernet Sauvignon', 'Merlot'],
     longevites: {'red': AgingProfile(id: 'haut_medoc', libelle: 'Haut-Médoc',
@@ -164,7 +167,7 @@ const List<RegionVin> regionsFrance = [
           longevite: AgingProfile(id: 'haut_brion', libelle: 'Premier cru',
               debut: 10, picDebut: 18, picFin: 40, fin: 60),
           elevage: Elevage(ContenantElevage.barrique, 22)),
-      ReferenceVin(nom: 'Château La Mission Haut-Brion'),
+      ReferenceVin(nom: 'Château La Mission Haut-Brion', alias: ['la mission haut brion']),
       ReferenceVin(nom: 'Domaine de Chevalier'),
       ReferenceVin(nom: 'Château Smith Haut Lafitte'),
       ReferenceVin(nom: 'Château Carbonnieux'),
@@ -337,7 +340,7 @@ const List<RegionVin> regionsFrance = [
     pays: 'France',
     nom: 'Bourgogne régional',
     elevages: {'*': Elevage(ContenantElevage.inox, 8)},
-    alias: ['bourgogne hautes cotes', 'hautes cotes', 'coteaux bourguignons',
+    alias: ['passetoutgrains', 'passe tout grains', 'bourgogne hautes cotes', 'hautes cotes', 'coteaux bourguignons',
       'bourgogne aligote', 'aligote', 'passetoutgrain', 'bourgogne'],
     cepages: ['Pinot Noir', 'Chardonnay', 'Aligoté', 'Gamay'],
     longevites: {
@@ -607,7 +610,8 @@ const List<RegionVin> regionsFrance = [
     id: 'fr_corse',
     pays: 'France',
     nom: 'Corse',
-    alias: ['patrimonio', 'ajaccio', 'vin de corse', 'figari', 'sartene'],
+    // « Porto-Vecchio » avant le Porto du Portugal : la France est déclarée la première.
+    alias: ['patrimonio', 'ajaccio', 'vin de corse', 'figari', 'sartene', 'porto vecchio', 'calvi', 'coteaux du cap corse', 'corse', 'corsica'],
     cepages: ['Nielluccio', 'Sciaccarello', 'Vermentino'],
     longevites: {
       'red': AgingProfile(id: 'corse_rouge', libelle: 'Corse rouge',

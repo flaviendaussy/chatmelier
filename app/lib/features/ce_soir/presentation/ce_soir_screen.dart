@@ -9,7 +9,10 @@ import '../../../shared/widgets/onglets.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/user_notification.dart';
 import '../../cellar/presentation/cellar_food_pairing_sheet.dart';
+import '../../journal/domain/meme_verre.dart';
+import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/external_tasting_dialog.dart';
+import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider;
 import '../../menu_scan/data/recent_menus_store.dart';
 import '../../menu_scan/domain/carte_du_lieu.dart';
 import '../../menu_scan/domain/menu_wine.dart';
@@ -40,11 +43,13 @@ class CeSoirScreen extends ConsumerWidget {
     // Les vins qu'un ami nous invite à noter, et pas encore notés : en tête de l'écran, pas
     // seulement dans la boîte (Flavien, 22/10 : « la notif doit être inratable »).
     final notees = ref.watch(invitationsNoteesProvider).valueOrNull ?? const {};
+    final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
     final aNoter = [
       for (final n in ref.watch(userNotificationsProvider).valueOrNull ?? const <UserNotification>[])
         if (n.type == 'invitation_a_noter' &&
             n.data['vin'] is Map &&
             notees[n.id]?.terminee != true &&
+            !_dejaNote(n, journal) &&
             DateTime.now().difference(n.createdAt) < const Duration(hours: 18))
           n,
     ];
@@ -71,8 +76,10 @@ class CeSoirScreen extends ConsumerWidget {
               _InvitationANoter(notification: n),
             ],
             const SizedBox(height: 16),
-            // Ce qu'on fait le plus souvent d'abord : rejoindre la table, noter le verre bu
-            // (Caro, 22/10 : « la section carte en dessous »).
+            // « À l'extérieur » coiffe les deux tuiles comme la carte (Caro, 24/10 et 29/11) ; ce
+            // qu'on fait le plus souvent d'abord : rejoindre la table, noter le verre bu (22/10 :
+            // « la section carte en dessous »).
+            _Titre(tr('À l\'extérieur', 'Eating out')),
             Row(
               children: [
                 Expanded(
@@ -97,8 +104,7 @@ class CeSoirScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-            _Titre(tr('À l\'extérieur', 'Eating out')),
+            const SizedBox(height: 10),
             _GrandeAction(
               key: CiblesDuProjecteur.scannerLaCarte,
               icone: Icons.document_scanner_outlined,
@@ -160,6 +166,20 @@ class CeSoirScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Le vin de cette invitation a déjà sa note au journal, par un autre chemin (la dégustation que
+  /// l'ami proposait, acceptée) : on ne le redemande pas.
+  static bool _dejaNote(UserNotification n, List<TastingEntry> journal) {
+    final vin = n.data['vin'] as Map;
+    final annee = vin['millesime'];
+    return MemeVerre.dejaAuJournal(journal,
+            nom: '${vin['nom'] ?? ''}',
+            producteur: vin['producteur']?.toString(),
+            millesime: annee is num ? annee.toInt() : int.tryParse('${annee ?? ''}'),
+            quand: n.createdAt)
+        ?.rating !=
+        null;
   }
 
   void _accordDeMaCave(BuildContext context, WidgetRef ref) {

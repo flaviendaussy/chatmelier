@@ -11,6 +11,7 @@ import '../data/table_session_service.dart';
 import 'menu_table_consensus_guest_screen.dart';
 import '../../auth/presentation/reprise_de_soiree_sheet.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 /// Rejoindre une table avec six caractères.
 ///
@@ -41,6 +42,12 @@ class JoinTableSheet extends ConsumerStatefulWidget {
 }
 
 class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('rejoindre_table');
+  }
+
   final _code = TextEditingController();
   final _nom = TextEditingController();
   bool _enCours = false;

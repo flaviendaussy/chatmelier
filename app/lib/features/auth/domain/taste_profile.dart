@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'aversion.dart';
 import '../../journal/domain/questionnaire_de_degustation.dart';
 import 'palais.dart';
 import 'wine_taste_radar.dart';
@@ -88,6 +89,11 @@ class TasteProfile {
   /// « pour vous », une bouche décrite) ou ce que le vin disait sûrement (son âge, une
   /// douceur écrite). Ce qui n'est que déduit des vins aimés n'y compte pas.
   final Map<String, Map<String, int>> observationsPalais;
+
+  /// Les plages qui plaisent, par famille et par axe, sur 0–10 (la carte des goûts, 28/10) :
+  /// tirées du journal — chaque vin goûté, sa note, sa place sur l'axe — et reportées ici
+  /// pour que les accords en tiennent compte partout, et chez les amis à table.
+  final Map<String, Map<String, List<Plage>>> zonesPalais;
   final String? friendUserId; // Set if this profile corresponds to a connected friend who has the app
 
   bool get hasApp => friendUserId != null && friendUserId!.isNotEmpty;
@@ -196,7 +202,7 @@ class TasteProfile {
     final valeurs = <String, double>{};
     final confiance = <String, double>{};
     final connus = <String>{};
-    final aversions = dislikedCharacteristics.map((d) => d.toLowerCase()).toList();
+    final aversions = Aversion.lire(dislikedCharacteristics);
     for (final axe in AxesDuPalais.de(famille)) {
       final appris = valeurPalais(famille, axe);
       final declare = palaisDeDepart[axe];
@@ -215,26 +221,29 @@ class TasteProfile {
         v = declare.clamp(0.0, 10.0);
         connus.add(axe);
       } else {
-        v = _aversion(axe, aversions) ?? AxesDuPalais.neutre(famille, axe);
+        v = _siAversion(axe, aversions) ?? AxesDuPalais.neutre(famille, axe);
       }
       valeurs[axe] = v;
       confiance[axe] = confianceSur(famille, axe);
     }
-    return PalaisDeFamille(famille: famille, valeurs: valeurs, confiance: confiance, connus: connus);
+    return PalaisDeFamille(
+      famille: famille,
+      valeurs: valeurs,
+      confiance: confiance,
+      connus: connus,
+      zones: zonesPalais[famille] ?? const {},
+    );
   }
 
-  static double? _aversion(String axe, List<String> aversions) {
-    bool dit(List<String> mots) => aversions.any((d) => mots.any(d.contains));
-    return switch (axe) {
-      AxesDuPalais.tanins when dit(['tann', 'astringent', 'râpeux']) => 2.5,
-      AxesDuPalais.fraicheur when dit(['acid', 'vif', 'vert']) => 3.0,
-      AxesDuPalais.boise when dit(['boisé', 'bois', 'vanill']) => 1.5,
-      AxesDuPalais.douceur when dit(['sucr', 'doux']) => 0.3,
-      AxesDuPalais.corps when dit(['lourd', 'alcool', 'puissant']) => 3.5,
-      AxesDuPalais.corps when dit(['léger', 'dilu']) => 7.0,
-      _ => null,
-    };
-  }
+  double? _siAversion(String axe, Set<Aversion> aversions) => switch (Aversion.deLAxe(axe)) {
+        Aversion.tanins when aversions.contains(Aversion.tanins) => 2.5,
+        Aversion.acidite when aversions.contains(Aversion.acidite) => 3.0,
+        Aversion.boise when aversions.contains(Aversion.boise) => 1.5,
+        Aversion.douceur when aversions.contains(Aversion.douceur) => 0.3,
+        Aversion.alcool when aversions.contains(Aversion.alcool) => 3.5,
+        Aversion.alcool when Aversion.fuitLaLegerete(dislikedCharacteristics) => 7.0,
+        _ => null,
+      };
 
   /// Un axe d'une famille fixé à [valeur] (nulle : effacé, le repli reprend), avec son
   /// nombre d'observations (nul : effacé).
@@ -308,6 +317,7 @@ class TasteProfile {
     this.concentrationsConnues = const [],
     this.palais = const {},
     this.observationsPalais = const {},
+    this.zonesPalais = const {},
     this.friendUserId,
   });
 
@@ -340,6 +350,7 @@ class TasteProfile {
     List<String>? concentrationsConnues,
     Map<String, Map<String, double>>? palais,
     Map<String, Map<String, int>>? observationsPalais,
+    Map<String, Map<String, List<Plage>>>? zonesPalais,
     String? friendUserId,
     bool clearFriendUserId = false,
     // Les axes à vider (clés de [axisKeys]) : un `null` passé ci-dessus garde la valeur, et
@@ -375,6 +386,7 @@ class TasteProfile {
       concentrationsConnues: concentrationsConnues ?? this.concentrationsConnues,
       palais: palais ?? this.palais,
       observationsPalais: observationsPalais ?? this.observationsPalais,
+      zonesPalais: zonesPalais ?? this.zonesPalais,
       friendUserId: clearFriendUserId ? null : (friendUserId ?? this.friendUserId),
     );
   }
@@ -408,6 +420,8 @@ class TasteProfile {
         'concentrations_connues': concentrationsConnues,
         if (palais.isNotEmpty) 'palais': palais,
         if (observationsPalais.isNotEmpty) 'observations_palais': observationsPalais,
+        if (zonesPalais.isNotEmpty)
+          'zones_palais': {for (final e in zonesPalais.entries) e.key: PalaisDeFamille.plagesVersJson(e.value)},
         if (friendUserId != null) 'friend_user_id': friendUserId,
       };
 
@@ -452,6 +466,12 @@ class TasteProfile {
       questionnairesCompleted: ((json['questionnaires_completed'] ?? json['questionnairesCompleted']) as num?)?.toInt() ?? 0,
       palais: _parFamille(json['palais'], (v) => v is num ? v.toDouble().clamp(0.0, 1.0).toDouble() : null),
       observationsPalais: _parFamille(json['observations_palais'], (v) => v is num ? v.toInt() : null),
+      zonesPalais: json['zones_palais'] is Map
+          ? {
+              for (final e in (json['zones_palais'] as Map).entries)
+                if (PalaisDeFamille.plagesDepuisJson(e.value) case final z when z.isNotEmpty) e.key.toString(): z,
+            }
+          : const {},
       friendUserId: json['friend_user_id']?.toString(),
     );
   }

@@ -69,7 +69,7 @@ const List<RegionVin> regionsIberie = [
     pays: 'Espagne',
     nom: 'Priorat & Montsant',
     elevages: {'red': Elevage(ContenantElevage.barrique, 14)},
-    alias: ['priorat', 'montsant'],
+    alias: ['priorato', 'priorat', 'montsant'],
     cepages: ['Garnacha', 'Cariñena'],
     longevites: {'red': AgingProfile(id: 'priorat', libelle: 'Priorat',
         debut: 3, picDebut: 5, picFin: 11, fin: 15)},

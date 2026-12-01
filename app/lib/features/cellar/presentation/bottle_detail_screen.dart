@@ -45,6 +45,8 @@ import '../../sommelier/presentation/sommelier_storyteller_dialog.dart';
 import 'aging_simulator_sheet.dart';
 import 'widgets/fiche_dans_ma_langue.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class BottleDetailScreen extends ConsumerStatefulWidget {
   final String id;
@@ -113,6 +115,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('fiche_bouteille');
     _loadBottleDetails();
   }
 
@@ -750,7 +753,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              trSi(sFr, 'Impossible d\'enrichir les données : {e}', 'Unable to enrich data: {e}', {'e': e}),
+              trSi(sFr, 'Impossible d\'enrichir les données : {e}', 'Unable to enrich data: {e}', {'e': messageDErreur(e)}),
             ),
             backgroundColor: Colors.redAccent,
           ),

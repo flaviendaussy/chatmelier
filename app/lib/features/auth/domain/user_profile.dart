@@ -65,6 +65,9 @@ class UserProfile {
   /// Vide, ou l'un des noms que l'app écrit faute de mieux (« User » quand un profil
   /// sans nom est enregistré, « Amateur de Vin » à l'affichage) : rien que la personne ait
   /// choisi, donc rien à remettre dans une case.
+  /// Le nom que le serveur donne en attendant : l'app le fait remplacer avant tout (30/11).
+  static const nomNeutre = 'Amateur de Vin';
+
   static bool estUnNomParDefaut(String? nom) {
     final n = nom?.trim().toLowerCase();
     return n == null || n.isEmpty || const {'user', 'utilisateur', 'amateur de vin', 'wine lover'}.contains(n);

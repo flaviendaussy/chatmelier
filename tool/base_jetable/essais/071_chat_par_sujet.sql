@@ -9,7 +9,8 @@ BEGIN
   INSERT INTO auth.users (id) VALUES (v_flavien), (v_caro) ON CONFLICT DO NOTHING;
   INSERT INTO public.profiles (id, display_name) VALUES (v_flavien, 'Flavien'), (v_caro, 'Caro') ON CONFLICT DO NOTHING;
   INSERT INTO public.cellars (owner_id, name) VALUES (v_flavien, 'London') RETURNING id INTO v_cave;
-  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_flavien, 'admin'), (v_cave, v_caro, 'editor');
+  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_flavien, 'admin'), (v_cave, v_caro, 'editor')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
 
   -- Flavien : le chat général, puis le crozes-hermitage. Caro : le chat général.
   PERFORM public.essai_session(v_flavien);

@@ -75,7 +75,7 @@ void main() {
         ]),
       );
       expect(l?.type, equals(TypeDeLien.dejaGoute));
-      expect(l?.detail, contains('8.5/10'));
+      expect(l?.detail, contains('8,5/10'));
       expect(l?.detail, contains('mars 2026'));
     });
 

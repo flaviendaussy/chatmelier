@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
@@ -6,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
@@ -22,6 +26,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   bool _isFlashOn = false;
   bool _isCapturing = false;
 
+  /// La caméra met plus longtemps que d'habitude : on propose alors les autres chemins. Les
+  /// montrer d'emblée faisait une page qui passe en un éclair (Axel, 29/11).
+  bool _tarde = false;
+  Timer? _attente;
+
   double _minZoom = 1.0;
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
@@ -30,7 +39,17 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('scan_etiquette');
+    _attendreLaCamera();
     _initCamera();
+  }
+
+  void _attendreLaCamera() {
+    _attente?.cancel();
+    _tarde = false;
+    _attente = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted && !_isInit) setState(() => _tarde = true);
+    });
   }
 
   Future<void> _initCamera() async {
@@ -103,6 +122,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   Future<void> _switchCamera() async {
     if (_cameras.length <= 1) return;
     setState(() => _isInit = false);
+    _attendreLaCamera();
     _selectedCameraIndex = (_selectedCameraIndex + 1) % _cameras.length;
     await _startCameraController(_cameras[_selectedCameraIndex]);
   }
@@ -133,6 +153,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   @override
   void dispose() {
+    _attente?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -153,7 +174,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         AppLogger.error('SCAN_SCREEN', 'Error taking picture: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur lors de la capture : $e')),
+            SnackBar(content: Text(tr('La photo n\'a pas pu être prise : {e}', 'Couldn\'t take the photo: {e}', {'e': messageDErreur(e)}))),
           );
         }
       } finally {
@@ -305,6 +326,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     }
 
     if (!_isInit || _controller == null) {
+      // Le noir de la caméra qui s'ouvre, et rien d'autre, tant qu'elle ne tarde pas.
+      if (!_tarde) return const Scaffold(backgroundColor: Colors.black, body: SizedBox.expand());
       return Scaffold(
         backgroundColor: Colors.black,
         body: Center(

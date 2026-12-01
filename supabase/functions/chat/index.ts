@@ -25,6 +25,126 @@ function json(body: unknown, status = 200, extra: Record<string, string> = {}): 
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra } })
 }
 
+// >>> Garde IA : bloc commun aux fonctions (source : tool/fonctions/bloc_garde_ia.ts) >>>
+// Recopié dans chaque fonction par `python3 tool/fonctions/synchroniser.py` : le déploiement
+// par le Dashboard demande un fichier unique. Ne pas le modifier ici, mais dans la source.
+//
+// Tout échoue FERMÉ (audit du 01/12). Sans session : refus, sauf si
+// app_config.ia_session_obligatoire vaut explicitement `false` ; un réglage illisible vaut
+// « obligatoire ». Un quota que la base ne peut pas compter arrête l'appel (503) : avant, une
+// panne de la base rendait l'IA gratuite et sans limite. Une image est jugée sur ses octets,
+// jamais sur le type qu'annonce l'appelant. Une erreur interne reste au journal de la fonction.
+
+type Personne = { id: string; anonyme: boolean }
+
+const IMAGE_MAX_OCTETS = 5 * 1024 * 1024
+const IMAGES_MAX_OCTETS = 12 * 1024 * 1024
+const requetesParAdresse = new Map<string, { n: number; jusqua: number }>()
+
+function reponseDeGarde(obj: unknown, statut: number, entetes: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(obj), { status: statut, headers: { ...corsHeaders, ...entetes, 'Content-Type': 'application/json' } })
+}
+
+/** La personne de la session (un compte, ou la session anonyme que l'app ouvre), ou nul. */
+async function personneDe(supabase: any): Promise<Personne | null> {
+  try {
+    const { data } = await supabase.auth.getUser()
+    const u = data?.user
+    return typeof u?.id === 'string' ? { id: u.id, anonyme: u.is_anonymous === true } : null
+  } catch (_) {
+    return null // jeton absent, expiré, ou clé publique seule
+  }
+}
+
+/** Compte un appel dans le quota du jour : nul s'il est permis, sinon le refus à rendre. */
+async function compterAuQuota(supabase: any, fonction: string): Promise<Response | null> {
+  for (let essai = 0; essai < 2; essai++) {
+    try {
+      const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: fonction })
+      if (!error && data?.autorise === true) return null
+      if (!error && data?.autorise === false && data.raison === 'limite') {
+        return reponseDeGarde({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
+      }
+      if (!error && data?.autorise === false && data.raison === 'sans_session') {
+        return reponseDeGarde({ error: 'session_requise' }, 401)
+      }
+      console.error(`Quota illisible (${fonction}) :`, error?.message ?? JSON.stringify(data))
+    } catch (e) {
+      console.error(`Quota illisible (${fonction}) :`, e instanceof Error ? e.message : e)
+    }
+    if (essai === 0) await new Promise((r) => setTimeout(r, 250))
+  }
+  return reponseDeGarde({ error: 'quota_indisponible' }, 503, { 'Retry-After': '5' })
+}
+
+/**
+ * La session, puis le quota (sauf `compter: false` : la fonction le compte elle-même, une fois la
+ * requête jugée valable). Sans session permise (réglage explicite), une limite par adresse.
+ */
+async function garderIA(
+  req: Request, supabase: any, fonction: string, sessionObligatoire: boolean, { compter = true, parMinute = 10 } = {},
+): Promise<{ refus: Response | null; personne: Personne | null }> {
+  const personne = await personneDe(supabase)
+  if (personne) return { refus: compter ? await compterAuQuota(supabase, fonction) : null, personne }
+  if (sessionObligatoire) return { refus: reponseDeGarde({ error: 'session_requise' }, 401), personne: null }
+  const adresse = `${fonction}:${(req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()}`
+  const maintenant = Date.now()
+  const vu = requetesParAdresse.get(adresse)
+  if (!vu || maintenant >= vu.jusqua) {
+    requetesParAdresse.set(adresse, { n: 1, jusqua: maintenant + 60_000 })
+    return { refus: null, personne: null }
+  }
+  vu.n++
+  if (vu.n <= parMinute) return { refus: null, personne: null }
+  return {
+    refus: reponseDeGarde({ error: 'trop_de_requetes' }, 429, { 'Retry-After': String(Math.ceil((vu.jusqua - maintenant) / 1000)) }),
+    personne: null,
+  }
+}
+
+/** Le type d'une image en base64, lu dans ses premiers octets, ou nul (ni JPEG, ni PNG, ni WebP). */
+function typeDeLImage(b64: string): string | null {
+  let debut = ''
+  try { debut = atob(b64.slice(0, 16)) } catch (_) { return null }
+  if (debut.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (debut.startsWith('\x89PNG')) return 'image/png'
+  if (debut.startsWith('RIFF') && debut.slice(8, 12) === 'WEBP') return 'image/webp'
+  return null
+}
+
+/** Les images d'une requête, prêtes pour Gemini, ou le refus à rendre. */
+function imagesPourGemini(images: unknown[], auPlus: number): { parts: any[]; refus: Response | null } {
+  const parts: any[] = []
+  let total = 0
+  for (const brute of images.slice(0, auPlus)) {
+    if (typeof brute !== 'string' || brute.length === 0) continue
+    const data = brute.startsWith('data:') ? brute.slice(brute.indexOf(',') + 1) : brute
+    const octets = Math.floor(data.length * 3 / 4)
+    total += octets
+    if (octets > IMAGE_MAX_OCTETS || total > IMAGES_MAX_OCTETS) {
+      return { parts: [], refus: reponseDeGarde({ error: 'image_trop_lourde' }, 413) }
+    }
+    const mimeType = typeDeLImage(data)
+    if (!mimeType) return { parts: [], refus: reponseDeGarde({ error: 'image_refusee' }, 415) }
+    parts.push({ inlineData: { data, mimeType } })
+  }
+  return { parts, refus: null }
+}
+
+/** Le corps d'une requête, sans charger une charge démesurée : un JSON, ou le refus à rendre. */
+async function lireLeCorps(req: Request, octetsMax: number): Promise<{ corps: any; refus: Response | null }> {
+  const annonce = Number(req.headers.get('content-length') ?? 0)
+  if (annonce > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+  try {
+    const brut = await req.text()
+    if (brut.length > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+    const corps = JSON.parse(brut)
+    if (corps && typeof corps === 'object' && !Array.isArray(corps)) return { corps, refus: null }
+  } catch (_) { /* illisible */ }
+  return { corps: null, refus: reponseDeGarde({ error: 'requete_illisible' }, 400) }
+}
+// <<< Garde IA <<<
+
 const GEMINI_BASE = Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com'
 // Réglable dans app_config.modeles_ia.chat (nom exact choisi par le banc d'essai). Par
 // défaut : le plus récent Flash stable.
@@ -242,7 +362,7 @@ function texteDeLaReponse(data: any): string {
 }
 // <<< Modèles Gemini <<<
 const DELAI_PAR_MODELE_MS = 30_000
-const LIMITES = { message: 2_000, contexte: 12_000 }
+const LIMITES = { message: 2_000, contexte: 12_000, historique: 10, parMessage: 1_500 }
 
 type Langue = 'fr' | 'en' | 'es' | 'it'
 const NOMS_DE_LANGUE: Record<Langue, string> = { fr: 'French (Français)', en: 'English', es: 'Spanish (Español)', it: 'Italian (Italiano)' }
@@ -318,7 +438,8 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
-    const body = await req.json()
+    const { corps: body, refus: corpsRefuse } = await lireLeCorps(req, 200_000)
+    if (corpsRefuse) return corpsRefuse
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, LIMITES.message) : ''
     const cellarId = typeof body.cellarId === 'string' ? body.cellarId : ''
     // Le sujet de la conversation (V2.5 · F4, migration 071) : aucun pour le chat général,
@@ -326,6 +447,13 @@ serve(async (req) => {
     const sujet = typeof body.sujet === 'string' && /^(vin|carte):[A-Za-z0-9_-]{1,100}$/.test(body.sujet) ? body.sujet : null
     const contexteClient = typeof body.contexte === 'string' ? body.contexte.slice(0, LIMITES.contexte) : ''
     const langue = langueDe(body.langue ?? body.languageCode)
+    // Les derniers messages de l'écran : ils servent quand le serveur n'en a gardé aucun (un
+    // compte sans cave, un message qui n'a pas pu s'écrire). Axel, 30/11 : le sommelier se
+    // représentait à chaque question, faute d'historique.
+    const historiqueClient: { role: string; content: string }[] = (Array.isArray(body.historique) ? body.historique : [])
+      .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m?.content === 'string' && m.content.trim())
+      .slice(-LIMITES.historique)
+      .map((m: any) => ({ role: m.role, content: m.content.slice(0, LIMITES.parMessage) }))
     if (!message) return json({ error: 'Message vide' }, 400)
 
     const supabase = createClient(
@@ -334,18 +462,13 @@ serve(async (req) => {
       { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } },
     )
 
-    // Le chat a toujours exigé une session ; il a maintenant aussi un quota du jour.
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return json({ error: 'Unauthorized' }, 401)
-    try {
-      const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: 'chat' })
-      if (!error && data && data.autorise === false && data.raison === 'limite') {
-        return json({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
-      }
-    } catch (_) { /* migration 052 absente : pas de quota */ }
+    // Le chat a toujours exigé une session ; il a aussi un quota du jour.
+    const { refus, personne } = await garderIA(req, supabase, 'chat', true)
+    if (refus) return refus
+    const moi = personne!.id
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!apiKey) return json({ error: 'GEMINI_API_KEY is not configured' }, 500)
+    if (!apiKey) return json({ error: 'service_indisponible' }, 503)
 
     const config = await lireConfig(supabase, ['modeles_ia'])
     const r = config.modeles_ia?.chat
@@ -357,23 +480,25 @@ serve(async (req) => {
     // sujet. L'app a déjà enregistré la question en cours ; on ne la répète pas. Sans la
     // colonne `sujet` (071 pas encore appliquée), le chat général lit tout, comme avant, et
     // un chat dédié part sans historique plutôt qu'avec celui du chat général.
+    // Sans cave, la conversation est celle de la personne, hors de toute cave.
     let historique: { role: string; content: string }[] = []
-    if (cellarId) {
-      const lire = async (parSujet: boolean) => {
-        let q = supabase.from('chat_messages').select('role, content').eq('cellar_id', cellarId).eq('user_id', user.id)
-        if (parSujet) q = sujet ? q.eq('sujet', sujet) : q.is('sujet', null)
-        const { data, error } = await q.order('created_at', { ascending: false }).limit(10)
-        if (error) throw error
-        return (data ?? []).reverse()
-      }
-      try {
-        historique = await lire(true)
-      } catch (_) {
-        if (!sujet) {
-          try { historique = await lire(false) } catch (_) { /* pas d'historique */ }
-        }
+    const lire = async (parSujet: boolean) => {
+      let q = supabase.from('chat_messages').select('role, content').eq('user_id', moi)
+      q = cellarId ? q.eq('cellar_id', cellarId) : q.is('cellar_id', null)
+      if (parSujet) q = sujet ? q.eq('sujet', sujet) : q.is('sujet', null)
+      const { data, error } = await q.order('created_at', { ascending: false }).limit(LIMITES.historique)
+      if (error) throw error
+      return (data ?? []).reverse()
+    }
+    try {
+      historique = await lire(true)
+    } catch (_) {
+      if (!sujet) {
+        try { historique = await lire(false) } catch (_) { /* pas d'historique */ }
       }
     }
+    // Rien de gardé avant cette question : l'écran, lui, se souvient.
+    if (historique.filter((m) => m.role === 'assistant').length === 0 && historiqueClient.length > 0) historique = [...historiqueClient]
     const dernier = historique[historique.length - 1]
     if (dernier && dernier.role === 'user' && dernier.content?.trim() === message) historique.pop()
 
@@ -403,7 +528,7 @@ serve(async (req) => {
     } catch (e) {
       const detail = e instanceof Error ? (e.name === 'TimeoutError' ? 'délai dépassé' : e.message) : String(e)
       console.error('chat : aucun modèle n\'a répondu', detail)
-      return json({ error: 'Aucun modèle n\'a répondu', details: [detail] }, 502)
+      return json({ error: 'aucun_modele' }, 502)
     }
     const reply = texteDeLaReponse(appel.data).trim()
     const usage = appel.data.usageMetadata ?? null
@@ -411,7 +536,8 @@ serve(async (req) => {
       reply, modele: appel.modele, usageMetadata: usage, contexte: contexteClient ? 'app' : 'serveur',
       couts: [{ fonction: 'chat_sommelier', modele: appel.modele, usageMetadata: usage, recherche: false, reflexion: appel.reflexion }],
     })
-  } catch (error: any) {
-    return json({ error: error.message }, 500)
+  } catch (error) {
+    console.error('chat :', error)
+    return json({ error: 'erreur_serveur' }, 500)
   }
 })

@@ -74,6 +74,7 @@ class TraductionDesFiches {
       'taches-ia',
       {'tache': 'traduire_fiche', 'langue': langue, 'notes': notesAEnvoyer, 'accords': accordsAEnvoyer},
       delai: const Duration(seconds: 30),
+      enFond: true,
     );
     if (!r.ok) return null;
     final resultat = r.donnees!['resultat'];

@@ -10,6 +10,7 @@ import '../../cellar/domain/bottle.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../data/terroir_resolver_service.dart';
+import '../../../shared/utils/usage.dart';
 
 final allUserBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
   final repo = ref.watch(cellarRepositoryProvider);
@@ -98,6 +99,12 @@ class ScratchMapScreen extends ConsumerStatefulWidget {
 }
 
 class _ScratchMapScreenState extends ConsumerState<ScratchMapScreen> with TickerProviderStateMixin {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('carte_a_gratter');
+  }
+
   final MapController _mapController = MapController();
   MapTileTheme _currentTileTheme = MapTileTheme.darkMatter;
   double _currentZoom = 5.8;
@@ -291,7 +298,7 @@ class _ScratchMapScreenState extends ConsumerState<ScratchMapScreen> with Ticker
     final isDesktop = Responsive.isDesktop(context);
 
     final bottlesAsync = ref.watch(allUserBottlesProvider);
-    final tastingsAsync = ref.watch(tastingLogProvider);
+    final tastingsAsync = ref.watch(mesDegustationsProvider);
 
     final bottles = bottlesAsync.value ?? const [];
     final tastings = tastingsAsync.value ?? const [];

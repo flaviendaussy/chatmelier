@@ -27,14 +27,18 @@ BEGIN
   INSERT INTO public.profiles (id, display_name) VALUES (v_flavien, 'Flavien'), (v_caro, 'Caro'), (v_marc, 'Marc')
   ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name;
   INSERT INTO public.cellars (id, name, owner_id) VALUES (v_cave, 'London', v_flavien);
-  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_flavien, 'owner'), (v_cave, v_caro, 'editor');
+  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_flavien, 'owner'), (v_cave, v_caro, 'editor')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
   INSERT INTO public.wines (name) VALUES ('Bandol') RETURNING id INTO v_vin;
 
-  -- 1. Un client qui écrit dans la boîte d'un autre : la notification reste, aucun push.
+  -- 1. Un client qui écrit dans la boîte d'un autre : refusé depuis la 083 ; avant elle, aucun push.
   PERFORM public.essai_session(v_marc);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.user_notifications (user_id, actor_id, type, title, body, par_le_serveur, pousse_le)
-  VALUES (v_flavien, v_marc, 'friend_request', 'Faux', 'Hameçon', true, now());
+  BEGIN
+    INSERT INTO public.user_notifications (user_id, actor_id, type, title, body, par_le_serveur, pousse_le)
+    VALUES (v_flavien, v_marc, 'friend_request', 'Faux', 'Hameçon', true, now());
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   RESET ROLE;
   SELECT * INTO v_notif FROM public.user_notifications WHERE body = 'Hameçon';
   IF v_notif.par_le_serveur OR v_notif.pousse_le IS NOT NULL THEN
@@ -118,8 +122,12 @@ BEGIN
     RAISE EXCEPTION 'un compte ne réserve pas un push';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  -- Marquer lu ne touche ni à l'origine ni à l'envoi.
-  UPDATE public.user_notifications SET is_read = false, pousse_le = NULL, par_le_serveur = false WHERE id = v_notif.id;
+  -- Marquer lu ne touche ni à l'origine ni à l'envoi (la 083 n'ouvre plus que la colonne is_read).
+  BEGIN
+    UPDATE public.user_notifications SET is_read = false, pousse_le = NULL, par_le_serveur = false WHERE id = v_notif.id;
+  EXCEPTION WHEN insufficient_privilege THEN
+    UPDATE public.user_notifications SET is_read = false WHERE id = v_notif.id;
+  END;
   RESET ROLE;
   SELECT * INTO v_notif FROM public.user_notifications WHERE id = v_notif.id;
   IF v_notif.pousse_le IS NULL OR NOT v_notif.par_le_serveur THEN

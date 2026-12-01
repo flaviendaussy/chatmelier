@@ -6,6 +6,14 @@
 // (`reserver_le_push`), une notification déjà écrite en base par une fonction du serveur :
 // un appel extérieur ne peut ni choisir le texte, ni le destinataire, ni renvoyer.
 //
+// Le secret partagé (audit du 01/12) : `PUSH_SECRET` ici, le même dans le coffre de la base (Vault,
+// nom `push_secret`). Posé, il est exigé dans `x-push-secret` ; absent, la fonction se comporte
+// comme avant (une notification déjà écrite par le serveur, une fois). Dans l'ordre : Vault d'abord,
+// PUSH_SECRET ensuite, sinon les push s'arrêtent entre les deux.
+//
+// Elle ne rend que « reçu » : ni le bilan, ni les erreurs de Google ou de la base, qui vont au
+// journal de la fonction.
+//
 // Secrets : FCM_SERVICE_ACCOUNT (le JSON du compte de service Firebase, posé par Flavien),
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
 //
@@ -222,8 +230,28 @@ function json(corps: unknown, statut = 200): Response {
   return new Response(JSON.stringify(corps), { status: statut, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** Comparés en temps constant : la durée de la réponse ne dit rien du secret. */
+function memeSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a)
+  const y = new TextEncoder().encode(b)
+  let ecart = x.length ^ y.length
+  for (let i = 0; i < Math.max(x.length, y.length); i++) ecart |= (x[i] ?? 0) ^ (y[i] ?? 0)
+  return ecart === 0
+}
+
+/** Pour l'essai local seulement : le bilan dans la réponse. */
+const BAVARD = Deno.env.get('PUSH_BILAN_DANS_LA_REPONSE') === 'oui'
+function rendre(bilan: Record<string, unknown>, statut = 200): Response {
+  if (statut >= 400) console.error('envoyer-push', JSON.stringify(bilan))
+  return json(BAVARD ? bilan : statut >= 400 ? { error: 'erreur' } : { recu: true }, statut)
+}
+
 serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST seulement' }, 405)
+  const secretAttendu = Deno.env.get('PUSH_SECRET') ?? ''
+  if (secretAttendu && !memeSecret(req.headers.get('x-push-secret') ?? '', secretAttendu)) {
+    return json({ error: 'interdit' }, 401)
+  }
   const corps = await req.json().catch(() => ({}))
   const id = typeof corps?.notification_id === 'string' && /^[0-9a-f-]{36}$/i.test(corps.notification_id)
     ? corps.notification_id
@@ -231,9 +259,9 @@ serve(async (req) => {
   if (!id) return json({ error: 'notification_id manquant' }, 400)
 
   const brut = Deno.env.get('FCM_SERVICE_ACCOUNT')
-  if (!brut) return json({ error: 'FCM_SERVICE_ACCOUNT non configuré' }, 500)
+  if (!brut) return rendre({ error: 'FCM_SERVICE_ACCOUNT non configuré' }, 500)
   const sa = lireLeCompteDeService(brut)
-  if (!sa) return json({ error: 'FCM_SERVICE_ACCOUNT illisible' }, 500)
+  if (!sa) return rendre({ error: 'FCM_SERVICE_ACCOUNT illisible' }, 500)
 
   const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -241,13 +269,13 @@ serve(async (req) => {
 
   // Réserver : une notification ne part qu'une fois, et seulement si le serveur l'a écrite.
   const { data: reservees, error: erreurReservation } = await serveur.rpc('reserver_le_push', { p_notification: id })
-  if (erreurReservation) return json({ error: `réservation : ${erreurReservation.message}` }, 500)
+  if (erreurReservation) return rendre({ error: `réservation : ${erreurReservation.message}` }, 500)
   const n = (reservees as Notification[] | null)?.[0]
-  if (!n) return json({ envoye: false, raison: 'deja_envoyee_ou_inconnue' })
+  if (!n) return rendre({ envoye: false, raison: 'deja_envoyee_ou_inconnue' })
 
   const { data: appareils } = await serveur.from('appareils_push')
     .select('jeton, plateforme, langue, decalage_min, preferences').eq('user_id', n.user_id)
-  if (!appareils || appareils.length === 0) return json({ envoye: false, raison: 'aucun_appareil' })
+  if (!appareils || appareils.length === 0) return rendre({ envoye: false, raison: 'aucun_appareil' })
 
   let nomActeur = ''
   if (n.actor_id) {
@@ -261,7 +289,7 @@ serve(async (req) => {
   try {
     jeton = await jetonGoogle(sa)
   } catch (e) {
-    return json({ error: String(e) }, 502)
+    return rendre({ error: String(e) }, 502)
   }
 
   const bilan = { envoyes: 0, calmes: 0, coupes: 0, oublies: 0, erreurs: [] as string[] }
@@ -307,5 +335,5 @@ serve(async (req) => {
     }
   }
   if (bilan.erreurs.length > 0) console.error('envoyer-push', n.id, bilan.erreurs)
-  return json({ envoye: bilan.envoyes > 0, ...bilan })
+  return rendre({ envoye: bilan.envoyes > 0, ...bilan })
 })

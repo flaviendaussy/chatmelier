@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'admob_config.dart';
+import 'domain/reglages_de_la_pub.dart';
+import 'pub_compilee.dart';
 import '../../shared/utils/app_logger.dart';
 import 'mesure_des_pubs.dart';
 import 'package:uuid/uuid.dart';
+import 'dart:io' show Platform;
+import 'package:app_tracking_transparency/app_tracking_transparency.dart';
+import 'package:flutter/foundation.dart';
 
 final admobServiceProvider = Provider<AdMobService>((ref) {
   return AdMobService();
@@ -78,11 +84,30 @@ class AdMobService {
     }).catchError((_) {});
   }
 
-  /// Initializes the Google Mobile Ads SDK on supported mobile platforms with UMP GDPR consent.
-  Future<void> initialize() async {
-    if (_isInitialized) return;
+  Future<void>? _initialisation;
+
+  /// Le SDK est prêt, avec le consentement : avant cela, aucune pub ne se charge.
+  bool get pret => _isInitialized;
+
+  /// Prépare la pub : réglage de la console, consentement (RGPD), suivi d'Apple, SDK, dans cet
+  /// ordre. Rien ne s'ouvre si la pub est coupée ; une seule préparation à la fois.
+  ///
+  /// À n'appeler qu'une fois l'âge légal déclaré (`PorteDeLAge`) : aucune fenêtre ne passe devant.
+  Future<void> initialize() {
+    if (_isInitialized) return Future.value();
+    return _initialisation ??= _preparer().whenComplete(() {
+      if (!_isInitialized) _initialisation = null;
+    });
+  }
+
+  Future<void> _preparer() async {
     if (!AdMobConfig.isPlatformSupported) {
-      AppLogger.debug('ADMOB', 'Platform not supported for native AdMob (Web/Desktop).');
+      AppLogger.debug('ADMOB', 'Pas de pub sur cet appareil');
+      return;
+    }
+    await ReglagesDeLaPub.lecture;
+    if (!ReglagesDeLaPub.pubActive) {
+      AppLogger.info('ADMOB', 'Pub coupée : ni consentement, ni suivi, ni SDK');
       return;
     }
 
@@ -96,52 +121,99 @@ class AdMobService {
       }
     } catch (_) {}
 
-    final completer = Completer<void>();
-
+    await _demanderLeConsentement();
+    // Le formulaire a pu échouer (réseau) : ce que la personne a décidé la dernière fois vaut
+    // encore, et Google seul sait si une pub peut partir. Dans le doute, aucune.
+    var permis = false;
     try {
-      // UMP Consent flow for European Regulations (GDPR)
-      final params = ConsentRequestParameters();
-      ConsentInformation.instance.requestConsentInfoUpdate(
-        params,
-        () async {
-          ConsentForm.loadAndShowConsentFormIfRequired((FormError? formError) async {
-            if (formError != null) {
-              AppLogger.warning('ADMOB', 'UMP ConsentForm error: ${formError.message} (code: ${formError.errorCode})');
-            }
-            final canRequest = await ConsentInformation.instance.canRequestAds();
-            AppLogger.debug('ADMOB', 'UMP consent resolved. canRequestAds: $canRequest');
-            if (canRequest) {
-              await _initMobileAds();
-            } else {
-              AppLogger.warning('ADMOB', 'Ads cannot be requested per current UMP consent state.');
-            }
-            if (!completer.isCompleted) completer.complete();
-          });
-        },
-        (FormError formError) async {
-          AppLogger.warning('ADMOB', 'ConsentInfoUpdate failed: ${formError.message} (code: ${formError.errorCode}). Proceeding with standard init.');
-          await _initMobileAds();
-          if (!completer.isCompleted) completer.complete();
-        },
-      );
-    } catch (e, st) {
-      AppLogger.warning('ADMOB', 'Error setting up UMP consent: $e. Proceeding with standard init.', e);
-      AppLogger.error('ADMOB', 'UMP consent error details', e, st);
-      await _initMobileAds();
-      if (!completer.isCompleted) completer.complete();
+      permis = await ConsentInformation.instance.canRequestAds();
+    } on MissingPluginException {
+      AppLogger.debug('ADMOB', 'SDK absent de ce binaire');
+      return;
+    } catch (e) {
+      AppLogger.warning('ADMOB', 'Consentement illisible : pas de pub ($e)');
+    }
+    if (!permis) {
+      AppLogger.info('ADMOB', 'Pas de pub sans consentement');
+      return;
+    }
+    await _initMobileAds();
+  }
+
+  /// Le formulaire de consentement (RGPD), s'il est dû. Rend la main dans tous les cas.
+  Future<void> _demanderLeConsentement() async {
+    final fini = Completer<void>();
+    void finir() {
+      if (!fini.isCompleted) fini.complete();
     }
 
-    // Await up to 3 seconds for UMP & Mobile Ads to initialize so ads can start loading
-    await completer.future.timeout(
-      const Duration(seconds: 3),
-      onTimeout: () {
-        AppLogger.debug('ADMOB', 'UMP consent setup still resolving in background.');
-      },
-    );
+    try {
+      ConsentInformation.instance.requestConsentInfoUpdate(
+        ConsentRequestParameters(),
+        () {
+          ConsentForm.loadAndShowConsentFormIfRequired((FormError? erreur) {
+            if (erreur != null) {
+              AppLogger.warning('ADMOB', 'UMP ConsentForm error: ${erreur.message} (code: ${erreur.errorCode})');
+            }
+            finir();
+          });
+        },
+        (FormError erreur) {
+          AppLogger.warning('ADMOB', 'ConsentInfoUpdate failed: ${erreur.message} (code: ${erreur.errorCode})');
+          finir();
+        },
+      );
+    } on MissingPluginException {
+      finir();
+    } catch (e) {
+      AppLogger.warning('ADMOB', 'Consentement non demandé : $e');
+      finir();
+    }
+    // Une personne peut prendre son temps devant le formulaire ; on ne l'attend pas pour toujours.
+    await fini.future.timeout(const Duration(minutes: 5), onTimeout: finir);
+  }
+
+  /// La personne a-t-elle refusé, dans le formulaire européen, qu'on range ou lise quoi que ce
+  /// soit sur son téléphone (finalité 1 du cadre IAB) ? Alors on ne lui repose pas la question
+  /// sous la forme du suivi d'Apple.
+  Future<bool> _consentementRefuse() async {
+    try {
+      final brut = SharedPreferencesAsync();
+      if (await brut.getInt('IABTCF_gdprApplies') != 1) return false;
+      final finalites = await brut.getString('IABTCF_PurposeConsents') ?? '';
+      return !finalites.startsWith('1');
+    } catch (_) {
+      // Illisible : on ne demande pas.
+      return true;
+    }
+  }
+
+  /// La demande de suivi d'Apple (ATT, 29/10), une fois le consentement réglé et avant la
+  /// première pub : sans accord, l'iPhone ne sert que des pubs non personnalisées. Si le
+  /// message d'explication du consentement (AdMob → Confidentialité et messages) l'a déjà
+  /// posée, on ne la repose pas — iOS ne la montre de toute façon qu'une fois, et un refus
+  /// ne change rien d'autre dans l'app.
+  Future<void> _demanderLeSuiviSurIphone() async {
+    // Sans la pub compilée, `Info.plist` n'a pas la phrase du suivi : la demander ferait planter iOS.
+    if (kIsWeb || !Platform.isIOS || !PubCompilee.surIphone) return;
+    try {
+      if (await AppTrackingTransparency.trackingAuthorizationStatus != TrackingStatus.notDetermined) return;
+      if (await _consentementRefuse()) {
+        AppLogger.info('ADMOB', 'Consentement refusé : le suivi n\'est pas demandé');
+        return;
+      }
+      // iOS l'ignore si l'app n'est pas encore active : un instant après le premier écran.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final reponse = await AppTrackingTransparency.requestTrackingAuthorization();
+      AppLogger.info('ADMOB', 'Suivi publicitaire (ATT) : ${reponse.name}');
+    } catch (e) {
+      AppLogger.warning('ADMOB', 'Demande de suivi (ATT) impossible : $e');
+    }
   }
 
   Future<void> _initMobileAds() async {
     if (_isInitialized) return;
+    await _demanderLeSuiviSurIphone();
     try {
       if (AdMobConfig.testDeviceIds.isNotEmpty) {
         await MobileAds.instance.updateRequestConfiguration(
@@ -157,6 +229,8 @@ class AdMobService {
       AppLogger.debug('ADMOB', 'MobileAds SDK initialized. Adapters: [$adapterStatuses]');
       preloadRewardedAd();
       preloadAppOpenAd();
+    } on MissingPluginException {
+      AppLogger.debug('ADMOB', 'SDK absent de ce binaire');
     } catch (e, st) {
       AppLogger.error('ADMOB', 'MobileAds initialization failed: $e', e, st);
     }
@@ -164,7 +238,7 @@ class AdMobService {
 
   /// Displays the UMP Privacy Options form so users can review/update consent at any time.
   Future<void> showPrivacyOptionsForm({void Function(FormError? error)? onDismissed}) async {
-    if (!AdMobConfig.isPlatformSupported) return;
+    if (!ReglagesDeLaPub.pubActive) return;
     try {
       await ConsentForm.showPrivacyOptionsForm((FormError? formError) {
         if (formError != null) {
@@ -179,7 +253,7 @@ class AdMobService {
 
   /// Checks if privacy options button is required for current user jurisdiction.
   Future<bool> isPrivacyOptionsRequired() async {
-    if (!AdMobConfig.isPlatformSupported) return false;
+    if (!ReglagesDeLaPub.pubActive) return false;
     try {
       final status = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus();
       return status == PrivacyOptionsRequirementStatus.required;
@@ -211,7 +285,8 @@ class AdMobService {
 
   /// Preloads a rewarded ad in the background so it is instantly ready when the user initiates a scan.
   void preloadRewardedAd() {
-    if (!AdMobConfig.isPlatformSupported || _isAdLoading || _rewardedAd != null) {
+    // Rien ne se charge avant le consentement et l'initialisation, ni quand la pub est coupée.
+    if (!ReglagesDeLaPub.pubActive || !_isInitialized || _isAdLoading || _rewardedAd != null) {
       return;
     }
 
@@ -253,12 +328,11 @@ class AdMobService {
     String emplacement = 'autre',
   }) async {
     if (_videoPerimee) assurerUnePubPrete();
-    if (!AdMobConfig.isPlatformSupported || _rewardedAd == null) {
+    if (!ReglagesDeLaPub.pubActive) return false;
+    if (_rewardedAd == null) {
       // Le revenu perdu sur un geste payant : on le compte (« Vidéo indisponible » dans les
       // journaux, par emplacement) pour savoir ce que coûte le réseau faible des restaurants.
-      if (AdMobConfig.isPlatformSupported) {
-        AppLogger.info('ADMOB', 'Vidéo indisponible : $emplacement');
-      }
+      AppLogger.info('ADMOB', 'Vidéo indisponible : $emplacement');
       // Replenish for next time
       preloadRewardedAd();
       return false;
@@ -321,7 +395,7 @@ class AdMobService {
 
   /// Preloads an App Open ad in the background.
   Future<bool> preloadAppOpenAd() {
-    if (!pubALOuverture || !AdMobConfig.isPlatformSupported) {
+    if (!pubALOuverture || !ReglagesDeLaPub.pubActive || !_isInitialized) {
       return Future.value(false);
     }
     if (isAppOpenAdAvailable) {

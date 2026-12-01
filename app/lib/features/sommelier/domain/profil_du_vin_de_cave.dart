@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../../shared/utils/sans_accents.dart';
 import '../../auth/domain/wine_taste_radar.dart';
 import '../../cellar/domain/vins_connus/vins_connus.dart';
@@ -28,7 +30,8 @@ class ProfilDuVinDeCave {
     // n'est pas fait de pinot.
     final deLaCouleur = switch (couleur) {
       'red' || 'rose' => const [_rouges],
-      'white' || 'dessert' => const [_blancs],
+      // Un vin orange est un blanc qui a macéré : mêmes cépages.
+      'white' || 'dessert' || 'orange' => const [_blancs],
       _ => const <Map<String, Map<String, double>>>[],
     };
     // Le cépage écrit dans le nom passe avant ceux de la région : « Ungrafted Cinsault » de
@@ -78,35 +81,59 @@ class ProfilDuVinDeCave {
                             const <String>[])
                         .map(_norm)
                         .toList();
-    // Les cépages d'une cuvée connue se lisent d'abord dans la table de sa couleur : le
-    // grenache blanc d'un Châteauneuf blanc n'est pas le grenache d'un rouge.
-    final tables = deLaFiche.isNotEmpty
-        ? const [_rouges, _blancs]
-        : deLaCuvee.isNotEmpty
-            ? (couleur == 'red' || couleur == 'rose' ? const [_rouges, _blancs] : const [_blancs, _rouges])
-            : deLaCouleur;
-    final connus = [
-      for (final c in cepages)
-        if ([for (final t in tables) ...t.entries].where((e) => c.contains(e.key)).firstOrNull case final e?) e.value,
-    ];
+    // Les cépages se lisent d'abord dans la table de la couleur : le grenache blanc d'un
+    // Châteauneuf blanc n'est pas le grenache d'un rouge, ni le pinot noir d'un blanc de noirs
+    // celui d'un bourgogne rouge.
+    final tables = deLaFiche.isNotEmpty || deLaCuvee.isNotEmpty
+        ? (couleur == 'red' || couleur == 'rose' ? const [_rouges, _blancs] : const [_blancs, _rouges])
+        : deLaCouleur;
+    final connus = <Map<String, double>>[];
+    final parts = <double?>[];
+    for (final (i, c) in cepages.indexed) {
+      final delta = duCepage(c, tables);
+      if (delta == null) continue;
+      connus.add(delta);
+      parts.add(deLaFiche.isNotEmpty ? wine.grapes.where((g) => _norm(g.name).isNotEmpty).elementAtOrNull(i)?.pct : null);
+    }
     if (connus.isNotEmpty) {
-      // Un assemblage pèse chaque cépage à parts égales : sans les proportions, on ne
+      // Les proportions de la fiche, quand elle les donne : un cabernet à 85 % pèse plus que son
+      // petit verdot à 3 %. Sans elles, un assemblage pèse chaque cépage à parts égales : on ne
       // prétend pas savoir lequel domine. Les listes de la base, elles, vont du dominant
-      // au moindre : le premier pèse le plus (1, 1/2, 1/3…), et le petit verdot d'un
-      // Château Margaux ne compte plus autant que son cabernet.
+      // au moindre : le premier pèse le plus (1, 1/2, 1/3…).
       final ordonnes = deLaFiche.isEmpty && (deLaCuvee.isNotEmpty || deLaBase.isNotEmpty);
-      final rangs = [for (var i = 0; i < connus.length; i++) ordonnes ? 1 / (i + 1) : 1.0];
+      final dites = [for (final x in parts) if (x != null && x > 0) x];
+      final tues = parts.length - dites.length;
+      // Les cépages sans proportion se partagent ce qui reste, et jamais plus que le moindre de ceux
+      // qui en ont une.
+      final reste = dites.isEmpty || tues == 0
+          ? 0.0
+          : _min((100 - dites.fold(0.0, (s, x) => s + x)).clamp(0.0, 100.0) / tues, dites.reduce(_min));
+      final rangs = [
+        for (var i = 0; i < connus.length; i++)
+          if (dites.isEmpty) (ordonnes ? 1 / (i + 1) : 1.0) else (parts[i] != null && parts[i]! > 0 ? parts[i]! : reste),
+      ];
       final total = rangs.fold(0.0, (s, r) => s + r);
-      for (var i = 0; i < connus.length; i++) {
-        p.ajouter(connus[i], rangs[i] / total);
+      if (total > 0) {
+        for (var i = 0; i < connus.length; i++) {
+          p.ajouter(connus[i], rangs[i] / total);
+        }
       }
     }
 
     // 2. Le lieu, quand il dit plus que le cépage : un chardonnay de Chablis n'est pas
     // un chardonnay de Meursault.
-    final lieu = _norm('${appellation ?? ''} ${wine.subRegion ?? ''} ${wine.region} ${wine.name}');
-    for (final e in _parLieu.entries) {
-      if (lieu.contains(e.key)) p.ajouter(e.value, 1);
+    //
+    // L'appellation d'abord ; le nom seulement quand elle manque : le « Domaine de l'Hermitage » est à
+    // Bandol. Par mots entiers, et le lieu le plus précis : Crozes-Hermitage n'est pas l'Hermitage.
+    // Un lieu ne parle que de ses couleurs : un Bandol rosé n'a pas de tanins.
+    final lieu = ' ${_norm('${appellation ?? wine.name} ${wine.subRegion ?? ''} ${wine.region}')}';
+    final lieuxDits = [
+      for (final l in _parLieu)
+        if (lieu.contains(' ${l.nom}')) l,
+    ];
+    for (final l in lieuxDits) {
+      final plusPrecis = lieuxDits.any((x) => x.nom.length > l.nom.length && x.nom.contains(l.nom));
+      if (!plusPrecis && l.couleurs.contains(couleur)) p.ajouter(l.delta, 1);
     }
 
     // 3. L'élevage : celui de la fiche, sinon celui de l'appellation (contenant et durée).
@@ -128,6 +155,16 @@ class ProfilDuVinDeCave {
       p.oak = _max(p.oak, 3.5);
     } else if (contenant != null && contenant != ContenantElevage.bouteille) {
       p.oak = _min(p.oak, 1.0);
+    }
+    // Ce que l'étiquette dit de l'élevage, quand la fiche n'en dit rien (28/10).
+    if (deLaFicheContenant == null) {
+      switch (mentionDElevage(wine)) {
+        case (final min?, _):
+          p.oak = _max(p.oak, min);
+        case (_, final max?):
+          p.oak = _min(p.oak, max);
+        default:
+      }
     }
 
     // 4. Le degré : la chaleur et l'ampleur.
@@ -183,32 +220,121 @@ class ProfilDuVinDeCave {
     return p.borne();
   }
 
-  static ContenantElevage? _contenantDeLaFiche(Wine wine) {
-    final t = _norm('${wine.elevageType ?? ''} ${wine.barrelAging ?? ''}');
-    if (t.isEmpty) return null;
-    if (t.contains('foudre') || t.contains('demi muid') || t.contains('grand fut')) return ContenantElevage.foudre;
-    if (t.contains('barrique') || t.contains('fut') || t.contains('chene') || t.contains('oak') || t.contains('barrel')) {
-      return ContenantElevage.barrique;
+  /// Le boisé que dit l'étiquette, (au moins, au plus) sur 10 :
+  ///   · les mentions espagnoles sont des durées minimales sous bois (Rioja : Crianza et
+  ///     Reserva un an, Gran Reserva deux) — un Gran Reserva se lisait boisé à 6, comme un
+  ///     Bordeaux ordinaire ;
+  ///   · une Riserva italienne, une Garrafeira portugaise vieillissent longtemps, le plus
+  ///     souvent sous bois ;
+  ///   · « élevé en fût », « barrique », « oak aged », dans toutes les langues ;
+  ///   · « non boisé », « unoaked », « cuve inox » : le contraire.
+  static (double?, double?) mentionDElevage(Wine wine) {
+    final nom = ' ${_norm('${wine.name} ${wine.cuveeParcel ?? ''} ${wine.classification ?? ''}')} ';
+    final pays = _norm(wine.country);
+    bool dit(List<String> mots) => mots.any((m) => nom.contains(' $m '));
+    if (dit(['non boise', 'sans bois', 'unoaked', 'no oak', 'cuve inox', 'inox', 'sin barrica'])) return (null, 1.5);
+    if (pays.contains('espagne') || pays.contains('spain') || pays.contains('espana')) {
+      if (dit(['gran reserva'])) return (7.5, null);
+      if (dit(['reserva', 'crianza'])) return (6.25, null);
     }
-    if (t.contains('amphore') || t.contains('amphora') || t.contains('jarre')) return ContenantElevage.amphore;
-    if (t.contains('oeuf') || t.contains('egg')) return ContenantElevage.oeuf;
-    if (t.contains('beton') || t.contains('concrete')) return ContenantElevage.beton;
-    if (t.contains('inox') || t.contains('steel') || t.contains('cuve')) return ContenantElevage.inox;
-    if (t.contains('bouteille') || t.contains('bottle')) return ContenantElevage.bouteille;
+    if (dit(['eleve en fut', 'eleve en futs', 'elevee en fut', 'elevee en futs', 'fut de chene', 'futs de chene', 'barrique',
+        'barriques', 'oak aged', 'barrel aged', 'aged in oak', 'barrel fermented', 'fermente en fut', 'barricato'])) {
+      return (6.5, null);
+    }
+    if ((pays.contains('italie') || pays.contains('italy') || pays.contains('italia')) && dit(['riserva'])) return (5.5, null);
+    if (pays.contains('portugal') && dit(['garrafeira'])) return (6.0, null);
+    return (null, null);
+  }
+
+  /// L'élevage de ce vin est-il connu — par sa fiche, le cahier des charges de son
+  /// appellation ou ce que dit l'étiquette ? Sinon, le questionnaire demande son bois.
+  static bool elevageConnu(Wine wine) {
+    // Un rosé, une bulle ne voient presque jamais de bois : rien à demander.
+    final couleur = _norm(wine.type);
+    if (couleur.contains('ros') || couleur.contains('sparkl') || couleur.contains('effervesc') || couleur.contains('bulle')) {
+      return true;
+    }
+    if (_contenantDeLaFiche(wine) != null || wine.elevageMois != null) return true;
+    if (mentionDElevage(wine) != (null, null)) return true;
+    final cepages = [for (final g in wine.grapes) g.name];
+    return WineWorld.elevage(
+          pays: wine.country,
+          region: wine.region,
+          appellation: wine.appellation ??
+              (WineWorld.appellationDansLeNom(wine.name, pays: wine.country) ? wine.name : null),
+          nom: wine.name,
+          producteur: wine.producer,
+          type: wine.type,
+          cepages: cepages,
+        ) !=
+        null;
+  }
+
+  /// Ce que la fiche dit de l'élevage, dans l'ordre où il faut le lire.
+  static final List<(RegExp, ContenantElevage)> _contenants = [
+    // Le contraire d'abord : « unoaked », « no oak », « non élevé en fût » contiennent le mot du bois.
+    (
+      RegExp(r'\bunoaked\b|\bun oaked\b|\bno (new )?oak\b|\bwithout oak\b|\bno barrels?\b|\bnon boisee?s?\b|\bsans (bois|fut|futs|barriques?|chene)\b|'
+          r'\b(non|pas|jamais|ni) (eleve|elevee|vieilli|vieillie|passe|passee|de passage|d elevage)s?( en| sous| de)? (fut|futs|bois|barriques?|chene)\b|'
+          r'\baucun (elevage|passage|bois|fut)|\bsin (barrica|crianza|madera)\b|\bsenza legno\b'),
+      ContenantElevage.inox,
+    ),
+    (RegExp(r'\bfoudres?\b|\bdemi muids?\b|\bgrands? futs?\b|\bbotti?\b|\bbotte\b'), ContenantElevage.foudre),
+    (RegExp(r'\bbarri(que|ca|co|l)|\bfuts?\b|\bchene|\boak|\bbarrel|\broble\b'), ContenantElevage.barrique),
+    (RegExp(r'\bamphor|\banfora|\bjarres?\b|\bqvevri\b|\btinaja|\btalha'), ContenantElevage.amphore),
+    (RegExp(r'\boeufs?\b|\beggs?\b'), ContenantElevage.oeuf),
+    (RegExp(r'\bbeton|\bconcrete\b|\bcemento\b|\bcement\b'), ContenantElevage.beton),
+    // « cuve », et non « cuvée ».
+    (RegExp(r'\binox\b|\bsteel\b|\bcuves?\b|\bacciaio\b|\bacero\b|\btanks?\b'), ContenantElevage.inox),
+    (RegExp(r'\bbouteilles?\b|\bbottles?\b'), ContenantElevage.bouteille),
+  ];
+
+  static ContenantElevage? _contenantDeLaFiche(Wine wine) {
+    final t = ' ${_norm('${wine.elevageType ?? ''} ${wine.barrelAging ?? ''}')} ';
+    if (t.trim().isEmpty) return null;
+    for (final (motif, contenant) in _contenants) {
+      if (motif.hasMatch(t)) return contenant;
+    }
     return null;
   }
 
-  static String _norm(String s) => sansAccents(s).replaceAll('-', ' ');
+  static final _ponctuation = RegExp(r"[-'.’]+");
+  static final _blancsDeSuite = RegExp(r'\s+');
+  static String _norm(String s) => sansAccents(s).replaceAll(_ponctuation, ' ').replaceAll(_blancsDeSuite, ' ').trim();
+
+  /// Ce que change un cépage : le nom le plus long qui s'y lit, par mots (« grenache blanc » avant
+  /// « grenache », « cabernet sauvignon » avant « sauvignon »). À longueur égale, la première table.
+  @visibleForTesting
+  static Map<String, double>? duCepage(String cepage, List<Map<String, Map<String, double>>> tables) {
+    final c = ' ${_norm(cepage)} ';
+    String? trouve;
+    Map<String, double>? delta;
+    for (final table in tables) {
+      for (final e in table.entries) {
+        if (trouve != null && e.key.length <= trouve.length) continue;
+        // Un début de mot suffit (« macab » lit macabeu et macabeo), sauf pour un nom très court.
+        if (c.contains(e.key.length <= 3 ? ' ${e.key} ' : ' ${e.key}')) {
+          trouve = e.key;
+          delta = e.value;
+        }
+      }
+    }
+    return delta;
+  }
+
+  @visibleForTesting
+  static List<Map<String, Map<String, double>>> get tablesDesCepages => const [_rouges, _blancs];
 
   /// Des cépages qui sont aussi des lieux : dans un nom, « Vino Nobile di Montepulciano »
   /// est un sangiovese, et « país » se lit sur bien des étiquettes qui n'en contiennent pas.
-  static const _lieuxPlutotQueCepages = {'montepulciano', 'pais'};
+  /// De même « Côtes de Duras », Jaén, un « Moulin du Meunier », un vin « prieto ».
+  static const _lieuxPlutotQueCepages = {'montepulciano', 'pais', 'duras', 'jaen', 'meunier', 'prieto', 'greco', 'ruche', 'cesar', 'vidal', 'petit rouge'};
   static double _max(double a, double b) => a > b ? a : b;
   static double _min(double a, double b) => a < b ? a : b;
 
-  /// Ce qu'un cépage change au profil de sa couleur. Chaque clé est cherchée telle quelle
-  /// dans le nom normalisé du cépage ; « cabernet sauvignon » passe avant le « sauvignon »
-  /// des blancs parce que les rouges sont lus d'abord.
+  /// Ce qu'un cépage change au profil de sa couleur : la clé la plus longue qui se lit dans le nom
+  /// normalisé du cépage ([duCepage]). Un essai tient la liste complète : chaque cépage de la base
+  /// des vins connus (`Cep`) y a sa ligne.
   static const Map<String, Map<String, double>> _rouges = {
     'syrah': {'spice': 4.0, 'body': 1.0, 'tannin': 1.0, 'ripeFruit': 0.5},
     'shiraz': {'spice': 3.5, 'body': 1.5, 'tannin': 1.0, 'ripeFruit': 1.0},
@@ -275,6 +401,59 @@ class ProfilDuVinDeCave {
     'bobal': {'tannin': 1.0, 'freshFruit': 1.0, 'acidity': 0.5},
     'listan negro': {'tannin': -0.5, 'spice': 1.0, 'freshFruit': 1.0, 'minerality': 1.0},
     'pais': {'tannin': -0.5, 'freshFruit': 1.0, 'body': -1.0},
+    // Les cépages qui manquaient à la base des vins connus (01/12).
+    'fer servadou': {'tannin': 0.5, 'spice': 1.0, 'freshFruit': 1.0},
+    'duras': {'spice': 1.5, 'tannin': 0.3, 'freshFruit': 0.5},
+    'meunier': {'freshFruit': 1.5, 'acidity': 0.5, 'tannin': -1.5, 'body': -0.5},
+    'pineau d aunis': {'spice': 2.0, 'tannin': -1.0, 'freshFruit': 1.0, 'body': -1.5},
+    'counoise': {'spice': 1.0, 'tannin': -1.0, 'freshFruit': 1.0, 'acidity': 0.3},
+    'vaccarese': {'spice': 1.0, 'tannin': 0.3, 'freshFruit': 0.3},
+    'terret noir': {'tannin': -1.0, 'body': -0.5, 'freshFruit': 1.0},
+    'muscardin': {'freshFruit': 1.0, 'spice': 0.5, 'body': -0.5, 'tannin': -0.5},
+    'tibouren': {'tannin': -1.5, 'freshFruit': 1.0, 'spice': 0.8, 'body': -0.5},
+    'braquet': {'tannin': -1.5, 'freshFruit': 1.5, 'body': -1.0},
+    'folle noire': {'freshFruit': 1.0, 'spice': 0.5, 'tannin': 0.3},
+    'brachetto': {'tannin': -2.0, 'freshFruit': 2.0, 'body': -1.5},
+    'ruche': {'spice': 1.5, 'freshFruit': 1.0, 'tannin': 0.3},
+    'canaiolo': {'tannin': -0.5, 'freshFruit': 1.0},
+    'colorino': {'tannin': 1.0, 'body': 0.5},
+    'corvinone': {'acidity': 0.8, 'freshFruit': 1.0, 'tannin': 0.3},
+    'rondinella': {'freshFruit': 1.0, 'tannin': -0.5, 'acidity': 0.3},
+    'molinara': {'tannin': -1.5, 'body': -1.0, 'acidity': 0.5},
+    'oseleta': {'tannin': 2.0, 'body': 1.0},
+    'refosco': {'acidity': 1.5, 'tannin': 0.8, 'freshFruit': 0.5},
+    'lambrusco': {'acidity': 1.0, 'freshFruit': 2.0, 'body': -1.0, 'tannin': -0.5},
+    'negroamaro': {'ripeFruit': 1.5, 'tannin': 0.8, 'body': 1.0, 'spice': 0.5},
+    'lacrima': {'spice': 1.0, 'freshFruit': 1.5, 'tannin': -0.3},
+    'carinena': {'tannin': 1.0, 'spice': 1.0, 'acidity': 0.5},
+    'prieto': {'acidity': 0.8, 'tannin': 0.5, 'freshFruit': 1.0},
+    'tinta barroca': {'ripeFruit': 1.5, 'body': 0.5, 'tannin': -0.3},
+    'tinto cao': {'spice': 1.0, 'acidity': 0.5, 'tannin': 0.5},
+    'sousao': {'acidity': 2.0, 'tannin': 1.0, 'body': 0.5},
+    'jaen': {'freshFruit': 1.5, 'acidity': 0.3, 'tannin': -0.3},
+    'alfrocheiro': {'freshFruit': 1.0, 'tannin': -0.3, 'acidity': 0.5},
+    'tinta negra': {'ripeFruit': 0.5, 'tannin': -0.5},
+    'sankt laurent': {'tannin': -0.3, 'freshFruit': 1.5, 'spice': 0.5, 'acidity': 0.8},
+    'st laurent': {'tannin': -0.3, 'freshFruit': 1.5, 'spice': 0.5, 'acidity': 0.8},
+    'kadarka': {'tannin': -1.0, 'spice': 1.5, 'freshFruit': 1.0, 'body': -1.0},
+    'mandilaria': {'tannin': 1.5, 'acidity': 0.5},
+    'cornalin': {'acidity': 0.5, 'tannin': 0.5, 'freshFruit': 1.0},
+    'humagne rouge': {'tannin': 0.3, 'spice': 1.0, 'freshFruit': 0.8, 'body': -0.3},
+    'bonarda': {'freshFruit': 1.0, 'ripeFruit': 0.5, 'tannin': -0.5},
+    'mataro': {'tannin': 1.5, 'body': 1.0, 'spice': 2.0, 'ripeFruit': 0.5},
+    'cesar': {'tannin': 1.5, 'body': 0.5, 'freshFruit': 0.5},
+    'grolleau': {'tannin': -1.5, 'freshFruit': 1.5, 'body': -1.5, 'acidity': 0.5},
+    'piedirosso': {'tannin': -0.5, 'freshFruit': 1.0, 'acidity': -0.3},
+    'nero di troia': {'tannin': 1.5, 'body': 0.5, 'ripeFruit': 0.5},
+    'gaglioppo': {'tannin': 1.0, 'acidity': 0.5, 'spice': 0.5, 'body': -0.3},
+    'cesanese': {'spice': 1.0, 'freshFruit': 0.8, 'tannin': 0.3},
+    'perricone': {'tannin': 1.0, 'spice': 0.5, 'body': 0.5},
+    'bovale': {'tannin': 1.2, 'body': 0.8, 'ripeFruit': 0.5},
+    'fumin': {'tannin': 1.0, 'spice': 1.0, 'acidity': 0.5},
+    'petit rouge': {'freshFruit': 1.5, 'tannin': -0.5, 'acidity': 0.5},
+    'espadeiro': {'acidity': 1.5, 'freshFruit': 1.0, 'body': -1.0},
+    'vinhao': {'acidity': 2.0, 'tannin': 1.0, 'body': 0.5},
+    'rufete': {'tannin': -0.5, 'freshFruit': 1.0, 'body': -0.5},
   };
 
   static const Map<String, Map<String, double>> _blancs = {
@@ -347,34 +526,97 @@ class ProfilDuVinDeCave {
     'pecorino': {'acidity': 1.0, 'minerality': 1.0},
     'glera': {'freshFruit': 1.0, 'body': -1.0},
     'bacchus': {'acidity': 1.0, 'freshFruit': 1.5},
+    // Les cépages qui manquaient à la base des vins connus (01/12).
+    'muscadelle': {'ripeFruit': 1.0, 'freshFruit': 0.5, 'acidity': -0.5},
+    'courbu': {'acidity': 1.0, 'body': 0.5, 'ripeFruit': 0.5},
+    'mauzac': {'acidity': 0.5, 'freshFruit': 1.0},
+    'len de l el': {'body': 0.5, 'ripeFruit': 0.5, 'acidity': -0.5},
+    'colombard': {'acidity': 1.5, 'freshFruit': 1.0, 'body': -0.5, 'oak': -2.0},
+    'auxerrois': {'body': 0.5, 'acidity': -0.5},
+    'bourboulenc': {'acidity': 0.5, 'minerality': 0.5},
+    'picardan': {'acidity': 0.5},
+    'vernaccia': {'acidity': 1.0, 'minerality': 0.5},
+    'falanghina': {'acidity': 1.0, 'freshFruit': 0.5, 'minerality': 0.5},
+    'catarratto': {'body': 0.5, 'acidity': 0.5},
+    'grecanico': {'acidity': 1.0, 'minerality': 0.5},
+    'treixadura': {'freshFruit': 0.5, 'acidity': 0.3, 'body': 0.3},
+    'trajadura': {'freshFruit': 0.5, 'acidity': 0.3, 'body': 0.3},
+    'loureira': {'acidity': 1.0, 'freshFruit': 1.0, 'body': -1.0},
+    'parellada': {'acidity': 0.5, 'freshFruit': 0.5, 'body': -1.0},
+    'pedro ximenez': {'ripeFruit': 2.0, 'body': 1.5, 'acidity': -1.5},
+    'antao vaz': {'body': 1.0, 'ripeFruit': 1.0, 'acidity': -0.5},
+    'roupeiro': {'freshFruit': 0.5, 'acidity': 0.3},
+    'rabigato': {'acidity': 1.5, 'minerality': 1.0},
+    'viosinho': {'body': 0.5, 'freshFruit': 0.5, 'acidity': 0.5},
+    'gouveio': {'acidity': 1.0, 'body': 0.5},
+    'codega': {'ripeFruit': 0.5, 'acidity': -0.5},
+    'sercial': {'acidity': 2.5, 'body': -0.5},
+    'verdelho': {'acidity': 1.0, 'freshFruit': 1.0},
+    'boal': {'acidity': 0.5, 'ripeFruit': 1.0, 'body': 0.5},
+    'bual': {'acidity': 0.5, 'ripeFruit': 1.0, 'body': 0.5},
+    'fernao pires': {'ripeFruit': 1.0, 'freshFruit': 0.5, 'acidity': -0.5},
+    'bical': {'acidity': 1.0, 'minerality': 0.5},
+    'scheurebe': {'acidity': 1.0, 'ripeFruit': 1.0, 'freshFruit': 0.5, 'oak': -2.5},
+    'harslevelu': {'acidity': 0.8, 'ripeFruit': 1.0, 'body': 0.5},
+    'sargamuskotaly': {'ripeFruit': 2.0, 'acidity': -1.0, 'oak': -2.5},
+    'athiri': {'freshFruit': 0.5, 'body': -0.5},
+    'aidani': {'freshFruit': 0.5, 'acidity': -0.3},
+    'moschofilero': {'acidity': 1.0, 'spice': 1.0, 'freshFruit': 0.5, 'body': -1.0, 'oak': -2.5},
+    'malagousia': {'ripeFruit': 1.5, 'body': 0.5, 'acidity': -0.5},
+    'mtsvane': {'freshFruit': 1.0, 'acidity': 0.5},
+    'kisi': {'ripeFruit': 0.5, 'body': 0.5},
+    'obaideh': {'body': 0.5, 'acidity': -0.5},
+    'merwah': {'acidity': 0.5, 'minerality': 0.5},
+    'seyval': {'acidity': 1.5, 'freshFruit': 0.5, 'body': -0.5},
+    'tressallier': {'acidity': 1.0, 'body': -0.5},
+    'grechetto': {'body': 0.5, 'acidity': 0.5},
+    'inzolia': {'body': 0.3, 'acidity': -0.3},
+    'ansonica': {'body': 0.3, 'acidity': -0.3},
+    'caino blanco': {'acidity': 1.5, 'minerality': 0.5},
+    'hondarrabi zuri': {'acidity': 2.0, 'minerality': 1.0, 'body': -1.0},
+    'airen': {'body': -0.5},
+    'listan blanco': {'acidity': -0.5, 'minerality': 1.0},
+    'welschriesling': {'acidity': 1.0, 'freshFruit': 0.5, 'body': -0.5, 'oak': -2.0},
+    'chinuri': {'acidity': 1.0, 'freshFruit': 0.5},
+    'vidal': {'acidity': 1.0, 'ripeFruit': 1.0},
+    // Les noirs pressés en blanc (blanc de noirs, champagnes) : du corps et du fruit, pas de tanins.
+    'pinot noir': {'body': 0.5, 'freshFruit': 0.5},
+    'meunier': {'body': 0.3, 'freshFruit': 1.0},
   };
 
-  /// Les lieux qui disent plus que leur cépage.
-  static const Map<String, Map<String, double>> _parLieu = {
+  static const _enRouge = {'red'};
+  static const _enBlanc = {'white', 'dessert', 'orange'};
+  static const _enTouteCouleur = {'red', 'white', 'rose', 'dessert', 'orange', 'sparkling'};
+
+  /// Les lieux qui disent plus que leur cépage, pour les couleurs dont ils parlent.
+  static const List<({String nom, Set<String> couleurs, Map<String, double> delta})> _parLieu = [
     // Le kimméridgien : le blanc minéral par excellence.
-    'chablis': {'minerality': 3.0, 'acidity': 1.0, 'body': -0.5},
-    'muscadet': {'minerality': 1.0},
-    'mosel': {'minerality': 1.0, 'acidity': 0.5},
-    'santorin': {'minerality': 1.5},
-    'meursault': {'body': 1.5, 'ripeFruit': 0.5},
-    'sancerre': {'minerality': 1.0},
-    'pouilly fume': {'minerality': 1.0},
-    'pommard': {'tannin': 1.0, 'body': 0.5},
-    'volnay': {'tannin': -0.5, 'freshFruit': 0.5},
-    'chambolle': {'tannin': -0.5, 'freshFruit': 0.5},
-    'gevrey': {'tannin': 0.8, 'body': 0.5},
-    'pauillac': {'tannin': 1.0},
-    'margaux': {'tannin': -0.3, 'freshFruit': 0.5},
-    'pomerol': {'ripeFruit': 1.0, 'tannin': -0.3},
-    'chateauneuf': {'body': 1.0, 'ripeFruit': 0.5},
-    'cornas': {'tannin': 1.2, 'body': 0.5},
-    'hermitage': {'tannin': 0.8, 'body': 0.5},
-    'saint joseph': {'tannin': -0.3},
-    'cote rotie': {'freshFruit': 0.5, 'spice': 0.5},
-    'barolo': {'tannin': 0.5},
-    'bandol': {'tannin': 0.5, 'spice': 0.5},
-    'madiran': {'tannin': 0.5},
-  };
+    (nom: 'chablis', couleurs: _enBlanc, delta: {'minerality': 3.0, 'acidity': 1.0, 'body': -0.5}),
+    (nom: 'muscadet', couleurs: _enBlanc, delta: {'minerality': 1.0}),
+    (nom: 'mosel', couleurs: _enBlanc, delta: {'minerality': 1.0, 'acidity': 0.5}),
+    (nom: 'santorin', couleurs: _enBlanc, delta: {'minerality': 1.5}),
+    (nom: 'meursault', couleurs: _enBlanc, delta: {'body': 1.5, 'ripeFruit': 0.5}),
+    (nom: 'sancerre', couleurs: _enBlanc, delta: {'minerality': 1.0}),
+    (nom: 'pouilly fume', couleurs: _enBlanc, delta: {'minerality': 1.0}),
+    (nom: 'pommard', couleurs: _enRouge, delta: {'tannin': 1.0, 'body': 0.5}),
+    (nom: 'volnay', couleurs: _enRouge, delta: {'tannin': -0.5, 'freshFruit': 0.5}),
+    (nom: 'chambolle', couleurs: _enRouge, delta: {'tannin': -0.5, 'freshFruit': 0.5}),
+    (nom: 'gevrey', couleurs: _enRouge, delta: {'tannin': 0.8, 'body': 0.5}),
+    (nom: 'pauillac', couleurs: _enRouge, delta: {'tannin': 1.0}),
+    (nom: 'margaux', couleurs: _enRouge, delta: {'tannin': -0.3, 'freshFruit': 0.5}),
+    (nom: 'pomerol', couleurs: _enRouge, delta: {'ripeFruit': 1.0, 'tannin': -0.3}),
+    (nom: 'lalande de pomerol', couleurs: _enRouge, delta: {'ripeFruit': 0.7}),
+    (nom: 'chateauneuf', couleurs: _enTouteCouleur, delta: {'body': 1.0, 'ripeFruit': 0.5}),
+    (nom: 'cornas', couleurs: _enRouge, delta: {'tannin': 1.2, 'body': 0.5}),
+    (nom: 'hermitage', couleurs: _enRouge, delta: {'tannin': 0.8, 'body': 0.5}),
+    // Plus souple que la colline : des tanins déjà dits par la syrah.
+    (nom: 'crozes hermitage', couleurs: _enRouge, delta: {'freshFruit': 0.5}),
+    (nom: 'saint joseph', couleurs: _enRouge, delta: {'tannin': -0.3}),
+    (nom: 'cote rotie', couleurs: _enRouge, delta: {'freshFruit': 0.5, 'spice': 0.5}),
+    (nom: 'barolo', couleurs: _enRouge, delta: {'tannin': 0.5}),
+    (nom: 'bandol', couleurs: _enRouge, delta: {'tannin': 0.5, 'spice': 0.5}),
+    (nom: 'madiran', couleurs: _enRouge, delta: {'tannin': 0.5}),
+  ];
 
   /// Les mots d'une note de dégustation, en français et en anglais (sans accents).
   static const List<({List<String> mots, Map<String, double> delta})> _parMot = [

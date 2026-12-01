@@ -1,6 +1,61 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../../domain/palais.dart';
 import '../../domain/wine_taste_radar.dart';
+
+/// Le plaisir le long d'un axe, tel que le radar le peint (la carte des goûts, 28/10).
+///
+/// Le radar d'un palais tiré du journal n'est plus un polygone : c'est un nuage continu,
+/// sombre là où les vins ont moins plu, doré là où on les adore, pâle là où aucun vin ne le
+/// dit encore ; entre deux axes, il passe de l'un à l'autre. Dessus, les vins goûtés.
+class DensiteDAxe {
+  /// Le plaisir, de 0 (le moins aimé de la personne) à 1 (son préféré), à intervalles
+  /// réguliers de 0 à 10 sur l'axe.
+  final List<double> plaisir;
+
+  /// Ce que les vins goûtés en disent, de 0 (deviné) à 1, aux mêmes points.
+  final List<double> presence;
+
+  /// Les vins goûtés, du plus ancien au plus récent : leur place (0–10) et la couleur de
+  /// leur note.
+  final List<(double, Color)> vins;
+
+  const DensiteDAxe({required this.plaisir, required this.presence, this.vins = const []});
+}
+
+/// La palette du nuage : du violet de la nuit (moins aimé) à l'or pâle (adoré), par le vin
+/// et le corail.
+class CouleursDuPlaisir {
+  CouleursDuPlaisir._();
+
+  static const List<(double, Color)> rampe = [
+    (0.0, Color(0xFF1A0C24)),
+    (0.28, Color(0xFF5C1650)),
+    (0.52, Color(0xFFB0285C)),
+    (0.74, Color(0xFFF0684C)),
+    (0.9, Color(0xFFFCB660)),
+    (1.0, Color(0xFFFFECA0)),
+  ];
+
+  /// La couleur d'un plaisir de 0 à 1.
+  static Color de(double p) {
+    final v = p.clamp(0.0, 1.0);
+    for (var k = 1; k < rampe.length; k++) {
+      final (t1, c1) = rampe[k];
+      if (v <= t1) {
+        final (t0, c0) = rampe[k - 1];
+        return Color.lerp(c0, c1, (v - t0) / (t1 - t0))!;
+      }
+    }
+    return rampe.last.$2;
+  }
+
+  /// L'opacité d'un point du nuage : pâle là où les vins se taisent, et ce qui plaît peu
+  /// s'efface dans le fond.
+  static double opacite(double plaisir, double presence) =>
+      ((0.18 + 0.82 * presence.clamp(0.0, 1.0)) * math.min(1.0, 0.25 + plaisir.clamp(0.0, 1.0))).clamp(0.0, 1.0);
+}
 
 /// Single Profile Layer for Radar Chart Overlay
 class RadarChartDataset {
@@ -20,6 +75,17 @@ class RadarChartDataset {
   /// fausse precision, pas une simplification.
   final List<double>? confidences;
 
+  /// Ce qui plaît sur chaque axe (la carte des goûts, 28/10), dans le même ordre que
+  /// [values] : une bande épaisse le long de l'axe pour chaque plage. On peut aimer surtout
+  /// les vins peu boisés et encore les très boisés : deux bandes sur le même axe. Une liste
+  /// vide : l'axe n'a que son point.
+  final List<List<Plage>>? plages;
+
+  /// Le plaisir le long de chaque axe, dans le même ordre que [values] : le nuage de la
+  /// carte des goûts. Donné, il remplace le polygone, ses moustaches et ses plages — il dit
+  /// tout cela, et davantage.
+  final List<DensiteDAxe?>? densites;
+
   const RadarChartDataset({
     required this.label,
     this.metrics,
@@ -27,6 +93,8 @@ class RadarChartDataset {
     required this.color,
     this.isVisible = true,
     this.confidences,
+    this.plages,
+    this.densites,
   });
 
   List<double> get values =>
@@ -313,11 +381,39 @@ class _RadarChartPainter extends CustomPainter {
           conf == null ? 1.0 : (i < conf.length ? conf[i] : 0.0).clamp(0.0, 1.0);
       double rayonPour(double v) => radius * (v.clamp(0.5, maxVal) / maxVal) * animProgress;
 
+      final densites = ds.densites;
+      if (densites != null) {
+        _nuage(canvas, center, radius, numAxes, densites);
+        _vins(canvas, center, radius, numAxes, densites);
+        continue;
+      }
+
       // Semi-transparent Fill
       final fillPaint = Paint()
         ..color = ds.color.withAlpha(55)
         ..style = PaintingStyle.fill;
       canvas.drawPath(polyPath, fillPaint);
+
+      // Ce qui plait, axe par axe : une bande epaisse et translucide par plage, le long de
+      // l'axe. Elle remplace la moustache de l'axe : la plage dit deja jusqu'ou l'on peut
+      // aller, et d'apres des vins goutes plutot que d'apres un nombre de degustations.
+      final plages = ds.plages;
+      bool aDesPlages(int i) => plages != null && i < plages.length && plages[i].isNotEmpty;
+      if (plages != null) {
+        final bande = Paint()
+          ..color = ds.color.withAlpha(isDark ? 115 : 90)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9
+          ..strokeCap = StrokeCap.round;
+        for (int i = 0; i < numAxes; i++) {
+          if (!aDesPlages(i)) continue;
+          final angle = (i * 2 * math.pi / numAxes) - (math.pi / 2);
+          final dir = Offset(math.cos(angle), math.sin(angle));
+          for (final (a, b) in plages[i]) {
+            canvas.drawLine(center + dir * rayonPour(a), center + dir * rayonPour(b), bande);
+          }
+        }
+      }
 
       // Moustaches d'incertitude : sur chaque axe, de la valeur moins la marge a la
       // valeur plus la marge, avec deux butees. Une barre d'erreur se lit sans legende
@@ -330,7 +426,7 @@ class _RadarChartPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round;
         for (int i = 0; i < numAxes; i++) {
           final marge = WineTasteRadarChart.uncertaintyMargin(confianceDe(i));
-          if (marge < 0.15) continue;
+          if (marge < 0.15 || aDesPlages(i)) continue;
           final angle = (i * 2 * math.pi / numAxes) - (math.pi / 2);
           final dir = Offset(math.cos(angle), math.sin(angle));
           final perp = Offset(-dir.dy, dir.dx);
@@ -394,6 +490,90 @@ class _RadarChartPainter extends CustomPainter {
           canvas.drawCircle(pt, 3.6, fondCreux);
           canvas.drawCircle(pt, 3.6, anneau);
         }
+      }
+    }
+  }
+
+  /// Le nuage : un maillage de triangles dont chaque sommet porte la couleur et l'opacité du
+  /// plaisir en ce point. Entre deux axes, la valeur passe de l'un à l'autre en douceur, le
+  /// long des droites du pentagone (une même valeur sur tous les axes trace un pentagone).
+  void _nuage(Canvas canvas, Offset center, double radius, int numAxes, List<DensiteDAxe?> d) {
+    const pas = 14;
+    final sommets = <Offset>[];
+    final couleurs = <Color>[];
+    final indices = <int>[];
+    for (int i = 0; i < numAxes; i++) {
+      final j = (i + 1) % numAxes;
+      final di = i < d.length ? d[i] : null;
+      final dj = j < d.length ? d[j] : null;
+      final n = di?.plaisir.length ?? dj?.plaisir.length ?? 41;
+      double lire(List<double>? l, int k) => l == null || k >= l.length ? 0.0 : l[k];
+      final ai = (i * 2 * math.pi / numAxes) - (math.pi / 2);
+      final aj = (j * 2 * math.pi / numAxes) - (math.pi / 2);
+      final ui0 = Offset(math.cos(ai), math.sin(ai));
+      final uj0 = Offset(math.cos(aj), math.sin(aj));
+      final base = sommets.length;
+      for (int s = 0; s <= pas; s++) {
+        final t = s / pas;
+        final w = 0.5 - 0.5 * math.cos(math.pi * t);
+        for (int k = 0; k < n; k++) {
+          final x = k / (n - 1);
+          sommets.add(center + (ui0 * (1 - t) + uj0 * t) * (radius * x * animProgress));
+          final p = lire(di?.plaisir, k) * (1 - w) + lire(dj?.plaisir, k) * w;
+          final pr = lire(di?.presence, k) * (1 - w) + lire(dj?.presence, k) * w;
+          couleurs.add(CouleursDuPlaisir.de(p).withValues(alpha: CouleursDuPlaisir.opacite(p, pr)));
+        }
+      }
+      for (int s = 0; s < pas; s++) {
+        for (int k = 0; k < n - 1; k++) {
+          final a = base + s * n + k;
+          final c = a + n;
+          indices.addAll([a, a + 1, c, a + 1, c + 1, c]);
+        }
+      }
+    }
+    canvas.drawVertices(
+      ui.Vertices(ui.VertexMode.triangles, sommets, colors: couleurs, indices: indices),
+      BlendMode.dst,
+      Paint(),
+    );
+  }
+
+  /// Les vins goûtés, en brin serré le long de chaque axe : trois rangs au plus de part et
+  /// d'autre, au-delà ils se chevauchent. Les quarante derniers en points, d'autant plus
+  /// petits qu'ils sont nombreux ; les plus anciens en grains.
+  void _vins(Canvas canvas, Offset center, double radius, int numAxes, List<DensiteDAxe?> d) {
+    final echelle = radius / 118;
+    final fond = Paint()..color = isDark ? const Color(0xFF1E1A24) : Colors.white;
+    for (int i = 0; i < numAxes && i < d.length; i++) {
+      final dd = d[i];
+      if (dd == null || dd.vins.isEmpty) continue;
+      final angle = (i * 2 * math.pi / numAxes) - (math.pi / 2);
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      final perp = Offset(-dir.dy, dir.dx);
+      Offset place(double x) => center + dir * (radius * (x.clamp(0.0, maxVal) / maxVal) * animProgress);
+      const plafond = 40;
+      final tous = dd.vins;
+      final montres = tous.length > plafond ? tous.sublist(tous.length - plafond) : tous;
+      for (final (x, couleur) in tous.length > plafond ? tous.sublist(0, tous.length - plafond) : const <(double, Color)>[]) {
+        canvas.drawCircle(place(x), 0.9 * echelle, Paint()..color = couleur.withAlpha(110));
+      }
+      final r = (4.2 * math.sqrt(6 / math.max(montres.length, 6))).clamp(1.5, 4.2) * echelle;
+      final places = <Offset>[];
+      for (final (x, couleur) in [...montres]..sort((a, b) => a.$1.compareTo(b.$1))) {
+        final base = place(x);
+        var choix = base;
+        for (int k = 0; k < 7; k++) {
+          final ecart = k == 0 ? 0.0 : ((k + 1) ~/ 2) * (2 * r + 0.4 * echelle) * (k.isOdd ? 1 : -1);
+          final o = base + perp * ecart;
+          if (places.every((q) => (o - q).distance >= 2 * r + 0.3 * echelle)) {
+            choix = o;
+            break;
+          }
+        }
+        places.add(choix);
+        canvas.drawCircle(choix, r + 0.9 * echelle, fond);
+        canvas.drawCircle(choix, r, Paint()..color = couleur);
       }
     }
   }

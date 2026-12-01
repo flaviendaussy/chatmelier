@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aide — Chatmelier</title>
+  <meta name="description" content="Écrire à Chatmelier, supprimer son compte, signaler ou bloquer un membre.">
+  <style>
+    :root {
+      --primary: #8B1E3F;
+      --bg: #FAFAF9;
+      --text: #1C1917;
+      --text-muted: #6B6460;
+      --border: #E7E5E4;
+      --tint: #FDF2F4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #E07A98;
+        --bg: #161214;
+        --text: #EDE8E6;
+        --text-muted: #A89F9B;
+        --border: #3A3236;
+        --tint: #2A1D22;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+    }
+    .container { max-width: 820px; margin: 0 auto; padding: 32px 16px 48px; }
+    header { border-bottom: 2px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px; }
+    .logo { width: 48px; height: 48px; border-radius: 12px; }
+    h1 { color: var(--primary); margin: 0; font-size: 26px; line-height: 1.2; }
+    .meta { color: var(--text-muted); font-size: 14px; margin-top: 4px; }
+    nav.langues { margin: 0 0 20px; font-size: 14px; }
+    nav.langues a { color: var(--primary); font-weight: 600; margin-right: 14px; }
+    h2 { color: var(--primary); margin-top: 34px; border-bottom: 1px solid var(--border); padding-bottom: 6px; font-size: 19px; }
+    p, li { font-size: 15px; }
+    a { color: var(--primary); }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .contact { background: var(--tint); border-radius: 12px; padding: 14px 18px; font-size: 16px; }
+    hr.langue { border: 0; border-top: 2px solid var(--border); margin: 56px 0 8px; }
+    footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="icons/Icon-192.png" alt="" class="logo" onerror="this.style.display='none'">
+      <div>
+        <h1>Aide</h1>
+        <div class="meta">Chatmelier, application et site</div>
+      </div>
+    </header>
+    <nav class="langues"><a href="#fr">Français</a><a href="#en">English</a></nav>
+
+    <section id="fr" lang="fr">
+      <p class="contact">Une question, un problème, une idée ? Écrivez à
+        <a href="mailto:flavien.daussy@gmail.com">flavien.daussy@gmail.com</a> : une personne vous répond, en général dans la journée.
+        Dans l'app, secouez le téléphone pour envoyer un retour avec une capture d'écran.</p>
+
+      <h2>Mon compte</h2>
+      <ul>
+        <li><strong>Se connecter</strong> : par un lien ou un code reçu par e-mail, par mot de passe, avec Google, ou sur iPhone avec Apple.</li>
+        <li><strong>Emporter ses données</strong> : Profil → Compte → «&nbsp;Télécharger mes données&nbsp;».</li>
+        <li><strong>Supprimer son compte</strong> : Profil → Compte → «&nbsp;Supprimer mon compte&nbsp;». Tout est effacé ; le détail est dans la <a href="privacy.html">politique de confidentialité</a>.</li>
+      </ul>
+
+      <h2>Signaler ou bloquer quelqu'un</h2>
+      <ul>
+        <li>Profil → Outils → «&nbsp;Mes Amis &amp; Cartes des Goûts&nbsp;» → le menu ⋮ d'un ami → «&nbsp;Signaler&nbsp;» ou «&nbsp;Bloquer&nbsp;». Une demande d'ami reçue a le même menu.</li>
+        <li>Une personne bloquée disparaît de vos amis et ne peut plus vous envoyer de demande ; elle n'en est pas avertie.</li>
+        <li>Chaque signalement est lu et traité sous 24 heures. Vous pouvez aussi écrire à l'adresse ci-dessus.</li>
+      </ul>
+
+      <h2>Les notifications</h2>
+      <p>Une demande d'ami, une dégustation proposée, un ajout dans une cave partagée : vous choisissez ce qui vous prévient, et vos heures calmes, dans Profil → Réglages. Vous pouvez aussi tout couper dans les réglages du téléphone.</p>
+
+      <h2>La publicité</h2>
+      <p>Chatmelier n'affiche aucune publicité aujourd'hui, et rien ne vous suit d'une app à l'autre.</p>
+
+      <h2>Âge et santé</h2>
+      <p>Chatmelier est réservé aux personnes qui ont l'âge légal de consommer de l'alcool dans leur pays. L'abus d'alcool est dangereux pour la santé. À consommer avec modération.</p>
+
+      <p><a href="terms.html">Conditions d'utilisation</a> · <a href="privacy.html">Confidentialité</a></p>
+    </section>
+
+    <hr class="langue">
+
+    <section id="en" lang="en">
+      <h1 style="margin-top: 24px">Help</h1>
+      <div class="meta">Chatmelier, app and website</div>
+
+      <p class="contact">A question, a problem, an idea? Write to
+        <a href="mailto:flavien.daussy@gmail.com">flavien.daussy@gmail.com</a>: a person will answer, usually within the day.
+        In the app, shake your phone to send feedback with a screenshot.</p>
+
+      <h2>My account</h2>
+      <ul>
+        <li><strong>Signing in</strong>: with a link or code sent by email, a password, Google, or on iPhone with Apple.</li>
+        <li><strong>Taking your data</strong>: Profile → Account → “Download my data”.</li>
+        <li><strong>Deleting your account</strong>: Profile → Account → “Delete my account”. Everything is erased; details are in the <a href="privacy.html#en">privacy policy</a>.</li>
+      </ul>
+
+      <h2>Reporting or blocking someone</h2>
+      <ul>
+        <li>Profile → Tools → “My Friends &amp; Taste Maps” → a friend's ⋮ menu → “Report” or “Block”. A friend request you receive has the same menu.</li>
+        <li>A blocked person leaves your friends and can no longer send you requests; they are not told.</li>
+        <li>Every report is read and acted on within 24 hours. You can also write to the address above.</li>
+      </ul>
+
+      <h2>Notifications</h2>
+      <p>A friend request, a tasting sent to you, an addition to a shared cellar: choose what notifies you, and your quiet hours, in Profile → Settings. You can also turn everything off in your phone's settings.</p>
+
+      <h2>Ads</h2>
+      <p>Chatmelier shows no ads today, and nothing tracks you from one app to another.</p>
+
+      <h2>Age and health</h2>
+      <p>Chatmelier is for people of legal drinking age in their country. Alcohol abuse is dangerous for your health. Drink responsibly.</p>
+
+      <p><a href="terms.html#en">Terms of Use</a> · <a href="privacy.html#en">Privacy Policy</a></p>
+    </section>
+
+    <footer>© 2026 Chatmelier · Flavien Daussy, London</footer>
+  </div>
+</body>
+</html>

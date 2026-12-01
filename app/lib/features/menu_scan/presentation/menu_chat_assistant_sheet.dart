@@ -15,6 +15,8 @@ import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../monetization/domain/credits_ia.dart';
 import '../../monetization/passer_par_une_video.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class MenuChatMessage {
   final String text;
@@ -108,6 +110,12 @@ class MenuChatAssistantSheet extends ConsumerStatefulWidget {
 }
 
 class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('question_carte');
+  }
+
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final List<MenuChatMessage> _messages = [];
@@ -192,7 +200,7 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
       // Ce qu'elle boit d'habitude : sans journal joignable, le sommelier répond quand même.
       var habitudes = '';
       try {
-        final journal = await conteneur.read(tastingLogProvider.future).timeout(const Duration(seconds: 3));
+        final journal = await conteneur.read(mesDegustationsProvider.future).timeout(const Duration(seconds: 3));
         habitudes = HabitudesDuPalais.resumer(journal, fr: languageCode == 'fr');
       } catch (_) {}
       if (!mounted) return;
@@ -224,7 +232,7 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
         final isFr = Localizations.localeOf(context).languageCode == 'fr';
         setState(() {
           _messages.add(MenuChatMessage(
-            text: trSi(isFr, 'Désolé, une erreur est survenue : {e}', 'Sorry, an error occurred: {e}', {'e': e}),
+            text: trSi(isFr, 'Désolé, une erreur est survenue : {e}', 'Sorry, an error occurred: {e}', {'e': messageDErreur(e)}),
             isUser: false,
             time: DateTime.now(),
             horsEchange: true,

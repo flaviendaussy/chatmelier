@@ -1,7 +1,14 @@
 import '../../../shared/utils/langue.dart';
+import '../../cellar/domain/wine.dart';
+import 'meme_verre.dart';
 
 class TastingEntry {
   final String id;
+
+  /// Qui a goûté. Dans une cave partagée, le journal montre aussi les dégustations des autres
+  /// membres : le palais, lui, ne s'apprend que des siennes (30/11). Nul : une ligne écrite sur
+  /// ce téléphone, donc la sienne.
+  final String? userId;
   final String? bottleId;
   final String wineId;
   final String? wineName;
@@ -18,6 +25,25 @@ class TastingEntry {
   final String? country;
   final String? appellation;
   final String? wineType;
+
+  /// Les cépages du vin, quand sa fiche les donne : la carte des goûts place chaque vin
+  /// goûté sur les axes du palais, et ses cépages en sont le premier indice.
+  final List<String> cepages;
+
+  /// Les mêmes avec leurs proportions, et le reste de ce que dit la fiche : l'élevage, le degré, la
+  /// cuvée. La carte des goûts plaçait un vin goûté sans rien de tout cela (audit du 01/12) : un
+  /// chardonnay en cuve et un chardonnay de dix-huit mois de barrique tombaient au même endroit.
+  final List<Grape> grapes;
+  final String? subRegion;
+  final String? classification;
+  final String? cuveeParcel;
+  final double? alcoholPct;
+  final String? barrelAging;
+  final String? elevageType;
+  final int? elevageMois;
+
+  /// La note de dégustation de la FICHE (celle du vin), pas celle qu'on a écrite ce soir-là.
+  final String? notesDeLaFiche;
   final double? rating;
   final String? occasion;
   final String? foodPaired;
@@ -54,6 +80,7 @@ class TastingEntry {
 
   const TastingEntry({
     required this.id,
+    this.userId,
     this.bottleId,
     required this.wineId,
     this.wineName,
@@ -63,6 +90,16 @@ class TastingEntry {
     this.country,
     this.appellation,
     this.wineType,
+    this.cepages = const [],
+    this.grapes = const [],
+    this.subRegion,
+    this.classification,
+    this.cuveeParcel,
+    this.alcoholPct,
+    this.barrelAging,
+    this.elevageType,
+    this.elevageMois,
+    this.notesDeLaFiche,
     this.rating,
     this.occasion,
     this.foodPaired,
@@ -81,6 +118,34 @@ class TastingEntry {
     this.servedTemp,
     this.wasDecanted,
   });
+
+  /// Le vin tel que la dégustation le connaît, avec tout ce que sa fiche en dit. Le même partout : la
+  /// carte des goûts, la correction d'une note et le détail d'une dégustation le lisent ici.
+  /// Gardé : le profil d'un vin se calcule une fois par vin ([ProfilDuVin.deLaCave]).
+  Wine get enVin => _vins[this] ??= Wine(
+        id: wineId,
+        name: wineName ?? '',
+        producer: producer,
+        cuveeParcel: cuveeParcel,
+        type: wineType ?? 'red',
+        country: country ?? '',
+        region: region ?? '',
+        subRegion: subRegion,
+        appellation: appellation,
+        classification: classification,
+        vintage: vintage,
+        alcoholPct: alcoholPct,
+        grapes: grapes.isNotEmpty ? grapes : [for (final c in cepages) Grape(name: c)],
+        tastingNotes: notesDeLaFiche,
+        barrelAging: barrelAging,
+        elevageType: elevageType,
+        elevageMois: elevageMois,
+      );
+
+  static final Expando<Wine> _vins = Expando('TastingEntry.enVin');
+
+  /// Est-ce la dégustation de cette personne ? Une ligne sans auteur vient de ce téléphone.
+  bool estDe(String? moi) => userId == null || moi == null || userId == moi;
 
   /// User-friendly label for bottle origin and ownership
   String get originDescription {
@@ -121,7 +186,7 @@ class TastingEntry {
     if (fault != null && rating == null) return tr('Défaut', 'Faulty');
     final r = displayRating;
     if (r == null) return tr('Non noté', 'Not rated');
-    return r % 1 == 0 ? '${r.toInt()}/10' : '${r.toStringAsFixed(1)}/10';
+    return r % 1 == 0 ? '${r.toInt()}/10' : '${aUneDecimale(r)}/10';
   }
 
   /// Le domaine à montrer sous le nom du vin, s'il n'y figure pas déjà (Flavien, 09/10 : « je
@@ -134,16 +199,18 @@ class TastingEntry {
   }
 
   factory TastingEntry.fromJson(Map<String, dynamic> json) {
-    final wineMap = json['wines'] as Map<String, dynamic>?;
+    final wineMap = json['wines'] is Map ? Map<String, dynamic>.from(json['wines'] as Map) : null;
 
     List<String> parsedCoTasters = [];
     final rawCo = json['co_tasters'];
     if (rawCo is List) {
-      parsedCoTasters = rawCo.map((e) => e.toString()).toList();
+      // « Moi » s'y lit encore sur les lignes d'avant la 89 (dégustations proposées par un ami).
+      parsedCoTasters = MemeVerre.convives(rawCo.map((e) => e.toString()));
     }
 
     return TastingEntry(
       id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String?,
       bottleId: json['bottle_id'] as String?,
       wineId: json['wine_id'] as String? ?? '',
       wineName: wineMap?['name'] as String? ?? json['wine_name'] as String? ?? json['name'] as String?,
@@ -153,6 +220,20 @@ class TastingEntry {
       country: wineMap?['country'] as String? ?? json['country'] as String?,
       appellation: wineMap?['appellation'] as String? ?? json['appellation'] as String?,
       wineType: wineMap?['wine_type'] as String? ?? wineMap?['type'] as String? ?? json['wine_type'] as String? ?? json['type'] as String?,
+      cepages: _cepages(wineMap?['grapes']),
+      grapes: [
+        if (wineMap?['grapes'] case final List<dynamic> l)
+          for (final g in l)
+            if (Grape.fromJson(g) case final x when x.name.trim().isNotEmpty && (g is String || g is Map)) x,
+      ],
+      subRegion: _texte(wineMap?['sub_region']),
+      classification: _texte(wineMap?['classification']),
+      cuveeParcel: _texte(wineMap?['cuvee_parcel']),
+      alcoholPct: _nombre(wineMap?['alcohol_pct']),
+      barrelAging: _texte(wineMap?['barrel_aging']),
+      elevageType: _texte(wineMap?['elevage_type']),
+      elevageMois: _nombre(wineMap?['elevage_months'])?.round(),
+      notesDeLaFiche: _texte(wineMap?['tasting_notes']),
       rating: (json['rating'] as num?)?.toDouble(),
       occasion: json['occasion'] as String?,
       foodPaired: json['food_paired'] as String? ?? json['paired'] as String?,
@@ -175,6 +256,7 @@ class TastingEntry {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (userId != null) 'user_id': userId,
         if (bottleId != null) 'bottle_id': bottleId,
         'wine_id': wineId,
         if (rating != null) 'rating': rating,
@@ -203,8 +285,33 @@ class TastingEntry {
           if (country != null) 'country': country,
           if (appellation != null) 'appellation': appellation,
           if (wineType != null) 'type': wineType,
+          if (grapes.isNotEmpty)
+            'grapes': [for (final g in grapes) g.toJson()]
+          else if (cepages.isNotEmpty)
+            'grapes': [for (final c in cepages) {'name': c}],
+          if (subRegion != null) 'sub_region': subRegion,
+          if (classification != null) 'classification': classification,
+          if (cuveeParcel != null) 'cuvee_parcel': cuveeParcel,
+          if (alcoholPct != null) 'alcohol_pct': alcoholPct,
+          if (barrelAging != null) 'barrel_aging': barrelAging,
+          if (elevageType != null) 'elevage_type': elevageType,
+          if (elevageMois != null) 'elevage_months': elevageMois,
+          if (notesDeLaFiche != null) 'tasting_notes': notesDeLaFiche,
         },
       };
+
+  static String? _texte(dynamic v) => v is String && v.trim().isNotEmpty ? v : null;
+  static double? _nombre(dynamic v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v.replaceAll(',', '.')) : null);
+
+  /// Les cépages d'une fiche : des noms, ou des objets `{name, pct}`.
+  static List<String> _cepages(dynamic brut) => brut is List
+      ? [
+          for (final g in brut)
+            if ((g is Map ? (g['name'] ?? g['grape'] ?? g['variety']) : g)?.toString().trim() case final n?
+                when n.isNotEmpty)
+              n,
+        ]
+      : const [];
 
   /// Déduit l'échelle d'une ligne qui ne la porte pas explicitement.
   ///

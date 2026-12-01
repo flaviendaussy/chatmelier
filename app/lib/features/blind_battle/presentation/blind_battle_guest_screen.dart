@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../domain/blind_battle_models.dart';
 import '../data/blind_battle_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../shared/services/croissance.dart';
+import '../../../shared/services/liens_des_stores.dart';
+import '../../../shared/utils/langue.dart';
 
 class BlindBattleGuestScreen extends StatefulWidget {
   final String? initialSessionId;
@@ -52,12 +56,19 @@ class _BlindBattleGuestScreenState extends State<BlindBattleGuestScreen> {
     super.dispose();
   }
 
+  /// Le Play Store (le bon paquet, `com.chatmelier.chatmelier`), ou l'App Store une fois
+  /// l'app publiée — il y avait ici un identifiant App Store inventé (29/10).
   Future<void> _launchStoreUrl(String store) async {
-    final String url;
-    if (store == 'play') {
-      url = 'https://play.google.com/store/apps/details?id=com.chatmelier.app';
-    } else {
-      url = 'https://apps.apple.com/app/chatmelier/id6741234567';
+    final String? url = store == 'play'
+        ? Croissance.lienPlayStore(source: 'battle_aveugle')
+        : await LiensDesStores.appStore(Supabase.instance.client);
+    if (url == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('L\'app arrive bientôt sur iPhone.', 'The iPhone app is coming soon.')),
+        ));
+      }
+      return;
     }
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {

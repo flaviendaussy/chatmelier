@@ -6,6 +6,7 @@ import '../domain/badge.dart';
 import '../data/badges_provider.dart';
 import '../data/badge_unlock_tracker.dart';
 import 'badge_unlock_celebration_dialog.dart';
+import '../../../shared/utils/usage.dart';
 
 class BadgesGalleryPage extends StatelessWidget {
   const BadgesGalleryPage({super.key});
@@ -39,6 +40,7 @@ class _BadgesGallerySheetState extends ConsumerState<BadgesGallerySheet> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('badges');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         BadgeUnlockTracker.checkAndCelebrateNewUnlocks(context, ref);

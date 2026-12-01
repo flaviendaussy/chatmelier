@@ -20,6 +20,8 @@ import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../monetization/domain/credits_ia.dart';
 import '../../monetization/passer_par_une_video.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   /// Le vin d'où la conversation est ouverte (V2.5 · F4) : sa propre conversation, son
@@ -52,6 +54,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('sommelier');
     _scrollController.addListener(_onScroll);
     _loadHistory();
   }
@@ -141,7 +144,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (ok != true || !mounted) return;
 
     final cellarId = ref.read(currentCellarIdProvider);
-    if (cellarId == null) return;
     try {
       await ref.read(chatServiceProvider).clearChatHistory(cellarId, sujet: widget.sujet);
     } catch (e) {
@@ -176,7 +178,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
       } catch (_) {}
     }
-    if (cellarId == null) return;
+    if (!mounted) return;
     try {
       final service = ref.read(chatServiceProvider);
       final history = await service.getChatHistory(cellarId, sujet: widget.sujet);
@@ -284,6 +286,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       createdAt: DateTime.now(),
     );
 
+    // Ce qui a été dit avant cette question, pour un sommelier qui s'en souvient.
+    final avant = List.of(_messages);
     setState(() {
       _messages.add(userMsg);
       _messages.add(assistantMsg);
@@ -307,7 +311,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final langCode = Localizations.localeOf(context).languageCode;
 
     try {
-      final stream = service.sendMessageStream(text, cellarId, languageCode: langCode, sujet: widget.sujet);
+      final stream = service.sendMessageStream(text, cellarId, languageCode: langCode, sujet: widget.sujet, historique: avant);
       var compte = false;
       await for (final chunk in stream) {
         // Une réponse arrive : la question compte parmi celles du jour.
@@ -345,7 +349,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final isFr = langCode == 'fr';
         setState(() {
           final idx = _messages.indexWhere((m) => m.id == assistantMsg.id);
-          final errorMsg = trSi(isFr, 'Désolé, une erreur est survenue lors de la communication avec Chatmelier : {e}', 'Sorry, I encountered an issue connecting to the cellar knowledge base: {e}', {'e': e});
+          final errorMsg = trSi(isFr, 'Désolé, une erreur est survenue lors de la communication avec Chatmelier : {e}', 'Sorry, I encountered an issue connecting to the cellar knowledge base: {e}', {'e': messageDErreur(e)});
           if (idx != -1) {
             if (_messages[idx].content.isEmpty) {
               _messages[idx] = ChatMessage(

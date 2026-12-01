@@ -1,0 +1,6 @@
+/* iOS permission texts, in English. */
+"NSCameraUsageDescription" = "Chatmelier uses the camera to read wine labels and wine lists.";
+"NSPhotoLibraryUsageDescription" = "Chatmelier opens your photos to read a label or a wine list you have already photographed.";
+"NSMicrophoneUsageDescription" = "Chatmelier photographs labels and wine lists, and never records sound.";
+"NSLocationWhenInUseUsageDescription" = "Chatmelier uses your location to suggest the restaurants and bars near your tastings, and to recognise your cellar.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Chatmelier uses your location only while the app is open, to suggest the restaurants and bars near your tastings and to recognise your cellar. It never tracks you in the background.";

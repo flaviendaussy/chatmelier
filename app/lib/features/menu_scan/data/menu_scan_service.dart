@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../config/constants.dart';
 import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/services/accord_ia.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
@@ -21,6 +22,7 @@ import '../../scan/data/label_image_optimizer.dart';
 import '../domain/menu_flagging_engine.dart';
 import '../domain/menu_wine.dart';
 import 'wine_knowledge_cache_service.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 final menuScanServiceProvider = Provider<MenuScanService>((ref) {
   final cache = ref.read(wineKnowledgeCacheServiceProvider);
@@ -74,6 +76,7 @@ class MenuScanService {
     // elle vient ?
     List<String> lieuxProches = const [],
   }) async {
+    if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
     final startTime = DateTime.now();
     AppLogger.info('MENU_SCAN', 'Starting multi-page restaurant menu analysis (${imagePaths.length} pages, lang=$languageCode)');
     final isEn = languageCode.toLowerCase().startsWith('en');
@@ -126,21 +129,26 @@ class MenuScanService {
 
     if (parsedJson == null) {
       if (_causeServeur == 'lecture_illisible') {
-        throw Exception(tr(
+        throw ErreurDite(tr(
             'Le sommelier n\'a pas réussi à lire cette carte : sa réponse était incomplète. Vos photos sont gardées : réessayez.',
             'The sommelier could not read this menu: its answer was incomplete. Your photos are kept: try again.'));
       }
+      if (_causeServeur == 'image_trop_lourde' || _causeServeur == 'image_refusee' || _causeServeur == 'requete_trop_lourde') {
+        throw ErreurDite(tr(
+            'Cette photo ne peut pas être lue : trop lourde, ou dans un format inconnu. Reprenez-la avec l\'appareil photo.',
+            'This photo can\'t be read: too large, or in an unknown format. Take it again with the camera.'));
+      }
       if (_causeServeur != null) {
-        throw Exception(tr(
+        throw ErreurDite(tr(
             'Le service de lecture des cartes est momentanément indisponible. Vos photos sont gardées : réessayez dans un instant.',
             'The menu reading service is briefly unavailable. Your photos are kept: try again in a moment.'));
       }
       if (_coupureVue) {
-        throw Exception(tr(
+        throw ErreurDite(tr(
             'La connexion s\'est interrompue pendant la lecture de la carte. Vos photos sont gardées : réessayez.',
             'The connection dropped while the menu was being read. Your photos are kept: try again.'));
       }
-      throw Exception(isEn
+      throw ErreurDite(isEn
           ? 'The wines on this menu could not be read. Check your photos and try again.'
           : 'Les vins de cette carte n\'ont pas pu être lus. Vérifiez vos photos et réessayez.');
     }
@@ -383,6 +391,7 @@ class MenuScanService {
     String habitudes = '',
     List<({String role, String texte})> historique = const [],
   }) async {
+    if (!await AccordIa.obtenir()) return AccordIa.refus;
     final wineListText = carteLueParLeSommelier(menu, languageCode);
 
     String profileContext = '';
@@ -429,7 +438,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
   }) async {
     final client = _supabaseClient ?? (Supabase.instance.isInitialized ? Supabase.instance.client : null);
     if (client == null) {
-      AppLogger.error('MENU_CHAT', 'Supabase client not available for menu-chat');
+      AppLogger.error('SOMMELIER_CARTE', 'Supabase client not available for menu-chat');
       return null;
     }
     final debut = DateTime.now();
@@ -452,7 +461,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
       final data = res.data;
       final reponse = data is Map ? data['reponse'] as String? : null;
       if (reponse == null || reponse.trim().isEmpty) {
-        AppLogger.error('MENU_CHAT', 'menu-chat returned no answer (status ${res.status}): $data');
+        AppLogger.error('SOMMELIER_CARTE', 'menu-chat returned no answer (status ${res.status}) : ${data is Map ? data['error'] : data.runtimeType}');
         return null;
       }
       final modele = data['modele'] as String?;
@@ -464,15 +473,12 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
           isSearchGrounded: false,
         );
       }
-      // La question et le début de la réponse : la console d'administration les montre
-      // dans le fil de la personne (phase de test — à retirer avant la production).
-      String extrait(String t) => t.length > 300 ? '${t.substring(0, 300)}…' : t;
-      AppLogger.info('MENU_CHAT',
-          'menu-chat answered in ${DateTime.now().difference(debut).inMilliseconds}ms via $modele'
-          ' — Q : ${extrait(question)} — R : ${extrait(reponse.trim())}');
+      // La durée et le modèle, rien de ce qui se dit (audit du 01/12). Une autre étiquette que
+      // `MENU_CHAT`, sous laquelle les versions de test écrivaient questions et réponses.
+      AppLogger.info('SOMMELIER_CARTE', 'menu-chat : réponse en ${DateTime.now().difference(debut).inMilliseconds} ms ($modele)');
       return reponse.trim();
     } catch (e, stack) {
-      AppLogger.error('MENU_CHAT',
+      AppLogger.error('SOMMELIER_CARTE',
           'menu-chat failed after ${DateTime.now().difference(debut).inMilliseconds}ms: $e', e, stack);
       return null;
     }
@@ -512,7 +518,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
         'languageCode': languageCode,
         'restaurantNameHint': restaurantNameHint,
         if (ardoise) 'mode': 'ardoise',
-        if (lieuxProches.isNotEmpty) 'lieux_proches': lieuxProches.take(8).toList(),
+        if (lieuxProches.isNotEmpty) 'lieux_proches': lieuxProches.take(20).toList(),
       };
       // 150 s : la limite de durée d'une fonction edge. Abandonner avant ne fait rien
       // gagner — le serveur va au bout et facture l'appel quand même (18/09, 25/09).

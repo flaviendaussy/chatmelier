@@ -33,7 +33,8 @@ BEGIN
     (v_cave,  v_prop,   'admin'),   -- la ligne du propriétaire
     (v_cave,  v_admin2, 'admin'),   -- un admin qui n'est pas propriétaire
     (v_cave,  v_membre, 'editor'),
-    (v_cave2, v_prop2,  'admin');
+    (v_cave2, v_prop2,  'admin')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
 
   -- (a) P0 : un étranger ne peut plus s'ajouter à une cave qui n'est pas la sienne.
   PERFORM public.essai_session(v_etranger);
@@ -49,13 +50,16 @@ BEGIN
   INSERT INTO public.cellars (owner_id, name) VALUES (v_etranger, 'Sa cave') RETURNING id INTO v_cave3;
   PERFORM public.essai_session(v_etranger);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave3, v_etranger, 'admin');
+  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave3, v_etranger, 'admin')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
   RESET ROLE;
 
-  -- (c) Un admin de la cave ajoute un autre membre : autorisé.
+  -- (c) Un admin de la cave ajoute un ami : autorisé (la 083 demande l'amitié, ou une demande d'accès).
+  INSERT INTO public.friendships (user_id, friend_id, status) VALUES (v_admin2, v_prop2, 'accepted');
   PERFORM public.essai_session(v_admin2);
   SET LOCAL ROLE authenticated;
-  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_prop2, 'viewer');
+  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_prop2, 'viewer')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
   RESET ROLE;
   SELECT count(*) INTO v_n FROM public.cellar_members WHERE cellar_id = v_cave AND user_id = v_prop2;
   IF v_n <> 1 THEN RAISE EXCEPTION 'un admin devait pouvoir ajouter un membre'; END IF;
@@ -92,7 +96,8 @@ BEGIN
   IF v_n <> 0 THEN RAISE EXCEPTION 'un membre devait pouvoir quitter la cave'; END IF;
 
   -- (h) Un admin peut retirer un membre qui n'est pas le propriétaire.
-  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_membre, 'editor');
+  INSERT INTO public.cellar_members (cellar_id, user_id, role) VALUES (v_cave, v_membre, 'editor')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
   PERFORM public.essai_session(v_admin2);
   SET LOCAL ROLE authenticated;
   DELETE FROM public.cellar_members WHERE cellar_id = v_cave AND user_id = v_membre;
@@ -257,6 +262,8 @@ BEGIN
   INSERT INTO auth.users (id, email, raw_user_meta_data)
   VALUES (v_sansnom, 'belephebe@hotmail.com', '{}'::jsonb);
   SELECT display_name INTO v_nom FROM public.profiles WHERE id = v_sansnom;
+  -- `v_nom = 'User'` ne levait rien quand v_nom valait NULL : c'est ainsi que la panne du 18/10 au
+  -- 30/11 est passée. La 082 (inscriptions) répare et essaie chaque façon de s'inscrire.
   IF v_nom = 'User' THEN RAISE EXCEPTION 'le nom par défaut ne doit jamais être « User »'; END IF;
 
   RAISE NOTICE '✓ 074 Q1c : nom affiché par défaut = le prénom seul (nom Google complet écarté)';

@@ -65,6 +65,16 @@ String _horsFrancais(String fr, String en) {
 /// français seulement (« Accord : cassoulet », « Pairing: cassoulet », « Abbinamento: … »).
 String deuxPoints([bool? fr]) => (fr ?? Langue.estFr) ? ' : ' : ': ';
 
+/// Un nombre à une décimale : « 8,5 » en français, en espagnol et en italien, « 8.5 » en anglais.
+String aUneDecimale(double v) => v.toStringAsFixed(1).replaceAll('.', Langue.code == 'en' ? '.' : ',');
+
+/// Une citation entre les guillemets de la langue : « … », “…”, «…».
+String guillemets(String texte) => switch (Langue.code) {
+      'fr' => '« $texte »',
+      'en' => '“$texte”',
+      _ => '«$texte»',
+    };
+
 /// Le texte dans la langue de l'écran. [fr] sert aussi de clé aux catalogues des autres
 /// langues ; les {marques} du texte choisi sont remplies par [valeurs].
 String tr(String fr, String en, [Map<String, Object?> valeurs = const {}]) =>

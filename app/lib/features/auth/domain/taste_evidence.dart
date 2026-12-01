@@ -150,6 +150,14 @@ class TasteEvidenceLedger {
     return null;
   }
 
+  /// Ne garde, d'une dégustation, que [gardees] : les autres viennent d'être défaites.
+  Future<void> remplacer(String tastingId, List<TasteEvidenceEntry> gardees) async {
+    final cles = {for (final e in gardees) (e.cible, e.quand)};
+    final restantes = [for (final e in lire()) if (e.tastingId != tastingId || cles.contains((e.cible, e.quand))) e];
+    await _prefs.setString(_cle, jsonEncode([for (final e in restantes) e.toJson()]));
+    PalaisDistant.planifierEnvoi();
+  }
+
   Future<void> retirer(String tastingId) async {
     final restantes =
         lire().where((e) => e.tastingId != tastingId).toList();

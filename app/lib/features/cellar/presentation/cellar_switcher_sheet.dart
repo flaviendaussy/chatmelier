@@ -6,6 +6,7 @@ import 'create_cellar_dialog.dart';
 import 'edit_cellar_dialog.dart';
 import '../domain/cellar.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/messages_devant.dart';
 
 class CellarSwitcherSheet extends ConsumerWidget {
   const CellarSwitcherSheet({super.key});
@@ -380,9 +381,9 @@ class CellarSwitcherSheet extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () async {
                 Navigator.of(context).pop();
-                showDialog(
-                  context: context,
-                  builder: (ctx) => const CreateCellarDialog(),
+                montrerAvecMessages(
+          context,
+          builder: (ctx) => const CreateCellarDialog(),
                 );
               },
               icon: const Icon(Icons.add),

@@ -27,6 +27,8 @@ import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../../../shared/utils/langue.dart';
 import '../../auth/domain/taste_profile.dart';
 import 'comptoir_screen.dart';
+import 'options_du_comptoir_sheet.dart';
+import '../../../shared/utils/usage.dart';
 
 /// L'écran de résultat ouvert sans carte (lien direct, historique du navigateur, app
 /// restaurée sans son état) : on rouvre la dernière carte scannée, ou on propose d'en
@@ -102,6 +104,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('carte_lue');
     _menu = widget.menu;
     _loadViewPreference();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -459,7 +462,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
 
       // 3. Sensory tag filter
       if (_selectedTag != null && _selectedTag!.isNotEmpty) {
-        if (!wine.tags.contains(_selectedTag!.toLowerCase())) {
+        if (!wine.aLeGout(_selectedTag!)) {
           return false;
         }
       }
@@ -503,6 +506,21 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         ],
       ),
     );
+  }
+
+  /// Devant l'ardoise d'un bar : choisir ensemble (avec ses palais, ou en glissant), ou noter ses
+  /// verres.
+  Future<void> _optionsDuComptoir() async {
+    final choix = await OptionsDuComptoirSheet.demander(context);
+    if (choix == null || !mounted) return;
+    switch (choix) {
+      case OptionDuComptoir.avecNosPalais:
+        await MenuTableConsensusSheet.show(context, menu: _menu);
+      case OptionDuComptoir.enGlissant:
+        await MenuTableConsensusSheet.show(context, menu: _menu, enGlissant: true);
+      case OptionDuComptoir.noterNosVerres:
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComptoirScreen(ardoise: _menu)));
+    }
   }
 
   @override
@@ -623,261 +641,50 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             ),
           ),
 
-          // 1b. Prominent Interactive "Chat with the Menu" Hero Banner
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF8B1E3F), Color(0xFF530E26)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF8B1E3F).withValues(alpha: 0.35),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => MenuChatAssistantSheet.show(context, _menu),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFDF73), Color(0xFFD4AF37)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 5,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.chat_bubble_rounded, color: Color(0xFF5B0E2D), size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  trSi(isFr, 'Discuter avec la Carte', 'Chat with the Wine List'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFD4AF37),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    trSi(isFr, 'IA SOMMELIER', 'AI SOMMELIER'),
-                                    style: const TextStyle(
-                                      color: Color(0xFF5B0E2D),
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 9,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              trSi(isFr, 'Posez vos questions : accords mets & vins, conseils en direct...', 'Ask questions: food & wine pairings, live sommelier advice...'),
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.88),
-                                fontSize: 11.5,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFD4AF37), size: 14),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+          // 1b. Choisir ensemble, en grand ; discuter et les parcours, en petit (Flavien, 24/10 :
+          // « discuter plus petit, groupe plus grand »).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: _ActionDeLaCarte(
+              key: const Key('choisir_en_groupe'),
+              grande: true,
+              icone: _menu.ardoise ? Icons.local_bar_rounded : Icons.groups_rounded,
+              titre: _menu.ardoise
+                  ? tr('Le comptoir à plusieurs 🥂', 'Bar with friends 🥂')
+                  : trSi(isFr, 'Choisir en groupe 👥', 'Choose as a group 👥'),
+              detail: _menu.ardoise
+                  ? tr('Choisir une bouteille ensemble, ou noter chacun ses verres', 'Choose a bottle together, or each rate your glasses')
+                  : trSi(isFr, 'Chacun vote sur son téléphone, même sans l\'app', 'Everyone votes on their own phone, even without the app'),
+              fond: const [Color(0xFF8B1E3F), Color(0xFF530E26)],
+              accent: const Color(0xFFD4AF37),
+              onTap: () => _menu.ardoise ? _optionsDuComptoir() : MenuTableConsensusSheet.show(context, menu: _menu),
             ),
           ),
-
-          // 1c. High Visibility Hero Actions: "Choose as a group" & "Flight Sommelier"
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
               children: [
-                // Card 1: Choisir en groupe 👥
                 Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      // Au bar, on partage des verres plutôt qu'on ne choisit une bouteille :
-                      // le comptoir à plusieurs (V2.3 · J4).
-                      onTap: () => _menu.ardoise
-                          ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComptoirScreen(ardoise: _menu)))
-                          : MenuTableConsensusSheet.show(context, menu: _menu),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF33163A), Color(0xFF1E0B24)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.8), width: 1.2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF8B1E3F).withValues(alpha: 0.25),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFD4AF37),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(_menu.ardoise ? Icons.local_bar_rounded : Icons.groups_rounded,
-                                  color: const Color(0xFF33163A), size: 16),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _menu.ardoise
-                                        ? tr('Le comptoir à plusieurs 🥂', 'Bar with friends 🥂')
-                                        : trSi(isFr, 'Choisir en groupe 👥', 'Choose as a group 👥'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    _menu.ardoise
-                                        ? tr('Chacun note chaque verre', 'Everyone rates each glass')
-                                        : trSi(isFr, 'Consensus multi-palais', 'Multi-palate consensus'),
-                                    style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 10),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: _ActionDeLaCarte(
+                    key: const Key('discuter_avec_la_carte'),
+                    icone: Icons.chat_bubble_rounded,
+                    titre: trSi(isFr, 'Discuter avec la Carte', 'Chat with the Wine List'),
+                    detail: trSi(isFr, 'Accords, conseils', 'Pairings, advice'),
+                    fond: const [Color(0xFF33163A), Color(0xFF1E0B24)],
+                    accent: const Color(0xFFD4AF37),
+                    onTap: () => MenuChatAssistantSheet.show(context, _menu),
                   ),
                 ),
                 const SizedBox(width: 10),
-
-                // Card 2: Mode Flight Dégustation ✈️
                 Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => MenuFlightSheet.show(context, menu: _menu, palais: _palais),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF1E1F3B), Color(0xFF0F1024)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF9C27B0).withValues(alpha: 0.6), width: 1.2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF9C27B0).withValues(alpha: 0.2),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFBA68C8),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF1E1F3B), size: 16),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    trSi(isFr, 'Flight Sommelier 🍷', 'Wine Flight 🍷'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    trSi(isFr, '3 ou 5 verres en ordre', '3 or 5 glasses in order'),
-                                    style: const TextStyle(color: Color(0xFFCE93D8), fontSize: 10),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: _ActionDeLaCarte(
+                    key: const Key('parcours_de_verres'),
+                    icone: Icons.flight_takeoff_rounded,
+                    titre: trSi(isFr, 'Flight Sommelier 🍷', 'Wine Flight 🍷'),
+                    detail: trSi(isFr, '3 ou 5 verres en ordre', '3 or 5 glasses in order'),
+                    fond: const [Color(0xFF1E1F3B), Color(0xFF0F1024)],
+                    accent: const Color(0xFFBA68C8),
+                    onTap: () => MenuFlightSheet.show(context, menu: _menu, palais: _palais),
                   ),
                 ),
               ],
@@ -1038,6 +845,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     'léger' => trSi(isFr, 'Léger', 'Light'),
                     'puissant' => trSi(isFr, 'Puissant', 'Bold'),
                     'boisé' => trSi(isFr, 'Boisé', 'Oaked'),
+                    'rond' => trSi(isFr, 'Rond', 'Round'),
+                    'frais' => trSi(isFr, 'Frais', 'Fresh'),
                     _ => tag[0].toUpperCase() + tag.substring(1),
                   };
                   return Padding(
@@ -1546,7 +1355,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                         Padding(
                           padding: const EdgeInsets.only(right: 4),
                           child: _buildCompactMetricPill(
-                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Tanins', 'Tannins')} ${wine.metrics.tannins.toStringAsFixed(1)}',
+                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Tanins', 'Tannins')} ${aUneDecimale(wine.metrics.tannins)}',
                             const Color(0xFF8B1E3F),
                           ),
                         ),
@@ -1554,7 +1363,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                         Padding(
                           padding: const EdgeInsets.only(right: 4),
                           child: _buildCompactMetricPill(
-                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Minéralité', 'Minerality')} ${wine.metrics.minerality.toStringAsFixed(1)}',
+                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Minéralité', 'Minerality')} ${aUneDecimale(wine.metrics.minerality)}',
                             const Color(0xFF00897B),
                           ),
                         ),
@@ -1567,7 +1376,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                           child: Tooltip(
                             message: wine.sommelierComment!,
                             child: Text(
-                              '« ${wine.sommelierComment} »',
+                              guillemets(wine.sommelierComment!),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1780,12 +1589,12 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       children: [
                         if (wine.isRed && wine.metrics.tannins > 0)
                           _buildMetricPill(
-                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Tanins', 'Tannins')} ${wine.metrics.tannins.toStringAsFixed(1)}/10',
+                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Tanins', 'Tannins')} ${aUneDecimale(wine.metrics.tannins)}/10',
                             const Color(0xFF8B1E3F),
                           ),
                         if (wine.isWhite && wine.metrics.minerality > 0)
                           _buildMetricPill(
-                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Minéralité', 'Minerality')} ${wine.metrics.minerality.toStringAsFixed(1)}/10',
+                            '${trSi(Localizations.localeOf(context).languageCode == 'fr', 'Minéralité', 'Minerality')} ${aUneDecimale(wine.metrics.minerality)}/10',
                             const Color(0xFF00897B),
                           ),
                         ...wine.tags.take(3).map((t) => _buildTagPill(t, isDark)),
@@ -1859,7 +1668,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
               if (wine.sommelierComment != null && wine.sommelierComment!.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '« ${wine.sommelierComment} »',
+                  guillemets(wine.sommelierComment!),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontStyle: FontStyle.italic,
@@ -1931,6 +1740,86 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         style: TextStyle(
           fontSize: 10,
           color: isDark ? Colors.white70 : Colors.black87,
+        ),
+      ),
+    );
+  }
+}
+
+/// Une action de tête de carte : grande (le geste principal) ou petite.
+class _ActionDeLaCarte extends StatelessWidget {
+  final bool grande;
+  final IconData icone;
+  final String titre;
+  final String detail;
+  final List<Color> fond;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ActionDeLaCarte({
+    super.key,
+    this.grande = false,
+    required this.icone,
+    required this.titre,
+    required this.detail,
+    required this.fond,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rayon = BorderRadius.circular(grande ? 16 : 14);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: rayon,
+        onTap: onTap,
+        child: Ink(
+          padding: EdgeInsets.symmetric(horizontal: grande ? 16 : 10, vertical: grande ? 16 : 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: fond, begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: rayon,
+            border: Border.all(color: accent.withValues(alpha: grande ? 1 : 0.7), width: grande ? 1.6 : 1.1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(grande ? 11 : 6),
+                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                child: Icon(icone, color: fond.last, size: grande ? 24 : 16),
+              ),
+              SizedBox(width: grande ? 14 : 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // « Discuter avec la Ca… » : le titre rétrécit plutôt que de se couper.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        titre,
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: grande ? 17 : 12.5),
+                        maxLines: 1,
+                      ),
+                    ),
+                    if (grande) const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: TextStyle(
+                          color: grande ? Colors.white.withValues(alpha: 0.88) : Color.lerp(accent, Colors.white, 0.25),
+                          fontSize: grande ? 12.5 : 10),
+                      maxLines: grande ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (grande) Icon(Icons.arrow_forward_ios_rounded, color: accent, size: 16),
+            ],
+          ),
         ),
       ),
     );

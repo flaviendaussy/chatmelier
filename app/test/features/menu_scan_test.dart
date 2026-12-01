@@ -356,6 +356,10 @@ void main() {
   group('EnrichedMenuScreen Compact View Tests', () {
     testWidgets('Renders in compact mode by default and toggles between compact and detailed', (tester) async {
       SharedPreferences.setMockInitialValues({});
+      // La taille d'un téléphone : la liste ne construit que ce qui tient à l'écran.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
 
       final menu = ScannedMenu(
         id: 'menu_test_compact',

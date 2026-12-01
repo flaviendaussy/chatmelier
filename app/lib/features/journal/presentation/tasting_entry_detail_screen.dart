@@ -9,6 +9,7 @@ import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_image_service.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../../cellar/presentation/terroir_map_view.dart';
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
@@ -16,11 +17,14 @@ import '../../../shared/widgets/grape_chart.dart';
 import '../domain/tasting_pedagogy_engine.dart';
 import 'tasting_pedagogy_sheet.dart';
 import 'journal_screen.dart';
+import '../data/degustation_rapide.dart';
 import '../data/tasting_deletion_service.dart';
+import 'modifier_ma_note_sheet.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../../config/router.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 class TastingEntryDetailScreen extends ConsumerStatefulWidget {
   final TastingEntry entry;
@@ -38,9 +42,40 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   /// tout le journal pour un champ texte serait disproportionné.
   String? _lieu;
 
+  /// La note corrigée, tant que l'écran est ouvert (l'entrée reçue est immuable).
+  double? _note;
+  double? get _noteAffichee => _note ?? widget.entry.displayRating;
+
+  /// Sa propre dégustation, d'un vin sain : sa note se corrige.
+  bool get _noteModifiable => widget.entry.estDe(ref.read(monIdentifiantProvider)) && widget.entry.fault == null;
+
+  Future<void> _modifierLaNote() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final entree = widget.entry;
+    final nom = '${entree.wineName ?? tr('Vin', 'Wine')}${entree.vintage != null && entree.vintage! > 0 ? ' ${entree.vintage}' : ''}';
+    final nouvelle = await ModifierMaNoteSheet.demander(context, vin: nom, note: _noteAffichee);
+    if (nouvelle == null || nouvelle == _noteAffichee || !mounted) return;
+    setState(() => _note = nouvelle);
+    final messager = ScaffoldMessenger.of(context);
+    // La ligne du journal (cache, file hors ligne, serveur), puis le palais.
+    await conteneur.read(degustationRapideProvider).completer(entree.id, {'rating': nouvelle, 'rating_scale': 10});
+    await conteneur.read(tasteProfileServiceProvider).corrigerLaNote(
+          tastingId: entree.id,
+          vin: _wine ?? entree.enVin,
+          note: nouvelle,
+        );
+    conteneur.invalidate(tastingLogProvider);
+    conteneur.invalidate(tasteProfilesListProvider);
+    messager.showSnackBar(SnackBar(
+      content: Text(tr('Note changée : {n}/10. Votre palais suit.', 'Rating changed: {n}/10. Your palate follows.',
+          {'n': nouvelle % 1 == 0 ? nouvelle.toInt() : nouvelle.toStringAsFixed(1)})),
+    ));
+  }
+
   @override
   void initState() {
     super.initState();
+    Usage.trace('fiche_degustation');
     _loadFullWineData();
   }
 
@@ -217,10 +252,10 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   void _shareTasting({bool isFr = true}) {
     final entry = widget.entry;
     final wineTitle = '${entry.wineName ?? trSi(isFr, 'Vin', 'Wine')}${entry.vintage != null ? " ${entry.vintage}" : ""}';
-    final ratingStr = _formatRatingScore(entry.displayRating);
+    final ratingStr = _formatRatingScore(_noteAffichee);
     final buffer = StringBuffer();
     buffer.writeln(trSi(isFr, '🍷 Souvenir de Dégustation : {wineTitle}', '🍷 Tasting Memory: {wineTitle}', {'wineTitle': wineTitle}));
-    buffer.writeln(trSi(isFr, '⭐ Note : {ratingStr} ({v1})', '⭐ Rating: {ratingStr} ({v1})', {'ratingStr': ratingStr, 'v1': _getSommelierVerdict(entry.displayRating, isFr: isFr)}));
+    buffer.writeln(trSi(isFr, '⭐ Note : {ratingStr} ({v1})', '⭐ Rating: {ratingStr} ({v1})', {'ratingStr': ratingStr, 'v1': _getSommelierVerdict(_noteAffichee, isFr: isFr)}));
     if (entry.locationName != null && entry.locationName!.isNotEmpty) {
       buffer.writeln(trSi(isFr, '📍 Lieu : {locationName}', '📍 Location: {locationName}', {'locationName': entry.locationName}));
     }
@@ -251,8 +286,8 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
         ? '${entry.vintage}'
         : (trSi(isFr, 'Non Millésimé (NM)', 'Non-Vintage (NV)'));
     final wineType = entry.wineType ?? wine?.type ?? 'red';
-    final ratingStr = _formatRatingScore(entry.displayRating);
-    final verdict = _getSommelierVerdict(entry.displayRating, isFr: isFr);
+    final ratingStr = _formatRatingScore(_noteAffichee);
+    final verdict = _getSommelierVerdict(_noteAffichee, isFr: isFr);
     final dateFormatted = DateFormat(
       trSi(isFr, 'EEEE d MMMM yyyy à HH:mm', 'EEEE, MMMM d, yyyy at h:mm a'),
       trSi(isFr, 'fr_FR', 'en_US'),
@@ -285,13 +320,25 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                 onPressed: () => _shareTasting(isFr: isFr),
               ),
               // La suppression vit dans le menu et non en clair : elle doit être atteignable
-              // sans être à portée de pouce distrait.
-              PopupMenuButton<String>(
+              // sans être à portée de pouce distrait. Celle d'un autre membre n'est pas à soi.
+              if (widget.entry.estDe(ref.read(monIdentifiantProvider))) PopupMenuButton<String>(
                 tooltip: trSi(isFr, 'Plus d\'options', 'More options'),
                 onSelected: (v) {
+                  if (v == 'note') _modifierLaNote();
                   if (v == 'supprimer') _confirmerSuppression(isFr: isFr);
                 },
                 itemBuilder: (context) => [
+                  if (_noteModifiable)
+                    PopupMenuItem(
+                      value: 'note',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.star_outline, size: 20),
+                          const SizedBox(width: 12),
+                          Text(tr('Modifier ma note', 'Change my rating')),
+                        ],
+                      ),
+                    ),
                   PopupMenuItem(
                     value: 'supprimer',
                     child: Row(
@@ -454,8 +501,11 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                                 ],
                               ),
                             ),
-                            // Golden Rating Badge on 10
-                            Container(
+                            // Golden Rating Badge on 10 : on le touche pour changer sa note.
+                            GestureDetector(
+                              key: const Key('ma_note'),
+                              onTap: _noteModifiable ? _modifierLaNote : null,
+                              child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFD4AF37),
@@ -480,9 +530,13 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                                       fontSize: 15,
                                     ),
                                   ),
+                                  if (_noteModifiable) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.edit, size: 14, color: Colors.white),
+                                  ],
                                 ],
                               ),
-                            ),
+                            )),
                           ],
                         ),
 
@@ -630,7 +684,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                               );
                               final report = TastingPedagogyEngine.analyze(
                                 wine: wineObj,
-                                userRating: entry.displayRating ?? 0,
+                                userRating: _noteAffichee ?? 0,
                                 userComment: entry.tastingNotes,
                               );
                               TastingPedagogySheet.show(context, report: report);

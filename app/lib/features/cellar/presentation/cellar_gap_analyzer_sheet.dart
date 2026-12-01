@@ -11,6 +11,7 @@ import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../sommelier/domain/angle_mort_de_la_cave.dart';
 import '../../sommelier/domain/taste_frontier_engine.dart';
+import '../../../shared/utils/usage.dart';
 
 /// Les opportunités de la cave (23/10) : ce qu'elle n'a pas, ce qu'elle ne m'apprend pas
 /// de vous, et les conseils d'équilibre.
@@ -26,6 +27,7 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
   const CellarGapAnalyzerSheet({super.key, this.preloadedBottles});
 
   static Future<void> show(BuildContext context, {List<Bottle>? bottles}) {
+    Usage.trace('opportunites_de_cave');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,

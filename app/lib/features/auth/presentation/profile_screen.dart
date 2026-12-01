@@ -18,6 +18,11 @@ import 'taste_profile_radar_screen.dart';
 import 'widgets/radar_du_palais.dart';
 import 'widgets/radar_legende.dart';
 import 'widgets/wine_taste_radar_chart.dart';
+import '../data/zones_du_palais_sync.dart';
+import '../domain/carte_des_gouts.dart';
+import '../data/corrections_de_la_carte.dart';
+import '../../journal/domain/tasting_entry.dart';
+import '../../journal/presentation/journal_screen.dart';
 import '../data/taste_profile_service.dart';
 import '../domain/mots_du_palais.dart';
 import '../domain/palais.dart';
@@ -47,6 +52,14 @@ import '../../../shared/utils/valeurs_rangees.dart';
 import 'widgets/carte_des_terroirs_card.dart';
 import '../../prise_en_main/presentation/le_saviez_vous.dart';
 import '../../prise_en_main/presentation/cibles_du_projecteur.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/services/accord_ia.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/messages_devant.dart';
+import '../../monetization/domain/reglages_de_la_pub.dart';
+import '../../cellar/data/favorite_wines_service.dart';
+import 'mes_favoris_screen.dart';
+import '../data/auth_repository.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -69,6 +82,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('profil');
     _loadProfile();
     _checkPrivacyOptions();
   }
@@ -668,21 +682,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final user = ref.read(currentUserProvider);
       if (user != null) {
         final repo = ref.read(authRepositoryProvider);
-        if (result.isNotEmpty) {
-          final isPhoneAvailable = await repo.isPhoneAvailable(result, excludeUserId: user.id);
-          if (!isPhoneAvailable) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(trSi(isFr, 'Ce numéro de téléphone est déjà associé à un autre compte.', 'This phone number is already associated with another account.')),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            }
-            return;
-          }
-        }
-
         await repo.updateProfile(
           displayName: _displayName,
           username: _username,
@@ -737,26 +736,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       trSi(isFr, 'Confidentialité', 'Privacy'),
       trSi(
           isFr,
-          'Mise à jour : 8 octobre 2026\n\n'
+          'Mise à jour : 1er décembre 2026\n\n'
               '• Chatmelier ne vend pas vos données.\n'
-              '• Les photos d\'étiquettes et de cartes, un vin saisi par son nom et vos questions au sommelier sont analysés par l\'intelligence artificielle de Google (Gemini), depuis nos serveurs.\n'
-              '• Votre palais vous suit : sur votre appareil, avec une copie que vous seul pouvez lire.\n'
+              '• Les photos d\'étiquettes et de cartes, un vin saisi par son nom et vos questions au sommelier sont analysés par l\'intelligence artificielle de Google (Gemini), depuis nos serveurs ; sur iPhone, seulement avec votre accord.\n'
+              '• Votre palais vous suit : sur votre appareil, avec une copie que vous seul pouvez lire ; vos amis en voient la carte des goûts.\n'
               '• À une table, vos convives voient votre prénom et votre palais ; la table est effacée quelques heures après.\n'
               '• Une carte que vous scannez en disant où vous êtes est proposée aux membres qui passent au même endroit, sans photo ni rien qui vous désigne.\n'
               '• La localisation ne sert que pendant l\'utilisation, avec votre accord.\n'
+              '• Les notifications passent par Google et Apple : un jeton propre à l\'appareil, effacé quand vous vous déconnectez.\n'
+              '• {pub}\n'
+              '• Quand vous signalez ou bloquez un membre, il n\'en est pas averti.\n'
               '• La base de données est hébergée à Paris (Supabase).\n\n'
               'Vos droits : Profil → Compte → « Télécharger mes données » et « Supprimer mon compte ». Responsable : Flavien Daussy, Londres. Contact : flavien.daussy@gmail.com\n\n'
               'Tout le détail : https://chatmelier.github.io/privacy.html',
-          'Updated: October 8, 2026\n\n'
+          'Updated: December 1, 2026\n\n'
               '• Chatmelier does not sell your data.\n'
-              '• Label and wine-list photos, a wine entered by its name and your questions to the sommelier are analysed by Google\'s artificial intelligence (Gemini), from our servers.\n'
-              '• Your palate follows you: on your device, with a copy only you can read.\n'
+              '• Label and wine-list photos, a wine entered by its name and your questions to the sommelier are analysed by Google\'s artificial intelligence (Gemini), from our servers; on iPhone, only with your permission.\n'
+              '• Your palate follows you: on your device, with a copy only you can read; your friends see your taste map.\n'
               '• At a table, your guests see your first name and palate; the table is deleted a few hours later.\n'
               '• A wine list you scan while saying where you are is offered to members who come to the same place, without photos or anything identifying you.\n'
               '• Location is only used while you use the app, with your permission.\n'
+              '• Notifications go through Google and Apple: a token specific to the device, deleted when you sign out.\n'
+              '• {pub}\n'
+              '• When you report or block a member, they are not told.\n'
               '• The database is hosted in Paris (Supabase).\n\n'
               'Your rights: Profile → Account → “Download my data” and “Delete my account”. Controller: Flavien Daussy, London. Contact: flavien.daussy@gmail.com\n\n'
-              'Full details: https://chatmelier.github.io/privacy.html'),
+              'Full details: https://chatmelier.github.io/privacy.html',
+          {
+            'pub': ReglagesDeLaPub.pubActive
+                ? tr('Les vidéos publicitaires n\'utilisent l\'identifiant de votre appareil qu\'avec votre accord.',
+                    'Ad videos use your device\'s identifier only with your permission.')
+                : tr('L\'app n\'affiche pas de publicité.', 'The app shows no ads.'),
+          }),
     );
   }
 
@@ -766,7 +777,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       trSi(isFr, 'Conditions Générales d\'Utilisation', 'Terms of Service'),
       trSi(
           isFr,
-          'En vigueur au 8 octobre 2026\n\n'
+          'En vigueur au 1er décembre 2026\n\n'
               '1. LE SERVICE\n'
               'Chatmelier gère votre cave, votre journal de dégustation et votre palais, et vous aide à choisir un vin, au restaurant ou chez vous, avec l\'aide de l\'intelligence artificielle.\n\n'
               '2. ÂGE ET SANTÉ\n'
@@ -775,10 +786,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               'Apogées, accords et commentaires sont indicatifs. Quand Chatmelier ne reconnaît pas un vin avec certitude, il le dit plutôt que de deviner ; vérifiez avant de vous y fier.\n\n'
               '4. CE QUE VOUS PARTAGEZ\n'
               'Vous restez propriétaire de vos photos et de vos notes. Une carte des vins que vous scannez en indiquant le lieu est proposée aux autres membres qui s\'y trouvent, sans rien qui vous désigne.\n\n'
-              '5. VOTRE COMPTE\n'
+              '5. RESPECT ENTRE MEMBRES\n'
+              'Aucun contenu offensant, harcèlement ni usurpation d\'identité n\'est toléré. Signalez ou bloquez un membre depuis Amis → ⋮ : chaque signalement est examiné sous 24 heures, et le compte en cause peut être supprimé.\n\n'
+              '6. VOTRE COMPTE\n'
               'Vous pouvez télécharger vos données et supprimer votre compte à tout moment, depuis Profil → Compte.\n\n'
               'Texte complet : https://chatmelier.github.io/terms.html',
-          'Effective as of October 8, 2026\n\n'
+          'Effective as of December 1, 2026\n\n'
               '1. THE SERVICE\n'
               'Chatmelier manages your cellar, tasting journal and palate, and helps you choose a wine, out or at home, with the help of artificial intelligence.\n\n'
               '2. AGE AND HEALTH\n'
@@ -787,7 +800,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               'Drinking windows, pairings and comments are indicative. When Chatmelier cannot recognise a wine with certainty, it says so rather than guessing; check before relying on it.\n\n'
               '4. WHAT YOU SHARE\n'
               'You remain the owner of your photos and notes. A wine list you scan while giving the place is offered to other members who are there, without anything identifying you.\n\n'
-              '5. YOUR ACCOUNT\n'
+              '5. RESPECT BETWEEN MEMBERS\n'
+              'There is zero tolerance for objectionable content, harassment or impersonation. Report or block a member from Friends → ⋮: every report is reviewed within 24 hours, and the offending account may be deleted.\n\n'
+              '6. YOUR ACCOUNT\n'
               'You can download your data and delete your account at any time, from Profile → Account.\n\n'
               'Full text: https://chatmelier.github.io/terms.html'),
     );
@@ -866,55 +881,77 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
 
-    if (shouldDelete == true && mounted) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => Center(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(trSi(isFr, 'Suppression du compte et des données...', 'Deleting account and data...')),
-                ],
-              ),
+    if (shouldDelete == true && mounted) await _supprimerLeCompte(conteneur, isFr: isFr);
+  }
+
+  /// Supprime, et dit ce qui s'est passé. Si Apple ne répond pas, rien n'est encore supprimé : on
+  /// propose de réessayer, ou de supprimer quand même (un compte ne retient personne).
+  Future<void> _supprimerLeCompte(ProviderContainer conteneur, {required bool isFr, bool sansApple = false}) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Center(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: Colors.red),
+                const SizedBox(height: 16),
+                Text(trSi(isFr, 'Suppression du compte et des données...', 'Deleting account and data...')),
+              ],
             ),
           ),
         ),
+      ),
+    );
+    void fermerLAttente() => Navigator.of(context, rootNavigator: true).pop();
+
+    try {
+      await conteneur.read(authRepositoryProvider).deleteAccount(sansRevocationApple: sansApple);
+      if (!mounted) return;
+      fermerLAttente();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(trSi(isFr, 'Votre compte et vos données ont été définitivement supprimés.', 'Your account and data have been permanently deleted.')),
+          backgroundColor: Colors.black87,
+        ),
       );
-
-      try {
-        final repo = conteneur.read(authRepositoryProvider);
-        await repo.deleteAccount();
-
-        conteneur.read(currentCellarIdProvider.notifier).state = null;
-
-        if (mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(trSi(isFr, 'Votre compte et vos données ont été définitivement supprimés.', 'Your account and data have been permanently deleted.')),
-              backgroundColor: Colors.black87,
-            ),
-          );
-          context.go('/login');
-        }
-      } catch (e) {
-        if (mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
-          AppLogger.error('AUTH', 'Error during deleteAccount', e);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(trSi(isFr, 'Erreur lors de la suppression : {e}', 'Error during deletion: {e}', {'e': e})),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
+      context.go('/login');
+    } on SuppressionAbandonnee {
+      if (!mounted) return;
+      fermerLAttente();
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Suppression abandonnée : rien n\'a changé.', 'Deletion cancelled: nothing has changed.'))));
+    } on RevocationAppleImpossible {
+      if (!mounted) return;
+      fermerLAttente();
+      final suite = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Apple n\'a pas répondu', 'Apple didn\'t respond')),
+          content: Text(tr(
+              'Votre compte n\'est pas encore supprimé. Réessayez dans un instant ; ou supprimez-le quand même : vous retirerez ensuite Chatmelier dans Réglages → votre nom → Se connecter avec Apple.',
+              'Your account hasn\'t been deleted yet. Try again in a moment; or delete it anyway: you can then remove Chatmelier in Settings → your name → Sign in with Apple.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Annuler', 'Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(c, 'sans'), child: Text(tr('Supprimer quand même', 'Delete anyway'))),
+            FilledButton(onPressed: () => Navigator.pop(c, 'encore'), child: Text(tr('Réessayer', 'Try again'))),
+          ],
+        ),
+      );
+      if (suite != null && mounted) await _supprimerLeCompte(conteneur, isFr: isFr, sansApple: suite == 'sans');
+    } catch (e) {
+      if (!mounted) return;
+      fermerLAttente();
+      AppLogger.error('AUTH', 'Error during deleteAccount', e);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(trSi(isFr, 'Erreur lors de la suppression : {e}', 'Error during deletion: {e}', {'e': messageDErreur(e)})),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -1106,7 +1143,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // Même effet de bord que sur l'écran du radar plein écran : c'est ici qu'on atterrit,
     // donc c'est ici que l'inventaire de cave doit être à jour avant le dessin.
     ref.watch(cellarGrapeSyncProvider);
+    // Et la carte des goûts, tirée du journal : les plages qui plaisent passent dans le palais.
+    ref.watch(zonesDuPalaisSyncProvider);
     final famille = _familleDuRadar ?? currentProfile.familleDominante;
+    // Sa carte des goûts : sur le radar, le plaisir le long de chaque axe et les vins goûtés.
+    final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
+    final corrections = ref.watch(correctionsDeLaCarteProvider).valueOrNull ?? const <String, Map<String, double>>{};
+    final favoris = ref.watch(favoriteWineIdsProvider);
+    Map<String, AxeDeLaCarte> carteDe(String f) => CarteDesGouts.pour(currentProfile, f, journal, corrections: corrections, favoris: favoris);
+    final carte = currentProfile.isPrimary ? carteDe(famille) : null;
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1156,6 +1201,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         profil: currentProfile,
                         nom: _displayName.isNotEmpty ? _displayName : null,
                         famille: famille,
+                        carteDe: currentProfile.isPrimary ? carteDe : null,
                       ),
                     ),
                     FilledButton.tonalIcon(
@@ -1194,6 +1240,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             famille,
                             label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
                             color: const Color(0xFF8B1E3F),
+                            carte: carte,
                           ),
                         ],
                       ),
@@ -1201,7 +1248,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const LegendeDuRadar(),
+                LegendeDuRadar(
+                  plages: RadarDuPalais.aDesPlages(currentProfile, famille),
+                  densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
+                ),
                 const SizedBox(height: 8),
 
                 _buildConfidenceLine(theme, currentProfile, famille),
@@ -1540,6 +1590,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
         ListTile(
           contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.favorite, color: Color(0xFFE91E63)),
+          title: Text(tr('Mes favoris', 'My favourites'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Vos vins préférés, goûtés et en cave', 'Your favourite wines, tasted and in the cellar'), style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => MesFavorisScreen.ouvrir(context),
+        ),
+        const Divider(height: 12),
+
+        ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.file_download_outlined, color: Color(0xFF2E7D32)),
           title: Text(trSi(isFr, 'Exporter ma cave', 'Export my cellar'), style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(trSi(isFr, 'Excel / CSV, et un inventaire à valeurs indicatives', 'Excel / CSV, and an inventory with indicative values'), style: const TextStyle(fontSize: 12)),
@@ -1719,9 +1779,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           trailing: const Icon(Icons.edit, size: 16),
           onTap: () {
-            showDialog(
-              context: context,
-              builder: (ctx) => MandatoryUsernameDialog(
+            montrerAvecMessages(
+          context,
+          builder: (ctx) => MandatoryUsernameDialog(
                 onCompleted: () => _loadProfile(),
               ),
             );
@@ -1776,6 +1836,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           trailing: const Icon(Icons.chevron_right, size: 18),
           onTap: _showTermsOfService,
         ),
+        const ReglageDeLAccordIa(),
         const Divider(height: 12),
 
         ListTile(

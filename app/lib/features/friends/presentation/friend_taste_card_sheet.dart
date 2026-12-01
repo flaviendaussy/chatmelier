@@ -14,6 +14,7 @@ import '../../auth/presentation/widgets/radar_legende.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class FriendTasteCardSheet extends ConsumerStatefulWidget {
   final Friend friend;
@@ -144,7 +145,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   } catch (e) {
                     if (mounted) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+                        SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
                       );
                     }
                   } finally {
@@ -378,7 +379,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                         } catch (e) {
                           if (mounted) {
                             messenger.showSnackBar(
-                              SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+                              SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
                             );
                           }
                         } finally {

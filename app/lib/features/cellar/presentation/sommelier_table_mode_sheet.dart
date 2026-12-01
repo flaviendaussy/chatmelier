@@ -15,6 +15,8 @@ import '../../journal/presentation/tasting_pedagogy_sheet.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../notifications/data/local_notification_service.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class SommelierTableModeSheet extends ConsumerStatefulWidget {
   final Bottle bottle;
@@ -118,6 +120,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
   @override
   void initState() {
     super.initState();
+    Usage.trace('service_bouteille');
     _tabController = TabController(length: 2, vsync: this);
 
     final wine = widget.bottle.wine;
@@ -321,7 +324,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': messageDErreur(e)}))),
         );
         setState(() => _isSaving = false);
       }

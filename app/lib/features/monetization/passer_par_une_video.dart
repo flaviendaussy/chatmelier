@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../shared/utils/app_logger.dart';
 import '../../shared/utils/langue.dart';
-import 'admob_config.dart';
 import 'admob_service.dart';
 import 'domain/credits_ia.dart';
 import 'domain/reglages_de_la_pub.dart';
@@ -32,7 +31,7 @@ class PasserParUneVideo {
     DateTime? maintenant,
   }) async {
     final reglages = ReglagesDeLaPub.actuels;
-    if (!reglages.videos || premium || !AdMobConfig.isPlatformSupported) return true;
+    if (!ReglagesDeLaPub.pubActive || premium) return true;
     final t = maintenant ?? DateTime.now();
     final credits = await CreditsIa.lire(uid, maintenant: t);
     if (credits.autorise(geste, reglages, t)) return true;

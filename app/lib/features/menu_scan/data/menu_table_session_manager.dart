@@ -89,6 +89,8 @@ class MenuTableSessionManager {
         // La devise : sans elle, l'invité d'une table d'Édimbourg lisait ses prix en
         // euros (29/09).
         if (menu.currency != null) 'c': menu.currency,
+        // Une cave (choisir ensemble) : l'invité lit « la cave », pas « la carte ».
+        if (menu.cave) 'k': 1,
       };
 
       final jsonStr = jsonEncode(jsonMap);
@@ -105,6 +107,7 @@ class MenuTableSessionManager {
           'r': menu.restaurantName.isNotEmpty ? menu.restaurantName : 'Restaurant',
           'w': menu.wines.take(10).map((w) => [w.name, w.wineType, w.bottlePrice ?? 0.0]).toList(),
           if (menu.currency != null) 'c': menu.currency,
+          if (menu.cave) 'k': 1,
         };
         return base64Url.encode(utf8.encode(jsonEncode(simpleMap)));
       } catch (_) {
@@ -220,6 +223,7 @@ class MenuTableSessionManager {
             wines: wines,
             scannedAt: DateTime.now(),
             currency: devise,
+            cave: decoded['k'] == 1,
           );
         }
       }

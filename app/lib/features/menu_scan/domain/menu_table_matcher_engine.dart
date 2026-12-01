@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
@@ -111,10 +112,35 @@ class MenuTableMatcherEngine {
       ));
     }
 
-    // Tri décroissant par harmonie collective
-    results.sort((a, b) => b.harmonyScore.compareTo(a.harmonyScore));
+    // Tri décroissant par harmonie collective. Dans une cave, une bouteille à son apogée
+    // passe devant une bouteille trop jeune au même accord : la maturité départage, sans
+    // changer le pourcentage affiché, qui ne parle que des goûts. Un vin de carte n'a pas de
+    // maturité : rien ne change pour lui.
+    results.sort((a, b) =>
+        (b.harmonyScore + bonusDeMaturite(b.menuWine)).compareTo(a.harmonyScore + bonusDeMaturite(a.menuWine)));
     return results;
   }
+
+  /// Ce que la maturité d'une bouteille de cave pèse dans l'ordre de la soirée : les poids
+  /// de l'accord multi-palais de la cave (`GuestMatcherEngine`).
+  static double bonusDeMaturite(MenuWine w) => switch (w.maturite) {
+        'inPeak' => 3.0,
+        'drinkSoon' => 2.0,
+        'pastPeak' => -5.0,
+        'tooYoung' => -6.0,
+        _ => 0.0,
+      };
+
+  /// La phrase qui dit pourquoi une bouteille de cave passe devant, ou derrière, ce soir.
+  static String? phraseDeMaturite(MenuWine w, bool fr) => switch (w.maturite) {
+        'inPeak' => trSi(fr, 'À son apogée.', 'At its peak.'),
+        'drinkSoon' => trSi(fr, 'À boire sans trop attendre.', 'Best drunk soon.'),
+        'tooYoung' when w.aBoireDes != null => trSi(fr, 'Encore jeune : il gagnerait à attendre {annee}.',
+            'Still young: worth waiting until {annee}.', {'annee': w.aBoireDes}),
+        'pastPeak' => trSi(fr, 'Passé son apogée : à ouvrir sans trop en attendre.',
+            'Past its peak: open it without expecting too much.'),
+        _ => null,
+      };
 
   /// Les trois meilleures bouteilles pour la table, avec leurs raisons.
   ///
@@ -134,7 +160,10 @@ class MenuTableMatcherEngine {
         MenuTableMatchResult(
           menuWine: finalistes[i].menuWine,
           harmonyScore: finalistes[i].harmonyScore,
-          consensusRationale: raisons[i],
+          consensusRationale: [
+            raisons[i],
+            if (phraseDeMaturite(finalistes[i].menuWine, isFr) case final quand?) quand,
+          ].join(' '),
           guestScores: finalistes[i].guestScores,
           aversionAlerts: finalistes[i].aversionAlerts,
         ),
@@ -218,37 +247,26 @@ class MenuTableMatcherEngine {
       }
     }
 
-    // 2. Vérification des aversions strictes
+    // 2. Vérification des aversions strictes : chacune une fois, même dite par trois phrases.
     final profilDuVin = ProfilDuVin.deLaCarte(wine);
-    for (final disliked in guest.dislikedCharacteristics) {
-      final dl = disliked.toLowerCase();
-      if (dl.contains('tanin') || dl.contains('tannin') || dl.contains('dur')) {
-        if (radar.tannins >= 7.5) {
-          score -= 35.0;
-          alerts.add(trSi(isFr, '{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).', '{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).', {'guest_name': guest.name, 'v1': radar.tannins.toStringAsFixed(1)}));
-        }
-      }
-      if (dl.contains('acid') || dl.contains('acide') || dl.contains('vert')) {
-        if (radar.acidity >= 8.5) {
-          score -= 30.0;
-          alerts.add(trSi(isFr, '{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).', '{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).', {'guest_name': guest.name, 'v1': radar.acidity.toStringAsFixed(1)}));
-        }
-      }
-      if (dl.contains('bois') || dl.contains('chêne') || dl.contains('vanill')) {
-        if (radar.oak >= 7.5) {
-          score -= 25.0;
-          alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': radar.oak.toStringAsFixed(1)}));
-        }
-      }
-      // V2.6 : la douceur est un axe, et une aversion qu'on peut dire à table.
-      if (dl.contains('sucr') || dl.contains('sweet')) {
-        final douceur = profilDuVin.sur10(AxesDuPalais.douceur) ?? 0;
-        if (douceur >= 4) {
-          score -= 30.0;
-          alerts.add(trSi(isFr, '{guest_name} n\'aime pas les vins sucrés : celui-ci est tendre ou doux.',
-              '{guest_name} dislikes sweet wines: this one is off-dry or sweet.', {'guest_name': guest.name}));
-        }
-      }
+    final aversions = Aversion.lire(guest.dislikedCharacteristics);
+    if (aversions.contains(Aversion.tanins) && radar.tannins >= 7.5) {
+      score -= 35.0;
+      alerts.add(trSi(isFr, '{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).', '{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).', {'guest_name': guest.name, 'v1': radar.tannins.toStringAsFixed(1)}));
+    }
+    if (aversions.contains(Aversion.acidite) && radar.acidity >= 8.5) {
+      score -= 30.0;
+      alerts.add(trSi(isFr, '{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).', '{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).', {'guest_name': guest.name, 'v1': radar.acidity.toStringAsFixed(1)}));
+    }
+    if (aversions.contains(Aversion.boise) && radar.oak >= 7.5) {
+      score -= 25.0;
+      alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': radar.oak.toStringAsFixed(1)}));
+    }
+    // V2.6 : la douceur est un axe, et une aversion qu'on peut dire à table.
+    if (aversions.contains(Aversion.douceur) && (profilDuVin.sur10(AxesDuPalais.douceur) ?? 0) >= 4) {
+      score -= 30.0;
+      alerts.add(trSi(isFr, '{guest_name} n\'aime pas les vins sucrés : celui-ci est tendre ou doux.',
+          '{guest_name} dislikes sweet wines: this one is off-dry or sweet.', {'guest_name': guest.name}));
     }
 
     // 3. Proximité du palais de la famille du vin (V2.6) : un rouge face au palais des rouges
@@ -262,7 +280,7 @@ class MenuTableMatcherEngine {
       for (final axe in AxesDuPalais.de(famille)) {
         final v = vin.sur10(axe);
         if (v == null) continue;
-        score -= (poidsALaTable[axe] ?? 1.0) * guest.ecartSur(famille, axe, v - palais.valeur(axe));
+        score -= (poidsALaTable[axe] ?? 1.0) * guest.ecartSur(famille, axe, palais.ecartA(axe, v));
       }
     }
 
@@ -458,7 +476,7 @@ class RedactionDesRaisons {
         };
     final ecarts = <(double, String, String)>[
       for (final axe in AxesDuPalais.de(famille))
-        if (profil.sur10(axe) case final v?) (v - palais.valeur(axe), mots(axe).$1, mots(axe).$2),
+        if (profil.sur10(axe) case final v?) (palais.ecartA(axe, v), mots(axe).$1, mots(axe).$2),
     ];
     if (ecarts.isEmpty) return trSi(fr, 'un peu loin de ses goûts', 'a little far from their taste');
     ecarts.sort((a, b) => b.$1.abs().compareTo(a.$1.abs()));

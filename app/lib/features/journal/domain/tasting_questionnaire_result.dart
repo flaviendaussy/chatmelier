@@ -27,6 +27,9 @@ class TastingQuestionnaireResult {
   final double length; // 0.0 (courte) → 1.0 (interminable)
   final double? effervescence; // 0.0 (fine) → 1.0 (vive) — only for sparkling
 
+  /// Le bois senti (28/10), de 0 à 1 : demandé quand l'élevage du vin n'est pas connu.
+  final double? oak;
+
   // — Step 4: Verdict —
   final String wouldBuyAgain; // 'yes', 'maybe', 'no'
   final String idealMoment; // 'apero', 'repas', 'grand_diner', 'diner_romantique', 'solo'
@@ -67,6 +70,7 @@ class TastingQuestionnaireResult {
     this.body,
     required this.length,
     this.effervescence,
+    this.oak,
     required this.wouldBuyAgain,
     required this.idealMoment,
     required this.whatLikedMost,
@@ -94,6 +98,7 @@ class TastingQuestionnaireResult {
     if (body != null) 'body': body,
     'length': length,
     'effervescence': effervescence,
+    if (oak != null) 'oak': oak,
     'would_buy_again': wouldBuyAgain,
     'ideal_moment': idealMoment,
     'liked_most': whatLikedMost.toList(),
@@ -130,6 +135,7 @@ class TastingQuestionnaireResult {
       body: (json['body'] as num?)?.toDouble(),
       length: (json['length'] as num?)?.toDouble() ?? 0.5,
       effervescence: (json['effervescence'] as num?)?.toDouble(),
+      oak: (json['oak'] as num?)?.toDouble(),
       wouldBuyAgain: (json['would_buy_again'] as String?) ?? 'maybe',
       idealMoment: (json['ideal_moment'] as String?) ?? 'repas',
       whatLikedMost: rawLiked != null

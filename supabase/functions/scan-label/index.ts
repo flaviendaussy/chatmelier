@@ -301,51 +301,128 @@ async function appelerPourLaFiche(
   }
 }
 
-// ─── Garde commune (V2.3 · B2) ───────────────────────────────────────────────────
-// Avec une session : le quota du jour, tenu en base (consommer_quota_ia, migration 052).
-// Sans session : refus si app_config.ia_session_obligatoire est vrai (après le build 72),
-// sinon une limite par adresse en mémoire. scan-label n'en avait aucune.
-const requestCounts = new Map<string, { count: number; resetAt: number }>()
+// >>> Garde IA : bloc commun aux fonctions (source : tool/fonctions/bloc_garde_ia.ts) >>>
+// Recopié dans chaque fonction par `python3 tool/fonctions/synchroniser.py` : le déploiement
+// par le Dashboard demande un fichier unique. Ne pas le modifier ici, mais dans la source.
+//
+// Tout échoue FERMÉ (audit du 01/12). Sans session : refus, sauf si
+// app_config.ia_session_obligatoire vaut explicitement `false` ; un réglage illisible vaut
+// « obligatoire ». Un quota que la base ne peut pas compter arrête l'appel (503) : avant, une
+// panne de la base rendait l'IA gratuite et sans limite. Une image est jugée sur ses octets,
+// jamais sur le type qu'annonce l'appelant. Une erreur interne reste au journal de la fonction.
 
-function checkRateLimit(identifier: string, maxRequests = 10, windowMs = 60_000) {
-  const now = Date.now()
-  const entry = requestCounts.get(identifier)
-  if (!entry || now >= entry.resetAt) {
-    requestCounts.set(identifier, { count: 1, resetAt: now + windowMs })
-    return { allowed: true, retryAfterMs: 0 }
-  }
-  entry.count++
-  if (entry.count > maxRequests) return { allowed: false, retryAfterMs: entry.resetAt - now }
-  return { allowed: true, retryAfterMs: 0 }
+type Personne = { id: string; anonyme: boolean }
+
+const IMAGE_MAX_OCTETS = 5 * 1024 * 1024
+const IMAGES_MAX_OCTETS = 12 * 1024 * 1024
+const requetesParAdresse = new Map<string, { n: number; jusqua: number }>()
+
+function reponseDeGarde(obj: unknown, statut: number, entetes: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(obj), { status: statut, headers: { ...corsHeaders, ...entetes, 'Content-Type': 'application/json' } })
 }
+
+/** La personne de la session (un compte, ou la session anonyme que l'app ouvre), ou nul. */
+async function personneDe(supabase: any): Promise<Personne | null> {
+  try {
+    const { data } = await supabase.auth.getUser()
+    const u = data?.user
+    return typeof u?.id === 'string' ? { id: u.id, anonyme: u.is_anonymous === true } : null
+  } catch (_) {
+    return null // jeton absent, expiré, ou clé publique seule
+  }
+}
+
+/** Compte un appel dans le quota du jour : nul s'il est permis, sinon le refus à rendre. */
+async function compterAuQuota(supabase: any, fonction: string): Promise<Response | null> {
+  for (let essai = 0; essai < 2; essai++) {
+    try {
+      const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: fonction })
+      if (!error && data?.autorise === true) return null
+      if (!error && data?.autorise === false && data.raison === 'limite') {
+        return reponseDeGarde({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
+      }
+      if (!error && data?.autorise === false && data.raison === 'sans_session') {
+        return reponseDeGarde({ error: 'session_requise' }, 401)
+      }
+      console.error(`Quota illisible (${fonction}) :`, error?.message ?? JSON.stringify(data))
+    } catch (e) {
+      console.error(`Quota illisible (${fonction}) :`, e instanceof Error ? e.message : e)
+    }
+    if (essai === 0) await new Promise((r) => setTimeout(r, 250))
+  }
+  return reponseDeGarde({ error: 'quota_indisponible' }, 503, { 'Retry-After': '5' })
+}
+
+/**
+ * La session, puis le quota (sauf `compter: false` : la fonction le compte elle-même, une fois la
+ * requête jugée valable). Sans session permise (réglage explicite), une limite par adresse.
+ */
+async function garderIA(
+  req: Request, supabase: any, fonction: string, sessionObligatoire: boolean, { compter = true, parMinute = 10 } = {},
+): Promise<{ refus: Response | null; personne: Personne | null }> {
+  const personne = await personneDe(supabase)
+  if (personne) return { refus: compter ? await compterAuQuota(supabase, fonction) : null, personne }
+  if (sessionObligatoire) return { refus: reponseDeGarde({ error: 'session_requise' }, 401), personne: null }
+  const adresse = `${fonction}:${(req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()}`
+  const maintenant = Date.now()
+  const vu = requetesParAdresse.get(adresse)
+  if (!vu || maintenant >= vu.jusqua) {
+    requetesParAdresse.set(adresse, { n: 1, jusqua: maintenant + 60_000 })
+    return { refus: null, personne: null }
+  }
+  vu.n++
+  if (vu.n <= parMinute) return { refus: null, personne: null }
+  return {
+    refus: reponseDeGarde({ error: 'trop_de_requetes' }, 429, { 'Retry-After': String(Math.ceil((vu.jusqua - maintenant) / 1000)) }),
+    personne: null,
+  }
+}
+
+/** Le type d'une image en base64, lu dans ses premiers octets, ou nul (ni JPEG, ni PNG, ni WebP). */
+function typeDeLImage(b64: string): string | null {
+  let debut = ''
+  try { debut = atob(b64.slice(0, 16)) } catch (_) { return null }
+  if (debut.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (debut.startsWith('\x89PNG')) return 'image/png'
+  if (debut.startsWith('RIFF') && debut.slice(8, 12) === 'WEBP') return 'image/webp'
+  return null
+}
+
+/** Les images d'une requête, prêtes pour Gemini, ou le refus à rendre. */
+function imagesPourGemini(images: unknown[], auPlus: number): { parts: any[]; refus: Response | null } {
+  const parts: any[] = []
+  let total = 0
+  for (const brute of images.slice(0, auPlus)) {
+    if (typeof brute !== 'string' || brute.length === 0) continue
+    const data = brute.startsWith('data:') ? brute.slice(brute.indexOf(',') + 1) : brute
+    const octets = Math.floor(data.length * 3 / 4)
+    total += octets
+    if (octets > IMAGE_MAX_OCTETS || total > IMAGES_MAX_OCTETS) {
+      return { parts: [], refus: reponseDeGarde({ error: 'image_trop_lourde' }, 413) }
+    }
+    const mimeType = typeDeLImage(data)
+    if (!mimeType) return { parts: [], refus: reponseDeGarde({ error: 'image_refusee' }, 415) }
+    parts.push({ inlineData: { data, mimeType } })
+  }
+  return { parts, refus: null }
+}
+
+/** Le corps d'une requête, sans charger une charge démesurée : un JSON, ou le refus à rendre. */
+async function lireLeCorps(req: Request, octetsMax: number): Promise<{ corps: any; refus: Response | null }> {
+  const annonce = Number(req.headers.get('content-length') ?? 0)
+  if (annonce > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+  try {
+    const brut = await req.text()
+    if (brut.length > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+    const corps = JSON.parse(brut)
+    if (corps && typeof corps === 'object' && !Array.isArray(corps)) return { corps, refus: null }
+  } catch (_) { /* illisible */ }
+  return { corps: null, refus: reponseDeGarde({ error: 'requete_illisible' }, 400) }
+}
+// <<< Garde IA <<<
 
 function reponse(obj: unknown, status = 200, entetes: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, ...entetes, 'Content-Type': 'application/json' } })
-}
-
-async function garder(req: Request, supabase: any, fonction: string, strict: boolean): Promise<Response | null> {
-  let utilisateur = null
-  try {
-    const { data } = await supabase.auth.getUser()
-    utilisateur = data?.user ?? null
-  } catch (_) { /* jeton absent ou clé publique seule */ }
-  if (!utilisateur) {
-    if (strict) return reponse({ error: 'session_requise' }, 401)
-    const ip = (req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()
-    const { allowed, retryAfterMs } = checkRateLimit(`${fonction}:${ip}`, 10, 60_000)
-    if (!allowed) {
-      return reponse({ error: 'Trop de requêtes. Veuillez patienter.' }, 429,
-        { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) })
-    }
-    return null
-  }
-  try {
-    const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: fonction })
-    if (!error && data && data.autorise === false && data.raison === 'limite') {
-      return reponse({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
-    }
-  } catch (_) { /* migration 052 absente : pas de quota */ }
-  return null
 }
 
 // Une fiche du catalogue suffit si elle dit l'essentiel : de quoi le vin est fait, ce
@@ -440,12 +517,21 @@ async function enrichirLeCatalogue(ficheTrouvee: any, lue: any, enrichi: any, ve
 // fiche entière si le catalogue la connaît), avec une « suite » signée ; l'app la renvoie
 // aussitôt avec `etape: 'description'` pour le reste. Mêmes consignes, mêmes modèles : la
 // même fiche, plus tôt. La suite est signée par le serveur et ne vit que dix minutes : sans
-// elle, la description serait un générateur de texte gratuit, hors quota.
+// elle, la description serait un générateur de texte gratuit, hors quota. Depuis le 01/12, elle
+// n'appartient qu'à la personne qui a lu l'étiquette (`sub`), ne sert qu'une fois (`jti`), et un
+// vin que le catalogue décrit déjà ne se redécrit pas.
 
 function enBase64Url(octets: Uint8Array): string {
   let b = ''
   for (const o of octets) b += String.fromCharCode(o)
   return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+// Par morceaux : `String.fromCharCode(...octets)` débordait la pile sur une photo entière.
+function enBase64(octets: Uint8Array): string {
+  let b = ''
+  for (let i = 0; i < octets.length; i += 0x8000) b += String.fromCharCode(...octets.subarray(i, i + 0x8000))
+  return btoa(b)
 }
 
 function depuisBase64Url(t: string): Uint8Array {
@@ -454,7 +540,7 @@ function depuisBase64Url(t: string): Uint8Array {
 }
 
 async function cleDeLaSuite(): Promise<CryptoKey | null> {
-  const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const secret = Deno.env.get('SCAN_SUITE_HMAC_SECRET') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!secret) return null
   return await crypto.subtle.importKey('raw', new TextEncoder().encode(`scan-label/suite/${secret}`),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
@@ -462,16 +548,17 @@ async function cleDeLaSuite(): Promise<CryptoKey | null> {
 
 const DUREE_DE_LA_SUITE_MS = 10 * 60_000
 
-async function signerLaSuite(lue: unknown): Promise<string | null> {
+async function signerLaSuite(lue: unknown, personne: string): Promise<string | null> {
   const cle = await cleDeLaSuite()
   if (!cle) return null
-  const charge = enBase64Url(new TextEncoder().encode(JSON.stringify({ lue, exp: Date.now() + DUREE_DE_LA_SUITE_MS })))
+  const contenu = { lue, sub: personne, jti: crypto.randomUUID(), exp: Date.now() + DUREE_DE_LA_SUITE_MS }
+  const charge = enBase64Url(new TextEncoder().encode(JSON.stringify(contenu)))
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(charge)))
   return `${charge}.${enBase64Url(signature)}`
 }
 
-/** Le vin lu de la suite, ou nul : signature fausse, suite expirée ou illisible. */
-async function lireLaSuite(jeton: unknown): Promise<any | null> {
+/** La suite, ou nul : signature fausse, d'une autre personne, expirée ou illisible. */
+async function lireLaSuite(jeton: unknown, personne: string): Promise<{ lue: any; jti: string } | null> {
   if (typeof jeton !== 'string' || jeton.length > 12_000) return null
   const [charge, signature] = jeton.split('.')
   if (!charge || !signature) return null
@@ -482,10 +569,30 @@ async function lireLaSuite(jeton: unknown): Promise<any | null> {
     if (!bonne) return null
     const contenu = JSON.parse(new TextDecoder().decode(depuisBase64Url(charge)))
     if (typeof contenu?.exp !== 'number' || contenu.exp < Date.now() || !contenu.lue?.name) return null
-    return contenu.lue
+    if (contenu.sub !== personne || typeof contenu.jti !== 'string') return null
+    return { lue: contenu.lue, jti: contenu.jti }
   } catch (_) {
     return null
   }
+}
+
+// Une suite ne sert qu'une fois. La base le retient (`consommer_suite_de_scan`, 083), pour toutes
+// les instances ; sans cette fonction, l'instance le retient seule.
+const suitesServies = new Map<string, number>()
+
+async function suiteNeuve(jti: string, personne: string): Promise<boolean> {
+  const maintenant = Date.now()
+  for (const [j, exp] of suitesServies) if (exp < maintenant) suitesServies.delete(j)
+  if (suitesServies.has(jti)) return false
+  suitesServies.set(jti, maintenant + DUREE_DE_LA_SUITE_MS)
+  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!cle) return true
+  const { data, error } = await createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
+    .rpc('consommer_suite_de_scan', { p_jti: jti, p_user: personne })
+  if (!error) return data === true
+  if (error.code === 'PGRST202') return true // 083 pas encore collée
+  console.error('Suite non vérifiée :', error.message)
+  return false
 }
 
 // Ce qui peut attendre la réponse (écrire au catalogue) part après elle quand le runtime le
@@ -508,6 +615,41 @@ async function ficheDuCatalogue(supabase: any, lue: any): Promise<any> {
     p_cuvee: lue.cuvee_parcel ?? null,
   })
   return Array.isArray(lignes) ? lignes[0] : null
+}
+
+// La réponse tirée d'une fiche riche du catalogue : rien à payer de plus.
+function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Record<string, string>): Record<string, unknown> {
+  const verifiee = fiche.is_verified_online === true
+  const valeurConnue = verifiee || (fiche.external_links?.valeur_source ?? null) !== null
+  return {
+    ...extracted,
+    region: extracted.region || fiche.region,
+    sub_region: extracted.sub_region ?? fiche.sub_region,
+    appellation: extracted.appellation ?? fiche.appellation,
+    classification: extracted.classification ?? fiche.classification,
+    alcohol_pct: extracted.alcohol_pct ?? fiche.alcohol_pct,
+    grapes: fiche.grapes,
+    tasting_notes: fiche.tasting_notes,
+    food_pairings: fiche.ai_food_pairings ?? [],
+    ideal_drinking_start: fiche.ideal_drinking_start,
+    ideal_drinking_end: fiche.ideal_drinking_end,
+    peak_drinking_start: fiche.peak_drinking_start,
+    peak_drinking_end: fiche.peak_drinking_end,
+    ai_summary: fiche.ai_summary,
+    // Une valeur de marché ne circule que si elle a une source.
+    estimated_market_value: valeurConnue ? fiche.estimated_market_value : null,
+    estimated_value_currency: fiche.estimated_value_currency ?? 'EUR',
+    last_valuation_date: valeurConnue ? fiche.last_valuation_date : null,
+    // Des notes de critiques et des sources ne se transmettent que si une vraie
+    // recherche les a trouvées.
+    critic_scores: verifiee ? (fiche.critic_scores ?? []) : [],
+    sources_verified: verifiee ? (fiche.sources_verified ?? []) : [],
+    is_verified_online: verifiee,
+    from_cache: true,
+    complete: true,
+    couts,
+    etapes: { ...etapes, catalogue: 'trouvé', description: 'catalogue' },
+  }
 }
 
 // 3. Vin inconnu (ou fiche pauvre) : on le décrit. Avec la recherche Google si Flavien
@@ -583,7 +725,7 @@ Return strictly a valid JSON object matching this schema:
       : description.recherche ? `avec recherche (${description.requetes})`
       : avecRecherche ? 'recherche demandée, non faite' : 'sans recherche'
   } catch (enrichErr: any) {
-    etapes.description = `échec : ${String(enrichErr?.message ?? enrichErr).slice(0, 120)}`
+    etapes.description = 'échec'
     console.warn('Enrichment step warning:', enrichErr)
   }
 
@@ -632,14 +774,14 @@ serve(async (req) => {
 
     // Réglages : la recherche Google (048), les modèles et la session obligatoire (V2.3).
     let avecRecherche = false
-    let sessionObligatoire = false
+    let sessionObligatoire = true
     const reglages: Record<string, Reglage> = { ...REGLAGES_PAR_DEFAUT }
     try {
       const { data } = await supabase.from('app_config').select('cle, valeur')
         .in('cle', ['scan_etiquette_recherche', 'modeles_ia', 'ia_session_obligatoire'])
       for (const ligne of data ?? []) {
         if (ligne.cle === 'scan_etiquette_recherche') avecRecherche = ligne.valeur === true
-        if (ligne.cle === 'ia_session_obligatoire') sessionObligatoire = ligne.valeur === true
+        if (ligne.cle === 'ia_session_obligatoire') sessionObligatoire = ligne.valeur !== false
         if (ligne.cle === 'modeles_ia' && ligne.valeur && typeof ligne.valeur === 'object') {
           for (const tache of Object.keys(REGLAGES_PAR_DEFAUT)) {
             const r = (ligne.valeur as any)[tache]
@@ -651,7 +793,13 @@ serve(async (req) => {
       }
     } catch (_) { /* configuration absente : valeurs par défaut, pas de recherche */ }
 
-    const body = await req.json()
+    // La session d'abord, avant de lire une photo de plusieurs mégaoctets.
+    const { refus, personne } = await garderIA(req, supabase, 'scan_etiquette', sessionObligatoire, { compter: false })
+    if (refus) return refus
+
+    // Deux images de cinq Mo au plus, en base64.
+    const { corps: body, refus: corpsRefuse } = await lireLeCorps(req, 14_000_000)
+    if (corpsRefuse) return corpsRefuse
     const etape = body.etape === 'lecture' || body.etape === 'description' ? body.etape : 'tout'
     // Langue des notes et des accords. Les versions de l'app antérieures à la V2.3 ne
     // l'envoyaient pas : le français, langue de la grande majorité des comptes.
@@ -660,58 +808,50 @@ serve(async (req) => {
       : codeLangue.startsWith('it') ? 'Italian' : 'English'
 
     // La suite d'une lecture : la description seule, sans quota de plus — la lecture l'a
-    // compté — mais seulement avec la suite signée qu'elle a rendue.
+    // compté — mais seulement avec la suite signée qu'elle a rendue à cette personne, une fois.
     if (etape === 'description') {
-      const lue = await lireLaSuite(body.suite)
-      if (!lue) return reponse({ error: 'suite_invalide' }, 403)
+      if (!personne) return reponse({ error: 'session_requise' }, 401)
+      const suite = await lireLaSuite(body.suite, personne.id)
+      if (!suite) return reponse({ error: 'suite_invalide' }, 403)
       const cleGemini = Deno.env.get('GEMINI_API_KEY')
-      if (!cleGemini) return reponse({ error: 'GEMINI_API_KEY is not configured' }, 500)
+      if (!cleGemini) return reponse({ error: 'service_indisponible' }, 503)
       const etapesDeLaSuite: Record<string, string> = { lecture: 'faite', catalogue: 'absent', description: 'non faite' }
       let ficheConnue: any = null
       try {
-        ficheConnue = await ficheDuCatalogue(supabase, lue)
+        ficheConnue = await ficheDuCatalogue(supabase, suite.lue)
         if (ficheConnue) etapesDeLaSuite.catalogue = 'fiche pauvre'
       } catch (_) {
         etapesDeLaSuite.catalogue = 'indisponible'
       }
-      return reponse(await decrireLeVin(cleGemini, lue, ficheConnue, avecRecherche, langue,
+      // Décrit entre-temps (par un autre scan, ou par un premier envoi dont la réponse s'est perdue) :
+      // la fiche du catalogue, sans rien repayer.
+      if (ficheRiche(ficheConnue)) return reponse(depuisLeCatalogue(suite.lue, ficheConnue, [], etapesDeLaSuite))
+      if (!(await suiteNeuve(suite.jti, personne.id))) return reponse({ error: 'suite_deja_servie' }, 409)
+      return reponse(await decrireLeVin(cleGemini, suite.lue, ficheConnue, avecRecherche, langue,
         reglages.scan_etiquette_description, [], etapesDeLaSuite))
     }
 
-    const refus = await garder(req, supabase, 'scan_etiquette', sessionObligatoire)
-    if (refus) return refus
+    const { photoUrls, imageBase64, forceRefresh = false } = body
 
-    const { photoUrls, imageBase64, mimeType = 'image/jpeg', forceRefresh = false } = body
-
-    const imageParts: any[] = []
-    if (imageBase64 && typeof imageBase64 === 'string') {
-      imageParts.push({ inlineData: { data: imageBase64, mimeType: mimeType || 'image/jpeg' } })
-    }
-    if (photoUrls && Array.isArray(photoUrls) && photoUrls.length > 0) {
+    const aLire: string[] = []
+    if (typeof imageBase64 === 'string' && imageBase64) aLire.push(imageBase64)
+    if (Array.isArray(photoUrls)) {
+      // Les photos du dépôt se lisent avec les droits de la personne : seulement les siennes.
       for (const url of photoUrls.slice(0, 2)) {
+        if (typeof url !== 'string') continue
         const { data, error } = await supabase.storage.from('labels').download(url)
-        if (!error && data) {
-          if (data.size > 5 * 1024 * 1024) continue
-          const arrayBuffer = await data.arrayBuffer()
-          const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)))
-          imageParts.push({ inlineData: { data: base64, mimeType: data.type || 'image/jpeg' } })
-        }
+        if (error || !data || data.size > IMAGE_MAX_OCTETS) continue
+        aLire.push(enBase64(new Uint8Array(await data.arrayBuffer())))
       }
     }
-    if (imageParts.length === 0) {
-      return new Response(JSON.stringify({ error: 'No valid image provided (imageBase64 or photoUrls required)' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 400,
-      })
-    }
+    const { parts: imageParts, refus: imageRefusee } = imagesPourGemini(aLire, 2)
+    if (imageRefusee) return imageRefusee
+    if (imageParts.length === 0) return reponse({ error: 'No valid image provided (imageBase64 or photoUrls required)' }, 400)
+    const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_etiquette') : null
+    if (quotaAtteint) return quotaAtteint
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: 'GEMINI_API_KEY is not configured' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 500,
-      })
-    }
+    if (!apiKey) return reponse({ error: 'service_indisponible' }, 503)
 
     // Chaque appel payant est rendu au client, qui l'enregistre dans ai_cost_events (P1) :
     // sans cela, les scans d'étiquette échappaient à la mesure.
@@ -759,37 +899,7 @@ Never guess. Copy what the label shows. For country, region and appellation, use
         fiche = await ficheDuCatalogue(supabase, extracted)
         etapes.catalogue = !fiche ? 'absent' : ficheRiche(fiche) ? 'trouvé' : 'fiche pauvre'
         if (!forceRefresh && ficheRiche(fiche)) {
-          const verifiee = fiche.is_verified_online === true
-          const valeurConnue = verifiee || (fiche.external_links?.valeur_source ?? null) !== null
-          return new Response(JSON.stringify({
-            ...extracted,
-            region: extracted.region || fiche.region,
-            sub_region: extracted.sub_region ?? fiche.sub_region,
-            appellation: extracted.appellation ?? fiche.appellation,
-            classification: extracted.classification ?? fiche.classification,
-            alcohol_pct: extracted.alcohol_pct ?? fiche.alcohol_pct,
-            grapes: fiche.grapes,
-            tasting_notes: fiche.tasting_notes,
-            food_pairings: fiche.ai_food_pairings ?? [],
-            ideal_drinking_start: fiche.ideal_drinking_start,
-            ideal_drinking_end: fiche.ideal_drinking_end,
-            peak_drinking_start: fiche.peak_drinking_start,
-            peak_drinking_end: fiche.peak_drinking_end,
-            ai_summary: fiche.ai_summary,
-            // Une valeur de marché ne circule que si elle a une source.
-            estimated_market_value: valeurConnue ? fiche.estimated_market_value : null,
-            estimated_value_currency: fiche.estimated_value_currency ?? 'EUR',
-            last_valuation_date: valeurConnue ? fiche.last_valuation_date : null,
-            // Des notes de critiques et des sources ne se transmettent que si une vraie
-            // recherche les a trouvées.
-            critic_scores: verifiee ? (fiche.critic_scores ?? []) : [],
-            sources_verified: verifiee ? (fiche.sources_verified ?? []) : [],
-            is_verified_online: verifiee,
-            from_cache: true,
-            complete: true,
-            couts,
-            etapes: { ...etapes, description: 'catalogue' },
-          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
+          return reponse(depuisLeCatalogue(extracted, fiche, couts, etapes))
         }
       } catch (e) {
         etapes.catalogue = 'indisponible'
@@ -799,8 +909,8 @@ Never guess. Copy what the label shows. For country, region and appellation, use
 
     // Lu, et à décrire : avec `etape: 'lecture'`, le vin lu part tout de suite, avec sa
     // suite signée ; la description viendra au second appel.
-    if (etape === 'lecture') {
-      const suite = await signerLaSuite(extracted)
+    if (etape === 'lecture' && personne) {
+      const suite = await signerLaSuite(extracted, personne.id)
       if (suite) {
         return reponse({ ...extracted, from_cache: false, complete: false, suite, couts, etapes: { ...etapes, description: 'à suivre' } })
       }
@@ -808,10 +918,8 @@ Never guess. Copy what the label shows. For country, region and appellation, use
 
     return reponse(await decrireLeVin(apiKey, extracted, fiche, avecRecherche, langue,
       reglages.scan_etiquette_description, couts, etapes))
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 500,
-    })
+  } catch (error) {
+    console.error('scan-label :', error)
+    return reponse({ error: 'erreur_serveur' }, 500)
   }
 })

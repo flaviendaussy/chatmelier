@@ -7,6 +7,7 @@ import '../../auth/domain/wine_taste_radar.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/pays.dart';
+import '../../../shared/utils/sans_accents.dart';
 
 /// Pricing entry for wine by the glass (e.g. "125ml", "175ml", "150ml", "Verre")
 class MenuWineGlassPrice {
@@ -311,6 +312,14 @@ class MenuWine {
   /// (retour du 13/10, carte du vol BA484).
   final int? contenanceMl;
 
+  /// Où en est une bouteille de cave ce soir, quand la table choisit dans une cave : le nom
+  /// d'un `DrinkWindowStatus` (`inPeak`, `tooYoung`…). Nul pour un vin de carte, qu'on ne
+  /// garde pas. Il départage deux accords voisins sans changer le pourcentage affiché.
+  final String? maturite;
+
+  /// L'année où une bouteille de cave encore trop jeune commencera à se boire.
+  final int? aBoireDes;
+
   const MenuWine({
     required this.id,
     required this.name,
@@ -337,6 +346,8 @@ class MenuWine {
     this.pontDeCave,
     this.devise,
     this.contenanceMl,
+    this.maturite,
+    this.aBoireDes,
   });
 
   /// Normalized unique lookup key to prevent re-searching in Gemini
@@ -394,6 +405,27 @@ class MenuWine {
   static int? contenanceDepuis(Object? brut) {
     final n = brut is num ? brut.round() : int.tryParse('${brut ?? ''}');
     return n != null && n >= 50 && n <= 15000 ? n : null;
+  }
+
+  /// Les mots de chaque goût : le scan les rend dans la langue de la personne (`GOUTS` de la fonction
+  /// scan-menu), l'app les cherche par leur mot français. « Fruity », « Mineral »… ne trouvaient aucun
+  /// vin sur une carte lue en anglais, en espagnol ou en italien (01/12).
+  static const _motsDuGout = <String, List<String>>{
+    'minéral': ['minéral', 'mineral', 'minerale'],
+    'beurré': ['beurré', 'buttery', 'mantecoso', 'burroso'],
+    'tannique': ['tannique', 'tannic', 'tánico', 'tannico'],
+    'fruité': ['fruité', 'fruity', 'afrutado', 'fruttato'],
+    'léger': ['léger', 'light', 'ligero', 'leggero'],
+    'puissant': ['puissant', 'bold', 'potente'],
+    'boisé': ['boisé', 'oaky', 'oaked', 'con madera', 'legnoso'],
+    'rond': ['rond', 'round', 'redondo', 'rotondo'],
+    'frais': ['frais', 'fresh', 'fresco'],
+  };
+
+  /// Ce vin a-t-il ce goût (son mot français), dans quelque langue qu'ait été lue la carte ?
+  bool aLeGout(String gout) {
+    final mots = {for (final m in _motsDuGout[gout.toLowerCase()] ?? [gout]) sansAccents(m)};
+    return tags.any((t) => mots.contains(sansAccents(t)));
   }
 
   bool get hasGlassPrice => glassPrices.isNotEmpty;
@@ -497,6 +529,8 @@ class MenuWine {
     LienAvecMaCave? pontDeCave,
     String? devise,
     int? contenanceMl,
+    String? maturite,
+    int? aBoireDes,
   }) {
     return MenuWine(
       id: id ?? this.id,
@@ -524,6 +558,8 @@ class MenuWine {
       pontDeCave: pontDeCave ?? this.pontDeCave,
       devise: devise ?? this.devise,
       contenanceMl: contenanceMl ?? this.contenanceMl,
+      maturite: maturite ?? this.maturite,
+      aBoireDes: aBoireDes ?? this.aBoireDes,
     );
   }
 
@@ -552,6 +588,8 @@ class MenuWine {
         'flag': flag?.toJson(),
         if (devise != null) 'currency': devise,
         if (contenanceMl != null) 'bottle_ml': contenanceMl,
+        if (maturite != null) 'maturite': maturite,
+        if (aBoireDes != null) 'a_boire_des': aBoireDes,
       };
 
   factory MenuWine.fromJson(Map<String, dynamic> json) {
@@ -587,6 +625,8 @@ class MenuWine {
           : null,
       devise: ScannedMenu.normaliserDevise(json['currency']),
       contenanceMl: contenanceDepuis(json['bottle_ml']),
+      maturite: json['maturite'] as String?,
+      aBoireDes: (json['a_boire_des'] as num?)?.toInt(),
     );
   }
 }
@@ -610,6 +650,10 @@ class ScannedMenu {
   /// passe devant celui de la bouteille.
   final bool ardoise;
 
+  /// Les bouteilles d'une cave, présentées à la table pour choisir ensemble (28/10) : pas
+  /// de prix, et l'on ouvre une bouteille plutôt qu'on ne la commande.
+  final bool cave;
+
   const ScannedMenu({
     required this.id,
     required this.restaurantName,
@@ -619,6 +663,7 @@ class ScannedMenu {
     this.currency,
     this.pagesNonLues = 0,
     this.ardoise = false,
+    this.cave = false,
   });
 
   static const _symboles = {'€': 'EUR', '£': 'GBP', r'$': 'USD', 'CHF': 'CHF', '¥': 'JPY'};
@@ -650,6 +695,7 @@ class ScannedMenu {
         currency: currency,
         pagesNonLues: pagesNonLues,
         ardoise: ardoise,
+        cave: cave,
       );
 
   /// Un prix de cette carte, dans sa devise (voir [MenuWine.formaterPrix]).
@@ -670,6 +716,7 @@ class ScannedMenu {
         if (currency != null) 'currency': currency,
         if (pagesNonLues > 0) 'pages_non_lues': pagesNonLues,
         if (ardoise) 'ardoise': true,
+        if (cave) 'cave': true,
       };
 
   factory ScannedMenu.fromJson(Map<String, dynamic> json) {
@@ -689,6 +736,7 @@ class ScannedMenu {
       currency: devise,
       pagesNonLues: (json['pages_non_lues'] as num?)?.toInt() ?? 0,
       ardoise: json['ardoise'] == true,
+      cave: json['cave'] == true,
     );
   }
 }

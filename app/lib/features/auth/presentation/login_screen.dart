@@ -8,12 +8,16 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/accord_des_conditions.dart';
 import '../../../shared/widgets/message_de_moderation.dart';
 import '../../menu_scan/presentation/join_table_sheet.dart';
 import '../domain/retour_du_lien.dart';
 import 'reprise_de_soiree_sheet.dart';
 import 'saisie_du_code.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import '../data/auth_repository.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   /// La route à rejoindre une fois connecté : la table d'un lien ouvert dans l'app (R2).
@@ -24,11 +28,10 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-/// Google en premier, sauf sur iPhone (V2.3 · iOS) : l'App Store exige « Se connecter avec
-/// Apple » à côté de toute connexion par un tiers (règle 4.8). En attendant, l'iPhone se
-/// connecte par lien e-mail, sur le même compte : Supabase relie les connexions d'une même
-/// adresse vérifiée.
-bool get _googleProposee => kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
+/// Google est proposé partout : sur iPhone, « Se connecter avec Apple » l'accompagne, en
+/// premier — l'App Store l'exige dès qu'une connexion par un tiers est offerte (règle 4.8).
+/// Jusqu'au 29/10, faute d'Apple, l'iPhone n'avait que le lien e-mail.
+bool get _googleProposee => true;
 
 class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
@@ -284,7 +287,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 } catch (err) {
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text(tr('Erreur : {err}', 'Error: {err}', {'err': err})), backgroundColor: Colors.redAccent),
+                      SnackBar(content: Text(tr('Erreur : {err}', 'Error: {err}', {'err': messageDErreur(err)})), backgroundColor: Colors.redAccent),
                     );
                   }
                 }
@@ -300,6 +303,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     );
   }
 
+  Future<void> _appleLogin() async {
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(authRepositoryProvider).signInWithApple();
+    } catch (e, stack) {
+      AppLogger.error('AUTH', 'Apple login failed', e, stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Échec de la connexion avec Apple : {e}', 'Sign in with Apple failed: {e}', {'e': messageDErreur(e)}))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _googleLogin() async {
     setState(() => _isLoading = true);
     try {
@@ -309,7 +328,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
       AppLogger.error('AUTH', 'Google login failed', e, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Échec de connexion Google : {e}', 'Google sign-in failed: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Échec de connexion Google : {e}', 'Google sign-in failed: {e}', {'e': messageDErreur(e)}))),
         );
       }
     } finally {
@@ -396,11 +415,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      tr('Au restaurant ce soir ?', 'Eating out tonight?'),
+                                      tr('On vous attend à table ?', 'Expected at a table?'),
                                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
                                     ),
                                     Text(
-                                      tr('Profitez du sommelier & de la table sans compte !', 'Use the sommelier and the table without an account!'),
+                                      tr('Rejoignez la table de vos amis, sans compte.', 'Join your friends\' table, no account needed.'),
                                       style: TextStyle(color: const Color(0xFFD4AF37).withValues(alpha: 0.9), fontSize: 11),
                                     ),
                                   ],
@@ -409,36 +428,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFFD4AF37),
-                                    side: const BorderSide(color: Color(0xFFD4AF37), width: 1),
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                  icon: const Icon(Icons.groups_rounded, size: 16),
-                                  label: Text(tr('Rejoindre table', 'Join table'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                  onPressed: () => JoinTableSheet.show(context),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF8B1E3F),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                  icon: const Icon(Icons.camera_alt_rounded, size: 16),
-                                  label: Text(tr('Scanner menu', 'Scan menu'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                  onPressed: () => context.push('/scan/menu'),
-                                ),
-                              ),
-                            ],
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF8B1E3F),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.groups_rounded, size: 18),
+                            label: Text(tr('Rejoindre une table', 'Join a table'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                            onPressed: () => JoinTableSheet.show(context),
                           ),
                           // Une soirée commencée sans compte, sur un autre appareil ou avant
                           // d'avoir vidé son cache : le code de reprise la rend (P6).
@@ -477,8 +476,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           ),
                   ),
 
-                  // Sur iPhone, pas de Google sans « Se connecter avec Apple » à côté : l'App
-                  // Store l'exige (règle 4.8). L'iPhone se connecte par lien e-mail.
+                  // Sur iPhone, Apple d'abord : la feuille d'Apple, sans navigateur ni mot de
+                  // passe, et la règle 4.8 de l'App Store (pas de Google sans Apple à côté). Le
+                  // bouton est celui d'Apple, comme ses règles le demandent.
+                  if (AuthRepository.appleDisponible) ...[
+                    SignInWithAppleButton(
+                      onPressed: _isLoading ? null : _appleLogin,
+                      text: tr('Continuer avec Apple', 'Continue with Apple'),
+                      height: 52,
+                      borderRadius: const BorderRadius.all(Radius.circular(12)),
+                      style: Theme.of(context).brightness == Brightness.dark
+                          ? SignInWithAppleButtonStyle.white
+                          : SignInWithAppleButtonStyle.black,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (_googleProposee) ...[
                     // GOOGLE EN PREMIER, ET NON TOUT EN BAS.
                     //
@@ -762,6 +774,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                       child: Text(l10n?.loginRegisterLink ?? tr('Créer un nouveau compte', 'Create a new account')),
                     ),
                   ),
+                  const AccordDesConditions(),
                   const MessageDeModeration(),
                 ],
               ),

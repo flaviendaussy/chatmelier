@@ -8,6 +8,7 @@ import '../domain/wine_food_matcher.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../domain/wine_food_matcher_en.dart';
+import '../../../shared/utils/usage.dart';
 
 class CellarFoodPairingSheet extends StatefulWidget {
   final List<Bottle> bottles;
@@ -34,6 +35,12 @@ class CellarFoodPairingSheet extends StatefulWidget {
 }
 
 class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('accord_plat_cave');
+  }
+
   final _searchController = TextEditingController();
   String? _selectedCategory;
   List<FoodPairingMatch> _matches = [];

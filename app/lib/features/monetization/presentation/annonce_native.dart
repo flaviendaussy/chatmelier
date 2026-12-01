@@ -6,7 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
-import '../admob_config.dart';
+import '../admob_service.dart';
 import '../domain/reglages_de_la_pub.dart';
 import '../mesure_des_pubs.dart';
 
@@ -26,7 +26,11 @@ class AnnonceNative extends ConsumerStatefulWidget {
   /// Faut-il glisser une carte après l'entrée [index] (0 = la première) d'une liste ?
   static bool apres(int index) {
     final n = ReglagesDeLaPub.actuels.annonceTousLes;
-    return n > 0 && ReglagesDeLaPub.actuels.uniteNative != null && AdMobConfig.isPlatformSupported && (index + 1) % n == 0;
+    return n > 0 &&
+        ReglagesDeLaPub.pubActive &&
+        AdMobService().pret &&
+        ReglagesDeLaPub.actuels.uniteNative != null &&
+        (index + 1) % n == 0;
   }
 
   @override
@@ -42,7 +46,8 @@ class _AnnonceNativeState extends ConsumerState<AnnonceNative> {
   void initState() {
     super.initState();
     final unite = ReglagesDeLaPub.actuels.uniteNative;
-    if (unite == null || !AdMobConfig.isPlatformSupported || ref.read(premiumProvider)) return;
+    // Pas avant le consentement et l'initialisation du SDK, ni quand la pub est coupée.
+    if (unite == null || !ReglagesDeLaPub.pubActive || !AdMobService().pret || ref.read(premiumProvider)) return;
     _annonce = NativeAd(
       adUnitId: unite,
       request: const AdRequest(),

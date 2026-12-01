@@ -16,6 +16,17 @@ final currentUserProvider = Provider<User?>((ref) {
   return authState.value?.session?.user ?? ref.watch(supabaseProvider).auth.currentUser;
 });
 
+/// L'identifiant de la personne connectée ; nul sans compte (ou sans serveur, dans un essai).
+///
+/// La cave et le journal le suivent : un autre compte sur ce téléphone, et ils se relisent.
+final monIdentifiantProvider = Provider<String?>((ref) {
+  try {
+    return ref.watch(currentUserProvider)?.id;
+  } catch (_) {
+    return null;
+  }
+});
+
 /// Statut administrateur, **décidé par le serveur**.
 ///
 /// Lit `profiles.is_admin`, une colonne que l'utilisateur peut lire mais jamais écrire

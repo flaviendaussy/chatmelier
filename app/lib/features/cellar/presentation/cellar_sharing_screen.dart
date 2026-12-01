@@ -11,6 +11,7 @@ import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
 import '../../../shared/utils/langue.dart';
 import '../../notifications/presentation/notification_pre_permission_dialog.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 /// Screen for managing cellar members and invitations.
 /// Allows admins to invite users (by email or shareable link),
@@ -124,7 +125,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
         );
       }
     } finally {
@@ -163,7 +164,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Impossible de créer le lien : {e}', 'Error creating link: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Impossible de créer le lien : {e}', 'Error creating link: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -189,7 +190,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e}))),
+            SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
           );
         }
       }
@@ -233,7 +234,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e}))),
+            SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
           );
         }
       }
@@ -251,7 +252,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -592,7 +593,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e}))));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)}))));
       }
     }
   }
@@ -781,7 +782,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                 } catch (e) {
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+                      SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
                     );
                   }
                 }

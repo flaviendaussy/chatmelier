@@ -13,6 +13,17 @@ const API = (CFG.supabaseUrl || '').replace(/\/$/, '');
 const CLE = CFG.supabaseKey || '';
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.chatmelier.chatmelier';
 
+// L'App Store, dès que l'app y est (29/10) : `app_config.liens_stores.app_store`, posé le jour
+// de la sortie. Tant qu'il manque, l'iPhone garde son « bientôt ».
+let APP_STORE = null;
+async function lireLienAppStore() {
+  try {
+    const r = await fetch(`${API}/rest/v1/app_config?select=valeur&cle=eq.liens_stores`, { headers: { apikey: CLE } });
+    const lien = (await r.json())?.[0]?.valeur?.app_store;
+    if (typeof lien === 'string' && lien.startsWith('https://apps.apple.com/')) APP_STORE = lien;
+  } catch { /* rien : l'iPhone garde son « bientôt » */ }
+}
+
 // ---------------------------------------------------------------------------
 // Langue : celle du navigateur, parmi celles de l'app.
 // ---------------------------------------------------------------------------
@@ -880,7 +891,7 @@ function blocGarder() {
   const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const referrer = encodeURIComponent(`utm_source=page_invite&utm_campaign=${etat.code}`);
   const installer = el('a', {
-    class: 'secondaire', href: `${PLAY_STORE}&referrer=${referrer}`, rel: 'noopener',
+    class: 'secondaire', href: ios && APP_STORE ? APP_STORE : `${PLAY_STORE}&referrer=${referrer}`, rel: 'noopener',
     onclick: () => noterEvenement('clic_installer'),
     style: 'display:block;text-align:center;text-decoration:none;padding:12px;border-radius:12px;border:1px solid var(--or);color:var(--or)',
   }, t('installer'));
@@ -888,7 +899,7 @@ function blocGarder() {
     return el('section', { class: 'carte' },
       el('h2', {}, t('garderTitre')),
       el('p', { class: 'discret' }, t('garderSansCompte')),
-      ios ? el('p', { class: 'discret' }, t('iphoneSansCompte')) : installer,
+      ios && !APP_STORE ? el('p', { class: 'discret' }, t('iphoneSansCompte')) : installer,
     );
   }
   return el('section', { class: 'carte' },
@@ -897,7 +908,7 @@ function blocGarder() {
     (etat.codeReprise ||= codeDejaObtenu())
       ? [el('label', {}, t('codeReprise')), el('p', { class: 'code-reprise' }, etat.codeReprise)]
       : el('button', { class: 'principal', onclick: obtenirUnCode }, t('garderBouton')),
-    ios ? el('p', { class: 'discret' }, t('iphone')) : installer,
+    ios && !APP_STORE ? el('p', { class: 'discret' }, t('iphone')) : installer,
   );
 }
 
@@ -1153,6 +1164,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sond
 // ---------------------------------------------------------------------------
 async function demarrer() {
   if (!API || !CLE) { etat.erreur = 'reseau'; return rendre(); }
+  await lireLienAppStore();
   if (!etat.code) return rendre();
   try {
     await rafraichir();

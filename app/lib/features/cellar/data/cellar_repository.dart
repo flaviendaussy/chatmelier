@@ -5,6 +5,7 @@ import '../domain/bottle.dart';
 import '../domain/cellar.dart';
 import '../domain/cellar_furniture.dart';
 import '../domain/wine.dart';
+import '../../auth/data/compte_complet.dart';
 import '../../offline/data/coupure_reseau.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../offline/domain/offline_action.dart';
@@ -44,13 +45,15 @@ class CellarRepository {
     }
 
     try {
-      final res = await _client
+      Future<List<Map<String, dynamic>>> lire() async => List<Map<String, dynamic>>.from(await _client
           .from('cellar_members')
           .select('cellar_id, role, cellars(*)')
           .eq('user_id', user.id)
-          .order('invited_at');
+          .order('invited_at'));
 
-      final list = List<Map<String, dynamic>>.from(res as List);
+      var list = await lire();
+      // Aucune cave : le compte est peut-être né incomplet (30/11). Réparé, on relit.
+      if (list.isEmpty && (await CompteComplet.assurer(_client)).caveCreee) list = await lire();
       
       // Deduplicate by cellar_id (keeping highest privilege role)
       final Map<String, Map<String, dynamic>> uniqueCellars = {};
@@ -72,8 +75,29 @@ class CellarRepository {
         return Cellar.fromJson(cMap);
       }).toList();
 
-      await _offlineStorage?.saveCachedCellars(cellars);
-      return deduplicated;
+      final provisoires = _cavesProvisoires();
+      await _offlineStorage?.saveCachedCellars([...cellars, ...provisoires]);
+      return [
+        ...deduplicated,
+        for (final c in provisoires)
+          {
+            'cellar_id': c.id,
+            'role': 'admin',
+            'cellars': {
+              'id': c.id,
+              'name': c.name,
+              'nickname': c.nickname,
+              'location_name': c.locationName,
+              'latitude': c.latitude,
+              'longitude': c.longitude,
+              'description': c.description,
+              'wifi_ssid': c.wifiSsid,
+              'radius_meters': c.radiusMeters,
+              'owner_id': c.ownerId,
+              'created_at': c.createdAt.toIso8601String(),
+            },
+          },
+      ];
     } catch (e) {
       debugPrint('CellarRepository.getUserCellars error, falling back to cache: $e');
       final cached = _offlineStorage?.getCachedCellars() ?? [];
@@ -110,8 +134,7 @@ class CellarRepository {
     final user = _client.auth.currentUser;
     final userId = user?.id ?? const Uuid().v4();
 
-    try {
-      final res = await _client.from('cellars').insert({
+    Future<Map<String, dynamic>> inserer() => _client.from('cellars').insert({
         'name': name,
         if (nickname != null) 'nickname': nickname,
         if (locationName != null) 'location_name': locationName,
@@ -122,6 +145,16 @@ class CellarRepository {
         'radius_meters': radiusMeters,
         'owner_id': userId,
       }).select().single();
+
+    try {
+      Map<String, dynamic> res;
+      try {
+        res = await inserer();
+      } on PostgrestException catch (e) {
+        // 23503 : le compte n'a pas de profil (Axel, 29/11). On le répare, et on rejoue une fois.
+        if (e.code != '23503' || !(await CompteComplet.assurer(_client, forcer: true)).enEtat) rethrow;
+        res = await inserer();
+      }
 
       final cellarId = res['id'] as String;
 
@@ -150,10 +183,8 @@ class CellarRepository {
         rethrow;
       }
       AppLogger.warning('CELLAR_REPO', 'Cave créée hors ligne, en attente de synchronisation : $e');
-      // « temp_ » : la synchronisation reconnaît ainsi la cave à recréer, et la remplace partout.
-      final tempId = 'temp_${const Uuid().v4()}';
-      final tempCellar = Cellar(
-        id: tempId,
+      return _caveProvisoire(
+        userId: userId,
         name: name,
         nickname: nickname,
         locationName: locationName,
@@ -162,31 +193,91 @@ class CellarRepository {
         longitude: longitude,
         wifiSsid: wifiSsid,
         radiusMeters: radiusMeters,
-        ownerId: userId,
-        createdAt: DateTime.now(),
       );
-
-      final cached = _offlineStorage?.getCachedCellars() ?? [];
-      cached.add(tempCellar);
-      await _offlineStorage?.saveCachedCellars(cached);
-
-      await _offlineStorage?.enqueueAction(OfflineAction(
-        type: OfflineActionType.createCellar,
-        cellarId: tempId,
-        data: {
-          'name': name,
-          'nickname': nickname,
-          'location_name': locationName,
-          'description': description,
-          'latitude': latitude,
-          'longitude': longitude,
-          'wifi_ssid': wifiSsid,
-          'radius_meters': radiusMeters,
-        },
-      ));
-
-      return tempCellar;
     }
+  }
+
+  /// Une cave qui n'existe encore que sur le téléphone. « temp_ » : la synchronisation reconnaît
+  /// ainsi la cave à recréer, et la remplace partout. [siAucune] : si la personne a une cave
+  /// entre-temps, les bouteilles y vont, au lieu d'en créer une seconde.
+  Future<Cellar> _caveProvisoire({
+    required String userId,
+    required String name,
+    String? nickname,
+    String? locationName,
+    String? description,
+    double? latitude,
+    double? longitude,
+    String? wifiSsid,
+    int radiusMeters = 300,
+    bool siAucune = false,
+  }) async {
+    final tempId = 'temp_${const Uuid().v4()}';
+    final tempCellar = Cellar(
+      id: tempId,
+      name: name,
+      nickname: nickname,
+      locationName: locationName,
+      description: description,
+      latitude: latitude,
+      longitude: longitude,
+      wifiSsid: wifiSsid,
+      radiusMeters: radiusMeters,
+      ownerId: userId,
+      createdAt: DateTime.now(),
+    );
+
+    final cached = _offlineStorage?.getCachedCellars() ?? [];
+    cached.add(tempCellar);
+    await _offlineStorage?.saveCachedCellars(cached);
+
+    await _offlineStorage?.enqueueAction(OfflineAction(
+      type: OfflineActionType.createCellar,
+      cellarId: tempId,
+      data: {
+        'name': name,
+        'nickname': nickname,
+        'location_name': locationName,
+        'description': description,
+        'latitude': latitude,
+        'longitude': longitude,
+        'wifi_ssid': wifiSsid,
+        'radius_meters': radiusMeters,
+        if (siAucune) OfflineAction.siAucuneCaveKey: true,
+      },
+    ));
+
+    return tempCellar;
+  }
+
+  /// La cave où ranger une bouteille quand aucune n'est choisie : la première de la personne,
+  /// sinon une neuve, sinon une cave provisoire sur le téléphone. Une bouteille qu'on vient de
+  /// scanner ne se perd jamais (Axel, 29/11 : « je ne peux pas ajouter de bouteille sans cave »).
+  Future<String> caveOuRanger() async {
+    for (final c in await getUserCellarsWithRole()) {
+      final cave = c['cellars'];
+      final id = '${(cave is Map ? cave['id'] : null) ?? c['cellar_id'] ?? ''}';
+      if (id.isNotEmpty) return id;
+    }
+    try {
+      return (await createCellar(name: 'Cave Principale')).id;
+    } catch (e) {
+      if (_offlineStorage == null) rethrow;
+      AppLogger.warning('CELLAR_REPO', 'Pas de cave au serveur : la bouteille attend sur le téléphone ($e)');
+      return (await _caveProvisoire(userId: _client.auth.currentUser?.id ?? '', name: 'Cave Principale', siAucune: true)).id;
+    }
+  }
+
+  /// Les caves qui n'existent encore que sur le téléphone : un rechargement ne les efface pas
+  /// tant que leur création attend.
+  List<Cellar> _cavesProvisoires() {
+    final stockage = _offlineStorage;
+    if (stockage == null) return const [];
+    final attendues = {
+      for (final a in stockage.getQueue())
+        if (a.type == OfflineActionType.createCellar && a.status != OfflineActionStatus.completed) a.cellarId,
+    };
+    return stockage.getCachedCellars().where((c) => c.id.startsWith('temp_') && attendues.contains(c.id)).toList();
   }
 
   Future<void> updateCellar(
@@ -458,6 +549,10 @@ class CellarRepository {
     final userId = user?.id ?? const Uuid().v4();
 
     try {
+      // Sa cave n'existe encore que sur le téléphone : inutile d'écrire un vin que la bouteille
+      // ne suivrait pas.
+      if (cellarId.startsWith('temp_')) throw const _CaveEnAttente();
+
       // 1. Create or match canonical Wine
       final winePayload = <String, dynamic>{
         'name': wineName,
@@ -527,8 +622,9 @@ class CellarRepository {
       AppLogger.info('CELLAR_REPO', 'Successfully added bottle online: ${bottle.id} ("$wineName")');
       return bottle;
     } catch (e, stack) {
-      AppLogger.error('CELLAR_REPO', 'Online addBottle failed: $e, switching to offline buffering', e, stack);
-      debugPrint('addBottle offline buffering: $e');
+      if (e is! _CaveEnAttente) {
+        AppLogger.error('CELLAR_REPO', 'Online addBottle failed: $e, switching to offline buffering', e, stack);
+      }
 
       final tempWineId = const Uuid().v4();
       final tempBottleId = 'temp_${const Uuid().v4()}';
@@ -555,6 +651,7 @@ class CellarRepository {
         peakStart: peakDrinkingStart,
         peakEnd: peakDrinkingEnd,
         estimatedMarketValue: estimatedMarketValue,
+        grapes: grapes ?? const [],
       );
 
       final offlineBottle = Bottle(
@@ -605,6 +702,8 @@ class CellarRepository {
           'quantity': quantity,
           'purchase_price': purchasePrice,
           'currency': currency,
+          if (purchaseLocation != null) 'purchase_location': purchaseLocation,
+          if (grapes != null && grapes.isNotEmpty) 'grapes': grapes.map((g) => g.toJson()).toList(),
           'rack': rack,
           'shelf': shelf,
           'position': position,
@@ -1107,4 +1206,9 @@ class CellarRepository {
       rethrow;
     }
   }
+}
+
+/// La cave choisie attend d'exister au serveur : la bouteille l'attend avec elle.
+class _CaveEnAttente implements Exception {
+  const _CaveEnAttente();
 }

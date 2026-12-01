@@ -96,11 +96,10 @@ void main() {
       expect(jsonDecode(recues.single.body), {'p_demandeur': caro.id});
     });
 
-    test('fonction absente du serveur : l\'ancien chemin prend le relais', () async {
+    test('fonction absente du serveur : rien ne s\'écrit directement, l\'erreur se dit (083)', () async {
       fonctionsAbsentes = true;
-      await (await depot()).sendFriendRequest(caro);
-      expect(recues.map((r) => r.url.path),
-          ['/rest/v1/rpc/demander_amitie', '/rest/v1/friendships', '/rest/v1/user_notifications']);
+      await expectLater((await depot()).sendFriendRequest(caro), throwsA(anything));
+      expect(recues.map((r) => r.url.path), ['/rest/v1/rpc/demander_amitie']);
     });
   });
 }

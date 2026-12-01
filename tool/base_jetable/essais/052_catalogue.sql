@@ -16,7 +16,8 @@ INSERT INTO public.profiles (id, display_name, is_admin) VALUES
   ('00000000-0000-0000-0000-0000000000ad', 'Admin', true)
 ON CONFLICT DO NOTHING;
 INSERT INTO public.cellars (id, owner_id) VALUES ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000a11c');
-INSERT INTO public.cellar_members VALUES ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000a11c', 'admin');
+INSERT INTO public.cellar_members VALUES ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000a11c', 'admin')
+    ON CONFLICT (cellar_id, user_id) DO UPDATE SET role = EXCLUDED.role;
 
 -- Des vins existants, créés avant la migration (created_by NULL) :
 --   w1 : dans la cave d'Alice ; w2 : dans aucune cave, dégusté par Bruno ;

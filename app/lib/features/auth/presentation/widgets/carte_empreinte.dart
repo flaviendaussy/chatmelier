@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../shared/utils/langue.dart';
+import '../../domain/carte_des_gouts.dart';
 import '../../domain/empreinte_de_palais.dart';
 import '../../domain/palais.dart';
 import '../../domain/taste_profile.dart';
@@ -27,7 +28,11 @@ class CarteEmpreinte extends StatelessWidget {
   final TasteProfile profil;
   final String? famille;
 
-  const CarteEmpreinte({super.key, required this.profil, this.nom, this.famille});
+  /// Sa carte des goûts pour la famille montrée (son propre palais) : le radar devient le
+  /// nuage, comme dans l'app (28/10).
+  final Map<String, AxeDeLaCarte>? carte;
+
+  const CarteEmpreinte({super.key, required this.profil, this.nom, this.famille, this.carte});
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +88,12 @@ class CarteEmpreinte extends StatelessWidget {
                         anime: false,
                         isInteractive: false,
                         customAxisLabels: RadarDuPalais.libelles(empreinte.famille),
-                        datasets: [RadarDuPalais.jeu(profil, empreinte.famille, label: titre, color: _vin)],
+                        datasets: [RadarDuPalais.jeu(profil, empreinte.famille, label: titre, color: _vin, carte: carte)],
                       ),
                     ),
                   ),
                 ),
-                const Center(child: LegendeDuRadar(color: _vin)),
+                Center(child: LegendeDuRadar(color: _vin, densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false)),
                 const SizedBox(height: 10),
                 Container(height: 1, color: Colors.white12),
                 const SizedBox(height: 10),

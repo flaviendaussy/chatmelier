@@ -1,11 +1,30 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/avatar_et_pseudo.dart';
+import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 import '../domain/retour_du_lien.dart';
 import '../domain/user_profile.dart';
 import '../../notifications/data/notifications_push.dart';
+import '../../../shared/services/nettoyage_de_session.dart';
+import 'palais_distant.dart';
+
+/// La personne a refermé la fenêtre d'Apple : rien n'a été supprimé.
+class SuppressionAbandonnee implements Exception {
+  const SuppressionAbandonnee();
+}
+
+/// Apple n'a pas pu rompre le lien : rien n'a encore été supprimé.
+class RevocationAppleImpossible implements Exception {
+  const RevocationAppleImpossible();
+}
 
 class AuthRepository {
   final SupabaseClient _client;
@@ -29,9 +48,14 @@ class AuthRepository {
         'display_name': displayName,
         if (cleanUsername != null && cleanUsername.isNotEmpty) 'username': cleanUsername,
       },
+      emailRedirectTo: _getRedirectUrl(),
     );
     return res;
   }
+
+  /// L'e-mail de confirmation d'une inscription par mot de passe, une seconde fois.
+  Future<void> renvoyerLaConfirmation(String email) =>
+      _client.auth.resend(type: OtpType.signup, email: email.trim(), emailRedirectTo: _getRedirectUrl());
 
   String? _getRedirectUrl() {
     if (kIsWeb) {
@@ -187,6 +211,88 @@ class AuthRepository {
     );
   }
 
+  /// « Se connecter avec Apple » existe-t-il ici ? Sur l'iPhone (iOS 13 et plus) : la
+  /// feuille d'Apple, sans navigateur. Ailleurs, on ne le propose pas.
+  static bool get appleDisponible => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Se connecter avec Apple (29/10) : la feuille native de l'iPhone, puis Supabase avec le
+  /// jeton d'identité qu'elle rend. Apple l'exige dès qu'une connexion Google est proposée
+  /// (règle 4.8 de la revue) ; c'est aussi la plus rapide sur iPhone.
+  ///
+  /// Le nonce protège le jeton d'une réutilisation : Apple reçoit son empreinte, Supabase le
+  /// nonce lui-même, et vérifie qu'ils vont ensemble. Apple ne donne le nom qu'à la première
+  /// connexion : il est gardé tout de suite. Rend faux si la personne a renoncé.
+  Future<bool> signInWithApple() async {
+    final nonce = _nonce();
+    final AuthorizationCredentialAppleID identite;
+    try {
+      identite = await SignInWithApple.getAppleIDCredential(
+        scopes: const [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
+        nonce: sha256.convert(utf8.encode(nonce)).toString(),
+      );
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) {
+        AppLogger.info('AUTH', 'Connexion Apple abandonnée');
+        return false;
+      }
+      rethrow;
+    }
+    final jeton = identite.identityToken;
+    if (jeton == null) throw const AuthException('Apple n\'a pas rendu de jeton d\'identité.');
+    AppLogger.info('AUTH', 'Connexion Apple : jeton reçu, ouverture de la session');
+    await _client.auth.signInWithIdToken(provider: OAuthProvider.apple, idToken: jeton, nonce: nonce);
+    // Apple ne donne le nom qu'à la toute première connexion. Le prénom seul est public (074), et
+    // c'est le profil qui se voit, pas les métadonnées du compte. Sans prénom, l'écran du nom le
+    // demande.
+    final prenom = (identite.givenName ?? '').trim();
+    if (prenom.isNotEmpty) {
+      try {
+        await enregistrerLeNom(prenom);
+      } catch (e) {
+        AppLogger.warning('AUTH', 'Prénom donné par Apple non enregistré : $e');
+      }
+    }
+    return true;
+  }
+
+  /// Révoque l'accès « Se connecter avec Apple » d'un compte qu'on supprime : Apple rend un
+  /// code à usage unique sur une confirmation, la fonction `revoquer-apple` l'échange et le
+  /// révoque. Un refus remonte ([RevocationAppleImpossible]) : l'écran propose de réessayer, ou de
+  /// supprimer quand même (le lien se rompt aussi dans les réglages de l'iPhone).
+  Future<void> _revoquerApple(User user) async {
+    final parApple = (user.identities ?? const <UserIdentity>[]).any((i) => i.provider == 'apple') ||
+        (user.appMetadata['providers'] is List && (user.appMetadata['providers'] as List).contains('apple'));
+    if (!parApple || !appleDisponible) return;
+    try {
+      final confirmation = await confirmerAvecApple();
+      final res = await _client.functions.invoke('revoquer-apple',
+          body: {'code': confirmation.code, if (confirmation.jeton != null) 'identite': confirmation.jeton});
+      AppLogger.info('AUTH', 'Accès Apple révoqué (${res.status})');
+    } on SignInWithAppleAuthorizationException catch (e) {
+      // Refermée : la personne a changé d'avis, rien n'est supprimé.
+      if (e.code == AuthorizationErrorCode.canceled) throw const SuppressionAbandonnee();
+      AppLogger.warning('AUTH', 'Confirmation Apple impossible : $e');
+      throw const RevocationAppleImpossible();
+    } catch (e) {
+      AppLogger.warning('AUTH', 'Révocation Apple impossible : $e');
+      throw const RevocationAppleImpossible();
+    }
+  }
+
+  /// La confirmation qu'Apple demande à la personne : un code à usage unique, et son identité.
+  @visibleForTesting
+  Future<({String code, String? jeton})> confirmerAvecApple() async {
+    final c = await SignInWithApple.getAppleIDCredential(scopes: const []);
+    return (code: c.authorizationCode, jeton: c.identityToken);
+  }
+
+  /// Trente-deux caractères tirés au hasard (générateur sûr).
+  static String _nonce() {
+    const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final hasard = Random.secure();
+    return List.generate(32, (_) => alphabet[hasard.nextInt(alphabet.length)]).join();
+  }
+
   /// Fetches a profile with multi-tier fallback (Remote Table -> Auth User Metadata -> Local SharedPreferences)
   Future<UserProfile?> getProfile(String userId) async {
     try {
@@ -252,146 +358,57 @@ class AuthRepository {
     }
   }
 
-  /// Checks if a username is already taken by another user (strictly unique)
+  static bool _fonctionAbsente(PostgrestException e) =>
+      e.code == 'PGRST202' || e.message.contains('Could not find the function');
+
+  /// Le pseudo est-il libre ? Le serveur répond par oui ou par non (083) : plus personne ne parcourt
+  /// l'annuaire. Sans réponse, on laisse passer : il refuse de toute façon un doublon à l'écriture.
   Future<bool> isUsernameAvailable(String username, {String? excludeUserId}) async {
     final clean = username.replaceAll('@', '').trim().toLowerCase();
     if (clean.length < 3) return false;
-    final currentId = excludeUserId ?? _client.auth.currentUser?.id;
-
-    // Check remote database profiles
     try {
-      var query = _client.from('profiles').select('id, display_name, avatar_url');
-      if (currentId != null) {
-        query = query.neq('id', currentId);
-      }
-      final list = await query;
-      for (final row in (list as List)) {
-        final p = UserProfile.fromJson(row as Map<String, dynamic>);
-        if (p.id != currentId && p.username?.toLowerCase() == clean) {
-          return false;
-        }
+      final libre = await _client.rpc('pseudo_disponible', params: {'p_pseudo': clean}).timeout(const Duration(seconds: 8));
+      return libre != false;
+    } on PostgrestException catch (e) {
+      if (!_fonctionAbsente(e)) {
+        AppLogger.warning('AUTH', 'Pseudo non vérifié : ${e.message}');
+        return true;
       }
     } catch (e) {
-        AppLogger.debug('AUTH', 'Repli : $e');
-      }
-
-    return true;
-  }
-
-  /// Checks if a phone number is already taken by another user (strictly unique)
-  Future<bool> isPhoneAvailable(String phoneNumber, {String? excludeUserId}) async {
-    final cleanDigits = phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
-    if (cleanDigits.length < 6) return false;
-    final currentId = excludeUserId ?? _client.auth.currentUser?.id;
-
-    // Check remote database profiles
+      AppLogger.info('AUTH', 'Pseudo non vérifié : $e');
+      return true;
+    }
+    // Tant que la 083 n'est pas posée : la recherche de membres (062) sait dire s'il est pris.
     try {
-      var query = _client.from('profiles').select('id, display_name, avatar_url');
-      if (currentId != null) {
-        query = query.neq('id', currentId);
-      }
-      final list = await query;
-      for (final row in (list as List)) {
-        final p = UserProfile.fromJson(row as Map<String, dynamic>);
-        if (p.id != currentId && p.phoneNumber != null) {
-          final rowDigits = p.phoneNumber!.replaceAll(RegExp(r'[^0-9]'), '');
-          if (rowDigits.isNotEmpty && (rowDigits == cleanDigits || rowDigits.endsWith(cleanDigits) || cleanDigits.endsWith(rowDigits))) {
-            return false;
-          }
-        }
-      }
+      final trouves = await _client.rpc('chercher_des_membres', params: {'p_texte': clean});
+      return !(trouves as List<dynamic>)
+          .whereType<Map>()
+          .any((j) => UserProfile.fromJson(Map<String, dynamic>.from(j)).username?.toLowerCase() == clean);
     } catch (e) {
-        AppLogger.debug('AUTH', 'Repli : $e');
-      }
-
-    return true;
+      AppLogger.info('AUTH', 'Pseudo non vérifié : $e');
+      return true;
+    }
   }
 
-  /// Checks if an email address is already taken by another user (strictly unique)
-  Future<bool> isEmailAvailable(String email, {String? excludeUserId}) async {
-    final cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail.contains('@')) return false;
-    final currentId = excludeUserId ?? _client.auth.currentUser?.id;
-
-    // Check remote database profiles
-    try {
-      var query = _client.from('profiles').select('id, display_name, avatar_url');
-      if (currentId != null) {
-        query = query.neq('id', currentId);
-      }
-      final list = await query;
-      for (final row in (list as List)) {
-        final p = UserProfile.fromJson(row as Map<String, dynamic>);
-        if (p.id != currentId && p.email != null && p.email!.toLowerCase() == cleanEmail) {
-          return false;
-        }
-      }
-    } catch (e) {
-        AppLogger.debug('AUTH', 'Repli : $e');
-      }
-
-    return true;
-  }
-
-  /// Searches users by Username, Phone number, or Email
+  /// Cherche des membres par leur nom ou leur pseudo (062) : seules les correspondances reviennent.
+  /// Un échec remonte à l'écran, qui le dit (l'ancienne « recherche simulée » montrait de faux comptes).
   Future<List<UserProfile>> searchUsers(String queryText) async {
-    final q = queryText.trim().toLowerCase();
+    final q = queryText.trim().toLowerCase().replaceAll('@', '');
     if (q.isEmpty) return [];
-
-    final cleanQuery = q.replaceAll('@', '');
-    final currentUserId = _client.auth.currentUser?.id;
-
-    // La recherche en base (migration 062) : seules les correspondances reviennent, et
-    // plus seulement parmi les cinquante premiers comptes. L'ancienne lecture de
-    // l'annuaire ne sert plus que tant que la 062 n'est pas appliquée.
     try {
-      final res = await _client.rpc('chercher_des_membres', params: {'p_texte': cleanQuery});
+      final res = await _client.rpc('chercher_des_membres', params: {'p_texte': q});
       return [
         for (final j in res as List<dynamic>)
           if (j is Map) UserProfile.fromJson(Map<String, dynamic>.from(j)),
       ];
-    } on PostgrestException catch (e) {
-      final absente = e.code == 'PGRST202' || e.message.contains('Could not find the function');
-      if (!absente) {
-        AppLogger.warning('AUTH', 'Recherche de membres refusée : ${e.message}');
-        rethrow;
-      }
-    }
-
-    // 1. Remote search across profiles
-    try {
-      final res = await _client.from('profiles').select().limit(50);
-      final remoteList = (res as List<dynamic>)
-          .map((j) => UserProfile.fromJson(j as Map<String, dynamic>))
-          .where((p) => p.id != currentUserId)
-          .where((p) {
-            final matchUser = (p.username ?? '').toLowerCase().contains(cleanQuery);
-            final matchName = p.displayName.toLowerCase().contains(cleanQuery);
-            final matchEmail = (p.email ?? '').toLowerCase().contains(cleanQuery);
-            final phoneDigits = (p.phoneNumber ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-            final queryDigits = cleanQuery.replaceAll(RegExp(r'[^0-9]'), '');
-            final noLeadingZeroDigits = queryDigits.startsWith('0') ? queryDigits.substring(1) : queryDigits;
-            final matchPhone = (queryDigits.length >= 3 && phoneDigits.contains(queryDigits)) ||
-                (noLeadingZeroDigits.length >= 3 && phoneDigits.contains(noLeadingZeroDigits));
-            return matchUser || matchName || matchEmail || matchPhone;
-          })
-          .toList();
-
-      return remoteList;
     } catch (e) {
-      // Plus de « recherche simulée » : elle renvoyait des profils fictifs (dont un faux
-      // « Flavien ») présentés comme de vrais comptes — en cas d'échec, mais aussi chaque
-      // fois que la vraie recherche ne trouvait personne. Vu sept fois par le testeur
-      // Google Play le 18/09. Un échec remonte maintenant à l'écran, qui le dit.
-      AppLogger.warning('AUTH', 'Remote user search failed: $e');
+      AppLogger.warning('AUTH', 'Recherche de membres refusée : $e');
       rethrow;
     }
   }
 
-  /// Updates profile with triple-redundancy persistence:
-  /// 1. Supabase Auth User Metadata (Permanent cloud sync across all Supabase setups)
-  /// 2. Local SharedPreferences (Instant 0ms retrieval)
-  /// 3. Remote Postgres profiles table (with fallback meta URI in avatar_url if columns missing)
+  /// Enregistre le profil à trois endroits : la table `profiles` d'abord (c'est elle qui se voit, et
+  /// elle peut refuser un pseudo déjà pris), puis les métadonnées du compte, puis ce téléphone.
   Future<void> updateProfile({
     required String displayName,
     String? username,
@@ -408,50 +425,7 @@ class AuthRepository {
     final cleanPhone = phoneNumber?.trim();
     final cleanEmail = email?.trim().toLowerCase() ?? user.email;
 
-    // 1. Supabase Auth User Metadata Update (Guaranteed cloud persistence)
-    try {
-      await _client.auth.updateUser(
-        UserAttributes(
-          data: {
-            'display_name': displayName,
-            if (cleanUsername != null && cleanUsername.isNotEmpty) 'username': cleanUsername,
-            if (cleanPhone != null && cleanPhone.isNotEmpty) 'phone_number': cleanPhone,
-            if (cleanEmail != null && cleanEmail.isNotEmpty) 'email': cleanEmail,
-            if (avatarUrl != null) 'avatar_url': avatarUrl,
-            if (defaultCurrency != null) 'default_currency': defaultCurrency,
-          },
-        ),
-      );
-      AppLogger.info('AUTH', 'Updated auth user_metadata for ${user.id} (@$cleanUsername)');
-    } catch (authErr) {
-      AppLogger.warning('AUTH', 'Could not update auth user_metadata: $authErr');
-    }
-
-    // 2. Local SharedPreferences Cache (Instant 0ms retrieval)
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (cleanUsername != null && cleanUsername.isNotEmpty) {
-        await prefs.setString('user_profile_username_${user.id}', cleanUsername);
-        await prefs.setBool('user_profile_configured_${user.id}', true);
-      }
-      if (cleanPhone != null && cleanPhone.isNotEmpty) {
-        await prefs.setString('user_profile_phone_${user.id}', cleanPhone);
-      }
-      if (cleanEmail != null && cleanEmail.isNotEmpty) {
-        await prefs.setString('user_profile_email_${user.id}', cleanEmail);
-      }
-      if (avatarUrl != null) {
-        await prefs.setString('user_profile_avatar_${user.id}', avatarUrl);
-      }
-      await prefs.setString('user_profile_name_${user.id}', displayName);
-      if (defaultCurrency != null) {
-        await prefs.setString('user_profile_currency_${user.id}', defaultCurrency);
-      }
-    } catch (e) {
-        AppLogger.debug('AUTH', 'Repli : $e');
-      }
-
-    // 3. La table `profiles`, lisible par tous, sans compte : le nom, la devise et, dans
+    // 1. La table `profiles`, lisible par ses amis et les membres de ses caves : le nom, la devise et, dans
     // `avatar_url`, le pseudo avec la photo (AvatarEtPseudo). JAMAIS le téléphone ni l'e-mail
     // (29/09 : douze adresses y étaient exposées par l'ancien repli `meta://`). La table n'a
     // ni `username` ni `taste_profile` : l'ancien premier essai les envoyait et échouait à
@@ -490,15 +464,112 @@ class AuthRepository {
         if (defaultCurrency != null) 'default_currency': defaultCurrency,
       });
       AppLogger.info('AUTH', 'Profil enregistré pour ${user.id} (pseudo : @$cleanUsername)');
+    } on PostgrestException catch (e) {
+      // Le serveur refuse un pseudo déjà pris (083) : rien d'autre ne s'écrit, l'écran le dit.
+      if (e.code == '23505' && e.message.contains('pseudo_pris')) {
+        throw ErreurDite(tr('Ce pseudo est déjà pris par un autre utilisateur.', 'That username is already taken.'));
+      }
+      AppLogger.warning('AUTH', 'Profil non enregistré dans profiles : ${e.message}');
     } catch (e) {
       AppLogger.warning('AUTH', 'Profil non enregistré dans profiles : $e');
     }
+
+    // 2. Supabase Auth User Metadata Update (Guaranteed cloud persistence)
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(
+          data: {
+            'display_name': displayName,
+            if (cleanUsername != null && cleanUsername.isNotEmpty) 'username': cleanUsername,
+            if (cleanPhone != null && cleanPhone.isNotEmpty) 'phone_number': cleanPhone,
+            if (cleanEmail != null && cleanEmail.isNotEmpty) 'email': cleanEmail,
+            if (avatarUrl != null) 'avatar_url': avatarUrl,
+            if (defaultCurrency != null) 'default_currency': defaultCurrency,
+          },
+        ),
+      );
+      AppLogger.info('AUTH', 'Updated auth user_metadata for ${user.id} (@$cleanUsername)');
+    } catch (authErr) {
+      AppLogger.warning('AUTH', 'Could not update auth user_metadata: $authErr');
+    }
+
+    // 3. Local SharedPreferences Cache (Instant 0ms retrieval)
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (cleanUsername != null && cleanUsername.isNotEmpty) {
+        await prefs.setString('user_profile_username_${user.id}', cleanUsername);
+        await prefs.setBool('user_profile_configured_${user.id}', true);
+      }
+      if (cleanPhone != null && cleanPhone.isNotEmpty) {
+        await prefs.setString('user_profile_phone_${user.id}', cleanPhone);
+      }
+      if (cleanEmail != null && cleanEmail.isNotEmpty) {
+        await prefs.setString('user_profile_email_${user.id}', cleanEmail);
+      }
+      if (avatarUrl != null) {
+        await prefs.setString('user_profile_avatar_${user.id}', avatarUrl);
+      }
+      await prefs.setString('user_profile_name_${user.id}', displayName);
+      if (defaultCurrency != null) {
+        await prefs.setString('user_profile_currency_${user.id}', defaultCurrency);
+      }
+    } catch (e) {
+        AppLogger.debug('AUTH', 'Repli : $e');
+      }
+  }
+
+  /// Le nom affiché tel qu'il est au serveur (nul sans profil). Une panne remonte.
+  Future<String?> nomAuServeur(String userId) async {
+    final ligne = await _client
+        .from('profiles')
+        .select('display_name')
+        .eq('id', userId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 8));
+    return ligne?['display_name'] as String?;
+  }
+
+  /// Le nom, au serveur d'abord : c'est lui qui se voit. Contrairement à [updateProfile], une
+  /// panne remonte, pour que l'écran du nom la dise (01/12 : pas de compte sans nom).
+  Future<void> enregistrerLeNom(String nom) async {
+    final moi = _client.auth.currentUser;
+    if (moi == null) throw const AuthException('Aucune session.');
+    await _client
+        .from('profiles')
+        .upsert({'id': moi.id, 'display_name': nom})
+        .timeout(const Duration(seconds: 10));
+    try {
+      await (await SharedPreferences.getInstance()).setString('user_profile_name_${moi.id}', nom);
+    } catch (e) {
+      AppLogger.debug('AUTH', 'Repli : $e');
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(data: {'display_name': nom}));
+    } catch (e) {
+      AppLogger.warning('AUTH', 'Nom non reporté dans les métadonnées : $e');
+    }
+    AppLogger.info('COMPTE', 'Nom du compte enregistré');
   }
 
   Future<void> signOut() async {
-    // Avant de perdre la session : ce téléphone ne reçoit plus les push de ce compte.
+    final compte = currentUser?.id;
+    // Avant de perdre la session : ce téléphone ne reçoit plus les push de ce compte, et ce que le
+    // palais a appris sans être encore parti s'en va.
     await NotificationsPush.oublier();
+    var palaisALAbri = false;
+    try {
+      palaisALAbri = await PalaisDistant.envoyer().timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (palaisALAbri) await PalaisDistant.oublierIci(prefs);
+      await NettoyageDeSession.fermer(prefs, compte);
+    } catch (e) {
+      AppLogger.warning('AUTH', 'Téléphone non rangé à la déconnexion : $e');
+    }
     await _client.auth.signOut();
+    if (prefs != null) await NettoyageDeSession.repasser(prefs);
   }
 
   /// Permanently deletes the user account and associated personal data,
@@ -530,42 +601,52 @@ class AuthRepository {
 
     await vider('labels', uid);
     await vider('labels', 'avatars', prefixe: 'avatar_${uid}_');
+    await vider('avatars', uid);
     await vider('feedback', uid);
   }
 
-  Future<void> deleteAccount() async {
+  ///
+  /// L'ordre compte (audit du 01/12). **Apple d'abord** : tant que rien n'est effacé, on peut encore
+  /// renoncer ou réessayer. Puis le serveur : s'il refuse, les photos sont toujours là. Enfin les
+  /// fichiers, que la base n'emporte pas avec ses lignes (le jeton de la session les ouvre encore), et
+  /// tout ce que ce téléphone gardait.
+  ///
+  /// Lève [SuppressionAbandonnee] si la personne referme la fenêtre d'Apple, [RevocationAppleImpossible]
+  /// si Apple ne répond pas : l'écran propose alors de réessayer, ou de supprimer quand même
+  /// ([sansRevocationApple]) — on n'enferme personne dans un compte.
+  Future<void> deleteAccount({bool sansRevocationApple = false}) async {
     final user = currentUser;
     if (user == null) {
       throw StateError('Aucun utilisateur connecté pour supprimer le compte.');
     }
-
     AppLogger.warning('AUTH', 'Initiating permanent account deletion for user: ${user.id}');
 
-    // 0. Les fichiers d'abord : la base ne les emporte pas avec ses lignes (08/10).
-    await _effacerMesFichiers(user.id);
+    // 1. Apple.
+    if (!sansRevocationApple) await _revoquerApple(user);
 
-    // 1. Appeler la fonction RPC Supabase delete_user_account
+    // 2. Le compte et toutes ses lignes.
     await _client.rpc('delete_user_account');
 
-    // 2. Nettoyer le cache local SharedPreferences
+    // 3. Ses fichiers, ce téléphone, la session. Rien de ce qui échoue ici ne rend le compte.
+    await _effacerMesFichiers(user.id);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('user_profile_username_${user.id}');
-      await prefs.remove('user_profile_configured_${user.id}');
-      await prefs.remove('user_profile_phone_${user.id}');
-      await prefs.remove('user_profile_email_${user.id}');
-      await prefs.remove('user_profile_name_${user.id}');
-      await prefs.remove('user_profile_currency_${user.id}');
+      await NotificationsPush.oublier();
     } catch (e) {
-      AppLogger.warning('AUTH', 'Error clearing local profile cache during account deletion: $e');
+      AppLogger.debug('AUTH', 'Repli : $e');
     }
-
-    // 3. Déconnexion de la session
+    SharedPreferences? prefs;
     try {
-      await _client.auth.signOut();
+      prefs = await SharedPreferences.getInstance();
+      await NettoyageDeSession.oublier(prefs, user.id);
     } catch (e) {
-        AppLogger.debug('AUTH', 'Repli : $e');
-      }
+      AppLogger.warning('AUTH', 'Téléphone non nettoyé après la suppression : $e');
+    }
+    try {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (e) {
+      AppLogger.debug('AUTH', 'Repli : $e');
+    }
+    if (prefs != null) await NettoyageDeSession.repasser(prefs);
     AppLogger.info('AUTH', 'Account deletion complete and session terminated.');
   }
 }

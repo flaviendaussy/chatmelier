@@ -6,6 +6,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../data/retours_en_attente.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 /// Un trait d'annotation, exprimé **en coordonnées de l'image**, pas de l'écran.
 ///
@@ -210,7 +211,7 @@ class _FeedbackAnnotationSheetState extends State<FeedbackAnnotationSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n?.feedbackError(e.toString()) ?? 'Erreur lors de l\'envoi: $e'),
+            content: Text(l10n?.feedbackError(messageDErreur(e)) ?? messageDErreur(e)),
             backgroundColor: Colors.red.shade700,
           ),
         );

@@ -11,6 +11,7 @@ import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/app_logger.dart';
+import '../../../shared/services/accord_ia.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/bottle.dart';
@@ -29,6 +30,8 @@ import '../../monetization/admob_service.dart';
 import '../../monetization/proposer_une_video.dart';
 import '../../cellar/presentation/custom_bottle_size_dialog.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../monetization/domain/reglages_de_la_pub.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
   final String imagePath;
@@ -113,9 +116,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     // Le premier inventaire (30 étiquettes) se fait sans vidéo (V2.3 · G2). Sans vidéo prête
     // (web, hors ligne, pas de pub), la lecture passe aussi : la faute n'est pas à la personne.
     final pub = AdMobService();
-    if (!PolitiquePub.doitMontrer(emplacement: 'scan_etiquette', premium: isPremium, scansEtiquetteDejaFaits: dejaFaits) ||
-        !pub.isReady) {
-      if (PolitiquePub.doitMontrer(emplacement: 'scan_etiquette', premium: isPremium, scansEtiquetteDejaFaits: dejaFaits)) {
+    final montrer = ReglagesDeLaPub.pubActive &&
+        PolitiquePub.doitMontrer(emplacement: 'scan_etiquette', premium: isPremium, scansEtiquetteDejaFaits: dejaFaits);
+    if (!montrer || !pub.isReady) {
+      if (montrer) {
         AppLogger.info('ADMOB', 'Vidéo indisponible : scan_etiquette');
       }
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));
@@ -291,7 +295,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       AppLogger.error('REVIEW_SCREEN', 'Image scan failed', e, stack);
       if (mounted) {
         setState(() {
-          _analysisError = tr('L\'analyse automatique a rencontré une difficulté ({e}). Vous pouvez réessayer ou remplir manuellement.', 'The automatic analysis ran into a problem ({e}). You can try again or fill it in by hand.', {'e': e});
+          _analysisError = e is ErreurDite && e.phrase == AccordIa.refus
+              ? AccordIa.refus
+              : tr('L\'analyse automatique a rencontré une difficulté ({e}). Vous pouvez réessayer ou remplir manuellement.', 'The automatic analysis ran into a problem ({e}). You can try again or fill it in by hand.', {'e': messageDErreur(e)});
         });
       }
       return null;
@@ -745,7 +751,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur lors de la mise à jour du stock : {e}', 'Couldn\'t update the stock: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur lors de la mise à jour du stock : {e}', 'Couldn\'t update the stock: {e}', {'e': messageDErreur(e)}))),
         );
       }
     } finally {
@@ -828,26 +834,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // Determine cellar ID
       String? cellarId = conteneur.read(currentCellarIdProvider);
       if (cellarId == null || cellarId.isEmpty) {
-        final userCellars = await repo.getUserCellarsWithRole();
-        if (userCellars.isNotEmpty) {
-          final first = userCellars.first;
-          final cMap = first['cellars'];
-          if (cMap is Map) {
-            cellarId = cMap['id']?.toString();
-          } else {
-            cellarId = first['cellar_id']?.toString();
-          }
-        } else {
-          final newCellar = await repo.createCellar(name: 'Cave Principale');
-          cellarId = newCellar.id;
-        }
-        if (cellarId != null) {
-          conteneur.read(currentCellarIdProvider.notifier).state = cellarId;
-        }
-      }
-
-      if (cellarId == null) {
-        throw Exception(tr('Impossible de trouver ou créer une cave pour cet utilisateur.', 'Couldn\'t find or create a cellar for this user.'));
+        cellarId = await repo.caveOuRanger();
+        conteneur.read(currentCellarIdProvider.notifier).state = cellarId;
       }
 
       // Distant Cellar Proximity Warning
@@ -983,8 +971,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         bottleSize: _bottleSize,
       );
 
+      // Sans réseau, ou si le serveur refuse : la bouteille attend sur le téléphone, avec sa photo.
+      final enAttente = bottle.id.startsWith('temp_');
+
       // Upload photo to Supabase storage in background if present
-      if (widget.imagePath.isNotEmpty || widget.imageBytes != null) {
+      if (!enAttente && (widget.imagePath.isNotEmpty || widget.imageBytes != null)) {
         try {
           final scanService = ScanService(supabase);
           final uploadedUrl = await scanService.uploadPhoto(
@@ -1012,10 +1003,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              l10n?.reviewBottleAddedSuccess(_nameCtrl.text.trim()) ??
-                  '🍾 ${_nameCtrl.text.trim()} ajouté avec succès à la cave !',
+              enAttente
+                  ? tr('{nom} est gardé sur ce téléphone : il se rangera dans votre cave dès que possible.',
+                      '{nom} is kept on this phone: it will go into your cellar as soon as possible.', {'nom': _nameCtrl.text.trim()})
+                  : l10n?.reviewBottleAddedSuccess(_nameCtrl.text.trim()) ??
+                      '🍾 ${_nameCtrl.text.trim()} ajouté avec succès à la cave !',
             ),
             backgroundColor: const Color(0xFF8B1E3F),
+            duration: Duration(seconds: enAttente ? 7 : 4),
           ),
         );
         context.go('/');
@@ -1025,7 +1020,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr('Erreur lors de l\'ajout : {e}', 'Couldn\'t add it: {e}', {'e': e})),
+            content: Text(tr('Erreur lors de l\'ajout : {e}', 'Couldn\'t add it: {e}', {'e': messageDErreur(e)})),
             backgroundColor: Colors.redAccent,
           ),
         );

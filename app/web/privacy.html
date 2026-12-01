@@ -64,10 +64,10 @@
 <body>
   <div class="container">
     <header>
-      <img src="assets/images/logo_transparent_64.png" alt="" class="logo" onerror="this.style.display='none'">
+      <img src="icons/Icon-192.png" alt="" class="logo" onerror="this.style.display='none'">
       <div>
         <h1>Confidentialité</h1>
-        <div class="meta">Chatmelier, application et site · mise à jour le 8 octobre 2026</div>
+        <div class="meta">Chatmelier, application et site · mise à jour le 1er décembre 2026</div>
       </div>
     </header>
     <nav class="langues"><a href="#fr">Français</a><a href="#en">English</a></nav>
@@ -91,34 +91,39 @@
         <table>
           <thead><tr><th>Données</th><th>À quoi elles servent</th><th>Conservation</th></tr></thead>
           <tbody>
-            <tr><td>Compte : e-mail, nom d'affichage, pseudo ; numéro de téléphone si vous le donnez</td><td>Vous connecter (lien par e-mail) et vous retrouver entre amis. Le téléphone reste dans votre compte et sur votre appareil, jamais dans l'annuaire des membres.</td><td>Tant que le compte existe</td></tr>
-            <tr><td>Compte sans formulaire (site web)</td><td>Un identifiant technique, créé quand vous rejoignez une table ou scannez une carte depuis le site, pour garder votre soirée.</td><td>Effacé après 30 jours s'il ne devient pas un compte (sauf code de reprise encore valide)</td></tr>
-            <tr><td>Caves, bouteilles, dégustations</td><td>Le service : inventaire, apogées, journal. Prix d'achat et emplacements seulement si vous les donnez.</td><td>Tant que le compte existe</td></tr>
-            <tr><td>Palais (profil de goût)</td><td>Vous recommander des vins. Sur votre appareil, avec une copie sur le serveur que vous seul pouvez lire.</td><td>Tant que le compte existe</td></tr>
+            <tr><td>Compte : e-mail, nom d'affichage, pseudo ; numéro de téléphone si vous le donnez</td><td>Vous connecter (lien par e-mail, mot de passe, Google ou Apple) et vous retrouver entre amis. Avec Apple, vous pouvez masquer votre adresse : nous recevons alors une adresse relais d'Apple. Votre nom, votre pseudo et votre avatar ne se voient que de vos amis, des membres de vos caves et de qui vous cherche par votre nom ou votre pseudo. Le téléphone reste dans votre compte et sur votre appareil.</td><td>Tant que le compte existe</td></tr>
+            <tr><td>Compte sans formulaire (site web)</td><td>Un identifiant technique, créé quand vous rejoignez une table depuis le site, pour garder votre soirée.</td><td>Effacé après 30 jours s'il ne devient pas un compte (sauf code de reprise encore valide)</td></tr>
+            <tr><td>Caves, bouteilles, dégustations, favoris</td><td>Le service : inventaire, apogées, journal. Prix d'achat et emplacements seulement si vous les donnez.</td><td>Tant que le compte existe</td></tr>
+            <tr><td>Palais (profil de goût)</td><td>Vous recommander des vins. Sur votre appareil, avec une copie sur le serveur que vous seul pouvez lire ; vos amis acceptés en voient la carte des goûts.</td><td>Tant que le compte existe</td></tr>
             <tr><td>Code de reprise</td><td>Retrouver une soirée sur un autre appareil. Seule son empreinte est gardée.</td><td>30 jours, usage unique</td></tr>
-            <tr><td>Tables au restaurant</td><td>Choisir ensemble : votre prénom et votre palais (goûts, aversions, «&nbsp;je ne bois pas ce soir&nbsp;») sont visibles des autres convives de la table.</td><td>Effacée 4 heures après la fin de la table, 24 heures au plus</td></tr>
-            <tr><td>Cartes des lieux</td><td>Quand vous dites où vous scannez une carte, la carte (vins, prix, devise) est proposée aux membres qui passent au même endroit, sans photo ni rien qui vous désigne. La position gardée est celle du lieu (arrondie à environ 100 m pour un nom tapé).</td><td>180 jours</td></tr>
+            <tr><td>Tables au restaurant</td><td>Choisir ensemble : votre prénom et votre palais (goûts, aversions, «&nbsp;je ne bois pas ce soir&nbsp;») sont visibles des autres convives de la table.</td><td>28 heures au plus après l'ouverture de la table</td></tr>
+            <tr><td>Cartes des lieux</td><td>Quand vous dites où vous scannez une carte, la carte (vins, prix, devise) est proposée aux membres qui passent au même endroit tant qu'elle a moins de 30 jours, sans photo ni rien qui vous désigne. La position gardée est celle du lieu (arrondie à environ 100 m pour un nom tapé).</td><td>180 jours</td></tr>
             <tr><td>Conversations avec le sommelier</td><td>Vos questions et ses réponses, pour qu'il se souvienne de la conversation.</td><td>Tant que le compte existe</td></tr>
+            <tr><td>Notifications</td><td>Un jeton propre à l'appareil, sa langue, son fuseau horaire et vos préférences, pour vous prévenir d'une demande d'ami, d'une dégustation proposée ou d'un ajout dans une cave partagée. Elles passent par Firebase Cloud Messaging (Google) et, sur iPhone, par le service de notifications d'Apple (APNs). Vous les coupez dans Profil → Réglages, ou dans les réglages du téléphone.</td><td>Jusqu'à la déconnexion, à la suppression du compte ou à la désinstallation</td></tr>
             <tr><td>Localisation</td><td>Seulement pendant l'utilisation, avec votre accord : trouver les restaurants et bars proches, noter où vous avez bu un vin, reconnaître votre cave.</td><td>Pas conservée, sauf le lieu que vous choisissez</td></tr>
             <tr><td>Nom du réseau Wi-Fi de votre cave</td><td>Si vous l'enregistrez : reconnaître que vous êtes chez vous.</td><td>Avec la cave</td></tr>
             <tr><td>Retours («&nbsp;secouer pour commenter&nbsp;»)</td><td>Votre commentaire et, si vous la joignez, une capture d'écran, pour corriger l'app. Vous pouvez les retirer : Profil → Outils → Mes retours envoyés.</td><td>Un an</td></tr>
             <tr><td>Journaux de diagnostic</td><td>Erreurs, version de l'app, plateforme, sans le contenu de vos questions : comprendre une panne.</td><td>180 jours</td></tr>
-            <tr><td>Mesure économique</td><td>Le coût de chaque appel à l'IA et les publicités vues, rattachés au compte : savoir si la publicité finance l'IA.</td><td>400 jours</td></tr>
-            <tr><td>Publicité (application mobile)</td><td>L'identifiant publicitaire de l'appareil, seulement avec votre consentement (formulaire de Google), pour les vidéos qui financent le scan. Aucune publicité sur le site.</td><td>Selon les règles de Google</td></tr>
+            <tr><td>Mesure économique</td><td>Le coût de chaque appel à l'IA, rattaché au compte : tenir ce coût, et repérer un abus.</td><td>400 jours</td></tr>
+            <tr><td>Publicité</td><td>Aucune aujourd'hui, ni dans l'app ni sur le site : aucun identifiant publicitaire n'est lu, et rien ne vous suit. Si la publicité revient, cette page le dira avant, et l'identifiant de l'appareil ne servira qu'avec votre consentement.</td><td>—</td></tr>
+            <tr><td>Signalements et blocages</td><td>Quand vous signalez un membre : qui, le motif et ce que vous écrivez, lus seulement par l'éditeur pour y donner suite sous 24 heures. Quand vous bloquez quelqu'un : qui, pour l'empêcher de vous joindre. La personne n'en est pas avertie.</td><td>Tant que votre compte existe</td></tr>
             <tr><td>Source de l'installation (Android)</td><td>Le lien qui a mené à l'installation, sans donnée personnelle : savoir d'où viennent les membres.</td><td>—</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2>3. L'intelligence artificielle</h2>
-      <p>Pour lire une étiquette ou une carte, identifier un vin saisi par son nom, mettre en forme une dégustation dictée ou répondre à vos questions, Chatmelier envoie la photo ou le texte, avec ce qui est utile à la réponse (par exemple votre palais pour le sommelier), à l'API Gemini de Google. L'envoi part des fonctions serveur de Chatmelier, jamais directement de votre téléphone. Une réponse de l'IA peut se tromper : quand Chatmelier ne reconnaît pas un vin avec certitude, il le dit plutôt que de deviner.</p>
+      <p>Pour lire une étiquette ou une carte, identifier un vin saisi par son nom, mettre en forme une dégustation dictée, importer une liste de vins ou répondre à vos questions, Chatmelier envoie la photo ou le texte, avec ce qui est utile à la réponse, à l'API Gemini de Google. Pour une carte des vins, ce sont aussi les noms des lieux proches, jamais votre position. Pour le sommelier, c'est votre palais, votre cave, vos dernières dégustations (avec les prénoms que vous y notez) et les cartes des goûts de vos amis. L'envoi part des fonctions serveur de Chatmelier, jamais directement de votre téléphone.</p>
+      <p>Google traite ces données pour notre compte, avec une protection équivalente à celle décrite ici : il ne s'en sert pas pour améliorer ses produits, et ne les garde qu'un temps limité, pour détecter les abus. Sur iPhone, l'app vous demande votre accord avant le premier envoi ; vous le retirez quand vous voulez dans Profil → Compte. Sans lui, rien ne part, et le reste de l'app fonctionne.</p>
+      <p>Une réponse de l'IA peut se tromper : quand Chatmelier ne reconnaît pas un vin avec certitude, il le dit plutôt que de deviner.</p>
 
       <h2>4. Qui reçoit vos données</h2>
       <ul>
         <li><strong>Supabase</strong> : la base de données, les fichiers, la connexion et les fonctions serveur, hébergés à Paris (AWS).</li>
-        <li><strong>Google</strong> : l'API Gemini pour l'intelligence artificielle ; AdMob pour la publicité sur mobile ; les polices de caractères. Google peut traiter ces données hors de l'Union européenne, dans le cadre du Data Privacy Framework UE–États-Unis ou de clauses contractuelles types.</li>
-        <li><strong>OpenStreetMap</strong> (services Overpass et Nominatim) : quand vous cherchez les lieux proches, votre position approximative leur est envoyée. Les fonds des cartes de terroirs viennent d'OpenTopoMap et d'OpenStreetMap.</li>
-        <li><strong>Les autres membres</strong>, pour ce que vous partagez seulement : vos convives à une table, vos amis, les membres d'une cave partagée, les membres qui ouvrent la carte d'un lieu. Votre nom d'affichage, votre pseudo et votre avatar sont visibles des membres, pour qu'on puisse vous trouver ; les photos de bouteilles sont accessibles à qui connaît leur adresse.</li>
+        <li><strong>Google</strong> : l'API Gemini pour l'intelligence artificielle ; Firebase Cloud Messaging pour acheminer les notifications ; sur le site seulement, le moteur d'affichage et ses caractères de secours, chargés depuis gstatic.com (l'app, elle, porte ses polices). Google peut traiter ces données hors de l'Union européenne, dans le cadre du Data Privacy Framework UE–États-Unis ou de clauses contractuelles types.</li>
+        <li><strong>Les lieux proches</strong> : quand vous les cherchez, votre position approximative est envoyée à Photon (komoot, Allemagne) ou, s'il ne répond pas, aux services Overpass et Nominatim d'OpenStreetMap. Les fonds des cartes de terroirs viennent d'OpenTopoMap et d'OpenStreetMap.</li>
+        <li><strong>Les autres membres</strong>, pour ce que vous partagez seulement : vos convives à une table, vos amis, les membres d'une cave partagée, les membres qui ouvrent la carte d'un lieu. On ne vous trouve que par votre nom ou votre pseudo, et une personne que vous bloquez ne vous trouve plus. Les photos de bouteilles ont une adresse longue, propre à chacune ; qui la connaît peut les ouvrir.</li>
+        <li><strong>Apple</strong> : la connexion «&nbsp;Continuer avec Apple&nbsp;», si vous la choisissez ; Apple nous transmet un identifiant, et votre nom et votre adresse (ou une adresse relais) à la première connexion. Apple achemine aussi les notifications sur iPhone.</li>
         <li>Apple et Google distribuent l'application ; GitHub héberge le site.</li>
       </ul>
 
@@ -128,12 +133,12 @@
         <li><strong>Rectification</strong> : directement dans l'app, ou en nous écrivant.</li>
         <li><strong>Effacement</strong> : Profil → Compte → «&nbsp;Supprimer mon compte&nbsp;».</li>
         <li><strong>Limitation, opposition</strong> : écrivez à <a href="mailto:flavien.daussy@gmail.com">flavien.daussy@gmail.com</a>.</li>
-        <li><strong>Retrait du consentement</strong> : la publicité, depuis le formulaire de confidentialité de l'app ; la localisation, dans les réglages du téléphone.</li>
+        <li><strong>Retrait du consentement</strong> : la localisation et les notifications, dans les réglages du téléphone ; l'intelligence artificielle, sur iPhone, dans Profil → Compte.</li>
         <li><strong>Réclamation</strong> : auprès de l'autorité de protection des données de votre pays (en France, la CNIL, <a href="https://www.cnil.fr">cnil.fr</a> ; au Royaume-Uni, l'ICO, <a href="https://ico.org.uk">ico.org.uk</a>).</li>
       </ul>
 
       <h2>6. Supprimer votre compte</h2>
-      <p>Profil → Compte → «&nbsp;Supprimer mon compte&nbsp;». Sont effacés : votre compte, vos caves et leurs bouteilles, vos dégustations, vos conversations, votre palais, vos amitiés et demandes, vos journaux, vos coûts d'IA et publicités vues, vos codes de reprise, et vos fichiers (photos de bouteilles, avatar, captures de retours). Restent, sans aucun lien avec vous : les cartes de lieux que vous avez partagées, et les bouteilles que vous avez rangées dans la cave d'un autre membre, qui sont à lui. Vous pouvez aussi demander l'effacement par e-mail.</p>
+      <p>Profil → Compte → «&nbsp;Supprimer mon compte&nbsp;». Sont effacés : votre compte, vos caves et leurs bouteilles, vos dégustations et favoris, vos conversations, votre palais, votre place aux tables, vos amitiés et demandes, vos jetons de notification, vos journaux, vos coûts d'IA, vos codes de reprise, vos signalements et blocages, et vos fichiers (photos de bouteilles, avatar, captures de retours). Si vous vous connectiez avec Apple, l'accès de Chatmelier à votre identifiant Apple est aussi révoqué. Restent, sans aucun lien avec vous : les cartes de lieux que vous avez partagées, et les bouteilles que vous avez rangées dans la cave d'un autre membre, qui sont à lui. Vous pouvez aussi demander l'effacement par e-mail.</p>
 
       <h2>7. Âge et santé</h2>
       <p>Chatmelier est réservé aux personnes qui ont l'âge légal de consommer de l'alcool dans leur pays ; l'app le demande à la première ouverture. L'abus d'alcool est dangereux pour la santé. À consommer avec modération.</p>
@@ -149,7 +154,7 @@
 
     <section id="en" lang="en">
       <h1 style="margin-top: 24px">Privacy</h1>
-      <div class="meta">Chatmelier, app and website · updated October 8, 2026</div>
+      <div class="meta">Chatmelier, app and website · updated December 1, 2026</div>
 
       <div class="essentiel">
         <h3>In short</h3>
@@ -169,34 +174,39 @@
         <table>
           <thead><tr><th>Data</th><th>What it is for</th><th>Kept</th></tr></thead>
           <tbody>
-            <tr><td>Account: email, display name, username; phone number if you give it</td><td>Signing you in (email link) and finding friends. Your phone stays in your account and on your device, never in the members' directory.</td><td>As long as the account exists</td></tr>
-            <tr><td>Account without a form (website)</td><td>A technical identifier, created when you join a table or scan a menu from the website, to keep your evening.</td><td>Deleted after 30 days unless it becomes an account (or a recovery code is still valid)</td></tr>
-            <tr><td>Cellars, bottles, tastings</td><td>The service: inventory, drinking windows, journal. Purchase prices and locations only if you give them.</td><td>As long as the account exists</td></tr>
-            <tr><td>Palate (taste profile)</td><td>Recommending wines. On your device, with a copy on the server that only you can read.</td><td>As long as the account exists</td></tr>
+            <tr><td>Account: email, display name, username; phone number if you give it</td><td>Signing you in (email link, password, Google or Apple) and finding friends. With Apple, you can hide your address: we then receive an Apple relay address. Your name, username and avatar are visible only to your friends, the members of your cellars and anyone searching for you by name or username. Your phone stays in your account and on your device.</td><td>As long as the account exists</td></tr>
+            <tr><td>Account without a form (website)</td><td>A technical identifier, created when you join a table from the website, to keep your evening.</td><td>Deleted after 30 days unless it becomes an account (or a recovery code is still valid)</td></tr>
+            <tr><td>Cellars, bottles, tastings, favourites</td><td>The service: inventory, drinking windows, journal. Purchase prices and locations only if you give them.</td><td>As long as the account exists</td></tr>
+            <tr><td>Palate (taste profile)</td><td>Recommending wines. On your device, with a copy on the server that only you can read; friends you accepted see your taste map.</td><td>As long as the account exists</td></tr>
             <tr><td>Recovery code</td><td>Recovering an evening on another device. Only its fingerprint is kept.</td><td>30 days, single use</td></tr>
-            <tr><td>Restaurant tables</td><td>Choosing together: your first name and palate (tastes, dislikes, “not drinking tonight”) are visible to the other guests at the table.</td><td>Deleted 4 hours after the table ends, 24 hours at most</td></tr>
-            <tr><td>Place menus</td><td>When you say where you scan a wine list, the list (wines, prices, currency) is offered to members who come to the same place, without photos or anything identifying you. The position kept is the place's (rounded to about 100 m for a typed name).</td><td>180 days</td></tr>
+            <tr><td>Restaurant tables</td><td>Choosing together: your first name and palate (tastes, dislikes, “not drinking tonight”) are visible to the other guests at the table.</td><td>28 hours at most after the table is opened</td></tr>
+            <tr><td>Place menus</td><td>When you say where you scan a wine list, the list (wines, prices, currency) is offered to members who come to the same place while it is less than 30 days old, without photos or anything identifying you. The position kept is the place's (rounded to about 100 m for a typed name).</td><td>180 days</td></tr>
             <tr><td>Conversations with the sommelier</td><td>Your questions and its answers, so it remembers the conversation.</td><td>As long as the account exists</td></tr>
+            <tr><td>Notifications</td><td>A token specific to the device, its language, its time zone and your preferences, to tell you about a friend request, a tasting sent to you or an addition to a shared cellar. They go through Firebase Cloud Messaging (Google) and, on iPhone, Apple's push notification service (APNs). Turn them off in Profile → Settings, or in your phone's settings.</td><td>Until you sign out, delete the account or uninstall the app</td></tr>
             <tr><td>Location</td><td>Only while you use the app, with your permission: finding nearby restaurants and bars, noting where you had a wine, recognising your cellar.</td><td>Not kept, except the place you choose</td></tr>
             <tr><td>Your cellar's Wi-Fi network name</td><td>If you save it: recognising that you are at home.</td><td>With the cellar</td></tr>
             <tr><td>Feedback (“shake to report”)</td><td>Your comment and, if you attach one, a screenshot, to fix the app. You can withdraw them: Profile → Tools → My sent reports.</td><td>One year</td></tr>
             <tr><td>Diagnostic logs</td><td>Errors, app version, platform, without the content of your questions: understanding a failure.</td><td>180 days</td></tr>
-            <tr><td>Economic measurement</td><td>The cost of each AI call and the ads seen, linked to the account: knowing whether ads pay for the AI.</td><td>400 days</td></tr>
-            <tr><td>Advertising (mobile app)</td><td>The device's advertising identifier, only with your consent (Google's form), for the videos that fund scanning. No ads on the website.</td><td>Under Google's rules</td></tr>
+            <tr><td>Economic measurement</td><td>The cost of each AI call, linked to the account: keeping that cost under control, and spotting abuse.</td><td>400 days</td></tr>
+            <tr><td>Advertising</td><td>None today, in the app or on the website: no advertising identifier is read, and nothing tracks you. If ads come back, this page will say so first, and the device's identifier will only be used with your consent.</td><td>—</td></tr>
+            <tr><td>Reports and blocks</td><td>When you report a member: who, the reason and what you write, read only by the publisher to act on it within 24 hours. When you block someone: who, to stop them reaching you. The person is not told.</td><td>As long as your account exists</td></tr>
             <tr><td>Install source (Android)</td><td>The link that led to the install, without personal data: knowing where members come from.</td><td>—</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2>3. Artificial intelligence</h2>
-      <p>To read a label or a wine list, identify a wine entered by its name, format a dictated tasting or answer your questions, Chatmelier sends the photo or text, with what the answer needs (for example your palate for the sommelier), to Google's Gemini API. It is sent from Chatmelier's server functions, never directly from your phone. An AI answer can be wrong: when Chatmelier cannot recognise a wine with certainty, it says so rather than guessing.</p>
+      <p>To read a label or a wine list, identify a wine entered by its name, format a dictated tasting, import a list of wines or answer your questions, Chatmelier sends the photo or text, with what the answer needs, to Google's Gemini API. For a wine list, that also means the names of nearby places, never your position. For the sommelier, that is your palate, your cellar, your latest tastings (with the first names you note in them) and your friends' taste maps. It is sent from Chatmelier's server functions, never directly from your phone.</p>
+      <p>Google processes this data on our behalf, with protection equivalent to what is described here: it does not use it to improve its products, and keeps it only for a limited time, to detect abuse. On iPhone, the app asks for your permission before anything is first sent; you can withdraw it whenever you like in Profile → Account. Without it, nothing is sent, and the rest of the app works.</p>
+      <p>An AI answer can be wrong: when Chatmelier cannot recognise a wine with certainty, it says so rather than guessing.</p>
 
       <h2>4. Who receives your data</h2>
       <ul>
         <li><strong>Supabase</strong>: the database, files, sign-in and server functions, hosted in Paris (AWS).</li>
-        <li><strong>Google</strong>: the Gemini API for artificial intelligence; AdMob for ads on mobile; fonts. Google may process this data outside the European Union, under the EU–US Data Privacy Framework or standard contractual clauses.</li>
-        <li><strong>OpenStreetMap</strong> (Overpass and Nominatim services): when you look for nearby places, your approximate position is sent to them. Terroir map tiles come from OpenTopoMap and OpenStreetMap.</li>
-        <li><strong>Other members</strong>, only for what you share: your guests at a table, your friends, members of a shared cellar, members who open a place's menu. Your display name, username and avatar are visible to members so they can find you; bottle photos are accessible to anyone who knows their address.</li>
+        <li><strong>Google</strong>: the Gemini API for artificial intelligence; Firebase Cloud Messaging to deliver notifications; on the website only, the display engine and its fallback characters, loaded from gstatic.com (the app carries its own fonts). Google may process this data outside the European Union, under the EU–US Data Privacy Framework or standard contractual clauses.</li>
+        <li><strong>Nearby places</strong>: when you look for them, your approximate position is sent to Photon (komoot, Germany) or, if it does not answer, to OpenStreetMap's Overpass and Nominatim services. Terroir map tiles come from OpenTopoMap and OpenStreetMap.</li>
+        <li><strong>Other members</strong>, only for what you share: your guests at a table, your friends, members of a shared cellar, members who open a place's menu. People can only find you by your name or username, and someone you block no longer can. Bottle photos each have a long address of their own; anyone who knows it can open them.</li>
+        <li><strong>Apple</strong>: “Continue with Apple” sign-in, if you choose it; Apple sends us an identifier, and your name and email (or a relay address) on first sign-in. Apple also delivers notifications on iPhone.</li>
         <li>Apple and Google distribute the app; GitHub hosts the website.</li>
       </ul>
 
@@ -206,12 +216,12 @@
         <li><strong>Rectification</strong>: directly in the app, or by writing to us.</li>
         <li><strong>Erasure</strong>: Profile → Account → “Delete my account”.</li>
         <li><strong>Restriction, objection</strong>: write to <a href="mailto:flavien.daussy@gmail.com">flavien.daussy@gmail.com</a>.</li>
-        <li><strong>Withdrawing consent</strong>: ads, from the app's privacy form; location, in your phone's settings.</li>
+        <li><strong>Withdrawing consent</strong>: location and notifications, in your phone's settings; artificial intelligence, on iPhone, in Profile → Account.</li>
         <li><strong>Complaint</strong>: with your data protection authority (in France, the CNIL, <a href="https://www.cnil.fr">cnil.fr</a>; in the United Kingdom, the ICO, <a href="https://ico.org.uk">ico.org.uk</a>).</li>
       </ul>
 
       <h2>6. Deleting your account</h2>
-      <p>Profile → Account → “Delete my account”. Deleted: your account, your cellars and their bottles, your tastings, your conversations, your palate, your friendships and requests, your logs, your AI costs and ads seen, your recovery codes, and your files (bottle photos, avatar, feedback screenshots). Kept, with no link to you: the place menus you shared, and the bottles you put in another member's cellar, which are theirs. You can also ask for erasure by email.</p>
+      <p>Profile → Account → “Delete my account”. Deleted: your account, your cellars and their bottles, your tastings and favourites, your conversations, your palate, your seat at tables, your friendships and requests, your notification tokens, your logs, your AI costs, your recovery codes, your reports and blocks, and your files (bottle photos, avatar, feedback screenshots). If you signed in with Apple, Chatmelier's access to your Apple ID is also revoked. Kept, with no link to you: the place menus you shared, and the bottles you put in another member's cellar, which are theirs. You can also ask for erasure by email.</p>
 
       <h2>7. Age and health</h2>
       <p>Chatmelier is for people of legal drinking age in their country; the app asks on first launch. Alcohol abuse is dangerous for your health. Drink responsibly.</p>

@@ -1,0 +1,90 @@
+// Flavien, 24/10 : sur la carte, « discuter plus petit, groupe plus grand » ; au comptoir, choisir une
+// bouteille ensemble (avec nos palais, ou en glissant) ou noter chacun ses verres.
+
+import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
+import 'package:chatmelier/features/menu_scan/presentation/enriched_menu_screen.dart';
+import 'package:chatmelier/features/menu_scan/presentation/options_du_comptoir_sheet.dart';
+import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
+import 'package:chatmelier/features/auth/domain/taste_profile.dart';
+import 'package:chatmelier/shared/utils/langue.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+ScannedMenu carte({bool ardoise = false}) => ScannedMenu(
+      id: 'c',
+      restaurantName: 'Vagabond',
+      scannedAt: DateTime(2026, 11, 6),
+      pagePhotoPaths: const [],
+      wines: const [
+        MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red'),
+        MenuWine(id: '2', name: 'Chablis', producer: 'Fèvre', wineType: 'white'),
+      ],
+      ardoise: ardoise,
+    );
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    Langue.code = 'fr';
+  });
+
+  Future<void> ouvrir(WidgetTester t, {bool ardoise = false}) async {
+    t.view.physicalSize = const Size(1080, 2600);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        tasteProfilesListProvider.overrideWith((ref) async => const <TasteProfile>[]),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: EnrichedMenuScreen(menu: carte(ardoise: ardoise)),
+      ),
+    ));
+    await t.pump(const Duration(milliseconds: 600));
+  }
+
+  testWidgets('choisir en groupe en grand, discuter et les parcours en petit, dessous', (t) async {
+    await ouvrir(t);
+    final groupe = t.getRect(find.byKey(const Key('choisir_en_groupe')));
+    final discuter = t.getRect(find.byKey(const Key('discuter_avec_la_carte')));
+    final parcours = t.getRect(find.byKey(const Key('parcours_de_verres')));
+    expect(groupe.width, greaterThan(discuter.width * 1.8));
+    expect(groupe.height, greaterThan(discuter.height));
+    expect(discuter.top, greaterThan(groupe.bottom));
+    expect(discuter.top, parcours.top);
+  });
+
+  testWidgets('devant une ardoise : les options du comptoir', (t) async {
+    await ouvrir(t, ardoise: true);
+    await t.tap(find.byKey(const Key('choisir_en_groupe')));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byType(OptionsDuComptoirSheet), findsOneWidget);
+    expect(find.text('Avec nos palais'), findsOneWidget);
+    expect(find.text('En glissant'), findsOneWidget);
+    expect(find.text('Noter chacun nos verres'), findsOneWidget);
+  });
+
+  testWidgets('chaque option rend ce qu\'elle dit', (t) async {
+    final rendues = <OptionDuComptoir?>[];
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (c) => TextButton(onPressed: () async => rendues.add(await OptionsDuComptoirSheet.demander(c)), child: const Text('ouvrir')),
+        ),
+      ),
+    ));
+    for (final o in OptionDuComptoir.values) {
+      await t.tap(find.text('ouvrir'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(ValueKey(o)));
+      await t.pumpAndSettle();
+    }
+    expect(rendues, OptionDuComptoir.values);
+  });
+}

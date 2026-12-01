@@ -5,6 +5,8 @@ import '../domain/bottle.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/messages_devant.dart';
 
 class DeleteBottleDialog extends ConsumerStatefulWidget {
   final Bottle bottle;
@@ -24,9 +26,9 @@ class DeleteBottleDialog extends ConsumerStatefulWidget {
     required String cellarId,
     VoidCallback? onDeleted,
   }) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => DeleteBottleDialog(
+    return montrerAvecMessages<bool>(
+          context,
+          builder: (ctx) => DeleteBottleDialog(
         bottle: bottle,
         cellarId: cellarId,
         onDeleted: onDeleted,
@@ -80,7 +82,7 @@ class _DeleteBottleDialogState extends ConsumerState<DeleteBottleDialog> {
       if (mounted) {
         setState(() => _isDeleting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur lors de la suppression : {e}', 'Couldn\'t delete: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur lors de la suppression : {e}', 'Couldn\'t delete: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }

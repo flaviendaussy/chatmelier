@@ -3,6 +3,7 @@ import '../../auth/domain/taste_profile.dart';
 import '../../friends/domain/friend.dart';
 import '../../offline/domain/offline_action.dart';
 import 'tasting_questionnaire_result.dart';
+import 'meme_verre.dart';
 
 // Ce que le questionnaire de dégustation décide, hors de l'écran (V2.3 · I4).
 //
@@ -78,8 +79,12 @@ class ReponsesDuConvive {
   double longueur = 0.5;
   double effervescence = 0.5;
 
+  /// Le bois senti (28/10), demandé quand on ne connaît pas l'élevage du vin : 0,15 pas
+  /// senti, 0,45 discret, 0,78 marqué.
+  double boise = 0.5;
+
   /// Ce que la personne a décrit du vin (V2.6) : `acidity`, `tannin`, `body`, `length`,
-  /// `effervescence`, `minerality`. Un curseur qu'elle n'a pas touché ne part pas : ses
+  /// `effervescence`, `minerality`, `oak`. Un curseur qu'elle n'a pas touché ne part pas : ses
   /// 0,5 se lisaient comme « moyen », et le palais l'apprenait.
   final Set<String> decrits = {};
 
@@ -117,8 +122,13 @@ class ReponsesDuConvive {
         effervescence = v;
       case 'minerality':
         mineralite = v;
+      case 'oak':
+        boise = v;
     }
   }
+
+  /// Une description retirée : elle ne part plus avec la dégustation.
+  void oublier(String quoi) => decrits.remove(quoi);
   Set<String> aime = {};
   Set<String> aimePas = {};
 
@@ -248,6 +258,7 @@ class ReponsesDuConvive {
       body: decrits.contains('body') ? corps : null,
       length: longueur,
       effervescence: vin.demandeLEffervescence && decrits.contains('effervescence') ? effervescence : null,
+      oak: decrits.contains('oak') ? boise : null,
       jugements: Map<String, String>.from(jugements),
       wouldBuyAgain: racheter,
       idealMoment: moment ?? '',
@@ -504,7 +515,8 @@ Map<String, dynamic> propositionDeDegustation({
     'p_questionnaire': resultat.toJson(),
     if (propre(defaut) != null) 'p_defaut': propre(defaut),
     if (propre(resultat.platAccorde) != null) 'p_plat': propre(resultat.platAccorde),
-    'p_convives': convives,
+    // Le serveur ajoute l'auteur sous son nom : « Moi » n'a pas sa place chez l'ami.
+    'p_convives': MemeVerre.convives(convives),
     if (propre(proprietaireNom) != null) 'p_proprietaire_nom': propre(proprietaireNom),
   };
 }

@@ -5,6 +5,7 @@ import 'package:chatmelier/features/cellar/data/cellar_repository.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/chat/data/chat_service.dart';
+import 'package:chatmelier/features/chat/domain/chat_message.dart';
 import 'package:chatmelier/features/chat/domain/sujet_de_chat.dart';
 import 'package:chatmelier/features/menu_scan/presentation/menu_chat_assistant_sheet.dart';
 import 'package:chatmelier/features/offline/data/offline_storage_service.dart';
@@ -133,6 +134,78 @@ void main() {
       final general = await s.getChatHistory('cave-1');
       expect(general.single.content, 'Que boire ce soir ?');
       expect(await s.getChatHistory('cave-1', sujet: crozes), isEmpty);
+    });
+  });
+
+  // Axel, 30/11 : le sommelier se présentait à chaque message. Sans cave, rien n'était gardé.
+  group('sans cave, le sommelier se souvient quand même', () {
+    late List<Map<String, dynamic>> gardes;
+    late List<Map<String, dynamic>> demandes;
+
+    Future<ChatService> service() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      gardes = [];
+      demandes = [];
+      final client = SupabaseClient('https://test.supabase.co', 'cle-publique-de-test',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: MockClient((req) async {
+            http.Response r(Object? corps, [int code = 200]) =>
+                http.Response(jsonEncode(corps), code, headers: {'content-type': 'application/json; charset=utf-8'}, request: req);
+            if (req.url.path.endsWith('/rest/v1/chat_messages') && req.method == 'POST') {
+              gardes.add(Map<String, dynamic>.from(jsonDecode(req.body) as Map));
+              return r(null, 201);
+            }
+            if (req.url.path.contains('/functions/v1/chat')) {
+              demandes.add(Map<String, dynamic>.from(jsonDecode(req.body) as Map));
+              return r({'reply': 'Un Fleurie.'});
+            }
+            return r([]);
+          }));
+      await client.auth.setInitialSession(jsonEncode({
+        'access_token': 'jeton-de-test',
+        'token_type': 'bearer',
+        'user': {
+          'id': '11111111-1111-4111-8111-111111111111',
+          'aud': 'authenticated',
+          'app_metadata': <String, dynamic>{},
+          'user_metadata': <String, dynamic>{},
+          'created_at': '2026-09-01T00:00:00Z',
+        },
+      }));
+      final stockage = OfflineStorageService(prefs);
+      return ChatService(client, CellarRepository(client, stockage), stockage, TasteProfileService());
+    }
+
+    ChatMessage m(String id, String role, String texte) =>
+        ChatMessage(id: id, role: role, content: texte, createdAt: DateTime(2026, 11, 30));
+
+    test('la question et la réponse sont gardées, hors de toute cave', () async {
+      final s = await service();
+      await s.sendMessage('Et avec du poisson ?', null);
+      expect(gardes.map((g) => (g['role'], g['cellar_id'])), [('user', null), ('assistant', null)]);
+    });
+
+    test('une cave provisoire n\'existe pas au serveur : elle ne s\'y écrit pas', () async {
+      final s = await service();
+      await s.sendMessage('Bonjour', 'temp_1234');
+      expect(gardes.every((g) => g['cellar_id'] == null), isTrue);
+      expect(demandes.single['cellarId'], '');
+    });
+
+    test('l\'écran joint les derniers messages, sans son propre accueil', () async {
+      final s = await service();
+      await s.sendMessage('Et avec du poisson ?', null, historique: [
+        m('welcome', 'assistant', 'Bonjour ! Je suis Chatmelier.'),
+        m('1', 'user', 'Que boire ?'),
+        m('2', 'assistant', 'Un Fleurie. ${'x' * 3000}'),
+        m('3', 'assistant', ''),
+      ]);
+      final h = demandes.single['historique'] as List;
+      expect(h.map((x) => (x as Map)['role']), ['user', 'assistant']);
+      expect('${(h.last as Map)['content']}'.length, 1500);
+      await s.sendMessage('Suite', null, historique: [for (var i = 0; i < 30; i++) m('$i', i.isEven ? 'user' : 'assistant', 'message $i')]);
+      expect((demandes.last['historique'] as List), hasLength(10));
     });
   });
 

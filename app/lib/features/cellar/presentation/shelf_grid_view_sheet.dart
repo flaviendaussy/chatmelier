@@ -7,6 +7,7 @@ import '../domain/bottle.dart';
 import '../domain/cellar_furniture.dart';
 import 'furniture_editor_dialog.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 class ShelfGridViewSheet extends ConsumerStatefulWidget {
   final String cellarId;
@@ -57,6 +58,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
   @override
   void initState() {
     super.initState();
+    Usage.trace('vue_etageres');
     _selectedFurnitureId = widget.initialFurnitureId;
     _pulseController = AnimationController(
       vsync: this,

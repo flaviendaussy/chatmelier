@@ -8,7 +8,7 @@ visibles, ne sont pas des utilisateurs anonymes du Play Store.
 arrière, **dans le même commit** que l'ouverture. Ce document n'est complet que si cette
 règle a été tenue.
 
-État : **phase de test** (build 1.4.0, septembre 2026).
+État : **sortie** (build 1.16.0+89, décembre 2026) — la 083 referme les ouvertures de la phase de test.
 
 ---
 
@@ -16,11 +16,11 @@ règle a été tenue.
 
 | Quoi | Où | Retour arrière |
 |---|---|---|
-| Le rôle de dépouillement `chatmelier_feedback_ro` lit **tous** les journaux, avec `user_id`, et les prénoms de `profiles` | migration 043 | Bloc « Retour arrière » en fin de `043_readonly_all_logs.sql` : revenir à `tag = 'USER_FEEDBACK'`, révoquer `user_id`, `error_details`, `metadata` et `profiles`. |
-| Console d'administration **nominative** : prénoms, fil d'activité par personne, conversations avec le sommelier (questions et réponses), erreurs par personne | migration 044, `lib/features/admin/` | D'abord `UPDATE app_config SET valeur = 'false' WHERE cle = 'admin_detail_nominatif'` : les prénoms deviennent « Personne a1b2c3 », conversations et textes des retours ne sortent plus. Puis supprimer `admin_conversations` et `admin_fil_personne` (bloc « Retour arrière » de la 044) ; ne garder que des agrégats (041). |
-| **Questions au sommelier de la carte dans les journaux** : la question et le début de la réponse sont écrits dans `app_diagnostic_logs` (tag `MENU_CHAT`) pour le fil de la console | `menu_scan_service.dart`, `_demanderAuSommelierDistant` | Ne journaliser que la durée et le modèle ; purger les lignes `MENU_CHAT` existantes. |
+| ✅ **Refermé par la 083 (01/12)** pour ce qui est intime : le rôle de dépouillement `chatmelier_feedback_ro` ne lit plus les palais, ni le contenu des dégustations, ni les lignes `MENU_CHAT`. Il garde journaux, usage, coûts, signalements et prénoms | migrations 043, 079, 083 | Retour arrière complet : bloc en fin de `043_readonly_all_logs.sql` (révoquer aussi `user_id` et `profiles`). |
+| ✅ **Refermée par la 083** : `admin_detail_nominatif = false`. La console montre « Personne a1b2c3 », sans conversations ni textes des retours | migrations 044, 083, `lib/features/admin/` | Supprimer aussi `admin_conversations` et `admin_fil_personne` (bloc « Retour arrière » de la 044) ; ne garder que des agrégats (041). |
+| ✅ **Fait le 01/12 (89)** : les questions au sommelier de la carte ne sont plus journalisées (durée et modèle seulement, étiquette `SOMMELIER_CARTE`) | `menu_scan_service.dart` | Quand plus aucune 88 ne tourne : `DELETE FROM app_diagnostic_logs WHERE tag = 'MENU_CHAT'`. |
 | Traces d'usage (`USAGE` : matchmaker, flights, consensus…) rattachées à un compte | journaux applicatifs | Acceptable en production si la politique de confidentialité les mentionne ; sinon les journaliser sans `user_id`. |
-| Mise à jour **obligatoire** au démarrage : `app_config.version_minimale_test` bloque tout build plus ancien | migration 045, `GardeDeVersion` (`lib/features/config/`, branchée dans `app.dart`) | Supprimer la clé (bloc « Retour arrière » de la 045) et retirer `GardeDeVersion` ; repasser à une simple invitation, refusable. Une app publique ne bloque pas ses utilisateurs pour une version mineure. |
+| ✅ **Retirée de la 89** : plus rien ne bloque une version. L'app propose la mise à jour (refusable) vers les vrais magasins (`version_disponible.dart`) ; `version_minimale_test` n'agit plus que sur les apps de test, jusqu'à la 88 | migrations 045, 072 | Supprimer la clé (bloc « Retour arrière » de la 045) quand plus aucune 88 ne tourne. |
 | **Coûts IA et pubs par personne** : `ai_cost_events` et `ad_impressions` lisibles par le rôle `chatmelier_feedback_ro`, onglet « Économie » de la console avec détail par personne ; écriture ouverte à tout compte, anonyme compris | migration 047, `EnvoiParLots`, `MesureDesPubs`, `OngletEconomie` | Révoquer le `SELECT` et les politiques `*_analyse` du rôle d'analyse ; l'onglet suit déjà l'interrupteur `admin_detail_nominatif` (`admin_nom`). En production, journaliser les coûts depuis les fonctions edge (pas depuis l'app) et limiter le débit des insertions. |
 
 ## 2. RGPD

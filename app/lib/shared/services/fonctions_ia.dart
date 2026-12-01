@@ -6,12 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/auth/data/ai_cost_tracker_service.dart';
 import '../utils/app_logger.dart';
 import '../utils/langue.dart';
+import 'accord_ia.dart';
 
 /// Ce que rend une fonction IA du serveur.
 class ReponseIa {
   final Map<String, dynamic>? donnees;
 
-  /// `null` si tout va bien ; sinon `limite_du_jour`, `session_requise`, `serveur` ou `reseau`.
+  /// `null` si tout va bien ; sinon `limite_du_jour`, `session_requise`, `sans_accord`, `serveur` ou `reseau`.
   final String? erreur;
   final int? statut;
   final int? limite;
@@ -21,6 +22,12 @@ class ReponseIa {
 
   bool get ok => erreur == null && donnees != null;
   bool get limiteAtteinte => erreur == 'limite_du_jour';
+
+  /// Sans l'accord de la personne, rien n'est parti ([AccordIa]).
+  bool get sansAccord => erreur == 'sans_accord';
+
+  /// La phrase à montrer quand ce n'est pas une panne : le quota du jour, ou l'accord qui manque.
+  String? get aDire => limiteAtteinte ? messageDeLimite() : (sansAccord ? AccordIa.refus : null);
 
   /// La phrase à montrer quand le quota du jour est atteint.
   String messageDeLimite({bool web = kIsWeb}) => LimiteIaAtteinte(limite: limite, anonyme: anonyme).message(web: web);
@@ -91,7 +98,13 @@ class FonctionsIa {
     Map<String, dynamic> corps, {
     Duration delai = const Duration(seconds: 90),
     bool enregistrerLesCouts = true,
+    // Un travail que personne n'attend : il ne demande pas l'accord, il s'en passe.
+    bool enFond = false,
   }) async {
+    if (!await AccordIa.obtenir(enFond: enFond)) {
+      AppLogger.info('IA', '$fonction : pas d\'accord, rien n\'est envoyé');
+      return const ReponseIa._(erreur: 'sans_accord');
+    }
     var dejaRejoue = false;
     while (true) {
       try {

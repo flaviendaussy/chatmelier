@@ -9,6 +9,10 @@
           {
             "/": "/table*",
             "comment": "Le lien d'une table (QR, partage) : https://chatmelier.github.io/table/?t=CODE"
+          },
+          {
+            "/": "/invite*",
+            "comment": "Une invitation à partager une cave : https://chatmelier.github.io/invite/CODE"
           }
         ]
       }

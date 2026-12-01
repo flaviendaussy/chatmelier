@@ -17,6 +17,7 @@ import '../../notifications/presentation/notification_pre_permission_dialog.dart
 import '../../sommelier/data/cepages_du_vin.dart';
 import '../data/verres_de_la_soiree_store.dart';
 import '../domain/verres_de_la_soiree.dart';
+import '../../../shared/utils/usage.dart';
 
 /// « Mes verres » : les verres choisis sur la carte, et leur dégustation (Flavien, 22/10 :
 /// « je veux sélectionner les vins qui m'intéressent, et les déguster avec test et tout »).
@@ -49,6 +50,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('mes_verres');
     FormatDuQuestionnaire.express().then((e) {
       if (mounted) setState(() => _express = e);
     });

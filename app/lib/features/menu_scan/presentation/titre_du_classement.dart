@@ -12,7 +12,10 @@ class TitreDuClassement extends StatelessWidget {
   /// Pour un plat plutôt que pour la table.
   final bool pourUnPlat;
 
-  const TitreDuClassement({super.key, required this.isFr, this.pourUnPlat = false});
+  /// La table choisit dans une cave, pas sur une carte.
+  final bool cave;
+
+  const TitreDuClassement({super.key, required this.isFr, this.pourUnPlat = false, this.cave = false});
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +24,10 @@ class TitreDuClassement extends StatelessWidget {
         : (trSi(isFr, 'LES 3 BOUTEILLES LES PLUS ADAPTÉES À LA TABLE', 'THE 3 BOTTLES THAT SUIT YOUR TABLE BEST'));
     final critere = pourUnPlat
         ? (trSi(isFr, 'Pas forcément les plus prestigieuses : celles qui s\'accordent le mieux avec ce plat.', 'Not necessarily the finest: the ones that pair best with this dish.'))
-        : (trSi(isFr, 'Pas forcément les meilleures de la carte : celles qui correspondent le mieux aux goûts de chacun.', 'Not necessarily the finest on the list: the ones that best fit everyone\'s taste.'));
+        : cave
+            ? trSi(isFr, 'Pas forcément les plus prestigieuses de la cave : celles qui correspondent le mieux aux goûts de chacun.',
+                'Not necessarily the finest in the cellar: the ones that best fit everyone\'s taste.')
+            : (trSi(isFr, 'Pas forcément les meilleures de la carte : celles qui correspondent le mieux aux goûts de chacun.', 'Not necessarily the finest on the list: the ones that best fit everyone\'s taste.'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

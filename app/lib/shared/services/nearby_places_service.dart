@@ -129,7 +129,11 @@ final nearbyPlacesServiceProvider = Provider<NearbyPlacesService>((ref) {
 
 class NearbyPlacesService {
   static const String _customPlacesKey = 'chatmelier_custom_places_v1';
-  static const String _userAgent = 'ChatmelierApp/1.7 (+https://chatmelier.github.io)';
+  static const String _userAgent = 'ChatmelierApp/1.16 (+https://chatmelier.github.io)';
+
+  final http.Client _http;
+
+  NearbyPlacesService({http.Client? client}) : _http = client ?? http.Client();
 
   // =========================================================================
   // 1. CUSTOM PLACES MANAGEMENT (Chez Dimitri, etc.)
@@ -272,9 +276,19 @@ class NearbyPlacesService {
     // Sort custom places by distance
     results.sort((a, b) => (a.distanceMeters ?? 0).compareTo(b.distanceMeters ?? 0));
 
-    // B. Search nearby Restaurants & Bars via Overpass API (OSM)
+    // B. Les restaurants, bars et cavistes d'alentour (OpenStreetMap). Photon d'abord : mesuré le
+    // 30/11 à Northcote Road, il rend en 0,3 s tous les lieux, triés par distance ; Overpass, lui,
+    // a échoué 52 fois en deux mois, et n'en rend que vingt, dans le désordre (Flavien, 24/10 :
+    // « tous les établissements autour de moi »). Il reste en secours, puis Nominatim.
     try {
-      final osmPlaces = await _fetchOsmNearby(lat, lon);
+      List<NearbyPlace> osmPlaces;
+      try {
+        osmPlaces = await _fetchPhotonNearby(lat, lon);
+      } catch (e) {
+        AppLogger.info('NEARBY_PLACES', 'Photon indisponible ($e), Overpass en secours');
+        osmPlaces = await _fetchOsmNearby(lat, lon);
+      }
+      osmPlaces.sort((a, b) => (a.distanceMeters ?? 9999).compareTo(b.distanceMeters ?? 9999));
       for (final place in osmPlaces) {
         if (!seenNames.contains(place.name.toLowerCase())) {
           seenNames.add(place.name.toLowerCase());
@@ -306,16 +320,66 @@ class NearbyPlacesService {
     return results.take(maxResults).toList();
   }
 
+  /// Ce qui peut servir du vin, dans les étiquettes d'OpenStreetMap.
+  static const _etiquettes = [
+    'amenity:restaurant', 'amenity:bar', 'amenity:pub', 'amenity:cafe', 'amenity:bistro', 'amenity:biergarten',
+    'amenity:nightclub', 'amenity:fast_food', 'amenity:food_court', 'shop:wine', 'shop:alcohol',
+  ];
+
+  /// Photon (komoot), un index d'OpenStreetMap : les lieux à moins de 400 m, du plus proche au
+  /// plus loin.
+  Future<List<NearbyPlace>> _fetchPhotonNearby(double lat, double lon) async {
+    final uri = Uri.https('photon.komoot.io', '/reverse', {
+      'lat': '$lat',
+      'lon': '$lon',
+      'radius': '0.4',
+      'limit': '50',
+      'distance_sort': 'true',
+      'osm_tag': _etiquettes,
+    });
+    final response = await _http.get(uri, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
+    if (response.statusCode != 200) throw Exception('Photon : ${response.statusCode}');
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final lieux = data is Map ? data['features'] : null;
+    if (lieux is! List) throw Exception('Photon : réponse illisible');
+
+    const types = {'N': 'node', 'W': 'way', 'R': 'relation'};
+    final list = <NearbyPlace>[];
+    for (final f in lieux) {
+      final p = f is Map ? f['properties'] : null;
+      final nom = p is Map ? '${p['name'] ?? ''}'.trim() : '';
+      if (p is! Map || nom.isEmpty) continue;
+      final xy = f['geometry'] is Map ? f['geometry']['coordinates'] : null;
+      final x = xy is List && xy.length >= 2 && xy[0] is num && xy[1] is num
+          ? (lat: (xy[1] as num).toDouble(), lon: (xy[0] as num).toDouble())
+          : null;
+      final rue = p['street']?.toString();
+      final numero = p['housenumber']?.toString();
+      final type = types[p['osm_type']];
+      list.add(NearbyPlace(
+        id: '${p['osm_id'] ?? const Uuid().v4()}',
+        name: nom,
+        type: p['osm_key'] == 'shop' ? 'wine_bar' : '${p['osm_value'] ?? 'restaurant'}',
+        distanceMeters: x == null ? null : CellarLocationService.calculateDistanceMeters(lat, lon, x.lat, x.lon),
+        latitude: x?.lat,
+        longitude: x?.lon,
+        address: rue != null && numero != null ? '$numero $rue' : rue,
+        osmCle: type != null && p['osm_id'] != null ? '$type/${p['osm_id']}' : null,
+      ));
+    }
+    return list;
+  }
+
   /// Query OpenStreetMap Overpass API for restaurants/bars/wine bars within 400m
   Future<List<NearbyPlace>> _fetchOsmNearby(double lat, double lon) async {
     final query =
-        '[out:json][timeout:7];(node["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon);way["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon););out center 20;';
+        '[out:json][timeout:7];(node["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon);way["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon););out center 60;';
 
     // Le serveur public répond souvent en 5 à 8 s, ou 504 quand il est chargé (mesuré le
     // 08/10) : à 4 s, la plupart des recherches tombaient sur le repli, qui ne trouve qu'une
     // adresse. Un second essai, une seconde plus tard, sur 429 ou 504.
     final uri = Uri.parse('https://overpass-api.de/api/interpreter');
-    Future<http.Response> demander() => http
+    Future<http.Response> demander() => _http
         .post(
           uri,
           headers: {'User-Agent': _userAgent, 'Content-Type': 'application/x-www-form-urlencoded'},
@@ -384,7 +448,7 @@ class NearbyPlacesService {
       'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lon&zoom=18&addressdetails=1',
     );
 
-    final response = await http.get(
+    final response = await _http.get(
       uri,
       headers: {'User-Agent': _userAgent},
     ).timeout(const Duration(seconds: 4));

@@ -6,6 +6,7 @@ import '../../features/offline/domain/offline_action.dart';
 import '../../features/cellar/presentation/vintage_resolution_dialog.dart';
 import '../../shared/providers/cellar_provider.dart';
 import '../utils/langue.dart';
+import 'messages_devant.dart';
 
 class OfflineSyncBanner extends ConsumerWidget {
   const OfflineSyncBanner({super.key});
@@ -253,9 +254,9 @@ class OfflineSyncBanner extends ConsumerWidget {
                   ),
                   TextButton(
                     onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (ctx) => VintageResolutionDialog(
+                      montrerAvecMessages(
+          context,
+          builder: (ctx) => VintageResolutionDialog(
                           wineName: wineName,
                           bottleId: bottleId,
                           wineId: wineId,

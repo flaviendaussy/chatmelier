@@ -5,8 +5,10 @@
 /// rejoindre une table). La page web, elle, reste ouverte sans compte : c'est par elle
 /// qu'arrivent les nouveaux. Une session anonyme n'est pas un compte.
 class GardeDesRoutes {
-  /// Les parcours qu'un invité sans compte peut suivre, sur le web seulement.
-  static const parcoursInvites = ['/invite/', '/table', '/menu-match', '/scan/menu'];
+  /// Les parcours qu'un invité sans compte peut suivre, sur le web seulement : la table qu'on lui
+  /// ouvre, l'invitation qu'on lui envoie. Scanner une carte demande un compte (Flavien, 30/11 et
+  /// 01/12 : « je ne veux pas qu'on puisse utiliser l'app en anonyme »).
+  static const parcoursInvites = ['/invite/', '/table', '/menu-match'];
 
   static bool estUneRouteDeConnexion(String chemin) => chemin == '/login' || chemin == '/register';
 

@@ -50,7 +50,8 @@ void main() {
       expect(entry.foodPaired, 'Fruits de mer');
       expect(entry.tastingNotes, 'Superbe minéralité et fraîcheur');
       expect(entry.photoUrl, 'https://example.com/chablis.jpg');
-      expect(entry.coTasters, ['Caro', 'Moi']);
+      // « Moi », le nom du profil de qui tient le téléphone, n'est pas un convive (30/11).
+      expect(entry.coTasters, ['Caro']);
       expect(entry.bottleOwnerName, 'Flavien');
       expect(entry.isExternal, isFalse);
       expect(entry.consumedAt.year, 2026);

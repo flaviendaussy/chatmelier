@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../friends/data/friends_repository.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../domain/menu_wine.dart';
 import '../domain/menu_table_matcher_engine.dart';
@@ -11,6 +13,7 @@ import '../domain/food_pairing_engine.dart';
 import '../../blind_battle/presentation/widgets/stylized_chatmelier_qr.dart';
 import '../data/menu_table_session_manager.dart';
 import '../data/table_session_service.dart';
+import '../domain/palais_saisi.dart';
 import '../domain/table_matchmaker.dart';
 import 'table_matchmaker_sheet.dart';
 import '../../../shared/widgets/bandeau_connexion_perdue.dart';
@@ -26,16 +29,19 @@ import 'note_d_un_geste_sheet.dart';
 class MenuTableConsensusSheet extends ConsumerStatefulWidget {
   final ScannedMenu menu;
 
-  const MenuTableConsensusSheet({super.key, required this.menu});
+  /// Ouvre d'emblée le choix en glissant (oui, non, peut-être), la table derrière.
+  final bool enGlissant;
 
-  static Future<void> show(BuildContext context, {required ScannedMenu menu}) {
+  const MenuTableConsensusSheet({super.key, required this.menu, this.enGlissant = false});
+
+  static Future<void> show(BuildContext context, {required ScannedMenu menu, bool enGlissant = false}) {
     // Trace d'usage : la console d'administration compte ce qui ne laisse rien en base.
-    AppLogger.info('USAGE', 'consensus_de_table');
+    AppLogger.info('USAGE', menu.cave ? 'choisir_ensemble_cave' : 'consensus_de_table');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => MenuTableConsensusSheet(menu: menu),
+      builder: (ctx) => MenuTableConsensusSheet(menu: menu, enGlissant: enGlissant),
     );
   }
 
@@ -76,7 +82,10 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     super.initState();
     _tableSessionId = 'TABLE-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}';
     MenuTableSessionManager.registerSession(_tableSessionId, widget.menu);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initHostAndDemo());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _initHostAndDemo();
+      if (widget.enGlissant && mounted) await _ouvrirLeMatchmaker();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _ouvrirLaTable());
   }
 
@@ -315,13 +324,18 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   bool get _isFr => Localizations.localeOf(context).languageCode == 'fr';
 
+  /// La table choisit dans la cave de l'hôte (28/10) : on ouvre une bouteille plutôt qu'on
+  /// ne la commande, et ce qui se lit « carte » se lit « cave ».
+  bool get _cave => widget.menu.cave;
+
   /// Le nom d'un convive à l'écran : l'hôte, nommé « Moi » par son profil principal, se
-  /// lit « Me » en anglais. La valeur stockée ne change pas (elle sert d'identité).
+  /// lit « Me » en anglais, « Yo » en espagnol, « Io » en italien. La valeur stockée ne change
+  /// pas (elle sert d'identité).
   String _nomAffiche(GuestProfile g) {
     if (_isFr || g.id != _idHote) return g.name;
     return switch (g.name) {
-      'Moi' => 'Me',
-      'Moi (Hôte)' => 'Me (host)',
+      'Moi' => tr('Moi', 'Me'),
+      'Moi (Hôte)' => tr('Moi (hôte)', 'Me (host)'),
       _ => g.name,
     };
   }
@@ -421,6 +435,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   }
 
   Future<void> _noter(VinChoisi vin) async {
+    if (_cave) return _deboucher(vin);
     final note = await NoteDUnGesteSheet.show(
       context,
       vin: vin,
@@ -430,12 +445,56 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (note != null && mounted) setState(() => _notesDuSoir[vin.cle] = note);
   }
 
+  /// Dans sa cave, l'hôte ne note pas d'un geste un vin « bu dehors » : il ouvre SA
+  /// bouteille, qui sort du stock et entre au journal avec sa note et ses convives (le
+  /// passage en caisse). Les invités, eux, la notent d'un geste sur leur téléphone.
+  void _deboucher(VinChoisi vin) {
+    final bouteille = widget.menu.wines.where((w) => w.cacheKey == vin.cle).firstOrNull;
+    if (bouteille == null) return;
+    AppLogger.info('USAGE', 'choisir_ensemble_deboucher');
+    context.push('/checkout?bottleId=${bouteille.id}');
+  }
+
+  /// Les amis de l'hôte, qu'il peut asseoir d'un geste avec leur vrai palais, même absents
+  /// de la soirée sur leur téléphone (ce que faisait l'accord multi-palais de la cave).
+  Widget _amisAAsseoir() {
+    final amis = ref.watch(friendsListProvider).valueOrNull ?? const [];
+    final libres = [
+      for (final f in amis)
+        if (!_tableGuests.any((g) => g.id == 'guest_ami_${f.friendUserId}' ||
+            g.name.trim().toLowerCase() == f.displayName.trim().toLowerCase()))
+          f,
+    ];
+    if (libres.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final f in libres)
+            ActionChip(
+              backgroundColor: Colors.white.withValues(alpha: 0.05),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+              avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
+              label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              onPressed: () {
+                setState(() => _tableGuests.add(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName)
+                    .copie(id: 'guest_ami_${f.friendUserId}')));
+                _calculateConsensus();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   void _addGuestDialog() {
     final fr = _isFr;
     // La case est vide ; laissée vide, « Convive 3 » (ce que dit l'exemple).
     final parDefaut = '${trSi(fr, 'Convive', 'Guest')} ${_tableGuests.length + 1}';
     final nameCtrl = TextEditingController();
-    String selectedArchetype = 'equilibre';
+    String selectedStyle = 'equilibre';
 
     showDialog(
       context: context,
@@ -464,7 +523,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                   style: const TextStyle(color: Colors.white70, fontSize: 13)),
               const SizedBox(height: 8),
               DropdownButton<String>(
-                value: selectedArchetype,
+                value: selectedStyle,
                 isExpanded: true,
                 dropdownColor: const Color(0xFF282230),
                 style: const TextStyle(color: Colors.white),
@@ -475,13 +534,14 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                       child: Text(trSi(fr, '🧱 Grands Rouges Puissants & Tanniques', '🧱 Big, powerful, tannic reds'))),
                   DropdownMenuItem(
                       value: 'mineral', child: Text(trSi(fr, '⚡ Blancs Tendus, Frais & Minéraux', '⚡ Taut, crisp, mineral whites'))),
+                  DropdownMenuItem(value: 'tendre', child: Text(trSi(fr, '🍯 Blancs tendres ou doux', '🍯 Off-dry and sweet whites'))),
                   DropdownMenuItem(
                       value: 'fruit', child: Text(trSi(fr, '🍒 Rouges Fruit Croquant & Souples', '🍒 Crunchy, supple fruity reds'))),
                   DropdownMenuItem(
                       value: 'sans_tanin', child: Text(trSi(fr, '🕊️ Aversion stricte aux tanins durs', '🕊️ No firm tannins at all'))),
                 ],
                 onChanged: (v) {
-                  if (v != null) setDlgState(() => selectedArchetype = v);
+                  if (v != null) setDlgState(() => selectedStyle = v);
                 },
               ),
             ],
@@ -495,44 +555,13 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF8B1E3F)),
               onPressed: () {
                 final name = nameCtrl.text.trim().isEmpty ? parDefaut : nameCtrl.text.trim();
-                GuestProfile newGuest;
-
-                if (selectedArchetype == 'puissant') {
-                  newGuest = GuestProfile(
-                    id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-                    name: name,
-                    favoriteTypes: const ['Rouge'],
-                    archetype: 'Grands Rouges Puissants',
-                  );
-                } else if (selectedArchetype == 'mineral') {
-                  newGuest = GuestProfile(
-                    id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-                    name: name,
-                    favoriteTypes: const ['Blanc'],
-                    archetype: 'Blancs Minéraux & Frais',
-                  );
-                } else if (selectedArchetype == 'fruit') {
-                  newGuest = GuestProfile(
-                    id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-                    name: name,
-                    favoriteTypes: const ['Rouge'],
-                    archetype: 'Fruit Croquant',
-                  );
-                } else if (selectedArchetype == 'sans_tanin') {
-                  newGuest = GuestProfile(
-                    id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-                    name: name,
-                    favoriteTypes: const ['Blanc', 'Rosé'],
-                    dislikedCharacteristics: const ['tanin', 'tannin', 'dur'],
-                    archetype: 'Aversion Tanins Durs',
-                  );
-                } else {
-                  newGuest = GuestProfile(
-                    id: 'guest_${DateTime.now().millisecondsSinceEpoch}',
-                    name: name,
-                    archetype: 'Curieux & Éclectique',
-                  );
-                }
+                final id = 'guest_${DateTime.now().millisecondsSinceEpoch}';
+                // Un style choisi est une déclaration (V2.6) : il compte pleinement, comme les
+                // curseurs de la page invité, dont ce sont les mêmes points de départ.
+                final style = PalaisSaisi.prereglages[selectedStyle];
+                final newGuest = selectedStyle == 'equilibre' || style == null
+                    ? GuestProfile(id: id, name: name, archetype: 'Curieux & Éclectique')
+                    : style.versConvive(id: id, nom: name, fr: fr);
 
                 setState(() => _tableGuests.add(newGuest));
                 _calculateConsensus();
@@ -593,7 +622,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        trSi(_isFr, 'Consensus de Table Multi-Palais', 'Multi-Palate Table Consensus'),
+                        _cave
+                            ? trSi(_isFr, 'Choisir ensemble dans la cave', 'Choose together from the cellar')
+                            : trSi(_isFr, 'Consensus de Table Multi-Palais', 'Multi-Palate Table Consensus'),
                         style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
                       ),
                       Text(
@@ -679,6 +710,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                       'Tap your name to say what you\'re eating: the dish weighs on the choice.'),
                   style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
                 ),
+                if (_cave) _amisAAsseoir(),
                 if (PalaisDevine.legende(_tableGuests, fr: _isFr, idLecteur: _idHote, nom: _nomAffiche) case final legende?) ...[
                   const SizedBox(height: 8),
                   Text(legende, style: const TextStyle(color: Colors.white54, fontSize: 11, fontStyle: FontStyle.italic, height: 1.3)),
@@ -706,8 +738,14 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                 // Les plus ADAPTÉES, pas les meilleures : le premier de la carte peut
                 // déplaire à toute la table (retour du 29/09).
                 if (_choix.isNotEmpty)
-                  CarteDuChoixDeLaTable(choix: _choix, notes: _notesDuSoir, onNoter: _noter),
-                TitreDuClassement(isFr: Localizations.localeOf(context).languageCode == 'fr'),
+                  CarteDuChoixDeLaTable(
+                    choix: _choix,
+                    notes: _notesDuSoir,
+                    onNoter: _noter,
+                    // Dans sa cave, l'hôte ouvre la bouteille : elle sort du stock.
+                    libelleDeLAction: _cave ? trSi(_isFr, 'Déboucher et noter', 'Open and rate') : null,
+                  ),
+                TitreDuClassement(isFr: Localizations.localeOf(context).languageCode == 'fr', cave: _cave),
                 const SizedBox(height: 12),
 
                 if (_top3.isEmpty)
@@ -715,7 +753,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
+                        _cave
+                            ? trSi(_isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
+                            : trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
                         style: const TextStyle(color: Colors.white54),
                       ),
                     ),
@@ -792,7 +832,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      trSi(_isFr, 'À saisir dans Chatmelier, onglet Dégustation', 'Enter it in Chatmelier, Tasting tab'),
+                      trSi(_isFr, 'À saisir dans Chatmelier, onglet « Ce soir »', 'Enter it in Chatmelier, Tonight tab'),
                       style: const TextStyle(color: Colors.white38, fontSize: 11),
                     ),
                   ],
@@ -802,7 +842,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               child: StylizedChatmelierQr(
                 sessionId: _tableSessionId,
-                title: trSi(_isFr, 'CONSENSUS DE TABLE CHATMELIER', 'CHATMELIER TABLE CONSENSUS'),
+                title: _cave
+                    ? trSi(_isFr, 'CHOISIR ENSEMBLE · CHATMELIER', 'CHOOSE TOGETHER · CHATMELIER')
+                    : trSi(_isFr, 'CONSENSUS DE TABLE CHATMELIER', 'CHATMELIER TABLE CONSENSUS'),
                 icon: Icons.groups_rounded,
                 customUrl: MenuTableSessionManager.buildQrUrl(
                   sessionId: _tableSessionId,
@@ -827,7 +869,10 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   String _messageDInvitation() {
     final lien = MenuTableSessionManager.buildQrUrl(sessionId: _tableSessionId, menu: widget.menu, code: _codeServeur);
-    final appel = trSi(_isFr, 'Rejoins notre table sur Chatmelier pour choisir le vin ensemble ! ', 'Join our table on Chatmelier to choose the wine together! ');
+    final appel = _cave
+        ? trSi(_isFr, 'Viens choisir avec nous la bouteille de ce soir dans ma cave, sur Chatmelier ! ',
+            'Come and choose tonight\'s bottle from my cellar with us, on Chatmelier! ')
+        : trSi(_isFr, 'Rejoins notre table sur Chatmelier pour choisir le vin ensemble ! ', 'Join our table on Chatmelier to choose the wine together! ');
     if (_codeServeur == null) return '$appel$lien';
     return trSi(_isFr, '{appel}Code : {codeServeur} — ou clique ici : {lien}', '{appel}Code: {codeServeur} — or tap here: {lien}', {'appel': appel, 'codeServeur': _codeServeur, 'lien': lien});
   }
@@ -993,7 +1038,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     ),
                     onPressed: _choix.length >= 3 ? null : () => _basculerLeChoix(match.menuWine),
                     icon: const Icon(Icons.local_bar_outlined, size: 18),
-                    label: Text(trSi(_isFr, 'Nous prenons celle-ci', 'We\'re having this one')),
+                    label: Text(_cave
+                        ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one')
+                        : trSi(_isFr, 'Nous prenons celle-ci', 'We\'re having this one')),
                   ),
           ),
         ],

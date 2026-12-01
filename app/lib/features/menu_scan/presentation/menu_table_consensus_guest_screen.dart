@@ -11,6 +11,7 @@ import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../data/table_session_service.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/user_profile.dart';
 import '../../auth/presentation/widgets/radar_du_palais.dart';
@@ -31,6 +32,7 @@ import '../../../shared/utils/langue.dart';
 import 'carte_deux_bouteilles.dart';
 import '../domain/fin_de_soiree.dart';
 import 'note_d_un_geste_sheet.dart';
+import '../../../shared/services/liens_des_stores.dart';
 
 class MenuTableConsensusGuestScreen extends ConsumerStatefulWidget {
   final String? initialSessionId;
@@ -73,6 +75,15 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   late final TextEditingController _nameCtrl;
   // L'arrivée : « Vous avez un compte ? » (null tant qu'on n'a pas répondu).
   bool? _aUnCompte;
+
+  /// Connecté avec un vrai compte : on le sait, on ne le demande pas (Caro, 24/10 : « on me demande
+  /// si j'ai un compte »).
+  bool _connecte = false;
+
+  /// Assis avec le palais de son compte : il n'y a plus rien à décrire, la zone des goûts s'efface
+  /// (Caro, 24/10 : « cette zone doit disparaître »). [_autresGouts] la rouvre à la demande.
+  bool _avecMonPalais = false;
+  bool _autresGouts = false;
   bool _chargementDuPalais = false;
   TasteProfile? _palaisDuCompte;
   PalaisSaisi? _monPalais;
@@ -134,6 +145,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     // donné à Chatmelier.
     try {
       final compte = ref.read(currentUserProvider);
+      _connecte = compte != null && !compte.isAnonymous;
       final nomDuCompte = (compte == null || compte.isAnonymous)
           ? null
           : (compte.userMetadata?['display_name'] as String?)?.trim();
@@ -142,7 +154,14 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
       // Sans session lisible (page web, essais) : la case reste vide.
     }
     _loadMenu();
-    if (widget.dejaAssis) _hasJoined = true;
+    if (widget.dejaAssis) {
+      _hasJoined = true;
+      _avecMonPalais = _connecte;
+    } else if (_connecte) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_utiliserMonCompte());
+      });
+    }
     if (widget.nomAssis != null && widget.nomAssis!.trim().isNotEmpty) {
       _monNomAssis = widget.nomAssis!.trim();
       _nameCtrl.text = _monNomAssis!;
@@ -164,6 +183,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// Langue des raisons du consensus. Lue dans `didChangeDependencies` : `initState` ne
   /// peut pas consulter `Localizations`.
   bool _isFr = true;
+
+  /// La table choisit dans la cave de l'hôte (28/10) : pas de prix ni de parcours de
+  /// dégustation, et ce qui se lit « carte » se lit « cave ».
+  bool get _cave => _menu?.cave == true;
 
   @override
   void didChangeDependencies() {
@@ -342,6 +365,8 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     _monPalais = palais;
     _sansPreferences = false;
     _neBoitPas = false;
+    _avecMonPalais = false;
+    _autresGouts = false;
     _rejoindre((nom) => palais.versConvive(id: 'guest_me', nom: nom, fr: _isFr));
   }
 
@@ -349,6 +374,8 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     final base = GuestProfile.fromTasteProfile(palais);
     _sansPreferences = false;
     _neBoitPas = false;
+    _avecMonPalais = true;
+    _autresGouts = false;
     _rejoindre((nom) => GuestProfile(
           id: 'guest_me',
           name: nom,
@@ -365,6 +392,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   void _rejoindreSansBoire() {
     _sansPreferences = true;
     _neBoitPas = true;
+    _avecMonPalais = false;
     _rejoindre((nom) => GuestProfile(
           id: 'guest_me',
           name: nom,
@@ -378,6 +406,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   void _rejoindreSansPreferences() {
     _sansPreferences = true;
     _neBoitPas = false;
+    _avecMonPalais = false;
     _rejoindre((nom) => GuestProfile(
           id: 'guest_me',
           name: nom,
@@ -497,6 +526,34 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
       ),
     );
 
+    if (_hasJoined && _avecMonPalais && !_autresGouts && !_neBoitPas) {
+      return [
+        _choixDuPlat(isFr),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Color(0xFF66BB6A), size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                trSi(isFr, 'Vous êtes à table avec votre palais, {nom}.', 'You\'re at the table with your palate, {nom}.',
+                    {'nom': _monNomAssis ?? _nameCtrl.text.trim()}),
+                style: const TextStyle(color: Colors.white, fontSize: 13.5),
+              ),
+            ),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            onPressed: () => setState(() => _autresGouts = true),
+            child: Text(trSi(isFr, 'D\'autres envies ce soir ?', 'Different cravings tonight?'), style: note),
+          ),
+        ),
+      ];
+    }
+
     if (_hasJoined) {
       return [
         champNom,
@@ -522,6 +579,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
           onValider: _rejoindreAvec,
         ),
       ];
+    }
+
+    if (_aUnCompte == null && _connecte) {
+      return [champNom, const SizedBox(height: 16), const Center(child: CircularProgressIndicator())];
     }
 
     if (_aUnCompte == null) {
@@ -573,11 +634,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         const SizedBox(height: 8),
         Center(
           child: SizedBox(
-            width: 140,
-            height: 140,
+            width: 210,
+            height: 210,
             child: WineTasteRadarChart(
-              size: 140,
-              showLabels: false,
+              size: 210,
               isInteractive: false,
               customAxisLabels: RadarDuPalais.libelles(palaisDuCompte.familleDominante),
               datasets: [
@@ -591,6 +651,17 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 4),
+        // Ce que montre le dessin (Caro, 24/10 : « à quoi correspond la carte de mon palais ? »).
+        Text(
+          palaisDuCompte.familleDominante == FamillesDeVins.rouge
+              ? trSi(isFr, 'Votre palais, pour les rouges : plus la forme s\'étend vers un mot, plus vous aimez ce trait dans un vin.',
+                  'Your palate for reds: the further the shape reaches towards a word, the more you like that trait in a wine.')
+              : trSi(isFr, 'Votre palais, pour les blancs : plus la forme s\'étend vers un mot, plus vous aimez ce trait dans un vin.',
+                  'Your palate for whites: the further the shape reaches towards a word, the more you like that trait in a wine.'),
+          textAlign: TextAlign.center,
+          style: note,
         ),
         const SizedBox(height: 8),
         SizedBox(
@@ -623,7 +694,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
       _choixDuPlat(isFr),
       const SizedBox(height: 12),
       Text(
-        _aUnCompte == true
+        _connecte
+            ? trSi(isFr, 'Votre palais n\'a pas encore assez goûté. Décrivez vos goûts en vingt secondes — c\'est facultatif :',
+                'Your palate hasn\'t tasted enough yet. Describe your tastes in twenty seconds — optional:')
+            : _aUnCompte == true
             ? (trSi(isFr, 'Aucun palais Chatmelier sur cet appareil. Décrivez vos goûts en vingt secondes — c\'est facultatif :', 'No Chatmelier palate on this device. Describe your tastes in twenty seconds — optional:'))
             : (trSi(isFr, 'Décrivez vos goûts en vingt secondes — c\'est facultatif :', 'Describe your tastes in twenty seconds — optional:')),
         style: note,
@@ -716,18 +790,21 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     return true;
   }
 
-  /// Le Play Store, et non plus le site lui-même (où l'invité se trouvait déjà) : le bouton
-  /// « Découvrir Chatmelier » ne menait nulle part ailleurs jusqu'au 30/09.
+  /// Le store de la personne, et non le site lui-même (où l'invité se trouvait déjà) : le
+  /// bouton « Découvrir Chatmelier » ne menait nulle part ailleurs jusqu'au 30/09. Sur
+  /// iPhone, l'App Store dès que l'app y est (29/10).
   Future<void> _launchStore() async {
     unawaited(Croissance.noter('clic_installer', source: 'page_invite', tableCode: _code));
-    final uri = Uri.parse(Croissance.lienPlayStore(source: 'page_invite', tableCode: _code));
+    final appStore = _surIPhone ? ref.read(lienAppStoreProvider).valueOrNull : null;
+    final uri = Uri.parse(appStore ?? Croissance.lienPlayStore(source: 'page_invite', tableCode: _code));
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
-  /// Il n'existe pas encore d'app iPhone : on ne l'annonce pas.
+  /// Sur iPhone, l'app ne s'annonce qu'une fois sur l'App Store (`lienAppStoreProvider`).
   bool get _surIPhone => defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _surLAppStore => ref.watch(lienAppStoreProvider).valueOrNull != null;
 
   /// Ce qu'on affiche quand la carte n'a pas pu être lue.
   ///
@@ -864,8 +941,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     }
     final menu = _menu!;
 
+    // Dans une cave, pas de parcours de plusieurs verres : on ouvre une bouteille.
     return DefaultTabController(
-      length: 4,
+      length: _cave ? 3 : 4,
       child: Scaffold(
         backgroundColor: const Color(0xFF140F1A),
         appBar: AppBar(
@@ -892,8 +970,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
             unselectedLabelColor: Colors.white60,
             tabs: [
               Tab(icon: const Icon(Icons.groups_rounded, size: 20), text: trSi(isFr, 'Consensus', 'Consensus')),
-              Tab(icon: const Icon(Icons.menu_book_rounded, size: 20), text: trSi(isFr, 'Carte des Vins', 'Wine List')),
-              Tab(icon: const Icon(Icons.wine_bar_rounded, size: 20), text: trSi(isFr, 'Flights', 'Flights')),
+              _cave
+                  ? Tab(icon: const Icon(Icons.inventory_2_outlined, size: 20), text: trSi(isFr, 'La cave', 'The cellar'))
+                  : Tab(icon: const Icon(Icons.menu_book_rounded, size: 20), text: trSi(isFr, 'Carte des Vins', 'Wine List')),
+              if (!_cave) Tab(icon: const Icon(Icons.wine_bar_rounded, size: 20), text: trSi(isFr, 'Flights', 'Flights')),
               Tab(icon: const Icon(Icons.restaurant_rounded, size: 20), text: trSi(isFr, 'Accords Mets', 'Food Match')),
             ],
           ),
@@ -902,7 +982,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
           children: [
             _buildConsensusTab(isFr, menu),
             _buildWineListTab(isFr, menu),
-            _buildFlightsTab(isFr, menu),
+            if (!_cave) _buildFlightsTab(isFr, menu),
             _buildFoodMatchTab(isFr, menu),
           ],
         ),
@@ -939,7 +1019,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trSi(isFr, 'Consensus de Table Multi-Palais', 'Multi-Palate Table Consensus'),
+                      _cave
+                          ? trSi(isFr, 'Choisir ensemble dans la cave', 'Choose together from the cellar')
+                          : trSi(isFr, 'Consensus de Table Multi-Palais', 'Multi-Palate Table Consensus'),
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 2),
@@ -1042,14 +1124,17 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
             notes: _notesDuSoir,
             onNoter: (vin) => _noter(vin, menu),
           ),
-        TitreDuClassement(isFr: isFr),
+        TitreDuClassement(isFr: isFr, cave: _cave),
         const SizedBox(height: 12),
 
         if (_top3.isEmpty)
           Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(trSi(isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
+              child: Text(
+                  _cave
+                      ? trSi(isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
+                      : trSi(isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
                   style: const TextStyle(color: Colors.white54)),
             ),
           )
@@ -1086,15 +1171,18 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  // Pas d'app iPhone à ce jour : le texte disait « sur iOS et Android ».
-                  _surIPhone
+                  // Tant que l'app n'est pas sur l'App Store, l'iPhone garde son « bientôt ».
+                  _surIPhone && !_surLAppStore
                       ? (trSi(isFr, 'L\'app arrive bientôt sur iPhone. D\'ici là, gardez votre soirée avec un code de reprise, juste au-dessus.', 'The iPhone app is coming soon. Until then, keep your evening with a recovery code, just above.'))
-                      : (trSi(isFr, 'Gardez votre palais, gérez votre cave et découvrez des accords sur mesure dans l\'app Android.', 'Keep your palate, manage your cellar and discover tailored pairings in the Android app.')),
+                      : _surIPhone
+                          ? trSi(isFr, 'Gardez votre palais, gérez votre cave et découvrez des accords sur mesure dans l\'app iPhone.',
+                              'Keep your palate, manage your cellar and discover tailored pairings in the iPhone app.')
+                          : (trSi(isFr, 'Gardez votre palais, gérez votre cave et découvrez des accords sur mesure dans l\'app Android.', 'Keep your palate, manage your cellar and discover tailored pairings in the Android app.')),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white60, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
-                if (!_surIPhone)
+                if (!_surIPhone || _surLAppStore)
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFD4AF37),
@@ -1235,8 +1323,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
               _buildColorFilterChip('Rosé', '🌸 Rosé'),
               const SizedBox(width: 8),
               _buildColorFilterChip('Bulles', trSi(isFr, '✨ Bulles', '✨ Sparkling')),
-              const SizedBox(width: 8),
-              FilterChip(
+              // Une cave n'a ni pépites de carte ni bons plans : on a déjà payé.
+              if (!_cave) const SizedBox(width: 8),
+              if (!_cave) FilterChip(
                 label: Text(
                   trSi(isFr, '⭐ Pépites & Bons Plans', '⭐ Gems & Deals'),
                   style: TextStyle(
@@ -1762,7 +1851,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                           style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         Text(
-                          trSi(isFr, 'Trouvez la bouteille idéale de cette carte pour accompagner votre plat', 'Find the ideal bottle on this menu to accompany your dish'),
+                          _cave
+                              ? trSi(isFr, 'Trouvez la bouteille de la cave qui ira le mieux avec votre plat', 'Find the bottle in the cellar that best suits your dish')
+                              : trSi(isFr, 'Trouvez la bouteille idéale de cette carte pour accompagner votre plat', 'Find the ideal bottle on this menu to accompany your dish'),
                           style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 11),
                         ),
                       ],
@@ -1828,7 +1919,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
           Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
-              child: Text(trSi(isFr, 'Aucun vin adapté trouvé sur cette carte.', 'No suitable wine on this list.'),
+              child: Text(
+                  _cave
+                      ? trSi(isFr, 'Aucun vin de la cave ne va avec ce plat.', 'No wine in the cellar suits this dish.')
+                      : trSi(isFr, 'Aucun vin adapté trouvé sur cette carte.', 'No suitable wine on this list.'),
                   style: const TextStyle(color: Colors.white54)),
             ),
           )

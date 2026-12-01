@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/services/accord_ia.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
@@ -106,9 +107,7 @@ class ChatService {
 
     // 2. Save user message in database (if authenticated). L'historique, lui, est relu par
     // la fonction `chat`, sujet par sujet.
-    if (resolvedCellarId != null && resolvedCellarId.isNotEmpty && user != null) {
-      await _enregistrer(resolvedCellarId, user.id, 'user', message, sujet);
-    }
+    if (user != null) await _enregistrer(resolvedCellarId, user.id, 'user', message, sujet);
 
     // 4. Generate high-density Macro Summary (Metadata on proportions) + RAG candidate retrieval
     final macroSummary = CellarMacroSummary.generate(cellarBottles, languageCode: languageCode);
@@ -198,11 +197,16 @@ class ChatService {
     );
   }
 
-  /// Un message de la conversation, rangé sous son sujet.
-  Future<void> _enregistrer(String cellarId, String userId, String role, String contenu, SujetDeChat? sujet) async {
+  /// Une cave du serveur, ou rien : une cave provisoire (« temp_ ») n'y existe pas encore.
+  static String? _caveDuServeur(String? id) => id == null || id.isEmpty || id.startsWith('temp_') ? null : id;
+
+  /// Un message de la conversation, rangé sous son sujet. Sans cave, il est gardé quand même
+  /// (migration 082) : sans cela, le sommelier oubliait tout et se présentait à chaque message
+  /// (Axel, 30/11).
+  Future<void> _enregistrer(String? cellarId, String userId, String role, String contenu, SujetDeChat? sujet) async {
     try {
       await _client.from('chat_messages').insert({
-        'cellar_id': cellarId,
+        'cellar_id': _caveDuServeur(cellarId),
         'user_id': userId,
         'role': role,
         'content': contenu,
@@ -219,25 +223,40 @@ class ChatService {
 
   /// Pose la question au sommelier du serveur. Sans lui (réseau, panne, limite du jour), la
   /// réponse le dit, puis propose une piste tirée de la cave.
-  Future<String> _demander(String message, _ChatContext ctx, String languageCode) async {
+  Future<String> _demander(String message, _ChatContext ctx, String languageCode, List<ChatMessage> historique) async {
     final r = await _ia.appeler('chat', {
       'message': message,
-      'cellarId': ctx.resolvedCellarId ?? '',
+      'cellarId': _caveDuServeur(ctx.resolvedCellarId) ?? '',
+      // Ce que l'écran affiche, au cas où le serveur n'en aurait rien gardé.
+      if (historique.isNotEmpty) 'historique': _derniersMessages(historique),
       'contexte': ctx.contexte,
       'langue': languageCode,
       if (ctx.sujet != null) 'sujet': ctx.sujet!.cle,
     });
     final reply = r.ok ? (r.donnees!['reply']?.toString() ?? '') : '';
     if (reply.isNotEmpty) return reply;
-    if (r.limiteAtteinte) return r.messageDeLimite();
+    if (r.aDire != null) return r.aDire!;
     AppLogger.info('CHAT_AI', 'Sommelier injoignable (${r.erreur ?? 'réponse vide'}) : piste locale');
     return '${tr('*Le sommelier est injoignable pour le moment : voici une piste tirée de votre cave, sans lui.*', '*The sommelier can\'t be reached right now: here is a lead from your cellar, without it.*')}\n\n'
         '${_generateLocalSommelierAdvice(message, ctx.cellarBottles, languageCode)}';
   }
 
   Future<void> _enregistrerLaReponse(_ChatContext ctx, String reply) async {
-    if (ctx.resolvedCellarId == null || ctx.resolvedCellarId!.isEmpty || ctx.user == null || reply.isEmpty) return;
-    await _enregistrer(ctx.resolvedCellarId!, ctx.user!.id, 'assistant', reply, ctx.sujet);
+    if (ctx.user == null || reply.isEmpty) return;
+    await _enregistrer(ctx.resolvedCellarId, ctx.user!.id, 'assistant', reply, ctx.sujet);
+  }
+
+  /// Les dix derniers messages de l'écran, sans l'accueil (écrit par l'app, pas par le
+  /// sommelier), chacun raccourci : c'est une mémoire, pas une archive.
+  static List<Map<String, String>> _derniersMessages(List<ChatMessage> messages) {
+    final utiles = messages.where((m) => !m.id.endsWith('welcome') && m.content.trim().isNotEmpty).toList();
+    return [
+      for (final m in utiles.skip(utiles.length > 10 ? utiles.length - 10 : 0))
+        {
+          'role': m.isUser ? 'user' : 'assistant',
+          'content': m.content.length > 1500 ? m.content.substring(0, 1500) : m.content,
+        },
+    ];
   }
 
   /// La réponse nettoyée, et la carte de chaque bouteille de la cave qu'elle nomme sans
@@ -245,12 +264,14 @@ class ChatService {
   String _reponseFinale(String brute, _ChatContext ctx) =>
       BouteillesCitees.avecLeursCartes(sanitizeCustomerFacingText(brute), ctx.cellarBottles);
 
-  Future<String> sendMessage(String message, String? cellarId, {String languageCode = 'fr', SujetDeChat? sujet}) async {
+  Future<String> sendMessage(String message, String? cellarId,
+      {String languageCode = 'fr', SujetDeChat? sujet, List<ChatMessage> historique = const []}) async {
+    if (!await AccordIa.obtenir()) return AccordIa.refus;
     final debut = DateTime.now();
     // La question elle-même n'est pas journalisée : c'est une donnée personnelle (V2.3 · B4).
     AppLogger.info('CHAT_AI', 'Question au sommelier (${message.length} caractères)');
     final ctx = await _preparePromptContext(message, cellarId, languageCode, sujet: sujet);
-    final reply = _reponseFinale(await _demander(message, ctx, languageCode), ctx);
+    final reply = _reponseFinale(await _demander(message, ctx, languageCode, historique), ctx);
     AppLogger.info('CHAT_AI', 'Réponse en ${DateTime.now().difference(debut).inMilliseconds} ms');
     await _enregistrerLaReponse(ctx, reply);
     return reply;
@@ -263,11 +284,16 @@ class ChatService {
     String? cellarId, {
     String languageCode = 'fr',
     SujetDeChat? sujet,
+    List<ChatMessage> historique = const [],
   }) async* {
+    if (!await AccordIa.obtenir()) {
+      yield AccordIa.refus;
+      return;
+    }
     final debut = DateTime.now();
     AppLogger.info('CHAT_AI', 'Question au sommelier (${message.length} caractères)');
     final ctx = await _preparePromptContext(message, cellarId, languageCode, sujet: sujet);
-    final reply = _reponseFinale(await _demander(message, ctx, languageCode), ctx);
+    final reply = _reponseFinale(await _demander(message, ctx, languageCode, historique), ctx);
     AppLogger.info('CHAT_AI', 'Réponse en ${DateTime.now().difference(debut).inMilliseconds} ms');
     final mots = reply.split(' ');
     for (var i = 0; i < mots.length; i++) {
@@ -367,21 +393,25 @@ class ChatService {
   /// Une conversation à la fois : effacer celle d'un vin laisse le chat général, et
   /// inversement. Jusqu'à la migration 071, aucune règle ne permettait de supprimer ses
   /// messages : « Effacer » ne supprimait rien, et le sommelier relisait la conversation.
-  Future<void> clearChatHistory(String cellarId, {SujetDeChat? sujet}) async {
+  Future<void> clearChatHistory(String? cellarId, {SujetDeChat? sujet}) async {
     final user = _client.auth.currentUser;
     if (user == null) return;
-    var requete = _client.from('chat_messages').delete().eq('cellar_id', cellarId).eq('user_id', user.id);
+    final cave = _caveDuServeur(cellarId);
+    var requete = _client.from('chat_messages').delete().eq('user_id', user.id);
+    requete = cave != null ? requete.eq('cellar_id', cave) : requete.isFilter('cellar_id', null);
     requete = sujet != null ? requete.eq('sujet', sujet.cle) : requete.isFilter('sujet', null);
     final effaces = await requete.select('id');
     AppLogger.info('CHAT_AI', 'Conversation effacée (${(effaces as List).length} messages)${sujet != null ? ' sur un vin' : ''}');
   }
 
-  Future<List<ChatMessage>> getChatHistory(String cellarId, {SujetDeChat? sujet}) async {
+  Future<List<ChatMessage>> getChatHistory(String? cellarId, {SujetDeChat? sujet}) async {
     final user = _client.auth.currentUser;
     if (user == null) return [];
 
     Future<List<ChatMessage>> lire(bool parSujet) async {
-      var requete = _client.from('chat_messages').select().eq('cellar_id', cellarId).eq('user_id', user.id);
+      final cave = _caveDuServeur(cellarId);
+      var requete = _client.from('chat_messages').select().eq('user_id', user.id);
+      requete = cave != null ? requete.eq('cellar_id', cave) : requete.isFilter('cellar_id', null);
       if (parSujet) requete = sujet != null ? requete.eq('sujet', sujet.cle) : requete.isFilter('sujet', null);
       final res = await requete.order('created_at', ascending: true);
       return (res as List<dynamic>).map((j) => ChatMessage.fromJson(j as Map<String, dynamic>)).toList();

@@ -7,6 +7,7 @@ import '../domain/offline_action.dart';
 import 'offline_storage_service.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
+import '../../auth/data/compte_complet.dart';
 import '../../../config/constants.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/app_logger.dart';
@@ -112,6 +113,8 @@ class SyncService {
         // identifiant (V2.5 · Q2). La copie de la file prise au départ gardait l'ancien.
         final action = _offlineStorage.getQueue().firstWhere((a) => a.id == enAttente.id, orElse: () => enAttente);
         if (action.status == OfflineActionStatus.completed) continue;
+        // Le geste d'un autre compte attend le sien : il n'entre pas dans celui-ci.
+        if (action.userId != null && action.userId != user.id) continue;
 
         try {
           await _offlineStorage.updateAction(
@@ -240,7 +243,11 @@ class SyncService {
         if (memberRes.isNotEmpty) {
           cellarId = memberRes.first['cellar_id'] as String;
         } else {
-          throw Exception('Aucune cave valide trouvée sur le serveur pour cette bouteille.');
+          // Un compte sans cave est un compte né incomplet (30/11) : on le répare, et on relit.
+          await CompteComplet.assurer(_supabase, forcer: true);
+          final reparee = await _supabase.from('cellars').select('id').eq('owner_id', userId).limit(1);
+          if (reparee.isEmpty) throw Exception('Aucune cave valide trouvée sur le serveur pour cette bouteille.');
+          cellarId = reparee.first['id'] as String;
         }
       }
     }
@@ -343,6 +350,11 @@ class SyncService {
       'quantity': quantity,
       'purchase_price': purchasePrice,
       'currency': currency,
+      // Le lieu d'achat, le format et la place dans le meuble se perdaient en route (01/12).
+      if (data['purchase_location'] != null) 'purchase_location': data['purchase_location'],
+      if (data['bottle_size'] != null) 'bottle_size': data['bottle_size'],
+      if (data['furniture_id'] != null) 'furniture_id': data['furniture_id'],
+      if (data['furniture_slot'] != null) 'furniture_slot': data['furniture_slot'],
       'rack': rack,
       'shelf': shelf,
       'position': position,
@@ -913,7 +925,15 @@ class SyncService {
     if (userId == null) return;
 
     final data = action.data;
-    final res = await _supabase.from('cellars').insert({
+    // Créée faute d'en avoir une : si la personne en a une maintenant, ses bouteilles y vont.
+    if (data[OfflineAction.siAucuneCaveKey] == true && action.cellarId != null) {
+      final lignes = await _supabase.from('cellars').select().eq('owner_id', userId).order('created_at').limit(1);
+      if (lignes.isNotEmpty) {
+        await _remplacerLaCaveProvisoire(action.cellarId!, lignes.first['id'] as String, lignes.first);
+        return;
+      }
+    }
+    Future<Map<String, dynamic>> inserer() => _supabase.from('cellars').insert({
       'name': data['name'],
       'nickname': data['nickname'],
       'location_name': data['location_name'],
@@ -925,6 +945,14 @@ class SyncService {
       if (data['radius_meters'] != null) 'radius_meters': data['radius_meters'],
       'owner_id': userId,
     }).select().single();
+    Map<String, dynamic> res;
+    try {
+      res = await inserer();
+    } on PostgrestException catch (e) {
+      // 23503 : le compte n'a pas de profil. On le répare, et on rejoue une fois (Axel, 29/11).
+      if (e.code != '23503' || !(await CompteComplet.assurer(_supabase, forcer: true)).enEtat) rethrow;
+      res = await inserer();
+    }
 
     final newCellarId = res['id'] as String;
     final oldTempId = action.cellarId;
@@ -1001,7 +1029,7 @@ class SyncService {
       'tache': 'fiche_texte',
       'nom': wineName,
       if (vintage != null) 'millesime': vintage,
-    }, delai: const Duration(seconds: 30));
+    }, delai: const Duration(seconds: 30), enFond: true);
     final resultat = r.ok ? r.donnees!['resultat'] : null;
     if (resultat is Map) return Map<String, dynamic>.from(resultat);
     AppLogger.info('SYNC_AI', 'Fiche du vin hors ligne non complétée (${r.erreur ?? 'réponse vide'})');

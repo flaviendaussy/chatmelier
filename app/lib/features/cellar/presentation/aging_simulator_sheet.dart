@@ -3,6 +3,7 @@ import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../domain/wine.dart';
 import '../domain/aging_simulator_engine.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 class AgingSimulatorSheet extends StatefulWidget {
   final Wine wine;
@@ -23,6 +24,12 @@ class AgingSimulatorSheet extends StatefulWidget {
 }
 
 class _AgingSimulatorSheetState extends State<AgingSimulatorSheet> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('simulateur_de_garde');
+  }
+
   int _additionalYears = 3;
 
   @override

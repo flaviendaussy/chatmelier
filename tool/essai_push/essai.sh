@@ -32,7 +32,7 @@ docker run -d --name "$NOM" --network host \
   -e SUPABASE_URL="http://127.0.0.1:$PORT_FAUX" \
   -e SUPABASE_SERVICE_ROLE_KEY="cle-service-de-test" \
   -e FCM_BASE_URL="http://127.0.0.1:$PORT_FAUX" \
-  -e FCM_SERVICE_ACCOUNT="$COMPTE" \
+  -e FCM_SERVICE_ACCOUNT="$COMPTE" -e PUSH_SECRET="secret-d-essai" -e PUSH_BILAN_DANS_LA_REPONSE=oui \
   public.ecr.aws/supabase/edge-runtime:v1.74.3 start --main-service /home/deno/functions/envoyer-push --port $PORT_FONCTION >/dev/null
 
 for _ in $(seq 1 60); do
@@ -40,7 +40,16 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
-appel() { curl -s -X POST "http://127.0.0.1:$PORT_FONCTION/" -H 'Content-Type: application/json' -d "$1"; }
+appel() { curl -s -X POST "http://127.0.0.1:$PORT_FONCTION/" -H 'Content-Type: application/json' -H 'x-push-secret: secret-d-essai' -d "$1"; }
+sans_secret() { curl -s -w ' %{http_code}' -X POST "http://127.0.0.1:$PORT_FONCTION/" -H 'Content-Type: application/json' "${@:2}" -d "$1"; }
+# Le secret partagé : posé, il est exigé ; un appel refusé ne réserve rien et n'envoie rien.
+for essai in "aucun" "faux" "presque"; do
+  case $essai in aucun) S=();; faux) S=(-H 'x-push-secret: autre');; presque) S=(-H 'x-push-secret: secret-d-essaj');; esac
+  R=$(sans_secret '{"notification_id": "11111111-2222-3333-4444-555555555555"}' "${S[@]}")
+  [ "$R" = '{"error":"interdit"} 401' ] || { echo "❌ secret $essai : $R"; exit 1; }
+done
+[ "$(curl -s "http://127.0.0.1:$PORT_FAUX/journal")" = "[]" ] || { echo "❌ un appel refusé a touché la base"; exit 1; }
+echo "✅ sans le bon secret : refusé, rien de réservé, rien d'envoyé"
 R1=$(appel '{"notification_id": "11111111-2222-3333-4444-555555555555"}')
 R2=$(appel '{"notification_id": "11111111-2222-3333-4444-555555555555"}')
 R3=$(appel '{"autre": 1}')
@@ -60,6 +69,7 @@ for forme in base64 guillemets retours; do
   for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$PORT_FONCTION/" 2>/dev/null && break; sleep 1; done
   R=$(appel '{"notification_id": "11111111-2222-3333-4444-555555555555"}')
   case "$R" in *illisible*) echo "❌ secret en forme « $forme » non lu : $R"; exit 1;; esac
+  [ "$R" = '{"recu":true}' ] || { echo "❌ la réponse dit plus que « reçu » : $R"; exit 1; }
   FORMES_OK="$FORMES_OK $forme"
 done
 echo "✅ secret lu sous les formes :$FORMES_OK"

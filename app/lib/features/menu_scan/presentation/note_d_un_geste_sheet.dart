@@ -186,7 +186,17 @@ class CarteDuChoixDeLaTable extends StatelessWidget {
   final Map<String, double> notes;
   final ValueChanged<VinChoisi> onNoter;
 
-  const CarteDuChoixDeLaTable({super.key, required this.choix, required this.notes, required this.onNoter});
+  /// Ce que fait le bouton, quand ce n'est pas « Le noter d'un geste » : dans sa cave, l'hôte
+  /// débouche la bouteille.
+  final String? libelleDeLAction;
+
+  const CarteDuChoixDeLaTable({
+    super.key,
+    required this.choix,
+    required this.notes,
+    required this.onNoter,
+    this.libelleDeLAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -233,8 +243,8 @@ class CarteDuChoixDeLaTable extends StatelessWidget {
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: or),
                       onPressed: () => onNoter(v),
-                      icon: const Icon(Icons.touch_app_outlined, size: 16),
-                      label: Text(tr('Le noter d\'un geste', 'Rate it in one tap')),
+                      icon: Icon(libelleDeLAction == null ? Icons.touch_app_outlined : Icons.wine_bar_rounded, size: 16),
+                      label: Text(libelleDeLAction ?? tr('Le noter d\'un geste', 'Rate it in one tap')),
                     ),
                 ],
               ),

@@ -29,7 +29,8 @@ class ScratchcardRepository {
     try {
       final List<dynamic> resTastings = await supabase
           .from('tasting_log')
-          .select('*, wines(*)');
+          .select('*, wines(*)')
+          .eq('user_id', user.id);
 
       for (final item in resTastings) {
         final wine = (item as Map<String, dynamic>)['wines'] as Map<String, dynamic>? ?? {};

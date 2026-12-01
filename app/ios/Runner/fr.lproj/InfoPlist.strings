@@ -1,0 +1,6 @@
+/* Les autorisations d'iOS, en français. */
+"NSCameraUsageDescription" = "Chatmelier utilise l'appareil photo pour lire les étiquettes et les cartes des vins.";
+"NSPhotoLibraryUsageDescription" = "Chatmelier ouvre vos photos pour lire une étiquette ou une carte des vins que vous avez déjà photographiée.";
+"NSMicrophoneUsageDescription" = "Chatmelier photographie étiquettes et cartes des vins, sans jamais enregistrer de son.";
+"NSLocationWhenInUseUsageDescription" = "Chatmelier utilise votre position pour proposer les restaurants et bars proches de vos dégustations, et reconnaître votre cave.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Chatmelier n'utilise votre position que lorsque l'app est ouverte, pour proposer les restaurants et bars proches de vos dégustations, et reconnaître votre cave. Elle ne la suit jamais en arrière-plan.";

@@ -15,23 +15,125 @@ function reponse(obj: unknown, status = 200, entetes: Record<string, string> = {
 // Remplaçable pour les essais en local contre un faux serveur ; Google en production.
 const GEMINI_BASE = Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com'
 
-// ─── Garde commune (V2.3 · B2) ───────────────────────────────────────────────────
-// Avec une session : le quota du jour, tenu en base (consommer_quota_ia, migration 052).
-// Sans session : refus si app_config.ia_session_obligatoire est vrai (après le build 72),
-// sinon la limite par adresse en mémoire, comme avant.
-const requestCounts = new Map<string, { count: number; resetAt: number }>()
+// >>> Garde IA : bloc commun aux fonctions (source : tool/fonctions/bloc_garde_ia.ts) >>>
+// Recopié dans chaque fonction par `python3 tool/fonctions/synchroniser.py` : le déploiement
+// par le Dashboard demande un fichier unique. Ne pas le modifier ici, mais dans la source.
+//
+// Tout échoue FERMÉ (audit du 01/12). Sans session : refus, sauf si
+// app_config.ia_session_obligatoire vaut explicitement `false` ; un réglage illisible vaut
+// « obligatoire ». Un quota que la base ne peut pas compter arrête l'appel (503) : avant, une
+// panne de la base rendait l'IA gratuite et sans limite. Une image est jugée sur ses octets,
+// jamais sur le type qu'annonce l'appelant. Une erreur interne reste au journal de la fonction.
 
-function checkRateLimit(identifier: string, maxRequests = 10, windowMs = 60_000) {
-  const now = Date.now()
-  const entry = requestCounts.get(identifier)
-  if (!entry || now >= entry.resetAt) {
-    requestCounts.set(identifier, { count: 1, resetAt: now + windowMs })
-    return { allowed: true, retryAfterMs: 0 }
-  }
-  entry.count++
-  if (entry.count > maxRequests) return { allowed: false, retryAfterMs: entry.resetAt - now }
-  return { allowed: true, retryAfterMs: 0 }
+type Personne = { id: string; anonyme: boolean }
+
+const IMAGE_MAX_OCTETS = 5 * 1024 * 1024
+const IMAGES_MAX_OCTETS = 12 * 1024 * 1024
+const requetesParAdresse = new Map<string, { n: number; jusqua: number }>()
+
+function reponseDeGarde(obj: unknown, statut: number, entetes: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(obj), { status: statut, headers: { ...corsHeaders, ...entetes, 'Content-Type': 'application/json' } })
 }
+
+/** La personne de la session (un compte, ou la session anonyme que l'app ouvre), ou nul. */
+async function personneDe(supabase: any): Promise<Personne | null> {
+  try {
+    const { data } = await supabase.auth.getUser()
+    const u = data?.user
+    return typeof u?.id === 'string' ? { id: u.id, anonyme: u.is_anonymous === true } : null
+  } catch (_) {
+    return null // jeton absent, expiré, ou clé publique seule
+  }
+}
+
+/** Compte un appel dans le quota du jour : nul s'il est permis, sinon le refus à rendre. */
+async function compterAuQuota(supabase: any, fonction: string): Promise<Response | null> {
+  for (let essai = 0; essai < 2; essai++) {
+    try {
+      const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: fonction })
+      if (!error && data?.autorise === true) return null
+      if (!error && data?.autorise === false && data.raison === 'limite') {
+        return reponseDeGarde({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
+      }
+      if (!error && data?.autorise === false && data.raison === 'sans_session') {
+        return reponseDeGarde({ error: 'session_requise' }, 401)
+      }
+      console.error(`Quota illisible (${fonction}) :`, error?.message ?? JSON.stringify(data))
+    } catch (e) {
+      console.error(`Quota illisible (${fonction}) :`, e instanceof Error ? e.message : e)
+    }
+    if (essai === 0) await new Promise((r) => setTimeout(r, 250))
+  }
+  return reponseDeGarde({ error: 'quota_indisponible' }, 503, { 'Retry-After': '5' })
+}
+
+/**
+ * La session, puis le quota (sauf `compter: false` : la fonction le compte elle-même, une fois la
+ * requête jugée valable). Sans session permise (réglage explicite), une limite par adresse.
+ */
+async function garderIA(
+  req: Request, supabase: any, fonction: string, sessionObligatoire: boolean, { compter = true, parMinute = 10 } = {},
+): Promise<{ refus: Response | null; personne: Personne | null }> {
+  const personne = await personneDe(supabase)
+  if (personne) return { refus: compter ? await compterAuQuota(supabase, fonction) : null, personne }
+  if (sessionObligatoire) return { refus: reponseDeGarde({ error: 'session_requise' }, 401), personne: null }
+  const adresse = `${fonction}:${(req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()}`
+  const maintenant = Date.now()
+  const vu = requetesParAdresse.get(adresse)
+  if (!vu || maintenant >= vu.jusqua) {
+    requetesParAdresse.set(adresse, { n: 1, jusqua: maintenant + 60_000 })
+    return { refus: null, personne: null }
+  }
+  vu.n++
+  if (vu.n <= parMinute) return { refus: null, personne: null }
+  return {
+    refus: reponseDeGarde({ error: 'trop_de_requetes' }, 429, { 'Retry-After': String(Math.ceil((vu.jusqua - maintenant) / 1000)) }),
+    personne: null,
+  }
+}
+
+/** Le type d'une image en base64, lu dans ses premiers octets, ou nul (ni JPEG, ni PNG, ni WebP). */
+function typeDeLImage(b64: string): string | null {
+  let debut = ''
+  try { debut = atob(b64.slice(0, 16)) } catch (_) { return null }
+  if (debut.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if (debut.startsWith('\x89PNG')) return 'image/png'
+  if (debut.startsWith('RIFF') && debut.slice(8, 12) === 'WEBP') return 'image/webp'
+  return null
+}
+
+/** Les images d'une requête, prêtes pour Gemini, ou le refus à rendre. */
+function imagesPourGemini(images: unknown[], auPlus: number): { parts: any[]; refus: Response | null } {
+  const parts: any[] = []
+  let total = 0
+  for (const brute of images.slice(0, auPlus)) {
+    if (typeof brute !== 'string' || brute.length === 0) continue
+    const data = brute.startsWith('data:') ? brute.slice(brute.indexOf(',') + 1) : brute
+    const octets = Math.floor(data.length * 3 / 4)
+    total += octets
+    if (octets > IMAGE_MAX_OCTETS || total > IMAGES_MAX_OCTETS) {
+      return { parts: [], refus: reponseDeGarde({ error: 'image_trop_lourde' }, 413) }
+    }
+    const mimeType = typeDeLImage(data)
+    if (!mimeType) return { parts: [], refus: reponseDeGarde({ error: 'image_refusee' }, 415) }
+    parts.push({ inlineData: { data, mimeType } })
+  }
+  return { parts, refus: null }
+}
+
+/** Le corps d'une requête, sans charger une charge démesurée : un JSON, ou le refus à rendre. */
+async function lireLeCorps(req: Request, octetsMax: number): Promise<{ corps: any; refus: Response | null }> {
+  const annonce = Number(req.headers.get('content-length') ?? 0)
+  if (annonce > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+  try {
+    const brut = await req.text()
+    if (brut.length > octetsMax) return { corps: null, refus: reponseDeGarde({ error: 'requete_trop_lourde' }, 413) }
+    const corps = JSON.parse(brut)
+    if (corps && typeof corps === 'object' && !Array.isArray(corps)) return { corps, refus: null }
+  } catch (_) { /* illisible */ }
+  return { corps: null, refus: reponseDeGarde({ error: 'requete_illisible' }, 400) }
+}
+// <<< Garde IA <<<
 
 async function lireConfig(supabase: any, cles: string[]): Promise<Record<string, any>> {
   const config: Record<string, any> = {}
@@ -40,31 +142,6 @@ async function lireConfig(supabase: any, cles: string[]): Promise<Record<string,
     for (const ligne of data ?? []) config[ligne.cle] = ligne.valeur
   } catch (_) { /* configuration absente : valeurs par défaut */ }
   return config
-}
-
-async function garder(req: Request, supabase: any, fonction: string, strict: boolean): Promise<Response | null> {
-  let utilisateur = null
-  try {
-    const { data } = await supabase.auth.getUser()
-    utilisateur = data?.user ?? null
-  } catch (_) { /* jeton absent ou clé publique seule */ }
-  if (!utilisateur) {
-    if (strict) return reponse({ error: 'session_requise' }, 401)
-    const ip = (req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()
-    const { allowed, retryAfterMs } = checkRateLimit(`${fonction}:${ip}`, 20, 60_000)
-    if (!allowed) {
-      return reponse({ error: 'Trop de requêtes. Veuillez patienter.' }, 429,
-        { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) })
-    }
-    return null
-  }
-  try {
-    const { data, error } = await supabase.rpc('consommer_quota_ia', { p_fonction: fonction })
-    if (!error && data && data.autorise === false && data.raison === 'limite') {
-      return reponse({ error: 'limite_du_jour', limite: data.limite, anonyme: data.anonyme === true }, 429)
-    }
-  } catch (_) { /* migration 052 absente : pas de quota */ }
-  return null
 }
 
 // ─── Modèles ─────────────────────────────────────────────────────────────────────
@@ -401,7 +478,7 @@ Do not add any other key. Do not invent wines that are not on the pages.`
 // (Flavien, 15/10).
 function lieuxProches(v: unknown): string[] {
   if (!Array.isArray(v)) return []
-  return v.filter((n) => typeof n === 'string' && n.trim()).map((n: string) => n.trim().slice(0, 80)).slice(0, 8)
+  return v.filter((n) => typeof n === 'string' && n.trim()).map((n: string) => n.trim().slice(0, 80)).slice(0, 20)
 }
 
 // Le lieu que le modèle reconnaît sur la carte, s'il est l'un de ceux qu'on lui a donnés.
@@ -527,26 +604,25 @@ serve(async (req) => {
       { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } },
     )
     const config = await lireConfig(supabase, ['modeles_ia', 'ia_session_obligatoire'])
-    const refus = await garder(req, supabase, 'scan_carte', config.ia_session_obligatoire === true)
+    const { refus, personne } = await garderIA(req, supabase, 'scan_carte', config.ia_session_obligatoire !== false, { compter: false, parMinute: 20 })
     if (refus) return refus
 
-    const body = await req.json()
-    const { imageBase64, imagesBase64, mimeType = 'image/jpeg', languageCode = 'fr' } = body
+    // Douze Mo d'images font seize Mo de base64 : au-delà, la requête ne se lit même pas.
+    const { corps: body, refus: corpsRefuse } = await lireLeCorps(req, 17_000_000)
+    if (corpsRefuse) return corpsRefuse
+    const { imageBase64, imagesBase64, languageCode = 'fr' } = body
     const mode = modeDe(body.mode)
     const lieux = lieuxProches(body.lieux_proches)
 
-    const imageParts: any[] = []
-    if (Array.isArray(imagesBase64) && imagesBase64.length > 0) {
-      for (const b64 of imagesBase64.slice(0, 6)) {
-        if (b64 && typeof b64 === 'string') imageParts.push({ inlineData: { data: b64, mimeType: mimeType || 'image/jpeg' } })
-      }
-    } else if (imageBase64 && typeof imageBase64 === 'string') {
-      imageParts.push({ inlineData: { data: imageBase64, mimeType: mimeType || 'image/jpeg' } })
-    }
+    const { parts: imageParts, refus: imageRefusee } = imagesPourGemini(
+      Array.isArray(imagesBase64) && imagesBase64.length > 0 ? imagesBase64 : [imageBase64], 6)
+    if (imageRefusee) return imageRefusee
     if (imageParts.length === 0) return reponse({ error: 'Aucune image valide fournie' }, 400)
+    const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_carte') : null
+    if (quotaAtteint) return quotaAtteint
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!apiKey) return reponse({ error: 'GEMINI_API_KEY non configurée' }, 500)
+    if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
     const r = config.modeles_ia?.scan_carte
     const reglage: Reglage = r && typeof r.modele === 'string'
@@ -582,7 +658,7 @@ serve(async (req) => {
     console.error('Scan menu error:', error)
     // Une cause nommée, que l'app traduit en message clair (05/10).
     const lecture = error instanceof ErreurDeLecture
-    return reponse({ error: lecture ? 'lecture_illisible' : 'erreur_serveur', detail: String(error?.message ?? error).slice(0, 200) }, lecture ? 502 : 500)
+    return reponse({ error: lecture ? 'lecture_illisible' : 'erreur_serveur' }, lecture ? 502 : 500)
   }
 })
 

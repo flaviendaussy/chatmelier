@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/utils/app_logger.dart';
+import '../admob_config.dart';
 
 /// Ce que l'IA offre chaque jour, et ce qu'une vidéo débloque (modèle économique, 21/10).
 ///
@@ -15,8 +16,9 @@ import '../../../shared/utils/app_logger.dart';
 /// restaurant, une vidéo pour la soirée. Tout se règle depuis la console
 /// (`app_config.politique_pub`, migration 077) ; sans ce réglage, ces valeurs par défaut.
 class ReglagesDeLaPub {
-  /// Interrupteur général des vidéos de déblocage : faux, tout est ouvert (dans les quotas
-  /// du serveur), comme avant la 87.
+  /// **L'interrupteur général de la pub** : faux, il n'y en a plus aucune (ni vidéo, ni annonce, ni
+  /// SDK, ni fenêtre de consentement), et tout est ouvert dans les quotas du serveur. Jusqu'à la 88,
+  /// il n'arrêtait que les vidéos du sommelier, des cartes et des cotes (Flavien, 30/11).
   final bool videos;
 
   /// Questions au sommelier offertes par jour, et combien une vidéo en ajoute.
@@ -84,7 +86,7 @@ class ReglagesDeLaPub {
   String? get uniteNative {
     if (kIsWeb) return null;
     try {
-      return Platform.isIOS ? uniteNativeIos : (Platform.isAndroid ? uniteNativeAndroid : null);
+      return AdMobConfig.uniteNative(Platform.isIOS ? uniteNativeIos : (Platform.isAndroid ? uniteNativeAndroid : null));
     } catch (_) {
       return null;
     }
@@ -95,16 +97,37 @@ class ReglagesDeLaPub {
   static ReglagesDeLaPub get actuels => _actuels;
   static const _cle = 'politique_pub_v1';
 
+  /// Le réglage a été lu au moins une fois (au serveur, ou sa dernière copie). Tant qu'on ne l'a
+  /// pas lu, aucune pub ne se prépare : un premier lancement ne doit pas en montrer une que la
+  /// console a coupée.
+  static bool _lu = false;
+
   @visibleForTesting
-  static set actuels(ReglagesDeLaPub r) => _actuels = r;
+  static set actuels(ReglagesDeLaPub r) {
+    _actuels = r;
+    _lu = true;
+  }
+
+  /// Y a-t-il de la pub dans l'app, ici et maintenant ?
+  static bool get pubActive => _lu && _actuels.videos && AdMobConfig.isPlatformSupported;
+
+  static Future<void>? _lecture;
+
+  /// La lecture lancée au démarrage, pour qui doit l'attendre.
+  static Future<void> get lecture => _lecture ?? Future.value();
 
   /// Au lancement : la dernière copie connue tout de suite (hors ligne compris), puis celle
   /// du serveur.
-  static Future<void> charger(SupabaseClient client) async {
+  static Future<void> charger(SupabaseClient client) => _lecture = _charger(client);
+
+  static Future<void> _charger(SupabaseClient client) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final copie = prefs.getString(_cle);
-      if (copie != null) _actuels = ReglagesDeLaPub.depuis(jsonDecode(copie));
+      if (copie != null) {
+        _actuels = ReglagesDeLaPub.depuis(jsonDecode(copie));
+        _lu = true;
+      }
       final ligne = await client
           .from('app_config')
           .select('valeur')
@@ -114,6 +137,7 @@ class ReglagesDeLaPub {
       final valeur = ligne?['valeur'];
       if (valeur is Map) {
         _actuels = ReglagesDeLaPub.depuis(valeur);
+        _lu = true;
         await prefs.setString(_cle, jsonEncode(valeur));
       }
     } catch (e) {

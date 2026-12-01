@@ -23,7 +23,7 @@ class CarteDesTerroirsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final journal = ref.watch(tastingLogProvider).valueOrNull ?? const <TastingEntry>[];
+    final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
     final bouteilles =
         ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull ?? const <Bottle>[];
     // Les spiritueux n'ont pas de terroir à goûter ici : whisky, vodka, liqueurs, eaux-de-vie

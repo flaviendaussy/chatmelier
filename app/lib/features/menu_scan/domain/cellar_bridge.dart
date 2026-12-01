@@ -280,7 +280,7 @@ class CellarBridgeEngine {
   static String _norm(String? s) => sansAccents(s ?? '').trim();
 
   static String _note(double n) =>
-      n % 1 == 0 ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+      n % 1 == 0 ? n.toStringAsFixed(0) : aUneDecimale(n);
 
   static String _prix(double v, String devise) => CurrencyHelper.formatPrice(v, currency: devise);
 

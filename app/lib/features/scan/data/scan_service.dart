@@ -14,6 +14,7 @@ import 'label_image_optimizer.dart';
 import 'scan_cache_service.dart';
 import '../domain/region_contradiction.dart';
 import '../domain/grounded_verification_budget.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class ScanService {
   final SupabaseClient _client;
@@ -71,7 +72,7 @@ class ScanService {
       } else if (effectivePath.isNotEmpty) {
         bytes = await _readImageBytes(effectivePath);
       } else {
-        throw Exception('Aucune photo fournie pour l\'analyse.');
+        throw ErreurDite(tr('Aucune photo à lire.', 'No photo to read.'));
       }
 
       // 1. Optimize image: Central ROI crop + scale down to max 1024px + JPEG compression
@@ -127,8 +128,8 @@ class ScanService {
       'etape': 'lecture',
     }, delai: const Duration(seconds: 40));
     if (!r1.ok) {
-      if (r1.limiteAtteinte) throw Exception(r1.messageDeLimite());
-      throw Exception(tr(
+      if (r1.aDire != null) throw ErreurDite(r1.aDire!);
+      throw ErreurDite(tr(
           'Analyse de l\'étiquette impossible. Vérifiez votre connexion ou saisissez les informations manuellement.',
           'The label couldn\'t be analysed. Check your connection or enter the details manually.'));
     }
@@ -183,8 +184,8 @@ class ScanService {
           ', ${resultat.grapes.length} cépage(s)');
       return resultat;
     }
-    if (r.limiteAtteinte) throw Exception(r.messageDeLimite());
-    throw Exception(tr(
+    if (r.aDire != null) throw ErreurDite(r.aDire!);
+    throw ErreurDite(tr(
         'Analyse de l\'étiquette impossible. Vérifiez votre connexion ou saisissez les informations manuellement.',
         'The label couldn\'t be analysed. Check your connection or enter the details manually.'));
   }
@@ -430,7 +431,7 @@ class ScanService {
     }, delai: Duration(seconds: avecRecherche ? 50 : 35));
     final brut = r.ok ? r.donnees!['resultat'] : null;
     if (brut is Map) return Map<String, dynamic>.from(brut);
-    if (r.limiteAtteinte) throw Exception(r.messageDeLimite());
+    if (r.aDire != null) throw ErreurDite(r.aDire!);
 
     // Curated local enological knowledge fallback (e.g. Domaine de Terrebrune, Bandol, Bordeaux, Bourgogne)
     final localFallback = _getLocalEnologicalFallback(
@@ -446,7 +447,7 @@ class ScanService {
       return localFallback;
     }
 
-    throw Exception('Impossible d\'enrichir les données pour le moment. Veuillez vérifier votre connexion ou réessayer.');
+    throw ErreurDite(tr('le sommelier n\'a pas répondu. Réessayez dans un instant.', 'the sommelier didn\'t answer. Try again in a moment.'));
   }
 
   static Map<String, dynamic>? extractJsonFromText(String rawText) {

@@ -426,7 +426,7 @@ class WineOenologyAdvisor {
     // Un domaine nommé prime sur sa catégorie : « Bandol rosé » donne quatorze ans, mais
     // Terrebrune en tient vingt. C'est le seul niveau qui permette de ne pas se limiter
     // à des moyennes d'appellation.
-    final refNommee = WineWorld.reference(nom: wineName, producteur: producer);
+    final refNommee = WineWorld.reference(nom: wineName, producteur: producer, pays: country);
     final longeviteNommee = refNommee?.longevitePour(AgingReference.couleurDe(wineType));
 
     // Une fiche sans appellation la porte souvent dans son nom : « Châteauneuf-du-Pape »,

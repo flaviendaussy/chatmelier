@@ -70,11 +70,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Sans key.properties, pas de version publiable : elle retombait en silence sur la clé de
+            // développement, et le Play Store refusait l'AAB (ou pire, l'APK s'installait sous une
+            // autre signature). L'erreur n'arrive qu'au moment de construire une release.
+            signingConfig = signingConfigs.findByName("release")?.takeIf { keystorePropertiesFile.exists() }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -97,4 +96,11 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+gradle.taskGraph.whenReady {
+    val publie = allTasks.any { it.project == project && it.name.matches(Regex("(assemble|bundle|package)Release")) }
+    if (publie && !keystorePropertiesFile.exists()) {
+        throw GradleException("android/key.properties manque : une version « release » ne se construit pas sans la clé de publication (setup_playstore_keystore.sh).")
+    }
 }

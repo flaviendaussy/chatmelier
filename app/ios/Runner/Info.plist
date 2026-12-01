@@ -38,9 +38,12 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Chatmelier a besoin d'accéder à l'appareil photo pour scanner les étiquettes de vin.</string>
+	<string>Chatmelier utilise l'appareil photo pour lire les étiquettes et les cartes des vins.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Chatmelier a besoin d'accéder à vos photos pour importer des étiquettes de vin.</string>
+	<string>Chatmelier ouvre vos photos pour lire une étiquette ou une carte des vins que vous avez déjà photographiée.</string>
+	<!-- Gardée : le code des greffons photo (camera, image_picker) parle de l'audio d'iOS, et Apple
+	     refuse alors l'app sans cette phrase (ITMS-90683, comme geolocator au build 74). L'app ne
+	     demande jamais le micro : la caméra est ouverte avec `enableAudio: false`. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Chatmelier photographie étiquettes et cartes des vins, sans jamais enregistrer de son.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -71,6 +74,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

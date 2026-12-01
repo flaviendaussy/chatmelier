@@ -42,7 +42,7 @@ final cellarContextProvider = FutureProvider<ContexteDeCave>((ref) async {
 
   var journal = <VinDejaGoute>[];
   try {
-    final entrees = await ref.watch(tastingLogProvider.future);
+    final entrees = await ref.watch(mesDegustationsProvider.future);
     journal = [
       for (final e in entrees)
         if ((e.wineName ?? '').isNotEmpty && e.fault == null)

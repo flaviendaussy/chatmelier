@@ -51,13 +51,10 @@ class _MockAuthRepo implements AuthRepository {
   }) async {}
 
   @override
-  Future<bool> isPhoneAvailable(String phone, {String? excludeUserId}) async => true;
-
-  @override
   Future<bool> isUsernameAvailable(String username, {String? excludeUserId}) async => true;
 
   @override
-  Future<void> deleteAccount() async {}
+  Future<void> deleteAccount({bool sansRevocationApple = false}) async {}
 
   @override
   Future<void> signOut() async {}

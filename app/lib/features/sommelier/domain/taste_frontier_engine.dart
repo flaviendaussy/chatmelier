@@ -1,3 +1,4 @@
+import '../../auth/domain/aversion.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/palais.dart';
 import 'profil_du_vin.dart';
@@ -146,13 +147,11 @@ class TasteFrontierEngine {
   static bool heurteUneAversion(ProfilDeVin vin, TasteProfile profil) => _heurteUneAversion(vin, profil);
 
   static bool _heurteUneAversion(ProfilDeVin vin, TasteProfile profil) {
-    for (final a in profil.dislikedCharacteristics) {
-      final d = a.toLowerCase();
-      if ((d.contains('tann') || d.contains('tanin')) && (vin.axes['tannin'] ?? 0) >= 6.5) return true;
-      if ((d.contains('bois') || d.contains('oak') || d.contains('chêne')) && (vin.axes['oak'] ?? 0) >= 6) return true;
-      if ((d.contains('acid') || d.contains('acide')) && (vin.axes['acidity'] ?? 0) >= 8) return true;
-      if ((d.contains('sucr') || d.contains('doux')) && (vin.axes['sweetness'] ?? 0) >= 4.5) return true;
-    }
+    final aversions = Aversion.lire(profil.dislikedCharacteristics);
+    if (aversions.contains(Aversion.tanins) && (vin.axes['tannin'] ?? 0) >= 6.5) return true;
+    if (aversions.contains(Aversion.boise) && (vin.axes['oak'] ?? 0) >= 6) return true;
+    if (aversions.contains(Aversion.acidite) && (vin.axes['acidity'] ?? 0) >= 8) return true;
+    if (aversions.contains(Aversion.douceur) && (vin.axes['sweetness'] ?? 0) >= 4.5) return true;
     return false;
   }
 

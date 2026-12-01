@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,15 +8,19 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../../auth/domain/user_profile.dart';
+import '../../auth/presentation/mandatory_username_dialog.dart';
 import '../data/friends_repository.dart';
 import '../domain/cellar_access_request.dart';
 import '../domain/friend.dart';
 import '../domain/user_notification.dart';
 import 'friend_taste_card_sheet.dart';
 import 'contact_invite_sheet.dart';
+import 'signaler_ou_bloquer.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../notifications/presentation/notification_pre_permission_dialog.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class FriendsScreen extends ConsumerStatefulWidget {
   const FriendsScreen({super.key});
@@ -34,7 +40,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    Usage.trace('amis');
     _tabController = TabController(length: 3, vsync: this);
+    // Le pseudo sert à se retrouver entre amis : c'est ici qu'on le demande (01/12), plus à
+    // l'entrée de l'app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(MandatoryUsernameDialog.checkAndPromptIfNeeded(context, ref));
+    });
   }
 
   @override
@@ -99,7 +111,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     }
@@ -124,7 +136,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     }
@@ -144,7 +156,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     }
@@ -175,7 +187,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     }
@@ -368,11 +380,17 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                               await conteneur.read(friendsRepositoryProvider).removeFriend(friend.friendUserId);
                               conteneur.invalidate(friendsListProvider);
                             }
+                          } else if (val == 'signaler') {
+                            await SignalerOuBloquer.signaler(context, cible: friend.friendUserId, nom: friend.displayName);
+                          } else if (val == 'bloquer') {
+                            await SignalerOuBloquer.bloquer(context, cible: friend.friendUserId, nom: friend.displayName);
                           }
                         },
                         itemBuilder: (ctx) => [
                           PopupMenuItem(value: 'taste', child: Text(tr('Voir la Carte des Goûts 🍷', 'See their taste card 🍷'))),
                           PopupMenuItem(value: 'remove', child: Text(tr('Retirer des amis', 'Remove from friends'), style: const TextStyle(color: Colors.red))),
+                          PopupMenuItem(value: 'signaler', child: Text(tr('Signaler', 'Report'))),
+                          PopupMenuItem(value: 'bloquer', child: Text(tr('Bloquer', 'Block'), style: const TextStyle(color: Colors.red))),
                         ],
                       ),
                     ],
@@ -541,7 +559,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                   if (mounted) {
                     messenger.showSnackBar(
                       SnackBar(
-                        content: Text(e is AucuneCaveAPartager ? '$e' : tr('Erreur: {e}', 'Error: {e}', {'e': e})),
+                        content: Text(e is AucuneCaveAPartager ? '$e' : tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})),
                         backgroundColor: e is AucuneCaveAPartager ? null : Colors.redAccent,
                       ),
                     );
@@ -646,6 +664,18 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                   Text(tr('Souhaite devenir votre ami', 'Would like to be your friend'), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ],
               ),
+            ),
+            // Une demande d'inconnu se signale ou se bloque sans l'accepter (29/10).
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+              tooltip: tr('Plus', 'More'),
+              onSelected: (val) => val == 'signaler'
+                  ? SignalerOuBloquer.signaler(context, cible: friend.friendUserId, nom: friend.displayName)
+                  : SignalerOuBloquer.bloquer(context, cible: friend.friendUserId, nom: friend.displayName),
+              itemBuilder: (ctx) => [
+                PopupMenuItem(value: 'signaler', child: Text(tr('Signaler', 'Report'))),
+                PopupMenuItem(value: 'bloquer', child: Text(tr('Bloquer', 'Block'), style: const TextStyle(color: Colors.red))),
+              ],
             ),
             IconButton(
               icon: const Icon(Icons.close, color: Colors.grey),

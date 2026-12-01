@@ -78,7 +78,7 @@ class CepagesDuVin {
         if ((region ?? '').trim().isNotEmpty) 'region': region!.trim(),
         if ((pays ?? '').trim().isNotEmpty) 'pays': pays!.trim(),
         if ((couleur ?? '').trim().isNotEmpty) 'couleur': couleur!.trim(),
-      }, delai: const Duration(seconds: 30));
+      }, delai: const Duration(seconds: 30), enFond: true);
       if (!r.ok) return const [];
       final resultat = r.donnees!['resultat'];
       final cepages = [

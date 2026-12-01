@@ -1,14 +1,15 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 
+import 'pub_compilee.dart';
+
 /// Centralized configuration for Google Mobile Ads (AdMob).
 /// Defaulted to official Google sample test unit IDs to protect developer accounts
 /// from invalid traffic suspensions during development and testing.
 class AdMobConfig {
-  /// Toggle to switch between Google Test Ads and live Production Ads.
-  /// When true, official Google test ad unit IDs are served.
-  /// Set to false to serve real production AdMob ads.
-  static bool useTestAds = false;
+  /// Les pubs d'essai de Google, d'office en développement : une vraie pub touchée sur un
+  /// téléphone de test est un « trafic invalide », et peut coûter le compte AdMob.
+  static bool useTestAds = kDebugMode;
 
   /// Whether to fallback to the internal mock/sponsor video player when AdMob is unavailable.
   /// Set to false per user preference: only real AdMob ads or nothing (no fake ads).
@@ -27,16 +28,33 @@ class AdMobConfig {
   /// Set this once you create the iOS app and rewarded ad unit in the AdMob console
   static String? productionIosRewardedUnitId = 'ca-app-pub-6095914862192850/7899946327';
 
-  /// Test device identifiers to prevent "Invalid Traffic" penalties on your personal phone.
-  /// Add your test device ID here (displayed in logcat/console on launch).
-  static List<String> testDeviceIds = [];
+  /// Les téléphones de test, même en version publiée : leurs identifiants AdMob, séparés par des
+  /// virgules, dans `--dart-define=ADMOB_TEST_DEVICES=…` (l'identifiant s'affiche dans le journal
+  /// du téléphone à la première pub).
+  static List<String> testDeviceIds = [
+    for (final id in const String.fromEnvironment('ADMOB_TEST_DEVICES').split(','))
+      if (id.trim().isNotEmpty) id.trim(),
+  ];
 
-  /// Returns true if AdMob is supported on the current running platform.
-  /// AdMob Flutter SDK supports Android and iOS native; Web uses fallback player.
+  static const String testAndroidNativeUnitId = 'ca-app-pub-3940256099942544/2247696110';
+  static const String testIosNativeUnitId = 'ca-app-pub-3940256099942544/3986624511';
+
+  /// Le bloc natif à charger : celui d'essai en développement, celui de la console sinon.
+  static String? uniteNative(String? production) {
+    if (production == null || !useTestAds) return production;
+    try {
+      return Platform.isIOS ? testIosNativeUnitId : testAndroidNativeUnitId;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// La pub est possible sur cet appareil : Android ou iPhone, et compilée pour lui
+  /// ([PubCompilee]). Jamais sur le web.
   static bool get isPlatformSupported {
     if (kIsWeb) return false;
     try {
-      return Platform.isAndroid || Platform.isIOS;
+      return (Platform.isAndroid && PubCompilee.surAndroid) || (Platform.isIOS && PubCompilee.surIphone);
     } catch (_) {
       return false;
     }
@@ -53,7 +71,7 @@ class AdMobConfig {
             productionIosRewardedUnitId!.isNotEmpty) {
           return productionIosRewardedUnitId!;
         }
-        return testIosRewardedUnitId;
+        return useTestAds ? testIosRewardedUnitId : '';
       }
     } catch (_) {}
 
@@ -63,7 +81,8 @@ class AdMobConfig {
         productionAndroidRewardedUnitId!.isNotEmpty) {
       return productionAndroidRewardedUnitId!;
     }
-    return testAndroidRewardedUnitId;
+    // En production, pas d'unité : pas de pub, jamais une pub d'essai chez de vrais utilisateurs.
+    return useTestAds ? testAndroidRewardedUnitId : '';
   }
 
   // --- Official Google AdMob App Open Test IDs ---
@@ -89,7 +108,9 @@ class AdMobConfig {
             productionIosAppOpenUnitId!.isNotEmpty) {
           return productionIosAppOpenUnitId!;
         }
-        return testIosAppOpenUnitId;
+        // En production, pas d'identifiant iOS : pas de pub, plutôt qu'une pub d'essai de
+        // Google montrée à de vrais utilisateurs (28/10 : l'iPhone n'a pas d'unité d'ouverture).
+        return useTestAds ? testIosAppOpenUnitId : '';
       }
     } catch (_) {}
 
@@ -99,6 +120,6 @@ class AdMobConfig {
         productionAndroidAppOpenUnitId!.isNotEmpty) {
       return productionAndroidAppOpenUnitId!;
     }
-    return testAndroidAppOpenUnitId;
+    return useTestAds ? testAndroidAppOpenUnitId : '';
   }
 }

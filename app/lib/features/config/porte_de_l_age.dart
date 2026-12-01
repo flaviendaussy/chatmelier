@@ -14,7 +14,12 @@ import '../offline/presentation/sync_provider.dart';
 class PorteDeLAge extends ConsumerStatefulWidget {
   final Widget child;
 
-  const PorteDeLAge({super.key, required this.child});
+  /// Appelé une fois, quand l'âge est déclaré (tout de suite s'il l'était déjà) : ce qui peut
+  /// ouvrir une fenêtre (consentement de la pub, suivi d'Apple, notifications, rappels) attend ce
+  /// moment, et ne passe jamais devant la question de l'âge.
+  final VoidCallback? quandOuverte;
+
+  const PorteDeLAge({super.key, required this.child, this.quandOuverte});
 
   static const cle = 'chatmelier_age_legal_v1';
 
@@ -35,10 +40,20 @@ class _PorteDeLAgeState extends ConsumerState<PorteDeLAge> {
       // Sans préférences lisibles (hors de l'app), on ne bloque pas.
       _ouverte = true;
     }
+    if (_ouverte) WidgetsBinding.instance.addPostFrameCallback((_) => _prevenir());
+  }
+
+  bool _prevenu = false;
+
+  void _prevenir() {
+    if (!mounted || _prevenu) return;
+    _prevenu = true;
+    widget.quandOuverte?.call();
   }
 
   Future<void> _entrer() async {
     setState(() => _ouverte = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prevenir());
     try {
       await ref.read(sharedPreferencesInstanceProvider).setBool(PorteDeLAge.cle, true);
     } catch (_) {}

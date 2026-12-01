@@ -74,6 +74,15 @@ CREATE TABLE IF NOT EXISTS public.cellars (
 );
 -- Le surnom de la cave, comme en production (pg_attribute, 21/10) : la 075 l'écrit dans ses avis.
 ALTER TABLE public.cellars ADD COLUMN IF NOT EXISTS nickname TEXT;
+-- L'adresse confirmée ouvre une invitation (083).
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;
+-- Les règles de production sur les profils (la lecture est refaite par la 083, qui active la RLS).
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone." ON public.profiles;
+CREATE POLICY "Public profiles are viewable by everyone." ON public.profiles FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Users can insert their own profile." ON public.profiles;
+CREATE POLICY "Users can insert their own profile." ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
+DROP POLICY IF EXISTS "Users can update own profile." ON public.profiles;
+CREATE POLICY "Users can update own profile." ON public.profiles FOR UPDATE USING (auth.uid() = id);
 CREATE TABLE IF NOT EXISTS public.cellar_members (
   cellar_id UUID REFERENCES public.cellars(id) ON DELETE CASCADE,
   user_id   UUID REFERENCES public.profiles(id) ON DELETE CASCADE,

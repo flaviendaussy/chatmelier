@@ -11,7 +11,7 @@ void main() {
     test('sans compte, tout mène au compte, y compris les parcours invités', () {
       expect(aller('/', web: false), '/login');
       expect(aller('/cellar', web: false), '/login');
-      expect(aller('/scan/menu', web: false), startsWith('/login?suite='));
+      expect(aller('/scan/menu', web: false), '/login');
       expect(aller('/table-consensus', web: false, emplacement: '/table-consensus?code=KYZ3YZ'),
           '/login?suite=%2Ftable-consensus%3Fcode%3DKYZ3YZ',
           reason: 'le lien d\'une table ouvert dans l\'app y ramène après l\'inscription');
@@ -35,11 +35,17 @@ void main() {
   });
 
   group('la page web', () {
-    test('les parcours invités restent ouverts sans compte : c\'est par eux qu\'arrivent les nouveaux', () {
-      expect(aller('/scan/menu', web: true), isNull);
+    test('la table et l\'invitation restent ouvertes sans compte : c\'est par elles qu\'arrivent les nouveaux', () {
       expect(aller('/table-consensus', web: true), isNull);
       expect(aller('/menu-match', web: true), isNull);
       expect(aller('/invite/ABC', web: true), isNull);
+    });
+
+    // Flavien, 30/11 : « Axel a pu utiliser l'app en anonyme ». Sur le site, on pouvait scanner une
+    // carte sans compte ; plus maintenant (01/12).
+    test('scanner une carte demande un compte, sur le site aussi', () {
+      expect(aller('/scan/menu', web: true), '/login');
+      expect(aller('/scan/menu/result', web: true), '/login');
     });
 
     test('le reste demande un compte, comme avant', () {

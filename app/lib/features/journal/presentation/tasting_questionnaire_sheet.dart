@@ -32,6 +32,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/langue.dart';
 import '../data/degustations_partagees.dart';
+import '../../../shared/utils/usage.dart';
+import '../../auth/data/corrections_de_la_carte.dart';
+import '../../auth/domain/carte_des_gouts.dart';
+import '../../auth/domain/palais.dart';
+import '../../sommelier/domain/profil_du_vin_de_cave.dart';
 
 /// A 4-step paginated bottom sheet for structured post-tasting feedback.
 ///
@@ -339,13 +344,59 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     final famille = _famille;
     if (famille == null) return null;
     final convive = _quiRepond;
-    return PourVous(
+    final pourVous = PourVous(
       key: ValueKey('pour_vous_${convive.id}'),
       famille: famille,
       ordre: QuestionPourVous.ordre(convive, famille, _profilDuVin,
           sansBois: QuestionPourVous.sansBoisPour(_vin.couleur)),
       jugements: _r.jugements,
       onJuger: (axe, sens) => setState(() => _r.juger(axe, sens)),
+    );
+    if (!_boisInconnu) return pourVous;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [pourVous, _questionDuBois()]);
+  }
+
+  /// L'élevage de ce vin n'est pas connu (ni la fiche, ni l'appellation, ni l'étiquette ne
+  /// le disent) : on demande son bois, qui le place sur la carte des goûts (28/10). Pas aux
+  /// rosés ni aux bulles, qui n'en voient presque jamais.
+  late final bool _boisInconnu =
+      !QuestionPourVous.sansBoisPour(_vin.couleur) && !ProfilDuVinDeCave.elevageConnu(_vinDeLaDegustation);
+
+  Widget _questionDuBois() {
+    const choix = [('pas', 0.15), ('discret', 0.45), ('marque', 0.78)];
+    String libelle(String cle) => switch (cle) {
+          'pas' => tr('Pas senti', 'Not at all'),
+          'discret' => tr('Discret', 'Subtle'),
+          _ => tr('Marqué', 'Marked'),
+        };
+    final actuel = _r.decrits.contains('oak') ? _r.boise : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Son bois, vous l\'avez senti ?', 'Did you notice any oak?'),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 2),
+          Text(
+            tr('On ne connaît pas son élevage : votre réponse le place sur votre carte des goûts.',
+                'Its ageing is unknown: your answer places it on your taste map.'),
+            style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (cle, v) in choix)
+                ChoiceChip(
+                  label: Text(libelle(cle)),
+                  selected: actuel != null && (actuel - v).abs() < 0.01,
+                  onSelected: (choisi) => setState(() => choisi ? _r.decrire('oak', v) : _r.oublier('oak')),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -361,6 +412,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
   @override
   void initState() {
     super.initState();
+    Usage.trace('questionnaire');
     _isExpressMode = widget.initialIsExpress ?? true;
     if (widget.initialIsExpress == null) {
       FormatDuQuestionnaire.express().then((e) {
@@ -541,6 +593,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           vin: _vinAvecLesCepages(cepages),
         );
         AppLogger.info('QUESTIONNAIRE', 'Saved answers for ${profile.name}');
+        // Le bois senti par la personne place ce vin sur sa carte des goûts (28/10) : la
+        // carte est la sienne, les convives notent sur leur téléphone.
+        if (result.oak case final bois? when profile.isPrimary) {
+          await (await CorrectionsDeLaCarte.ouvrir())
+              .enregistrer(CarteDesGouts.cleDuVin(widget.wineName, widget.producer, widget.vintage), AxesDuPalais.boise, bois * 10);
+          ref.invalidate(correctionsDeLaCarteProvider);
+        }
         try {
           _appris[profile.id] = (await TasteEvidenceLedger.ouvrir())
               .pourDegustation(_tastingId)
@@ -3268,7 +3327,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       children: [
-        // Card 1: Note & Impression Globale
+        // 1. Le nez : les arômes (sélection rapide + sur-mesure). L'ordre du verre — on sent, on goûte,
+        // on note — demandé par Caro (06/11).
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -3283,7 +3343,108 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '1. ${l10n.tastingStepRatingNav}',
+                    '1. ${l10n.tastingStepNezNav}',
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  if (_r.aromes.isNotEmpty || _r.aromesLibres.isNotEmpty)
+                    Text(
+                      tr('{v1} sélectionné(s)', '{v1} selected', {'v1': _r.aromes.length + _r.aromesLibres.length}),
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF8B1E3F), fontWeight: FontWeight.w600),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ...aromaList.map((aroma) {
+                    final isSelected = _r.aromes.contains(aroma.id);
+                    return FilterChip(
+                      selected: isSelected,
+                      label: Text('${aroma.emoji} ${aroma.localizedLabel(l10n)}', style: const TextStyle(fontSize: 12)),
+                      selectedColor: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
+                      checkmarkColor: const Color(0xFF8B1E3F),
+                      onSelected: (val) {
+                        setState(() {
+                          if (val) {
+                            _r.aromes.add(aroma.id);
+                          } else {
+                            _r.aromes.remove(aroma.id);
+                          }
+                        });
+                        HapticFeedback.selectionClick();
+                      },
+                    );
+                  }),
+                  ..._r.aromesLibres.map((customAroma) {
+                    return InputChip(
+                      avatar: const Icon(Icons.star, size: 14, color: Color(0xFFD4AF37)),
+                      label: Text(customAroma, style: const TextStyle(fontSize: 12)),
+                      selected: true,
+                      selectedColor: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                      checkmarkColor: const Color(0xFFD4AF37),
+                      onDeleted: () {
+                        setState(() {
+                          _r.aromesLibres.remove(customAroma);
+                        });
+                      },
+                    );
+                  }),
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 16, color: Color(0xFF8B1E3F)),
+                    label: Text(l10n.tastingAddCustomAroma, style: const TextStyle(fontSize: 12)),
+                    onPressed: _showAddCustomAromaDialog,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Le goût : le « pour vous » (V2.6 · P6) — une question, trois réponses. Il remplace les
+        // trois micro-gestes et les curseurs de la bouche : décrire un vin demande de savoir
+        // déguster, dire « trop vif pour moi » non.
+        if (_pourVous() case final pourVous?) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.25)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '2. ${tr('Le goût, pour vous', 'The taste, for you')}',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                pourVous,
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // 3. La note finale, en dernier ; le plat et le rachat avec elle.
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${_famille == null ? 2 : 3}. ${l10n.tastingStepRatingNav}',
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Container(
@@ -3344,128 +3505,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   _r.reglerLaNote(v);
                 }),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Card 2 : le « pour vous » (V2.6 · P6) — une question, trois réponses. Il remplace les
-        // trois micro-gestes et les curseurs de la bouche : décrire un vin demande de savoir
-        // déguster, dire « trop vif pour moi » non.
-        if (_pourVous() case final pourVous?) ...[
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.25)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '2. ${tr('Pour vous', 'For you')}',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 10),
-                pourVous,
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-
-        // Card 2: Arômes express (sélection rapide + sur-mesure)
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.2)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${_famille == null ? 2 : 3}. ${l10n.tastingStepNezNav}',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  if (_r.aromes.isNotEmpty || _r.aromesLibres.isNotEmpty)
-                    Text(
-                      tr('{v1} sélectionné(s)', '{v1} selected', {'v1': _r.aromes.length + _r.aromesLibres.length}),
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF8B1E3F), fontWeight: FontWeight.w600),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ...aromaList.map((aroma) {
-                    final isSelected = _r.aromes.contains(aroma.id);
-                    return FilterChip(
-                      selected: isSelected,
-                      label: Text('${aroma.emoji} ${aroma.localizedLabel(l10n)}', style: const TextStyle(fontSize: 12)),
-                      selectedColor: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
-                      checkmarkColor: const Color(0xFF8B1E3F),
-                      onSelected: (val) {
-                        setState(() {
-                          if (val) {
-                            _r.aromes.add(aroma.id);
-                          } else {
-                            _r.aromes.remove(aroma.id);
-                          }
-                        });
-                        HapticFeedback.selectionClick();
-                      },
-                    );
-                  }),
-                  ..._r.aromesLibres.map((customAroma) {
-                    return InputChip(
-                      avatar: const Icon(Icons.star, size: 14, color: Color(0xFFD4AF37)),
-                      label: Text(customAroma, style: const TextStyle(fontSize: 12)),
-                      selected: true,
-                      selectedColor: const Color(0xFFD4AF37).withValues(alpha: 0.2),
-                      checkmarkColor: const Color(0xFFD4AF37),
-                      onDeleted: () {
-                        setState(() {
-                          _r.aromesLibres.remove(customAroma);
-                        });
-                      },
-                    );
-                  }),
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 16, color: Color(0xFF8B1E3F)),
-                    label: Text(l10n.tastingAddCustomAroma, style: const TextStyle(fontSize: 12)),
-                    onPressed: _showAddCustomAromaDialog,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Card 4: Accord Mets & Verdict
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.2)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_famille == null ? 3 : 4}. ${l10n.tastingStepVerdictNav}',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
+              const Divider(height: 24),
               _blocDuPlat(theme, l10n, compact: true),
               const SizedBox(height: 12),
               // Would buy again

@@ -16,7 +16,7 @@ final userBadgesProgressProvider = Provider<List<BadgeProgress>>((ref) {
   final bottles = (allBottlesAsync.value != null && allBottlesAsync.value!.isNotEmpty)
       ? allBottlesAsync.value!
       : currentBottles;
-  final tastings = ref.watch(tastingLogProvider).value ?? const <TastingEntry>[];
+  final tastings = ref.watch(mesDegustationsProvider).value ?? const <TastingEntry>[];
   final locale = ref.watch(localeProvider);
   final isLatin = locale?.languageCode == 'la';
 

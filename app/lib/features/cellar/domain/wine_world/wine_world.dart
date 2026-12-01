@@ -40,6 +40,13 @@ class WineWorld {
   static final _espaces = RegExp(r'\s+');
   static String _norm(String? s) => sansAccents(s ?? '').replaceAll(_horsDesMots, ' ').replaceAll(_espaces, ' ').trim();
 
+  /// Un texte en mots entiers, pour chercher dedans : « l'Angélus » fait deux mots.
+  ///
+  /// Chercher par morceaux rangeait « Castilla y León » dans l'Asti, le Jurançon dans le Jura, le
+  /// Porto-Vecchio dans le Porto, et prenait Château Lagrange pour le Grange de Penfolds (audit du 01/12).
+  static String _enMots(String norme) => ' ${norme.replaceAll("'", ' ').replaceAll(_espaces, ' ').trim()} ';
+  static bool _contient(String enMots, String cible) => cible.length > 2 && enMots.contains(cible);
+
   /// La base, normalisée une fois pour toutes (20/10). `region()` et la recherche des
   /// références renormalisaient chaque alias de chaque région à chaque appel : 10 à 15 ms
   /// par vin, plusieurs fois par fenêtre de garde — et la cave triée par maturité en
@@ -49,12 +56,13 @@ class WineWorld {
       _RegionNormee(
         r,
         alias: [for (final a in r.alias) _norm(a)],
+        aliasEnMots: [for (final a in r.alias) if (_norm(a) case final n when n.isNotEmpty) _enMots(n)],
         cepages: [for (final c in r.cepages) _norm(c)],
         pays: _norm(r.pays),
         cles: [
           for (final ref in r.references)
             for (final cle in [ref.nom, ...ref.alias])
-              if (_norm(cle) case final c when c.isNotEmpty) (c, ref),
+              if (_norm(cle) case final c when c.isNotEmpty) (_enMots(c), ref),
         ],
       ),
   ];
@@ -94,27 +102,28 @@ class WineWorld {
   }
 
   static RegionVin? _region(String app, String reg, String pay, List<String> ceps) {
-    // 1. L'appellation, qui est le signal le plus précis.
-    for (final n in _normees) {
-      if (app.isEmpty) break;
-      if (n.alias.any(app.contains)) return n.region;
-    }
-    // 2. La région déclarée.
-    for (final n in _normees) {
-      if (reg.isEmpty) break;
-      if (n.alias.any(reg.contains)) return n.region;
+    // Un pays connu écarte les régions d'ailleurs : un « Chablis » californien n'est pas un chablis. Un
+    // pays qu'on ne connaît pas (« Toscane ») n'écarte rien.
+    final pays = _paysConnus.contains(_pays[pay] ?? pay) ? pay : '';
+    bool ici(_RegionNormee n) => pays.isEmpty || (_pays[n.pays] ?? n.pays) == (_pays[pays] ?? pays);
+    // 1. L'appellation, qui est le signal le plus précis. 2. La région déclarée.
+    for (final texte in [app, reg]) {
+      if (texte.isEmpty) continue;
+      final mots = _enMots(texte);
+      for (final n in _normees) {
+        if (ici(n) && n.aliasEnMots.any((a) => _contient(mots, a))) return n.region;
+      }
     }
     // 3. Le cépage, qui trahit souvent l'origine à défaut de mieux.
     for (final n in _normees) {
       if (ceps.isEmpty) break;
-      if (n.cepages.any(ceps.contains)) {
-        if (pay.isEmpty || n.pays.contains(pay) || pay.contains(n.pays)) {
-          return n.region;
-        }
-      }
+      if (n.cepages.any(ceps.contains) && (pay.isEmpty || n.pays.contains(pay) || pay.contains(n.pays))) return n.region;
     }
     return null;
   }
+
+  /// Les pays de la base, sous leur nom français normalisé.
+  static final Set<String> _paysConnus = {for (final n in _normees) _pays[n.pays] ?? n.pays, ..._pays.values};
 
   /// Le nom du vin désigne-t-il une appellation de la base, dans son propre pays ?
   ///
@@ -122,7 +131,7 @@ class WineWorld {
   /// région « Vallée du Rhône ». Le pays garde du contresens : un « Chablis » californien
   /// n'est pas un chablis.
   static bool appellationDansLeNom(String? nom, {String? pays}) {
-    final r = region(appellation: nom);
+    final r = region(appellation: nom, pays: pays);
     return r != null && memePays(r.pays, pays);
   }
 
@@ -131,7 +140,7 @@ class WineWorld {
   /// passait pour un terroir). Mot à mot, dans le pays du vin ; un cépage qui sert d'alias
   /// (« Albariño ») n'est pas une appellation. Nulle si le nom n'en porte aucune.
   static String? appellationLueDans(String? nom, {String? pays}) {
-    final r = region(appellation: nom);
+    final r = region(appellation: nom, pays: pays);
     if (nom == null || r == null || !memePays(r.pays, pays)) return null;
     final mots = _mots.allMatches(nom).toList();
     final normes = [for (final m in mots) _norm(m.group(0))];
@@ -229,40 +238,43 @@ class WineWorld {
   ///
   /// C'est le niveau qui règle les cas où un domaine s'écarte de sa catégorie :
   /// « Bandol rosé » donne quatorze ans, Terrebrune en tient vingt.
-  static ReferenceVin? reference({String? nom, String? producteur}) {
+  ///
+  /// [pays], s'il est connu, écarte les homonymes d'ailleurs : « Grange » est à Penfolds en Australie,
+  /// pas à la Grange des Pères.
+  static ReferenceVin? reference({String? nom, String? producteur, String? pays}) {
     // Le NOM du vin est cherché en premier, et il l'emporte sur le producteur.
     //
     // La spécificité n'est pas la longueur du libellé : « Domaine de La Tour du Bon »
     // fait vingt-cinq caractères et « En Sol » six, mais c'est la cuvée qui décrit le
     // vin. Cette cuvée est élevée en amphores quand le domaine élève en foudre — la
     // faire perdre au profit du nom de domaine donnait une réponse fausse.
-    final parLeNom = _chercherDans(_norm(nom));
+    final p = _norm(pays);
+    final n = _norm(nom);
+    final parLeNom = _chercherDans(n, p);
     if (parLeNom != null) return parLeNom;
-    return _chercherDans(_norm(producteur));
+    // Le second vin d'un cru nommé (« Carillon de l'Angélus », Château Angélus) n'est pas le cru.
+    if (_estUnSecondVin(n)) return null;
+    return _chercherDans(_norm(producteur), p);
   }
 
-  static ReferenceVin? _chercherDans(String texte) {
+  static ReferenceVin? _chercherDans(String texte, String pays) {
     if (texte.isEmpty) return null;
-    return _memoise(_memoReference, texte, () => _chercher(texte));
+    return _memoise(_memoReference, '$texte|$pays', () => _chercher(texte, pays));
   }
 
-  static ReferenceVin? _chercher(String texte) {
+  static ReferenceVin? _chercher(String texte, String pays) {
     ReferenceVin? meilleure;
     var meilleureLongueur = 0;
+    final mots = _enMots(texte);
+    final connu = _paysConnus.contains(_pays[pays] ?? pays) ? (_pays[pays] ?? pays) : '';
     for (final n in _normees) {
+      if (connu.isNotEmpty && (_pays[n.pays] ?? n.pays) != connu) continue;
       for (final (c, ref) in n.cles) {
-        // Un libellé court — « DRC », « KWV », « Ott » — doit rester atteignable : le
-        // rejeter sur sa seule longueur en faisait des entrées MORTES, présentes dans
-        // la base mais qu'aucune recherche ne pouvait renvoyer.
-        //
-        // Ce qui protège des fragments n'est pas la longueur mais la frontière de
-        // mot : « ott » dans « Domaines Ott » oui, dans « Lotte » non. Au-delà de
-        // quatre caractères la sous-chaîne suffit, les collisions y étant improbables
-        // et les étiquettes rarement écrites à l'identique.
-        final trouve = c.length >= 5
-            ? texte.contains(c)
-            : _contientMotEntier(texte, c);
-        if (!trouve) continue;
+        // Des mots entiers, quelle que soit la longueur du libellé : « ott » dans « Domaines Ott »
+        // oui, dans « Lotte » non ; « grange » dans « Lagrange » non plus.
+        final ou = mots.indexOf(c);
+        if (ou < 0 || c.length <= 2) continue;
+        if (_bordeaux.contains(n.region.id) && _autreCruDuNom(mots.substring(0, ou))) continue;
         // À champ égal, le libellé le plus long reste le plus précis :
         // « Penfolds Grange » avant « Penfolds ».
         if (c.length > meilleureLongueur) {
@@ -272,6 +284,34 @@ class WineWorld {
       }
     }
     return meilleure;
+  }
+
+  /// Là où un nom de cru se prête à d'autres vins : « Carruades de Lafite », « Petit Mouton », « Y
+  /// d'Yquem », « Larrivet Haut-Brion ». Ce qui précède le nom ne doit être qu'un titre ou une commune.
+  static const _bordeaux = {
+    'fr_medoc_crus', 'fr_moulis_listrac', 'fr_medoc_haut', 'fr_satellites_libournais', 'fr_saint_emilion', 'fr_pomerol',
+    'fr_pessac', 'fr_graves', 'fr_bordeaux_generique', 'fr_sauternes', 'fr_liquoreux_voisins',
+  };
+  static const _titres = {
+    'chateau', 'ch', 'cht', 'domaine', 'grand', 'grands', 'vin', 'vins', 'cru', 'crus', 'classe', 'premier', '1er', 'second', 'superieur',
+    'de', 'du', 'des', 'd', 'l', 'le', 'la', 'les', 'a', 'b', 'bordeaux', 'medoc', 'haut', 'pauillac', 'margaux', 'saint', 'st', 'julien',
+    'estephe', 'emilion', 'pomerol', 'pessac', 'leognan', 'graves', 'sauternes', 'barsac', 'aoc', 'aop', 'appellation', 'rouge', 'blanc',
+  };
+
+  static bool _autreCruDuNom(String avant) => avant.split(' ').any((m) => m.isNotEmpty && !_titres.contains(m) && int.tryParse(m) == null);
+
+  /// Le nom porte celui d'un cru bordelais, précédé d'autre chose : c'est un autre vin de la maison.
+  static bool _estUnSecondVin(String nom) {
+    if (nom.isEmpty) return false;
+    final mots = _enMots(nom);
+    for (final n in _normees) {
+      if (!_bordeaux.contains(n.region.id)) continue;
+      for (final (c, _) in n.cles) {
+        final ou = mots.indexOf(c);
+        if (ou >= 0 && c.length > 2 && _autreCruDuNom(mots.substring(0, ou))) return true;
+      }
+    }
+    return false;
   }
 
   /// L'élevage de ce vin : celui du domaine s'il est connu, sinon celui de sa région.
@@ -289,30 +329,12 @@ class WineWorld {
     String? type,
     List<String> cepages = const [],
   }) {
-    final duDomaine = reference(nom: nom, producteur: producteur)?.elevage;
+    final duDomaine = reference(nom: nom, producteur: producteur, pays: pays)?.elevage;
     if (duDomaine != null) return duDomaine;
 
     final r = WineWorld.region(
       pays: pays, region: region, appellation: appellation, cepages: cepages);
     return r?.elevagePour(_couleur(type));
-  }
-
-  /// `motif` apparaît-il comme une suite de mots entiers dans `texte` ?
-  static bool _contientMotEntier(String texte, String motif) {
-    final mots = texte.split(' ').where((m) => m.isNotEmpty).toList();
-    final cibles = motif.split(' ').where((m) => m.isNotEmpty).toList();
-    if (cibles.isEmpty || cibles.length > mots.length) return false;
-    for (var i = 0; i <= mots.length - cibles.length; i++) {
-      var ok = true;
-      for (var j = 0; j < cibles.length; j++) {
-        if (mots[i + j] != cibles[j]) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) return true;
-    }
-    return false;
   }
 
   static String _couleur(String? type) {
@@ -350,11 +372,15 @@ class WineWorld {
 class _RegionNormee {
   final RegionVin region;
   final List<String> alias;
+
+  /// Les mêmes, entourés d'espaces et sans apostrophes : pour les chercher en mots entiers.
+  final List<String> aliasEnMots;
   final List<String> cepages;
   final String pays;
 
   /// Les noms et alias de ses références, normalisés et non vides, dans l'ordre de la base.
   final List<(String, ReferenceVin)> cles;
 
-  const _RegionNormee(this.region, {required this.alias, required this.cepages, required this.pays, required this.cles});
+  const _RegionNormee(this.region,
+      {required this.alias, required this.aliasEnMots, required this.cepages, required this.pays, required this.cles});
 }

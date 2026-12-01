@@ -4,6 +4,7 @@ import '../../../../shared/providers/cellar_provider.dart';
 import '../data/cellar_export_service.dart';
 import '../data/cellar_pdf_export_service.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
 
 class CellarExportDialog extends ConsumerWidget {
   final String cellarName;
@@ -11,6 +12,7 @@ class CellarExportDialog extends ConsumerWidget {
   const CellarExportDialog({super.key, required this.cellarName});
 
   static Future<void> show(BuildContext context, String cellarName) {
+    Usage.trace('export_cave');
     return showDialog(
       context: context,
       builder: (ctx) => CellarExportDialog(cellarName: cellarName),

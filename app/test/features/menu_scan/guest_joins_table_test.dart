@@ -9,6 +9,7 @@ import 'package:chatmelier/features/menu_scan/data/menu_table_session_manager.da
 import 'package:chatmelier/features/menu_scan/data/table_session_service.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart';
+import 'package:chatmelier/features/menu_scan/presentation/palais_express.dart';
 import 'package:chatmelier/features/sommelier/domain/guest_matcher_engine.dart';
 import 'package:chatmelier/shared/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
@@ -329,6 +330,47 @@ void main() {
     expect(table.arrivees.single, ('KYZ3YZ', 'Caro'));
     expect(table.profils.single!.favoriteTypes, ['Rouge']);
     expect(table.profils.single!.sansPreferences, isFalse);
+  });
+
+  // Caro, 24/10, connectée, par le lien d'une table : « on me demande si j'ai un compte », « à quoi
+  // correspond la carte de mon palais », « cette zone doit disparaître ».
+  testWidgets('connecté : on ne demande pas s\'il a un compte ; assis avec son palais, plus rien à décrire', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final table = _FausseTable();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tableSessionServiceProvider.overrideWithValue(table),
+        authRepositoryProvider.overrideWithValue(_FauxCompte()),
+        currentUserProvider.overrideWithValue(const User(
+            id: 'u-caro', appMetadata: {}, userMetadata: {'display_name': 'Caro'}, aud: 'authenticated', createdAt: '2026-09-01T00:00:00Z')),
+        tasteProfileServiceProvider.overrideWithValue(_PalaisDeLAppareil(
+            const TasteProfile(id: 'moi', name: 'Moi', questionnairesCompleted: 12, favoriteTypes: ['Rouge']))),
+      ],
+      child: MaterialApp(home: MenuTableConsensusGuestScreen(codeTable: 'KYZ3YZ', prechargedMenu: _carte)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Do you have a Chatmelier account'), findsNothing);
+    expect(find.textContaining('12 tastings'), findsOneWidget);
+    expect(find.textContaining('the further the shape reaches'), findsOneWidget, reason: 'le dessin dit ce qu\'il montre');
+
+    final rejoindre = find.text('Join with my palate');
+    await tester.ensureVisible(rejoindre);
+    await tester.tap(rejoindre);
+    await tester.pumpAndSettle();
+    expect(table.arrivees.single, ('KYZ3YZ', 'Caro'));
+    expect(find.byType(PalaisExpress), findsNothing);
+    expect(find.textContaining('You\'re at the table with your palate, Caro'), findsOneWidget);
+    expect(find.textContaining('What you\'re eating'), findsOneWidget, reason: 'le plat, lui, change d\'un soir à l\'autre');
+
+    // Une autre envie ce soir : la zone revient à la demande.
+    final autres = find.text('Different cravings tonight?');
+    await tester.ensureVisible(autres);
+    await tester.tap(autres);
+    await tester.pumpAndSettle();
+    expect(find.byType(PalaisExpress), findsOneWidget);
   });
 
   testWidgets('pas de palais sur l\'appareil : on le dit, et les curseurs s\'ouvrent', (tester) async {

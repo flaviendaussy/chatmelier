@@ -47,9 +47,12 @@ class OfflineStorageService {
     }
   }
 
+  /// Le compte connecté, pour signer chaque geste mis en file (réglé par `main.dart`).
+  static String? Function() compteConnecte = () => null;
+
   Future<void> enqueueAction(OfflineAction action) async {
     final queue = getQueue();
-    queue.add(action);
+    queue.add(action.userId == null ? action.copyWith(userId: compteConnecte()) : action);
     await _saveQueue(queue);
   }
 

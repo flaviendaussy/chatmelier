@@ -1,24 +1,97 @@
-import '../../../shared/utils/app_logger.dart';
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Notifier managing the set of favorited wine and bottle IDs
+import '../../../shared/providers/auth_provider.dart';
+import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/utils/app_logger.dart';
+
+/// Les vins favoris (le cœur), et leur copie au serveur (Caro, 24/10 ; migration 083).
+///
+/// Ils ne vivaient que sur le téléphone : réinstaller l'app les perdait. Chacun garde les siens ;
+/// un geste fait hors ligne attend, et part à la prochaine occasion. Sans la table (083 pas encore
+/// collée), tout marche comme avant, sur le téléphone seul.
 class FavoriteWinesNotifier extends StateNotifier<Set<String>> {
-  static const _storageKey = 'chatmelier_favorite_wine_ids';
+  static const storageKey = 'chatmelier_favorite_wine_ids';
 
-  FavoriteWinesNotifier() : super({}) {
-    _loadFavorites();
+  /// Les gestes pas encore partis : identifiant → favori ou non.
+  static const cleEnAttente = 'chatmelier_favoris_en_attente';
+
+  /// Le compte dont les favoris du téléphone ont déjà été versés au serveur.
+  static const cleVerses = 'chatmelier_favoris_verses';
+
+  final SupabaseClient? client;
+  final String? moi;
+
+  FavoriteWinesNotifier({this.client, this.moi}) : super({}) {
+    pret = _charger();
   }
 
-  Future<void> _loadFavorites() async {
+  /// La première lecture (téléphone, puis serveur).
+  late final Future<void> pret;
+
+  Future<void> _charger() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final list = prefs.getStringList(_storageKey) ?? [];
-      state = list.toSet();
+      state = (prefs.getStringList(storageKey) ?? const []).toSet();
     } catch (e) {
-        AppLogger.debug('CELLAR', 'Repli : $e');
+      AppLogger.debug('CELLAR', 'Repli : $e');
+    }
+    await synchroniser();
+  }
+
+  Map<String, bool> _enAttente(SharedPreferences prefs) {
+    try {
+      final brut = jsonDecode(prefs.getString(cleEnAttente) ?? '{}');
+      return brut is Map ? {for (final e in brut.entries) '${e.key}': e.value == true} : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static bool _tableAbsente(Object e) {
+    final t = e.toString();
+    return t.contains('PGRST205') || t.contains('42P01') || (t.contains('vins_favoris') && t.contains('Could not find'));
+  }
+
+  /// Envoie ce qui attend, puis reprend ce que le serveur garde.
+  Future<void> synchroniser() async {
+    final c = client;
+    final m = moi;
+    if (c == null || m == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final attente = _enAttente(prefs);
+      // La première fois pour ce compte : les cœurs déjà sur le téléphone y montent.
+      if (prefs.getString(cleVerses) == null) {
+        for (final id in state) {
+          attente.putIfAbsent(id, () => true);
+        }
       }
+      final ajouts = [for (final e in attente.entries) if (e.value) e.key];
+      final retraits = [for (final e in attente.entries) if (!e.value) e.key];
+      if (ajouts.isNotEmpty) {
+        await c.from('vins_favoris').upsert([for (final id in ajouts) {'user_id': m, 'cle': id}], onConflict: 'user_id,cle');
+      }
+      if (retraits.isNotEmpty) await c.from('vins_favoris').delete().eq('user_id', m).inFilter('cle', retraits);
+      final lus = await c.from('vins_favoris').select('cle').eq('user_id', m);
+      // Un cœur touché pendant l'échange compte encore.
+      final depuis = _enAttente(prefs)..removeWhere((id, v) => attente[id] == v);
+      final tous = {for (final l in lus) '${l['cle']}'};
+      for (final e in depuis.entries) {
+        e.value ? tous.add(e.key) : tous.remove(e.key);
+      }
+      await prefs.setString(cleEnAttente, jsonEncode(depuis));
+      await prefs.setString(cleVerses, m);
+      await prefs.setStringList(storageKey, tous.toList());
+      if (mounted) state = tous;
+    } catch (e) {
+      if (!_tableAbsente(e)) AppLogger.info('FAVORIS', 'Favoris non synchronisés : $e');
+    }
   }
 
   Future<void> toggleFavorite(String id) async {
@@ -26,19 +99,20 @@ class FavoriteWinesNotifier extends StateNotifier<Set<String>> {
     if (cleanId.isEmpty) return;
 
     final next = Set<String>.from(state);
-    if (next.contains(cleanId)) {
-      next.remove(cleanId);
-    } else {
-      next.add(cleanId);
-    }
+    final favori = !next.remove(cleanId);
+    if (favori) next.add(cleanId);
     state = next;
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_storageKey, next.toList());
-    } catch (e) {
-        AppLogger.debug('CELLAR', 'Repli : $e');
+      await prefs.setStringList(storageKey, next.toList());
+      if (moi != null) {
+        await prefs.setString(cleEnAttente, jsonEncode({..._enAttente(prefs), cleanId: favori}));
+        unawaited(synchroniser());
       }
+    } catch (e) {
+      AppLogger.debug('CELLAR', 'Repli : $e');
+    }
   }
 
   bool isFavorite(String id) => state.contains(id.trim());
@@ -46,7 +120,17 @@ class FavoriteWinesNotifier extends StateNotifier<Set<String>> {
 
 final favoriteWineIdsProvider =
     StateNotifierProvider<FavoriteWinesNotifier, Set<String>>((ref) {
-  return FavoriteWinesNotifier();
+  SupabaseClient? client;
+  String? moi;
+  try {
+    client = ref.watch(supabaseProvider);
+    // Un invité du QR n'a pas de favoris à garder.
+    final compte = ref.watch(currentUserProvider.select((u) => (u == null || u.isAnonymous) ? null : u.id));
+    moi = compte;
+  } catch (_) {
+    // Sans serveur (essais, page de présentation) : sur le téléphone seul.
+  }
+  return FavoriteWinesNotifier(client: client, moi: moi);
 });
 
 /// ❤️ Heart toggle button widget for marking wines as favorites

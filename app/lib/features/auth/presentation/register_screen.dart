@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/accord_des_conditions.dart';
 import 'saisie_du_code.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -27,6 +29,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   /// possible pour qui le préfère, il cesse simplement d'être le chemin par défaut.
   bool _avecMotDePasse = false;
   bool _lienEnvoye = false;
+
+  /// Inscrit par mot de passe, adresse pas encore confirmée : l'e-mail dit « confirmez », et non
+  /// « connectez-vous ».
+  bool _adresseAConfirmer = false;
+
+  Future<void> _renvoyer() async {
+    setState(() => _isLoading = true);
+    final messager = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(authRepositoryProvider).renvoyerLaConfirmation(emailCtrl.text.trim());
+      messager.showSnackBar(SnackBar(content: Text(tr('E-mail renvoyé. Pensez aux spams.', 'Email sent again. Check your spam folder.'))));
+    } catch (e) {
+      messager.showSnackBar(SnackBar(
+        content: Text(tr('Envoi impossible : {e}', 'Couldn\'t send: {e}', {'e': messageDErreur(e)})),
+        backgroundColor: Colors.red.shade700,
+      ));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   /// Crée le compte par lien e-mail. `signInWithOtp` crée l'utilisateur s'il n'existe
   /// pas : inscription et connexion sont le même geste, ce qui retire au passage l'écran
@@ -52,7 +74,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Envoi impossible : {e}', 'Couldn\'t send: {e}', {'e': e})),
+          content: Text(tr('Envoi impossible : {e}', 'Couldn\'t send: {e}', {'e': messageDErreur(e)})),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -84,9 +106,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final repo = ref.read(authRepositoryProvider);
       final res = await repo.signUp(email, pass, name);
       if (res.session == null) {
-        try {
-          await repo.signIn(email, pass);
-        } catch (_) {}
+        // Pas de session : l'adresse est à confirmer (« Confirm email »). L'écran disait quand même
+        // « Bienvenue » et renvoyait à la connexion, sans un mot sur l'e-mail à ouvrir. Une adresse
+        // déjà inscrite revient sans identité : Supabase ne dit pas autrement qu'elle existe.
+        if (!mounted) return;
+        if (res.user?.identities?.isEmpty ?? false) {
+          setState(() => _isLoading = false);
+          await _showExistingAccountDialog(context, email);
+          return;
+        }
+        setState(() {
+          _adresseAConfirmer = true;
+          _lienEnvoye = true;
+        });
+        return;
       }
 
       if (mounted) {
@@ -135,7 +168,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("${l10n?.registerErrorGeneric ?? "Erreur lors de l'inscription"}: $e"),
+            content: Text("${l10n?.registerErrorGeneric ?? "Erreur lors de l'inscription"} : ${messageDErreur(e)}"),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -199,7 +232,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               } catch (err) {
                 if (mounted) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text(tr('Erreur : {err}', 'Error: {err}', {'err': err})), backgroundColor: Colors.redAccent),
+                    SnackBar(content: Text(tr('Erreur : {err}', 'Error: {err}', {'err': messageDErreur(err)})), backgroundColor: Colors.redAccent),
                   );
                 }
               }
@@ -250,13 +283,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         color: Color(0xFF10B981), size: 32),
                     const SizedBox(height: 10),
                     Text(
-                      tr('Lien envoyé à {v1}', 'Link sent to {v1}', {'v1': emailCtrl.text.trim()}),
+                      _adresseAConfirmer
+                          ? tr('Confirmez votre adresse', 'Confirm your address')
+                          : tr('Lien envoyé à {v1}', 'Link sent to {v1}', {'v1': emailCtrl.text.trim()}),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      tr('Ouvrez-le depuis ce téléphone et vous y êtes. Pensez aux spams.', 'Open it on this phone and you\'re in. Check your spam folder.'),
+                      _adresseAConfirmer
+                          ? tr('Un e-mail est parti à {v1}. Touchez son lien, ou tapez ici son code : votre compte est prêt. Pensez aux spams.',
+                              'An email is on its way to {v1}. Tap its link, or type its code here: your account is ready. Check your spam folder.',
+                              {'v1': emailCtrl.text.trim()})
+                          : tr('Ouvrez-le depuis ce téléphone et vous y êtes. Pensez aux spams.', 'Open it on this phone and you\'re in. Check your spam folder.'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 13),
                     ),
@@ -267,9 +306,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               // Le code du même e-mail, si le lien s'ouvre ailleurs (V2.5 · Q11).
               SaisieDuCode(adresse: () => emailCtrl.text, onConnecte: () => context.go('/')),
               const SizedBox(height: 16),
+              if (_adresseAConfirmer)
+                Center(
+                  child: TextButton(
+                    onPressed: _isLoading ? null : _renvoyer,
+                    child: Text(tr('Renvoyer l\'e-mail', 'Send the email again')),
+                  ),
+                ),
               Center(
                 child: TextButton(
-                  onPressed: () => setState(() => _lienEnvoye = false),
+                  onPressed: () => setState(() {
+                    _lienEnvoye = false;
+                    _adresseAConfirmer = false;
+                  }),
                   child: Text(tr('Changer d\'adresse', 'Change address')),
                 ),
               ),
@@ -335,7 +384,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       color: Colors.white),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+              const AccordDesConditions(),
+              const SizedBox(height: 4),
               Center(
                 child: TextButton(
                   onPressed: () =>

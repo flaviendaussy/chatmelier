@@ -12,8 +12,12 @@ CREATE TABLE IF NOT EXISTS public.codes_de_reprise (
 CREATE TABLE IF NOT EXISTS public.tentatives_de_reprise (
   id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL, le TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE OR REPLACE FUNCTION public.purger_donnees_utilisateur(p_user_id UUID) RETURNS VOID
-LANGUAGE sql AS $$ DELETE FROM auth.users WHERE id = p_user_id $$;
+-- Une doublure seulement si la vraie n'est pas là : la remplacer cachait la vraie aux essais suivants.
+DO $$ BEGIN
+  IF to_regprocedure('public.purger_donnees_utilisateur(uuid)') IS NULL THEN
+    EXECUTE 'CREATE FUNCTION public.purger_donnees_utilisateur(p_user_id UUID) RETURNS VOID LANGUAGE sql AS $f$ DELETE FROM auth.users WHERE id = p_user_id $f$';
+  END IF;
+END $$;
 
 -- Quatre comptes : un anonyme oublié, un anonyme oublié qui a un code valide, un anonyme
 -- récent, un ancien anonyme converti (e-mail).

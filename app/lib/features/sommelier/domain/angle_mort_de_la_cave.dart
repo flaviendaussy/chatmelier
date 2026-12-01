@@ -1,4 +1,5 @@
 import '../../../shared/utils/langue.dart';
+import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../cellar/domain/bottle.dart';
@@ -74,14 +75,8 @@ class AngleMortDeLaCave {
         });
 
   static bool _fuit(TasteProfile profil, String axe) {
-    final mots = switch (axe) {
-      'oak' => const ['bois', 'vanill', 'oak'],
-      'tannin' => const ['tann', 'tanin', 'astringen'],
-      'acidity' => const ['acid', 'acide'],
-      'sweetness' => const ['sucr', 'doux'],
-      _ => const <String>[],
-    };
-    return profil.dislikedCharacteristics.any((d) => mots.any(d.toLowerCase().contains));
+    final aversion = axe == AxesDuPalais.corps ? null : Aversion.deLAxe(axe);
+    return aversion != null && Aversion.lire(profil.dislikedCharacteristics).contains(aversion);
   }
 
   /// Le style qui trancherait l'axe, et deux vins qui l'incarnent.

@@ -4,6 +4,7 @@ import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/cellar_access_request.dart';
 import '../../friends/domain/friend.dart';
 import '../../friends/domain/user_notification.dart';
+import '../../friends/presentation/signaler_ou_bloquer.dart';
 import '../../journal/data/degustations_partagees.dart';
 import '../data/invitations_notees.dart';
 import 'noter_une_invitation.dart';
@@ -12,6 +13,7 @@ import '../../auth/data/taste_profile_service.dart' show tasteProfilesListProvid
 import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 /// Modal bottom sheet providing a full Inbox for incoming friend requests,
 /// cellar access requests, and notifications, with support for "Dismiss / Pour plus tard".
@@ -55,7 +57,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     } finally {
@@ -77,7 +79,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     } finally {
@@ -127,7 +129,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     } finally {
@@ -360,33 +362,33 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     int grantedCount = 0;
 
     try {
-      // 2. Grant access for each selected cellar
+      // 2. Chaque cave cochée, avec le rôle choisi pour elle. La cave demandée passe par la réponse à
+      // la demande (un seul avis) ; décochée, elle ne s'ouvre pas : la demande se classe, c'est tout.
+      var demandeRepondue = false;
       for (final item in ownedCellars) {
         final cMap = item['cellars'] is Map<String, dynamic> ? item['cellars'] as Map<String, dynamic> : item;
         final cId = (cMap['id'] ?? item['cellar_id'] ?? '').toString();
-        final isChecked = selectedCellars[cId] ?? false;
-        if (isChecked && cId.isNotEmpty) {
-          final role = selectedRoles[cId] ?? 'editor';
-          final cName = cMap['name']?.toString() ?? tr('Ma Cave', 'My cellar');
-          await repo.grantCellarAccessDirectly(
+        if (!(selectedCellars[cId] ?? false) || cId.isEmpty) continue;
+        final role = selectedRoles[cId] ?? 'editor';
+        final cName = cMap['name']?.toString() ?? tr('Ma Cave', 'My cellar');
+        if (cId == req.cellarId) {
+          await repo.respondCellarAccess(
+            requestId: req.id,
             cellarId: cId,
-            friendUserId: req.requesterId,
+            requesterId: req.requesterId,
+            accept: true,
             role: role,
             cellarName: cName,
           );
-          grantedCount++;
+          demandeRepondue = true;
+        } else {
+          await repo.grantCellarAccessDirectly(cellarId: cId, friendUserId: req.requesterId, role: role, cellarName: cName);
         }
+        grantedCount++;
       }
-
-      // 3. Mark the access request as accepted
-      await repo.respondCellarAccess(
-        requestId: req.id,
-        cellarId: req.cellarId,
-        requesterId: req.requesterId,
-        accept: true,
-        role: req.requestedRole,
-        cellarName: req.cellarName,
-      );
+      if (!demandeRepondue) {
+        await repo.classerLaDemande(requestId: req.id, requesterId: req.requesterId, acceptee: true);
+      }
 
       refreshFriendsAndNotifications(ref);
 
@@ -401,7 +403,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     } finally {
@@ -673,6 +675,18 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                   _formatRelativeDate(friend.createdAt),
                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                 ),
+                // Une demande d'inconnu se signale ou se bloque sans l'accepter (29/10).
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+                  tooltip: tr('Plus', 'More'),
+                  onSelected: (val) => val == 'signaler'
+                      ? SignalerOuBloquer.signaler(context, cible: friend.friendUserId, nom: friend.displayName)
+                      : SignalerOuBloquer.bloquer(context, cible: friend.friendUserId, nom: friend.displayName),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(value: 'signaler', child: Text(tr('Signaler', 'Report'))),
+                    PopupMenuItem(value: 'bloquer', child: Text(tr('Bloquer', 'Block'), style: const TextStyle(color: Colors.red))),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -786,7 +800,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '« ${req.message} »',
+                  guillemets('${req.message}'),
                   style: const TextStyle(fontSize: 12.5, fontStyle: FontStyle.italic),
                 ),
               ),

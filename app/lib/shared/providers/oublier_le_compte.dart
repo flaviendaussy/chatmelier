@@ -1,0 +1,52 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/auth/data/corrections_de_la_carte.dart';
+import '../../features/auth/data/taste_profile_service.dart';
+import '../../features/auth/presentation/porte_du_nom.dart';
+import '../../features/cellar/data/favorite_wines_service.dart';
+import '../../features/friends/data/friends_repository.dart';
+import '../../features/journal/presentation/journal_screen.dart';
+import '../../features/menu_scan/data/recent_menus_store.dart';
+import '../../features/menu_scan/data/verres_de_la_soiree_store.dart';
+import '../../features/notifications/presentation/noter_une_invitation.dart';
+import '../../features/offline/presentation/sync_provider.dart';
+import 'auth_provider.dart';
+import 'cellar_provider.dart';
+import 'premium_provider.dart';
+
+/// Tout ce que les écrans avaient lu pour un compte, oublié : le téléphone a changé de mains, ou
+/// n'est plus à personne (`NettoyageDeSession`).
+void oublierLeCompte(ProviderContainer c) {
+  c.read(currentCellarIdProvider.notifier).state = null;
+  for (final p in <ProviderOrFamily>[
+    userCellarsProvider,
+    bottlesProvider,
+    bottleDetailProvider,
+    statsBottlesProvider,
+    bouteillesDeMesCavesProvider,
+    cellarFurnitureProvider,
+    tastingLogProvider,
+    mesDegustationsProvider,
+    tasteProfilesListProvider,
+    correctionsDeLaCarteProvider,
+    favoriteWineIdsProvider,
+    friendsListProvider,
+    palaisDesAmisProvider,
+    pendingIncomingRequestsProvider,
+    pendingOutgoingRequestsProvider,
+    incomingCellarRequestsProvider,
+    userNotificationsProvider,
+    dismissedNotificationIdsProvider,
+    recentMenusProvider,
+    verresDeLaSoireeStoreProvider,
+    verresDeLaSoireeProvider,
+    invitationsNoteesProvider,
+    premiumProvider,
+    pendingSyncCountProvider,
+    pendingResolutionWinesProvider,
+    compteSansNomProvider,
+    isAdminProvider,
+  ]) {
+    c.invalidate(p);
+  }
+}

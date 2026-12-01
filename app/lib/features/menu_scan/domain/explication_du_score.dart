@@ -1,7 +1,9 @@
+import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/sans_accents.dart';
 import 'menu_wine.dart';
 
 /// Une raison du pourcentage « pour vous » : ce qu'elle dit, et ce qu'elle a pesé.
@@ -64,12 +66,13 @@ class ExplicationDuScore {
     List<String> remplies(List<String> l) => [for (final x in l) if (x.trim().isNotEmpty) x];
 
     // 1. La couleur.
-    final types = remplies(profile.favoriteTypes);
+    final types = [for (final t in remplies(profile.favoriteTypes)) sansAccents(t)];
     if (types.isNotEmpty) {
-      final aimee = _couleurAimee(wine, types.map((t) => t.toLowerCase()));
+      final aimee = _couleurAimee(wine, types);
       if (aimee != null) {
         compter(4.0, aimee);
-      } else {
+      } else if (types.any(_ditUneCouleur)) {
+        // « Vins nature » seul ne dit aucune couleur : il n'en exclut aucune.
         compter(-10.0, tr('Pas dans vos couleurs préférées', 'Not one of your favourite styles'));
       }
     }
@@ -98,19 +101,18 @@ class ExplicationDuScore {
     }
 
     // 4. Ce que vous n'aimez pas.
-    for (final d in profile.dislikedCharacteristics.map((d) => d.toLowerCase())) {
-      if (d.contains('tann') && wine.metrics.tannins > 7.0) {
-        compter(-25.0, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'));
-      }
-      if (d.contains('bois') && wine.metrics.oak > 7.0) {
-        compter(-25.0, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'));
-      }
-      if (d.contains('acid') && wine.metrics.acidity > 7.5) {
-        compter(-20.0, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'));
-      }
-      if (d.contains('sucr') && wine.metrics.sweetness > 4.0) {
-        compter(-20.0, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'));
-      }
+    final aversions = Aversion.lire(profile.dislikedCharacteristics);
+    if (aversions.contains(Aversion.tanins) && wine.metrics.tannins > 7.0) {
+      compter(-25.0, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'));
+    }
+    if (aversions.contains(Aversion.boise) && wine.metrics.oak > 7.0) {
+      compter(-25.0, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'));
+    }
+    if (aversions.contains(Aversion.acidite) && wine.metrics.acidity > 7.5) {
+      compter(-20.0, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'));
+    }
+    if (aversions.contains(Aversion.douceur) && wine.metrics.sweetness > 4.0) {
+      compter(-20.0, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'));
     }
 
     // 5. Le palais de la famille du vin, axe par axe (V2.6 · P5) : un rouge se compare au
@@ -126,8 +128,10 @@ class ExplicationDuScore {
       for (final axe in AxesDuPalais.de(famille)) {
         final v = vin.sur10(axe);
         if (v == null || !palais.connait(axe)) continue;
-        final aime = palais.valeur(axe);
-        final ecart = (aime - v).abs();
+        // L'écart à ce qui plaît : au point préféré, ou aux plages que la carte des goûts a
+        // tirées des vins goûtés (un vin très boisé peut plaire à qui préfère le peu boisé).
+        final signe = palais.ecartA(axe, v);
+        final ecart = signe.abs();
         final confiance = palais.confianceDe(axe);
         final poids = (0.35 + 0.65 * confiance) * (_poidsDesAxes[axe] ?? 1.0);
         // La douceur se sent par paliers : de sec à demi-sec, deux points sur dix changent
@@ -137,15 +141,20 @@ class ExplicationDuScore {
         // Un axe seulement deviné peut écarter un vin, pas le rapprocher : ne rien savoir ne
         // doit pas flatter (V2.3 · K5).
         if (confiance == 0 && points > 0.5) points = 0.5;
+        // Dans une plage qui plaît, un axe ne retire jamais de points : la phrase dirait « comme vous
+        // les aimez » en en enlevant (audit du 01/12).
+        final plait = palais.plait(axe, v);
+        if (plait && points < 0) points = 0;
         // Au demi-point : un écart qui ne pèse presque rien ne s'affiche pas, et le total
         // reste la somme de ce qui s'affiche.
         points = (points * 2).round() / 2;
-        if (points != 0) compter(points, _phraseDeLAxe(axe, ecart, v > aime));
+        // Dans une plage qui plaît, le vin est « comme vous l'aimez », même loin du point
+        // préféré : c'est ce que la carte des goûts a vu.
+        if (points != 0) compter(points, _phraseDeLAxe(axe, plait ? 0 : ecart, signe > 0));
       }
     }
 
-    // Une même raison comptée deux fois (deux aversions au tanin) ne s'affiche qu'une fois,
-    // avec son poids total.
+    // Une même raison ne s'affiche qu'une fois, avec son poids total.
     final parPhrase = <String, double>{};
     for (final r in raisons) {
       parPhrase[r.phrase] = (parPhrase[r.phrase] ?? 0) + r.points;
@@ -223,15 +232,31 @@ class ExplicationDuScore {
     };
   }
 
-  /// La couleur du vin parmi les préférées, dite comme une raison ; nulle sinon.
+  /// Les styles préférés viennent de l'éditeur (« Blanc sec minéral & tendu »), du palais de départ
+  /// (« Rouge ») ou d'une autre langue : on les lit sans accents, en français, anglais, espagnol, italien.
+  static final _rouges = RegExp(r'\brouge|\breds?\b|\btint|\bross');
+  static final _blancs = RegExp(r'\bblanc|\bwhite|\bblanco|\bbianc');
+  static final _roses = RegExp(r'\broses?\b|\brosad|\brosat');
+  static final _bulles = RegExp(r'\bbull|\bchamp|\befferv|\bsparkl|\bespum|\bspuman|\bcremant');
+  static final _doux = RegExp(r'\bmoelleu|\bliquoreu|\bsweet|\bdessert|\bdulce|\bdolc');
+  static final _nature = RegExp(r'\bnature|\bnatural|\bbiodyn');
+
+  static bool _ditUneCouleur(String t) =>
+      [_rouges, _blancs, _roses, _bulles, _doux].any((m) => m.hasMatch(t));
+
+  /// La couleur ou le style du vin parmi les préférés, dits comme une raison ; nulle sinon.
   static String? _couleurAimee(MenuWine wine, Iterable<String> types) {
+    final vinDoux = wine.wineType.toLowerCase().contains('dessert') || wine.metrics.sweetness >= 5;
+    final enClair = sansAccents('${wine.name} ${wine.tags.join(' ')} ${wine.sommelierComment ?? ''}');
+    final vinNature = _nature.hasMatch(enClair) || enClair.contains('sans soufre') || enClair.contains('sans sulfite');
     for (final t in types) {
-      if (wine.isRed && t.contains('rouge')) return tr('Vous aimez les rouges', 'You like reds');
-      if (wine.isWhite && t.contains('blanc')) return tr('Vous aimez les blancs', 'You like whites');
-      if (wine.isRose && t.contains('rosé')) return tr('Vous aimez les rosés', 'You like rosés');
-      if (wine.isSparkling && (t.contains('bulles') || t.contains('champ'))) {
-        return tr('Vous aimez les bulles', 'You like sparkling wines');
-      }
+      if (wine.isRed && _rouges.hasMatch(t)) return tr('Vous aimez les rouges', 'You like reds');
+      if (wine.isRose && _roses.hasMatch(t)) return tr('Vous aimez les rosés', 'You like rosés');
+      if (wine.isSparkling && _bulles.hasMatch(t)) return tr('Vous aimez les bulles', 'You like sparkling wines');
+      // « Moelleux » : les vins doux, quelle que soit leur couleur, et eux seuls.
+      if (vinDoux && _doux.hasMatch(t)) return tr('Vous aimez les vins doux', 'You like sweet wines');
+      if (wine.isWhite && _blancs.hasMatch(t)) return tr('Vous aimez les blancs', 'You like whites');
+      if (vinNature && _nature.hasMatch(t)) return tr('Vous aimez les vins nature', 'You like natural wines');
     }
     return null;
   }

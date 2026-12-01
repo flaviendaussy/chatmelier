@@ -56,6 +56,8 @@ class ChatWineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Le bordeaux ne se lit pas sur le fond sombre : le rose des autres écrans.
+    final accent = theme.brightness == Brightness.dark ? const Color(0xFFE8A0B4) : const Color(0xFF8B1E3F);
     // Un millésime inconnu n'est pas un « non millésimé » : on n'écrit rien.
     final vintageStr = data.vintage != null ? ' (${data.vintage})' : '';
     final hasBottleId = data.id != null && data.id!.isNotEmpty;
@@ -86,13 +88,13 @@ class ChatWineCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.stars_rounded, color: Color(0xFF8B1E3F), size: 18),
+                Icon(Icons.stars_rounded, color: accent, size: 18),
                 const SizedBox(width: 6),
                 Text(
                   data.citee ? tr('Dans votre cave', 'In your cellar') : tr('Recommandation Chatmelier', 'Chatmelier pick'),
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF8B1E3F),
+                    color: accent,
                   ),
                 ),
                 const Spacer(),
@@ -116,7 +118,7 @@ class ChatWineCard extends StatelessWidget {
                         color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.wine_bar, color: Color(0xFF8B1E3F), size: 22),
+                      child: Icon(Icons.wine_bar, color: accent, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -134,7 +136,7 @@ class ChatWineCard extends StatelessWidget {
                             Text(
                               data.producer!,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.primary,
+                                color: accent,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -208,6 +210,7 @@ class ChatWineCard extends StatelessWidget {
                         child: OutlinedButton(
                           onPressed: () => context.push('/cellar/bottle/${data.id}'),
                           style: OutlinedButton.styleFrom(
+                            foregroundColor: accent,
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           ),
                           child: Text(tr('Voir la fiche', 'See the bottle'), style: const TextStyle(fontSize: 12)),

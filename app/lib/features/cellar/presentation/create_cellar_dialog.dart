@@ -6,6 +6,8 @@ import '../domain/cellar.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/erreur_dans_le_dialogue.dart';
 
 class CreateCellarDialog extends ConsumerStatefulWidget {
   const CreateCellarDialog({super.key});
@@ -26,6 +28,9 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
 
   int _radiusMeters = 300;
   bool _isCreating = false;
+
+  /// Pourquoi la cave n'a pas été créée, dit dans le dialogue.
+  String? _erreur;
 
   /// La cave tout juste créée : le dialogue propose alors de la partager (16/10 : « il
   /// faudrait leur demander s'ils veulent la partager avec quelqu'un, et leur dire qu'ils
@@ -116,7 +121,10 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
 
-    setState(() => _isCreating = true);
+    setState(() {
+      _isCreating = true;
+      _erreur = null;
+    });
 
     try {
       final repo = conteneur.read(cellarRepositoryProvider);
@@ -146,14 +154,12 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
         });
       }
     } catch (e) {
+      // Dans le dialogue : un SnackBar s'affichait derrière lui (Axel, 29/11).
       if (mounted) {
-        setState(() => _isCreating = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n?.cellarCreationError('$e') ?? 'Erreur lors de la création : $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+        setState(() {
+          _isCreating = false;
+          _erreur = l10n?.cellarCreationError(messageDErreur(e)) ?? messageDErreur(e);
+        });
       }
     }
   }
@@ -230,6 +236,10 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_erreur != null) ...[
+                  ErreurDansLeDialogue(_erreur!),
+                  const SizedBox(height: 12),
+                ],
                 TextFormField(
                   controller: _nameController,
                   decoration: InputDecoration(

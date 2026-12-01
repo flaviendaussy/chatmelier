@@ -388,7 +388,7 @@ class OngletReglages extends ConsumerWidget {
                       },
                     ),
                   const SizedBox(height: 16),
-                  const _Titre('Version minimale'),
+                  const _Titre('Version minimale (apps de test, jusqu\'à la 88)'),
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
@@ -402,7 +402,8 @@ class OngletReglages extends ConsumerWidget {
                       final nouvelle = await _EditeurDeVersion.ouvrir(context, ref, version);
                       if (nouvelle == null || !context.mounted) return;
                       await _appliquer(context, ref, 'version_minimale_test', version, nouvelle,
-                          consequence: 'Les apps plus anciennes s\'arrêtent sur un écran de mise à jour obligatoire.');
+                          consequence: 'Ne touche que les apps de la phase de test (jusqu\'à la 88) : elles s\'arrêtent sur un écran de '
+                              'mise à jour obligatoire. La 89 et les suivantes ne bloquent plus personne.');
                     },
                   ),
                   const SizedBox(height: 16),
@@ -780,7 +781,9 @@ class _EditeurDeVersionState extends ConsumerState<_EditeurDeVersion> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
                 labelText: proposee ? 'Build proposé sur iPhone (vide : rien à proposer)' : 'Build exigé sur iPhone (vide : aucune exigence)',
-                helperText: 'Seulement une fois ce build ouvert aux testeurs sur TestFlight.',
+                helperText: proposee
+                    ? 'Seulement une fois ce build publié sur l\'App Store (et son lien posé dans liens_stores).'
+                    : 'Seulement une fois ce build ouvert aux testeurs sur TestFlight.',
                 border: const OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),

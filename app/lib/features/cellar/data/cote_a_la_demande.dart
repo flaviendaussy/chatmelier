@@ -29,7 +29,7 @@ class CoteALaDemande {
 
   Future<ResultatDeCote> chercher(String wineId) async {
     final r = await _ia.appeler('update-wine-values', {'wine_id': wineId}, delai: const Duration(seconds: 70));
-    if (r.limiteAtteinte) return ResultatDeCote._(r.messageDeLimite());
+    if (r.aDire != null) return ResultatDeCote._(r.aDire!);
     if (!r.ok) {
       AppLogger.warning('COTE', 'Recherche de cote impossible : ${r.erreur ?? 'réponse vide'}');
       return ResultatDeCote._(tr('La recherche n\'a pas abouti. Réessayez plus tard.',

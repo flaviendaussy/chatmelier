@@ -9,6 +9,7 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../data/invitation_en_attente.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 /// Les invitations reçues, et celle d'un lien (`/invite/:code`, V2.5 · Q3).
 ///
@@ -86,7 +87,7 @@ class _PendingInvitesScreenState extends ConsumerState<PendingInvitesScreen> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Impossible de charger les invitations : {e}', 'Couldn\'t load invitations: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Impossible de charger les invitations : {e}', 'Couldn\'t load invitations: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -109,12 +110,13 @@ class _PendingInvitesScreenState extends ConsumerState<PendingInvitesScreen> {
         }
         _loadInvites();
       } else {
-        throw Exception(result['error'] ?? 'Unknown error');
+        AppLogger.warning('INVITATION', 'Refusée par le serveur : ${result['error']}');
+        throw ErreurDite(tr('cette invitation n\'est plus valable. Demandez-en une nouvelle.', 'this invitation is no longer valid. Ask for a new one.'));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -130,7 +132,7 @@ class _PendingInvitesScreenState extends ConsumerState<PendingInvitesScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e}))),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }

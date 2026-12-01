@@ -1,4 +1,5 @@
 import '../../../shared/utils/langue.dart';
+import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/wine_taste_radar.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
@@ -80,10 +81,15 @@ class PalaisSaisi {
     final fraicheur = valeur(AxesDuPalais.fraicheur);
     final corps = valeur(AxesDuPalais.corps);
     final tanins = valeur(AxesDuPalais.tanins);
-    if (aversions.contains('tanin')) return trSi(fr, 'Aversion aux tanins durs', 'Dislikes firm tannins');
+    if (Aversion.lire(aversions).contains(Aversion.tanins)) return trSi(fr, 'Aversion aux tanins durs', 'Dislikes firm tannins');
     if (douceur >= 4) return trSi(fr, 'Blancs tendres ou doux', 'Off-dry and sweet whites');
     if (tanins >= 7 && corps >= 6) return trSi(fr, 'Grands Rouges Puissants', 'Big, powerful reds');
-    if (fraicheur >= 7 && corps <= 4.5) return trSi(fr, 'Blancs Minéraux & Tendus', 'Taut, mineral whites');
+    // Qui ne veut que des rouges n'aime pas « les blancs tendus », si vifs et légers qu'il les veuille :
+    // le préréglage « Rouges fruit croquant » s'affichait « Blancs Minéraux & Tendus » (01/12).
+    final rougesSeuls = couleurs.length == 1 && couleurs.contains('Rouge');
+    if (fraicheur >= 7 && corps <= 4.5 && !rougesSeuls) {
+      return trSi(fr, 'Blancs Minéraux & Tendus', 'Taut, mineral whites');
+    }
     if (fraicheur >= 6.5 && tanins <= 4.5 && corps <= 5.5) return trSi(fr, 'Rouges Fruits Croquants', 'Crunchy fruity reds');
     return trSi(fr, 'Curieux & Éclectique', 'Curious & eclectic');
   }

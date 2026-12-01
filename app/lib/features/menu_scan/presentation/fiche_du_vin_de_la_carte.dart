@@ -302,7 +302,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              '${devine ? '≈' : ''}${e.score.round()} %',
+              tr('{n} %', '{n}%', {'n': '${devine ? '≈' : ''}${e.score.round()}'}),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: _bordeaux,
@@ -384,7 +384,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
     );
   }
 
-  static String _points(double p) => p % 1 == 0 ? '${p.toInt()}' : p.toStringAsFixed(1).replaceAll('.', Langue.estFr ? ',' : '.');
+  static String _points(double p) => p % 1 == 0 ? '${p.toInt()}' : aUneDecimale(p);
 
   /// Son profil face au vôtre, sur les axes du palais de sa famille (V2.6) : ceux que l'on
   /// connaît du vin. Un muté, un spiritueux n'ont pas de palais en face : leur seul profil.
@@ -492,7 +492,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              '« ${v.sommelierComment!.trim()} »',
+              guillemets(v.sommelierComment!.trim()),
               style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: gris, height: 1.35),
             ),
           ),

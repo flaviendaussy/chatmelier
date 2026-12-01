@@ -219,6 +219,17 @@ class LocalNotificationService {
     return true;
   }
 
+  /// Sur l'iPhone, sans l'accord de la personne, iOS refuse la notification par une erreur (« Source
+  /// is not authorized », Paul H) : on ne la demande pas. Android, lui, l'ignore en silence.
+  Future<bool> _iosRefuse() async {
+    if (kIsWeb) return true;
+    try {
+      return Platform.isIOS && !await areNotificationsEnabled();
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Show an immediate notification on-device.
   Future<void> showInstantNotification({
     required int id,
@@ -228,6 +239,7 @@ class LocalNotificationService {
     String channelId = NotificationChannels.tastingsId,
     String? channelName,
   }) async {
+    if (await _iosRefuse()) return;
     try {
       final androidDetails = AndroidNotificationDetails(
         channelId,
@@ -265,6 +277,7 @@ class LocalNotificationService {
     String channelId = NotificationChannels.tastingsId,
     String? channelName,
   }) async {
+    if (await _iosRefuse()) return;
     try {
       final scheduledDate = tz.TZDateTime.now(tz.local).add(delay);
 
@@ -335,6 +348,7 @@ class LocalNotificationService {
     required int remainingSeconds,
     String? bottleId,
   }) async {
+    if (await _iosRefuse()) return;
     try {
       final vintageStr = vintage != null ? ' $vintage' : '';
       final targetTimestampMs = DateTime.now().millisecondsSinceEpoch + (remainingSeconds * 1000);

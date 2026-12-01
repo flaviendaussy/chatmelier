@@ -21,6 +21,8 @@ const Map<String, String> _replis = {
   'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
   'ý': 'y', 'ÿ': 'y',
   'ñ': 'n', 'ç': 'c',
+  // L'Europe centrale et les Balkans (« Hárslevelű », « Graševina »).
+  'ő': 'o', 'ű': 'u', 'š': 's', 'č': 'c', 'ć': 'c', 'ž': 'z', 'đ': 'd', 'ł': 'l', 'ń': 'n', 'ś': 's', 'ź': 'z', 'ż': 'z', 'ą': 'a', 'ę': 'e', 'ă': 'a', 'ș': 's', 'ț': 't', 'ğ': 'g', 'ş': 's', 'ı': 'i',
   'œ': 'oe', 'æ': 'ae', 'ß': 'ss',
   // Les apostrophes typographiques des étiquettes (« Duché d’Uzès »).
   '’': "'", 'ʼ': "'",

@@ -2,14 +2,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../monetization/domain/politique_pub.dart';
 import '../../../shared/providers/cellar_provider.dart';
-import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
-import '../../monetization/admob_service.dart';
 import '../data/excel_import_service.dart';
+import '../domain/import_de_cave.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/services/accord_ia.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class ExcelImportScreen extends ConsumerStatefulWidget {
   final String cellarId;
@@ -21,6 +22,12 @@ class ExcelImportScreen extends ConsumerStatefulWidget {
 }
 
 class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('import_excel');
+  }
+
   String? _selectedFileName;
   List<ImportedWineCandidate> _candidates = [];
 
@@ -31,7 +38,9 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
   bool _isImporting = false;
   int _importedCount = 0;
 
-  static const int _freeBatchSize = 15;
+  /// Où en est l'import : « 12 / 200 ».
+  int _faits = 0;
+  int _aFaire = 0;
 
   Future<void> _pickFile() async {
     try {
@@ -77,7 +86,8 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
       final importService = ExcelImportService();
       final List<ImportedWineCandidate> allCandidates = [];
       const batchChunk = 40;
-      final totalBatches = (rows.length / batchChunk).ceil().clamp(1, 25); // 1 000 lignes au plus
+      // Tout le fichier : seul le plafond du jour (cent lots) l'arrête, et l'écran le dit.
+      final totalBatches = (rows.length / batchChunk).ceil();
       var lotsNonLus = 0;
 
       for (int b = 0; b < totalBatches; b++) {
@@ -96,7 +106,7 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
         if (importService.derniereErreur != null) {
           lotsNonLus++;
           // Limite du jour atteinte : les lots suivants seraient refusés aussi.
-          if (importService.derniereErreur == 'limite_du_jour') break;
+          if (importService.derniereErreur == 'limite_du_jour' || importService.derniereErreur == 'sans_accord') break;
         }
       }
 
@@ -112,9 +122,11 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
         final limite = importService.derniereErreur == 'limite_du_jour';
         final message = lotsNonLus == 0
             ? tr('✨ {candidates_length} vins identifiés avec succès !', '✨ {candidates_length} wines identified!', {'candidates_length': _candidates.length})
-            : limite
-                ? tr('{candidates_length} vins identifiés. La limite du jour est atteinte : importez le reste demain.', '{candidates_length} wines identified. Today\'s limit is reached: import the rest tomorrow.', {'candidates_length': _candidates.length})
-                : tr('{candidates_length} vins identifiés ; {lotsNonLus} partie(s) du fichier n\'ont pas pu être lues. Vérifiez votre connexion et réessayez.', '{candidates_length} wines identified; {lotsNonLus} part(s) of the file couldn\'t be read. Check your connection and try again.', {'candidates_length': _candidates.length, 'lotsNonLus': lotsNonLus});
+            : importService.derniereErreur == 'sans_accord'
+                ? AccordIa.refus
+                : limite
+                    ? tr('{candidates_length} vins identifiés. La limite du jour est atteinte : importez le reste demain.', '{candidates_length} wines identified. Today\'s limit is reached: import the rest tomorrow.', {'candidates_length': _candidates.length})
+                    : tr('{candidates_length} vins identifiés ; {lotsNonLus} partie(s) du fichier n\'ont pas pu être lues. Vérifiez votre connexion et réessayez.', '{candidates_length} wines identified; {lotsNonLus} part(s) of the file couldn\'t be read. Check your connection and try again.', {'candidates_length': _candidates.length, 'lotsNonLus': lotsNonLus});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
@@ -127,10 +139,10 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
       if (mounted) {
         setState(() {
           _isAnalyzing = false;
-          _analyzeStatus = tr('Erreur: {e}', 'Error: {e}', {'e': e});
+          _analyzeStatus = tr('Erreur: {e}', 'Error: {e}', {'e': messageDErreur(e)});
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur lors de l\'import : $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text(tr('L\'import n\'a pas abouti : {e}', 'The import didn\'t go through: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.red),
         );
       }
     }
@@ -144,114 +156,99 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
     });
   }
 
-  Future<void> _executeImport({required bool isFreeBatch}) async {
-    final selectedCandidates = _candidates.where((c) => c.isSelected).toList();
-    if (selectedCandidates.isEmpty) return;
+  Future<void> _executeImport() async {
+    final choisis = _candidates.where((c) => c.isSelected).toList();
+    if (choisis.isEmpty || _isImporting) return;
 
-    final isPremium = ref.read(premiumProvider);
-    final limit = (!isPremium && isFreeBatch) ? _freeBatchSize : selectedCandidates.length;
-    final batchToImport = selectedCandidates.take(limit).toList();
+    setState(() {
+      _isImporting = true;
+      _faits = 0;
+      _aFaire = choisis.length;
+    });
 
-    setState(() => _isImporting = true);
+    final repo = ref.read(cellarRepositoryProvider);
+    final resultat = await ImportDeCave.ranger(
+      choisis,
+      (wine) => repo.addBottle(
+        cellarId: widget.cellarId,
+        wineName: wine.name,
+        producer: wine.producer,
+        vintage: wine.vintage,
+        wineType: wine.type,
+        country: wine.country,
+        region: wine.region,
+        appellation: wine.appellation,
+        quantity: wine.quantity,
+        purchasePrice: wine.purchasePrice,
+        currency: wine.currency,
+        bottleSize: wine.bottleSize,
+        rack: wine.rack,
+        shelf: wine.shelf,
+      ),
+      progres: (n) {
+        if (mounted) setState(() => _faits = n);
+      },
+      continuer: () => mounted,
+    );
+    final erreur = resultat.erreur;
+    if (erreur != null) AppLogger.error('EXCEL_IMPORT', 'Import incomplet : ${resultat.ranges.length} sur ${choisis.length}', erreur);
+    if (!mounted) return;
 
-    try {
-      final repo = ref.read(cellarRepositoryProvider);
-      int count = 0;
+    // Ce qui est rangé quitte la liste : recommencer ne double rien.
+    setState(() {
+      _candidates.removeWhere(resultat.ranges.contains);
+      _importedCount += resultat.bouteilles;
+      _isImporting = false;
+    });
+    notifyCellarChanged(ref, widget.cellarId);
 
-      for (final wine in batchToImport) {
-        await repo.addBottle(
-          cellarId: widget.cellarId,
-          wineName: wine.name,
-          producer: wine.producer,
-          vintage: wine.vintage,
-          wineType: wine.type,
-          country: wine.country,
-          region: wine.region,
-          appellation: wine.appellation,
-          quantity: wine.quantity,
-          purchasePrice: wine.purchasePrice,
-          currency: wine.currency,
-          bottleSize: wine.bottleSize,
-          rack: wine.rack,
-          shelf: wine.shelf,
-        );
-        count += wine.quantity;
-      }
-
-      // Remove imported candidates from list
-      setState(() {
-        _candidates.removeWhere((c) => batchToImport.contains(c));
-        _importedCount += count;
-        _isImporting = false;
-      });
-
-      notifyCellarChanged(ref, widget.cellarId);
-
-      if (!mounted) return;
-
-      // Plus de vidéo entre deux lots d'import (V2.3 · G2) : on n'interrompt pas quelqu'un
-      // qui met sa cave en ordre.
-      if (PolitiquePub.doitMontrer(emplacement: 'import_excel', premium: isPremium) && _candidates.isNotEmpty) {
-        await AdMobService().showRewardedAd(
-          emplacement: 'import_excel',
-          onRewardEarned: () {},
-          onAdDismissed: () {},
-        );
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(tr('✅ Lot de {count} bouteilles importé ! Prêt pour le lot suivant.', '✅ Batch of {count} bottles imported! Ready for the next batch.', {'count': count})),
-              backgroundColor: const Color(0xFF2E7D32),
-            ),
-          );
-        }
-      } else {
-        // Full completion
-        await showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 28),
-                const SizedBox(width: 10),
-                Text(tr('Import Terminé !', 'Import complete!')),
-              ],
-            ),
-            content: Text(
-              tr('Félicitations ! {importedCount} bouteilles ont été intégrées dans votre cave avec tous leurs détails sommelier.', 'Congratulations! {importedCount} bottles are now in your cellar, with all their sommelier details.', {'importedCount': _importedCount}),
-            ),
-            actions: [
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8B1E3F)),
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  context.pop();
-                },
-                child: Text(tr('Voir ma cave', 'See my cellar')),
-              ),
-            ],
-          ),
-        );
-      }
-    } catch (e) {
-      AppLogger.error('EXCEL_IMPORT', 'Import execution failed', e);
-      if (mounted) {
-        setState(() => _isImporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur lors de l\'enregistrement : {e}', 'Couldn\'t save: {e}', {'e': e})), backgroundColor: Colors.red),
-        );
-      }
+    if (erreur != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('{n} vin(s) importé(s). Les autres restent dans la liste : {e}', '{n} wine(s) imported. The others stay in the list: {e}',
+              {'n': resultat.ranges.length, 'e': messageDErreur(erreur)})),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
     }
+
+    // Des vins décochés restent dans la liste : on le dit, au lieu de « terminé ».
+    final restants = _candidates.length;
+    final voirMaCave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 28),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tr('Import Terminé !', 'Import complete!'))),
+          ],
+        ),
+        content: Text([
+          tr('Félicitations ! {importedCount} bouteilles ont été intégrées dans votre cave avec tous leurs détails sommelier.',
+              'Congratulations! {importedCount} bottles are now in your cellar, with all their sommelier details.', {'importedCount': _importedCount}),
+          if (restants > 0)
+            tr('{n} vin(s) que vous n\'avez pas coché(s) attendent encore dans la liste.', '{n} wine(s) you left unticked are still in the list.', {'n': restants}),
+        ].join('\n\n')),
+        actions: [
+          if (restants > 0) TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Revenir à la liste', 'Back to the list'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8B1E3F)),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('Voir ma cave', 'See my cellar')),
+          ),
+        ],
+      ),
+    );
+    if (mounted && voirMaCave != false) context.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isPremium = ref.watch(premiumProvider);
-
     final selectedCount = _candidates.where((c) => c.isSelected).length;
 
     return Scaffold(
@@ -357,23 +354,6 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                             tr('{selectedCount} / {candidates_length} vins sélectionnés', '{selectedCount} / {candidates_length} wines selected', {'selectedCount': selectedCount, 'candidates_length': _candidates.length}),
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          const Spacer(),
-                          if (!isPremium)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.lock_open, size: 14, color: Color(0xFF9A7B1C)),
-                                  const SizedBox(width: 4),
-                                  Text(tr('Gratuit : 15/lot', 'Free: 15 per batch'),
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF9A7B1C))),
-                                ],
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -514,29 +494,13 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!isPremium && selectedCount > _freeBatchSize)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.info_outline, size: 16, color: Color(0xFFD4AF37)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        tr('Import gratuit par lot de {freeBatchSize} vins (avec pause vidéo) ou instantané avec Privilège.', 'Free import in batches of {freeBatchSize} wines (with a video break), or instant with Privilege.', {'freeBatchSize': _freeBatchSize}),
-                                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             Row(
                               children: [
                                 Expanded(
                                   child: FilledButton.icon(
                                     onPressed: (_isImporting || selectedCount == 0)
                                         ? null
-                                        : () => _executeImport(isFreeBatch: true),
+                                        : _executeImport,
                                     style: FilledButton.styleFrom(
                                       backgroundColor: const Color(0xFF8B1E3F),
                                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -550,8 +514,8 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                                           )
                                         : const Icon(Icons.download_done, size: 20),
                                     label: Text(
-                                      !isPremium && selectedCount > _freeBatchSize
-                                          ? tr('Importer le 1er lot ({freeBatchSize} vins)', 'Import the first batch ({freeBatchSize} wines)', {'freeBatchSize': _freeBatchSize})
+                                      _isImporting
+                                          ? tr('Import : {n} / {total}', 'Importing: {n} / {total}', {'n': _faits, 'total': _aFaire})
                                           : tr('Importer les {selectedCount} vins', 'Import the {selectedCount} wines', {'selectedCount': selectedCount}),
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                     ),

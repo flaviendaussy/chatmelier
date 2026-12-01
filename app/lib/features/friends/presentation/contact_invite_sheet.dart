@@ -5,6 +5,7 @@ import '../../../shared/providers/auth_provider.dart';
 import '../../auth/domain/user_profile.dart';
 import '../data/friends_repository.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
 
 class ContactInviteSheet extends ConsumerStatefulWidget {
   final Set<String> existingFriendIds;
@@ -119,7 +120,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': e})), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)})), backgroundColor: Colors.redAccent),
         );
       }
     }

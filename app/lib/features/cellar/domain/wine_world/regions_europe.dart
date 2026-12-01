@@ -12,7 +12,7 @@ const List<RegionVin> regionsEurope = [
     pays: 'Allemagne',
     nom: 'Mosel',
     elevages: {'white': Elevage(ContenantElevage.foudre, 8)},
-    alias: ['mosel', 'moselle', 'saar', 'ruwer', 'bernkastel', 'piesport',
+    alias: ['mosella', 'mosel', 'moselle', 'saar', 'ruwer', 'bernkastel', 'piesport',
       'wehlen', 'urzig', 'graach'],
     cepages: ['Riesling'],
     longevites: {
@@ -93,7 +93,7 @@ const List<RegionVin> regionsEurope = [
     id: 'at_burgenland',
     pays: 'Autriche',
     nom: 'Burgenland & Styrie',
-    alias: ['burgenland', 'neusiedlersee', 'blaufrankisch', 'steiermark',
+    alias: ['mittelburgenland', 'sudsteiermark', 'weststeiermark', 'vulkanland steiermark', 'burgenland', 'neusiedlersee', 'blaufrankisch', 'steiermark',
       'styrie', 'leithaberg'],
     cepages: ['Blaufränkisch', 'Zweigelt', 'Sauvignon Blanc'],
     longevites: {

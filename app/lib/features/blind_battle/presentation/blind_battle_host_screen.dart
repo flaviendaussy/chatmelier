@@ -6,6 +6,9 @@ import '../../cellar/domain/wine.dart';
 import '../domain/blind_battle_models.dart';
 import '../data/blind_battle_service.dart';
 import 'widgets/stylized_chatmelier_qr.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/langue.dart';
 
 class BlindBattleHostScreen extends ConsumerStatefulWidget {
   final Bottle? initialBottle;
@@ -24,6 +27,7 @@ class _BlindBattleHostScreenState extends ConsumerState<BlindBattleHostScreen> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('battle_aveugle');
     _selectedBottle = widget.initialBottle;
     if (_selectedBottle?.wine != null) {
       _initSession(_selectedBottle!.wine!);
@@ -77,7 +81,7 @@ class _BlindBattleHostScreenState extends ConsumerState<BlindBattleHostScreen> {
 
     return bottlesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFFD4AF37))),
-      error: (e, st) => Center(child: Text('Erreur : $e', style: const TextStyle(color: Colors.white70))),
+      error: (e, st) => Center(child: Text(tr('Erreur : {e}', 'Error: {e}', {'e': messageDErreur(e)}), style: const TextStyle(color: Colors.white70))),
       data: (bottles) {
         final available = bottles.where((b) => b.quantity > 0 && b.wine != null).toList();
         if (available.isEmpty) {

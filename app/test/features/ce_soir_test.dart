@@ -82,6 +82,12 @@ void main() {
     }
     expect(find.text('Rouvrir « The Kitchin »'), findsOneWidget);
     expect(find.byType(BoutonSommelier), findsOneWidget);
+    // Caro, 24/10 et 29/11 : « À l'extérieur » au-dessus des deux tuiles, la carte en dessous.
+    double y(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(y('À L\'EXTÉRIEUR'), lessThan(y('Rejoindre une table')));
+    expect(y('Noter un vin bu dehors'), lessThan(y('Scanner la carte des vins')));
+    expect(y('Scanner la carte des vins'), lessThan(y('À LA MAISON')));
+    expect(find.text('À L\'EXTÉRIEUR'), findsOneWidget);
 
     await tester.tap(find.text('Scanner la carte des vins'));
     await tester.pumpAndSettle();

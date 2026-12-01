@@ -8,7 +8,9 @@
 
 import 'dart:convert';
 
+import 'package:chatmelier/features/auth/data/compte_complet.dart';
 import 'package:chatmelier/features/cellar/data/cellar_repository.dart';
+import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/offline/data/offline_storage_service.dart';
 import 'package:chatmelier/features/offline/data/sync_service.dart';
 import 'package:chatmelier/features/offline/domain/offline_action.dart';
@@ -30,6 +32,12 @@ class _FausseBase {
   bool coupureSurLesCaves = false;
   bool refusDesCaves = false;
 
+  /// Un compte né sans profil (Axel) : la clé étrangère refuse toute cave. [filet] : le serveur
+  /// sait le réparer (migration 082).
+  bool sansProfil = false;
+  bool filet = false;
+  int reparations = 0;
+
   http.Response _json(Object? corps, int statut) =>
       http.Response(jsonEncode(corps), statut, headers: {'content-type': 'application/json; charset=utf-8'});
 
@@ -49,10 +57,27 @@ class _FausseBase {
       return _json(objet ? null : source.values.toList(), 200);
     }
     if (req.method != 'POST') return http.Response('', 204);
+    if (table == 'rpc/assurer_mon_compte') {
+      if (!filet) return _json({'code': 'PGRST202', 'message': 'Could not find the function', 'details': null, 'hint': null}, 404);
+      reparations++;
+      final manquait = sansProfil;
+      sansProfil = false;
+      if (caves.isEmpty) caves['reparee'] = {'id': 'reparee', 'name': 'Ma Cave', 'owner_id': _moi, 'created_at': '2026-11-30T20:00:00Z'};
+      return _json({'profil': manquait, 'cave': 'reparee'}, 200);
+    }
+    if (table == 'profiles') return _json({'code': '42501', 'message': 'refus', 'details': null, 'hint': null}, 403);
     final corps = jsonDecode(req.body);
     final ligne = Map<String, dynamic>.from((corps is List ? corps.first : corps) as Map);
     switch (table) {
       case 'cellars':
+        if (sansProfil) {
+          return _json({
+            'code': '23503',
+            'message': 'insert or update on table "cellars" violates foreign key constraint "cellars_owner_id_fkey"',
+            'details': null,
+            'hint': null,
+          }, 409);
+        }
         if (refusDesCaves) {
           return _json({'code': 'PGRST204', 'message': "Could not find the 'radius_meters' column", 'details': null, 'hint': null}, 400);
         }
@@ -91,6 +116,7 @@ void main() {
   late OfflineStorageService stockage;
 
   setUp(() async {
+    CompteComplet.oublier();
     SharedPreferences.setMockInitialValues({});
     stockage = OfflineStorageService(await SharedPreferences.getInstance());
     base = _FausseBase();
@@ -187,6 +213,78 @@ void main() {
       final ensuite = await SyncService(supabase: supabase, offlineStorage: stockage, enrichir: false).processPendingActions();
       expect(ensuite.failed, 0, reason: ensuite.errors.join('\n'));
       expect(base.bouteilles.values.single['cellar_id'], isNot('autre'));
+    });
+  });
+
+  // Axel, 29/11 : « je ne peux pas ajouter de bouteille sans cave ». Sa cave était refusée par le
+  // serveur, et chaque bouteille scannée partait avec le message d'erreur.
+  group('une bouteille scannée ne se perd jamais', () {
+    Future<void> ajouter(CellarRepository depot) async {
+      final cave = await depot.caveOuRanger();
+      await depot.addBottle(
+        cellarId: cave,
+        wineName: 'Crozes-Hermitage',
+        vintage: 2021,
+        region: 'Vallée du Rhône',
+        purchaseLocation: 'Cave de la Place',
+        bottleSize: '150cl',
+        grapes: const [Grape(name: 'Syrah', pct: 100)],
+      );
+    }
+
+    test('le serveur refuse la cave : la bouteille attend, et se range le jour où le compte est réparé', () async {
+      base.sansProfil = true;
+      await ajouter(CellarRepository(supabase, stockage));
+      expect(base.bouteilles, isEmpty);
+      final provisoire = stockage.getCachedCellars().single;
+      expect(provisoire.id, startsWith('temp_'));
+      expect(stockage.getCachedBottles(provisoire.id).single.wine?.name, 'Crozes-Hermitage');
+
+      // Encore en panne : rien ne se perd.
+      var r = await SyncService(supabase: supabase, offlineStorage: stockage, enrichir: false).processPendingActions();
+      expect(r.failed, 2);
+      expect(stockage.getQueue(), hasLength(2));
+
+      // La 082 est collée : le compte se répare, il a une cave, la bouteille y entre.
+      CompteComplet.oublier();
+      base.filet = true;
+      r = await SyncService(supabase: supabase, offlineStorage: stockage, enrichir: false).processPendingActions();
+      expect(r.failed, 0, reason: r.errors.join('\n'));
+      expect(base.reparations, greaterThan(0));
+      final bouteille = base.bouteilles.values.single;
+      expect(base.caves, contains(bouteille['cellar_id']));
+      expect(bouteille['purchase_location'], 'Cave de la Place');
+      expect(bouteille['bottle_size'], '150cl');
+      expect((base.vins.values.single['grapes'] as List).single['name'], 'Syrah');
+      expect(stockage.getQueue(), isEmpty);
+    });
+
+    test('une cave née entre-temps accueille la bouteille : pas de seconde cave', () async {
+      base.refusDesCaves = true;
+      await ajouter(CellarRepository(supabase, stockage));
+      base.refusDesCaves = false;
+      base.caves['la-sienne'] = {'id': 'la-sienne', 'name': 'Ma Cave', 'owner_id': _moi, 'created_at': '2026-11-30T20:00:00Z'};
+      final r = await SyncService(supabase: supabase, offlineStorage: stockage, enrichir: false).processPendingActions();
+      expect(r.failed, 0, reason: r.errors.join('\n'));
+      expect(base.caves.keys, ['la-sienne']);
+      expect(base.bouteilles.values.single['cellar_id'], 'la-sienne');
+    });
+
+    test('avec le filet, la cave se crée du premier coup', () async {
+      base.sansProfil = true;
+      base.filet = true;
+      await ajouter(CellarRepository(supabase, stockage));
+      expect(base.bouteilles, hasLength(1));
+      expect(stockage.getQueue(), isEmpty);
+    });
+
+    test('un rechargement n\'efface pas la cave provisoire ni ses bouteilles', () async {
+      base.refusDesCaves = true;
+      final depot = CellarRepository(supabase, stockage);
+      await ajouter(depot);
+      final caves = await depot.getUserCellarsWithRole();
+      expect(caves.where((c) => '${c['cellar_id']}'.startsWith('temp_')), hasLength(1));
+      expect(stockage.getCachedBottles('${caves.last['cellar_id']}'), hasLength(1));
     });
   });
 }

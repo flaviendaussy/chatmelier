@@ -4,6 +4,8 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/cellar.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/messages_devant.dart';
 
 class EditCellarDialog extends ConsumerStatefulWidget {
   final Cellar cellar;
@@ -11,9 +13,9 @@ class EditCellarDialog extends ConsumerStatefulWidget {
   const EditCellarDialog({super.key, required this.cellar});
 
   static Future<void> show(BuildContext context, Cellar cellar) {
-    return showDialog(
-      context: context,
-      builder: (ctx) => EditCellarDialog(cellar: cellar),
+    return montrerAvecMessages(
+          context,
+          builder: (ctx) => EditCellarDialog(cellar: cellar),
     );
   }
 
@@ -174,7 +176,7 @@ class _EditCellarDialogState extends ConsumerState<EditCellarDialog> {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n?.cellarUpdateError('$e') ?? 'Erreur lors de la mise à jour : $e'),
+            content: Text(l10n?.cellarUpdateError(messageDErreur(e)) ?? messageDErreur(e)),
             backgroundColor: Colors.redAccent,
           ),
         );

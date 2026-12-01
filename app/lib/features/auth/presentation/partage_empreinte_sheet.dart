@@ -10,6 +10,7 @@ import '../../../shared/utils/langue.dart';
 import '../domain/taste_profile.dart';
 import 'widgets/carte_empreinte.dart';
 import 'widgets/radar_du_palais.dart';
+import '../domain/carte_des_gouts.dart';
 
 /// Montre l'empreinte telle qu'elle partira, puis la partage en image (P5).
 ///
@@ -22,14 +23,24 @@ class PartageEmpreinteSheet extends StatefulWidget {
   /// La famille montrée d'abord : celle de l'écran d'où l'on vient (V2.6).
   final String? famille;
 
-  const PartageEmpreinteSheet({super.key, required this.profil, this.nom, this.famille});
+  /// Sa carte des goûts, famille par famille (son propre palais) : l'image montre le nuage,
+  /// comme l'app (28/10).
+  final Map<String, AxeDeLaCarte> Function(String famille)? carteDe;
 
-  static Future<void> show(BuildContext context, {required TasteProfile profil, String? nom, String? famille}) {
+  const PartageEmpreinteSheet({super.key, required this.profil, this.nom, this.famille, this.carteDe});
+
+  static Future<void> show(
+    BuildContext context, {
+    required TasteProfile profil,
+    String? nom,
+    String? famille,
+    Map<String, AxeDeLaCarte> Function(String famille)? carteDe,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => PartageEmpreinteSheet(profil: profil, nom: nom, famille: famille),
+      builder: (_) => PartageEmpreinteSheet(profil: profil, nom: nom, famille: famille, carteDe: carteDe),
     );
   }
 
@@ -114,7 +125,7 @@ class _PartageEmpreinteSheetState extends State<PartageEmpreinteSheet> {
                 borderRadius: BorderRadius.circular(16),
                 child: RepaintBoundary(
                   key: _carte,
-                  child: CarteEmpreinte(profil: widget.profil, nom: widget.nom, famille: _famille),
+                  child: CarteEmpreinte(profil: widget.profil, nom: widget.nom, famille: _famille, carte: widget.carteDe?.call(_famille)),
                 ),
               ),
             ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../shared/services/accord_ia.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/services/nearby_places_service.dart';
@@ -13,7 +14,7 @@ import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/widgets/chatmelier_loader.dart';
 import '../../auth/data/taste_profile_service.dart';
-import '../../monetization/admob_config.dart';
+import '../../monetization/domain/reglages_de_la_pub.dart';
 import '../../monetization/admob_service.dart';
 import '../../monetization/domain/credits_ia.dart';
 import '../data/cartes_de_lieux_service.dart';
@@ -23,6 +24,10 @@ import '../domain/menu_wine.dart';
 import 'carte_du_lieu_vue.dart';
 import '../../../shared/utils/langue.dart';
 import 'explication_de_la_video.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/tous_les_lieux_sheet.dart';
+import 'etiquette_plutot_que_carte.dart';
 
 class MenuPhotoCaptureScreen extends ConsumerStatefulWidget {
   /// L'ardoise d'un bar (V2.3 · J4) plutôt qu'une carte : les prix au verre d'abord.
@@ -47,6 +52,16 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   // Où est-on ? (V2.3 · K6) : le lieu donne son nom à la carte et la partage avec la
   // personne suivante ; la carte qu'un autre a déjà scannée ici évite un scan.
   List<NearbyPlace> _lieuxProches = const [];
+
+  /// Ceux que la rangée montre : les huit plus proches, et celui qu'on a choisi plus loin.
+  List<NearbyPlace> get _lieuxEnPastilles {
+    final huit = _lieuxProches.take(8).toList();
+    final choisi = _lieuChoisi;
+    return [
+      if (choisi != null && _lieuxProches.any((l) => l.id == choisi.id) && !huit.any((l) => l.id == choisi.id)) choisi,
+      ...huit,
+    ];
+  }
   NearbyPlace? _lieuChoisi;
   ({double lat, double lon})? _position;
   bool _chercheLesLieux = false;
@@ -55,6 +70,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   @override
   void initState() {
     super.initState();
+    Usage.trace(widget.ardoise ? 'scan_ardoise' : 'scan_carte');
     AdMobService().assurerUnePubPrete();
     // Sans rien demander : si la position est déjà permise, les lieux viennent d'eux-mêmes.
     _chercherLesLieux(demander: false);
@@ -79,7 +95,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       return;
     }
     final resultats = await Future.wait([
-      lieux.getNearbyPlaces(latitude: pos.latitude, longitude: pos.longitude, maxResults: 8),
+      lieux.getNearbyPlaces(latitude: pos.latitude, longitude: pos.longitude, maxResults: 50),
       cartes.proches(pos.latitude, pos.longitude),
     ]);
     if (!mounted) return;
@@ -173,10 +189,22 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
               height: 36,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _lieuxProches.length,
+                // Les huit plus proches, puis la porte vers tous les autres.
+                itemCount: _lieuxEnPastilles.length + (_lieuxProches.length > _lieuxEnPastilles.length ? 1 : 0),
                 separatorBuilder: (_, __) => const SizedBox(width: 6),
                 itemBuilder: (_, i) {
-                  final lieu = _lieuxProches[i];
+                  if (i == _lieuxEnPastilles.length) {
+                    return ActionChip(
+                      key: const Key('tous_les_lieux'),
+                      label: Text(tr('Tous ({n})', 'All ({n})', {'n': _lieuxProches.length}), style: const TextStyle(fontSize: 12)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () async {
+                        final lieu = await TousLesLieuxSheet.choisir(context, _lieuxProches);
+                        if (lieu != null && mounted) _choisirLeLieu(lieu);
+                      },
+                    );
+                  }
+                  final lieu = _lieuxEnPastilles[i];
                   return ChoiceChip(
                     label: Text(lieu.displayLabel, style: const TextStyle(fontSize: 12)),
                     selected: _lieuChoisi?.id == lieu.id,
@@ -247,7 +275,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       if (mounted) {
         final isFr = Localizations.localeOf(context).languageCode == 'fr';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(trSi(isFr, 'Erreur lors de la prise de photo : {e}', 'Error taking photo: {e}', {'e': e}))),
+          SnackBar(content: Text(trSi(isFr, 'Erreur lors de la prise de photo : {e}', 'Error taking photo: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -267,7 +295,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       if (mounted) {
         final isFr = Localizations.localeOf(context).languageCode == 'fr';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(trSi(isFr, 'Erreur lors de la sélection de photos : {e}', 'Error selecting photos: {e}', {'e': e}))),
+          SnackBar(content: Text(trSi(isFr, 'Erreur lors de la sélection de photos : {e}', 'Error selecting photos: {e}', {'e': messageDErreur(e)}))),
         );
       }
     }
@@ -282,9 +310,9 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   /// pas chargé, `showRewardedAd` avait rendu la main aussitôt — et chacune se paie.
   bool _analyseDemandee = false;
 
-  /// Une vidéo accompagnera l'analyse : seulement là où AdMob existe (pas sur le web) et
+  /// Une vidéo accompagnera l'analyse : seulement si la pub est active (`politique_pub.videos`) et
   /// hors mode premium. Le bouton le dit avant qu'on appuie.
-  bool get _avecVideo => AdMobConfig.isPlatformSupported && !ref.watch(premiumProvider);
+  bool get _avecVideo => ReglagesDeLaPub.pubActive && !ref.watch(premiumProvider);
 
   Future<void> _startAnalysis() async {
     if (_capturedPages.isEmpty || _analyseDemandee) return;
@@ -292,6 +320,12 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
 
     try {
+      // L'accord de l'IA (iPhone) d'abord : sans lui, rien ne part, ni carte ni vidéo.
+      if (AccordIa.requis && !await AccordIa.obtenir()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AccordIa.refus)));
+        return;
+      }
+      if (!mounted) return;
       // La carte part à l'analyse AVANT la vidéo : le temps de la pub n'est plus du temps
       // perdu. Jusqu'ici l'analyse ne démarrait qu'à la fermeture de la pub (journaux du
       // 23/09 : pub fermée à 19:05:18, analyse lancée à 19:05:18).
@@ -309,7 +343,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
 
       var videoRegardee = false;
       var recompense = true;
-      if (!dejaRefuse && !ref.read(premiumProvider)) {
+      if (!dejaRefuse && ReglagesDeLaPub.pubActive && !ref.read(premiumProvider)) {
         final issue = Completer<bool>();
         final pubMontree = await AdMobService().showRewardedAd(
           emplacement: 'scan_carte',
@@ -355,11 +389,27 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       }
       if (menu == null) {
         messenger.showSnackBar(SnackBar(
-          // Sans le préfixe technique « Exception: », que voyait l'utilisateur.
-          content: Text(trSi(isFr, 'Erreur d\'analyse du menu : {v1}', 'Menu analysis failed: {v1}', {'v1': '$erreur'.replaceFirst('Exception: ', '')})),
+          // Une phrase, jamais l'exception brute ; le détail part au journal.
+          content: Text(trSi(isFr, 'Erreur d\'analyse du menu : {v1}', 'Menu analysis failed: {v1}', {'v1': messageDErreur(erreur ?? 'analyse sans résultat')})),
           backgroundColor: Colors.red.shade800,
         ));
         return;
+      }
+
+      // Un seul vin sur une seule photo : c'est souvent l'étiquette d'une bouteille. Trois des
+      // huit premiers scans de nouveaux venus se sont trompés de bouton (revue du 30/11).
+      if (EtiquettePlutotQueCarte.aProposer(vins: menu.wines.length, pages: _capturedPages.length, ardoise: widget.ardoise)) {
+        final photo = _capturedPages.single;
+        final etiquette = await EtiquettePlutotQueCarte.demander(context, menu.wines.firstOrNull?.name);
+        if (!mounted) return;
+        if (etiquette) {
+          final octets = await photo.readAsBytes();
+          if (!mounted) return;
+          context.pushReplacement('/review', extra: {'path': photo.path, 'bytes': octets});
+          return;
+        }
+        // Rien de lu, et ce n'est pas une étiquette : on reste, la photo est gardée.
+        if (menu.wines.isEmpty) return;
       }
 
       // Le lieu proche que la carte nomme (V2.5 · F9) : comme si on l'avait choisi, sous son
@@ -420,7 +470,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
         ardoise: widget.ardoise,
         // Sans lieu dit par la personne, ceux d'alentour : la carte dira peut-être duquel
         // elle vient (V2.5 · F9). Les noms seulement, jamais la position.
-        lieuxProches: restName == null ? [for (final l in _lieuxProches) l.name] : const [],
+        lieuxProches: restName == null ? [for (final l in _lieuxProches.take(20)) l.name] : const [],
         onStepUpdate: (step) {
           if (mounted) {
             setState(() => _currentStatusStep = step);

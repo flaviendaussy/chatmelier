@@ -1,4 +1,4 @@
-import 'package:chatmelier/features/config/garde_de_version.dart';
+import 'package:chatmelier/features/config/version_disponible.dart';
 import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,10 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => Langue.code = 'fr');
 
-  const disponible = ExigenceDeVersion(
+  const disponible = VersionDisponible(
     build: 84,
     lien: 'https://play.google.com/store/apps/details?id=com.chatmelier.chatmelier',
     buildIos: 84,
+    lienIos: 'https://apps.apple.com/app/id1234567890',
   );
   final jeudi = DateTime(2026, 10, 22, 9);
 
@@ -33,7 +34,7 @@ void main() {
             iphone: false, maintenant: jeudi.add(const Duration(days: 1)), dejaProposee: '84|2026-10-22'),
         isTrue);
     // Sur l'iPhone, seulement si une version iPhone est annoncée.
-    const androidSeul = ExigenceDeVersion(build: 84, lien: 'https://play.google.com/store/apps/details?id=x');
+    const androidSeul = VersionDisponible(build: 84, lien: 'https://play.google.com/store/apps/details?id=x');
     expect(PropositionDeMiseAJour.aProposer('1.10.0+83', androidSeul, iphone: true, maintenant: jeudi), isFalse);
   });
 
@@ -71,10 +72,11 @@ void main() {
     expect(find.text('Une nouvelle version est disponible'), findsNothing);
   });
 
-  testWidgets('sur l\'iPhone, c\'est TestFlight', (tester) async {
+  testWidgets('sur l\'iPhone, c\'est l\'App Store, et jamais TestFlight', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await ouvrir(tester, iphone: true);
-    expect(find.text('Ouvrir TestFlight'), findsOneWidget);
+    expect(find.text('Ouvrir l\'App Store'), findsOneWidget);
+    expect(find.textContaining('TestFlight'), findsNothing);
     await tester.tap(find.text('Plus tard'));
     await tester.pumpAndSettle();
   });

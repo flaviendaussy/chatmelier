@@ -29,9 +29,16 @@ class OfflineAction {
   /// cette marque ; la synchronisation la pose elle-même entre ses deux écritures.
   static const bouteilleDecompteeKey = '_bouteille_decomptee';
 
+  /// Marque une cave créée faute d'en avoir une : si la personne en a une au moment de
+  /// synchroniser (son compte vient d'être réparé), les bouteilles y vont.
+  static const siAucuneCaveKey = '_si_aucune_cave';
+
   final String id;
   final OfflineActionType type;
   final String? cellarId;
+
+  /// Le compte qui l'a fait : un geste ne part jamais dans le compte d'un autre.
+  final String? userId;
   final Map<String, dynamic> data;
   final String? localPhotoPath;
   final DateTime createdAt;
@@ -43,6 +50,7 @@ class OfflineAction {
     String? id,
     required this.type,
     this.cellarId,
+    this.userId,
     required this.data,
     this.localPhotoPath,
     DateTime? createdAt,
@@ -56,6 +64,7 @@ class OfflineAction {
         'id': id,
         'type': type.name,
         'cellar_id': cellarId,
+        if (userId != null) 'user_id': userId,
         'data': data,
         'local_photo_path': localPhotoPath,
         'created_at': createdAt.toIso8601String(),
@@ -71,6 +80,7 @@ class OfflineAction {
           orElse: () => OfflineActionType.addBottle,
         ),
         cellarId: json['cellar_id'] as String?,
+        userId: json['user_id'] as String?,
         data: Map<String, dynamic>.from(json['data'] as Map? ?? {}),
         localPhotoPath: json['local_photo_path'] as String?,
         createdAt: json['created_at'] != null
@@ -88,6 +98,7 @@ class OfflineAction {
     String? id,
     OfflineActionType? type,
     String? cellarId,
+    String? userId,
     Map<String, dynamic>? data,
     String? localPhotoPath,
     DateTime? createdAt,
@@ -100,6 +111,7 @@ class OfflineAction {
       id: id ?? this.id,
       type: type ?? this.type,
       cellarId: cellarId ?? this.cellarId,
+      userId: userId ?? this.userId,
       data: data ?? this.data,
       localPhotoPath: localPhotoPath ?? this.localPhotoPath,
       createdAt: createdAt ?? this.createdAt,

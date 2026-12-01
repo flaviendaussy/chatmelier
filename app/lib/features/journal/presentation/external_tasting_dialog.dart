@@ -29,6 +29,9 @@ import '../data/degustations_partagees.dart';
 import 'tasting_questionnaire_sheet.dart';
 import '../data/degustation_rapide.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/tous_les_lieux_sheet.dart';
 
 class ExternalTastingDialog extends ConsumerStatefulWidget {
   final String? initialWineName;
@@ -197,6 +200,16 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
   // Nearby & Custom Places Discovery
   Position? _currentPosition;
   List<NearbyPlace> _nearbyPlaces = [];
+
+  /// Ceux que la rangée montre : les douze plus proches, et celui qu'on a choisi plus loin.
+  List<NearbyPlace> get _lieuxEnPastilles {
+    final proches = _nearbyPlaces.take(12).toList();
+    final choisi = _selectedPlace;
+    return [
+      if (choisi != null && _nearbyPlaces.any((l) => l.id == choisi.id) && !proches.any((l) => l.id == choisi.id)) choisi,
+      ...proches,
+    ];
+  }
   bool _isLoadingPlaces = true;
   bool _rememberThisPlace = true;
   NearbyPlace? _selectedPlace;
@@ -228,6 +241,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('bu_dehors');
     _photoUrl = widget.photoUrl;
     _quickSearchController = TextEditingController();
     _nameController = TextEditingController(text: widget.initialWineName ?? '');
@@ -489,7 +503,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
       AppLogger.warning('EXTERNAL_TASTING', 'Quick text analysis error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.externalTastingAnalysisError('$e'))),
+          SnackBar(content: Text(l10n.externalTastingAnalysisError(messageDErreur(e)))),
         );
       }
     } finally {
@@ -499,8 +513,13 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
 
   Future<void> _detectNearbyPlaces() async {
     try {
-      final friends = await ref.read(friendsRepositoryProvider).getFriends();
-      final companionProfiles = await ref.read(tasteProfileServiceProvider).getProfiles();
+      // Tout ce qu'on lira de `ref`, lu d'avance : l'écran peut se fermer pendant l'attente (Caro,
+      // 29/11 : « Cannot use "ref" after the widget was disposed »).
+      final amis = ref.read(friendsRepositoryProvider);
+      final gouts = ref.read(tasteProfileServiceProvider);
+      final lieux = ref.read(nearbyPlacesServiceProvider);
+      final friends = await amis.getFriends();
+      final companionProfiles = await gouts.getProfiles();
       if (mounted) {
         setState(() {
           _friends = friends;
@@ -512,9 +531,10 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
       if (!mounted) return;
       _currentPosition = pos;
 
-      final places = await ref.read(nearbyPlacesServiceProvider).getNearbyPlaces(
+      final places = await lieux.getNearbyPlaces(
             latitude: pos?.latitude,
             longitude: pos?.longitude,
+            maxResults: 50,
           );
 
       if (!mounted) return;
@@ -689,7 +709,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
       if (mounted) {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.externalTastingSaveError('$e'))),
+          SnackBar(content: Text(l10n.externalTastingSaveError(messageDErreur(e)))),
         );
       }
     }
@@ -1223,7 +1243,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                ..._nearbyPlaces.map((place) {
+                ..._lieuxEnPastilles.map((place) {
                   final isSelected = _selectedPlace?.id == place.id ||
                       _contextController.text.trim().toLowerCase() == place.name.trim().toLowerCase();
                   return Padding(
@@ -1254,6 +1274,22 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                     ),
                   );
                 }),
+                if (_nearbyPlaces.length > _lieuxEnPastilles.length) ...[
+                  ActionChip(
+                    key: const Key('tous_les_lieux'),
+                    label: Text(tr('Tous ({n})', 'All ({n})', {'n': _nearbyPlaces.length}), style: const TextStyle(fontSize: 11.5)),
+                    onPressed: () async {
+                      final place = await TousLesLieuxSheet.choisir(context, _nearbyPlaces);
+                      if (place == null || !mounted) return;
+                      setState(() {
+                        _selectedPlace = place;
+                        _contextController.text = place.name;
+                        _showCustomPlaceInput = false;
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 // Button to enter custom friend place (e.g. Chez Dimitri)
                 ActionChip(
                   avatar: const Icon(Icons.add_home, size: 16, color: Color(0xFF8B1E3F)),

@@ -22,12 +22,11 @@ import 'cellar_filter_sheet.dart';
 import 'cellar_switcher_sheet.dart';
 import 'cellar_food_pairing_sheet.dart';
 import 'cellar_gap_analyzer_sheet.dart';
-import '../../sommelier/presentation/guest_matcher_sheet.dart';
+import 'choisir_ensemble.dart';
 import 'create_cellar_dialog.dart';
 import 'shelf_grid_view_sheet.dart';
 import '../data/favorite_wines_service.dart';
 import 'cellar_proximity_banner.dart';
-import '../../auth/presentation/mandatory_username_dialog.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../../shared/widgets/offline_sync_banner.dart';
 import '../../../shared/widgets/grape_chart.dart';
@@ -36,6 +35,8 @@ import '../../../shared/widgets/notification_bell_button.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/onglets.dart';
+import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/messages_devant.dart';
 
 enum CellarViewMode { grid, list }
 
@@ -102,13 +103,14 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
   @override
   void initState() {
     super.initState();
+    Usage.trace('cave');
     _loadGroupByPreference();
     _loadSortByPreference();
     _loadViewModePreference();
     _loadTotalCostsPreference();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await MandatoryUsernameDialog.checkAndPromptIfNeeded(context, ref);
-      // Puis, une seule fois et seulement pour un palais vierge : le palais de départ.
+      // Une seule fois, et seulement pour un palais vierge : le palais de départ. (Le pseudo se
+      // demande là où il sert : chez les amis.)
       if (mounted) await PalaisDeDepartSheet.proposerSiBesoin(context, ref);
       if (mounted) await _arriverSurCeSoirSiLaCaveEstVide();
     });
@@ -889,9 +891,9 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                           backgroundColor: const Color(0xFF8B1E3F),
                         ),
-                        onPressed: () => showDialog(
-                          context: context,
-                          builder: (ctx) => const CreateCellarDialog(),
+                        onPressed: () => montrerAvecMessages(
+          context,
+          builder: (ctx) => const CreateCellarDialog(),
                         ),
                       ),
                     ],
@@ -1259,11 +1261,13 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             ),
             const SizedBox(width: 8),
 
-            // Guest Matcher (Accord Multi-Palais)
+            // Choisir ensemble (28/10) : la table du restaurant, dans la cave — QR, code,
+            // matchmaker. Remplace l'accord multi-palais, qui ne connaissait que les convives
+            // saisis sur ce téléphone.
             ActionChip(
               avatar: const Text('👥', style: TextStyle(fontSize: 14)),
               label: Text(
-                trSi(isFr, 'Accord Multi-Palais', 'Guest Matcher'),
+                trSi(isFr, 'Choisir ensemble', 'Choose together'),
                 style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
               ),
               backgroundColor: Theme.of(context).brightness == Brightness.dark
@@ -1272,7 +1276,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               side: const BorderSide(color: Color(0xFF8B1E3F), width: 1.2),
               onPressed: () {
                 HapticFeedback.mediumImpact();
-                GuestMatcherSheet.show(context);
+                ChoisirEnsemble.ouvrir(context, ref, bouteilles: displayedBottles, nomDeLaCave: currentDisplayName);
               },
             ),
             const SizedBox(width: 8),

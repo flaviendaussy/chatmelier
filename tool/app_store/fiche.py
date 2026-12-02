@@ -210,7 +210,10 @@ def main():
                 if e.statut != 404:
                     raise
                 d = None
+            if d and (d.get('attributes') or {}).get('notes') == fiche['notes']:
+                return 'déjà en place'
             if d:
+                # Une fois créée, Apple ne la modifie qu'avec les coordonnées de contact (les vôtres), qu'on ne dépose pas.
                 apple('PATCH', f"/v1/appStoreReviewDetails/{d['id']}", ressource('appStoreReviewDetails', {'notes': fiche['notes']}, id_=d['id']))
             else:
                 apple('POST', '/v1/appStoreReviewDetails', ressource(

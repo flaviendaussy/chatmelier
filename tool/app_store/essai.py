@@ -127,6 +127,8 @@ class Faux(BaseHTTPRequestHandler):
                 recu = b''.join(v for _, v in sorted(ENVOIS.get(p[1], {}).items()))
                 if at.get('uploaded') and (len(recu) != r['attributes']['fileSize'] or hashlib.md5(recu).hexdigest() != at['sourceFileChecksum']):
                     return self.err(409, 'CHECKSUM', f'{len(recu)} octets reçus')
+            if p[0] == 'appStoreReviewDetails' and not {**r['attributes'], **at}.get('contactPhone'):
+                return self.err(409, 'ENTITY_ERROR.ATTRIBUTE.REQUIRED', "You must provide a value for the attribute 'contactPhone'")
             r['attributes'].update(at); r['liens'].update(liens)
             return self.rep(200, {'data': r})
         if p[0] in ('appInfoLocalizations', 'appStoreVersionLocalizations') and any(x['attributes']['locale'] == at['locale'] for x in de(p[0], **liens)):

@@ -286,9 +286,10 @@ BEGIN
    WHERE n.nspname = 'public' AND p.proname IN ('get_wines_needing_revaluation', 'record_wine_valuation', 'est_bloque', 'sont_amis', 'entrer_par_invitation', 'demander_le_push', 'prevenir_du_partage', 'signalement_recu', 'pseudo_unique', 'invitation_intouchable', 'purger_donnees_utilisateur')
      AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('anon', p.oid, 'EXECUTE'));
   IF v_txt IS NOT NULL THEN RAISE EXCEPTION 'FAILLE : fonctions internes appelables : %', v_txt; END IF;
-  SELECT count(*) INTO v_n FROM public.app_config WHERE (cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb) OR (cle = 'admin_detail_nominatif' AND valeur = 'false'::jsonb);
-  IF v_n <> 2 THEN RAISE EXCEPTION 'les ouvertures de la phase de test ne sont pas refermées (%)', v_n; END IF;
-  RAISE NOTICE '✓ 083 : chemins de recherche fixés, fonctions internes fermées, phase de test refermée';
+  -- La console nominative, éteinte par la 083, est rallumée par 20261202014000 tant que dure la phase de test.
+  SELECT count(*) INTO v_n FROM public.app_config WHERE cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb;
+  IF v_n <> 1 THEN RAISE EXCEPTION 'l''IA n''est plus réservée aux sessions (%)', v_n; END IF;
+  RAISE NOTICE '✓ 083 : chemins de recherche fixés, fonctions internes fermées, IA réservée aux sessions';
 END $$;
 
 DO $$

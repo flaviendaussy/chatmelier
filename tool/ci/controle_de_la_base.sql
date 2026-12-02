@@ -17,7 +17,8 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
   ('chemins de recherche fixés',        NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace LEFT JOIN pg_depend d ON d.objid = p.oid AND d.deptype = 'e'
                                           WHERE n.nspname = 'public' AND p.prosecdef AND p.prokind = 'f' AND d.objid IS NULL
                                             AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%'))),
-  ('phase de test refermée',            (SELECT count(*) FROM app_config WHERE (cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb) OR (cle = 'admin_detail_nominatif' AND valeur = 'false'::jsonb)) = 2),
+  -- La console nominative reste un choix de Flavien (Réglages) jusqu'à la sortie publique : pas contrôlée.
+  ('IA réservée aux sessions',          EXISTS (SELECT 1 FROM app_config WHERE cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb)),
   ('facture de l''IA',                   to_regprocedure('public.consommer_suite_de_scan(uuid,uuid)') IS NOT NULL
                                           AND EXISTS (SELECT 1 FROM app_config WHERE cle = 'quotas_ia' AND valeur ? 'fiche_recherche')),
   ('ménage de nuit planifié',           CASE WHEN to_regclass('cron.job') IS NULL THEN true ELSE

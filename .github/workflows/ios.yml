@@ -21,6 +21,10 @@ on:
         description: "Signer et envoyer sur TestFlight"
         type: boolean
         default: false
+      activer_apple:
+        description: "Cocher d'abord « Sign in with Apple » chez Apple, s'il ne l'est pas"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -86,6 +90,17 @@ jobs:
             --dart-define=FIREBASE_IOS_APP_ID="$FIREBASE_IOS_APP_ID" \
             --dart-define=FIREBASE_IOS_API_KEY="$FIREBASE_IOS_API_KEY" \
             --dart-define=FIREBASE_IOS_BUNDLE_ID="$FIREBASE_IOS_BUNDLE_ID"
+
+      # L'app demande le droit « Sign in with Apple » : sans la case cochée sur l'identifiant, la
+      # signature échoue. Le cocher périme le profil d'avant ; l'étape suivante n'en prend que de
+      # valides et en recrée un (rien à supprimer à la main).
+      - name: Se connecter avec Apple
+        if: ${{ inputs.envoyer && inputs.activer_apple }}
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: python3 tool/app_store/activer_apple.py
 
       # Certificat de distribution et profil App Store, créés au premier passage puis
       # réutilisés (outils libres de Codemagic, sans compte Codemagic).

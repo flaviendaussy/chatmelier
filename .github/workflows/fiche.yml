@@ -1,0 +1,60 @@
+name: Fiche App Store
+
+# Dépose la fiche dans App Store Connect : textes, captures, catégories, build, notes pour l'examinateur.
+# Ne soumet rien et ne publie rien. À la main : onglet Actions → Fiche App Store → Run workflow, ou
+# `gh workflow run fiche.yml`. Les captures viennent de la version GitHub « captures-<numéro> » (un zip :
+# iphone_6.9/<langue>/*.png, iphone_6.3/<langue>/*.png), pour ne pas alourdir le dépôt.
+#
+# Les trois secrets sont ceux du build iPhone (ios.yml). GitHub les masque dans les journaux, et l'outil
+# n'imprime ni jeton, ni adresse d'envoi signée (tool/app_store/essai.py le vérifie).
+
+on:
+  workflow_dispatch:
+    inputs:
+      captures:
+        description: "Déposer aussi les captures"
+        type: boolean
+        default: true
+      build:
+        description: "Choisir le build de la version (il doit être traité par Apple)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fiche
+  cancel-in-progress: false
+
+jobs:
+  fiche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Code
+        uses: actions/checkout@v4
+
+      - name: L'outil, contre un faux serveur
+        run: python3 tool/app_store/essai.py
+
+      - name: Captures
+        if: ${{ inputs.captures }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep '^version: ' app/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          gh release download "captures-$version" --repo "$GITHUB_REPOSITORY" --pattern captures_iphone.zip --dir "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/captures" && unzip -q "$RUNNER_TEMP/captures_iphone.zip" -d "$RUNNER_TEMP/captures"
+
+      - name: Déposer
+        env:
+          AVEC_BUILD: ${{ inputs.build }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          options=()
+          [ -d "$RUNNER_TEMP/captures" ] && options+=(--captures "$RUNNER_TEMP/captures")
+          [ "$AVEC_BUILD" = true ] || options+=(--sans-build)
+          python3 tool/app_store/fiche.py "${options[@]}"

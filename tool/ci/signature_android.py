@@ -4,11 +4,13 @@
     signature_android.py poser      upload-keystore.jks et key.properties, depuis les secrets de l'environnement
     signature_android.py verifier   l'AAB est signé par cette clé, et ne porte aucune clé inattendue
     signature_android.py effacer    les deux fichiers (à appeler quoi qu'il arrive)
+    signature_android.py play       le secret du Play Store est-il bien le JSON d'un compte de service ?
 
 Rien de secret ne s'imprime : les journaux du dépôt sont publics.
 """
 import base64
 import binascii
+import json
 import os
 import pathlib
 import re
@@ -94,6 +96,21 @@ def verifier():
     print(f'✅ AAB signé par la clé de publication, {AAB.stat().st_size // 1024 // 1024} Mo, aucune clé inattendue.')
 
 
+def play():
+    """Avant de construire : un mauvais secret ne se découvrait qu'après vingt minutes, et l'action citait son début
+    dans le journal, qui est public. On n'en dit que la forme."""
+    brut = secret('PLAY_SERVICE_ACCOUNT_JSON').strip()
+    try:
+        lu = json.loads(brut)
+    except ValueError:
+        sys.exit('❌ PLAY_SERVICE_ACCOUNT_JSON n’est pas du JSON : il faut tout le contenu du fichier .json du compte de '
+                 'service (il commence par « { » et contient « "type": "service_account" »).')
+    manque = [c for c in ('type', 'client_email', 'private_key') if not lu.get(c)] if isinstance(lu, dict) else ['tout']
+    if manque or lu.get('type') != 'service_account':
+        sys.exit(f"❌ PLAY_SERVICE_ACCOUNT_JSON est du JSON, mais pas celui d'un compte de service (manque : {', '.join(manque) or 'type'}).")
+    print('Compte de service du Play Store : bien formé.')
+
+
 def effacer():
     for f in (CLE, REGLAGES):
         if f.exists():
@@ -103,7 +120,7 @@ def effacer():
 
 
 if __name__ == '__main__':
-    gestes = {'poser': poser, 'verifier': verifier, 'effacer': effacer}
+    gestes = {'poser': poser, 'verifier': verifier, 'effacer': effacer, 'play': play}
     if sys.argv[1:] and sys.argv[1] in gestes:
         # Ce script écrit et efface la clé : jamais sur l'ordinateur de Flavien, où elle est la seule copie locale.
         if os.environ.get('GITHUB_ACTIONS') != 'true':

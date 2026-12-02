@@ -53,6 +53,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Le secret du Play Store
+        if: ${{ inputs.envoyer }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python3 tool/ci/signature_android.py play
+
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -157,7 +163,7 @@ jobs:
           packageName: com.chatmelier.chatmelier
           releaseFiles: app/build/app/outputs/bundle/release/app-release.aab
           releaseName: ${{ env.CHATMELIER_VERSION }}
-          track: ${{ inputs.piste }}
+          tracks: ${{ inputs.piste }}
           status: ${{ inputs.statut }}
           mappingFile: ${{ steps.r8.outputs.fichier }}
           whatsNewDirectory: app/android/whatsnew

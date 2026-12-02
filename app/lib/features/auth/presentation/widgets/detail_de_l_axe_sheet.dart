@@ -7,6 +7,7 @@ import '../../data/corrections_de_la_carte.dart';
 import '../../domain/carte_des_gouts.dart';
 import '../../domain/palais.dart';
 import 'radar_du_palais.dart';
+import 'wine_taste_radar_chart.dart';
 
 /// Ce que les vins goûtés disent d'un axe (la carte des goûts, 28/10) : la phrase, puis les
 /// vins, du bout bas au bout haut de l'axe, chacun avec sa place et sa note. Pas de second
@@ -63,14 +64,7 @@ class DetailDeLAxeSheet extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: RadarDuPalais.couleurDeLaNote(v.note, axe.seuil),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
+                      GlypheDuVin(RadarDuPalais.avisDeLaNote(v.note, axe.seuil)),
                       const SizedBox(width: 10),
                       Expanded(child: Text(v.nom, maxLines: 1, overflow: TextOverflow.ellipsis)),
                       const SizedBox(width: 8),

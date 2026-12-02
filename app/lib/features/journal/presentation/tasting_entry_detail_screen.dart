@@ -25,6 +25,7 @@ import '../../auth/data/taste_profile_service.dart';
 import '../../../config/router.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class TastingEntryDetailScreen extends ConsumerStatefulWidget {
   final TastingEntry entry;
@@ -133,7 +134,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
         text: _lieu ?? widget.entry.locationName ?? '');
     final nouveau = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => LibereALaFermeture(controleurs: [champ], child: AlertDialog(
         title: Text(trSi(isFr, 'Lieu de dégustation', 'Tasting location')),
         content: TextField(
           controller: champ,
@@ -155,7 +156,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
             child: Text(trSi(isFr, 'Enregistrer', 'Save')),
           ),
         ],
-      ),
+      )),
     );
     if (nouveau == null || !mounted) return;
 
@@ -236,7 +237,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   /// fiche doublait encore toute note ≤ 5 : un 3,5/10 décevant s'y lisait 7/10 (V2 · S2).
   String _formatRatingScore(double? note) {
     if (note == null) return '-';
-    return note % 1 == 0 ? '${note.toInt()} / 10' : '${note.toStringAsFixed(1)} / 10';
+    return '${note % 1 == 0 ? note.toInt() : aUneDecimale(note)} / 10';
   }
 
   String _getSommelierVerdict(double? note, {bool isFr = true}) {
@@ -286,8 +287,10 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
         ? '${entry.vintage}'
         : (trSi(isFr, 'Non Millésimé (NM)', 'Non-Vintage (NV)'));
     final wineType = entry.wineType ?? wine?.type ?? 'red';
-    final ratingStr = _formatRatingScore(_noteAffichee);
-    final verdict = _getSommelierVerdict(_noteAffichee, isFr: isFr);
+    // Bu ensemble, et pas encore noté par moi : ni la note de l'autre, ni ses mots (`NoteMasquee`).
+    final masquee = ref.watch(noteMasqueeProvider)(widget.entry);
+    final ratingStr = masquee ? '🙈' : _formatRatingScore(_noteAffichee);
+    final verdict = masquee ? tr('après la vôtre', 'after yours') : _getSommelierVerdict(_noteAffichee, isFr: isFr);
     final dateFormatted = DateFormat(
       trSi(isFr, 'EEEE d MMMM yyyy à HH:mm', 'EEEE, MMMM d, yyyy at h:mm a'),
       trSi(isFr, 'fr_FR', 'en_US'),
@@ -317,7 +320,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
               IconButton(
                 icon: const Icon(Icons.share_outlined),
                 tooltip: trSi(isFr, 'Partager cette dégustation', 'Share this tasting'),
-                onPressed: () => _shareTasting(isFr: isFr),
+                onPressed: masquee ? null : () => _shareTasting(isFr: isFr),
               ),
               // La suppression vit dans le menu et non en clair : elle doit être atteignable
               // sans être à portée de pouce distrait. Celle d'un autre membre n'est pas à soi.
@@ -630,7 +633,15 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                         ],
 
                         // Notes de dégustation & Arômes
-                        if (entry.tastingNotes != null && entry.tastingNotes!.isNotEmpty) ...[
+                        if (masquee) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            tr('Vous avez bu ce vin ensemble : notez-le d\'abord, la note et les mots de l\'autre se montreront ensuite.',
+                                'You drank this wine together: rate it first, then the other person\'s rating and words will show.'),
+                            style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: isDark ? Colors.white70 : Colors.black87),
+                          ),
+                        ],
+                        if (!masquee && entry.tastingNotes != null && entry.tastingNotes!.isNotEmpty) ...[
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -658,7 +669,8 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                           ),
                         ],
                         const SizedBox(height: 16),
-                        SizedBox(
+                        // Le débriefing dit la note : il attend aussi.
+                        if (!masquee) SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(

@@ -109,6 +109,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
   }
 
+  /// La vidéo a été fermée avant la fin : ce que la lecture rend ensuite ne remplit plus rien.
+  /// Elle le faisait quand même, quelques secondes après avoir dit « regardez la vidéo ».
+  bool _videoAbandonnee = false;
+
+  /// Regardée jusqu'au bout : elle vaut pour cette photo, même si la lecture échoue et se rejoue.
+  bool _videoCreditee = false;
+
+  /// La lecture partie avec une vidéo abandonnée : déjà payée, rendue si la personne change d'avis.
+  Future<ScanResult?>? _lectureMiseDeCote;
+
   void _checkAndTriggerAnalysis() async {
     final isPremium = ref.read(premiumProvider);
     final uid = ref.read(supabaseProvider).auth.currentUser?.id;
@@ -117,13 +127,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     // (web, hors ligne, pas de pub), la lecture passe aussi : la faute n'est pas à la personne.
     final pub = AdMobService();
     final montrer = ReglagesDeLaPub.pubActive &&
+        !_videoCreditee &&
         PolitiquePub.doitMontrer(emplacement: 'scan_etiquette', premium: isPremium, scansEtiquetteDejaFaits: dejaFaits);
     if (!montrer || !pub.isReady) {
       if (montrer) {
         AppLogger.info('ADMOB', 'Vidéo indisponible : scan_etiquette');
       }
-      unawaited(PolitiquePub.compterUnScanEtiquette(uid));
-      await _analyzeImage(runPrompts: true);
+      _videoAbandonnee = false;
+      // Une lecture ratée ne compte pas parmi les offertes.
+      if (await _analyzeImage(runPrompts: true) != null) unawaited(PolitiquePub.compterUnScanEtiquette(uid));
       return;
     }
 
@@ -146,15 +158,30 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       });
       return;
     }
-    unawaited(PolitiquePub.compterUnScanEtiquette(uid));
 
     // 🚀 UX Optimization: Parallelize AI image analysis in background WHILE the ad plays
     // User experiences ~0 seconds perceived waiting time after closing the video!
-    ScanResult? analysisResult;
-    final analysisFuture = _analyzeImage(runPrompts: false).then((res) {
-      analysisResult = res;
-      return res;
-    });
+    final deCote = _lectureMiseDeCote;
+    _lectureMiseDeCote = null;
+    _videoAbandonnee = false;
+    Future<ScanResult?> lire() => _analyzeImage(runPrompts: false).then((res) {
+          if (res != null) unawaited(PolitiquePub.compterUnScanEtiquette(uid));
+          return res;
+        });
+    final analysisFuture = deCote == null ? lire() : deCote.then((res) async => res ?? await lire());
+
+    Future<void> finir({bool creditee = false}) async {
+      _videoCreditee = creditee;
+      final res = await analysisFuture;
+      if (res == null || !mounted) return;
+      if (deCote != null) {
+        setState(() {
+          _analysisError = null;
+          _remplirDepuis(res);
+        });
+      }
+      await _runPostAnalysisPrompts(res);
+    }
 
     // AdMobService appelle SOIT onRewardEarned, SOIT onAdDismissed — jamais les deux
     // (admob_service.dart:226-231). La récompense doit donc être traitée dans
@@ -164,17 +191,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     // 6 bouteilles, alerte de doublon en cave. Celui qui coupait la vidéo, si.
     final showedAdMob = await AdMobService().showRewardedAd(
       emplacement: 'scan_etiquette',
-      onRewardEarned: () async {
-        if (!mounted) return;
-        final res = analysisResult ?? await analysisFuture;
-        if (res != null && mounted) {
-          await _runPostAnalysisPrompts(res);
-        }
-      },
+      onRewardEarned: () => unawaited(finir(creditee: true)),
+      // Une pub qui ne s'affiche pas n'est pas la faute de la personne : la lecture suit son cours.
+      // Sans ceci, elle était traitée comme une vidéo abandonnée.
+      onAdFailedToShow: () => unawaited(finir()),
       onAdDismissed: () {
         if (!mounted) return;
-        debugPrint('[ReviewScreen] Rewarded ad dismissed without reward. Discarding analysis.');
+        _videoAbandonnee = true;
+        _lectureMiseDeCote = analysisFuture;
+        debugPrint('[ReviewScreen] Rewarded ad dismissed without reward. Setting the analysis aside.');
         setState(() {
+          _analysisError = tr('Vidéo interrompue. Regardez la vidéo jusqu\'au bout pour débloquer l\'analyse IA.', 'Video interrupted. Watch the video to the end to unlock the AI analysis.');
           _scanResult = null;
           _nameCtrl.clear();
           _producerCtrl.clear();
@@ -182,23 +209,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           _isAnalyzing = false;
           _ignoreUndetected = true;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('Vidéo interrompue. Regardez la vidéo jusqu\'au bout pour débloquer l\'analyse IA.', 'Video interrupted. Watch the video to the end to unlock the AI analysis.')),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
       },
     );
 
     // If AdMob did not show (no fill, offline, web, or ad not ready yet):
     // "Juste de l'admob ou rien": directly unlock the scan without fake ads!
-    if (!showedAdMob && mounted) {
-      final res = analysisResult ?? await analysisFuture;
-      if (res != null && mounted) {
-        await _runPostAnalysisPrompts(res);
-      }
-    }
+    if (!showedAdMob && mounted) await finir();
   }
 
   void _prefillFromExisting(Bottle b) {
@@ -258,7 +274,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         imageBytes: widget.imageBytes,
         languageCode: currentLang,
         onLecture: (lu) {
-          if (!mounted) return;
+          if (!mounted || _videoAbandonnee) return;
           luDabord = true;
           setState(() {
             _remplirDepuis(lu);
@@ -269,7 +285,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       );
       if (!description.isCompleted) description.complete();
 
-      if (mounted) {
+      if (mounted && !_videoAbandonnee) {
         setState(() {
           // Lu d'abord : la personne a pu corriger le formulaire ; seule la fiche (notes,
           // cépages, garde) change.
@@ -293,7 +309,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       final enRoute = _descriptionEnRoute;
       if (enRoute != null && !enRoute.isCompleted) enRoute.complete();
       AppLogger.error('REVIEW_SCREEN', 'Image scan failed', e, stack);
-      if (mounted) {
+      if (mounted && !_videoAbandonnee) {
         setState(() {
           _analysisError = e is ErreurDite && e.phrase == AccordIa.refus
               ? AccordIa.refus

@@ -16,12 +16,15 @@ const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.chatmelier
 // L'App Store, dès que l'app y est (29/10) : `app_config.liens_stores.app_store`, posé le jour
 // de la sortie. Tant qu'il manque, l'iPhone garde son « bientôt ».
 let APP_STORE = null;
+// La page ne l'attend jamais, et trois secondes au plus (audit 1.3) : vrai s'il est arrivé.
 async function lireLienAppStore() {
   try {
-    const r = await fetch(`${API}/rest/v1/app_config?select=valeur&cle=eq.liens_stores`, { headers: { apikey: CLE } });
+    const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(3000) : undefined;
+    const r = await fetch(`${API}/rest/v1/app_config?select=valeur&cle=eq.liens_stores`, { headers: { apikey: CLE }, signal });
     const lien = (await r.json())?.[0]?.valeur?.app_store;
-    if (typeof lien === 'string' && lien.startsWith('https://apps.apple.com/')) APP_STORE = lien;
+    if (typeof lien === 'string' && lien.startsWith('https://apps.apple.com/')) { APP_STORE = lien; return true; }
   } catch { /* rien : l'iPhone garde son « bientôt » */ }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -40,6 +43,13 @@ document.documentElement.lang = LANGUE;
 
 const TEXTES = {
   fr: {
+    ageTitre: 'Chatmelier parle de vin',
+    ageAide: 'Il est réservé aux personnes qui ont l\'âge légal de boire de l\'alcool dans leur pays.',
+    ageOui: 'J\'ai l\'âge légal',
+    ageNon: 'Je ne l\'ai pas',
+    ageRefus: 'Chatmelier est réservé aux personnes qui ont l\'âge légal de boire de l\'alcool. Il vous attendra.',
+    ageRevenir: 'Revenir',
+    moderation: 'L\'abus d\'alcool est dangereux pour la santé. À consommer avec modération.',
     codeTitre: 'Rejoindre une table',
     codeAide: 'Le code à six caractères affiché sur le téléphone de l\'hôte.',
     codeOk: 'Rejoindre',
@@ -105,21 +115,21 @@ const TEXTES = {
     divise: 'Celui qui divise : {vin} ({visages}).',
     chacun: 'Le préféré de chacun : {liste}.',
     changer: 'changer',
-    exemples: {
-      tanins: 'Ce qui assèche la bouche, comme un thé trop infusé. Marqués dans un Madiran, discrets dans un Beaujolais.',
-      corps: 'Le poids du vin en bouche : léger comme du lait écrémé, ou ample comme de la crème.',
-      acidite: 'Ce qui fait saliver et donne de la fraîcheur, comme un zeste de citron. Vive dans un Chablis.',
-      boise: 'La vanille, le toasté ou le fumé que donne l\'élevage en fût de chêne.',
-      fruit: 'L\'intensité des arômes de fruits : cerise, cassis, pêche…',
-      mineralite: 'Une sensation saline, de pierre mouillée ou de craie, typique d\'un Chablis ou d\'un Sancerre.',
-    },
-    axes: { tanins: 'Tanins', corps: 'Corps', acidite: 'Acidité', boise: 'Boisé', fruit: 'Fruit', mineralite: 'Minéralité' },
     couleursNoms: { Rouge: 'Rouge', Blanc: 'Blanc', 'Rosé': 'Rosé', Bulles: 'Bulles' },
-    aversionsNoms: { tanin: 'Tanins durs', 'boisé': 'Boisé marqué', acide: 'Acidité vive' },
+    aversionsNoms: { tanin: 'Tanins durs', 'boisé': 'Boisé marqué', acide: 'Acidité vive', 'sucré': 'Vins sucrés' },
+    // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
+    curseurs: [['sweetness', 'Sec', 'Doux'], ['acidity', 'Rond', 'Vif'], ['body', 'Léger', 'Puissant'], ['tannin', 'Tanins souples', 'Tanins fermes'], ['oak', 'Sans bois', 'Boisé']],
     votrePlat: 'Ce que vous mangez (le plus proche)',
     platsNoms: { viande: '🥩 Viande rouge', poisson: '🐟 Poisson, fruits de mer', volaille: '🍗 Volaille, porc, veau', fromage: '🧀 Fromages', pates: '🍝 Pâtes, risotto, pizza', dessert: '🍰 Dessert' },
   },
   en: {
+    ageTitre: 'Chatmelier is about wine',
+    ageAide: 'It is for people of legal drinking age in their country.',
+    ageOui: 'I am of legal drinking age',
+    ageNon: 'I am not',
+    ageRefus: 'Chatmelier is for people of legal drinking age. It will wait for you.',
+    ageRevenir: 'Back',
+    moderation: 'Alcohol abuse is dangerous for your health. Drink responsibly.',
     codeTitre: 'Join a table',
     codeAide: 'The six-character code shown on the host\'s phone.',
     codeOk: 'Join',
@@ -185,21 +195,21 @@ const TEXTES = {
     divise: 'The one that divides: {vin} ({visages}).',
     chacun: 'Everyone\'s favourite: {liste}.',
     changer: 'change',
-    exemples: {
-      tanins: 'What dries your mouth, like over-brewed tea. Firm in a Madiran, soft in a Beaujolais.',
-      corps: 'The weight in your mouth: skimmed milk, or cream.',
-      acidite: 'What makes your mouth water, like a squeeze of lemon. Lively in a Chablis.',
-      boise: 'Vanilla, toast or smoky notes from ageing in oak barrels.',
-      fruit: 'How much fruit you taste: cherry, blackcurrant, peach…',
-      mineralite: 'A salty, wet-stone or chalky feel, typical of a Chablis or a Sancerre.',
-    },
-    axes: { tanins: 'Tannins', corps: 'Body', acidite: 'Acidity', boise: 'Oak', fruit: 'Fruit', mineralite: 'Minerality' },
     couleursNoms: { Rouge: 'Red', Blanc: 'White', 'Rosé': 'Rosé', Bulles: 'Sparkling' },
-    aversionsNoms: { tanin: 'Firm tannins', 'boisé': 'Heavy oak', acide: 'Sharp acidity' },
+    aversionsNoms: { tanin: 'Firm tannins', 'boisé': 'Heavy oak', acide: 'Sharp acidity', 'sucré': 'Sweet wines' },
+    // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
+    curseurs: [['sweetness', 'Dry', 'Sweet'], ['acidity', 'Soft', 'Crisp'], ['body', 'Light', 'Full'], ['tannin', 'Soft tannins', 'Firm tannins'], ['oak', 'Unoaked', 'Oaky']],
     votrePlat: 'What you\'re eating (closest match)',
     platsNoms: { viande: '🥩 Red meat', poisson: '🐟 Fish, seafood', volaille: '🍗 Poultry, pork, veal', fromage: '🧀 Cheese', pates: '🍝 Pasta, risotto, pizza', dessert: '🍰 Dessert' },
   },
   es: {
+    ageTitre: 'Chatmelier habla de vino',
+    ageAide: 'Está reservado a las personas que tienen la edad legal para beber alcohol en su país.',
+    ageOui: 'Tengo la edad legal',
+    ageNon: 'No la tengo',
+    ageRefus: 'Chatmelier está reservado a las personas que tienen la edad legal para beber alcohol. Te esperará.',
+    ageRevenir: 'Volver',
+    moderation: 'El abuso de alcohol es peligroso para la salud. Consúmelo con moderación.',
     codeTitre: 'Unirse a una mesa',
     codeAide: 'El código de seis caracteres que aparece en el teléfono del anfitrión.',
     codeOk: 'Unirse',
@@ -265,21 +275,21 @@ const TEXTES = {
     divise: 'El que divide: {vin} ({visages}).',
     chacun: 'El favorito de cada uno: {liste}.',
     changer: 'cambiar',
-    exemples: {
-      tanins: 'Lo que seca la boca, como un té demasiado infusionado. Marcados en un Madiran, discretos en un Beaujolais.',
-      corps: 'El peso del vino en boca: ligero como leche desnatada, o amplio como la nata.',
-      acidite: 'Lo que hace salivar y da frescura, como un toque de limón. Viva en un Chablis.',
-      boise: 'La vainilla, el tostado o el ahumado que da la crianza en barrica de roble.',
-      fruit: 'La intensidad de los aromas de fruta: cereza, casis, melocotón…',
-      mineralite: 'Una sensación salina, de piedra mojada o de tiza, típica de un Chablis o de un Sancerre.',
-    },
-    axes: { tanins: 'Taninos', corps: 'Cuerpo', acidite: 'Acidez', boise: 'Madera', fruit: 'Fruta', mineralite: 'Mineralidad' },
     couleursNoms: { Rouge: 'Tinto', Blanc: 'Blanco', 'Rosé': 'Rosado', Bulles: 'Espumoso' },
-    aversionsNoms: { tanin: 'Taninos duros', 'boisé': 'Madera marcada', acide: 'Acidez viva' },
+    aversionsNoms: { tanin: 'Taninos duros', 'boisé': 'Madera marcada', acide: 'Acidez viva', 'sucré': 'Vinos dulces' },
+    // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
+    curseurs: [['sweetness', 'Seco', 'Dulce'], ['acidity', 'Redondo', 'Vivo'], ['body', 'Ligero', 'Potente'], ['tannin', 'Taninos suaves', 'Taninos firmes'], ['oak', 'Sin madera', 'Madera']],
     votrePlat: 'Lo que vas a comer (lo más parecido)',
     platsNoms: { viande: '🥩 Carne roja', poisson: '🐟 Pescado, marisco', volaille: '🍗 Ave, cerdo, ternera', fromage: '🧀 Quesos', pates: '🍝 Pasta, risotto, pizza', dessert: '🍰 Postre' },
   },
   it: {
+    ageTitre: 'Chatmelier parla di vino',
+    ageAide: 'È riservato a chi ha l\'età legale per bere alcolici nel proprio Paese.',
+    ageOui: 'Ho l\'età legale',
+    ageNon: 'Non ce l\'ho',
+    ageRefus: 'Chatmelier è riservato a chi ha l\'età legale per bere alcolici. Ti aspetterà.',
+    ageRevenir: 'Indietro',
+    moderation: 'L\'abuso di alcol è pericoloso per la salute. Bevi responsabilmente.',
     codeTitre: 'Unisciti a un tavolo',
     codeAide: 'Il codice di sei caratteri mostrato sul telefono di chi ospita.',
     codeOk: 'Unisciti',
@@ -345,17 +355,10 @@ const TEXTES = {
     divise: 'Quello che divide: {vin} ({visages}).',
     chacun: 'Il preferito di ciascuno: {liste}.',
     changer: 'cambia',
-    exemples: {
-      tanins: 'Ciò che asciuga la bocca, come un tè lasciato in infusione troppo a lungo. Marcati in un Madiran, discreti in un Beaujolais.',
-      corps: 'Il peso del vino in bocca: leggero come il latte scremato, o ampio come la panna.',
-      acidite: 'Ciò che fa salivare e dà freschezza, come una scorza di limone. Vivace in uno Chablis.',
-      boise: 'La vaniglia, il tostato o l\'affumicato che dà l\'affinamento in botti di rovere.',
-      fruit: 'L\'intensità dei profumi di frutta: ciliegia, ribes nero, pesca…',
-      mineralite: 'Una sensazione sapida, di pietra bagnata o di gesso, tipica di uno Chablis o di un Sancerre.',
-    },
-    axes: { tanins: 'Tannini', corps: 'Corpo', acidite: 'Acidità', boise: 'Legno', fruit: 'Frutto', mineralite: 'Mineralità' },
     couleursNoms: { Rouge: 'Rosso', Blanc: 'Bianco', 'Rosé': 'Rosato', Bulles: 'Bollicine' },
-    aversionsNoms: { tanin: 'Tannini duri', 'boisé': 'Legno marcato', acide: 'Acidità spiccata' },
+    aversionsNoms: { tanin: 'Tannini duri', 'boisé': 'Legno marcato', acide: 'Acidità spiccata', 'sucré': 'Vini dolci' },
+    // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
+    curseurs: [['sweetness', 'Secco', 'Dolce'], ['acidity', 'Morbido', 'Vivace'], ['body', 'Leggero', 'Potente'], ['tannin', 'Tannini morbidi', 'Tannini decisi'], ['oak', 'Senza legno', 'Legno']],
     votrePlat: 'Cosa mangi (il più vicino)',
     platsNoms: { viande: '🥩 Carne rossa', poisson: '🐟 Pesce, frutti di mare', volaille: '🍗 Pollame, maiale, vitello', fromage: '🧀 Formaggi', pates: '🍝 Pasta, risotto, pizza', dessert: '🍰 Dolce' },
   },
@@ -385,6 +388,7 @@ const ARCHETYPES = {
   'Grands Rouges Puissants': { en: 'Big, powerful reds', es: 'Grandes tintos potentes', it: 'Grandi rossi potenti' },
   'Blancs Minéraux & Tendus': { en: 'Taut, mineral whites', es: 'Blancos minerales y tensos', it: 'Bianchi minerali e tesi' },
   'Rouges Fruits Croquants': { en: 'Crunchy fruity reds', es: 'Tintos de fruta crujiente', it: 'Rossi dal frutto croccante' },
+  'Blancs tendres ou doux': { en: 'Off-dry and sweet whites', es: 'Blancos semisecos o dulces', it: 'Bianchi amabili o dolci' },
   'Aversion aux tanins durs': { en: 'Dislikes firm tannins', es: 'Aversión a los taninos duros', it: 'Avversione ai tannini duri' },
   'Sans préférences déclarées': { en: 'No stated preferences', es: 'Sin preferencias indicadas', it: 'Nessuna preferenza indicata' },
   'Ne boit pas ce soir': { en: 'Not drinking tonight', es: 'No bebe esta noche', it: 'Stasera non beve' },
@@ -456,10 +460,15 @@ async function session() {
   try {
     s = await auth('signup', { data: {} });
   } catch (e) {
-    if (/^auth 422/.test(String(e?.message))) {
+    const message = String(e?.message);
+    // 422 : sessions anonymes coupées ; 400 : refusées (réglage, captcha) — retenu six heures.
+    // 429 : trop de connexions depuis ce réseau (Wi-Fi d'hôtel) — pour cette fois. La table se
+    // rejoint quand même, avec la clé publique (audit 1.3).
+    if (/^auth (422|400)/.test(message)) {
       retenirLeRefus();
       throw new SansSession('sans_session');
     }
+    if (/^auth 429/.test(message)) throw new SansSession('sans_session');
     throw e;
   }
   garderSession(s);
@@ -472,7 +481,8 @@ class ErreurServeur extends Error {
 
 /** Appelle une fonction SQL. `connecte` : avec la session de l'invité. */
 async function rpc(fonction, parametres = {}, { connecte = false } = {}) {
-  let jeton = CLE;
+  // La clé publique (sb_publishable_…) n'est pas un jeton : seule une session va en « Bearer ».
+  let jeton = null;
   if (connecte) {
     try {
       jeton = (await session()).access_token;
@@ -482,7 +492,7 @@ async function rpc(fonction, parametres = {}, { connecte = false } = {}) {
   }
   const res = await fetch(`${API}/rest/v1/rpc/${fonction}`, {
     method: 'POST',
-    headers: { apikey: CLE, Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' },
+    headers: { apikey: CLE, 'Content-Type': 'application/json', ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) },
     body: JSON.stringify(parametres),
   });
   const texte = await res.text();
@@ -507,7 +517,7 @@ function noterLEchec(etape, e, cause) {
   // Clé publique seule : la page peut journaliser même sans session (politique d'insertion anon).
   fetch(`${API}/rest/v1/app_diagnostic_logs`, {
     method: 'POST',
-    headers: { apikey: CLE, Authorization: `Bearer ${CLE}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    headers: { apikey: CLE, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
     body: JSON.stringify({
       tag: 'TABLE_WEB', level: 'warning', platform: 'web', app_version: 'page-table-1',
       message: `${etape} impossible (${etat.code || 'sans code'}) : ${cause.erreur}${cause.detail ? ` — ${cause.detail}` : ''}`,
@@ -553,7 +563,9 @@ const etat = {
   erreur: null,
   detail: null,
   modeProfil: false,
-  palais: { tanins: 5, corps: 5, acidite: 5, boise: 3, fruit: 5, mineralite: 5 },
+  // Les points de départ de l'app (PalaisSaisi.departs) ; seul un curseur touché dit quelque chose.
+  palais: { sweetness: 1.5, acidity: 5.5, body: 5, tannin: 5, oak: 3 },
+  touches: new Set(),
   couleurs: new Set(),
   aversions: new Set(),
   // Ce qu'il mange ce soir (R4) : une seule catégorie, ou rien.
@@ -594,7 +606,22 @@ function el(balise, attributs = {}, ...enfants) {
 }
 
 const racine = document.getElementById('app');
-function afficher(...blocs) { racine.replaceChildren(...blocs.flat().filter(Boolean)); }
+function afficher(...blocs) {
+  racine.replaceChildren(...blocs.flat().filter(Boolean), el('p', { class: 'moderation' }, t('moderation')));
+}
+
+// La porte de l'âge, avant tout vin, comme dans l'app (audit 1.3) : la réponse reste sur ce navigateur.
+const CLE_AGE = 'chatmelier.table.age.v1';
+function ecranAge() {
+  const refuse = lire(CLE_AGE, null) === 'non';
+  afficher(el('section', { class: 'carte' },
+    el('h1', {}, t('ageTitre')),
+    el('p', {}, t(refuse ? 'ageRefus' : 'ageAide')),
+    refuse
+      ? el('button', { class: 'lien', onclick: () => { ecrire(CLE_AGE, null); rendre(); } }, t('ageRevenir'))
+      : [el('button', { class: 'principal', onclick: () => { ecrire(CLE_AGE, 'oui'); rendre(); } }, t('ageOui')),
+        el('button', { class: 'lien', onclick: () => { ecrire(CLE_AGE, 'non'); rendre(); } }, t('ageNon'))]));
+}
 function remplacer(id, noeud) { document.getElementById(id)?.replaceWith(noeud); }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +668,7 @@ function blocConvives() {
 
 /** Le radar des six curseurs, en SVG. */
 function radar(p) {
-  const axes = ['tanins', 'corps', 'acidite', 'boise', 'fruit', 'mineralite'];
+  const axes = ['sweetness', 'acidity', 'body', 'tannin', 'oak'];
   const cx = 90, cy = 90, r = 70;
   const point = (i, v) => {
     const a = (Math.PI * 2 * i) / axes.length - Math.PI / 2;
@@ -670,18 +697,53 @@ function radar(p) {
   return svg;
 }
 
+// Comme `PalaisSaisi.archetype` dans l'app : la clé en français, lue dans la langue de chacun.
 function archetype() {
   const p = etat.palais;
   if (etat.aversions.has('tanin')) return 'Aversion aux tanins durs';
-  if (p.tanins >= 7 && p.corps >= 6) return 'Grands Rouges Puissants';
-  if (p.acidite >= 7 && p.mineralite >= 6) return 'Blancs Minéraux & Tendus';
-  if (p.fruit >= 7 && p.tanins <= 5) return 'Rouges Fruits Croquants';
+  if (p.sweetness >= 4) return 'Blancs tendres ou doux';
+  if (p.tannin >= 7 && p.body >= 6) return 'Grands Rouges Puissants';
+  const rougesSeuls = etat.couleurs.size === 1 && etat.couleurs.has('Rouge');
+  if (p.acidity >= 7 && p.body <= 4.5 && !rougesSeuls) return 'Blancs Minéraux & Tendus';
+  if (p.acidity >= 6.5 && p.tannin <= 4.5 && p.body <= 5.5) return 'Rouges Fruits Croquants';
   return 'Curieux & Éclectique';
+}
+
+// Le palais par famille, comme l'envoie l'app (`PalaisSaisi.palaisParFamille`) : un axe dit compte
+// pleinement, un axe tu reste inconnu, à la valeur neutre de la famille (`AxesDuPalais.neutre`).
+const AXES_DE = { rouge: ['acidity', 'sweetness', 'body', 'tannin', 'oak', 'evolution'], blanc: ['acidity', 'sweetness', 'body', 'oak', 'evolution'] };
+const NEUTRES = {
+  rouge: { sweetness: 0.5, body: 6, acidity: 5, tannin: 5, oak: 3.5, evolution: 4 },
+  blanc: { sweetness: 1.5, body: 4.5, acidity: 6, tannin: 5, oak: 3.5, evolution: 4 },
+};
+function palaisParFamille(dits) {
+  const sortie = {};
+  for (const f of ['rouge', 'blanc']) {
+    const connus = AXES_DE[f].filter((a) => a in dits);
+    sortie[f] = {
+      valeurs: Object.fromEntries(AXES_DE[f].map((a) => [a, a in dits ? dits[a] : NEUTRES[f][a]])),
+      confiance: Object.fromEntries(connus.map((a) => [a, 1])),
+      ...(connus.length ? { connus } : {}),
+    };
+  }
+  return sortie;
+}
+
+// Revenue modifier ses goûts, une invitée retrouve ses curseurs tels qu'elle les avait dits.
+function reprendreLesCurseurs() {
+  const palais = lire(CLE_PROFIL(), null)?.palais;
+  for (const f of ['rouge', 'blanc']) {
+    for (const a of palais?.[f]?.connus || []) {
+      const v = Number(palais[f].valeurs?.[a]);
+      if (a in etat.palais && Number.isFinite(v)) { etat.palais[a] = v; etat.touches.add(a); }
+    }
+  }
 }
 
 /** Le profil envoyé à la table, au format que lit l'app (`GuestProfile.fromJson`). */
 function profil(nom, { sansPreferences = false, neBoitPas = false } = {}) {
   const p = etat.palais;
+  const dits = sansPreferences ? null : Object.fromEntries([...etat.touches].map((a) => [a, p[a]]));
   return {
     name: nom,
     archetype: neBoitPas ? 'Ne boit pas ce soir' : (sansPreferences ? 'Sans préférences déclarées' : archetype()),
@@ -692,10 +754,10 @@ function profil(nom, { sansPreferences = false, neBoitPas = false } = {}) {
     ...(neBoitPas ? { ne_boit_pas: true } : {}),
     // Son plat pèse sur son vote (R4) ; sans vin ce soir, il n'a rien à départager.
     ...(etat.plat && !neBoitPas ? { plat: etat.plat } : {}),
-    radar: {
-      tannin: p.tanins, body: p.corps, oak: p.boise, ripe_fruit: p.fruit,
-      spice: 4, fresh_fruit: p.fruit, minerality: p.mineralite, acidity: p.acidite,
-    },
+    // Le radar des versions d'avant, pour un hôte dont l'app ne lit pas encore les palais par famille.
+    radar: { tannin: p.tannin, body: p.body, oak: p.oak, ripe_fruit: 5, spice: 4, fresh_fruit: 5, minerality: 5, acidity: p.acidity },
+    // Seuls les curseurs touchés (comme dans l'app depuis la 1.12) : ne rien dire n'est pas aimer le milieu.
+    ...(dits && Object.keys(dits).length ? { palais: palaisParFamille(dits) } : {}),
   };
 }
 
@@ -739,14 +801,17 @@ async function rejoindre(options) {
 
 function blocProfil() {
   const assis = lire(CLE_NOM(), '');
-  const curseurs = Object.keys(etat.palais).map((axe) => {
-    const valeur = el('span', { class: 'valeur' }, etat.palais[axe]);
+  // Les cinq curseurs de l'app, en mots de tous les jours ; seul celui qu'on touche est dit.
+  const curseurs = T.curseurs.map(([axe, gauche, droite]) => {
     const champ = el('input', {
-      type: 'range', min: 0, max: 10, step: 1, value: etat.palais[axe], 'aria-label': T.axes[axe],
-      oninput: (e) => { etat.palais[axe] = Number(e.target.value); valeur.textContent = e.target.value; dessin.replaceWith(dessin = radar(etat.palais)); },
+      type: 'range', min: 0, max: 10, step: 0.5, value: etat.palais[axe], 'aria-label': `${gauche} – ${droite}`,
+      oninput: (e) => {
+        etat.palais[axe] = Number(e.target.value);
+        etat.touches.add(axe);
+        dessin.replaceWith(dessin = radar(etat.palais));
+      },
     });
-    return el('div', { class: 'curseur' },
-      el('div', { class: 'ligne' }, el('label', {}, T.axes[axe]), valeur), champ, el('small', {}, T.exemples[axe]));
+    return el('div', { class: 'curseur' }, el('div', { class: 'ligne' }, el('span', {}, gauche), el('span', {}, droite)), champ);
   });
   let dessin = radar(etat.palais);
   const puces = (ensemble, noms) => el('div', { class: 'puces' }, Object.entries(noms).map(([cle, libelle]) => el('button', {
@@ -1065,6 +1130,7 @@ function lienVersionComplete() {
 }
 
 function rendre() {
+  if (lire(CLE_AGE, null) !== 'oui') return ecranAge();
   if (!etat.code) return ecranCode();
   if (etat.erreur) return ecranErreur();
   const assis = lire(CLE_NOM(), '');
@@ -1164,8 +1230,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sond
 // ---------------------------------------------------------------------------
 async function demarrer() {
   if (!API || !CLE) { etat.erreur = 'reseau'; return rendre(); }
-  await lireLienAppStore();
+  // Arrivé après l'affichage, le lien se montre, sauf sous les doigts de quelqu'un qui écrit.
+  lireLienAppStore().then((arrive) => { if (arrive && document.activeElement?.tagName !== 'INPUT') rendre(); });
   if (!etat.code) return rendre();
+  reprendreLesCurseurs();
   try {
     await rafraichir();
     rendre();

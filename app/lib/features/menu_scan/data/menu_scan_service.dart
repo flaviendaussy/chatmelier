@@ -23,6 +23,7 @@ import '../domain/menu_flagging_engine.dart';
 import '../domain/menu_wine.dart';
 import 'wine_knowledge_cache_service.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/services/envoi_par_lots.dart';
 
 final menuScanServiceProvider = Provider<MenuScanService>((ref) {
   final cache = ref.read(wineKnowledgeCacheServiceProvider);
@@ -443,7 +444,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
     }
     final debut = DateTime.now();
     try {
-      final res = await client.functions.invoke('menu-chat', body: {
+      final res = await client.functions.invoke('menu-chat', headers: EnvoiParLots.enteteDuClient, body: {
         'question': question,
         'carte': carte,
         'profil': profil,
@@ -465,14 +466,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
         return null;
       }
       final modele = data['modele'] as String?;
-      if (modele != null && data['usageMetadata'] is Map) {
-        AiCostTrackerService().recordRawResponse(
-          model: modele,
-          feature: 'menu_chat_assistant',
-          responseJson: {'usageMetadata': data['usageMetadata']},
-          isSearchGrounded: false,
-        );
-      }
+      unawaited(noterLesCoutsDeLaQuestion(Map<String, dynamic>.from(data), client.auth.currentUser?.id));
       // La durée et le modèle, rien de ce qui se dit (audit du 01/12). Une autre étiquette que
       // `MENU_CHAT`, sous laquelle les versions de test écrivaient questions et réponses.
       AppLogger.info('SOMMELIER_CARTE', 'menu-chat : réponse en ${DateTime.now().difference(debut).inMilliseconds} ms ($modele)');
@@ -715,4 +709,29 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
   /// une réponse d'erreur du serveur (HTTP 4xx/5xx, limite du jour), qui ne se retente pas.
   @visibleForTesting
   static bool estUneCoupure(Object e) => e is http.ClientException && !e.message.startsWith('scan-menu HTTP');
+
+  /// Le coût d'une question à la carte, comme pour les autres fonctions IA : `couts` du serveur, et
+  /// un coût qu'il a déjà écrit (`couts[].id`, quand `couts_par_le_serveur` sera rallumé) n'est pas
+  /// renvoyé — sinon la question serait comptée deux fois. Un serveur d'avant `couts` : l'ancien relevé.
+  @visibleForTesting
+  static Future<void> noterLesCoutsDeLaQuestion(Map<String, dynamic> data, String? uid, {AiCostTrackerService? suivi}) async {
+    final service = suivi ?? AiCostTrackerService();
+    try {
+      if (data['couts'] is List) {
+        await Future.wait(service.enregistrerCoutsServeur(data, uid));
+        return;
+      }
+      final modele = data['modele'];
+      if (modele is String && data['usageMetadata'] is Map) {
+        await service.recordRawResponse(
+          model: modele,
+          feature: 'menu_chat_assistant',
+          responseJson: {'usageMetadata': data['usageMetadata']},
+          userId: uid,
+        );
+      }
+    } catch (e) {
+      AppLogger.warning('AI_COST', 'Coût de la question à la carte non noté : $e');
+    }
+  }
 }

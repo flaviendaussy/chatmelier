@@ -161,7 +161,8 @@ void main() {
       appellation: 'Oakville',
       vintage: 2018,
       estimatedMarketValue: 380.0,
-      valeurSource: 'https://www.example.org/cote/opus-one-2018',
+      // La cote est retirée (02/12) : une valeur saisie par la personne, qui compte toujours.
+      userOverrides: ['estimated_market_value'],
       grapes: [],
       foodPairings: [],
       criticScores: [],

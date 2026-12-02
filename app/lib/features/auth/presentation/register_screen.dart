@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../config/garde_des_routes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/langue.dart';
@@ -9,7 +10,11 @@ import 'saisie_du_code.dart';
 import '../../../shared/utils/message_derreur.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  /// Où aller une fois inscrit (une invitation, une table) : elle se perdait en passant de la
+  /// connexion à l'inscription.
+  final String? suite;
+
+  const RegisterScreen({super.key, this.suite});
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
@@ -63,7 +68,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      await ref.read(authRepositoryProvider).sendMagicLink(email);
+      await ref.read(authRepositoryProvider).envoyerLeLien(email);
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -129,7 +134,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             backgroundColor: const Color(0xFF8B1E3F),
           ),
         );
-        context.go('/');
+        context.go(widget.suite ?? '/');
       }
     } catch (e) {
       final errStr = e.toString().toLowerCase();
@@ -151,7 +156,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 duration: const Duration(seconds: 4),
               ),
             );
-            context.go('/');
+            context.go(widget.suite ?? '/');
             return;
           }
         } catch (_) {
@@ -215,10 +220,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             icon: const Icon(Icons.mark_email_read_outlined, size: 20),
             label: Text(tr('Recevoir un lien magique (Sans mot de passe)', 'Get a magic link (no password)'), style: const TextStyle(fontWeight: FontWeight.bold)),
             onPressed: () async {
+              final conteneur = ProviderScope.containerOf(context, listen: false);
               Navigator.of(dialogCtx).pop();
               try {
-                final repo = ref.read(authRepositoryProvider);
-                await repo.sendMagicLink(email);
+                final repo = conteneur.read(authRepositoryProvider);
+                await repo.envoyerLeLien(email);
                 if (mounted) {
                   messenger.showSnackBar(
                     SnackBar(
@@ -227,7 +233,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       duration: const Duration(seconds: 8),
                     ),
                   );
-                  router.go('/login');
+                  router.go(GardeDesRoutes.avecSuite('/login', widget.suite));
                 }
               } catch (err) {
                 if (mounted) {
@@ -243,7 +249,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             label: Text(tr('Se connecter avec mot de passe', 'Sign in with a password')),
             onPressed: () {
               Navigator.of(dialogCtx).pop();
-              context.go('/login');
+              context.go(GardeDesRoutes.avecSuite('/login', widget.suite));
             },
           ),
           TextButton(
@@ -304,7 +310,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 14),
               // Le code du même e-mail, si le lien s'ouvre ailleurs (V2.5 · Q11).
-              SaisieDuCode(adresse: () => emailCtrl.text, onConnecte: () => context.go('/')),
+              SaisieDuCode(adresse: () => emailCtrl.text, onConnecte: () => context.go(widget.suite ?? '/')),
               const SizedBox(height: 16),
               if (_adresseAConfirmer)
                 Center(
@@ -404,7 +410,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 16),
             Center(
               child: TextButton.icon(
-                onPressed: () => context.go('/login'),
+                onPressed: () => context.go(GardeDesRoutes.avecSuite('/login', widget.suite)),
                 icon: const Icon(Icons.arrow_back, size: 16),
                 label: Text(
                   tr('Vous avez déjà un compte ? Se connecter', 'Already have an account? Sign in'),

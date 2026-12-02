@@ -195,8 +195,17 @@ class NotificationsPush {
 
   /// Avant la déconnexion : ce téléphone ne reçoit plus rien pour ce compte.
   static Future<void> oublier() async {
-    final jeton = _jeton;
-    if (!_demarre || jeton == null) return;
+    if (!_demarre) return;
+    var jeton = _jeton;
+    try {
+      // Pas encore lu depuis ce lancement (hors ligne, notifications refusées entre-temps) : le
+      // téléphone restait inscrit, et le compte suivant recevait les push du précédent.
+      // ignore: deprecated_member_use
+      jeton ??= await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      AppLogger.info('PUSH', 'Jeton introuvable à la déconnexion : $e');
+    }
+    if (jeton == null) return;
     try {
       await Supabase.instance.client
           .rpc('oublier_appareil_push', params: {'p_jeton': jeton})

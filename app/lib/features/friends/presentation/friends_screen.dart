@@ -15,6 +15,7 @@ import '../domain/friend.dart';
 import '../domain/user_notification.dart';
 import 'friend_taste_card_sheet.dart';
 import 'contact_invite_sheet.dart';
+import 'personnes_bloquees_sheet.dart';
 import 'signaler_ou_bloquer.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
@@ -210,8 +211,12 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Amis & Caves Partagées', 'Friends & shared cellars')),
-        actions: const [
-          NotificationBellButton(),
+        actions: [
+          const NotificationBellButton(),
+          PopupMenuButton<String>(
+            onSelected: (_) => PersonnesBloqueesSheet.show(context),
+            itemBuilder: (_) => [PopupMenuItem(value: 'bloquees', child: Text(tr('Personnes bloquées', 'Blocked people')))],
+          ),
         ],
         bottom: TabBar(
           controller: _tabController,

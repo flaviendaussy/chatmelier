@@ -115,10 +115,10 @@ class _Glyphe extends CustomPainter {
                   [for (final (_, c) in CouleursDuPlaisir.rampe) c], [for (final (t, _) in CouleursDuPlaisir.rampe) t]));
       case _Sorte.vins:
         final fond = Paint()..color = isDark ? const Color(0xFF1E1A24) : Colors.white;
-        for (final (i, c) in const [Color(0xFF43A047), Color(0xFFFFB300), Color(0xFFE53935)].indexed) {
+        for (final (i, avis) in AvisDuVin.values.indexed) {
           final o = Offset(5 + i * 7.0, y);
           canvas.drawCircle(o, 3.5, fond);
-          canvas.drawCircle(o, 2.8, Paint()..color = c);
+          avis.peindre(canvas, o, 2.8);
         }
       case _Sorte.plage:
         canvas.drawLine(

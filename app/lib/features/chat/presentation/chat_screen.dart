@@ -184,8 +184,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final history = await service.getChatHistory(cellarId, sujet: widget.sujet);
       if (history.isNotEmpty && mounted) {
         setState(() {
-          _messages.clear();
-          _messages.addAll(history);
+          final suite = historiqueAvantLEchange(_messages, history);
+          _messages
+            ..clear()
+            ..addAll(suite);
         });
         _scrollToBottom();
       }
@@ -229,12 +231,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _sendMessage([String? presetText]) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final text = (presetText ?? _textController.text).trim();
     if (text.isEmpty || _isLoading) return;
 
     // Un « hors ligne » peut dater de quelques secondes : on revérifie avant de le dire.
-    var isOnline = ref.read(isOnlineProvider);
-    if (!isOnline) isOnline = await ref.read(connectivityServiceProvider).checkConnection();
+    var isOnline = conteneur.read(isOnlineProvider);
+    if (!isOnline) isOnline = await conteneur.read(connectivityServiceProvider).checkConnection();
     if (!mounted) return;
     if (!isOnline) {
       showModalBottomSheet(
@@ -250,7 +253,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               title: tr('Chatmelier est hors-ligne', 'Chatmelier is offline'),
               message: tr('L\'IA Chatmelier requiert une connexion internet pour vous conseiller et analyser votre cave. Vos bouteilles et statistiques restent consultables hors-ligne.', 'Chatmelier\'s AI needs an internet connection to advise you and analyse your cellar. Your bottles and statistics stay available offline.'),
               onRetry: () async {
-                final online = await ref.read(connectivityServiceProvider).checkConnection();
+                final online = await conteneur.read(connectivityServiceProvider).checkConnection();
                 if (online && mounted && ctx.mounted) {
                   Navigator.pop(ctx);
                   _sendMessage(presetText ?? text);
@@ -265,9 +268,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     // Le modèle économique (87) : quelques questions offertes par jour, puis une courte
     // vidéo choisie pour en ouvrir d'autres. Refusée : la question reste dans la case.
-    final uid = ref.read(supabaseProvider).auth.currentUser?.id;
+    final uid = conteneur.read(supabaseProvider).auth.currentUser?.id;
     final autorise = await PasserParUneVideo.autoriser(context,
-        geste: GesteIa.chat, premium: ref.read(premiumProvider), uid: uid);
+        geste: GesteIa.chat, premium: conteneur.read(premiumProvider), uid: uid);
     if (!autorise || !mounted) return;
 
     if (presetText == null) _textController.clear();
@@ -295,19 +298,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
     _scrollToBottom();
 
-    var cellarId = ref.read(currentCellarIdProvider);
+    var cellarId = conteneur.read(currentCellarIdProvider);
     if (cellarId == null) {
-      final cellars = ref.read(userCellarsProvider).value;
+      final cellars = conteneur.read(userCellarsProvider).value;
       if (cellars != null && cellars.isNotEmpty) {
         final first = cellars.first;
         final cMap = first['cellars'];
         cellarId = (cMap is Map ? cMap['id']?.toString() : null) ?? first['cellar_id']?.toString();
         if (cellarId != null) {
-          ref.read(currentCellarIdProvider.notifier).state = cellarId;
+          conteneur.read(currentCellarIdProvider.notifier).state = cellarId;
         }
       }
     }
-    final service = ref.read(chatServiceProvider);
+    final service = conteneur.read(chatServiceProvider);
     final langCode = Localizations.localeOf(context).languageCode;
 
     try {
@@ -912,4 +915,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     );
   }
+}
+
+/// L'historique arrive après l'écran (02/12) : une question posée avant la fin du chargement, et la
+/// réponse qui s'écrit, restent à l'écran, après l'historique ; seules les bulles d'accueil s'effacent.
+/// Avant, l'historique remplaçait tout, et l'échange en cours disparaissait.
+@visibleForTesting
+List<ChatMessage> historiqueAvantLEchange(List<ChatMessage> ecran, List<ChatMessage> historique) {
+  final dejaLa = {for (final m in historique) m.id};
+  return [
+    ...historique,
+    for (final m in ecran)
+      if (m.id != 'welcome' && m.id != 'bottle_welcome' && !dejaLa.contains(m.id)) m,
+  ];
 }

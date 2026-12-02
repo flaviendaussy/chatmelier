@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'config/garde_des_routes.dart';
 import 'config/router.dart';
 import 'config/theme.dart';
 import 'l10n/app_localizations.dart';
@@ -148,7 +149,9 @@ void _ouvrirDepuisUnPush(WidgetRef ref, String ouvrir, String? caveId) {
   final ctx = rootNavigatorKey.currentContext;
   if (ctx == null) return;
   if (caveId != null) ref.read(currentCellarIdProvider.notifier).state = caveId;
-  if (ouvrir == 'boite') {
+  // Une destination que cette version ne connaît pas (un serveur plus récent) ouvre la boîte, où
+  // la notification se lit, au lieu d'un écran d'erreur.
+  if (ouvrir == 'boite' || !GardeDesRoutes.destinationDUnPush(ouvrir)) {
     unawaited(NotificationsInboxSheet.show(ctx));
     return;
   }

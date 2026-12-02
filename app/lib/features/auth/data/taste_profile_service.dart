@@ -355,8 +355,11 @@ class TasteProfileService {
       final deplu = rating <= kDislikedThreshold;
       if (aime || deplu) {
         final verbe = aime ? 'ajouté' : 'retiré';
+        // Seulement ce qui a vraiment bougé : sinon, supprimer la dégustation retirait un favori qui
+        // y était bien avant elle, ou en remettait un qu'elle n'avait pas enlevé.
+        bool change(List<String> avant, String v) => aime ? !_contient(avant, v) : _contient(avant, v);
         await registre.ajouter([
-          if (region != null)
+          if (region != null && change(profile.favoriteRegions, region))
             TasteEvidenceEntry(
               quand: maintenant,
               source: 'degustation',
@@ -364,16 +367,21 @@ class TasteProfileService {
               effet: '$verbe après une note de ${rating.toStringAsFixed(1)}/10.',
               vin: wine.name,
               tastingId: tastingId,
+              profilId: profile.id,
+              retire: deplu,
             ),
           for (final g in grapes)
-            TasteEvidenceEntry(
-              quand: maintenant,
-              source: 'degustation',
-              cible: 'cepage:$g',
-              effet: '$verbe après une note de ${rating.toStringAsFixed(1)}/10.',
-              vin: wine.name,
-              tastingId: tastingId,
-            ),
+            if (change(profile.favoriteGrapes, g))
+              TasteEvidenceEntry(
+                quand: maintenant,
+                source: 'degustation',
+                cible: 'cepage:$g',
+                effet: '$verbe après une note de ${rating.toStringAsFixed(1)}/10.',
+                vin: wine.name,
+                tastingId: tastingId,
+                profilId: profile.id,
+                retire: deplu,
+              ),
         ]);
       }
     } catch (e) {
@@ -389,13 +397,13 @@ class TasteProfileService {
     try {
       final registre = await TasteEvidenceLedger.ouvrir();
       final moi = await getPrimaryProfile();
-      final toutes = registre.pourDegustation(tastingId);
+      final toutes = registre.pourDegustation(tastingId, profil: moi.id);
       final dites = [for (final e in toutes) if (e.cible.startsWith('axe:') && e.compte) e];
       final deduites = [for (final e in toutes) if (!dites.contains(e)) e];
       if (deduites.isNotEmpty) {
         final r = TasteUndo.annuler(profil: moi, contributions: deduites, registre: registre);
         await updateProfile(r.profil.copyWith(questionnairesCompleted: moi.questionnairesCompleted));
-        await registre.remplacer(tastingId, dites);
+        await registre.remplacer(tastingId, dites, profil: moi.id);
       }
       await recordTastingExperience(
         nameOrId: moi.id,
@@ -521,13 +529,16 @@ class TasteProfileService {
     // de savoir ce qui a été mis pour savoir quoi enlever.
     final tracesFavoris = <TasteEvidenceEntry>[];
     final horodatage = DateTime.now();
-    void tracerFavori(String cible, String effet) => tracesFavoris.add(TasteEvidenceEntry(
+    final idDuProfil = profile.id;
+    void tracerFavori(String cible, String effet, {bool retire = false}) => tracesFavoris.add(TasteEvidenceEntry(
           quand: horodatage,
           source: result.isExpressMode ? 'gorgee' : 'degustation',
           cible: cible,
           effet: effet,
           vin: wineName,
           tastingId: tastingId,
+          profilId: idDuProfil,
+          retire: retire,
         ));
 
     // 7. Auto-discover favorites (conservative: on high ratings + would buy again)
@@ -570,7 +581,7 @@ class TasteProfileService {
         final regions = List<String>.from(profile.favoriteRegions)
           ..removeWhere((r) => r.toLowerCase() == wineRegion.toLowerCase());
         if (regions.length != profile.favoriteRegions.length) {
-          tracerFavori('region:$wineRegion', 'retiré après une note de $note/10.');
+          tracerFavori('region:$wineRegion', 'retiré après une note de $note/10.', retire: true);
         }
         profile = profile.copyWith(favoriteRegions: regions);
       }
@@ -580,7 +591,9 @@ class TasteProfileService {
           ..removeWhere((g) => lowered.contains(g.toLowerCase()));
         if (grapes.length != profile.favoriteGrapes.length) {
           for (final g in wineGrapes) {
-            tracerFavori('cepage:$g', 'retiré après une note de $note/10.');
+            if (_contient(profile.favoriteGrapes, g)) {
+              tracerFavori('cepage:$g', 'retiré après une note de $note/10.', retire: true);
+            }
           }
         }
         profile = profile.copyWith(favoriteGrapes: grapes);
@@ -665,6 +678,7 @@ class TasteProfileService {
           source: 'rachat',
           cible: 'region:$r',
           effet: 'Vous y êtes revenu : ${regions[r]} vin racheté.',
+          profilId: profileId,
         ),
       for (final c in cepagesAjoutes)
         TasteEvidenceEntry(
@@ -672,6 +686,7 @@ class TasteProfileService {
           source: 'rachat',
           cible: 'cepage:$c',
           effet: 'Vous y êtes revenu : ${cepages[c]} vin racheté.',
+          profilId: profileId,
         ),
     ]);
 
@@ -734,6 +749,7 @@ class TasteProfileService {
           source: 'cave',
           cible: s.cible,
           effet: s.effet,
+          profilId: profileId,
         ),
     ]);
     AppLogger.info('TASTE_PROFILE',
@@ -904,6 +920,7 @@ class TasteProfileService {
         avant: c.avant,
         apres: c.apres,
         compte: c.compte,
+        profilId: profile.id,
       ));
     }
     await (await TasteEvidenceLedger.ouvrir()).ajouter(traces);

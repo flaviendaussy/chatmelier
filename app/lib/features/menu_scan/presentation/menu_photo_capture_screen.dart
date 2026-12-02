@@ -310,11 +310,20 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   /// pas chargé, `showRewardedAd` avait rendu la main aussitôt — et chacune se paie.
   bool _analyseDemandee = false;
 
+  /// Une vidéo regardée jusqu'au bout vaut pour cette carte, même si l'analyse échoue ensuite : au
+  /// Vagabond (22/10), une coupure en redemandait une à chaque essai.
+  bool _videoCreditee = false;
+
+  /// L'analyse de ces photos, déjà faite quand la vidéo a été fermée avant la fin. Elle est payée :
+  /// si la personne change d'avis, on la lui rend au lieu de relire la carte.
+  ({String photos, Future<(ScannedMenu?, Object?)> analyse})? _analyseMiseDeCote;
+
   /// Une vidéo accompagnera l'analyse : seulement si la pub est active (`politique_pub.videos`) et
   /// hors mode premium. Le bouton le dit avant qu'on appuie.
-  bool get _avecVideo => ReglagesDeLaPub.pubActive && !ref.watch(premiumProvider);
+  bool get _avecVideo => ReglagesDeLaPub.pubActive && !_videoCreditee && !ref.watch(premiumProvider);
 
   Future<void> _startAnalysis() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     if (_capturedPages.isEmpty || _analyseDemandee) return;
     _analyseDemandee = true;
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
@@ -329,7 +338,10 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       // La carte part à l'analyse AVANT la vidéo : le temps de la pub n'est plus du temps
       // perdu. Jusqu'ici l'analyse ne démarrait qu'à la fermeture de la pub (journaux du
       // 23/09 : pub fermée à 19:05:18, analyse lancée à 19:05:18).
-      final analyse = _executeAnalysis();
+      final photos = [for (final p in _capturedPages) p.path, _restaurantController.text.trim()].join('|');
+      final deCote = _analyseMiseDeCote;
+      _analyseMiseDeCote = null;
+      final analyse = deCote != null && deCote.photos == photos ? deCote.analyse : _executeAnalysis();
 
       // Une limite du jour déjà atteinte se sait en moins d'une seconde : on ne montre pas
       // une vidéo pour annoncer ensuite un refus. L'ordre ne change pas : l'analyse est
@@ -343,7 +355,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
 
       var videoRegardee = false;
       var recompense = true;
-      if (!dejaRefuse && ReglagesDeLaPub.pubActive && !ref.read(premiumProvider)) {
+      if (!dejaRefuse && !_videoCreditee && ReglagesDeLaPub.pubActive && !conteneur.read(premiumProvider)) {
         final issue = Completer<bool>();
         final pubMontree = await AdMobService().showRewardedAd(
           emplacement: 'scan_carte',
@@ -362,10 +374,11 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
         // Pas de pub disponible (web, hors ligne, pas d'inventaire) : pas de fausse pub,
         // l'analyse continue simplement.
         if (pubMontree) recompense = await issue.future;
+        _videoCreditee = videoRegardee;
         // La vidéo de la carte paie aussi la soirée : les questions sur la carte sont libres
         // pendant quelques heures (modèle économique, 87).
         if (videoRegardee) {
-          unawaited(CreditsIa.ouvrirLaSoireeApresUneCarte(ref.read(supabaseProvider).auth.currentUser?.id));
+          unawaited(CreditsIa.ouvrirLaSoireeApresUneCarte(conteneur.read(supabaseProvider).auth.currentUser?.id));
         }
       }
 
@@ -382,6 +395,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
         return;
       }
       if (!recompense) {
+        if (menu != null) _analyseMiseDeCote = (photos: photos, analyse: analyse);
         messenger.showSnackBar(SnackBar(
           content: Text(trSi(isFr, 'Le visionnage de la vidéo est requis pour le scan en mode gratuit.', 'Watching the video is required for scanning in free mode.')),
         ));
@@ -424,7 +438,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
       final nom = _restaurantController.text.trim();
       final carte = nom.isEmpty ? menu : menu.copie(restaurantName: nom);
       final lieu = nom.isEmpty ? null : _lieuDeLaCarte;
-      if (lieu != null) unawaited(ref.read(cartesDeLieuxServiceProvider).deposer(carte, lieu));
+      if (lieu != null) unawaited(conteneur.read(cartesDeLieuxServiceProvider).deposer(carte, lieu));
 
       // Après une vidéo : pourquoi elle existe, jusqu'à « Ne plus montrer » (13/10).
       if (videoRegardee) {
@@ -445,6 +459,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   /// Lance l'analyse et rend la carte, ou l'erreur. Ne navigue pas et n'affiche rien :
   /// pendant une pub, un message d'erreur passerait inaperçu sous la vidéo.
   Future<(ScannedMenu?, Object?)> _executeAnalysis() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final restName = _restaurantController.text.trim().isNotEmpty ? _restaurantController.text.trim() : null;
     final currentLang = Localizations.localeOf(context).languageCode;
     setState(() {
@@ -454,11 +469,11 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
     _startStatusTimer(restName);
 
     try {
-      final scanService = ref.read(menuScanServiceProvider);
+      final scanService = conteneur.read(menuScanServiceProvider);
       final paths = _capturedPages.map((f) => f.path).toList();
       final bytesList = await Future.wait(_capturedPages.map((f) => f.readAsBytes()));
 
-      final profiles = await ref.read(tasteProfilesListProvider.future);
+      final profiles = await conteneur.read(tasteProfilesListProvider.future);
       final activeProfile = profiles.isNotEmpty ? profiles.first : null;
 
       final resultMenu = await scanService.analyzeMenuPages(

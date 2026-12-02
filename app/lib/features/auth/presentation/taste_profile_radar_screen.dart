@@ -232,7 +232,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('Spider Chart des Goûts 🕸️🍷', 'Spider Chart of Tastes 🕸️🍷'),
+                            tr('Radar des goûts', 'Taste radar'),
                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           Text(
@@ -269,7 +269,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                     ButtonSegment(
                       value: RadarViewMode.overlay,
                       icon: const Icon(Icons.layers, size: 16),
-                      label: Text(tr('Overlay', 'Overlay'), style: const TextStyle(fontSize: 12)),
+                      label: Text(tr('Ensemble', 'Together'), style: const TextStyle(fontSize: 12)),
                     ),
                     ButtonSegment(
                       value: RadarViewMode.comparison,
@@ -397,6 +397,15 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
             datasets: [
               RadarDuPalais.jeu(currentProfile, famille, label: currentProfile.name, color: couleur, carte: carte),
             ],
+            // Toucher un axe ouvre son détail, comme sa tuile plus bas (audit 1.3).
+            surAxe: (i) {
+              final axes = AxesDuPalais.duRadar(famille);
+              if (i >= axes.length) return;
+              final deLaCarte = carte?[axes[i]];
+              if (deLaCarte == null || deLaCarte.vins.isEmpty) return;
+              Usage.trace('carte_des_gouts_axe');
+              DetailDeLAxeSheet.show(context, deLaCarte, couleur);
+            },
           ),
         ),
         const SizedBox(height: 6),

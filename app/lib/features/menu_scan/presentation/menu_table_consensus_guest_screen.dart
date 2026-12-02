@@ -719,13 +719,14 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// Jusqu'au 28/09 cet écran n'appelait jamais le serveur : Caro avait rejoint, l'hôte
   /// ne la voyait pas (23/09).
   Future<void> _rejoindreLaTable(String nom, GuestProfile profil) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final code = _code;
     if (code == null) return;
     // Un compte sans formulaire (anonyme), comme par la feuille « Rejoindre » : s'il
     // échoue, on rejoint quand même, seule la mémoire de la soirée manquera.
-    await ref.read(authRepositoryProvider).assurerUneSession();
+    await conteneur.read(authRepositoryProvider).assurerUneSession();
     try {
-      final t = await ref.read(tableSessionServiceProvider).rejoindre(code: code, nom: nom, profil: profil);
+      final t = await conteneur.read(tableSessionServiceProvider).rejoindre(code: code, nom: nom, profil: profil);
       _monNomAssis = nom;
       if (!mounted) return;
       if (_menu == null || t.menu.wines.length > _menu!.wines.length) {
@@ -766,13 +767,14 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// Qui est à table, lu sur le serveur. Remplace la liste locale : l'hôte y figure avec
   /// son vrai palais, et chaque convive qui arrive y apparaît.
   Future<bool> _rafraichirConvives() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final code = _code;
     if (code == null || !mounted) return true;
-    final lus = await ref.read(tableSessionServiceProvider).lireConvives(code);
+    final lus = await conteneur.read(tableSessionServiceProvider).lireConvives(code);
     if (lus == null) return false;
     // Ce que l'hôte a indiqué avoir commandé, pour le noter d'un geste (E2). Sans la
     // migration 057, `null` : rien ne change.
-    final etat = await ref.read(tableSessionServiceProvider).lireEtat(code);
+    final etat = await conteneur.read(tableSessionServiceProvider).lireEtat(code);
     if (etat != null && mounted) setState(() => _choixDeLaTable = etat.choix);
     final distants = lus;
     if (!mounted || distants.isEmpty) return true;
@@ -795,7 +797,16 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// iPhone, l'App Store dès que l'app y est (29/10).
   Future<void> _launchStore() async {
     unawaited(Croissance.noter('clic_installer', source: 'page_invite', tableCode: _code));
-    final appStore = _surIPhone ? ref.read(lienAppStoreProvider).valueOrNull : null;
+    String? appStore;
+    if (_surIPhone) {
+      try {
+        appStore = await ref.read(lienAppStoreProvider.future).timeout(const Duration(seconds: 3));
+      } catch (_) {
+        appStore = null;
+      }
+      // Jamais le Play Store sur un iPhone : tant que l'app n'est pas sur l'App Store, rien.
+      if (appStore == null) return;
+    }
     final uri = Uri.parse(appStore ?? Croissance.lienPlayStore(source: 'page_invite', tableCode: _code));
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

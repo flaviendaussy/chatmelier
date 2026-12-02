@@ -2,6 +2,10 @@ import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
+import '../domain/wine.dart';
+
+/// La valeur que montre la fiche d'un vin (voir [coteActive]).
+bool valeurAMontrer(Wine wine) => wine.valeurFiable != null;
 
 /// Ce qu'a donné la recherche de la cote d'un vin.
 class ResultatDeCote {

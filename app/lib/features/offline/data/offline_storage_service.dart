@@ -41,7 +41,12 @@ class OfflineStorageService {
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
-      return list.map((e) => OfflineAction.fromJson(Map<String, dynamic>.from(e))).toList();
+      return [
+        for (final e in list)
+          // Un geste que cette version ne connaît pas n'est pas un ajout de bouteille.
+          if (OfflineActionType.values.any((t) => t.name == (e as Map)['type']))
+            OfflineAction.fromJson(Map<String, dynamic>.from(e)),
+      ];
     } catch (_) {
       return [];
     }
@@ -92,6 +97,8 @@ class OfflineStorageService {
         queue[i] = queue[i].copyWith(
           status: OfflineActionStatus.pending,
           clearErrorMessage: true,
+          retryCount: 0,
+          sansDelai: true,
         );
       }
     }
@@ -99,6 +106,15 @@ class OfflineStorageService {
   }
 
   int get pendingActionCount => getQueue().length;
+
+  /// L'action telle qu'elle est maintenant dans la file : un autre geste a pu la compléter
+  /// (la note d'une dégustation) ou la corriger (une cave recréée) depuis qu'on l'a lue.
+  OfflineAction? actionEnFile(String id) {
+    for (final a in getQueue()) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
 
   Future<void> saveQueue(List<OfflineAction> queue) => _saveQueue(queue);
 

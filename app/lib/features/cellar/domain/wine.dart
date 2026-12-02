@@ -41,6 +41,17 @@ class Grape {
 
   const Grape({required this.name, this.pct});
 
+  /// Les noms des cépages d'une colonne `wines.grapes`, qu'elle tienne des chaînes (« Merlot ») ou
+  /// des objets (`{"name": "Merlot", "pct": 80}`). `List<String>.from` plantait sur les objets, en
+  /// silence, et bloquait le débouchage (dégustation express, sommelier, histoire du vin : 01/12).
+  static List<String>? nomsDepuisJson(dynamic brut) {
+    if (brut is! List) return null;
+    return [
+      for (final g in brut)
+        if (g != null && Grape.fromJson(g).name.trim().isNotEmpty) Grape.fromJson(g).name.trim(),
+    ];
+  }
+
   factory Grape.fromJson(dynamic json) {
     if (json is String) return Grape(name: json);
     if (json is Map) {
@@ -124,6 +135,12 @@ class ValuationPoint {
   };
 }
 
+
+/// La cote est retirée (Flavien, 02/12 : « on va complètement enlever le concept de cote si ça coûte
+/// si cher »). La fonction `update-wine-values` ne cherche plus (`COTE_ACTIVE`, même nom) ; une cote
+/// relevée en ligne ne compte plus nulle part (fiche, tris, regroupements, exports) : seule la valeur
+/// saisie par la personne. Le code reste, pour le jour où elle revient : vrai ici et sur le serveur.
+const bool coteActive = false;
 class Wine {
   final String id;
   final String name;
@@ -184,9 +201,9 @@ class Wine {
   bool get valeurSourcee => valeurSource != null;
   bool get valeurSaisie => userOverrides.contains('estimated_market_value');
 
-  /// La valeur de marché qu'on peut additionner, trier ou montrer : sourcée ou saisie.
+  /// La valeur de marché qu'on peut additionner, trier ou montrer : saisie, ou sourcée tant que la cote existe.
   /// Une estimation de l'IA sans source n'est pas une valeur.
-  double? get valeurFiable => (valeurSourcee || valeurSaisie) ? estimatedMarketValue : null;
+  double? get valeurFiable => (valeurSaisie || (coteActive && valeurSourcee)) ? estimatedMarketValue : null;
 
   const Wine({
     required this.id,

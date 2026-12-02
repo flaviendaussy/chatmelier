@@ -16,6 +16,7 @@ import 'reprise_de_soiree_sheet.dart';
 import 'saisie_du_code.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import '../../../config/garde_des_routes.dart';
 import '../data/auth_repository.dart';
 import '../../../shared/utils/message_derreur.dart';
 
@@ -109,18 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(authRepositoryProvider);
-      // Déjà venu sans compte (V2.4 · R2) : son compte anonyme reçoit l'adresse, et garde
-      // ses tables, ses notes et son palais. Adresse déjà prise : connexion classique.
-      var converti = false;
-      if (ref.read(supabaseProvider).auth.currentUser?.isAnonymous ?? false) {
-        try {
-          await repo.convertirEnCompte(email);
-          converti = true;
-        } catch (e) {
-          AppLogger.info('AUTH', 'Compte anonyme non converti ($e) : lien de connexion classique');
-        }
-      }
-      if (!converti) await repo.sendMagicLink(email);
+      await repo.envoyerLeLien(email);
       // Le nouveau lien part d'ici : l'avis sur l'ancien n'a plus lieu d'être.
       lienSansEffet.value = null;
       if (!mounted) return;
@@ -264,6 +254,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
               icon: const Icon(Icons.send_outlined, size: 18),
               label: Text(tr('Réinitialiser le mot de passe', 'Reset password')),
               onPressed: () async {
+                final conteneur = ProviderScope.containerOf(context, listen: false);
                 final targetEmail = emailController.text.trim();
                 if (targetEmail.isEmpty || !targetEmail.contains('@')) {
                   messenger.showSnackBar(
@@ -273,7 +264,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 }
                 Navigator.of(dialogCtx).pop();
                 try {
-                  final repo = ref.read(authRepositoryProvider);
+                  final repo = conteneur.read(authRepositoryProvider);
                   await repo.resetPasswordForEmail(targetEmail);
                   if (mounted) {
                     messenger.showSnackBar(
@@ -754,7 +745,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                               const SizedBox(height: 8),
                               Center(
                                 child: TextButton(
-                                  onPressed: () => context.push('/register'),
+                                  onPressed: () => context.push(GardeDesRoutes.avecSuite('/register', widget.suite)),
                                   child: Text(tr('Pas encore inscrit ? Créer un compte en 1 clic', 'Not registered yet? Create an account in one tap'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                                 ),
                               ),
@@ -770,7 +761,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                   // Register link
                   Center(
                     child: TextButton(
-                      onPressed: () => context.push('/register'),
+                      onPressed: () => context.push(GardeDesRoutes.avecSuite('/register', widget.suite)),
                       child: Text(l10n?.loginRegisterLink ?? tr('Créer un nouveau compte', 'Create a new account')),
                     ),
                   ),

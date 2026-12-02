@@ -37,6 +37,7 @@ import '../../auth/data/corrections_de_la_carte.dart';
 import '../../auth/domain/carte_des_gouts.dart';
 import '../../auth/domain/palais.dart';
 import '../../sommelier/domain/profil_du_vin_de_cave.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 /// A 4-step paginated bottom sheet for structured post-tasting feedback.
 ///
@@ -430,11 +431,12 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
   }
 
   Future<void> _loadProfiles() async {
-    final service = ref.read(tasteProfileServiceProvider);
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final service = conteneur.read(tasteProfileServiceProvider);
     final profiles = await service.getProfiles();
     List<Friend> friends = [];
     try {
-      friends = await ref.read(friendsRepositoryProvider).getFriends();
+      friends = await conteneur.read(friendsRepositoryProvider).getFriends();
     } catch (_) {}
 
     final merged = ConvivesDuQuestionnaire.rassembler(profiles, friends);
@@ -557,6 +559,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       );
 
   Future<void> _submitCurrentProfile() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final profile = _selectedProfiles.isNotEmpty
         ? _selectedProfiles[_currentProfileIndex]
         : (_allProfiles.firstOrNull ?? TasteProfile(id: 'me', name: tr('Moi', 'Me'), isPrimary: true));
@@ -581,7 +584,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             'Profil non modifié pour ${profile.name} : bouteille défectueuse ($_defaut)');
         _palaisNonModifie.add(profile.id);
       } else {
-        final service = ref.read(tasteProfileServiceProvider);
+        final service = conteneur.read(tasteProfileServiceProvider);
         final debut = DateTime.now();
         await service.applyQuestionnaireResult(
           result: result,
@@ -598,11 +601,11 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         if (result.oak case final bois? when profile.isPrimary) {
           await (await CorrectionsDeLaCarte.ouvrir())
               .enregistrer(CarteDesGouts.cleDuVin(widget.wineName, widget.producer, widget.vintage), AxesDuPalais.boise, bois * 10);
-          ref.invalidate(correctionsDeLaCarteProvider);
+          conteneur.invalidate(correctionsDeLaCarteProvider);
         }
         try {
           _appris[profile.id] = (await TasteEvidenceLedger.ouvrir())
-              .pourDegustation(_tastingId)
+              .pourDegustation(_tastingId, profil: profile.id)
               .where((e) => e.cible.startsWith('axe:') && !e.quand.isBefore(debut))
               .toList();
         } catch (_) {}
@@ -618,7 +621,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // que cette dégustation s'affiche ici »).
     if (profile.friendUserId != null) {
       try {
-        await ref.read(degustationsPartageesProvider).proposer(propositionDeDegustation(
+        await conteneur.read(degustationsPartageesProvider).proposer(propositionDeDegustation(
               amiId: profile.friendUserId!,
               nomDuVin: widget.wineName,
               millesime: widget.vintage,
@@ -662,10 +665,11 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
   }
 
   Future<void> _finalizeTastingAndCheckout() async {
-    final supabase = ref.read(supabaseProvider);
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final supabase = conteneur.read(supabaseProvider);
     final user = supabase.auth.currentUser;
     // Lu au besoin : sans bouteille ni session, rien ne touche au stockage local.
-    OfflineStorageService stockage() => ref.read(offlineStorageServiceProvider);
+    OfflineStorageService stockage() => conteneur.read(offlineStorageServiceProvider);
     final bouteille = (widget.bottleId ?? '').isNotEmpty ? widget.bottleId : null;
 
     // 1. La bouteille sort de la cave.
@@ -777,7 +781,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // étape, vingt et une dégustations sont restées « Non noté ».
     if (widget.dejaAuJournal && widget.tastingLogId != null && widget.wineId == null) {
       try {
-        await ref.read(degustationRapideProvider).completer(
+        await conteneur.read(degustationRapideProvider).completer(
               widget.tastingLogId!,
               complementDuJournal(
                 resultat: _resultatDuMaitreDeCave(),
@@ -796,7 +800,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // Generate table conclave summary if multiple tasters
     if (_selectedProfiles.length > 1) {
       try {
-        final ai = ref.read(tastingAiAssistantServiceProvider);
+        final ai = conteneur.read(tastingAiAssistantServiceProvider);
         _conclaveSummary = await ai.generateTastingConsensus(
           wineName: widget.wineName,
           results: _completedResults.values.toList(),
@@ -806,8 +810,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
 
     // 3. Invalidate caches
     notifyCellarChanged(ref, widget.cellarId);
-    ref.invalidate(tastingLogProvider);
-    ref.invalidate(tasteProfilesListProvider);
+    conteneur.invalidate(tastingLogProvider);
+    conteneur.invalidate(tasteProfilesListProvider);
   }
 
   @override
@@ -3600,7 +3604,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     final textController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => LibereALaFermeture(controleurs: [textController], child: AlertDialog(
         title: Text(l10n.tastingCustomAromaDialogTitle),
         content: TextField(
           controller: textController,
@@ -3632,7 +3636,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             child: Text(tr('Ajouter', 'Add')),
           ),
         ],
-      ),
+      )),
     );
   }
 }

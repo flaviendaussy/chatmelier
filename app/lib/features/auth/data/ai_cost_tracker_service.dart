@@ -105,6 +105,8 @@ class AiCostTrackerService {
     int requetesDeRecherche = 1,
     String? userId,
     DateTime? timestamp,
+    String? eventId,
+    bool envoyer = true,
   }) async {
     final eventTimestamp = timestamp ?? DateTime.now();
     final costs = AiPricingCalculator.computeCost(
@@ -117,7 +119,7 @@ class AiCostTrackerService {
     );
 
     final event = AiCostEvent(
-      id: const Uuid().v4(),
+      id: eventId ?? const Uuid().v4(),
       model: model,
       feature: feature,
       promptTokens: promptTokens,
@@ -131,7 +133,9 @@ class AiCostTrackerService {
     );
 
     await _ajouterEnFile(event);
-    await _envoi.ajouter(ligneServeur(event));
+    // Déjà écrit par le serveur (`couts[].id`, migration 20261202040000) : gardé ici pour les
+    // statistiques de l'app, sans être renvoyé.
+    if (envoyer) await _envoi.ajouter(ligneServeur(event));
 
     AppLogger.info('AI_COST',
         'Logged AI usage: $model ($feature) • In: $promptTokens tokens, Out: $candidatesTokens tokens • Cost: ${event.costEur.toStringAsFixed(5)}€ (\$${event.costUsd.toStringAsFixed(5)})');
@@ -149,6 +153,8 @@ class AiCostTrackerService {
     bool isSearchGrounded = false,
     int requetesDeRecherche = 1,
     String? userId,
+    String? eventId,
+    bool envoyer = true,
   }) async {
     try {
       final usage = responseJson['usageMetadata'] as Map<String, dynamic>?;
@@ -184,6 +190,8 @@ class AiCostTrackerService {
         isSearchGrounded: isSearchGrounded,
         requetesDeRecherche: requetesDeRecherche,
         userId: userId,
+        eventId: eventId,
+        envoyer: envoyer,
       );
     } catch (e) {
       AppLogger.warning('AI_COST', 'Could not parse usageMetadata: $e');
@@ -207,6 +215,9 @@ class AiCostTrackerService {
             isSearchGrounded: c['recherche'] == true,
             requetesDeRecherche: c['requetes'] is num ? (c['requetes'] as num).toInt() : 1,
             userId: userId,
+            // Écrit par le serveur quand il le peut : son identifiant, et rien à renvoyer.
+            eventId: c['id'] is String ? c['id'] as String : null,
+            envoyer: c['id'] is! String,
           ),
     ];
   }

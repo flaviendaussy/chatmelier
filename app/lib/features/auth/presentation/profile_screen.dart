@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../friends/presentation/personnes_bloquees_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -60,6 +61,7 @@ import '../../monetization/domain/reglages_de_la_pub.dart';
 import '../../cellar/data/favorite_wines_service.dart';
 import 'mes_favoris_screen.dart';
 import '../data/auth_repository.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -565,12 +567,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _editDisplayName() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     // « User », mis faute de nom, n'est pas un nom à corriger : la case reste vide.
     final ctrl = TextEditingController(text: UserProfile.estUnNomParDefaut(_displayName) ? '' : _displayName);
     final result = await showDialog<String?>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => LibereALaFermeture(controleurs: [ctrl], child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
@@ -602,13 +605,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Text(trSi(isFr, 'Enregistrer', 'Save'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
-      ),
+      )),
     );
 
     if (result != null && result.isNotEmpty) {
-      final user = ref.read(currentUserProvider);
+      final user = conteneur.read(currentUserProvider);
       if (user != null) {
-        final repo = ref.read(authRepositoryProvider);
+        final repo = conteneur.read(authRepositoryProvider);
         await repo.updateProfile(
           displayName: result,
           username: _username,
@@ -630,6 +633,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _editPhoneNumber() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     String tempPhone = _phoneNumber ?? '';
     final result = await showDialog<String?>(
@@ -679,9 +683,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     if (result != null) {
-      final user = ref.read(currentUserProvider);
+      final user = conteneur.read(currentUserProvider);
       if (user != null) {
-        final repo = ref.read(authRepositoryProvider);
+        final repo = conteneur.read(authRepositoryProvider);
         await repo.updateProfile(
           displayName: _displayName,
           username: _username,
@@ -818,7 +822,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) => LibereALaFermeture(controleurs: [confirmCtrl], child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Row(
             children: [
@@ -877,7 +881,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: Text(trSi(isFr, 'Supprimer définitivement', 'Permanently delete'), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
-        ),
+        )),
       ),
     );
 
@@ -1837,6 +1841,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           onTap: _showTermsOfService,
         ),
         const ReglageDeLAccordIa(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.block, color: Color(0xFF8B1E3F)),
+          title: Text(tr('Personnes bloquées', 'Blocked people'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () => PersonnesBloqueesSheet.show(context),
+        ),
         const Divider(height: 12),
 
         ListTile(

@@ -81,4 +81,44 @@ void main() {
       expect(apres('/invite/a1b2c3d4e5f6', connecte: false), isNull);
     });
   });
+
+  // Lot 1.1 (audit, 01/12).
+  group('le retour d\'un lien de connexion, sur le site', () {
+    bool attend(String adresse, {bool connecte = false, bool dejaVue = false, bool sansEffet = false}) =>
+        GardeDesRoutes.attendreLaSession(Uri.parse(adresse), connecte: connecte, dejaVue: dejaVue, sansEffet: sansEffet);
+
+    test('le code ou le jeton est dans l\'adresse : on attend la session', () {
+      expect(attend('https://chatmelier.github.io/?code=abc'), isTrue);
+      expect(attend('https://chatmelier.github.io/#access_token=abc&refresh_token=d'), isTrue);
+      expect(attend('https://chatmelier.github.io/#/journal'), isFalse);
+    });
+
+    test('un lien expiré n\'en ouvrira jamais : on va à la connexion, qui le dit', () {
+      expect(attend('https://chatmelier.github.io/#error=access_denied&error_code=otp_expired'), isFalse);
+      expect(attend('https://chatmelier.github.io/?error=access_denied&error_code=otp_expired'), isFalse);
+      expect(attend('https://chatmelier.github.io/?code=abc', sansEffet: true), isFalse);
+      expect(GardeDesRoutes.redirection(web: true, connecte: false, chemin: 'error=access_denied'), '/login');
+    });
+
+    test('une session vue, l\'adresse ne dit plus rien : déconnecté, on sort', () {
+      expect(attend('https://chatmelier.github.io/?code=abc', connecte: true), isFalse);
+      expect(attend('https://chatmelier.github.io/?code=abc', dejaVue: true), isFalse);
+    });
+  });
+
+  test('la suite passe de la connexion à l\'inscription, et seulement vers l\'app', () {
+    expect(GardeDesRoutes.avecSuite('/register', '/table?t=KYZ3YZ'), '/register?suite=%2Ftable%3Ft%3DKYZ3YZ');
+    expect(GardeDesRoutes.avecSuite('/register', null), '/register');
+    expect(GardeDesRoutes.avecSuite('/register', 'https://ailleurs.example'), '/register');
+    expect(GardeDesRoutes.avecSuite('/register', '//ailleurs.example'), '/register');
+  });
+
+  test('une notification n\'ouvre que des écrans que l\'app a', () {
+    for (final bon in ['/', '/cellar', '/friends', '/journal', '/cellar/22222222-2222-4222-8222-222222222222', '/table?t=KYZ3YZ']) {
+      expect(GardeDesRoutes.destinationDUnPush(bon), isTrue, reason: bon);
+    }
+    for (final mauvais in ['', 'boite', '/ecran-de-demain', '//ailleurs.example', 'https://ailleurs.example', '/cellar/../admin', '/admin/console']) {
+      expect(GardeDesRoutes.destinationDUnPush(mauvais), isFalse, reason: mauvais);
+    }
+  });
 }

@@ -1,5 +1,7 @@
 import '../../../shared/utils/app_logger.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../presentation/sync_provider.dart';
@@ -11,6 +13,7 @@ class ConnectivityService {
   final Ref _ref;
   Timer? _timer;
   Timer? _offlineDebounceTimer;
+  AppLifecycleListener? _cycle;
   bool _isChecking = false;
   bool _isAutoSyncing = false;
 
@@ -20,11 +23,14 @@ class ConnectivityService {
   /// voyait « Mode Hors-Ligne » au scan pendant que ses bouteilles partaient en ligne : la
   /// seule sonde, 1.1.1.1 de Cloudflare, est bloquée sur bien des réseaux (filtres, box,
   /// entreprises). Toute réponse du serveur, même un refus, dit que le réseau passe ;
-  /// Cloudflare et Google ne sont qu'un second avis.
+  /// Cloudflare et Google ne sont qu'un second avis — et pas dans un navigateur, qui leur refuse
+  /// la réponse (CORS) et remplissait la console d'erreurs toutes les quinze secondes.
   static final List<Uri> sondes = [
     Uri.parse('${AppConstants.supabaseUrl}/auth/v1/health'),
-    Uri.parse('https://1.1.1.1/cdn-cgi/trace'),
-    Uri.parse('https://www.google.com/generate_204'),
+    if (!kIsWeb) ...[
+      Uri.parse('https://1.1.1.1/cdn-cgi/trace'),
+      Uri.parse('https://www.google.com/generate_204'),
+    ],
   ];
 
   /// Vrai dès qu'une sonde répond, quelle que soit sa réponse ; faux si aucune ne répond
@@ -46,15 +52,41 @@ class ConnectivityService {
   }
 
   void startMonitoring() {
+    _reprendre();
+    // Écran éteint ou app en arrière-plan : plus de sonde toutes les quinze secondes (batterie,
+    // données). Au retour, une sonde tout de suite, et ce qui attend part.
+    try {
+      _cycle ??= AppLifecycleListener(onStateChange: (etat) => switch (etat) {
+            AppLifecycleState.resumed => _reprendre(),
+            AppLifecycleState.paused || AppLifecycleState.hidden || AppLifecycleState.detached => _suspendre(),
+            AppLifecycleState.inactive => null,
+          });
+    } catch (e) {
+      AppLogger.debug('CONNECTIVITE', 'Cycle de vie non suivi : $e');
+    }
+  }
+
+  void _reprendre() {
     _check();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _check());
   }
 
-  void stopMonitoring() {
+  void _suspendre() {
     _timer?.cancel();
+    _timer = null;
     _offlineDebounceTimer?.cancel();
     _offlineDebounceTimer = null;
+  }
+
+  /// Vrai quand l'app est en arrière-plan : elle ne se sonde plus.
+  @visibleForTesting
+  bool get enVeille => _timer == null;
+
+  void stopMonitoring() {
+    _suspendre();
+    _cycle?.dispose();
+    _cycle = null;
   }
 
   Future<bool> checkConnection() async {
@@ -125,11 +157,14 @@ class ConnectivityService {
     final supabase = _ref.read(supabaseProvider);
     if (supabase.auth.currentUser == null) return;
 
+    // Ce que le serveur refuse ne se représente pas toutes les quinze secondes.
+    final syncService = _ref.read(syncServiceProvider);
+    if (!syncService.resteAEnvoyer()) return;
+
     _isAutoSyncing = true;
     try {
       _ref.read(isSyncingStateProvider.notifier).state = true;
-      final syncService = _ref.read(syncServiceProvider);
-      final result = await syncService.processPendingActions();
+      final result = await syncService.processPendingActions(automatique: true);
 
       _ref.read(pendingSyncCountProvider.notifier).state = storage.pendingActionCount;
       _ref.read(pendingResolutionWinesProvider.notifier).state = storage.getPendingResolutionWines();

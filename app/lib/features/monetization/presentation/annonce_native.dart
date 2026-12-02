@@ -37,14 +37,26 @@ class AnnonceNative extends ConsumerStatefulWidget {
   ConsumerState<AnnonceNative> createState() => _AnnonceNativeState();
 }
 
-class _AnnonceNativeState extends ConsumerState<AnnonceNative> {
+class _AnnonceNativeState extends ConsumerState<AnnonceNative> with AutomaticKeepAliveClientMixin {
   NativeAd? _annonce;
   bool _chargee = false;
+  bool _demandee = false;
   final _idImpression = const Uuid().v4();
 
+  /// Une annonce chargée reste : la liste la détruisait dès qu'elle sortait de l'écran, et en
+  /// demandait une autre à chaque passage (des demandes sans impression, qu'AdMob pénalise).
   @override
-  void initState() {
-    super.initState();
+  bool get wantKeepAlive => _chargee;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_demandee) return;
+    _demandee = true;
+    _demander(Theme.of(context));
+  }
+
+  void _demander(ThemeData theme) {
     final unite = ReglagesDeLaPub.actuels.uniteNative;
     // Pas avant le consentement et l'initialisation du SDK, ni quand la pub est coupée.
     if (unite == null || !ReglagesDeLaPub.pubActive || !AdMobService().pret || ref.read(premiumProvider)) return;
@@ -54,10 +66,21 @@ class _AnnonceNativeState extends ConsumerState<AnnonceNative> {
       nativeTemplateStyle: NativeTemplateStyle(
         templateType: TemplateType.small,
         cornerRadius: 12,
+        // Aux couleurs de l'app : le gabarit est blanc d'office, même en thème sombre.
+        mainBackgroundColor: theme.colorScheme.surfaceContainerHighest,
+        primaryTextStyle: NativeTemplateTextStyle(textColor: theme.colorScheme.onSurface),
+        secondaryTextStyle: NativeTemplateTextStyle(textColor: theme.colorScheme.onSurfaceVariant),
+        tertiaryTextStyle: NativeTemplateTextStyle(textColor: theme.colorScheme.onSurfaceVariant),
+        callToActionTextStyle: NativeTemplateTextStyle(
+          textColor: theme.colorScheme.onPrimary,
+          backgroundColor: theme.colorScheme.primary,
+        ),
       ),
       listener: NativeAdListener(
         onAdLoaded: (_) {
-          if (mounted) setState(() => _chargee = true);
+          if (!mounted) return;
+          setState(() => _chargee = true);
+          updateKeepAlive();
         },
         onAdFailedToLoad: (ad, erreur) {
           AppLogger.debug('ADMOB', 'Annonce native non chargée (${widget.emplacement}) : ${erreur.code}');
@@ -91,6 +114,7 @@ class _AnnonceNativeState extends ConsumerState<AnnonceNative> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final annonce = _annonce;
     if (annonce == null || !_chargee) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -103,12 +127,17 @@ class _AnnonceNativeState extends ConsumerState<AnnonceNative> {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 4),
             child: Text(
-              tr('Annonce · elle paie l\'IA de Chatmelier', 'Ad · it pays for Chatmelier\'s AI'),
+              // Le mot, et rien d'autre : une raison de la toucher serait une incitation au clic,
+              // que les règles d'AdMob interdisent.
+              tr('Annonce', 'Ad'),
               style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-          // Le gabarit « small » d'AdMob tient dans une hauteur fixe d'environ 120.
-          SizedBox(height: 120, child: AdWidget(ad: annonce)),
+          // Les bornes qu'AdMob donne pour le gabarit « small ».
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 90, maxHeight: 200),
+            child: SizedBox(height: 120, child: AdWidget(ad: annonce)),
+          ),
         ],
       ),
     );

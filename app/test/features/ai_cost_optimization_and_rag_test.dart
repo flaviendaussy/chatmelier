@@ -152,7 +152,8 @@ void main() {
           region: 'Bordeaux',
           appellation: 'Pauillac',
           estimatedMarketValue: 160.0,
-          valeurSource: 'https://www.example.org/cote/lynch-bages-2016',
+          // La cote est retirée (02/12) : une valeur saisie par la personne, qui compte toujours.
+          userOverrides: ['estimated_market_value'],
           drinkStart: 2024,
           drinkEnd: 2040,
           peakStart: 2026,

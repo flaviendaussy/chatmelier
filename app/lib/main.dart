@@ -16,6 +16,7 @@ import 'features/offline/presentation/sync_provider.dart';
 import 'features/auth/data/ai_cost_tracker_service.dart';
 import 'features/auth/data/compte_complet.dart';
 import 'features/auth/data/palais_distant.dart';
+import 'features/auth/data/reprise_automatique.dart';
 import 'features/auth/domain/retour_du_lien.dart';
 import 'features/monetization/domain/reglages_de_la_pub.dart';
 import 'features/monetization/mesure_des_pubs.dart';
@@ -130,7 +131,8 @@ void main() async {
         // D'abord ranger ce qu'un autre compte aurait laissé : rien de lui ne doit partir ici.
         await NettoyageDeSession.auCompte(prefs, etat.session?.user.id);
         unawaited(CompteComplet.assurer(Supabase.instance.client));
-        unawaited(PalaisDistant.recuperer());
+        // Un invité qui vient d'ouvrir son compte retrouve d'abord sa soirée, et le palais avec elle.
+        if (!await RepriseAutomatique.finir(Supabase.instance.client)) unawaited(PalaisDistant.recuperer());
         unawaited(Croissance.noterPremiereOuvertureSiBesoin());
       }());
     }

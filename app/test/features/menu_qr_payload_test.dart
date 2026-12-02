@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chatmelier/features/menu_scan/data/menu_table_session_manager.dart';
@@ -154,6 +158,53 @@ void main() {
       // Une carte sans devise connue reste sans devise : pas de symbole inventé.
       expect(MenuTableSessionManager.decodeMenuPayload(
           MenuTableSessionManager.encodeMenuPayload(carte([vin('Bandol')])))!.currency, isNull);
+    });
+  });
+
+  // Lot 1.1 (audit, 01/12) : un lien est une donnée venue d'ailleurs.
+  group('🧱 Un lien abîmé, ou malveillant', () {
+    final lien = MenuTableSessionManager.encodeMenuPayload(carte([vin('Bandol'), vin('Chablis', type: 'Blanc')]));
+    List<String>? noms(String? charge) =>
+        MenuTableSessionManager.decodeMenuPayload(charge)?.wines.map((w) => w.name).toList();
+
+    test('une espace de trop au bout, des retours à la ligne au milieu', () {
+      expect(noms('$lien '), ['Bandol', 'Chablis']);
+      expect(noms(' $lien\n'), ['Bandol', 'Chablis']);
+      expect(noms('${lien.substring(0, 40)}\r\n${lien.substring(40)}'), ['Bandol', 'Chablis']);
+    });
+
+    test('le remplissage perdu, ou resté encodé', () {
+      final nu = lien.replaceAll('=', '');
+      expect(noms(nu), ['Bandol', 'Chablis']);
+      expect(noms('$nu%3D%3d'), ['Bandol', 'Chablis']);
+    });
+
+    test('l\'alphabet d\'origine (+ et /), d\'un vieux lien', () {
+      expect(noms(lien.replaceAll('-', '+').replaceAll('_', '/')), ['Bandol', 'Chablis']);
+      expect(noms(lien.replaceAll('-', ' ').replaceAll('_', '/')), ['Bandol', 'Chablis'], reason: 'un « + » devenu espace');
+    });
+
+    test('tronqué : rien, et pas d\'exception', () {
+      for (var i = 1; i < lien.length; i += 7) {
+        expect(() => MenuTableSessionManager.decodeMenuPayload(lien.substring(0, i)), returnsNormally);
+      }
+    });
+
+    test('une bombe : quelques Ko qui en rendraient des centaines de millions', () {
+      final bombe = base64Url.encode(const GZipEncoder().encode(Uint8List(64 * 1024 * 1024)));
+      expect(bombe.length, lessThan(MenuTableSessionManager.chargeMax));
+      final debut = DateTime.now();
+      expect(MenuTableSessionManager.decodeMenuPayload(bombe), isNull);
+      expect(DateTime.now().difference(debut), lessThan(const Duration(seconds: 3)));
+    });
+
+    test('plus long que tout ce qu\'une carte peut demander : refusé sans être lu', () {
+      expect(MenuTableSessionManager.decodeMenuPayload('A' * (MenuTableSessionManager.chargeMax + 1)), isNull);
+    });
+
+    test('une grande carte (400 vins) passe toujours', () {
+      final grande = {'r': 'Le Comptoir', 'w': [for (var i = 0; i < 400; i++) ['Domaine numéro $i', 'Rouge', 42.0, '2020']]};
+      expect(noms(base64Url.encode(const GZipEncoder().encode(utf8.encode(jsonEncode(grande))))), hasLength(400));
     });
   });
 }

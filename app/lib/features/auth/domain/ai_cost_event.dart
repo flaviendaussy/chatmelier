@@ -101,6 +101,11 @@ class AiPricingCalculator {
     // La voix des récits (V2.4 · R8, migration 068) : le texte entre à 0,50 $, l'audio sort à
     // 10 $ le million de jetons pour Flash TTS ; le double pour Pro TTS.
     if (m.contains('tts')) return m.contains('pro') ? (entree: 1.00, sortie: 20.00) : (entree: 0.50, sortie: 10.00);
+    // Gemini 4 (02/12/2026), aux tarifs de `tarifs_ia` (migration 20261202013000) : Hydrogen sert
+    // les tâches Flash ; sans lui, l'estimation de l'app comptait la moitié de son prix.
+    if (m.contains('hydrogen')) return (entree: 1.50, sortie: 7.50);
+    if (m.contains('neon')) return (entree: 3.00, sortie: 15.00);
+    if (m.contains('carbon') || m.contains('argon')) return (entree: 4.00, sortie: 20.00);
     if (m.contains('pro') && !m.contains('flash')) return (entree: 1.25, sortie: 5.00);
     if (m.contains('lite')) {
       if (m.contains('2.0-flash-lite') || m.contains('2.5-flash-lite')) return (entree: 0.10, sortie: 0.40);

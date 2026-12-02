@@ -152,12 +152,14 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       String? ouverte;
+      Object? convives;
       final routeur = GoRouter(routes: [
         GoRoute(path: '/', builder: (_, __) => Scaffold(body: MenuTableConsensusSheet(menu: carte))),
         GoRoute(
           path: '/checkout',
           builder: (_, state) {
             ouverte = state.uri.queryParameters['bottleId'];
+            convives = state.extra;
             return const Scaffold(body: Text('Passage en caisse'));
           },
         ),
@@ -200,6 +202,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Passage en caisse'), findsOneWidget);
       expect(['b1', 'b2'], contains(ouverte));
+      expect(convives, ['Caro'], reason: 'les convives de la table suivent au débouchage, hors de l\'adresse');
     });
 
     testWidgets('l\'invité lit « la cave », sans parcours de plusieurs verres', (tester) async {

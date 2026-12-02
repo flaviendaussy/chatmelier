@@ -111,8 +111,12 @@ class _PartageEmpreinteSheetState extends State<PartageEmpreinteSheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            tr('Trait plein : ce que Chatmelier a observé. Pointillés : ce qu\'il devine encore.',
-                'Solid line: what Chatmelier has observed. Dashed: what it still guesses.'),
+            // L'image montre le nuage (28/10) quand c'est sa propre carte ; le trait, sinon.
+            widget.carteDe != null
+                ? tr('Doré : les vins que vous adorez. Sombre : ceux qui vous ont moins plu. Pâle : encore à découvrir.',
+                    'Gold: the wines you love. Dark: the ones you liked less. Pale: still to be discovered.')
+                : tr('Trait plein : ce que Chatmelier a observé. Pointillés : ce qu\'il devine encore.',
+                    'Solid line: what Chatmelier has observed. Dashed: what it still guesses.'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),

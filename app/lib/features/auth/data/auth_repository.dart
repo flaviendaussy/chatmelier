@@ -15,6 +15,7 @@ import '../domain/user_profile.dart';
 import '../../notifications/data/notifications_push.dart';
 import '../../../shared/services/nettoyage_de_session.dart';
 import 'palais_distant.dart';
+import 'reprise_automatique.dart';
 
 /// La personne a refermé la fenêtre d'Apple : rien n'a été supprimé.
 class SuppressionAbandonnee implements Exception {
@@ -35,12 +36,14 @@ class AuthRepository {
 
   Future<void> signIn(String email, String password) async {
     AppLogger.info('AUTH', 'Signing in with password for ${masquerEmail(email)}');
+    await RepriseAutomatique.preparer(_client);
     await _client.auth.signInWithPassword(email: email, password: password);
   }
 
   Future<AuthResponse> signUp(String email, String password, String displayName, {String? username}) async {
     AppLogger.info('AUTH', 'Signing up user ${masquerEmail(email)}');
     final cleanUsername = username?.replaceAll('@', '').trim().toLowerCase();
+    await RepriseAutomatique.preparer(_client);
     final res = await _client.auth.signUp(
       email: email,
       password: password,
@@ -134,6 +137,22 @@ class AuthRepository {
     AppLogger.info('AUTH', 'Compte anonyme ${user.id} converti vers ${masquerEmail(email)}');
   }
 
+  /// L'e-mail de connexion, depuis l'écran de connexion comme depuis l'inscription. Un invité garde
+  /// son compte, qui reçoit l'adresse (ses tables, ses notes et son palais restent) ; si l'adresse a
+  /// déjà un compte, c'est une connexion ordinaire, et sa soirée le suit.
+  Future<void> envoyerLeLien(String email) async {
+    if (estAnonyme) {
+      try {
+        await convertirEnCompte(email);
+        return;
+      } catch (e) {
+        AppLogger.info('AUTH', 'Compte anonyme non converti ($e) : lien de connexion classique');
+        await RepriseAutomatique.preparer(_client);
+      }
+    }
+    await sendMagicLink(email);
+  }
+
   /// Passwordless Connection Link (Magic Link) Email Authentication
   Future<void> sendMagicLink(String email) async {
     final redirectUrl = _getRedirectUrl();
@@ -199,6 +218,7 @@ class AuthRepository {
   /// Google OAuth Sign In
   Future<void> signInWithGoogle() async {
     final redirectUrl = _getRedirectUrl();
+    await RepriseAutomatique.preparer(_client);
     AppLogger.info('AUTH', 'Initiating Google OAuth (redirect: $redirectUrl, platform: ${kIsWeb ? "web" : defaultTargetPlatform.name})');
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
@@ -240,6 +260,7 @@ class AuthRepository {
     final jeton = identite.identityToken;
     if (jeton == null) throw const AuthException('Apple n\'a pas rendu de jeton d\'identité.');
     AppLogger.info('AUTH', 'Connexion Apple : jeton reçu, ouverture de la session');
+    await RepriseAutomatique.preparer(_client);
     await _client.auth.signInWithIdToken(provider: OAuthProvider.apple, idToken: jeton, nonce: nonce);
     // Apple ne donne le nom qu'à la toute première connexion. Le prénom seul est public (074), et
     // c'est le profil qui se voit, pas les métadonnées du compte. Sans prénom, l'écran du nom le

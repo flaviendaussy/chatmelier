@@ -21,10 +21,11 @@ class PalaisDeDepartSheet extends ConsumerWidget {
 
   /// Propose la feuille si le palais est encore vierge et qu'elle n'a jamais été proposée.
   static Future<void> proposerSiBesoin(BuildContext context, WidgetRef ref) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(cleDejaPropose) ?? false) return;
-      final palais = await ref.read(tasteProfileServiceProvider).getPrimaryProfile();
+      final palais = await conteneur.read(tasteProfileServiceProvider).getPrimaryProfile();
       // Proposée une fois, quoi qu'on réponde — et jamais à un palais qui a déjà vécu.
       await prefs.setBool(cleDejaPropose, true);
       if (palais.questionnairesCompleted > 0 || palais.palaisDeDepart.isNotEmpty || palais.isWellProvided) return;
@@ -80,13 +81,14 @@ class PalaisDeDepartSheet extends ConsumerWidget {
               libelleRefus: trSi(fr, 'Plus tard', 'Later'),
               onJusteMonPrenom: () => Navigator.of(context).pop(),
               onValider: (p) async {
-                await ref.read(tasteProfileServiceProvider).enregistrerPalaisDeDepart(
+                final conteneur = ProviderScope.containerOf(context, listen: false);
+                await conteneur.read(tasteProfileServiceProvider).enregistrerPalaisDeDepart(
                   axes: p.dits,
                   couleurs: p.couleurs.toList(),
                   aversions: [for (final a in p.aversions) _aversionsDuProfil[a] ?? a],
                 );
                 AppLogger.info('USAGE', 'palais_de_depart');
-                ref.invalidate(tasteProfilesListProvider);
+                conteneur.invalidate(tasteProfilesListProvider);
                 if (context.mounted) Navigator.of(context).pop();
               },
             ),

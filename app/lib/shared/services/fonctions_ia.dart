@@ -7,6 +7,7 @@ import '../../features/auth/data/ai_cost_tracker_service.dart';
 import '../utils/app_logger.dart';
 import '../utils/langue.dart';
 import 'accord_ia.dart';
+import 'envoi_par_lots.dart';
 
 /// Ce que rend une fonction IA du serveur.
 class ReponseIa {
@@ -75,7 +76,7 @@ class FonctionsIa {
     SupabaseClient client, {
     Future<User?> Function()? assurerUneSession,
     AiCostTrackerService? suivi,
-  })  : _invoquer = ((f, c) async => (await client.functions.invoke(f, body: c)).data),
+  })  : _invoquer = ((f, c) async => (await client.functions.invoke(f, body: c, headers: EnvoiParLots.enteteDuClient)).data),
         // Par défaut, une session anonyme : depuis la V2.3, le serveur peut en exiger une
         // (app_config.ia_session_obligatoire), et l'app en ouvre déjà au premier geste.
         _assurerUneSession = assurerUneSession ??

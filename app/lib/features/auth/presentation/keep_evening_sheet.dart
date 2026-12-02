@@ -98,13 +98,14 @@ class _KeepEveningSheetState extends ConsumerState<KeepEveningSheet> {
   /// n'importe quel appareil. Le palais part d'abord au serveur — sinon le code rendrait
   /// une soirée sans palais.
   Future<void> _obtenirUnCode({required bool isFr}) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _enCours = true;
       _erreur = null;
     });
     try {
       await PalaisDistant.envoyer();
-      final code = await ref.read(supabaseProvider).rpc('creer_code_de_reprise');
+      final code = await conteneur.read(supabaseProvider).rpc('creer_code_de_reprise');
       unawaited(Croissance.noter('soiree_gardee', source: 'code'));
       if (!mounted) return;
       setState(() {

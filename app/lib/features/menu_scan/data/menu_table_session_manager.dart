@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
@@ -116,24 +117,32 @@ class MenuTableSessionManager {
     }
   }
 
+  /// Ce qu'un lien peut porter, et ce qu'il peut rendre une fois décompressé.
+  static const chargeMax = 256 * 1024;
+  static const decompresseeMax = 2 * 1024 * 1024;
+
   /// Décode une charge utile URL en ScannedMenu
   static ScannedMenu? decodeMenuPayload(String? rawPayload) {
     if (rawPayload == null || rawPayload.isEmpty) return null;
 
-    try {
-      var sanitized = rawPayload.replaceAll(' ', '+').trim();
-      final remainder = sanitized.length % 4;
-      if (remainder > 0) {
-        sanitized += '=' * (4 - remainder);
-      }
+    // Un lien est une donnée venue d'ailleurs : une carte entière tient dans quelques dizaines de Ko.
+    if (rawPayload.length > chargeMax) return null;
 
-      // 1. Tenter décompression gzip + base64Url
-      List<int> compressed;
-      try {
-        compressed = base64Url.decode(sanitized);
-      } catch (_) {
-        compressed = base64.decode(sanitized);
-      }
+    try {
+      // Les messageries coupent un long lien par des retours à la ligne, et le recopient avec une
+      // espace de trop au bout — qui devenait un « + », et rendait la carte illisible. Le
+      // remplissage (« = », parfois « %3D ») se refait, quel que soit l'état où il arrive.
+      var sanitized = rawPayload
+          .trim()
+          .replaceAll(RegExp(r'[\r\n\t]'), '')
+          .replaceAll(' ', '+')
+          .replaceFirst(RegExp(r'(?:=|%3[dD])+$'), '');
+      final remainder = sanitized.length % 4;
+      if (remainder == 1) return null;
+      if (remainder > 0) sanitized += '=' * (4 - remainder);
+
+      // 1. Tenter décompression gzip + base64Url (Dart lit aussi l'alphabet d'origine, + et /).
+      final List<int> compressed = base64Url.decode(sanitized);
       // Une charge peut être compressée (cas normal) ou non (repli d'encodage, et
       // anciennes URL). On le décide sur le NOMBRE MAGIQUE gzip — 0x1f 0x8b — et non en
       // attendant qu'un décodeur lève une exception : selon la plateforme, décompresser
@@ -144,7 +153,12 @@ class MenuTableSessionManager {
       List<int> bytes = compressed;
       if (estGzip) {
         try {
-          bytes = const GZipDecoder().decodeBytes(compressed);
+          final sortie = _SortieBornee(decompresseeMax);
+          const GZipDecoderWeb().decodeStream(InputMemoryStream(Uint8List.fromList(compressed)), sortie);
+          bytes = sortie.getBytes();
+        } on _TropGros {
+          // Une bombe : quelques Ko qui en rendraient des centaines de millions.
+          return null;
         } catch (_) {
           bytes = compressed;
         }
@@ -288,5 +302,35 @@ class MenuTableSessionManager {
     final debut = '$baseUrl?session=${sessionId.toUpperCase().trim()}';
     final payload = encodeMenuPayload(menu, longueurMax: longueurQrMax - debut.length - '&data='.length);
     return payload.isEmpty ? debut : '$debut&data=$payload';
+  }
+}
+
+class _TropGros implements Exception {}
+
+/// Une sortie de décompression qui s'arrête à [max] octets, au lieu de remplir la mémoire.
+class _SortieBornee extends OutputMemoryStream {
+  final int max;
+  _SortieBornee(this.max);
+
+  void _verifier(int deplus) {
+    if (length + deplus > max) throw _TropGros();
+  }
+
+  @override
+  void writeByte(int value) {
+    _verifier(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _verifier(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _verifier(stream.length);
+    super.writeStream(stream);
   }
 }

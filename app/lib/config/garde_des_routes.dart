@@ -45,6 +45,31 @@ class GardeDesRoutes {
     return null;
   }
 
+  /// Le retour d'un lien de connexion ou de Google, dans le navigateur : l'adresse porte encore son
+  /// code, la session arrive. On ne redirige pas tant qu'elle peut arriver — mais un lien expiré
+  /// ([sansEffet]) n'en ouvrira jamais, et laissait la personne sur « page introuvable » ; et une
+  /// fois une session vue, l'adresse ne dit plus rien (après une déconnexion, par exemple).
+  static bool attendreLaSession(Uri adresse, {required bool connecte, required bool dejaVue, required bool sansEffet}) =>
+      !connecte &&
+      !dejaVue &&
+      !sansEffet &&
+      !adresse.queryParameters.containsKey('error') &&
+      !adresse.fragment.contains(RegExp(r'(^|[&?/#])error=')) &&
+      (adresse.queryParameters.containsKey('code') || adresse.fragment.contains('access_token'));
+
+  /// L'adresse d'un écran de connexion, avec l'endroit où revenir ensuite.
+  static String avecSuite(String chemin, String? suite) =>
+      suiteSure(suite) == null ? chemin : '$chemin?suite=${Uri.encodeComponent(suite!)}';
+
+  /// Ce qu'une notification peut ouvrir.
+  static bool destinationDUnPush(String ouvrir) {
+    final chemin = Uri.tryParse(ouvrir)?.path ?? '';
+    const ecrans = {'/', '/cellar', '/ce-soir', '/journal', '/stats', '/profile', '/friends', '/invites', '/chat'};
+    return ecrans.contains(chemin) ||
+        RegExp(r'^/(cellar|bottle|invite|sharing)/[A-Za-z0-9-]+$').hasMatch(chemin) ||
+        chemin == '/table';
+  }
+
   /// Une suite n'est suivie que vers une route de l'app, jamais vers une autre adresse.
   static String? suiteSure(String? suite) =>
       suite != null && suite.startsWith('/') && !suite.startsWith('//') ? suite : null;

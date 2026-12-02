@@ -179,3 +179,6 @@ input[type="range"] { width: 100%; accent-color: var(--or); }
   gap: 10px;
   font-size: 0.9rem;
 }
+
+/* La mention de modération, sous chaque écran (audit 1.3). */
+.moderation { font-size: 12px; opacity: .7; text-align: center; margin: 28px 16px 12px; }

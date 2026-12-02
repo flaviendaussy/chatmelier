@@ -53,7 +53,7 @@ class RadarDuPalais {
               vins: [
                 for (final v in [...a.vins]
                   ..sort((x, y) => (x.quand ?? DateTime(0)).compareTo(y.quand ?? DateTime(0))))
-                  (v.position, couleurDeLaNote(v.note, a.seuil)),
+                  (v.position, avisDeLaNote(v.note, a.seuil)),
               ],
             ),
       ];
@@ -69,12 +69,12 @@ class RadarDuPalais {
     );
   }
 
-  /// La couleur d'un vin goûté : vert s'il a plu (au seuil de la personne), ambre s'il l'a
-  /// laissée tiède, rouge s'il lui a déplu.
-  static Color couleurDeLaNote(double note, double seuil) {
-    if (note >= seuil) return const Color(0xFF43A047);
-    if (note >= seuil - 1.5) return const Color(0xFFFFB300);
-    return const Color(0xFFE53935);
+  /// Ce qu'un vin goûté a laissé, au seuil de la personne : plu (point vert), tiède (anneau
+  /// ambre), déplu (croix rouge).
+  static AvisDuVin avisDeLaNote(double note, double seuil) {
+    if (note >= seuil) return AvisDuVin.aPlu;
+    if (note >= seuil - 1.5) return AvisDuVin.tiede;
+    return AvisDuVin.aDeplu;
   }
 
   /// Le palais a-t-il des plages tirées des vins goûtés, pour cette famille ?

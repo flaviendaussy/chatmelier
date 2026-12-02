@@ -87,6 +87,7 @@ void main() {
     );
     final relu = Wine.fromJson(vin.toJson());
     expect(relu.valeurSource, vin.valeurSource);
-    expect(relu.valeurFiable, 380);
+    // La cote retirée (02/12) ne compte plus, mais la valeur et sa source restent dans le cache.
+    expect(relu.estimatedMarketValue, 380);
   });
 }

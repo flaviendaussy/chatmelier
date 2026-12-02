@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/feedback/domain/fil_d_ariane.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
+import '../features/auth/domain/retour_du_lien.dart';
 import '../features/auth/presentation/login_screen.dart';
 import 'garde_des_routes.dart';
 import '../features/auth/presentation/register_screen.dart';
@@ -45,6 +46,9 @@ class GoRouterRefreshStream extends ChangeNotifier {
     notifyListeners();
     _subscription = stream.asBroadcastStream().listen(
           (dynamic _) => notifyListeners(),
+          // Un lien refusé arrive comme une erreur : sans ceci, elle remontait jusqu'au journal
+          // des plantages. Ce qu'il faut en dire l'est ailleurs (`lienSansEffet`).
+          onError: (Object _) => notifyListeners(),
         );
   }
 
@@ -60,12 +64,14 @@ class GoRouterRefreshStream extends ChangeNotifier {
 final routerProvider = Provider<GoRouter>((ref) {
   final supabase = ref.watch(supabaseProvider);
 
+  var sessionVue = false;
+
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/login',
     // Le fil d'Ariane des retours (16/10) : les feuilles et dialogues ouverts.
     observers: [FilDAriane.racine],
-    refreshListenable: GoRouterRefreshStream(supabase.auth.onAuthStateChange),
+    refreshListenable: Listenable.merge([GoRouterRefreshStream(supabase.auth.onAuthStateChange), lienSansEffet]),
     redirect: (context, state) {
       final session = supabase.auth.currentSession;
 
@@ -90,16 +96,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ouverture ; seule la page web garde ses parcours invités sans compte.
       final estAnonyme = session?.user.isAnonymous ?? false;
       final isLoggedIn = session != null && !estAnonyme;
-      if (kIsWeb) {
-        final uri = Uri.base;
-        final isOAuthCallback = uri.queryParameters.containsKey('code') ||
-            uri.queryParameters.containsKey('error') ||
-            uri.fragment.contains('access_token') ||
-            uri.fragment.contains('error');
-        if (isOAuthCallback && !isLoggedIn) {
-          // Allow Supabase auth to process incoming tokens without wiping URL
-          return null;
-        }
+      if (isLoggedIn) sessionVue = true;
+      if (kIsWeb &&
+          GardeDesRoutes.attendreLaSession(Uri.base,
+              connecte: isLoggedIn, dejaVue: sessionVue, sansEffet: lienSansEffet.value != null)) {
+        // Allow Supabase auth to process incoming tokens without wiping URL
+        return null;
       }
 
       // Une invitation par lien ouverte avant la connexion (V2.5 · Q3) : on y revient une fois,
@@ -135,7 +137,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const RegisterScreen(),
+        builder: (context, state) => RegisterScreen(suite: GardeDesRoutes.suiteSure(state.uri.queryParameters['suite'])),
       ),
 
       // Deep link for invite codes
@@ -337,6 +339,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/checkout',
         builder: (context, state) => CheckoutScreen(
           bottleId: state.uri.queryParameters['bottleId'],
+          // Les convives d'une table « Choisir ensemble » : des prénoms, jamais dans l'adresse.
+          convives: state.extra is List<String> ? state.extra! as List<String> : const [],
         ),
       ),
       GoRoute(

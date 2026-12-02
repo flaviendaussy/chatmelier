@@ -145,6 +145,14 @@ class ExplicationDuScore {
         // les aimez » en en enlevant (audit du 01/12).
         final plait = palais.plait(axe, v);
         if (plait && points < 0) points = 0;
+        // Hors des plages qui plaisent, quand la carte des goûts en a tiré, l'axe coûte toujours,
+        // et d'autant plus que le vin s'en éloigne : « un peu plus vif que ce que vous aimez »
+        // rapportait un point, et un Barolo restait à 74 % pour qui aime les rouges souples
+        // (point du lot 0, § 8). Sans plage, la tolérance autour du point préféré demeure.
+        if (!plait && (palais.zones[axe]?.isNotEmpty ?? false)) {
+          final horsDesPlages = (-2.0 * poids * sensible).clamp(-12.0, 0.0);
+          if (horsDesPlages < points) points = horsDesPlages;
+        }
         // Au demi-point : un écart qui ne pèse presque rien ne s'affiche pas, et le total
         // reste la somme de ce qui s'affiche.
         points = (points * 2).round() / 2;

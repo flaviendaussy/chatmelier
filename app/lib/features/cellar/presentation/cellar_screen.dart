@@ -30,6 +30,7 @@ import 'cellar_proximity_banner.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../../shared/widgets/offline_sync_banner.dart';
 import '../../../shared/widgets/grape_chart.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/responsive_layout.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../../../shared/utils/currency_helper.dart';
@@ -1244,7 +1245,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🍽️', style: TextStyle(fontSize: 14)),
               label: Text(
                 l10n?.cellarPairWithDish ?? (trSi(isFr, 'Quel vin pour mon plat ?', 'Pair wine with dish')),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD4AF37)),
+                style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37))),
               ),
               backgroundColor: Theme.of(context).brightness == Brightness.dark
                 ? const Color(0xFF2B221E)
@@ -1268,7 +1269,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('👥', style: TextStyle(fontSize: 14)),
               label: Text(
                 trSi(isFr, 'Choisir ensemble', 'Choose together'),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
               ),
               backgroundColor: Theme.of(context).brightness == Brightness.dark
                 ? const Color(0xFF2B1E22)
@@ -1286,7 +1287,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('📊', style: TextStyle(fontSize: 14)),
               label: Text(
                 trSi(isFr, 'Opportunités de Cave', 'Cellar opportunities'),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF2E7D32))),
               ),
               backgroundColor: Theme.of(context).brightness == Brightness.dark
                 ? const Color(0xFF1E2B20)
@@ -1303,8 +1304,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             FilterChip(
               label: Text(l10n?.filterAll ?? (trSi(isFr, 'Tous', 'All'))),
               selected: _filter.wineType == null && !_filter.onlyFavorites,
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 if (selected) {
@@ -1333,8 +1334,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const _PastilleDeCouleur(Color(0xFF8B1E3F)),
               label: Text(l10n?.filterRed ?? (trSi(isFr, 'Rouge', 'Red'))),
               selected: _filter.wineType == 'red',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'red' : null));
@@ -1347,8 +1348,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const _PastilleDeCouleur(Color(0xFFE8D08D)),
               label: Text(l10n?.filterWhite ?? (trSi(isFr, 'Blanc', 'White'))),
               selected: _filter.wineType == 'white',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'white' : null));
@@ -1361,8 +1362,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const _PastilleDeCouleur(Color(0xFFF48FB1)),
               label: Text(l10n?.filterRose ?? (trSi(isFr, 'Rosé', 'Rosé'))),
               selected: _filter.wineType == 'rose',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'rose' : null));
@@ -1375,8 +1376,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const _PastilleDeCouleur(Color(0xFFD4AF37)),
               label: Text(l10n?.filterSparkling ?? (trSi(isFr, 'Bulles', 'Sparkling'))),
               selected: _filter.wineType == 'sparkling',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'sparkling' : null));
@@ -1387,8 +1388,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             FilterChip(
               label: Text(l10n?.filterAll ?? (trSi(isFr, 'Tous', 'All'))),
               selected: _filter.wineType == null,
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 if (selected) {
@@ -1417,8 +1418,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🍸', style: TextStyle(fontSize: 12)),
               label: const Text('Gin'),
               selected: _filter.wineType == 'gin',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'gin' : null));
@@ -1431,8 +1432,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🥃', style: TextStyle(fontSize: 12)),
               label: const Text('Whisky'),
               selected: _filter.wineType == 'whisky',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'whisky' : null));
@@ -1445,8 +1446,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🍹', style: TextStyle(fontSize: 12)),
               label: Text(trSi(isFr, 'Rhum', 'Rum')),
               selected: _filter.wineType == 'rum',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'rum' : null));
@@ -1459,8 +1460,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🧊', style: TextStyle(fontSize: 12)),
               label: const Text('Vodka'),
               selected: _filter.wineType == 'vodka',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'vodka' : null));
@@ -1473,8 +1474,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🌿', style: TextStyle(fontSize: 12)),
               label: const Text('Liqueur'),
               selected: _filter.wineType == 'liqueur',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'liqueur' : null));
@@ -1487,8 +1488,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🍇', style: TextStyle(fontSize: 12)),
               label: const Text('Grappa / Eau-de-vie'),
               selected: _filter.wineType == 'grappa',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'grappa' : null));
@@ -1501,8 +1502,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🌵', style: TextStyle(fontSize: 12)),
               label: const Text('Tequila'),
               selected: _filter.wineType == 'tequila',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'tequila' : null));
@@ -1515,8 +1516,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               avatar: const Text('🍷', style: TextStyle(fontSize: 12)),
               label: const Text('Cognac / Armagnac'),
               selected: _filter.wineType == 'cognac',
-              selectedColor: const Color(0xFF8B1E3F).withAlpha(25),
-              checkmarkColor: const Color(0xFF8B1E3F),
+              selectedColor: accentLisible(context, const Color(0xFF8B1E3F)).withAlpha(40),
+              checkmarkColor: accentLisible(context, const Color(0xFF8B1E3F)),
               onSelected: (selected) {
                 HapticFeedback.selectionClick();
                 setState(() => _filter = _filter.copyWith(wineType: () => selected ? 'cognac' : null));

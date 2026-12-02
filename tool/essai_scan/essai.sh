@@ -45,10 +45,12 @@ TOUT=$(appel "{\"imageBase64\": \"$IMAGE\", \"languageCode\": \"fr\"}")
 LECTURE=$(appel "{\"imageBase64\": \"$IMAGE\", \"languageCode\": \"fr\", \"etape\": \"lecture\"}")
 SUITE=$(python3 -c "import json,sys; print(json.loads(sys.argv[1].rsplit(chr(10),1)[0]).get('suite',''))" "$LECTURE")
 DESCRIPTION=$(appel "{\"etape\": \"description\", \"suite\": \"$SUITE\", \"languageCode\": \"fr\"}")
-# Retoucher la signature à coup sûr : remplacer son dernier caractère par un autre.
-DERNIER="${SUITE: -1}"
-[ "$DERNIER" = "A" ] && AUTRE="B" || AUTRE="A"
-FAUSSE=$(appel "{\"etape\": \"description\", \"suite\": \"${SUITE%?}$AUTRE\", \"languageCode\": \"fr\"}")
+# Retoucher la signature à coup sûr : son PREMIER caractère. Le dernier ne porte que 4 bits utiles (plus
+# 2 bits de remplissage, ignorés au décodage) : changé de B, C ou D en A, la signature restait la même et
+# l'essai échouait une fois sur vingt environ (02/12).
+SIGNATURE="${SUITE##*.}"
+[ "${SIGNATURE:0:1}" = "A" ] && AUTRE="B" || AUTRE="A"
+FAUSSE=$(appel "{\"etape\": \"description\", \"suite\": \"${SUITE%.*}.$AUTRE${SIGNATURE:1}\", \"languageCode\": \"fr\"}")
 INVENTEE=$(appel '{"etape": "description", "suite": "eyJsdWUiOnsibmFtZSI6IlBldHJ1cyJ9LCJleHAiOjk5OTk5OTk5OTk5OTl9.AAAA"}')
 CONNUE=$(appel "{\"imageBase64\": \"$IMAGE_CONNUE\", \"languageCode\": \"fr\", \"etape\": \"lecture\"}")
 sleep 1
@@ -222,7 +224,7 @@ ok(not s[0]['se_presente'] and dits(s[0])[0][1] == 'Que boire avec un poulet ?' 
 ok('sans' in lus and not s[1]['se_presente'] and ('model', 'Un gamay.') in dits(s[1]), 'sans cave : la conversation de la personne, il ne se représente pas')
 ok(not s[2]['se_presente'] and dits(s[2]) == [('user', 'Que boire ?'), ('model', 'Un Fleurie.'), ('user', 'Et avec du poisson ?')],
    "rien de gardé : ce que l'écran affichait, et rien d'autre (ni rôle inventé, ni contenu qui n'en est pas un)")
-ok(s[3]['se_presente'], "le tout premier message : là seulement, il peut se présenter")
+ok(not s[3]['se_presente'] and all(x['interdit'] for x in s), "même au tout premier message, jamais de présentation : l'écran l'a déjà accueilli (Axel, 30/11)")
 ok('AUTRE' not in [t for _, t in dits(s[4])], 'une conversation gardée passe avant celle que le client envoie')
 print('✅ chat : la mémoire du sommelier')
 PY

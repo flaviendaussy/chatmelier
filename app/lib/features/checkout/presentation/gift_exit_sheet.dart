@@ -80,6 +80,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
   }
 
   Future<void> _offrir() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final sortie = SortieCadeau(
       destinataire: _destinataire.text.trim(),
       quantite: _quantite,
@@ -88,8 +89,8 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
     if (!sortie.valide) return;
     setState(() => _enCours = true);
 
-    final supabase = ref.read(supabaseProvider);
-    final offline = ref.read(offlineStorageServiceProvider);
+    final supabase = conteneur.read(supabaseProvider);
+    final offline = conteneur.read(offlineStorageServiceProvider);
     final restant = widget.bottle.quantity - sortie.quantite;
 
     // Une quantité restante garde la ligne en cave ; le dernier exemplaire la fait passer
@@ -126,7 +127,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
 
     if (sortie.suite == SuiteDuCadeau.redemanderPlusTard) {
       try {
-        await ref.read(postTastingNotificationProvider).schedulePostCheckout(
+        await conteneur.read(postTastingNotificationProvider).schedulePostCheckout(
               bottleId: widget.bottle.id,
               wineName: widget.wineName,
               vintage: widget.vintage,

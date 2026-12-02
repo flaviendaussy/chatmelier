@@ -4,6 +4,60 @@ import 'package:flutter/material.dart';
 import '../../domain/palais.dart';
 import '../../domain/wine_taste_radar.dart';
 
+/// Ce qu'un vin goûté a laissé, au seuil de la personne. Chacun a sa forme autant que sa
+/// couleur, un point plein, un anneau, une croix : le vert et le rouge se confondent pour un
+/// homme sur douze (audit 1.3).
+enum AvisDuVin {
+  aPlu(Color(0xFF43A047)),
+  tiede(Color(0xFFFFB300)),
+  aDeplu(Color(0xFFE53935));
+
+  final Color couleur;
+  const AvisDuVin(this.couleur);
+
+  /// Le signe, centré en [o], de rayon [r] : celui qui l'appelle peint le disque qui le détache.
+  void peindre(Canvas canvas, Offset o, double r) {
+    switch (this) {
+      case AvisDuVin.aPlu:
+        canvas.drawCircle(o, r, Paint()..color = couleur);
+      case AvisDuVin.tiede:
+        canvas.drawCircle(o, r * 0.72, Paint()
+          ..color = couleur
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.56);
+      case AvisDuVin.aDeplu:
+        final trait = Paint()
+          ..color = couleur
+          ..strokeWidth = r * 0.55
+          ..strokeCap = StrokeCap.round;
+        final d = r * 0.62;
+        canvas.drawLine(o + Offset(-d, -d), o + Offset(d, d), trait);
+        canvas.drawLine(o + Offset(-d, d), o + Offset(d, -d), trait);
+    }
+  }
+}
+
+/// Le signe d'un vin goûté hors du radar (le détail d'un axe), à la taille d'une puce.
+class GlypheDuVin extends StatelessWidget {
+  final AvisDuVin avis;
+  final double taille;
+  const GlypheDuVin(this.avis, {super.key, this.taille = 10});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(taille), painter: _PeintreDuGlyphe(avis));
+}
+
+class _PeintreDuGlyphe extends CustomPainter {
+  final AvisDuVin avis;
+  _PeintreDuGlyphe(this.avis);
+
+  @override
+  void paint(Canvas canvas, Size size) => avis.peindre(canvas, size.center(Offset.zero), size.shortestSide / 2);
+
+  @override
+  bool shouldRepaint(_PeintreDuGlyphe oldDelegate) => oldDelegate.avis != avis;
+}
+
 /// Le plaisir le long d'un axe, tel que le radar le peint (la carte des goûts, 28/10).
 ///
 /// Le radar d'un palais tiré du journal n'est plus un polygone : c'est un nuage continu,
@@ -17,9 +71,9 @@ class DensiteDAxe {
   /// Ce que les vins goûtés en disent, de 0 (deviné) à 1, aux mêmes points.
   final List<double> presence;
 
-  /// Les vins goûtés, du plus ancien au plus récent : leur place (0–10) et la couleur de
-  /// leur note.
-  final List<(double, Color)> vins;
+  /// Les vins goûtés, du plus ancien au plus récent : leur place (0–10) et ce que leur note
+  /// en dit.
+  final List<(double, AvisDuVin)> vins;
 
   const DensiteDAxe({required this.plaisir, required this.presence, this.vins = const []});
 }
@@ -151,6 +205,20 @@ class WineTasteRadarChart extends StatefulWidget {
   /// d'ouverture montrerait un radar à moitié déployé.
   final bool anime;
 
+  /// Toucher le radar près d'un axe (audit 1.3) : son rang dans les libellés. Nul : rien ne réagit.
+  final ValueChanged<int>? surAxe;
+
+  /// L'axe le plus proche d'un point touché dans un radar de [taille], s'il tombe dans le cercle.
+  static int? axeTouche(Offset point, double taille, int nombreDAxes) {
+    final centre = Offset(taille / 2, taille / 2);
+    final d = point - centre;
+    if (nombreDAxes <= 0 || d.distance > taille / 2) return null;
+    // Le premier axe est en haut, les suivants dans le sens des aiguilles d'une montre.
+    var angle = math.atan2(d.dy, d.dx) + math.pi / 2;
+    if (angle < 0) angle += 2 * math.pi;
+    return (angle / (2 * math.pi / nombreDAxes)).round() % nombreDAxes;
+  }
+
   const WineTasteRadarChart({
     super.key,
     required this.datasets,
@@ -159,6 +227,7 @@ class WineTasteRadarChart extends StatefulWidget {
     this.showLabels = true,
     this.isInteractive = true,
     this.anime = true,
+    this.surAxe,
   });
 
   @override
@@ -187,10 +256,16 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
   @override
   void didUpdateWidget(covariant WineTasteRadarChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.datasets != widget.datasets && widget.anime) {
+    // Une liste neuve aux mêmes valeurs (chaque reconstruction de l'écran) ne relance pas
+    // l'animation : seules les valeurs qui changent la rejouent.
+    if (widget.anime && _empreinte(oldWidget.datasets) != _empreinte(widget.datasets)) {
       _animController.forward(from: 0.0);
     }
   }
+
+  static String _empreinte(List<RadarChartDataset> jeux) => [
+        for (final j in jeux) '${j.label}|${j.isVisible}|${j.customValues?.join(',')}|${j.metrics?.toList().join(',')}',
+      ].join(';');
 
   @override
   void dispose() {
@@ -208,7 +283,7 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
     return AnimatedBuilder(
       animation: _animation,
       builder: (context, _) {
-        return SizedBox(
+        final radar = SizedBox(
           width: widget.size,
           height: widget.size,
           child: CustomPaint(
@@ -223,6 +298,16 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
               showLabels: widget.showLabels,
             ),
           ),
+        );
+        final surAxe = widget.surAxe;
+        if (surAxe == null) return radar;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) {
+            final i = WineTasteRadarChart.axeTouche(details.localPosition, widget.size, resolvedAxisLabels.length);
+            if (i != null) surAxe(i);
+          },
+          child: radar,
         );
       },
     );
@@ -555,12 +640,13 @@ class _RadarChartPainter extends CustomPainter {
       const plafond = 40;
       final tous = dd.vins;
       final montres = tous.length > plafond ? tous.sublist(tous.length - plafond) : tous;
-      for (final (x, couleur) in tous.length > plafond ? tous.sublist(0, tous.length - plafond) : const <(double, Color)>[]) {
-        canvas.drawCircle(place(x), 0.9 * echelle, Paint()..color = couleur.withAlpha(110));
+      // Les grains sont trop petits pour une forme : la couleur seule.
+      for (final (x, avis) in tous.length > plafond ? tous.sublist(0, tous.length - plafond) : const <(double, AvisDuVin)>[]) {
+        canvas.drawCircle(place(x), 0.9 * echelle, Paint()..color = avis.couleur.withAlpha(110));
       }
       final r = (4.2 * math.sqrt(6 / math.max(montres.length, 6))).clamp(1.5, 4.2) * echelle;
       final places = <Offset>[];
-      for (final (x, couleur) in [...montres]..sort((a, b) => a.$1.compareTo(b.$1))) {
+      for (final (x, avis) in [...montres]..sort((a, b) => a.$1.compareTo(b.$1))) {
         final base = place(x);
         var choix = base;
         for (int k = 0; k < 7; k++) {
@@ -573,7 +659,7 @@ class _RadarChartPainter extends CustomPainter {
         }
         places.add(choix);
         canvas.drawCircle(choix, r + 0.9 * echelle, fond);
-        canvas.drawCircle(choix, r, Paint()..color = couleur);
+        avis.peindre(canvas, choix, r);
       }
     }
   }

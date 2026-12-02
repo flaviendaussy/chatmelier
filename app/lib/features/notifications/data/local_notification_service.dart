@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
@@ -52,18 +51,6 @@ class LocalNotificationService {
     if (_isInitialized) return;
 
     try {
-      tz.initializeTimeZones();
-      try {
-        final String localName = DateTime.now().timeZoneName;
-        if (tz.timeZoneDatabase.locations.containsKey(localName)) {
-          tz.setLocalLocation(tz.getLocation(localName));
-        } else {
-          tz.setLocalLocation(tz.getLocation('Europe/Paris'));
-        }
-      } catch (_) {
-        tz.setLocalLocation(tz.getLocation('UTC'));
-      }
-
       const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
       const darwinSettings = DarwinInitializationSettings(
         requestAlertPermission: false,
@@ -279,7 +266,9 @@ class LocalNotificationService {
   }) async {
     if (await _iosRefuse()) return;
     try {
-      final scheduledDate = tz.TZDateTime.now(tz.local).add(delay);
+      // Un rappel part à un instant, pas à une heure de pendule : en temps universel, il n'a besoin
+      // d'aucun fuseau (celui de Paris était donné à tous les téléphones qui disent « BST »).
+      final scheduledDate = tz.TZDateTime.now(tz.UTC).add(delay);
 
       final androidDetails = AndroidNotificationDetails(
         channelId,

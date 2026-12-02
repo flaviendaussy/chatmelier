@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../cellar/domain/bottle.dart';
+import '../../cellar/presentation/choisir_ensemble.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
@@ -162,6 +164,19 @@ class CeSoirScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            _Ligne(
+              icone: Icons.groups_2_outlined,
+              couleur: _bordeaux,
+              titre: tr('Choisir ensemble', 'Choose together'),
+              sousTitre: tr('Parmi vos bouteilles, avec vos amis : chacun vote sur son téléphone',
+                  'From your bottles, with your friends: everyone votes on their phone'),
+              fond: isDark ? const Color(0xFF2B1E22) : const Color(0xFFFBF0F2),
+              onTap: () async {
+                final (bouteilles, nom) = _maCave(ref);
+                await ChoisirEnsemble.ouvrir(context, ref, bouteilles: bouteilles, nomDeLaCave: nom);
+              },
+            ),
           ],
         ),
       ),
@@ -183,8 +198,14 @@ class CeSoirScreen extends ConsumerWidget {
   }
 
   void _accordDeMaCave(BuildContext context, WidgetRef ref) {
+    final (bouteilles, nom) = _maCave(ref);
+    CellarFoodPairingSheet.show(context, bottles: bouteilles, cellarName: nom);
+  }
+
+  /// Les bouteilles de la cave choisie, et son nom.
+  static (List<Bottle>, String) _maCave(WidgetRef ref) {
     final caveId = ref.read(currentCellarIdProvider);
-    final bouteilles = ref.read(bottlesProvider(caveId)).valueOrNull ?? [];
+    final bouteilles = ref.read(bottlesProvider(caveId)).valueOrNull ?? <Bottle>[];
     var nom = tr('Ma cave', 'My cellar');
     for (final item in ref.read(userCellarsProvider).valueOrNull ?? const []) {
       final c = item['cellars'];
@@ -194,7 +215,7 @@ class CeSoirScreen extends ConsumerWidget {
         break;
       }
     }
-    CellarFoodPairingSheet.show(context, bottles: bouteilles, cellarName: nom);
+    return (bouteilles, nom);
   }
 }
 

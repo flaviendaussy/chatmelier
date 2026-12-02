@@ -189,15 +189,15 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Spider Chart des Goûts 🕸️🍷'), findsOneWidget);
+      expect(find.text('Radar des goûts'), findsOneWidget);
       expect(find.text('Individuel'), findsOneWidget);
-      expect(find.text('Overlay'), findsOneWidget);
+      expect(find.text('Ensemble'), findsOneWidget);
       expect(find.text('Comparaison'), findsOneWidget);
 
-      // Switch to Overlay mode
-      await tester.tap(find.text('Overlay'));
+      // Switch to Ensemble (Overlay) mode
+      await tester.tap(find.text('Ensemble'));
       await tester.pumpAndSettle();
-      expect(find.text('Overlay'), findsOneWidget);
+      expect(find.text('Ensemble'), findsOneWidget);
 
       // Switch to Comparison mode
       await tester.tap(find.text('Comparaison'));

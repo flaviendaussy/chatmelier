@@ -29,6 +29,7 @@ import '../../auth/domain/taste_profile.dart';
 import 'comptoir_screen.dart';
 import 'options_du_comptoir_sheet.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 /// L'écran de résultat ouvert sans carte (lien direct, historique du navigateur, app
 /// restaurée sans son état) : on rouvre la dernière carte scannée, ou on propose d'en
@@ -84,6 +85,11 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   /// Les vins rangés du plus au moins « pour vous » (Caro, 18/10 ; Flavien, 19/10) ; faux :
   /// l'ordre de la carte.
   bool _parPourVous = true;
+
+  /// Les blocs du haut (choisir ensemble, filtres) se replient quand on descend dans la liste, et
+  /// reviennent en haut de la liste ou d'un geste (audit 1.3) : sur un téléphone, ils prenaient la
+  /// moitié de l'écran avant le premier vin.
+  bool _blocsReplies = false;
   final Set<String> _selectedWineIds = {};
 
   final List<String> _sensoryFilters = [
@@ -320,6 +326,19 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     } catch (_) {}
   }
 
+  /// Descendre dans la liste replie les blocs du haut ; revenir tout en haut les rouvre. Seule la
+  /// liste des vins compte (pas une rangée de puces ni le champ de recherche, qui défilent de côté).
+  bool _replierAuDefilement(ScrollUpdateNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final delta = n.scrollDelta ?? 0;
+    if (!_blocsReplies && delta > 0 && n.metrics.pixels > 48) {
+      setState(() => _blocsReplies = true);
+    } else if (_blocsReplies && delta < 0 && n.metrics.pixels <= 0) {
+      setState(() => _blocsReplies = false);
+    }
+    return false;
+  }
+
   Future<void> _toggleViewMode() async {
     final next = !_isCompactView;
     setState(() => _isCompactView = next);
@@ -482,7 +501,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     final nameCtrl = TextEditingController(text: _menu.restaurantName);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => LibereALaFermeture(controleurs: [nameCtrl], child: AlertDialog(
         title: Text(trSi(isFr, 'Nom de l\'établissement', 'Venue Name')),
         content: TextField(
           controller: nameCtrl,
@@ -504,7 +523,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             child: Text(trSi(isFr, 'Valider', 'Save')),
           ),
         ],
-      ),
+      )),
     );
   }
 
@@ -569,7 +588,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         // juste dessous, et les raccourcis En groupe, Flight et Chat les grandes cartes
         // de l'écran.
       ),
-      body: Column(
+      body: NotificationListener<ScrollUpdateNotification>(onNotification: _replierAuDefilement, child: Column(
         children: [
           // Une page illisible ne doit pas passer pour une carte complète.
           if (_menu.pagesNonLues > 0)
@@ -637,58 +656,70 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   libelle: _isCompactView ? (trSi(isFr, 'Compact', 'Compact')) : (trSi(isFr, 'Détaillé', 'Detailed')),
                   onTap: _toggleViewMode,
                 ),
+                IconButton(
+                  key: const Key('replier_les_blocs'),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: _blocsReplies ? trSi(isFr, 'Afficher les filtres', 'Show filters') : trSi(isFr, 'Masquer les filtres', 'Hide filters'),
+                  icon: Icon(_blocsReplies ? Icons.expand_more_rounded : Icons.expand_less_rounded),
+                  onPressed: () => setState(() => _blocsReplies = !_blocsReplies),
+                ),
               ],
             ),
           ),
 
           // 1b. Choisir ensemble, en grand ; discuter et les parcours, en petit (Flavien, 24/10 :
           // « discuter plus petit, groupe plus grand »).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: _ActionDeLaCarte(
-              key: const Key('choisir_en_groupe'),
-              grande: true,
-              icone: _menu.ardoise ? Icons.local_bar_rounded : Icons.groups_rounded,
-              titre: _menu.ardoise
-                  ? tr('Le comptoir à plusieurs 🥂', 'Bar with friends 🥂')
-                  : trSi(isFr, 'Choisir en groupe 👥', 'Choose as a group 👥'),
-              detail: _menu.ardoise
-                  ? tr('Choisir une bouteille ensemble, ou noter chacun ses verres', 'Choose a bottle together, or each rate your glasses')
-                  : trSi(isFr, 'Chacun vote sur son téléphone, même sans l\'app', 'Everyone votes on their own phone, even without the app'),
-              fond: const [Color(0xFF8B1E3F), Color(0xFF530E26)],
-              accent: const Color(0xFFD4AF37),
-              onTap: () => _menu.ardoise ? _optionsDuComptoir() : MenuTableConsensusSheet.show(context, menu: _menu),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ActionDeLaCarte(
-                    key: const Key('discuter_avec_la_carte'),
-                    icone: Icons.chat_bubble_rounded,
-                    titre: trSi(isFr, 'Discuter avec la Carte', 'Chat with the Wine List'),
-                    detail: trSi(isFr, 'Accords, conseils', 'Pairings, advice'),
-                    fond: const [Color(0xFF33163A), Color(0xFF1E0B24)],
-                    accent: const Color(0xFFD4AF37),
-                    onTap: () => MenuChatAssistantSheet.show(context, _menu),
-                  ),
+          _Repliable(
+            replie: _blocsReplies,
+            enfants: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: _ActionDeLaCarte(
+                  key: const Key('choisir_en_groupe'),
+                  grande: true,
+                  icone: _menu.ardoise ? Icons.local_bar_rounded : Icons.groups_rounded,
+                  titre: _menu.ardoise
+                      ? tr('Le comptoir à plusieurs 🥂', 'Bar with friends 🥂')
+                      : trSi(isFr, 'Choisir en groupe 👥', 'Choose as a group 👥'),
+                  detail: _menu.ardoise
+                      ? tr('Choisir une bouteille ensemble, ou noter chacun ses verres', 'Choose a bottle together, or each rate your glasses')
+                      : trSi(isFr, 'Chacun vote sur son téléphone, même sans l\'app', 'Everyone votes on their own phone, even without the app'),
+                  fond: const [Color(0xFF8B1E3F), Color(0xFF530E26)],
+                  accent: const Color(0xFFD4AF37),
+                  onTap: () => _menu.ardoise ? _optionsDuComptoir() : MenuTableConsensusSheet.show(context, menu: _menu),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionDeLaCarte(
-                    key: const Key('parcours_de_verres'),
-                    icone: Icons.flight_takeoff_rounded,
-                    titre: trSi(isFr, 'Flight Sommelier 🍷', 'Wine Flight 🍷'),
-                    detail: trSi(isFr, '3 ou 5 verres en ordre', '3 or 5 glasses in order'),
-                    fond: const [Color(0xFF1E1F3B), Color(0xFF0F1024)],
-                    accent: const Color(0xFFBA68C8),
-                    onTap: () => MenuFlightSheet.show(context, menu: _menu, palais: _palais),
-                  ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ActionDeLaCarte(
+                        key: const Key('discuter_avec_la_carte'),
+                        icone: Icons.chat_bubble_rounded,
+                        titre: trSi(isFr, 'Discuter avec la Carte', 'Chat with the Wine List'),
+                        detail: trSi(isFr, 'Accords, conseils', 'Pairings, advice'),
+                        fond: const [Color(0xFF33163A), Color(0xFF1E0B24)],
+                        accent: const Color(0xFFD4AF37),
+                        onTap: () => MenuChatAssistantSheet.show(context, _menu),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _ActionDeLaCarte(
+                        key: const Key('parcours_de_verres'),
+                        icone: Icons.flight_takeoff_rounded,
+                        titre: trSi(isFr, 'Flight Sommelier 🍷', 'Wine Flight 🍷'),
+                        detail: trSi(isFr, '3 ou 5 verres en ordre', '3 or 5 glasses in order'),
+                        fond: const [Color(0xFF1E1F3B), Color(0xFF0F1024)],
+                        accent: const Color(0xFFBA68C8),
+                        onTap: () => MenuFlightSheet.show(context, menu: _menu, palais: _palais),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
 
           // 2. Search Field
@@ -720,156 +751,161 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             ),
           ),
 
-          // 3. Color Filter Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                // Une puce par nature de drapeau, et seulement si la carte en contient.
-                // Un menu sans bonne affaire n'affiche pas de puce « Bons plans » : mieux
-                // vaut un filtre de moins qu'un filtre qui ne filtre rien.
-                ..._puceDeDrapeau(MenuWineFlagType.deal, '💎',
-                    trSi(isFr, 'Bons plans', 'Deals'), isDark),
-                ..._puceDeDrapeau(MenuWineFlagType.gem, '✨',
-                    trSi(isFr, 'Pépites', 'Gems'), isDark),
-                ..._puceDeDrapeau(MenuWineFlagType.tasteMatch, '🎯',
-                    trSi(isFr, 'Pour vous', 'For you'), isDark),
-                ..._puceDesConnus(isFr, isDark),
-                // Le budget, enfin atteignable. Les seuils viennent de la carte.
-                for (final plafond in _plafondsDePrix) ...[
-                  FilterChip(
-                    label: Text(
-                      '≤ ${_prix(plafond.roundToDouble())}',
-                      style: TextStyle(
-                        fontWeight: _maxPrice == plafond
-                            ? FontWeight.bold
-                            : FontWeight.w600,
-                        color: _maxPrice == plafond
-                            ? const Color(0xFF2E7D32)
-                            : null,
+          _Repliable(
+            replie: _blocsReplies,
+            enfants: [
+              // 3. Color Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    // Une puce par nature de drapeau, et seulement si la carte en contient.
+                    // Un menu sans bonne affaire n'affiche pas de puce « Bons plans » : mieux
+                    // vaut un filtre de moins qu'un filtre qui ne filtre rien.
+                    ..._puceDeDrapeau(MenuWineFlagType.deal, '💎',
+                        trSi(isFr, 'Bons plans', 'Deals'), isDark),
+                    ..._puceDeDrapeau(MenuWineFlagType.gem, '✨',
+                        trSi(isFr, 'Pépites', 'Gems'), isDark),
+                    ..._puceDeDrapeau(MenuWineFlagType.tasteMatch, '🎯',
+                        trSi(isFr, 'Pour vous', 'For you'), isDark),
+                    ..._puceDesConnus(isFr, isDark),
+                    // Le budget, enfin atteignable. Les seuils viennent de la carte.
+                    for (final plafond in _plafondsDePrix) ...[
+                      FilterChip(
+                        label: Text(
+                          '≤ ${_prix(plafond.roundToDouble())}',
+                          style: TextStyle(
+                            fontWeight: _maxPrice == plafond
+                                ? FontWeight.bold
+                                : FontWeight.w600,
+                            color: _maxPrice == plafond
+                                ? const Color(0xFF2E7D32)
+                                : null,
+                          ),
+                        ),
+                        selected: _maxPrice == plafond,
+                        selectedColor: const Color(0xFF2E7D32).withValues(alpha: 0.18),
+                        checkmarkColor: const Color(0xFF2E7D32),
+                        side: BorderSide(
+                          color: _maxPrice == plafond
+                              ? const Color(0xFF2E7D32)
+                              : (isDark ? Colors.white24 : Colors.grey.shade300),
+                        ),
+                        onSelected: (val) =>
+                            setState(() => _maxPrice = val ? plafond : null),
                       ),
-                    ),
-                    selected: _maxPrice == plafond,
-                    selectedColor: const Color(0xFF2E7D32).withValues(alpha: 0.18),
-                    checkmarkColor: const Color(0xFF2E7D32),
-                    side: BorderSide(
-                      color: _maxPrice == plafond
-                          ? const Color(0xFF2E7D32)
-                          : (isDark ? Colors.white24 : Colors.grey.shade300),
-                    ),
-                    onSelected: (val) =>
-                        setState(() => _maxPrice = val ? plafond : null),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                ChoiceChip(
-                  label: Text(trSi(isFr, 'Tous', 'All')),
-                  selected: _selectedColor == 'all',
-                  onSelected: (_) => setState(() => _selectedColor = 'all'),
-                ),
-                if (!(_selectedTag == 'beurré' || _selectedTag == 'beurre')) ...[
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.circle, size: 12, color: Color(0xFF8B1E3F)),
-                    label: Text(trSi(isFr, 'Rouges ({redCount})', 'Reds ({redCount})', {'redCount': redCount})),
-                    selected: _selectedColor == 'red',
-                    onSelected: (_) => setState(() {
-                      _selectedColor = 'red';
-                      if (_selectedTag == 'beurré' || _selectedTag == 'beurre') {
-                        _selectedTag = null;
-                      }
-                    }),
-                  ),
-                ],
-                if (_selectedTag != 'tannique') ...[
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFE8D08D)),
-                    label: Text(trSi(isFr, 'Blancs ({whiteCount})', 'Whites ({whiteCount})', {'whiteCount': whiteCount})),
-                    selected: _selectedColor == 'white',
-                    onSelected: (_) => setState(() {
-                      _selectedColor = 'white';
-                      if (_selectedTag == 'tannique') {
-                        _selectedTag = null;
-                      }
-                    }),
-                  ),
-                  if (roseCount > 0 && !(_selectedTag == 'beurré' || _selectedTag == 'beurre')) ...[
-                    const SizedBox(width: 6),
+                      const SizedBox(width: 8),
+                    ],
                     ChoiceChip(
-                      avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFE8A0A8)),
-                      label: Text('Rosés ($roseCount)'),
-                      selected: _selectedColor == 'rose',
-                      onSelected: (_) => setState(() => _selectedColor = 'rose'),
+                      label: Text(trSi(isFr, 'Tous', 'All')),
+                      selected: _selectedColor == 'all',
+                      onSelected: (_) => setState(() => _selectedColor = 'all'),
                     ),
-                  ],
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFD4AF37)),
-                    label: Text(trSi(isFr, 'Bulles ({sparklingCount})', 'Sparkling ({sparklingCount})', {'sparklingCount': sparklingCount})),
-                    selected: _selectedColor == 'sparkling',
-                    onSelected: (_) => setState(() {
-                      _selectedColor = 'sparkling';
-                      if (_selectedTag == 'tannique') {
-                        _selectedTag = null;
-                      }
-                    }),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          // 4. Sensory Tags Filter Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                Text(
-                  trSi(isFr, 'Profil : ', 'Profile: '),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-                ),
-                ..._sensoryFilters.where((tag) {
-                  if (_selectedColor == 'red' && (tag == 'beurré' || tag == 'beurre')) return false;
-                  if ((_selectedColor == 'white' || _selectedColor == 'sparkling') && tag == 'tannique') return false;
-                  return true;
-                }).map((tag) {
-                  final isSelected = _selectedTag == tag;
-                  final localizedLabel = switch (tag) {
-                    'minéral' => trSi(isFr, 'Minéral', 'Mineral'),
-                    'beurré' => trSi(isFr, 'Beurré', 'Buttery'),
-                    'tannique' => trSi(isFr, 'Tannique', 'Tannic'),
-                    'fruité' => trSi(isFr, 'Fruité', 'Fruity'),
-                    'léger' => trSi(isFr, 'Léger', 'Light'),
-                    'puissant' => trSi(isFr, 'Puissant', 'Bold'),
-                    'boisé' => trSi(isFr, 'Boisé', 'Oaked'),
-                    'rond' => trSi(isFr, 'Rond', 'Round'),
-                    'frais' => trSi(isFr, 'Frais', 'Fresh'),
-                    _ => tag[0].toUpperCase() + tag.substring(1),
-                  };
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6.0),
-                    child: FilterChip(
-                      label: Text(localizedLabel),
-                      selected: isSelected,
-                      selectedColor: const Color(0xFF8B1E3F).withValues(alpha: 0.2),
-                      onSelected: (val) {
-                        setState(() {
-                          _selectedTag = val ? tag : null;
-                          if (val && (tag == 'beurré' || tag == 'beurre') && _selectedColor == 'red') {
-                            _selectedColor = 'white';
-                          } else if (val && tag == 'tannique' && (_selectedColor == 'white' || _selectedColor == 'sparkling')) {
-                            _selectedColor = 'red';
+                    if (!(_selectedTag == 'beurré' || _selectedTag == 'beurre')) ...[
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.circle, size: 12, color: Color(0xFF8B1E3F)),
+                        label: Text(trSi(isFr, 'Rouges ({redCount})', 'Reds ({redCount})', {'redCount': redCount})),
+                        selected: _selectedColor == 'red',
+                        onSelected: (_) => setState(() {
+                          _selectedColor = 'red';
+                          if (_selectedTag == 'beurré' || _selectedTag == 'beurre') {
+                            _selectedTag = null;
                           }
-                        });
-                      },
+                        }),
+                      ),
+                    ],
+                    if (_selectedTag != 'tannique') ...[
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFE8D08D)),
+                        label: Text(trSi(isFr, 'Blancs ({whiteCount})', 'Whites ({whiteCount})', {'whiteCount': whiteCount})),
+                        selected: _selectedColor == 'white',
+                        onSelected: (_) => setState(() {
+                          _selectedColor = 'white';
+                          if (_selectedTag == 'tannique') {
+                            _selectedTag = null;
+                          }
+                        }),
+                      ),
+                      if (roseCount > 0 && !(_selectedTag == 'beurré' || _selectedTag == 'beurre')) ...[
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFE8A0A8)),
+                          label: Text('Rosés ($roseCount)'),
+                          selected: _selectedColor == 'rose',
+                          onSelected: (_) => setState(() => _selectedColor = 'rose'),
+                        ),
+                      ],
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.circle, size: 12, color: Color(0xFFD4AF37)),
+                        label: Text(trSi(isFr, 'Bulles ({sparklingCount})', 'Sparkling ({sparklingCount})', {'sparklingCount': sparklingCount})),
+                        selected: _selectedColor == 'sparkling',
+                        onSelected: (_) => setState(() {
+                          _selectedColor = 'sparkling';
+                          if (_selectedTag == 'tannique') {
+                            _selectedTag = null;
+                          }
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // 4. Sensory Tags Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      trSi(isFr, 'Profil : ', 'Profile: '),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
                     ),
-                  );
-                }),
-              ],
-            ),
+                    ..._sensoryFilters.where((tag) {
+                      if (_selectedColor == 'red' && (tag == 'beurré' || tag == 'beurre')) return false;
+                      if ((_selectedColor == 'white' || _selectedColor == 'sparkling') && tag == 'tannique') return false;
+                      return true;
+                    }).map((tag) {
+                      final isSelected = _selectedTag == tag;
+                      final localizedLabel = switch (tag) {
+                        'minéral' => trSi(isFr, 'Minéral', 'Mineral'),
+                        'beurré' => trSi(isFr, 'Beurré', 'Buttery'),
+                        'tannique' => trSi(isFr, 'Tannique', 'Tannic'),
+                        'fruité' => trSi(isFr, 'Fruité', 'Fruity'),
+                        'léger' => trSi(isFr, 'Léger', 'Light'),
+                        'puissant' => trSi(isFr, 'Puissant', 'Bold'),
+                        'boisé' => trSi(isFr, 'Boisé', 'Oaked'),
+                        'rond' => trSi(isFr, 'Rond', 'Round'),
+                        'frais' => trSi(isFr, 'Frais', 'Fresh'),
+                        _ => tag[0].toUpperCase() + tag.substring(1),
+                      };
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6.0),
+                        child: FilterChip(
+                          label: Text(localizedLabel),
+                          selected: isSelected,
+                          selectedColor: const Color(0xFF8B1E3F).withValues(alpha: 0.2),
+                          onSelected: (val) {
+                            setState(() {
+                              _selectedTag = val ? tag : null;
+                              if (val && (tag == 'beurré' || tag == 'beurre') && _selectedColor == 'red') {
+                                _selectedColor = 'white';
+                              } else if (val && tag == 'tannique' && (_selectedColor == 'white' || _selectedColor == 'sparkling')) {
+                                _selectedColor = 'red';
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ],
           ),
 
           const Divider(height: 1),
@@ -928,7 +964,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   ),
           ),
         ],
-      ),
+      )),
 
       // Floating Action Bar: Compare / Matchmaker / Sommelier Chat
       bottomNavigationBar: Container(
@@ -1824,4 +1860,19 @@ class _ActionDeLaCarte extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Des blocs du haut de la carte qui se replient vers le haut, en glissant (audit 1.3).
+class _Repliable extends StatelessWidget {
+  final bool replie;
+  final List<Widget> enfants;
+  const _Repliable({required this.replie, required this.enfants});
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        alignment: Alignment.topCenter,
+        child: replie ? const SizedBox(width: double.infinity) : Column(mainAxisSize: MainAxisSize.min, children: enfants),
+      );
 }

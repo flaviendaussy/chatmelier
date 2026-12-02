@@ -37,9 +37,10 @@ class OfflineSyncBanner extends ConsumerWidget {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () async {
-              final storage = ref.read(offlineStorageServiceProvider);
+              final conteneur = ProviderScope.containerOf(context, listen: false);
+              final storage = conteneur.read(offlineStorageServiceProvider);
               await storage.saveQueue([]);
-              ref.read(pendingSyncCountProvider.notifier).state = 0;
+              conteneur.read(pendingSyncCountProvider.notifier).state = 0;
               if (ctx.mounted) Navigator.of(ctx).pop();
             },
             child: Text(tr('Tout effacer', 'Clear all'), style: const TextStyle(color: Colors.white)),
@@ -148,24 +149,25 @@ class OfflineSyncBanner extends ConsumerWidget {
                 if (!isSyncing) ...[
                   TextButton(
                     onPressed: () async {
-                      ref.read(isSyncingStateProvider.notifier).state = true;
+                      final conteneur = ProviderScope.containerOf(context, listen: false);
+                      conteneur.read(isSyncingStateProvider.notifier).state = true;
                       await storage.retryFailedActions();
-                      final syncService = ref.read(syncServiceProvider);
+                      final syncService = conteneur.read(syncServiceProvider);
                       final result = await syncService.processPendingActions();
                       if (!context.mounted) return;
-                      ref.read(isSyncingStateProvider.notifier).state = false;
+                      conteneur.read(isSyncingStateProvider.notifier).state = false;
 
                       // Refresh pending count
-                      ref.read(pendingSyncCountProvider.notifier).state =
+                      conteneur.read(pendingSyncCountProvider.notifier).state =
                           storage.pendingActionCount;
-                      ref.read(pendingResolutionWinesProvider.notifier).state =
+                      conteneur.read(pendingResolutionWinesProvider.notifier).state =
                           storage.getPendingResolutionWines();
 
                       // Invalidate bottles & cellars
-                      ref.invalidate(userCellarsProvider);
-                      final currentCellarId = ref.read(currentCellarIdProvider);
+                      conteneur.invalidate(userCellarsProvider);
+                      final currentCellarId = conteneur.read(currentCellarIdProvider);
                       if (currentCellarId != null) {
-                        ref.invalidate(bottlesProvider(currentCellarId));
+                        conteneur.invalidate(bottlesProvider(currentCellarId));
                       }
 
                       if (context.mounted) {
@@ -283,8 +285,9 @@ class OfflineSyncBanner extends ConsumerWidget {
                     constraints: const BoxConstraints(),
                     color: const Color(0xFF581C87),
                     onPressed: () async {
+                      final conteneur = ProviderScope.containerOf(context, listen: false);
                       await storage.removePendingResolutionWine(bottleId);
-                      ref.read(pendingResolutionWinesProvider.notifier).state =
+                      conteneur.read(pendingResolutionWinesProvider.notifier).state =
                           storage.getPendingResolutionWines();
                     },
                   ),

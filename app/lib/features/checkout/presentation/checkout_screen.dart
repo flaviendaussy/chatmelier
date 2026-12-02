@@ -17,6 +17,7 @@ import '../../journal/presentation/tasting_questionnaire_sheet.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../domain/convives_de_la_table.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
@@ -28,10 +29,15 @@ import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   final String? bottleId;
-  const CheckoutScreen({super.key, this.bottleId});
+
+  /// Les convives d'une table « Choisir ensemble » : cochés d'office s'ils sont un profil ou
+  /// un ami, proposés d'un geste sinon.
+  final List<String> convives;
+  const CheckoutScreen({super.key, this.bottleId, this.convives = const []});
 
   @override
   ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -82,13 +88,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _loadData() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() => _isLoading = true);
-    final supabase = ref.read(supabaseProvider);
-    var cellarId = ref.read(currentCellarIdProvider);
+    final supabase = conteneur.read(supabaseProvider);
+    var cellarId = conteneur.read(currentCellarIdProvider);
 
     try {
-      _friends = await ref.read(friendsRepositoryProvider).getFriends();
-      _companionProfiles = await ref.read(tasteProfileServiceProvider).getProfiles();
+      _friends = await conteneur.read(friendsRepositoryProvider).getFriends();
+      _companionProfiles = await conteneur.read(tasteProfileServiceProvider).getProfiles();
+      _selectedCoTasters.addAll(ConvivesDeLaTable.coches(widget.convives, _companionProfiles, _friends));
       if (widget.bottleId != null && widget.bottleId!.isNotEmpty) {
         try {
           final res = await supabase
@@ -161,12 +169,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _showAddCompanionDialog() async {
-    final conteneur = ProviderScope.containerOf(context, listen: false);
     final l10n = AppLocalizations.of(context);
     final nameCtrl = TextEditingController();
     final newName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => LibereALaFermeture(controleurs: [nameCtrl], child: AlertDialog(
         title: Row(
           children: [
             const Icon(Icons.person_add, color: Color(0xFF8B1E3F)),
@@ -209,20 +216,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Text(l10n?.add ?? tr('Ajouter', 'Add')),
           ),
         ],
-      ),
+      )),
     );
 
-    if (newName != null && newName.isNotEmpty) {
-      final service = conteneur.read(tasteProfileServiceProvider);
-      await service.addOrGetProfileByName(newName);
-      final fresh = await service.getProfiles();
-      conteneur.invalidate(tasteProfilesListProvider);
-      if (mounted) {
-        setState(() {
-          _companionProfiles = fresh;
-          _selectedCoTasters.add(newName);
-        });
-      }
+    if (newName != null && newName.isNotEmpty && mounted) await _ajouterLeConvive(newName);
+  }
+
+  /// Un convive devient un profil du foyer (ses goûts s'enrichiront de cette bouteille), coché.
+  Future<void> _ajouterLeConvive(String nom) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final service = conteneur.read(tasteProfileServiceProvider);
+    await service.addOrGetProfileByName(nom);
+    final fresh = await service.getProfiles();
+    conteneur.invalidate(tasteProfilesListProvider);
+    if (mounted) {
+      setState(() {
+        _companionProfiles = fresh;
+        _selectedCoTasters.add(nom);
+      });
     }
   }
 
@@ -313,7 +324,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final producer = wine['producer'] as String?;
     final region = wine['region'] as String?;
     final wineType = (wine['type'] ?? wine['wine_type'] ?? 'red').toString();
-    final wineGrapes = wine['grapes'] is List ? List<String>.from(wine['grapes']) : null;
+    final wineGrapes = Grape.nomsDepuisJson(wine['grapes']);
     final wineId = _selectedBottle!['wine_id'] as String? ?? wine['id'] as String?;
     final bottleId = _selectedBottle!['id'] as String?;
 
@@ -713,10 +724,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _submitDeferredCheckout({DateTime? customReminderTime}) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     if (_selectedBottle == null || _isSubmitting) return;
 
     setState(() => _isSubmitting = true);
-    final supabase = ref.read(supabaseProvider);
+    final supabase = conteneur.read(supabaseProvider);
     final user = supabase.auth.currentUser;
     final bottleId = _selectedBottle!['id'] as String;
     final currentQty = _selectedBottle!['quantity'] as int? ?? 1;
@@ -745,9 +757,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     try {
       bool tastingSavedOnline = false;
       bool bottleSavedOnline = false;
-      final offlineStorage = ref.read(offlineStorageServiceProvider);
+      final offlineStorage = conteneur.read(offlineStorageServiceProvider);
       final wineId = _selectedBottle!['wine_id'] as String? ?? wineMap?['id'] as String?;
-      final effectiveCellarId = cellarId ?? ref.read(currentCellarIdProvider);
+      final effectiveCellarId = cellarId ?? conteneur.read(currentCellarIdProvider);
       final deferredNotes = _notesController.text.trim().isNotEmpty
           ? _notesController.text.trim()
           : tr('Débouché • Dégustation à noter ultérieurement', 'Opened • Tasting notes to add later');
@@ -897,12 +909,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
 
       notifyCellarChanged(ref, cellarId);
-      ref.invalidate(tastingLogProvider);
+      conteneur.invalidate(tastingLogProvider);
 
       // 3. Schedule reminder notification
       DateTime scheduledTarget = customReminderTime ?? DateTime.now().add(const Duration(hours: 14));
       try {
-        final notifService = ref.read(postTastingNotificationProvider);
+        final notifService = conteneur.read(postTastingNotificationProvider);
         if (customReminderTime != null) {
           scheduledTarget = await notifService.scheduleAtCustomTime(
             bottleId: bottleId,
@@ -1293,7 +1305,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final region = wine['region']?.toString();
     final appellation = wine['appellation']?.toString();
     final wineType = (wine['type'] ?? wine['wine_type'] ?? 'red').toString();
-    final grapes = wine['grapes'] is List ? List<String>.from(wine['grapes']) : null;
+    final grapes = Grape.nomsDepuisJson(wine['grapes']);
 
     showModalBottomSheet(
       context: context,
@@ -1694,6 +1706,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     },
                   );
                 }),
+                // Les convives de la table sans fiche : un geste, et ils trinquent au journal.
+                for (final nom in ConvivesDeLaTable.sansFiche(widget.convives, _companionProfiles, _friends))
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 16, color: Color(0xFF8B1E3F)),
+                    label: Text(nom),
+                    onPressed: () => _ajouterLeConvive(nom),
+                  ),
                 // Quick add ActionChip
                 ActionChip(
                   avatar: const Icon(Icons.add, size: 16, color: Color(0xFF8B1E3F)),

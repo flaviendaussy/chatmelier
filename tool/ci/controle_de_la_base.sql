@@ -18,6 +18,8 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           WHERE n.nspname = 'public' AND p.prosecdef AND p.prokind = 'f' AND d.objid IS NULL
                                             AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%'))),
   -- La console nominative reste un choix de Flavien (Réglages) jusqu'à la sortie publique : pas contrôlée.
+  ('coûts IA notables par le serveur',  EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                                        WHERE n.nspname = 'public' AND p.proname = 'noter_couts_ia' AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE'))),
   ('IA réservée aux sessions',          EXISTS (SELECT 1 FROM app_config WHERE cle = 'ia_session_obligatoire' AND valeur = 'true'::jsonb)),
   ('facture de l''IA',                   to_regprocedure('public.consommer_suite_de_scan(uuid,uuid)') IS NOT NULL
                                           AND EXISTS (SELECT 1 FROM app_config WHERE cle = 'quotas_ia' AND valeur ? 'fiche_recherche')),

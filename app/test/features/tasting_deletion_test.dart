@@ -237,4 +237,87 @@ void main() {
       expect(vide.profil.questionnairesCompleted, equals(0));
     });
   });
+
+  // Lot 1.1 (audit, 01/12) : les convives goûtent le même vin, chacun avec son palais. Sans le nom
+  // du profil dans la trace, supprimer la dégustation rendait à chacun l'« avant » de l'autre.
+  group('👥 La même dégustation, deux palais', () {
+    test('chacun retrouve le sien', () async {
+      final service = TasteProfileService();
+      final moi = await service.getPrimaryProfile();
+      final caro = await service.addOrGetProfileByName('Caro');
+      Future<void> noter(String profil, double note, double acidite, String tastingId) => service.applyQuestionnaireResult(
+            result: reponse(profileId: profil, note: note, acidite: acidite),
+            wineRegion: 'Jura',
+            wineGrapes: const ['Savagnin'],
+            wineType: 'white',
+            tastingId: tastingId,
+            wineName: 'Arbois',
+          );
+      Future<(double?, double?)> acidites() async {
+        final p = await service.getProfiles();
+        double? de(String id) => p.firstWhere((x) => x.id == id).valeurPropre('blanc', 'acidity');
+        return (de(moi.id), de(caro.id));
+      }
+
+      await noter(moi.id, 9, 0.9, 'avant-moi');
+      await noter(caro.id, 9, 0.3, 'avant-caro');
+      final avant = await acidites();
+      await noter(moi.id, 9, 0.5, 'commune');
+      await noter(caro.id, 9, 0.8, 'commune');
+      expect(await acidites(), isNot(avant));
+
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final contributions = registre.pourDegustation('commune');
+      for (final p in await service.getProfiles()) {
+        final r = TasteUndo.annuler(profil: p, contributions: contributions, registre: registre);
+        await service.updateProfile(r.profil);
+      }
+      final apres = await acidites();
+      expect(apres.$1, closeTo(avant.$1!, 1e-9));
+      expect(apres.$2, closeTo(avant.$2!, 1e-9));
+    });
+
+    test('une trace ancienne, sans nom, ne touche que le palais où sa valeur est encore', () async {
+      final service = TasteProfileService();
+      final moi = await service.getPrimaryProfile();
+      final caro = await service.addOrGetProfileByName('Caro');
+      await service.updateProfile(moi.avecAxeDuPalais('blanc', 'acidity', 0.7));
+      await service.updateProfile(caro.avecAxeDuPalais('blanc', 'acidity', 0.4));
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final trace = TasteEvidenceEntry.fromJson(const {
+        'quand': '2026-10-01T20:00:00Z', 'source': 'degustation', 'cible': 'axe:blanc:acidity',
+        'effet': 'x', 'tasting_id': 'ancienne', 'avant': 0.2, 'apres': 0.7,
+      });
+      await registre.ajouter([trace]);
+      final r = TasteUndo.annuler(
+          profil: (await service.getProfiles()).firstWhere((p) => p.id == caro.id), contributions: [trace], registre: registre);
+      expect(r.defaites, isEmpty);
+      expect(r.profil.valeurPropre('blanc', 'acidity'), 0.4);
+    });
+
+    test('supprimer une déception remet le favori qu\'elle avait retiré, et lui seul', () async {
+      final service = TasteProfileService();
+      final p = await service.getPrimaryProfile();
+      await service.updateProfile(p.copyWith(favoriteRegions: ['Jura', 'Rhône'], favoriteGrapes: ['Syrah']));
+      await service.recordTastingExperience(nameOrId: p.id, wine: vin('Jura', 'Savagnin'), rating: 3, tastingId: 'decue');
+      expect((await service.getPrimaryProfile()).favoriteRegions, ['Rhône']);
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final r = TasteUndo.annuler(
+          profil: await service.getPrimaryProfile(), contributions: registre.pourDegustation('decue'), registre: registre);
+      expect(r.profil.favoriteRegions.toSet(), {'Jura', 'Rhône'});
+      expect(r.profil.favoriteGrapes, ['Syrah'], reason: 'le Savagnin n\'y était pas avant : il n\'y entre pas');
+    });
+
+    test('supprimer une bonne note ne retire pas un favori plus ancien qu\'elle', () async {
+      final service = TasteProfileService();
+      final p = await service.getPrimaryProfile();
+      await service.updateProfile(p.copyWith(favoriteRegions: ['Jura']));
+      await service.recordTastingExperience(nameOrId: p.id, wine: vin('Jura', 'Savagnin'), rating: 9, tastingId: 'aimee');
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final r = TasteUndo.annuler(
+          profil: await service.getPrimaryProfile(), contributions: registre.pourDegustation('aimee'), registre: registre);
+      expect(r.profil.favoriteRegions, ['Jura']);
+      expect(r.profil.favoriteGrapes, isEmpty);
+    });
+  });
 }

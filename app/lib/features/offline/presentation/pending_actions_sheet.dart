@@ -45,6 +45,8 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
         return trSi(isFr, 'Déplacement de cave', 'Move bottle');
       case OfflineActionType.updateTasting:
         return trSi(isFr, 'Note d\'une dégustation', 'Tasting rating');
+      case OfflineActionType.deleteTasting:
+        return trSi(isFr, 'Suppression d\'une dégustation', 'Delete tasting');
     }
   }
 
@@ -58,6 +60,7 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
       case OfflineActionType.updateWine:
         return Icons.edit_outlined;
       case OfflineActionType.deleteBottle:
+      case OfflineActionType.deleteTasting:
         return Icons.delete_outline;
       case OfflineActionType.createCellar:
       case OfflineActionType.updateCellar:

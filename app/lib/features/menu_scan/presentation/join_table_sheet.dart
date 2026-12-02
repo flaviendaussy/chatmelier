@@ -61,6 +61,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
   }
 
   Future<void> _rejoindre({required bool isFr}) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -73,13 +74,13 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
     //
     // S'il échoue (réglage Supabase absent, réseau coupé), on rejoint quand même : la
     // table fonctionne, seule la mémoire de la soirée manquera.
-    await ref.read(authRepositoryProvider).assurerUneSession();
+    await conteneur.read(authRepositoryProvider).assurerUneSession();
 
     // Le profil de goût part avec : c'est tout l'intérêt. Une table qui ne connaît pas
     // les palais de ses convives ne fait qu'un sondage à main levée.
     GuestProfile? profil;
     try {
-      final p = await ref.read(tasteProfileServiceProvider).getPrimaryProfile();
+      final p = await conteneur.read(tasteProfileServiceProvider).getPrimaryProfile();
       profil = GuestProfile.fromTasteProfile(p);
     } catch (_) {
       // Sans profil, on rejoint quand même : le nom suffit à être compté à table.
@@ -89,7 +90,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
       final nomAssis = _nom.text.trim().isEmpty
           ? (profil?.name ?? (trSi(isFr, 'Invité', 'Guest')))
           : _nom.text.trim();
-      final t = await ref.read(tableSessionServiceProvider).rejoindre(
+      final t = await conteneur.read(tableSessionServiceProvider).rejoindre(
             code: _code.text,
             nom: nomAssis,
             profil: profil,
@@ -98,7 +99,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
 
       // Ce que le palais savait AVANT la soirée. La différence, au retour, est ce qu'on
       // pourra annoncer sans exagérer.
-      final avant = await ref.read(tasteProfileServiceProvider).getPrimaryProfile();
+      final avant = await conteneur.read(tasteProfileServiceProvider).getPrimaryProfile();
       final compteAvant = avant.questionnairesCompleted;
       if (!mounted) return;
 

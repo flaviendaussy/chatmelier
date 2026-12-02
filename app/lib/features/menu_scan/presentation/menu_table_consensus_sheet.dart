@@ -25,6 +25,7 @@ import '../../../shared/utils/langue.dart';
 import 'carte_deux_bouteilles.dart';
 import '../domain/fin_de_soiree.dart';
 import 'note_d_un_geste_sheet.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class MenuTableConsensusSheet extends ConsumerStatefulWidget {
   final ScannedMenu menu;
@@ -51,6 +52,10 @@ class MenuTableConsensusSheet extends ConsumerStatefulWidget {
 
 class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusSheet> {
   final List<GuestProfile> _tableGuests = [];
+
+  /// Les convives que l'hôte a retirés de la table (prénoms en minuscules) : le sondage ne
+  /// les rassoit pas toutes les six secondes.
+  final Set<String> _ecartes = {};
   List<MenuTableMatchResult> _top3 = [];
 
   /// Deux bouteilles, quand une seule laisse trop de convives de côté (E4).
@@ -108,6 +113,10 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
         _ouvertureEnCours = false;
       });
       unawaited(_inscrireLHote(t.code));
+      // Les convives assis avant que la table ne s'ouvre la rejoignent aussi.
+      for (final g in List.of(_tableGuests)) {
+        unawaited(_asseoirAuServeur(g));
+      }
       // Sondage plutôt que temps réel : une politique RLS ne peut pas recevoir le code en
       // paramètre, et l'ouvrir à tous laisserait lister les tables en cours. Quatre
       // convives autour d'une table ne justifient pas d'y sacrifier ça — six secondes
@@ -176,6 +185,32 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   /// main. Ceux qui ont rejoint depuis leur téléphone le disent eux-mêmes.
   bool _platModifiable(GuestProfile g) => g.id == _idHote || g.id.startsWith('guest_');
 
+  /// Assis sur ce téléphone par l'hôte : ajouté à la main (`guest_…`) ou un ami (`guest_ami_…`).
+  bool _assisIci(GuestProfile g) => g.id != _idHote && g.id.startsWith('guest_');
+
+  /// Un convive assis ici prend aussi sa place à la table du serveur : l'invité qui suit la
+  /// table dans l'app calcule le consensus avec lui, comme l'hôte. Jamais sous le prénom d'un
+  /// autre : `join_table_session` écraserait sa place.
+  Future<void> _asseoirAuServeur(GuestProfile g) async {
+    final code = _codeServeur;
+    if (code == null || !_assisIci(g)) return;
+    final nom = g.name.trim().toLowerCase();
+    if (nom.isEmpty || nom == _nomHoteInscrit?.toLowerCase()) return;
+    if (_tableGuests.where((x) => x.name.trim().toLowerCase() == nom).length > 1) return;
+    try {
+      await ref.read(tableSessionServiceProvider).rejoindre(code: code, nom: g.name.trim(), profil: g);
+    } catch (e) {
+      AppLogger.warning('TABLE', 'Convive assis par l\'hôte non transmis à la table $code: $e');
+    }
+  }
+
+  void _asseoir(GuestProfile g) {
+    _ecartes.remove(g.name.trim().toLowerCase());
+    setState(() => _tableGuests.add(g));
+    _calculateConsensus();
+    unawaited(_asseoirAuServeur(g));
+  }
+
   Future<void> _choisirLePlat(GuestProfile g) async {
     final fr = _isFr;
     final choix = await showModalBottomSheet<String>(
@@ -230,7 +265,11 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       if (i >= 0) _tableGuests[i] = nouveau;
     });
     _calculateConsensus();
-    if (g.id == _idHote) await _envoyerLaPlaceDeLHote(nouveau);
+    if (g.id == _idHote) {
+      await _envoyerLaPlaceDeLHote(nouveau);
+    } else {
+      await _asseoirAuServeur(nouveau);
+    }
   }
 
   /// L'hôte s'assoit à sa propre table, sous son prénom et avec son vrai palais.
@@ -268,15 +307,15 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (!mounted || distants.isEmpty) return true;
     setState(() {
       for (final g in distants) {
+        final nom = g.name.trim().toLowerCase();
         // L'hôte est déjà à l'écran, sous son profil local : ne pas le compter deux fois.
-        if (_nomHoteInscrit != null &&
-            g.name.trim().toLowerCase() == _nomHoteInscrit!.toLowerCase()) {
-          continue;
-        }
-        final deja = _tableGuests.indexWhere(
-            (x) => x.name.trim().toLowerCase() == g.name.trim().toLowerCase());
+        if (_nomHoteInscrit != null && nom == _nomHoteInscrit!.toLowerCase()) continue;
+        // Retiré par l'hôte : il ne revient pas au sondage suivant.
+        if (_ecartes.contains(nom)) continue;
+        final deja = _tableGuests.indexWhere((x) => x.name.trim().toLowerCase() == nom);
         if (deja >= 0) {
-          _tableGuests[deja] = g;
+          // Assis sur ce téléphone : le serveur n'en a que l'écho, l'écran garde sa version.
+          if (!_assisIci(_tableGuests[deja])) _tableGuests[deja] = g;
         } else {
           _tableGuests.add(g);
         }
@@ -452,7 +491,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     final bouteille = widget.menu.wines.where((w) => w.cacheKey == vin.cle).firstOrNull;
     if (bouteille == null) return;
     AppLogger.info('USAGE', 'choisir_ensemble_deboucher');
-    context.push('/checkout?bottleId=${bouteille.id}');
+    // Les convives de la table suivent : l'hôte n'a pas à les cocher de nouveau.
+    context.push('/checkout?bottleId=${bouteille.id}',
+        extra: <String>[for (final g in _tableGuests) if (g.id != _idHote) g.name]);
   }
 
   /// Les amis de l'hôte, qu'il peut asseoir d'un geste avec leur vrai palais, même absents
@@ -478,11 +519,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
               side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
               avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
               label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              onPressed: () {
-                setState(() => _tableGuests.add(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName)
-                    .copie(id: 'guest_ami_${f.friendUserId}')));
-                _calculateConsensus();
-              },
+              onPressed: () => _asseoir(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName)
+                  .copie(id: 'guest_ami_${f.friendUserId}')),
             ),
         ],
       ),
@@ -499,7 +537,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDlgState) => AlertDialog(
+        builder: (context, setDlgState) => LibereALaFermeture(controleurs: [nameCtrl], child: AlertDialog(
           backgroundColor: const Color(0xFF1E1A24),
           title: Text(trSi(fr, 'Ajouter un convive à table', 'Add a guest to the table'),
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -563,15 +601,14 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     ? GuestProfile(id: id, name: name, archetype: 'Curieux & Éclectique')
                     : style.versConvive(id: id, nom: name, fr: fr);
 
-                setState(() => _tableGuests.add(newGuest));
-                _calculateConsensus();
+                _asseoir(newGuest);
                 Navigator.pop(ctx);
               },
               child: Text(trSi(fr, 'Ajouter à table', 'Add to table'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -696,8 +733,14 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                       ),
                       onDeleted: _tableGuests.length > 1
                           ? () {
+                              _ecartes.add(g.name.trim().toLowerCase());
                               setState(() => _tableGuests.remove(g));
                               _calculateConsensus();
+                              // Sa place part aussi de la table du serveur, pour tous les téléphones.
+                              final code = _codeServeur;
+                              if (code != null && g.id != _idHote) {
+                                unawaited(ref.read(tableSessionServiceProvider).retirerConvive(code, g.name));
+                              }
                             }
                           : null,
                       deleteIconColor: Colors.white38,
@@ -710,7 +753,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                       'Tap your name to say what you\'re eating: the dish weighs on the choice.'),
                   style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
                 ),
-                if (_cave) _amisAAsseoir(),
+                _amisAAsseoir(),
                 if (PalaisDevine.legende(_tableGuests, fr: _isFr, idLecteur: _idHote, nom: _nomAffiche) case final legende?) ...[
                   const SizedBox(height: 8),
                   Text(legende, style: const TextStyle(color: Colors.white54, fontSize: 11, fontStyle: FontStyle.italic, height: 1.3)),

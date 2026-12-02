@@ -252,6 +252,16 @@ class DegustationRapide {
         .where((a) =>
             a.id == tastingId && a.type == OfflineActionType.consumeBottle && a.status != OfflineActionStatus.completed)
         .firstOrNull;
+    // Elle part en ce moment : y écrire ne changerait rien à l'envoi en cours, et la note se
+    // perdait quand l'action se terminait. Le complément suit dans la file.
+    if (enAttente != null && enAttente.status == OfflineActionStatus.syncing) {
+      await _horsLigne.queueAction(OfflineAction(
+        type: OfflineActionType.updateTasting,
+        data: {'tasting_id': tastingId, ...complement},
+      ));
+      AppLogger.info('EXTERNAL_TASTING', 'Note mise en file : la dégustation est en train de partir');
+      return;
+    }
     if (enAttente != null) {
       await _horsLigne.updateAction(enAttente.copyWith(data: {...enAttente.data, ...complement}));
       AppLogger.info('EXTERNAL_TASTING', 'Note ajoutée à la dégustation en attente de réseau');

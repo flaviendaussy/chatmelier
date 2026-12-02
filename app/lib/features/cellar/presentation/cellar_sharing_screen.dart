@@ -198,6 +198,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
   }
 
   Future<void> _removeMember(String memberId, String memberName) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -216,7 +217,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
 
     if (confirmed != true) return;
 
-    final supabase = ref.read(supabaseProvider);
+    final supabase = conteneur.read(supabaseProvider);
     try {
       await supabase
           .from('cellar_members')

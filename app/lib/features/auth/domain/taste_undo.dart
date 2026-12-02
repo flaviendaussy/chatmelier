@@ -46,9 +46,12 @@ class TasteUndo {
     var p = profil;
     final defaites = <String>[];
     final nonDefaites = <String>[];
+    var touchees = 0;
 
     for (final e in contributions) {
-      final derniere = registre.derniereSur(e.cible);
+      if (!_estDeCeProfil(e, profil)) continue;
+      touchees++;
+      final derniere = registre.derniereSur(e.cible, profil: profil.id);
       // Rien n'a bougé cette cible depuis ? Alors l'annulation est exacte.
       final estLaDerniere = derniere != null &&
           derniere.quand == e.quand &&
@@ -61,18 +64,22 @@ class TasteUndo {
       switch (type) {
         case 'region':
           // Appartenance à un ensemble : exacte dans tous les cas.
-          if (p.favoriteRegions.contains(valeur)) {
+          if (e.retire != p.favoriteRegions.contains(valeur)) {
             p = p.copyWith(
-              favoriteRegions: List<String>.from(p.favoriteRegions)..remove(valeur),
+              favoriteRegions: e.retire
+                  ? [...p.favoriteRegions, valeur]
+                  : (List<String>.from(p.favoriteRegions)..remove(valeur)),
             );
           }
           defaites.add(e.cible);
           break;
 
         case 'cepage':
-          if (p.favoriteGrapes.contains(valeur)) {
+          if (e.retire != p.favoriteGrapes.contains(valeur)) {
             p = p.copyWith(
-              favoriteGrapes: List<String>.from(p.favoriteGrapes)..remove(valeur),
+              favoriteGrapes: e.retire
+                  ? [...p.favoriteGrapes, valeur]
+                  : (List<String>.from(p.favoriteGrapes)..remove(valeur)),
             );
           }
           defaites.add(e.cible);
@@ -129,7 +136,7 @@ class TasteUndo {
     }
 
     // Le compteur d'expérience recule d'une dégustation, sans passer sous zéro.
-    if (contributions.isNotEmpty && p.questionnairesCompleted > 0) {
+    if (touchees > 0 && p.questionnairesCompleted > 0) {
       p = p.copyWith(questionnairesCompleted: p.questionnairesCompleted - 1);
     }
 
@@ -139,6 +146,30 @@ class TasteUndo {
       nonDefaites: nonDefaites,
     );
   }
+
+  /// La trace est-elle de ce profil ? Celles d'avant la 90 ne portent pas de nom : un axe est le
+  /// sien si la valeur qu'elles ont laissée y est encore, un favori est celui du profil principal.
+  static bool _estDeCeProfil(TasteEvidenceEntry e, TasteProfile p) {
+    if (e.profilId != null) return e.profilId == p.id;
+    final morceaux = e.cible.split(':');
+    if (morceaux.first != 'axe') return p.isPrimary;
+    if (p.isPrimary) return true;
+    if (e.apres == null) return false;
+    final actuelle = morceaux.length > 2 ? p.valeurPropre(morceaux[1], morceaux.last) : _axe(p, morceaux.last);
+    return actuelle != null && (actuelle - e.apres!).abs() < 1e-9;
+  }
+
+  static double? _axe(TasteProfile p, String axe) => switch (axe) {
+        'acidity' => p.avgAcidityPreference,
+        'body' => p.avgBodyPreference,
+        'tannin' => p.avgTanninPreference,
+        'oak' => p.avgOakPreference,
+        'ripeFruit' => p.avgRipeFruitPreference,
+        'spice' => p.avgSpicePreference,
+        'freshFruit' => p.avgFreshFruitPreference,
+        'minerality' => p.avgMineralityPreference,
+        _ => null,
+      };
 
   static TasteProfile _avecAxe(TasteProfile p, String axe, double? v) {
     // L'axe était vide : le rendre vide. Un `null` passé à `copyWith` garde la valeur en

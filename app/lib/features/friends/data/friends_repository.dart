@@ -469,6 +469,32 @@ class FriendsRepository {
     AppLogger.info('FRIENDS', 'Personne bloquée : $cible');
   }
 
+  /// Les personnes que j'ai bloquées (migration du 02/12). Sans la migration, on les liste sans leur nom : le
+  /// serveur ne montre plus le profil d'une personne bloquée (083).
+  Future<List<PersonneBloquee>> personnesBloquees() async {
+    PersonneBloquee depuis(Map<String, dynamic> l, String cle) => (
+          id: '${l[cle]}',
+          nom: l['nom'] as String?,
+          depuis: DateTime.tryParse('${l['depuis'] ?? l['cree_le']}'),
+        );
+    try {
+      final r = await _client.rpc('mes_blocages').timeout(_delaiReseau);
+      return [for (final l in r as List) depuis(Map<String, dynamic>.from(l as Map), 'personne')];
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      final r = await _client.from('blocages').select('bloque, cree_le').order('cree_le').timeout(_delaiReseau);
+      return [for (final l in r) depuis(l, 'bloque')];
+    }
+  }
+
+  /// Lever un blocage. L'amitié ne revient pas d'elle-même : il faudra la redemander.
+  Future<void> debloquer(String cible) async {
+    final moi = _client.auth.currentUser?.id;
+    if (moi == null) return;
+    await _client.from('blocages').delete().eq('bloqueur', moi).eq('bloque', cible).timeout(_delaiReseau);
+    AppLogger.info('FRIENDS', 'Personne débloquée');
+  }
+
   /// Signaler quelqu'un (081, 29/10) : Flavien le lit et y répond sous vingt-quatre heures,
   /// comme l'App Store le demande. [motif] : offensant, harcelement, usurpation, spam, autre.
   Future<void> signaler({required String cible, required String motif, String? detail}) async {
@@ -830,3 +856,9 @@ class AucuneCaveAPartager implements Exception {
   String toString() => tr('Vous n\'avez pas encore de cave à partager : créez-la d\'abord dans l\'onglet Cave.',
       'You don\'t have a cellar to share yet: create it first in the Cellar tab.');
 }
+
+/// Quelqu'un que la personne a bloqué. Le nom peut manquer (compte supprimé, migration du 02/12 absente).
+typedef PersonneBloquee = ({String id, String? nom, DateTime? depuis});
+
+final personnesBloqueesProvider =
+    FutureProvider.autoDispose<List<PersonneBloquee>>((ref) => ref.watch(friendsRepositoryProvider).personnesBloquees());

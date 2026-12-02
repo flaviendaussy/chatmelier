@@ -587,6 +587,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
   /// Écrire la dégustation, puis — avec [deguster] — ouvrir le questionnaire sur la ligne
   /// écrite, qu'il complétera (note, défaut, arômes). Sans : « Enregistrer sans noter ».
   Future<void> _saveTasting({bool deguster = true}) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final l10n = AppLocalizations.of(context)!;
     final wineName = _nameController.text.trim();
     if (wineName.isEmpty) {
@@ -608,7 +609,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
     // 1. If user checked to remember this place & we have a location, save it!
     if (_rememberThisPlace && occasion.isNotEmpty && _currentPosition != null) {
       try {
-        await ref.read(nearbyPlacesServiceProvider).rememberPlace(
+        await conteneur.read(nearbyPlacesServiceProvider).rememberPlace(
               name: occasion,
               latitude: _currentPosition!.latitude,
               longitude: _currentPosition!.longitude,
@@ -622,7 +623,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
     try {
       // La fiche, la dégustation, la file hors ligne : le même service que la fin de
       // soirée d'une table (V2.3 · E2). La note viendra du questionnaire.
-      final ecrite = await ref.read(degustationRapideProvider).enregistrer(VinBuDehors(
+      final ecrite = await conteneur.read(degustationRapideProvider).enregistrer(VinBuDehors(
             nom: wineName,
             producteur: producer,
             millesime: vintage,
@@ -635,11 +636,11 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
             convives: _selectedCoTasters.toList(),
             cepages: _cepages,
           ));
-      ref.invalidate(tastingLogProvider);
+      conteneur.invalidate(tastingLogProvider);
 
       // Sans cépages (un nom tapé, une étiquette qui ne les disait pas) : on les cherche
       // pendant que la personne répond — le cache commun d'abord, puis le web (080).
-      final chercheur = ref.read(cepagesDuVinProvider);
+      final chercheur = conteneur.read(cepagesDuVinProvider);
       Future<List<String>> chercher() => chercheur.chercher(
           nom: wineName, producteur: producer, millesime: vintage, region: region, pays: pays, couleur: _wineType);
       final cepagesAVenir = _cepages.isNotEmpty
@@ -648,7 +649,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
 
       // Les amis qui ont l'app reçoivent le vin à noter, sans bouton à trouver (Caro, 22/10 :
       // « je ne comprenais pas que c'était un bouton »). En arrière-plan : le bar capte mal.
-      final partages = ref.read(degustationsPartageesProvider);
+      final partages = conteneur.read(degustationsPartageesProvider);
       for (final ami in _amisQuiNotent) {
         unawaited(partages
             .inviterANoter(

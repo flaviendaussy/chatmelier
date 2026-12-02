@@ -206,6 +206,22 @@ class TableSessionService {
     }
   }
 
+  /// L'hôte retire un convive de sa table (audit 1.3, migration 20261202030000) : sa place
+  /// part pour tous les téléphones. Vrai si le serveur l'a retirée ; faux sinon (réseau, table
+  /// fermée, ou fonction absente tant que la migration n'est pas déployée).
+  Future<bool> retirerConvive(String code, String nom) async {
+    try {
+      final res = await _client.rpc('retirer_de_la_table', params: {
+        'p_code': code.trim().toUpperCase(),
+        'p_nom': nom.trim(),
+      });
+      return res == true;
+    } catch (e) {
+      AppLogger.warning('TABLE', 'Convive non retiré de la table ($code) : $e');
+      return false;
+    }
+  }
+
   /// L'hôte publie le résultat de sa table, pour la page invité (V2.3 · F1).
   Future<bool> publierResultat(String code, Map<String, dynamic> resultat) async {
     try {

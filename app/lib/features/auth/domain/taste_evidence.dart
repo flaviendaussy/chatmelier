@@ -44,6 +44,14 @@ class TasteEvidenceEntry {
   /// aimé, V2.6) : l'annuler remet la valeur sans retirer d'observation.
   final bool compte;
 
+  /// Le profil que cette trace a touché. Les convives goûtent le même vin, chacun avec son
+  /// palais : sans lui, supprimer une dégustation rendait à chacun l'« avant » d'un autre
+  /// (audit, 01/12). Absent des traces d'avant la 90.
+  final String? profilId;
+
+  /// La trace dit un retrait des favoris (une déception), pas un ajout : l'annuler remet.
+  final bool retire;
+
   const TasteEvidenceEntry({
     required this.quand,
     required this.source,
@@ -54,6 +62,8 @@ class TasteEvidenceEntry {
     this.avant,
     this.apres,
     this.compte = true,
+    this.profilId,
+    this.retire = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -66,6 +76,8 @@ class TasteEvidenceEntry {
         if (avant != null) 'avant': avant,
         if (apres != null) 'apres': apres,
         if (!compte) 'compte': false,
+        if (profilId != null) 'profil': profilId,
+        if (retire) 'retire': true,
       };
 
   factory TasteEvidenceEntry.fromJson(Map<String, dynamic> j) => TasteEvidenceEntry(
@@ -78,7 +90,13 @@ class TasteEvidenceEntry {
         avant: (j['avant'] as num?)?.toDouble(),
         apres: (j['apres'] as num?)?.toDouble(),
         compte: j['compte'] != false,
+        profilId: j['profil']?.toString(),
+        // Les traces d'avant la 90 ne le disent que dans leur phrase.
+        retire: j['retire'] == true || (j['effet']?.toString().startsWith('retiré') ?? false),
       );
+
+  /// Cette trace peut-elle être celle du profil [id] ? (Une trace ancienne ne le dit pas.)
+  bool estDe(String id) => profilId == null || profilId == id;
 }
 
 /// Registre des contributions au profil de goût.
@@ -135,25 +153,29 @@ class TasteEvidenceLedger {
   List<TasteEvidenceEntry> pour(String cible) =>
       lire().where((e) => e.cible == cible).toList();
 
-  /// Tout ce qu'une dégustation a changé.
-  List<TasteEvidenceEntry> pourDegustation(String tastingId) =>
-      lire().where((e) => e.tastingId == tastingId).toList();
+  /// Tout ce qu'une dégustation a changé ; dans [profil] seulement, s'il est donné.
+  List<TasteEvidenceEntry> pourDegustation(String tastingId, {String? profil}) =>
+      lire().where((e) => e.tastingId == tastingId && (profil == null || e.estDe(profil))).toList();
 
   /// La contribution la plus récente sur une cible, s'il y en a une.
   ///
   /// Sert à savoir si une annulation est exacte : ne peut être défait que ce que rien
   /// n'a modifié depuis.
-  TasteEvidenceEntry? derniereSur(String cible) {
+  TasteEvidenceEntry? derniereSur(String cible, {String? profil}) {
     for (final e in lire()) {
-      if (e.cible == cible) return e; // la liste est du plus récent au plus ancien
+      if (e.cible == cible && (profil == null || e.estDe(profil))) return e; // la liste est du plus récent au plus ancien
     }
     return null;
   }
 
-  /// Ne garde, d'une dégustation, que [gardees] : les autres viennent d'être défaites.
-  Future<void> remplacer(String tastingId, List<TasteEvidenceEntry> gardees) async {
+  /// Ne garde, d'une dégustation, que [gardees] : les autres viennent d'être défaites. Avec
+  /// [profil], ce qu'elle a appris aux autres reste.
+  Future<void> remplacer(String tastingId, List<TasteEvidenceEntry> gardees, {String? profil}) async {
     final cles = {for (final e in gardees) (e.cible, e.quand)};
-    final restantes = [for (final e in lire()) if (e.tastingId != tastingId || cles.contains((e.cible, e.quand))) e];
+    final restantes = [
+      for (final e in lire())
+        if (e.tastingId != tastingId || (profil != null && !e.estDe(profil)) || cles.contains((e.cible, e.quand))) e,
+    ];
     await _prefs.setString(_cle, jsonEncode([for (final e in restantes) e.toJson()]));
     PalaisDistant.planifierEnvoi();
   }

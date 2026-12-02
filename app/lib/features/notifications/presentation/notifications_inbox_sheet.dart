@@ -355,10 +355,10 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     required List<Map<String, dynamic>> ownedCellars,
   }) async {
     // 1. Instantly dismiss locally so card vanishes
+    final repo = ref.read(friendsRepositoryProvider);
     await ref.read(dismissedNotificationIdsProvider.notifier).dismiss(req.id);
     if (mounted) setState(() => _isProcessing = true);
 
-    final repo = ref.read(friendsRepositoryProvider);
     int grantedCount = 0;
 
     try {

@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../domain/offline_action.dart';
+import 'coupure_reseau.dart';
 import 'offline_storage_service.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
@@ -26,6 +28,15 @@ class SyncResult {
     required this.errors,
     required this.winesNeedingVintage,
   });
+}
+
+/// Le geste dépend d'un autre qui n'est pas encore parti (sa cave, sa bouteille) : il attend
+/// son tour. Ce n'est pas un échec, il ne compte pas dans les essais.
+class _Attend implements Exception {
+  final String pourquoi;
+  const _Attend(this.pourquoi);
+  @override
+  String toString() => 'Exception: $pourquoi';
 }
 
 class SyncService {
@@ -65,8 +76,21 @@ class SyncService {
     }
   }
 
-  /// Process all pending actions in the offline queue
-  Future<SyncResult> processPendingActions() async {
+  /// Reste-t-il un geste à envoyer d'office ? Ceux que le serveur refuse se représentent de
+  /// moins en moins souvent ([OfflineAction.delaiAvantReprise]), et ceux d'un autre compte
+  /// attendent le leur.
+  bool resteAEnvoyer() {
+    final moi = _supabase.auth.currentUser?.id;
+    final maintenant = DateTime.now();
+    return _offlineStorage.getQueue().any((a) =>
+        a.status != OfflineActionStatus.completed &&
+        (a.userId == null || a.userId == moi) &&
+        (a.reprendreApres == null || !a.reprendreApres!.isAfter(maintenant)));
+  }
+
+  /// Envoie ce qui attend. [automatique] : de lui-même, sans qu'on l'ait demandé ; les gestes que
+  /// le serveur a refusés respectent alors leur délai. À la demande (« Réessayer »), tout part.
+  Future<SyncResult> processPendingActions({bool automatique = false}) async {
     if (_isSyncing) {
       return const SyncResult(
         totalProcessed: 0,
@@ -115,6 +139,7 @@ class SyncService {
         if (action.status == OfflineActionStatus.completed) continue;
         // Le geste d'un autre compte attend le sien : il n'entre pas dans celui-ci.
         if (action.userId != null && action.userId != user.id) continue;
+        if (automatique && action.reprendreApres != null && action.reprendreApres!.isAfter(DateTime.now())) continue;
 
         try {
           await _offlineStorage.updateAction(
@@ -160,12 +185,23 @@ class SyncService {
             case OfflineActionType.updateTasting:
               await _syncUpdateTasting(action);
               break;
+
+            case OfflineActionType.deleteTasting:
+              await _syncDeleteTasting(action);
+              break;
           }
 
+          // Relue : écrire la copie d'avant effaçait ce qui s'y était ajouté pendant l'envoi.
           await _offlineStorage.updateAction(
-            action.copyWith(status: OfflineActionStatus.completed),
+            (_offlineStorage.actionEnFile(action.id) ?? action).copyWith(status: OfflineActionStatus.completed),
           );
           succeeded++;
+        } on _Attend catch (e) {
+          failed++;
+          errors.add('$e');
+          AppLogger.info('OFFLINE_SYNC', 'Action ${action.type.name} en attente : ${e.pourquoi}');
+          await _offlineStorage.updateAction((_offlineStorage.actionEnFile(action.id) ?? action)
+              .copyWith(status: OfflineActionStatus.pending, errorMessage: '$e'));
         } catch (e, stack) {
           failed++;
           final errorMsg = e.toString();
@@ -173,15 +209,16 @@ class SyncService {
           AppLogger.error('OFFLINE_SYNC', 'Action ${action.type.name} (id: ${action.id}) en échec: $errorMsg', e, stack);
           // Relire l'action : la synchronisation a pu y inscrire une étape déjà faite
           // (bouteille décomptée) qu'il ne faut pas écraser avec la version d'avant.
-          final aJour = _offlineStorage.getQueue().firstWhere(
-                (a) => a.id == action.id,
-                orElse: () => action,
-              );
+          final aJour = _offlineStorage.actionEnFile(action.id) ?? action;
+          // Une coupure n'est pas un refus : elle ne compte pas, et n'espace rien.
+          final coupure = estUneCoupureReseau(e);
+          final echecs = aJour.retryCount + (coupure ? 0 : 1);
           await _offlineStorage.updateAction(
             aJour.copyWith(
               status: OfflineActionStatus.failed,
               errorMessage: errorMsg,
-              retryCount: aJour.retryCount + 1,
+              retryCount: echecs,
+              reprendreApres: coupure ? null : DateTime.now().add(OfflineAction.delaiAvantReprise(echecs)),
             ),
           );
         }
@@ -222,7 +259,7 @@ class SyncService {
         caveAttendue.startsWith('temp_') &&
         _offlineStorage.getQueue().any((a) =>
             a.type == OfflineActionType.createCellar && a.cellarId == caveAttendue && a.status != OfflineActionStatus.completed)) {
-      throw Exception('La cave de cette bouteille n\'est pas encore créée sur le serveur : elle partira avec elle à la prochaine synchronisation.');
+      throw const _Attend('La cave de cette bouteille n\'est pas encore créée sur le serveur : elle partira avec elle à la prochaine synchronisation.');
     }
 
     // If cellarId is temporary or invalid, resolve the user's primary/active cellar in Supabase
@@ -314,8 +351,16 @@ class SyncService {
       wineId = null;
     }
 
+    // Les identifiants se décident ici, une fois pour toutes : si la réponse du serveur se perd,
+    // l'envoi suivant retrouve le vin et la bouteille au lieu d'en créer d'autres (audit, 01/12).
+    final idDuVin = OfflineAction.idReel(data['temp_wine_id']?.toString()) ?? _identifiantStable(action, 'vin');
+    final idDeLaBouteille =
+        OfflineAction.idReel(data['temp_bottle_id']?.toString()) ?? _identifiantStable(action, 'bouteille');
+
     if (wineId == null) {
-      final wineInsert = await _supabase.from('wines').insert({
+      wineId = idDuVin;
+      await _insererUneFois('wines', {
+        'id': idDuVin,
         'name': wineName,
         'vintage': vintage,
         'producer': producer,
@@ -337,12 +382,12 @@ class SyncService {
         if (peakDrinkingEnd != null) 'peak_drinking_end': peakDrinkingEnd,
         if (estimatedMarketValue != null) 'estimated_market_value': estimatedMarketValue,
         if (grapes != null && grapes.isNotEmpty) 'grapes': grapes,
-      }).select().single();
-      wineId = wineInsert['id'] as String;
+      });
     }
 
     // 2. Insert Bottle
-    final bottleInsert = await _supabase.from('bottles').insert({
+    final bottleInsert = await _insererUneFois('bottles', {
+      'id': idDeLaBouteille,
       'cellar_id': cellarId,
       'wine_id': wineId,
       'added_by': userId,
@@ -360,9 +405,15 @@ class SyncService {
       'position': position,
       'notes': notes,
       'status': 'in_cellar',
-    }).select('*, wines(*)').single();
+    }, colonnes: '*, wines(*)');
 
     final bottle = Bottle.fromJson(bottleInsert);
+
+    // Ce qu'on a fait de cette bouteille en attendant (la boire, la déplacer, la noter) la suit.
+    await _remplacerLaBouteilleProvisoire(
+      bouteille: (data['temp_bottle_id']?.toString(), bottle.id),
+      vin: (data['temp_wine_id']?.toString(), wineId),
+    );
 
     // 3. Deferred photo upload if local photo was queued
     if (!kIsWeb && action.localPhotoPath != null && action.localPhotoPath!.isNotEmpty) {
@@ -418,6 +469,79 @@ class SyncService {
     return null;
   }
 
+  /// Un identifiant propre à ce geste, le même à chaque envoi.
+  static String _identifiantStable(OfflineAction action, String quoi) =>
+      const Uuid().v5(Namespace.url.value, 'chatmelier:$quoi:${action.id}');
+
+  /// Insère une ligne dont l'app a choisi l'identifiant. Si elle y est déjà — l'envoi d'avant a
+  /// abouti, sa réponse s'est perdue —, on la relit.
+  Future<Map<String, dynamic>> _insererUneFois(String table, Map<String, dynamic> ligne, {String colonnes = '*'}) async {
+    try {
+      return await _supabase.from(table).insert(ligne).select(colonnes).single();
+    } on PostgrestException catch (e) {
+      if (!_estDoublonDeCle(e)) rethrow;
+      final deja = await _supabase.from(table).select(colonnes).eq('id', ligne['id'] as Object).maybeSingle();
+      if (deja == null) rethrow;
+      AppLogger.info('OFFLINE_SYNC', 'Déjà sur le serveur ($table) : la réponse du premier envoi s\'était perdue');
+      return deja;
+    }
+  }
+
+  /// La bouteille et le vin provisoires, remplacés par les vrais dans les gestes en attente et dans
+  /// le journal affiché. Boire ou noter une bouteille ajoutée hors ligne se perdait : son
+  /// identifiant provisoire ne disait rien au serveur, et le geste passait pour fait.
+  Future<void> _remplacerLaBouteilleProvisoire({required (String?, String) bouteille, required (String?, String) vin}) async {
+    final remplacements = {
+      if (bouteille.$1 != null) bouteille.$1!: bouteille.$2,
+      if (vin.$1 != null) vin.$1!: vin.$2,
+    };
+    if (remplacements.isEmpty) return;
+    final file = _offlineStorage.getQueue();
+    var modifiee = false;
+    for (var i = 0; i < file.length; i++) {
+      if (file[i].type == OfflineActionType.addBottle) continue;
+      final donnees = Map<String, dynamic>.from(file[i].data);
+      var touchee = false;
+      for (final cle in const ['bottle_id', 'wine_id']) {
+        final reel = remplacements[donnees[cle]?.toString()];
+        if (reel != null) {
+          donnees[cle] = reel;
+          touchee = true;
+        }
+      }
+      if (touchee) {
+        file[i] = file[i].copyWith(data: donnees);
+        modifiee = true;
+      }
+    }
+    if (modifiee) await _offlineStorage.saveQueue(file);
+
+    final journal = _offlineStorage.getCachedTastings();
+    var touche = false;
+    for (final t in journal) {
+      for (final cle in const ['bottle_id', 'wine_id']) {
+        final reel = remplacements[t[cle]?.toString()];
+        if (reel != null) {
+          t[cle] = reel;
+          touche = true;
+        }
+      }
+    }
+    if (touche) await _offlineStorage.saveCachedTastings(journal);
+  }
+
+  /// La bouteille provisoire [id] attend-elle encore de partir ?
+  bool _bouteilleEnAttente(String id) => _offlineStorage.getQueue().any((a) =>
+      a.type == OfflineActionType.addBottle &&
+      a.data['temp_bottle_id'] == id &&
+      a.status != OfflineActionStatus.completed);
+
+  void _attendreLaBouteille(String? id) {
+    if (id != null && id.startsWith('temp_') && _bouteilleEnAttente(id)) {
+      throw const _Attend('Cette bouteille n\'est pas encore sur le serveur : ce geste partira après elle.');
+    }
+  }
+
   /// Ce que le questionnaire guidé ajoute à une sortie de cave : la cave, le défaut de la
   /// bouteille (qui l'exclut du modèle de goût) et la dégustation à l'aveugle.
   Map<String, dynamic> _signauxDeDegustation(Map<String, dynamic> data) => {
@@ -435,7 +559,13 @@ class SyncService {
 
     final data = action.data;
     final rawBottleId = data['bottle_id']?.toString();
-    final isExternal = data['is_external'] == true || rawBottleId == null || rawBottleId.isEmpty;
+    _attendreLaBouteille(rawBottleId);
+    // Une bouteille provisoire que plus rien n'annonce (elle a été retirée de la file) : la
+    // dégustation a eu lieu. On l'écrit avec son vin, comme une dégustation hors cave.
+    final orpheline = rawBottleId != null &&
+        rawBottleId.startsWith('temp_') &&
+        !_isValidUuid(data['wine_id']?.toString());
+    final isExternal = data['is_external'] == true || rawBottleId == null || rawBottleId.isEmpty || orpheline;
     // Pas de note inventée : une dégustation sans note reste sans note.
     final rating = (data['rating'] as num?)?.toDouble();
     final notes = data['notes'] as String? ?? data['tasting_notes'] as String?;
@@ -470,14 +600,10 @@ class SyncService {
         'image_url': photoUrl,
       };
 
-      if (_isValidUuid(wineId)) {
-        final existing = await _supabase.from('wines').select('id').eq('id', wineId!).maybeSingle();
-        if (existing == null) {
-          await _supabase.from('wines').insert({'id': wineId, ...wineRow});
-        }
-      } else {
-        final wInsert = await _supabase.from('wines').insert(wineRow).select('id').single();
-        wineId = wInsert['id'] as String;
+      if (!_isValidUuid(wineId)) wineId = _identifiantStable(action, 'vin');
+      final existing = await _supabase.from('wines').select('id').eq('id', wineId!).maybeSingle();
+      if (existing == null) {
+        await _insererUneFois('wines', {'id': wineId, ...wineRow}, colonnes: 'id');
       }
 
       {
@@ -583,10 +709,13 @@ class SyncService {
             'consumed_at': DateTime.now().toIso8601String(),
           }).eq('id', bottleId);
         }
-        await _offlineStorage.updateAction(action.copyWith(
-          data: {...data, OfflineAction.bouteilleDecompteeKey: true},
+        final enFile = _offlineStorage.actionEnFile(action.id) ?? action;
+        await _offlineStorage.updateAction(enFile.copyWith(
+          data: {...enFile.data, OfflineAction.bouteilleDecompteeKey: true},
         ));
       }
+      // Sa dégustation a été supprimée du journal avant de partir : la bouteille est sortie, c'est tout.
+      if (data[OfflineAction.sansDegustationKey] == true) return;
 
       final wineId = bottleRes['wine_id']?.toString() ?? data['wine_id']?.toString();
       if (wineId != null) {
@@ -626,6 +755,7 @@ class SyncService {
       }
     } else {
       // Bottle might have already been marked consumed remotely
+      if (data[OfflineAction.sansDegustationKey] == true) return;
       final wineId = data['wine_id']?.toString();
       if (wineId != null && !wineId.startsWith('temp_')) {
         final payload = <String, dynamic>{
@@ -782,6 +912,7 @@ class SyncService {
       return;
     }
     final bottleId = data['bottle_id']?.toString();
+    _attendreLaBouteille(bottleId);
     if (bottleId == null || bottleId.startsWith('temp_')) {
       if (data.containsKey('wine_id') && !data['wine_id'].toString().startsWith('temp_')) {
         await _syncUpdateWine(action);
@@ -810,6 +941,7 @@ class SyncService {
     final quantityToMove = (data['quantity_to_move'] as num?)?.toInt() ?? 1;
 
     if (bottleId == null || targetCellarId == null) return;
+    _attendreLaBouteille(bottleId);
     if (bottleId.startsWith('temp_') || targetCellarId.startsWith('temp_')) return;
 
     final bottleRes = await _supabase
@@ -850,14 +982,37 @@ class SyncService {
     final updates = Map<String, dynamic>.from(action.data);
     final id = updates.remove('tasting_id')?.toString();
     if (id == null || id.isEmpty) return;
+    // La dégustation attend encore : sans sa ligne, la mise à jour ne toucherait rien et
+    // passerait pour faite. Le complément entre dans la ligne qui attend.
+    final ligne = _offlineStorage.actionEnFile(id);
+    if (ligne != null && ligne.type == OfflineActionType.consumeBottle && ligne.status != OfflineActionStatus.completed) {
+      await _offlineStorage.updateAction(ligne.copyWith(data: {...ligne.data, ...updates}));
+      return;
+    }
     await _executeResilientUpdate('tasting_log', id, updates);
+  }
+
+  Future<void> _syncDeleteTasting(OfflineAction action) async {
+    final id = action.data['tasting_id']?.toString();
+    if (!_isValidUuid(id)) return;
+    await _supabase.from('tasting_log').delete().eq('id', id!);
   }
 
   Future<void> _syncUpdateWine(OfflineAction action) async {
     final data = action.data;
     final wineId = data['wine_id']?.toString();
+    if (wineId != null &&
+        wineId.startsWith('temp_') &&
+        _offlineStorage.getQueue().any((a) =>
+            a.type == OfflineActionType.addBottle &&
+            a.data['temp_wine_id'] == wineId &&
+            a.status != OfflineActionStatus.completed)) {
+      throw const _Attend('Ce vin n\'est pas encore sur le serveur : ce geste partira après lui.');
+    }
     if (wineId == null || wineId.startsWith('temp_')) return;
-    final updates = Map<String, dynamic>.from(data)..remove('wine_id');
+    final updates = Map<String, dynamic>.from(data)
+      ..remove('wine_id')
+      ..remove('bottle_id');
     if (updates.isNotEmpty) {
       await _executeResilientUpdate('wines', wineId, updates);
     }
@@ -903,6 +1058,7 @@ class SyncService {
 
   Future<void> _syncDeleteBottle(OfflineAction action) async {
     final bottleId = action.data['bottle_id']?.toString();
+    _attendreLaBouteille(bottleId);
     if (bottleId == null || bottleId.startsWith('temp_')) return;
 
     final quantityToRemove = (action.data['quantity_to_remove'] as num?)?.toInt();
@@ -933,7 +1089,9 @@ class SyncService {
         return;
       }
     }
-    Future<Map<String, dynamic>> inserer() => _supabase.from('cellars').insert({
+    final idReel = OfflineAction.idReel(action.cellarId);
+    Future<Map<String, dynamic>> inserer() => _insererUneFois('cellars', {
+      'id': idReel ?? _identifiantStable(action, 'cave'),
       'name': data['name'],
       'nickname': data['nickname'],
       'location_name': data['location_name'],
@@ -944,7 +1102,7 @@ class SyncService {
       if (data['wifi_ssid'] != null) 'wifi_ssid': data['wifi_ssid'],
       if (data['radius_meters'] != null) 'radius_meters': data['radius_meters'],
       'owner_id': userId,
-    }).select().single();
+    });
     Map<String, dynamic> res;
     try {
       res = await inserer();

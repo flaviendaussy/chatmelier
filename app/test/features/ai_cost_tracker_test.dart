@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chatmelier/features/auth/data/ai_cost_tracker_service.dart';
@@ -7,6 +9,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AI Pricing Calculator Tests', () {
+    test('Gemini 4 au tarif du serveur (tarifs_ia) : Hydrogen 1,50 / 7,50 \$, avant comme après le 1er janvier', () {
+      for (final le in [DateTime(2026, 12, 2), DateTime(2027, 2, 1)]) {
+        final t = AiPricingCalculator.tarif('gemini-4-hydrogen', le: le);
+        expect((t.entree, t.sortie), (1.50, 7.50));
+      }
+      expect(AiPricingCalculator.tarif('gemini-4-neon').entree, 3.00);
+      expect(AiPricingCalculator.tarif('gemini-4-carbon').sortie, 20.00);
+      expect(AiPricingCalculator.tarif('gemini-4-argon').sortie, 20.00);
+      // Comme l'essai SQL de la migration : un million de jetons en entrée et en sortie, 9 $.
+      final c = AiPricingCalculator.computeCost(model: 'gemini-4-hydrogen', promptTokens: 1000000, candidateTokens: 1000000);
+      expect(c.costUsd, closeTo(9.0, 1e-9));
+    });
+
     final automne2026 = DateTime(2026, 10, 1);
 
     test('Flash 3.x : 0,75 \$ / 3,75 \$ le million, réflexion comprise', () {
@@ -84,6 +99,23 @@ void main() {
   group('AI Cost Tracker Service & Aggregations', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
+    });
+
+    test('un coût déjà écrit par le serveur (couts[].id) est gardé ici sous son id, sans être renvoyé', () async {
+      final service = AiCostTrackerService();
+      await service.clearHistory();
+      await Future.wait(service.enregistrerCoutsServeur({
+        'couts': [
+          {'fonction': 'cote_a_la_demande', 'modele': 'gemini-4-hydrogen', 'usageMetadata': {'promptTokenCount': 120, 'candidatesTokenCount': 30}, 'recherche': true, 'requetes': 2, 'id': '7b0c2a4e-1111-4222-8333-944455556666'},
+          {'fonction': 'scan_vision', 'modele': 'gemini-3.5-flash-lite', 'usageMetadata': {'promptTokenCount': 900, 'candidatesTokenCount': 80}},
+        ],
+      }, 'moi'));
+      final prefs = await SharedPreferences.getInstance();
+      final locaux = (jsonDecode(prefs.getString('chatmelier_ai_cost_events_v1')!) as List).cast<Map<String, dynamic>>();
+      expect(locaux.map((e) => e['feature']), containsAll(['cote_a_la_demande', 'scan_vision']), reason: 'les deux comptent dans les statistiques de l\'app');
+      expect(locaux.firstWhere((e) => e['feature'] == 'cote_a_la_demande')['id'], '7b0c2a4e-1111-4222-8333-944455556666');
+      final enFile = (jsonDecode(prefs.getString('chatmelier_couts_a_envoyer_v1') ?? '[]') as List).cast<Map<String, dynamic>>();
+      expect(enFile.map((l) => l['feature']), ['scan_vision'], reason: 'seul le coût que le serveur n\'a pas écrit part de l\'app');
     });
 
     test('Record usage saves event and accumulates stats across horizons', () async {

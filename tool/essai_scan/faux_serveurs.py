@@ -153,7 +153,7 @@ class Gestion(BaseHTTPRequestHandler):
             systeme = ' '.join(p.get('text', '') for p in (corps.get('systemInstruction') or {}).get('parts', []))
             if systeme.startswith('You are Chatmelier'):
                 etat['journal'].append({'sommelier': [(c['role'], [p['text'] for p in c['parts']]) for c in corps['contents']],
-                                        'se_presente': 'This is the first conversation' in systeme, 'systeme': systeme})
+                                        'se_presente': 'This is the first conversation' in systeme or 'you may briefly introduce yourself' in systeme, 'interdit': 'Never introduce yourself and never say hello' in systeme, 'systeme': systeme})
                 return self._repondre(200, gemini_texte('Un Fleurie.'))
             recherche = bool(corps.get('tools'))
             if image:

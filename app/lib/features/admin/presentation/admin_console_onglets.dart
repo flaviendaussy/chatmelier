@@ -11,6 +11,7 @@ import '../domain/capture_de_retour.dart';
 import '../domain/contexte_de_retour.dart';
 import '../domain/admin_personnes.dart';
 import 'admin_onglets.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 /// Les onglets de la console ajoutés en V2.4 (R9, migration 060) : les retours suivis, les
 /// réglages, les versions installées, les occurrences d'une erreur. Réservés au compte
@@ -151,7 +152,7 @@ class _CarteDeRetour extends ConsumerWidget {
     final champ = TextEditingController(text: retour.note ?? '');
     final note = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => LibereALaFermeture(controleurs: [champ], child: AlertDialog(
         title: const Text('Note'),
         content: TextField(
           controller: champ,
@@ -164,7 +165,7 @@ class _CarteDeRetour extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(c, champ.text), child: const Text('Enregistrer')),
         ],
-      ),
+      )),
     );
     if (note != null && context.mounted) await _changer(context, ref, retour.statut, note: note);
   }

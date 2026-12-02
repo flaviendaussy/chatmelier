@@ -124,10 +124,11 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
+                  final conteneur = ProviderScope.containerOf(context, listen: false);
                   Navigator.pop(ctx);
                   setState(() => _isActionLoading = true);
                   try {
-                    final repo = ref.read(friendsRepositoryProvider);
+                    final repo = conteneur.read(friendsRepositoryProvider);
                     await repo.requestCellarAccess(
                       cellarId: widget.friend.friendCellarId,
                       ownerId: widget.friend.friendUserId,
@@ -341,11 +342,12 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                 ),
                 onPressed: anySelected
                     ? () async {
+                      final conteneur = ProviderScope.containerOf(context, listen: false);
                         final messenger = ScaffoldMessenger.of(context);
                         Navigator.pop(ctx);
                         setState(() => _isActionLoading = true);
                         try {
-                          final repo = ref.read(friendsRepositoryProvider);
+                          final repo = conteneur.read(friendsRepositoryProvider);
                           int grantedCount = 0;
 
                           for (final item in ownedCellars) {
@@ -367,7 +369,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                             }
                           }
 
-                          ref.invalidate(friendsListProvider);
+                          conteneur.invalidate(friendsListProvider);
                           if (mounted) {
                             messenger.showSnackBar(
                               SnackBar(

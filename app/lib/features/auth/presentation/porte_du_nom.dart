@@ -95,6 +95,7 @@ class _EcranDuNomState extends ConsumerState<EcranDuNom> {
   }
 
   Future<void> _continuer() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     final defaut = defautDuNom(_nom.text);
     if (defaut != null) {
       setState(() => _erreur = defaut);
@@ -105,8 +106,8 @@ class _EcranDuNomState extends ConsumerState<EcranDuNom> {
       _erreur = null;
     });
     try {
-      await ref.read(authRepositoryProvider).enregistrerLeNom(_nom.text.trim());
-      ref.invalidate(compteSansNomProvider);
+      await conteneur.read(authRepositoryProvider).enregistrerLeNom(_nom.text.trim());
+      conteneur.invalidate(compteSansNomProvider);
     } catch (e) {
       AppLogger.warning('COMPTE', 'Nom non enregistré : $e');
       if (mounted) {
@@ -120,10 +121,11 @@ class _EcranDuNomState extends ConsumerState<EcranDuNom> {
   }
 
   Future<void> _changerDeCompte() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() => _enCours = true);
     try {
-      await ref.read(authRepositoryProvider).signOut();
-      ref.invalidate(compteSansNomProvider);
+      await conteneur.read(authRepositoryProvider).signOut();
+      conteneur.invalidate(compteSansNomProvider);
     } catch (e) {
       AppLogger.warning('COMPTE', 'Déconnexion impossible depuis l\'écran du nom : $e');
     } finally {

@@ -7,13 +7,18 @@ import '../../../shared/utils/app_logger.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_evidence.dart';
 import '../../auth/domain/taste_undo.dart';
+import '../../offline/data/coupure_reseau.dart';
 import '../../offline/data/offline_storage_service.dart';
+import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
 
 /// Ce qu'une suppression a réellement fait.
 class ResultatSuppression {
   /// La ligne a disparu du serveur (ou n'y avait jamais été écrite).
   final bool supprimeeEnLigne;
+
+  /// Faute de réseau, la suppression attend dans la file : elle partira avec le reste.
+  final bool enAttente;
 
   /// Profils dont une conviction a été rendue à son état antérieur.
   final int profilsTouches;
@@ -23,6 +28,7 @@ class ResultatSuppression {
 
   const ResultatSuppression({
     required this.supprimeeEnLigne,
+    this.enAttente = false,
     required this.profilsTouches,
     required this.restes,
   });
@@ -44,27 +50,46 @@ class TastingDeletionService {
   TastingDeletionService(this._client, this._offline, this._profils);
 
   Future<ResultatSuppression> supprimer(String tastingId) async {
-    // 1. Le serveur. La RLS borne déjà la suppression aux lignes de la personne ; un échec
+    // 1. Ce qui attend dans la file, sinon la prochaine synchronisation la ressusciterait. La
+    //    dégustation y porte l'identifiant de son action, ou le cite (`tasting_id`).
+    var enCours = false;
+    for (final a in _offline.getQueue()) {
+      if (a.id != tastingId && a.data['tasting_id']?.toString() != tastingId) continue;
+      if (a.type == OfflineActionType.deleteTasting) continue;
+      enCours = enCours || a.status == OfflineActionStatus.syncing;
+      final bouteille = a.data['bottle_id']?.toString() ?? '';
+      final aDecompter = a.type == OfflineActionType.consumeBottle &&
+          bouteille.isNotEmpty &&
+          a.data['is_external'] != true &&
+          a.data[OfflineAction.bouteilleDecompteeKey] != true;
+      if (aDecompter) {
+        // La bouteille est bien sortie de la cave : seule la dégustation s'efface.
+        await _offline.updateAction(a.copyWith(data: {...a.data, OfflineAction.sansDegustationKey: true}));
+      } else {
+        await _offline.removeAction(a.id);
+      }
+    }
+
+    // 2. Le serveur. La RLS borne déjà la suppression aux lignes de la personne ; un échec
     //    réseau ne doit pas empêcher le reste, mais doit être dit.
     var enLigne = false;
+    var enAttente = false;
     try {
       await _client.from('tasting_log').delete().eq('id', tastingId);
       enLigne = true;
     } catch (e) {
       AppLogger.warning('TASTING_DELETE', 'Suppression distante impossible ($tastingId): $e');
+      enAttente = estUneCoupureReseau(e);
+    }
+    // Hors ligne, ou la dégustation part en ce moment même : la suppression suit dans la file.
+    if (enAttente || enCours) {
+      await _offline.queueAction(OfflineAction(type: OfflineActionType.deleteTasting, data: {'tasting_id': tastingId}));
     }
 
-    // 2. Le cache local, sinon le journal continue de l'afficher.
+    // 3. Le cache local, sinon le journal continue de l'afficher.
     final cache = _offline.getCachedTastings()
       ..removeWhere((t) => t['id']?.toString() == tastingId);
     await _offline.saveCachedTastings(cache);
-
-    // 3. L'action en attente, sinon la prochaine synchronisation la ressusciterait.
-    for (final a in _offline.getQueue()) {
-      if (a.data['tasting_id']?.toString() == tastingId) {
-        await _offline.removeAction(a.id);
-      }
-    }
 
     // 4. Les profils de goût. Chaque profil a pu recevoir sa propre part de la dégustation
     //    (les convives goûtent le même vin), donc on les passe tous.
@@ -99,6 +124,7 @@ class TastingDeletionService {
 
     return ResultatSuppression(
       supprimeeEnLigne: enLigne,
+      enAttente: enAttente,
       profilsTouches: touches,
       restes: restes,
     );

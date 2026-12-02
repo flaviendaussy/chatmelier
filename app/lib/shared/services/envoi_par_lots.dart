@@ -55,6 +55,10 @@ class EnvoiParLots {
   /// Ce qui distingue un essai sur émulateur (profile, debug) du Play Store (release).
   static String get modeDeBuild => kReleaseMode ? 'release' : (kProfileMode ? 'profile' : 'debug');
 
+  /// L'app qui appelle une fonction IA (`x-chatmelier-client`) : le serveur écrit ses coûts sous
+  /// la même plateforme, version et mode que l'app (migration 20261202040000).
+  static Map<String, String> get enteteDuClient => {'x-chatmelier-client': '$plateforme/$versionApp/$modeDeBuild'};
+
   static String get plateforme {
     if (kIsWeb) return 'web';
     return switch (defaultTargetPlatform) {

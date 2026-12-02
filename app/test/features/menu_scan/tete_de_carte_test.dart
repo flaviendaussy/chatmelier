@@ -13,15 +13,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-ScannedMenu carte({bool ardoise = false}) => ScannedMenu(
+ScannedMenu carte({bool ardoise = false, bool longue = false}) => ScannedMenu(
       id: 'c',
       restaurantName: 'Vagabond',
       scannedAt: DateTime(2026, 11, 6),
       pagePhotoPaths: const [],
-      wines: const [
-        MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red'),
-        MenuWine(id: '2', name: 'Chablis', producer: 'Fèvre', wineType: 'white'),
-      ],
+      wines: longue
+          ? [for (var i = 0; i < 40; i++) MenuWine(id: '$i', name: 'Cuvée $i', producer: 'Domaine $i', wineType: i.isEven ? 'red' : 'white')]
+          : const [
+              MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red'),
+              MenuWine(id: '2', name: 'Chablis', producer: 'Fèvre', wineType: 'white'),
+            ],
       ardoise: ardoise,
     );
 
@@ -31,7 +33,7 @@ void main() {
     Langue.code = 'fr';
   });
 
-  Future<void> ouvrir(WidgetTester t, {bool ardoise = false}) async {
+  Future<void> ouvrir(WidgetTester t, {bool ardoise = false, bool longue = false}) async {
     t.view.physicalSize = const Size(1080, 2600);
     t.view.devicePixelRatio = 2.625;
     addTearDown(t.view.reset);
@@ -43,7 +45,7 @@ void main() {
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: EnrichedMenuScreen(menu: carte(ardoise: ardoise)),
+        home: EnrichedMenuScreen(menu: carte(ardoise: ardoise, longue: longue)),
       ),
     ));
     await t.pump(const Duration(milliseconds: 600));
@@ -58,6 +60,32 @@ void main() {
     expect(groupe.height, greaterThan(discuter.height));
     expect(discuter.top, greaterThan(groupe.bottom));
     expect(discuter.top, parcours.top);
+  });
+
+  testWidgets('descendre dans la liste replie les blocs du haut ; le chevron et le haut de la liste les rouvrent', (t) async {
+    await ouvrir(t, longue: true);
+    final groupe = find.byKey(const Key('choisir_en_groupe'));
+    final liste = find.byType(ListView).first;
+    expect(groupe, findsOneWidget);
+    final hautDeLaListe = t.getTopLeft(liste).dy;
+
+    await t.drag(liste, const Offset(0, -400));
+    await t.pumpAndSettle();
+    expect(groupe, findsNothing);
+    expect(find.text('Tous'), findsNothing, reason: 'les filtres de couleur se replient aussi');
+    expect(find.byType(TextField), findsOneWidget, reason: 'la recherche reste');
+    expect(t.getTopLeft(liste).dy, lessThan(hautDeLaListe - 100), reason: 'la place rendue va aux vins');
+
+    await t.tap(find.byKey(const Key('replier_les_blocs')));
+    await t.pumpAndSettle();
+    expect(groupe, findsOneWidget);
+
+    await t.drag(liste, const Offset(0, -300));
+    await t.pumpAndSettle();
+    expect(groupe, findsNothing);
+    await t.drag(liste, const Offset(0, 3000));
+    await t.pumpAndSettle();
+    expect(groupe, findsOneWidget, reason: 'revenu tout en haut, la tête de la carte revient');
   });
 
   testWidgets('devant une ardoise : les options du comptoir', (t) async {

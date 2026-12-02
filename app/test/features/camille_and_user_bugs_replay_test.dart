@@ -157,13 +157,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check title and segmented control modes
-      expect(find.text('Spider Chart des Goûts 🕸️🍷'), findsOneWidget);
+      expect(find.text('Radar des goûts'), findsOneWidget);
       expect(find.text('Individuel'), findsOneWidget);
-      expect(find.text('Overlay'), findsOneWidget);
+      expect(find.text('Ensemble'), findsOneWidget);
       expect(find.text('Comparaison'), findsOneWidget);
 
       // Tap 'Overlay' (Multi-profile overlay mode)
-      await tester.tap(find.text('Overlay'));
+      await tester.tap(find.text('Ensemble'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Convives affichés'), findsOneWidget);
 

@@ -63,18 +63,18 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
       [for (final a in amis) if (s.convives.contains(a.displayName)) a];
 
   Future<void> _deguster(VerreDeLaSoiree verre) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     if (_enCours != null) return;
-    final s = ref.read(verresDeLaSoireeProvider(widget.carte));
-    final amis = ref.read(friendsListProvider).valueOrNull ?? const <Friend>[];
+    final s = conteneur.read(verresDeLaSoireeProvider(widget.carte));
+    final amis = conteneur.read(friendsListProvider).valueOrNull ?? const <Friend>[];
     final quiNotent = _amisQuiNotent(s, amis);
     final locaux = [for (final n in s.convives) if (!quiNotent.any((a) => a.displayName == n)) n];
-    final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() => _enCours = verre.id);
     var v = verre;
     try {
       // La dégustation écrite une fois : reprendre un verre la complète.
       if (v.tastingId == null) {
-        final ecrite = await ref.read(degustationRapideProvider).enregistrer(VinBuDehors(
+        final ecrite = await conteneur.read(degustationRapideProvider).enregistrer(VinBuDehors(
               nom: v.nom,
               producteur: v.producteur,
               millesime: v.millesime,
@@ -91,7 +91,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
       }
       // Les amis qui ont l'app reçoivent ce verre à noter, une fois, en arrière-plan.
       if (!v.invites && quiNotent.isNotEmpty) {
-        final partages = ref.read(degustationsPartageesProvider);
+        final partages = conteneur.read(degustationsPartageesProvider);
         for (final ami in quiNotent) {
           unawaited(partages
               .inviterANoter(

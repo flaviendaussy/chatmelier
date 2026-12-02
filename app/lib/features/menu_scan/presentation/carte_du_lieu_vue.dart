@@ -11,8 +11,9 @@ import '../domain/carte_du_lieu.dart';
 /// Ouvre la carte d'un lieu, déposée par quelqu'un d'autre, recalculée pour ce palais
 /// (V2.3 · K6). [remplacer] : depuis l'écran de capture, la carte prend sa place.
 Future<void> ouvrirLaCarteDuLieu(BuildContext context, WidgetRef ref, CarteProche c, {bool remplacer = false}) async {
+  final conteneur = ProviderScope.containerOf(context, listen: false);
   final messager = ScaffoldMessenger.of(context);
-  final brute = await ref.read(cartesDeLieuxServiceProvider).ouvrir(c.lieuCle);
+  final brute = await conteneur.read(cartesDeLieuxServiceProvider).ouvrir(c.lieuCle);
   if (brute == null) {
     messager.showSnackBar(SnackBar(
       content: Text(tr('Cette carte n\'est plus disponible : scannez-la, la suivante en profitera.',
@@ -20,7 +21,7 @@ Future<void> ouvrirLaCarteDuLieu(BuildContext context, WidgetRef ref, CarteProch
     ));
     return;
   }
-  final profils = await ref.read(tasteProfilesListProvider.future);
+  final profils = await conteneur.read(tasteProfilesListProvider.future);
   final carte = CarteDuLieu.recue(
     brute.carte,
     nomDuLieu: brute.nom.isEmpty ? c.lieuNom : brute.nom,

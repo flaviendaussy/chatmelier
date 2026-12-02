@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../data/taste_profile_service.dart';
 import '../domain/taste_evidence.dart';
 
 /// Montre ce qui a construit le profil de goût, dans l'ordre où c'est arrivé.
@@ -10,7 +11,9 @@ import '../domain/taste_evidence.dart';
 /// pourquoi le modèle pense ce qu'il pense ne sert à rien si personne ne peut le lire.
 Future<void> showTasteEvidenceSheet(BuildContext context) async {
   final registre = await TasteEvidenceLedger.ouvrir();
-  final entrees = registre.lire();
+  // « Pourquoi ce profil » parle du sien : ce que les convives ont appris à leur palais n'y est pas.
+  final moi = await TasteProfileService().getPrimaryProfile();
+  final entrees = [for (final e in registre.lire()) if (e.estDe(moi.id)) e];
   if (!context.mounted) return;
 
   await showModalBottomSheet<void>(

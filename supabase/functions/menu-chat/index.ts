@@ -13,7 +13,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-chatmelier-client',
 }
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
@@ -85,6 +85,7 @@ async function garderIA(
   req: Request, supabase: any, fonction: string, sessionObligatoire: boolean, { compter = true, parMinute = 10 } = {},
 ): Promise<{ refus: Response | null; personne: Personne | null }> {
   const personne = await personneDe(supabase)
+  if (personne) personnesDesRequetes.set(req, personne.id)
   if (personne) return { refus: compter ? await compterAuQuota(supabase, fonction) : null, personne }
   if (sessionObligatoire) return { refus: reponseDeGarde({ error: 'session_requise' }, 401), personne: null }
   const adresse = `${fonction}:${(req.headers.get('x-forwarded-for') ?? 'anon').split(',')[0].trim()}`
@@ -142,6 +143,78 @@ async function lireLeCorps(req: Request, octetsMax: number): Promise<{ corps: an
     if (corps && typeof corps === 'object' && !Array.isArray(corps)) return { corps, refus: null }
   } catch (_) { /* illisible */ }
   return { corps: null, refus: reponseDeGarde({ error: 'requete_illisible' }, 400) }
+}
+// Les coûts écrits par le serveur (audit 1.2, migration 20261202040000). L'app les écrivait seule :
+// une app qui ne les envoie pas (ancienne, coupée, trafiquée) laissait l'IA sans facture. Quand
+// `app_config.couts_par_le_serveur` vaut `true`, chaque réponse qui porte des `couts` les écrit
+// d'abord dans `ai_cost_events`, au prix de `tarifs_ia`, et rend leur `id` : l'app 1.17 garde
+// l'événement pour ses statistiques sans le renvoyer (et la table refuse un `event_id` en double).
+// Éteint tant que des 1.16 tournent : elles écriraient chaque appel une seconde fois.
+const personnesDesRequetes = new WeakMap<Request, string>()
+let reglageDesCouts: { actif: boolean; jusqua: number } | null = null
+
+async function coutsParLeServeur(serveur: any): Promise<boolean> {
+  if (reglageDesCouts && Date.now() < reglageDesCouts.jusqua) return reglageDesCouts.actif
+  let actif = false
+  try {
+    const { data } = await serveur.from('app_config').select('valeur').eq('cle', 'couts_par_le_serveur').maybeSingle()
+    actif = data?.valeur === true
+  } catch (_) { /* illisible : l'app écrit, comme avant */ }
+  reglageDesCouts = { actif, jusqua: Date.now() + 60_000 }
+  return actif
+}
+
+/** Ce que l'app dit d'elle (`x-chatmelier-client` : « android/1.17.0+90/release »), nettoyé. */
+function clientDe(req: Request): { plateforme: string; version: string | null; build: string } {
+  const [p, v, b] = (req.headers.get('x-chatmelier-client') ?? '').split('/')
+  return {
+    // Les valeurs que la table accepte (`ai_cost_events_platform_check`).
+    plateforme: ['android', 'ios', 'web'].includes(p) ? p : 'other',
+    version: /^\d{1,3}\.\d{1,3}\.\d{1,3}\+\d{1,5}$/.test(v ?? '') ? v : null,
+    build: ['release', 'debug', 'profile'].includes(b) ? b : 'release',
+  }
+}
+
+// Un nom propre au bloc : taches-ia a déjà son `entier`, et deux déclarations empêchaient la fonction de démarrer.
+const jetonsEntiers = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0)
+
+/** Le gestionnaire d'une fonction, dont chaque réponse porteuse de `couts` les fait écrire. */
+function avecLesCouts(traiter: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  return async (req) => noterLesCouts(req, await traiter(req))
+}
+
+async function noterLesCouts(req: Request, reponse: Response): Promise<Response> {
+  const userId = personnesDesRequetes.get(req)
+  if (!userId || !reponse.ok || !(reponse.headers.get('Content-Type') ?? '').includes('application/json')) return reponse
+  try {
+    const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+    if (!(await coutsParLeServeur(serveur))) return reponse
+    const corps = await reponse.clone().json()
+    const couts = corps?.couts
+    if (!Array.isArray(couts) || couts.length === 0) return reponse
+    const lignes = couts.map((c: any) => {
+      const u = c?.usageMetadata ?? {}
+      return {
+        fonction: String(c?.fonction ?? 'ia').slice(0, 60),
+        modele: String(c?.modele ?? 'inconnu').slice(0, 80),
+        entree: jetonsEntiers(u.promptTokenCount),
+        // Comme l'app : la réflexion se paie au prix de la sortie.
+        sortie: jetonsEntiers(u.candidatesTokenCount) + jetonsEntiers(u.thoughtsTokenCount),
+        recherche: c?.recherche === true,
+        requetes: jetonsEntiers(c?.requetes),
+      }
+    })
+    const { data, error } = await serveur.rpc('noter_couts_ia', { p_user: userId, p_client: clientDe(req), p_couts: lignes })
+    if (error || !Array.isArray(data) || data.length !== couts.length) {
+      console.warn('Coûts non écrits par le serveur :', error?.message ?? 'réponse inattendue')
+      return reponse
+    }
+    corps.couts = couts.map((c: any, i: number) => ({ ...c, id: data[i] }))
+    return new Response(JSON.stringify(corps), { status: reponse.status, headers: reponse.headers })
+  } catch (e) {
+    console.warn('Coûts non écrits par le serveur :', e instanceof Error ? e.message : e)
+    return reponse
+  }
 }
 // <<< Garde IA <<<
 
@@ -430,15 +503,16 @@ function toursPrecedents(valeur: unknown): { role: string; parts: { text: string
   return sortie
 }
 
-function redigerPrompt(langue: Langue, restaurant: string, carte: string, profil: string, question: string, habitudes = ''): string {
+// Le rôle, la carte, le profil et les règles vont dans `systemInstruction`, une fois ; le message de la
+// personne n'est que sa question. Avant, « Tu es Chatmelier, le maître sommelier… » repartait dans chaque
+// message, et le sommelier se présentait à chaque réponse (retour d'Axel, 30/11) : l'écran l'a déjà
+// accueilli par sa bulle.
+function consignes(langue: Langue, restaurant: string, carte: string, profil: string, habitudes = ''): string {
   if (langue === 'fr') {
     return `Tu es Chatmelier, le maître sommelier du restaurant « ${restaurant} ».
 Voici la carte des vins exacte disponible à table :
 ${carte}
 ${profil ? `\nProfil de goût du client :\n${profil}\n` : ''}${habitudes ? `\nCe que le client boit d'habitude :\n${habitudes}\n` : ''}
-Question du client :
-« ${question} »
-
 Consignes absolues :
 1. Réponds en français, de façon chaleureuse, précise et experte, comme un sommelier à table.
 2. Recommande EXCLUSIVEMENT des vins figurant sur la carte ci-dessus. N'invente aucun vin.
@@ -446,16 +520,14 @@ Consignes absolues :
 4. Explique l'accord ou la raison de ton conseil par le caractère du vin (tanins, minéralité, vivacité, boisé).
 5. Sois concis (2 à 3 paragraphes courts au maximum).
 6. Pas d'éloge non mérité : un vin simple est simple. Dis-le avec bienveillance et dis à quoi il est bon ; garde « remarquable », « exceptionnel » ou « grand vin » pour les vins qui le sont vraiment.
-7. Si tu sais ce que le client boit d'habitude, situe le vin par rapport à cela (à son niveau, plus simple, ou au-dessus), franchement et sans condescendance.`
+7. Si tu sais ce que le client boit d'habitude, situe le vin par rapport à cela (à son niveau, plus simple, ou au-dessus), franchement et sans condescendance.
+8. Ne te présente jamais et ne dis jamais bonjour : l'accueil est déjà fait. Réponds directement à la question.`
   }
   if (langue === 'es') {
     return `Eres Chatmelier, el sumiller jefe del restaurante «${restaurant}».
 Esta es la carta de vinos exacta disponible en la mesa:
 ${carte}
 ${profil ? `\nPerfil de gusto del cliente:\n${profil}\n` : ''}${habitudes ? `\nLo que el cliente suele beber:\n${habitudes}\n` : ''}
-El cliente pregunta:
-«${question}»
-
 Reglas absolutas:
 1. Responde en español, con calidez y precisión, como un sumiller en la mesa.
 2. Recomienda SOLO vinos de la carta anterior. Nunca inventes un vino que no esté en ella.
@@ -463,16 +535,14 @@ Reglas absolutas:
 4. Explica el maridaje o el motivo de tu consejo por el carácter del vino (taninos, mineralidad, frescura, madera).
 5. Sé conciso (2 o 3 párrafos cortos como máximo).
 6. Nada de elogios inmerecidos: un vino sencillo es sencillo. Dilo con amabilidad y di para qué es bueno; reserva «notable», «excepcional» o «gran vino» para los vinos que lo son de verdad.
-7. Si sabes lo que el cliente suele beber, sitúa el vino respecto a ello (a su nivel, más sencillo o por encima), con franqueza y sin condescendencia.`
+7. Si sabes lo que el cliente suele beber, sitúa el vino respecto a ello (a su nivel, más sencillo o por encima), con franqueza y sin condescendencia.
+8. No te presentes nunca ni saludes: la bienvenida ya está hecha. Responde directamente a la pregunta.`
   }
   if (langue === 'it') {
     return `Sei Chatmelier, il sommelier del ristorante «${restaurant}».
 Ecco la carta dei vini esatta disponibile al tavolo:
 ${carte}
 ${profil ? `\nProfilo di gusto del cliente:\n${profil}\n` : ''}${habitudes ? `\nCiò che il cliente beve di solito:\n${habitudes}\n` : ''}
-Il cliente chiede:
-«${question}»
-
 Regole assolute:
 1. Rispondi in italiano, con calore e precisione, come un sommelier al tavolo.
 2. Consiglia SOLO vini presenti nella carta qui sopra. Non inventare mai un vino che non vi compare.
@@ -480,15 +550,13 @@ Regole assolute:
 4. Spiega l'abbinamento o il motivo del tuo consiglio con il carattere del vino (tannini, mineralità, freschezza, legno).
 5. Sii conciso (al massimo 2 o 3 brevi paragrafi).
 6. Niente elogi immeritati: un vino semplice è semplice. Dillo con garbo e di' a cosa è adatto; riserva «notevole», «eccezionale» o «grande vino» ai vini che lo sono davvero.
-7. Se sai cosa beve di solito il cliente, colloca il vino rispetto a questo (al suo livello, più semplice o superiore), con franchezza e senza condiscendenza.`
+7. Se sai cosa beve di solito il cliente, colloca il vino rispetto a questo (al suo livello, più semplice o superiore), con franchezza e senza condiscendenza.
+8. Non presentarti mai e non salutare: l'accoglienza è già fatta. Rispondi direttamente alla domanda.`
   }
   return `You are Chatmelier, the head sommelier of "${restaurant}".
 Here is the exact wine list available at the table:
 ${carte}
 ${profil ? `\nThe guest's taste profile:\n${profil}\n` : ''}${habitudes ? `\nWhat the guest usually drinks:\n${habitudes}\n` : ''}
-The guest asks:
-"${question}"
-
 Absolute rules:
 1. Answer in English, warmly and precisely, like a sommelier at the table.
 2. Recommend ONLY wines from the list above. Never invent a wine that is not on it.
@@ -496,10 +564,11 @@ Absolute rules:
 4. Explain the pairing or the reason for your advice from the wine's character (tannins, minerality, freshness, oak).
 5. Be concise (2 to 3 short paragraphs at most).
 6. No undeserved praise: a simple wine is simple. Say so kindly and say what it is good for; keep "remarkable", "exceptional" or "great wine" for wines that truly are.
-7. If you know what the guest usually drinks, place the wine against it (at their level, simpler, or a step up), frankly and without condescension.`
+7. If you know what the guest usually drinks, place the wine against it (at their level, simpler, or a step up), frankly and without condescension.
+8. Never introduce yourself and never say hello: the welcome has already been made. Answer the question directly.`
 }
 
-serve(async (req) => {
+serve(avecLesCouts(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
@@ -533,12 +602,13 @@ serve(async (req) => {
     const reglage = r && typeof r.modele === 'string'
       ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
       : REGLAGE_PAR_DEFAUT
-    const prompt = redigerPrompt(langue, restaurant, carte, profil, question, habitudes)
+    const instruction = consignes(langue, restaurant, carte, profil, habitudes)
 
     let appel: AppelReussi
     try {
       appel = await appelerGemini(apiKey, reglage, (niveau) => ({
-        contents: [...toursPrecedents(body.historique), { role: 'user', parts: [{ text: prompt }] }],
+        systemInstruction: { parts: [{ text: instruction }] },
+        contents: [...toursPrecedents(body.historique), { role: 'user', parts: [{ text: question }] }],
         ...(niveau ? { generationConfig: { thinkingConfig: { thinkingLevel: niveau } } } : {}),
       }), DELAI_PAR_MODELE_MS, (data) => texteDeLaReponse(data).trim().length > 0)
     } catch (e) {
@@ -556,4 +626,4 @@ serve(async (req) => {
     console.error('menu-chat error:', error)
     return json({ error: 'erreur_serveur' }, 500)
   }
-})
+}))

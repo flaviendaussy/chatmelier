@@ -87,7 +87,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
     final service = CoteALaDemande(FonctionsIa(conteneur.read(supabaseProvider),
         assurerUneSession: conteneur.read(authRepositoryProvider).assurerUneSession));
     final resultat = await service.chercher(wineId);
-    unawaited(CreditsIa.compterUnGeste(uid, GesteIa.cote));
+    // Une cote introuvable n'en consomme pas une.
+    if (resultat.trouvee) unawaited(CreditsIa.compterUnGeste(uid, GesteIa.cote));
     if (!mounted) return;
     setState(() => _coteEnCours = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(resultat.message)));
@@ -422,7 +423,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final theme = Theme.of(ctx);
-        return Padding(
+        return LibereALaFermeture(controleurs: [textCtrl], child: Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
@@ -551,7 +552,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
               ],
             ),
           ),
-        );
+        ));
       },
     );
   }
@@ -901,8 +902,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
               ),
               FilledButton(
                 onPressed: () async {
+                  final conteneur = ProviderScope.containerOf(context, listen: false);
                   final newPrice = double.tryParse(priceCtrl.text.trim().replaceAll(',', '.'));
-                  final repo = ref.read(cellarRepositoryProvider);
+                  final repo = conteneur.read(cellarRepositoryProvider);
                   await repo.updateBottle(
                     widget.id,
                     purchasePrice: newPrice,
@@ -2203,7 +2205,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                                         ),
                                         // Le badge « vérifié » ne s'affiche que pour une cote sourcée.
-                                        if (wine.valeurSourcee) ...[
+                                        if (coteActive && wine.valeurSourcee) ...[
                                           const SizedBox(width: 4),
                                           const Icon(Icons.verified, size: 14, color: Colors.blue),
                                         ],
@@ -2213,10 +2215,12 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                     Text(
                                       isViewOnly
                                           ? (trSi(isFr, 'Confidentiel', 'Confidential'))
-                                          : (wine.estimatedMarketValue != null && (wine.valeurSourcee || wine.valeurSaisie)
+                                          : (valeurAMontrer(wine)
                                               ? CurrencyHelper.formatPrice(wine.estimatedMarketValue, currency: currency, decimals: 2)
                                               // Avant : « Estimation... », comme si un calcul était en cours.
-                                              : (trSi(isFr, 'Non cotée', 'Not valued'))),
+                                              : coteActive
+                                                  ? trSi(isFr, 'Non cotée', 'Not valued')
+                                                  : trSi(isFr, 'Non renseignée', 'Not set')),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleMedium?.copyWith(
@@ -2230,7 +2234,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                             ],
                           ),
                           // « Why not valued? » (Flavien, 04/10) : le dire, et dire quoi faire.
-                          if (!isViewOnly && !(wine.estimatedMarketValue != null && (wine.valeurSourcee || wine.valeurSaisie))) ...[
+                          if (coteActive && !isViewOnly && !valeurAMontrer(wine)) ...[
                             const SizedBox(height: 12),
                             Text(
                               tr('Aucune cote trouvée avec une source vérifiable, et Chatmelier n\'invente pas de prix. Vous pouvez saisir la vôtre dans « Modifier la fiche ».',
@@ -2260,7 +2264,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               ),
                             ),
                           ],
-                          if (!isViewOnly && wine.estimatedMarketValue != null && (wine.valeurSourcee || wine.valeurSaisie)) ...[
+                          if (!isViewOnly && valeurAMontrer(wine)) ...[
                             const SizedBox(height: 12),
                             Text(
                               // D'où vient le chiffre, toujours (V2.3 · B3) : une cote relevée sur une
@@ -2279,7 +2283,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                             if (VerdictQualitePrix.depuis(
                                     prixPaye: purchasePrice,
                                     cote: wine.estimatedMarketValue,
-                                    coteSourcee: wine.valeurSourcee)
+                                    coteSourcee: coteActive && wine.valeurSourcee)
                                 case final verdict?) ...[
                               const SizedBox(height: 8),
                               Row(
@@ -2331,6 +2335,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                           : null,
                       onUnassignRequested: !isViewOnly
                           ? () async {
+                            final conteneur = ProviderScope.containerOf(context, listen: false);
                               final confirm = await showDialog<bool>(
                                 context: context,
                                 builder: (c) => AlertDialog(
@@ -2353,7 +2358,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 ),
                               );
                               if (confirm == true) {
-                                final repo = ref.read(cellarRepositoryProvider);
+                                final repo = conteneur.read(cellarRepositoryProvider);
                                 await repo.assignBottleToSlot(
                                   bottleId: bottleObj.id,
                                   furnitureId: null,
@@ -2954,7 +2959,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
             });
           }
 
-          return SafeArea(
+          return LibereALaFermeture(controleurs: [addCtrl, totalCtrl], child: SafeArea(
             child: Padding(
               padding: EdgeInsets.only(
                 left: 24,
@@ -3199,7 +3204,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                 ),
               ),
             ),
-          );
+          ));
         },
       ),
     );

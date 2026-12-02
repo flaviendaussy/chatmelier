@@ -103,7 +103,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    tr('Spider Chart des Goûts (Radar 3 Modes)', 'Taste Spider Chart (3-Mode Radar)'),
+                    tr('Radar des goûts', 'Taste radar'),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const Icon(Icons.arrow_forward_ios, size: 12),
@@ -249,7 +249,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                     const Icon(Icons.radar, size: 15, color: Color(0xFF8B1E3F)),
                                     const SizedBox(width: 6),
                                     Text(
-                                      tr('Voir le Spider Chart de ce profil', 'See this profile\'s taste radar'),
+                                      tr('Voir le radar de ce profil', 'See this profile\'s taste radar'),
                                       style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
                                     ),
                                     const Spacer(),

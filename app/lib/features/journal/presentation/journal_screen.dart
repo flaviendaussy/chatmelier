@@ -25,6 +25,8 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/pays.dart';
 import '../../../shared/widgets/onglets.dart';
 import '../../friends/data/friends_repository.dart';
+import '../../friends/domain/user_notification.dart';
+import '../domain/note_masquee.dart';
 import '../../friends/domain/friend.dart';
 import '../../monetization/presentation/annonce_native.dart';
 import '../../../shared/utils/usage.dart';
@@ -55,8 +57,14 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
           .order('consumed_at', ascending: false)
           .timeout(const Duration(seconds: 5));
 
+      // Supprimées hors ligne : elles ne reviennent pas le temps que la suppression parte.
+      final supprimees = {
+        for (final a in offlineStorage.getQueue())
+          if (a.type == OfflineActionType.deleteTasting) a.data['tasting_id']?.toString(),
+      };
       final remoteMaps = (res as List<dynamic>)
           .map((j) => Map<String, dynamic>.from(j as Map))
+          .where((m) => !supprimees.contains(m['id']?.toString()))
           .toList();
 
       {
@@ -100,7 +108,7 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
   // Fusionner avec les actions hors-ligne de consommation
   final queue = offlineStorage.getQueue();
   for (final action in queue) {
-    if (action.type == OfflineActionType.consumeBottle) {
+    if (action.type == OfflineActionType.consumeBottle && action.data[OfflineAction.sansDegustationKey] != true) {
       final data = action.data;
       final wineMap = data['wines'] as Map<String, dynamic>?;
       final wineName = data['wine_name'] as String? ?? data['name'] as String? ?? wineMap?['name'] as String? ?? 'Vin dégusté';
@@ -168,6 +176,17 @@ final mesDegustationsProvider = FutureProvider<List<TastingEntry>>((ref) async {
   final moi = ref.watch(monIdentifiantProvider);
   final toutes = await ref.watch(tastingLogProvider.future);
   return [for (final e in toutes) if (e.estDe(moi)) e];
+});
+
+/// La note d'un autre, sur un vin bu ensemble, attend la mienne (`NoteMasquee`).
+final noteMasqueeProvider = Provider.autoDispose<bool Function(TastingEntry)>((ref) {
+  final moi = ref.watch(monIdentifiantProvider);
+  // Sans compte (ou sans serveur), tout est à soi : rien à masquer, rien à lire.
+  if (moi == null) return (_) => false;
+  final miennes = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
+  final invitations = ref.watch(userNotificationsProvider).valueOrNull ?? const <UserNotification>[];
+  final prenom = ref.watch(currentUserProvider)?.userMetadata?['display_name'] as String?;
+  return (e) => NoteMasquee.pour(e, moi: moi, prenom: prenom, miennes: miennes, invitations: invitations);
 });
 
 /// Un identifiant fabriqué localement est un horodatage, pas un UUID : c'est ce qui permet
@@ -807,11 +826,11 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       final resultat = await service.supprimer(entry.id);
       conteneur.invalidate(tastingLogProvider);
       conteneur.invalidate(tasteProfilesListProvider);
-      final message = !resultat.supprimeeEnLigne
+      final message = !resultat.supprimeeEnLigne && !resultat.enAttente
           ? trSi(
               isFr,
-              'Pas de connexion : « {nom} » reviendra au journal. Supprimez-le à nouveau une fois connecté.',
-              'No connection: "{nom}" will come back to your journal. Delete it again once online.',
+              'Suppression refusée : « {nom} » reviendra au journal. Réessayez un peu plus tard.',
+              'Deletion refused: "{nom}" will come back to your journal. Try again a little later.',
               {'nom': nom},
             )
           : TastingDeletionService.phraseDesRestes(resultat.restes);
@@ -837,6 +856,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     final drapeau = Pays.code(paysDuVin) != null ? Pays.drapeau(paysDuVin) : null;
     final couleur = FiltresDuJournal.couleurDe(entry.wineType);
     final pays = Pays.nom(paysDuVin);
+    final masquee = ref.watch(noteMasqueeProvider)(entry);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -956,11 +976,11 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.star,
-                            size: 14, color: Color(0xFFD4AF37)),
+                        Icon(masquee ? Icons.visibility_off_outlined : Icons.star,
+                            size: 14, color: const Color(0xFFD4AF37)),
                         const SizedBox(width: 4),
                         Text(
-                          entry.formattedRating,
+                          masquee ? tr('après la vôtre', 'after yours') : entry.formattedRating,
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -1064,7 +1084,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                 ),
               ],
 
-              if (entry.tastingNotes != null &&
+              if (!masquee &&
+                  entry.tastingNotes != null &&
                   entry.tastingNotes!.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(

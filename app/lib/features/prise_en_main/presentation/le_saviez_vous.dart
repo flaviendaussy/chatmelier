@@ -210,7 +210,7 @@ class _PriseEnMainAuDemarrageState extends State<PriseEnMainAuDemarrage> {
     if (!mounted || !_rienDOuvert || !_surUnOnglet) return;
     // Une nouvelle version passe avant l'astuce, même quand les astuces sont coupées.
     if (await PropositionDeMiseAJour.montrerSiBesoin(context, disponible)) return;
-    if (!await PreferencesDePriseEnMain.astucesActives()) return;
+    if (!await PreferencesDePriseEnMain.astucesActives() || !await PreferencesDePriseEnMain.astuceDue()) return;
     if (!mounted || !_rienDOuvert || !_surUnOnglet) return;
     final astuce = await PreferencesDePriseEnMain.prochaineAstuce();
     if (mounted && _rienDOuvert && _surUnOnglet) await LeSaviezVous.montrer(context, astuce);

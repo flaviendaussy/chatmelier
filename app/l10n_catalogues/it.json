@@ -26164,5 +26164,125 @@
   "en": "No place by that name. Type it in.",
   "it": "Nessun luogo con questo nome. Scrivilo a mano.",
   "ou": "lib/shared/widgets/tous_les_lieux_sheet.dart:65"
+ },
+ {
+  "fr": "Afficher les filtres",
+  "en": "Show filters",
+  "it": "Mostra i filtri",
+  "ou": "lib/features/menu_scan/presentation/enriched_menu_screen.dart:662"
+ },
+ {
+  "fr": "Annonce",
+  "en": "Ad",
+  "it": "Annuncio",
+  "ou": "lib/features/monetization/presentation/annonce_native.dart:13"
+ },
+ {
+  "fr": "après la vôtre",
+  "en": "after yours",
+  "it": "dopo la tua",
+  "ou": "lib/features/journal/presentation/journal_screen.dart:983"
+ },
+ {
+  "fr": "Débloquer",
+  "en": "Unblock",
+  "it": "Sblocca",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:31"
+ },
+ {
+  "fr": "Débloquer {nom} ?",
+  "en": "Unblock {nom}?",
+  "it": "Sbloccare {nom}?",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:31"
+ },
+ {
+  "fr": "Depuis le {date}",
+  "en": "Since {date}",
+  "it": "Dal {date}",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:80"
+ },
+ {
+  "fr": "Doré : les vins que vous adorez. Sombre : ceux qui vous ont moins plu. Pâle : encore à découvrir.",
+  "en": "Gold: the wines you love. Dark: the ones you liked less. Pale: still to be discovered.",
+  "it": "Dorato: i vini che adori. Scuro: quelli che ti sono piaciuti meno. Pallido: ancora da scoprire.",
+  "ou": "lib/features/auth/presentation/partage_empreinte_sheet.dart:116"
+ },
+ {
+  "fr": "Ensemble",
+  "en": "Together",
+  "it": "Insieme",
+  "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:272"
+ },
+ {
+  "fr": "Masquer les filtres",
+  "en": "Hide filters",
+  "it": "Nascondi i filtri",
+  "ou": "lib/features/menu_scan/presentation/enriched_menu_screen.dart:662"
+ },
+ {
+  "fr": "Parmi vos bouteilles, avec vos amis : chacun vote sur son téléphone",
+  "en": "From your bottles, with your friends: everyone votes on their phone",
+  "it": "Tra le tue bottiglie, con i tuoi amici: ognuno vota sul proprio telefono",
+  "ou": "lib/features/ce_soir/presentation/ce_soir_screen.dart:172"
+ },
+ {
+  "fr": "Personnes bloquées",
+  "en": "Blocked people",
+  "it": "Persone bloccate",
+  "ou": "lib/features/friends/presentation/friends_screen.dart:218"
+ },
+ {
+  "fr": "Radar des goûts",
+  "en": "Taste radar",
+  "it": "Radar dei gusti",
+  "ou": "lib/features/auth/presentation/taste_profiles_dialog.dart:106"
+ },
+ {
+  "fr": "Sans nom",
+  "en": "No name",
+  "it": "Senza nome",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:23"
+ },
+ {
+  "fr": "Suppression d'une dégustation",
+  "en": "Delete tasting",
+  "it": "Eliminazione di una degustazione",
+  "ou": "lib/features/offline/presentation/pending_actions_sheet.dart:49"
+ },
+ {
+  "fr": "Suppression refusée : « {nom} » reviendra au journal. Réessayez un peu plus tard.",
+  "en": "Deletion refused: \"{nom}\" will come back to your journal. Try again a little later.",
+  "it": "Eliminazione rifiutata: «{nom}» tornerà nel diario. Riprova tra poco.",
+  "ou": "lib/features/journal/presentation/journal_screen.dart:832"
+ },
+ {
+  "fr": "Voir le radar de ce profil",
+  "en": "See this profile's taste radar",
+  "it": "Vedi il radar di questo profilo",
+  "ou": "lib/features/auth/presentation/taste_profiles_dialog.dart:252"
+ },
+ {
+  "fr": "Vous avez bu ce vin ensemble : notez-le d'abord, la note et les mots de l'autre se montreront ensuite.",
+  "en": "You drank this wine together: rate it first, then the other person's rating and words will show.",
+  "it": "Avete bevuto questo vino insieme: votalo prima, il voto e le parole dell'altro compariranno dopo.",
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:639"
+ },
+ {
+  "fr": "Vous n'avez bloqué personne.",
+  "en": "You haven't blocked anyone.",
+  "it": "Non hai bloccato nessuno.",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:69"
+ },
+ {
+  "fr": "Vous pourrez de nouveau vous envoyer des demandes d'ami. L'amitié ne revient pas toute seule.",
+  "en": "You'll be able to send each other friend requests again. The friendship doesn't come back by itself.",
+  "it": "Potrete di nuovo inviarvi richieste di amicizia. L'amicizia non torna da sola.",
+  "ou": "lib/features/friends/presentation/personnes_bloquees_sheet.dart:33"
+ },
+ {
+  "fr": "Non renseignée",
+  "en": "Not set",
+  "it": "Non indicato",
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2223"
  }
 ]

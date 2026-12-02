@@ -2,6 +2,34 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.17.0+90] — 2026-12-02 — Les amis à table, un « pour vous » plus juste, rien ne se perd
+
+> L'audit du 01/12, lot 1 : la fiabilité hors ligne, la vidéo qui ne fait plus payer deux fois, les retours du terrain d'octobre et novembre, et la page des invités au niveau de l'app.
+
+### 🍷 Ce qui change pour vous
+- **Au restaurant, vos amis s'assoient d'un geste**, avec leurs vrais goûts ; ceux que vous ajoutez à la main apparaissent aussi chez les invités. Un invité retiré ne revient plus, et les convives vous suivent quand vous débouchez la bouteille.
+- **Le « pour vous » est plus juste** : un vin loin de ce que vous aimez perd vraiment des points (un Barolo pour qui aime les rouges souples passe de 74 % à 60 %).
+- **Le radar** : vos vins goûtés ont une forme — point, anneau, croix — lisible sans les couleurs ; toucher un axe ouvre son détail.
+- **La carte** : les blocs du haut se replient quand vous descendez dans la liste.
+- **La note de l'autre** attend la vôtre quand vous avez bu un vin ensemble.
+- **Personnes bloquées** : la liste, et le déblocage, dans Profil → Compte et dans Amis.
+- **Hors ligne, rien ne se perd** : une réponse perdue ne crée plus de doublon, une bouteille ajoutée sans réseau est remplacée partout par la vraie.
+- **La page des invités** (sans l'app) : la question de l'âge, la mention de modération, et les mêmes cinq curseurs que l'app.
+- En espagnol et en italien, tout est traduit.
+- **Le sommelier ne se présente plus** à chaque réponse : l'écran vous a déjà accueilli.
+- **Déboucher une bouteille ne bloque plus** sur certains vins (dégustation express, dégustation avec le sommelier, histoire du vin).
+- **La cote est retirée pour l'instant** : la chercher coûtait près d'une minute et environ 0,11 $ par vin. La fiche ne montre plus que la valeur que vous avez saisie vous-même.
+
+### 🛠️ Notes Techniques (Développeurs)
+- **SQL** : `20261202020000_personnes_bloquees` (`mes_blocages`), `20261202030000_retirer_un_convive` (`retirer_de_la_table`, l'hôte seul), `20261202040000_couts_ia_par_le_serveur` (`noter_couts_ia`, service seul ; `app_config.couts_par_le_serveur` éteint jusqu'à ce que plus personne ne soit en 1.16). Essais fidèles pour chacune ; ligne de contrôle des coûts.
+- **Fonctions** : `bloc_garde_ia.ts` — `avecLesCouts` enveloppe les six fonctions IA (coûts écrits par le serveur et rendus avec leur `id`, en-tête `x-chatmelier-client`) ; `update-wine-values` impose la recherche et insiste une fois.
+- **App** : `ConvivesDeLaTable` (débouchage), `TableSessionService.retirerConvive`, `_asseoirAuServeur` ; `ExplicationDuScore` (hors des plages, −2 × poids × écart) ; `AvisDuVin`, `GlypheDuVin`, `WineTasteRadarChart.surAxe` / `axeTouche`, animation rejouée seulement si les valeurs changent ; `_Repliable` (carte) ; `AiPricingCalculator` connaît Gemini 4 ; un coût porteur d'`id` n'est plus renvoyé.
+- **Page invité** (`web/table/table.js`) : porte de l'âge, modération, curseurs de `PalaisSaisi` (seuls les touchés partent, `palais` par famille), « Vins sucrés », lien App Store sans attente, sans session sur 400/429, plus de clé publique en `Bearer`.
+- Lot 1.1 et 1.2 : file hors ligne (identifiants choisis par l'app, `_Attend`, reprise espacée), liens de connexion expirés, reprise d'un invité après Google/Apple, push, rappels en UTC ; vidéo (crédit gardé, analyse mise de côté, cote introuvable non comptée).
+- **Correctifs de livraison** : `Grape.nomsDepuisJson` (les cépages en objets JSONB faisaient planter le débouchage en 1.16.0+89, ASYNC_UNCAUGHT du 01/12) ; `menu-chat` : rôle, carte et règles en `systemInstruction`, le message n'est que la question, règle « ne jamais se présenter ni dire bonjour » en 4 langues ; `chat` : plus de présentation au premier message ; `historiqueAvantLEchange` (une question posée avant la fin du chargement reste à l'écran) ; `MenuScanService.noterLesCoutsDeLaQuestion` (coûts de menu-chat par `couts[].id`, sans doublon).
+- **Cote retirée** (Flavien, 02/12) : `coteActive = false` (`wine.dart`) — `valeurFiable` ne compte plus que la valeur saisie (fiche, tris, regroupements, exports) ; plus de bouton « Chercher sa cote », de badge ni de verdict qualité-prix ; `update-wine-values` (`COTE_ACTIVE`) répond sans appeler Gemini, déjà déployé le 02/12 (v24). Le code de la recherche reste.
+- Essais : suite complète 1 821 verts.
+
 ## [v1.16.0+89] — 2026-12-01 — Choisir ensemble dans la cave, la carte des goûts, l'iPhone sur l'App Store
 
 > Le 29/11, Axel, nouveau sur iPhone, n'a pu ni créer sa cave, ni ajouter une bouteille, ni lire une erreur : elles s'affichaient derrière les fenêtres, en anglais de base de données. Le 30/11, une revue ; le 01/12, un audit complet avant la sortie. Cette version porte les trois.

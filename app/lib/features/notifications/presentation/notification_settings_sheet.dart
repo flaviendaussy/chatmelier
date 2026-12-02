@@ -46,13 +46,14 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
   }
 
   Future<void> _requestPermission() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     // Déjà refusées : le système ne redemande plus (l'iPhone dès le premier refus), seuls
     // ses réglages le peuvent. Au retour, NotificationsPush.auRetour() inscrit le téléphone.
     if (await NotificationsPush.refusees() ?? false) {
       await Geolocator.openAppSettings();
       return;
     }
-    final service = ref.read(localNotificationServiceProvider);
+    final service = conteneur.read(localNotificationServiceProvider);
     final granted = await service.requestPermissions();
     if (mounted) {
       setState(() => _permissionEnabled = granted);

@@ -133,8 +133,11 @@ class CellarRepository {
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id ?? const Uuid().v4();
+    // Choisi avant d'écrire : une réponse perdue ne fait pas deux caves (voir `addBottle`).
+    final id = const Uuid().v4();
 
     Future<Map<String, dynamic>> inserer() => _client.from('cellars').insert({
+        'id': id,
         'name': name,
         if (nickname != null) 'nickname': nickname,
         if (locationName != null) 'location_name': locationName,
@@ -184,6 +187,7 @@ class CellarRepository {
       }
       AppLogger.warning('CELLAR_REPO', 'Cave créée hors ligne, en attente de synchronisation : $e');
       return _caveProvisoire(
+        id: id,
         userId: userId,
         name: name,
         nickname: nickname,
@@ -201,6 +205,7 @@ class CellarRepository {
   /// ainsi la cave à recréer, et la remplace partout. [siAucune] : si la personne a une cave
   /// entre-temps, les bouteilles y vont, au lieu d'en créer une seconde.
   Future<Cellar> _caveProvisoire({
+    String? id,
     required String userId,
     required String name,
     String? nickname,
@@ -212,7 +217,7 @@ class CellarRepository {
     int radiusMeters = 300,
     bool siAucune = false,
   }) async {
-    final tempId = 'temp_${const Uuid().v4()}';
+    final tempId = 'temp_${id ?? const Uuid().v4()}';
     final tempCellar = Cellar(
       id: tempId,
       name: name,
@@ -455,8 +460,13 @@ class CellarRepository {
 
       final serverBottles = (res as List).map((json) => Bottle.fromJson(json as Map<String, dynamic>)).toList();
       
-      // Preserve any pending offline additions (starting with 'temp_') that haven't synced to server yet
-      final pendingOfflineBottles = cached.where((b) => b.id.startsWith('temp_')).toList();
+      // Les bouteilles ajoutées hors ligne restent tant que leur envoi attend, et pas plus : une
+      // coupure juste après l'envoi laissait la provisoire à côté de la vraie, pour toujours.
+      final attendues = {
+        for (final a in _offlineStorage?.getQueue() ?? const <OfflineAction>[])
+          if (a.type == OfflineActionType.addBottle && a.status != OfflineActionStatus.completed) a.data['temp_bottle_id'],
+      };
+      final pendingOfflineBottles = cached.where((b) => b.id.startsWith('temp_') && attendues.contains(b.id)).toList();
       final mergedBottles = [...pendingOfflineBottles, ...serverBottles];
 
       // Save in cache
@@ -547,6 +557,10 @@ class CellarRepository {
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id ?? const Uuid().v4();
+    // Choisis avant d'écrire : si l'envoi aboutit mais que sa réponse se perd, la reprise hors
+    // ligne retrouve ce vin et cette bouteille au lieu d'en créer d'autres (audit, 01/12).
+    final wineId = const Uuid().v4();
+    final bottleId = const Uuid().v4();
 
     try {
       // Sa cave n'existe encore que sur le téléphone : inutile d'écrire un vin que la bouteille
@@ -555,6 +569,7 @@ class CellarRepository {
 
       // 1. Create or match canonical Wine
       final winePayload = <String, dynamic>{
+        'id': wineId,
         'name': wineName,
         'vintage': vintage,
         'producer': producer,
@@ -583,22 +598,20 @@ class CellarRepository {
         if (estimatedMarketValue != null) 'estimated_market_value': estimatedMarketValue,
       };
 
-      Map<String, dynamic> wineInsert;
       try {
-        wineInsert = await _client.from('wines').insert(winePayload).select().single();
+        await _client.from('wines').insert(winePayload).select().single();
       } catch (insertErr) {
         if (insertErr.toString().contains('image_url')) {
           final fallbackPayload = Map<String, dynamic>.from(winePayload)..remove('image_url');
-          wineInsert = await _client.from('wines').insert(fallbackPayload).select().single();
+          await _client.from('wines').insert(fallbackPayload).select().single();
         } else {
           rethrow;
         }
       }
 
-      final wineId = wineInsert['id'] as String;
-
       // 2. Insert Bottle in cellar
       final bottleInsert = await _client.from('bottles').insert({
+        'id': bottleId,
         'cellar_id': cellarId,
         'wine_id': wineId,
         'added_by': userId,
@@ -626,8 +639,8 @@ class CellarRepository {
         AppLogger.error('CELLAR_REPO', 'Online addBottle failed: $e, switching to offline buffering', e, stack);
       }
 
-      final tempWineId = const Uuid().v4();
-      final tempBottleId = 'temp_${const Uuid().v4()}';
+      final tempWineId = 'temp_$wineId';
+      final tempBottleId = 'temp_$bottleId';
 
       final offlineWine = Wine(
         id: tempWineId,
@@ -684,6 +697,7 @@ class CellarRepository {
         localPhotoPath: localPhotoPath,
         data: {
           'temp_bottle_id': tempBottleId,
+          'temp_wine_id': tempWineId,
           'cellar_id': cellarId,
           'wine_name': wineName,
           'vintage': vintage,
@@ -880,9 +894,13 @@ class CellarRepository {
             if (foodPairings != null) 'ai_food_pairings': foodPairings,
             if (grapes != null) 'grapes': grapes.map((g) => g.toJson()).toList(),
             if (userOverrides != null) 'user_overrides': userOverrides,
-            if (userOverrides != null) 'external_links': {'user_overrides': userOverrides},
             if (imageUrl != null) 'image_url': imageUrl,
-            if (imageUrl != null) 'external_links': {'image_url': imageUrl},
+            // Une seule clé : écrite deux fois, la photo effaçait la liste des champs corrigés à la main.
+            if (userOverrides != null || imageUrl != null)
+              'external_links': {
+                if (userOverrides != null) 'user_overrides': userOverrides,
+                if (imageUrl != null) 'image_url': imageUrl,
+              },
           };
 
     try {

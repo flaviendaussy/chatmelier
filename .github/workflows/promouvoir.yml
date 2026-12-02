@@ -1,0 +1,69 @@
+# Promouvoir un build déjà livré aux testeurs : tests fermés du Play Store, testeurs externes de TestFlight.
+#
+#   gh workflow run promouvoir.yml -f build=90
+#
+# Android : la release de la piste interne passe, telle quelle, sur la piste des tests fermés (celle qui porte
+# déjà une version plus ancienne, ou celle qu'on nomme) ; jamais la production. iPhone : le build rejoint les
+# groupes externes de TestFlight et part à l'examen bêta d'Apple ; rien vers l'App Store. Les journaux de ce
+# dépôt sont publics : les scripts n'impriment ni secret ni testeur.
+name: Promouvoir aux testeurs
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Numéro de build (ex. 90)"
+        required: true
+      android:
+        description: "Android : piste interne → tests fermés"
+        type: boolean
+        default: true
+      iphone:
+        description: "iPhone : TestFlight, testeurs externes"
+        type: boolean
+        default: true
+      piste_android:
+        description: "Piste des tests fermés (auto : celle qui porte la version d'avant)"
+        default: auto
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: ${{ inputs.android }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bibliothèques Google
+        run: pip install --quiet google-auth==2.40.3 requests==2.32.3
+      - name: Promouvoir sur le Play Store
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          BUILD: ${{ inputs.build }}
+          PISTE: ${{ inputs.piste_android }}
+        run: python3 tool/ci/promouvoir_android.py "$BUILD" "$PISTE"
+
+  iphone:
+    if: ${{ inputs.iphone }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: TestFlight, testeurs externes
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          BUILD: ${{ inputs.build }}
+        run: python3 tool/app_store/testflight.py "$BUILD"

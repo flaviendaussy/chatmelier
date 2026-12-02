@@ -35,6 +35,7 @@ se demande** : le feu vert de Flavien vaut pour ce qu'il nomme, pas pour la fois
 | Quelques fonctions seulement | `gh workflow run supabase-deploy.yml -f dry_run=false -f migrations=false -f fonctions=chat,scan-label` |
 | Android, piste interne | `gh workflow run android.yml -f piste=internal -f statut=completed` |
 | Android, compiler et signer sans déposer | `gh workflow run android.yml -f envoyer=false` |
+| Promouvoir un build aux testeurs (tests fermés Android, TestFlight externe ; jamais la production) | `gh workflow run promouvoir.yml -f build=90` |
 | iPhone, compiler sans envoyer / envoyer sur TestFlight | `gh workflow run ios.yml` / `gh workflow run ios.yml -f envoyer=true` |
 | Le site officiel | `./build_and_sync_web.sh` (un push sur master ne met à jour que le miroir, `deploy.yml`) |
 | Suivre, et lire un échec | `gh run watch <id>` · `gh run view <id> --log-failed` |

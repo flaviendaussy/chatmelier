@@ -367,7 +367,7 @@ function json(corps: unknown, statut = 200): Response {
 
 type Cote = { valeur: number; devise: string; source: string } | null
 // Chaque appel au modèle compte pour la facture, qu'il ait trouvé ou non.
-type AppelDeCote = { appel: AppelReussi; requetes: number }
+type AppelDeCote = { appel: AppelReussi; requetes: number; ms?: number }
 type Recherche = { cote: Cote; appels: AppelDeCote[]; echec?: string }
 
 async function reglageDesCotes(supabase: any): Promise<Reglage> {
@@ -414,7 +414,7 @@ Search for its producer, its name and its vintage together with words like "prix
 Never estimate a price from the region, the producer or a similar wine.
 End your answer with these two lines, exactly:
 PRICE: <the price as a number> <ISO currency code, e.g. EUR>   (or PRICE: none)
-SOURCE: <the full address of the page that shows this price>   (or SOURCE: none)
+SOURCE: <the full address of the shop's own page that shows this price, never a Google or vertexaisearch link>   (or SOURCE: none)
 VINTAGE: <the vintage written on that listing, or "not stated">`
   // Chercher demande de réfléchir : la réflexion la plus profonde, quel que soit le réglage.
   const reglageDeRecherche: Reglage = { ...reglage, reflexion: 'high' }
@@ -429,6 +429,7 @@ VINTAGE: <the vintage written on that listing, or "not stated">`
     const reste = limite - (Date.now() - debut)
     if (reste < limite / 4) break
     let appel: AppelReussi
+    const depart = Date.now()
     // L'échéance arrête l'appel en cours et empêche le relais d'en lancer un autre pour rien.
     const echeance = AbortSignal.timeout(reste)
     try {
@@ -442,11 +443,34 @@ VINTAGE: <the vintage written on that listing, or "not stated">`
       return { cote: null, appels, echec: `${raison} après ${Math.round((Date.now() - debut) / 1000)} s (appel ${appels.length + 1})` }
     }
     const requetes = requetesDeRecherche(appel.data)
-    appels.push({ appel, requetes })
+    appels.push({ appel, requetes, ms: Date.now() - depart })
     // Sans recherche, la réponse vient de la mémoire du modèle : jamais retenue.
-    if (requetes > 0) return { cote: coteLue(appel.data), appels }
+    if (requetes > 0) {
+      const cote = coteLue(appel.data)
+      if (cote) cote.source = await vraiePage(cote.source, appel.data)
+      return { cote, appels }
+    }
   }
   return { cote: null, appels }
+}
+
+// La page à montrer comme source : jamais le lien de renvoi de la recherche Google, mais la page où il
+// mène (02/12 : « trouvée sur vertexaisearch.cloud.google.com »). Le renvoi suivi sans le charger ;
+// illisible, le site que la recherche a lu sous ce lien ; sinon le lien tel quel, qui mène encore à la page.
+const HOTE_DE_RENVOI = Deno.env.get('COTE_HOTE_DE_RENVOI') ?? 'vertexaisearch.cloud.google.com'
+async function vraiePage(source: string, data: any): Promise<string> {
+  let hote = ''
+  try { hote = new URL(source).hostname } catch (_) { return source }
+  if (!hote.endsWith(HOTE_DE_RENVOI)) return source
+  try {
+    const res = await fetch(source, { redirect: 'manual', signal: AbortSignal.timeout(4_000) })
+    const lieu = res.headers.get('location')
+    await res.body?.cancel()
+    if (lieu && /^https?:\/\//.test(lieu) && !new URL(lieu).hostname.endsWith(HOTE_DE_RENVOI)) return lieu
+  } catch (_) { /* renvoi illisible */ }
+  const morceaux = data?.candidates?.[0]?.groundingMetadata?.groundingChunks
+  const lu = Array.isArray(morceaux) ? morceaux.find((m: any) => m?.web?.uri === source)?.web?.title : null
+  return typeof lu === 'string' && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(lu) ? `https://${lu}` : source
 }
 
 // Le prix d'une réponse, s'il est complet : une valeur, et la page où il a été lu. Les deux lignes
@@ -503,6 +527,7 @@ async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolea
           encart: typeof g.searchEntryPoint === 'object',
           parties: (c.content?.parts ?? []).map((p: any) => Object.keys(p ?? {}).join('+')),
           texte: texteDeLaReponse(appel.data).slice(0, 400),
+          duree_ms: appels[i].ms ?? null,
           millesime: texteDeLaReponse(appel.data).match(/VINTAGE:\s*([^\n]{1,20})/i)?.[1]?.trim() ?? null,
         },
       }

@@ -88,6 +88,21 @@ class ProfilDuVin {
   }
 
   /// Un vin de carte : ses métriques lues au scan, sa douceur écrite si elle l'est, son âge.
+  /// La douceur d'un vin de carte, sur 10 : l'étiquette quand elle la dit (un Porto, un Banyuls, un
+  /// moelleux), la lecture du scan sinon. Même sans famille de palais (un vin muté n'est ni « rouge » ni
+  /// « blanc » pour le palais) : l'aversion au sucre doit le voir (03/12).
+  static double douceurDeLaCarte(MenuWine w) {
+    final ecrite = DouceurDuVin.estimer(
+      type: w.wineType,
+      nom: w.name,
+      appellation: w.appellation,
+      region: w.region,
+      pays: w.country,
+      cepages: w.grapes,
+    );
+    return ecrite.sure ? ecrite.valeur * 10 : w.metrics.sweetness;
+  }
+
   static ProfilDuVin deLaCarte(MenuWine w, {DateTime? le}) {
     final famille = TasteProfile.familleDe(w.wineType);
     if (famille == null) return const ProfilDuVin(famille: null, valeurs: {});

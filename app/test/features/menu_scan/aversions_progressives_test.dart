@@ -52,4 +52,47 @@ void main() {
     expect(classement.firstWhere((r) => r.menuWine.id == 'Madiran').aversionAlerts, hasLength(1));
     expect(classement.firstWhere((r) => r.menuWine.id == 'Morgon').aversionAlerts, isEmpty);
   });
+
+  group('plus aucune falaise (03/12)', () {
+    const camille = GuestProfile(id: 'c', name: 'Camille', favoriteTypes: ['Rouge'], dislikedCharacteristics: ['tanin']);
+    double accord(MenuWine w) => MenuTableMatcherEngine.classerLaCarte(menuWines: [w], guests: const [camille]).single.harmonyScore;
+
+    test('l\'accord de la table glisse avec les tanins, sans saut à l\'alerte', () {
+      final juste = accord(vin('Avant', t: 7.4));
+      final apres = accord(vin('Apres', t: 7.6));
+      expect((juste - apres).abs(), lessThan(4), reason: 'avant : 18 points d\'un coup en passant 0,75');
+      expect(accord(vin('Peu', t: 5)), greaterThan(accord(vin('Beaucoup', t: 9))));
+    });
+
+    test('une valeur illisible ne réveille rien', () {
+      expect(Aversion.tanins.partReveillee(double.nan), 0);
+      expect(Aversion.douceur.partReveillee(double.infinity), 0);
+    });
+
+    test('les tanins ne se reprochent qu\'à un rouge', () {
+      MenuWine blanc(double t) => MenuWine(id: 'b$t', name: 'Blanc', producer: '', wineType: 'white',
+          metrics: MenuWineRadarMetrics(tannins: t, acidity: 6, body: 5, fruit: 6, oak: 2, minerality: 5, butteriness: 0, sweetness: 0));
+      final c = const GuestProfile(id: 'c', name: 'Camille', favoriteTypes: ['Blanc'], dislikedCharacteristics: ['tanin']);
+      final sans = const GuestProfile(id: 's', name: 'Sans', favoriteTypes: ['Blanc']);
+      double score(GuestProfile g) => MenuTableMatcherEngine.classerLaCarte(menuWines: [blanc(8)], guests: [g]).single.guestScores[g.id]!;
+      expect(score(c), score(sans), reason: 'un blanc lu à 8 de tanins ne coûte rien à qui ne les aime pas');
+    });
+
+    test('un vin muté (Porto) réveille l\'aversion au sucre, même sans famille de palais', () {
+      final porto = MenuWine(id: 'p', name: 'Porto Tawny 10 ans', producer: '', wineType: 'fortified', region: 'Douro',
+          metrics: MenuWineRadarMetrics(tannins: 4, acidity: 5, body: 7, fruit: 7, oak: 3, minerality: 3, butteriness: 0, sweetness: 0));
+      const sucre = GuestProfile(id: 'x', name: 'Léa', favoriteTypes: ['Rouge'], dislikedCharacteristics: ['sucré']);
+      const neutre = GuestProfile(id: 'y', name: 'Paul', favoriteTypes: ['Rouge']);
+      double score(GuestProfile g) => MenuTableMatcherEngine.classerLaCarte(menuWines: [porto], guests: [g]).single.guestScores[g.id]!;
+      expect(score(neutre) - score(sucre), greaterThanOrEqualTo(15));
+    });
+
+    test('« pour vous » : un peu de tanins se dit en nuance', () {
+      const p = TasteProfile(id: 'c', name: 'Camille', isPrimary: true, favoriteTypes: ['Rouge'],
+          favoriteRegions: ['Beaujolais'], favoriteGrapes: ['Gamay'], dislikedCharacteristics: ['tanin'], palaisDeDepart: {'tannin': 3});
+      final phrases = ExplicationDuScore.expliquer(vin('Souple', t: 6), p)!.raisons.map((r) => r.phrase);
+      expect(phrases, contains('Un peu de tanins, que vous n\'aimez pas'));
+      expect(phrases, isNot(contains('Des tanins marqués, que vous n\'aimez pas')));
+    });
+  });
 }

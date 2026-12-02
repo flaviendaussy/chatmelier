@@ -70,13 +70,15 @@ class MenuTableMatcherEngine {
       final guestScores = <String, double>{};
       final alerts = <String>[];
       final scoresList = <double>[];
+      // Ce que le vin réveille des aversions de chacun (0 à 1 par aversion), pour le malus collectif.
+      final reveils = <double>[];
 
       for (final guest in jury) {
         final plat = guest.plat;
         // Sans goûts dits, seul son plat le départage : un palais neutre, le même pour tous
         // les vins, plutôt qu'un palais moyen prêté.
         final seulementLePlat = plat != null && guest.sansPreferences && guest.avis.isEmpty;
-        var score = seulementLePlat ? 70.0 : _calculateGuestWineHarmony(wine, guest, alerts, isFr);
+        var score = seulementLePlat ? 70.0 : _calculateGuestWineHarmony(wine, guest, alerts, isFr, reveils);
         // Son plat pèse sur son vote : un tiers environ, son palais reste l'essentiel (R4,
         // « the user inputs also what they're eating », 04/10).
         if (plat != null) score = score * (1 - poidsDuPlat) + FoodPairingEngine.scoreDeLAccord(wine, plat) * poidsDuPlat;
@@ -95,8 +97,10 @@ class MenuTableMatcherEngine {
       final variance = varianceSum / scoresList.length;
       final stdDev = math.sqrt(variance);
 
-      // Pénalité d'aversion sévère
-      final aversionPenalty = alerts.length * 18.0;
+      // Une aversion bien réveillée pèse aussi sur la table entière (un seul convive peut ne pas boire du
+      // tout ce vin-là). Continu depuis le 03/12 : 18 × part², rien pour un soupçon, 18 au plein — avant,
+      // 18 points d'un coup dès 0,75, et rien juste en dessous. Les alertes ne font plus que prévenir.
+      final aversionPenalty = reveils.fold<double>(0, (s, p) => s + 18.0 * p * p);
 
       // Score final d'harmonie collective (0 à 100)
       final consensusScore = (mean - (stdDev * 0.45) - aversionPenalty).clamp(10.0, 100.0);
@@ -233,8 +237,9 @@ class MenuTableMatcherEngine {
     MenuWine wine,
     GuestProfile guest,
     List<String> alerts,
-    bool isFr,
-  ) {
+    bool isFr, [
+    List<double>? reveils,
+  ]) {
     double score = 70.0; // Base de départ
 
     final radar = wine.metrics;
@@ -252,7 +257,12 @@ class MenuTableMatcherEngine {
     final aversions = Aversion.lire(guest.dislikedCharacteristics);
     // Progressif (02/12) : le malus croît avec ce que le vin en a (Aversion.partReveillee) ; l'alerte ne
     // se montre que pour un vin qui en a vraiment.
-    double part(Aversion a, double v) => aversions.contains(a) ? a.partReveillee(v) : 0.0;
+    double part(Aversion a, double v) {
+      if (!aversions.contains(a)) return 0.0;
+      final p = a.partDansLeVin(v, rouge: wine.isRed);
+      if (p > 0) reveils?.add(p);
+      return p;
+    }
     final tanins = part(Aversion.tanins, radar.tannins);
     score -= 35.0 * tanins;
     if (tanins >= 0.75) {
@@ -269,7 +279,7 @@ class MenuTableMatcherEngine {
       alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': radar.oak.toStringAsFixed(1)}));
     }
     // V2.6 : la douceur est un axe, et une aversion qu'on peut dire à table.
-    final douceur = part(Aversion.douceur, profilDuVin.sur10(AxesDuPalais.douceur) ?? 0);
+    final douceur = part(Aversion.douceur, ProfilDuVin.douceurDeLaCarte(wine));
     score -= 30.0 * douceur;
     if (douceur >= 0.75) {
       alerts.add(trSi(isFr, '{guest_name} n\'aime pas les vins sucrés : celui-ci est tendre ou doux.',

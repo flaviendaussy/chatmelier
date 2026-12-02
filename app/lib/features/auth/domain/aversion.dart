@@ -58,13 +58,26 @@ enum Aversion {
   /// puis de plus en plus, jusqu'au plein. Avant, tout ou rien au-delà d'un seuil : un Saint-Joseph à 7
   /// de tanins passait sans malus pour qui ne les aime pas, un vin à 7,5 perdait tout d'un coup.
   /// L'alcool ne se mesure pas sur la carte : il ne retire rien ici.
-  double partReveillee(double v) => switch (this) {
-        tanins => _rampe(v, 4.5, 8.5),
-        boise => _rampe(v, 4.0, 8.0),
-        acidite => _rampe(v, 6.0, 9.0),
-        douceur => _rampe(v, 1.5, 5.0),
-        alcool => 0.0,
-      };
+  ///
+  /// 03/12 : une valeur illisible (NaN, infinie) ne réveille rien ; la douceur commence à 2,2 (un vin sec
+  /// en a toujours un peu) et l'acidité à 6,5 (un blanc frais n'est pas « acide »).
+  double partReveillee(double v) {
+    if (!v.isFinite) return 0.0;
+    return switch (this) {
+      tanins => _rampe(v, 4.5, 8.5),
+      boise => _rampe(v, 4.0, 8.0),
+      acidite => _rampe(v, 6.5, 9.0),
+      douceur => _rampe(v, 2.2, 5.0),
+      alcool => 0.0,
+    };
+  }
+
+  /// La même, dans un vin dont on connaît la couleur : les tanins ne se reprochent qu'à un rouge (un blanc
+  /// ou un rosé mal lu à « 6 de tanins » ne doit rien coûter à qui ne les aime pas).
+  double partDansLeVin(double v, {required bool rouge}) => this == tanins && !rouge ? 0.0 : partReveillee(v);
+
+  /// Ce qu'on en dit à quelqu'un : franc quand le vin en a beaucoup, nuancé quand il en a un peu (part < 0,5).
+  static bool nuance(double part) => part < 0.5;
 
   static double _rampe(double v, double confort, double plein) => ((v - confort) / (plein - confort)).clamp(0.0, 1.0);
 }

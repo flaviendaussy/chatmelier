@@ -3,6 +3,7 @@ import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import 'profil_du_vin.dart';
 import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/douceur_du_vin.dart';
 import '../../cellar/domain/wine.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/wine_taste_radar.dart';
@@ -502,21 +503,31 @@ class GuestMatcherEngine {
         // Détection des aversions critiques. Le profil du vin est estimé (cépages,
         // région) : l'alerte dit « risque », pas « a ».
         final vous = idLecteur != null && guest.id == idLecteur;
+        // Progressif comme à table (03/12, Aversion.partReveillee) : un vin un peu tannique coûte un peu, un vin
+        // très tannique beaucoup (jusqu'aux anciens ×0,4 / ×0,45 au plein) ; l'alerte, seulement pour un vin
+        // qui en a vraiment. Les tanins ne se reprochent qu'à un rouge.
         final aversions = Aversion.lire(guest.dislikedCharacteristics);
-        if (aversions.contains(Aversion.tanins) && wineRadar.tannin >= 7.2) {
-          score *= 0.4;
+        final rouge = TasteProfile.familleDe(wine.type) == FamillesDeVins.rouge;
+        double part(Aversion a, double v) => aversions.contains(a) ? a.partDansLeVin(v, rouge: rouge) : 0.0;
+        final tanins = part(Aversion.tanins, wineRadar.tannin);
+        final acidite = part(Aversion.acidite, wineRadar.acidity);
+        final boise = part(Aversion.boise, wineRadar.oak);
+        final douceurEcrite = DouceurDuVin.estimer(
+            type: wine.type, nom: wine.name, appellation: wine.appellation, region: wine.region, pays: wine.country,
+            cepages: [for (final g in wine.grapes) g.name]);
+        final douceur = part(Aversion.douceur, douceurEcrite.valeur * 10);
+        score *= (1 - 0.6 * tanins) * (1 - 0.55 * acidite) * (1 - 0.55 * boise) * (1 - 0.55 * douceur);
+        if (tanins >= 0.75) {
           aversionAlerts.add(vous
               ? tr('Vous n\'aimez pas les tanins fermes : celui-ci risque d\'en avoir trop', 'You dislike firm tannins: this one may have too much')
               : tr('{guest_name} n\'aime pas les tanins fermes : celui-ci risque d\'en avoir trop', '{guest_name} dislikes firm tannins: this one may have too much', {'guest_name': guest.name}));
         }
-        if (aversions.contains(Aversion.acidite) && wineRadar.acidity >= 7.5) {
-          score *= 0.45;
+        if (acidite >= 0.75) {
           aversionAlerts.add(vous
               ? tr('Vous n\'aimez pas les vins très vifs : celui-ci risque de l\'être trop', 'You dislike very crisp wines: this one may be too sharp')
               : tr('{guest_name} n\'aime pas les vins très vifs : celui-ci risque de l\'être trop', '{guest_name} dislikes very crisp wines: this one may be too sharp', {'guest_name': guest.name}));
         }
-        if (aversions.contains(Aversion.boise) && wineRadar.oak >= 6.5) {
-          score *= 0.45;
+        if (boise >= 0.75) {
           aversionAlerts.add(vous
               ? tr('Vous n\'aimez pas le boisé : celui-ci risque d\'en avoir trop', 'You dislike oak: this one may have too much')
               : tr('{guest_name} n\'aime pas le boisé : celui-ci risque d\'en avoir trop', '{guest_name} dislikes oak: this one may have too much', {'guest_name': guest.name}));

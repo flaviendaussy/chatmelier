@@ -18171,313 +18171,337 @@
   "fr": "Des tanins marqués, que vous n'aimez pas",
   "en": "Firm tannins, which you don't like",
   "es": "Taninos marcados, que no te gustan",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:111"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:112"
+ },
+ {
+  "fr": "Un peu de tanins, que vous n'aimez pas",
+  "en": "Some tannins, which you don't like",
+  "es": "Algo de taninos, que no te gustan",
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:113"
  },
  {
   "fr": "Un boisé marqué, que vous n'aimez pas",
   "en": "Pronounced oak, which you don't like",
   "es": "Madera marcada, que no te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:112"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:114"
+ },
+ {
+  "fr": "Un peu de boisé, que vous n'aimez pas",
+  "en": "A touch of oak, which you don't like",
+  "es": "Un toque de madera, que no te gusta",
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:115"
  },
  {
   "fr": "Une acidité vive, que vous n'aimez pas",
   "en": "Sharp acidity, which you don't like",
   "es": "Acidez viva, que no te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:113"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:116"
+ },
+ {
+  "fr": "Une certaine fraîcheur, que vous n'aimez pas trop",
+  "en": "Some freshness, which you don't much like",
+  "es": "Cierta frescura, que no te gusta demasiado",
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:117"
  },
  {
   "fr": "Du sucre, que vous n'aimez pas",
   "en": "Sweetness, which you don't like",
   "es": "Dulzor, que no te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:114"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:118"
+ },
+ {
+  "fr": "Une pointe de sucre, que vous n'aimez pas",
+  "en": "A hint of sweetness, which you don't like",
+  "es": "Un punto de dulzor, que no te gusta",
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:119"
  },
  {
   "fr": "Des tanins comme vous les aimez",
   "en": "Tannins the way you like them",
   "es": "Taninos como te gustan",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:195"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:200"
  },
  {
   "fr": "Un peu plus tannique que ce que vous aimez",
   "en": "A little more tannic than you like",
   "es": "Algo más tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:196"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:201"
  },
  {
   "fr": "Un peu moins tannique que ce que vous aimez",
   "en": "A little less tannic than you like",
   "es": "Algo menos tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:197"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:202"
  },
  {
   "fr": "Plus tannique que ce que vous aimez",
   "en": "More tannic than you like",
   "es": "Más tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:198"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:203"
  },
  {
   "fr": "Moins tannique que ce que vous aimez",
   "en": "Less tannic than you like",
   "es": "Menos tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:199"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:204"
  },
  {
   "fr": "Bien plus tannique que ce que vous aimez",
   "en": "Much more tannic than you like",
   "es": "Mucho más tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:200"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:205"
  },
  {
   "fr": "Bien moins tannique que ce que vous aimez",
   "en": "Much less tannic than you like",
   "es": "Mucho menos tánico de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:201"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:206"
  },
  {
   "fr": "Un corps comme vous l'aimez",
   "en": "Body the way you like it",
   "es": "Un cuerpo como te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:202"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:207"
  },
  {
   "fr": "Un peu plus corsé que ce que vous aimez",
   "en": "A little fuller-bodied than you like",
   "es": "Algo más corpulento de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:203"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:208"
  },
  {
   "fr": "Un peu plus léger que ce que vous aimez",
   "en": "A little lighter than you like",
   "es": "Algo más ligero de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:204"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:209"
  },
  {
   "fr": "Plus corsé que ce que vous aimez",
   "en": "Fuller-bodied than you like",
   "es": "Más corpulento de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:205"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:210"
  },
  {
   "fr": "Plus léger que ce que vous aimez",
   "en": "Lighter than you like",
   "es": "Más ligero de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:206"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:211"
  },
  {
   "fr": "Bien plus corsé que ce que vous aimez",
   "en": "Much fuller-bodied than you like",
   "es": "Mucho más corpulento de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:207"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:212"
  },
  {
   "fr": "Bien plus léger que ce que vous aimez",
   "en": "Much lighter than you like",
   "es": "Mucho más ligero de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:208"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:213"
  },
  {
   "fr": "Une fraîcheur comme vous l'aimez",
   "en": "Freshness the way you like it",
   "es": "Un frescor como te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:209"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:214"
  },
  {
   "fr": "Un peu plus vif que ce que vous aimez",
   "en": "A little crisper than you like",
   "es": "Algo más vivo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:210"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:215"
  },
  {
   "fr": "Un peu plus rond que ce que vous aimez",
   "en": "A little softer than you like",
   "es": "Algo más redondo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:211"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:216"
  },
  {
   "fr": "Plus vif que ce que vous aimez",
   "en": "Crisper than you like",
   "es": "Más vivo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:212"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:217"
  },
  {
   "fr": "Plus rond que ce que vous aimez",
   "en": "Softer than you like",
   "es": "Más redondo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:213"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:218"
  },
  {
   "fr": "Bien plus vif que ce que vous aimez",
   "en": "Much crisper than you like",
   "es": "Mucho más vivo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:214"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:219"
  },
  {
   "fr": "Bien plus rond que ce que vous aimez",
   "en": "Much softer than you like",
   "es": "Mucho más redondo de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:215"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:220"
  },
  {
   "fr": "Une douceur comme vous l'aimez",
   "en": "Sweetness the way you like it",
   "es": "Un dulzor como te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:216"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:221"
  },
  {
   "fr": "Un peu plus doux que ce que vous aimez",
   "en": "A little sweeter than you like",
   "es": "Algo más dulce de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:217"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:222"
  },
  {
   "fr": "Un peu plus sec que ce que vous aimez",
   "en": "A little drier than you like",
   "es": "Algo más seco de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:218"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:223"
  },
  {
   "fr": "Plus doux que ce que vous aimez",
   "en": "Sweeter than you like",
   "es": "Más dulce de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:219"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:224"
  },
  {
   "fr": "Plus sec que ce que vous aimez",
   "en": "Drier than you like",
   "es": "Más seco de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:220"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:225"
  },
  {
   "fr": "Bien plus doux que ce que vous aimez",
   "en": "Much sweeter than you like",
   "es": "Mucho más dulce de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:221"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:226"
  },
  {
   "fr": "Bien plus sec que ce que vous aimez",
   "en": "Much drier than you like",
   "es": "Mucho más seco de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:222"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:227"
  },
  {
   "fr": "Un boisé comme vous l'aimez",
   "en": "Oak the way you like it",
   "es": "Una madera como te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:223"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:228"
  },
  {
   "fr": "Un peu plus boisé que ce que vous aimez",
   "en": "A little oakier than you like",
   "es": "Algo más amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:224"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:229"
  },
  {
   "fr": "Un peu moins boisé que ce que vous aimez",
   "en": "A little less oaky than you like",
   "es": "Algo menos amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:225"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:230"
  },
  {
   "fr": "Plus boisé que ce que vous aimez",
   "en": "Oakier than you like",
   "es": "Más amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:226"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:231"
  },
  {
   "fr": "Moins boisé que ce que vous aimez",
   "en": "Less oaky than you like",
   "es": "Menos amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:227"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:232"
  },
  {
   "fr": "Bien plus boisé que ce que vous aimez",
   "en": "Much oakier than you like",
   "es": "Mucho más amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:228"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:233"
  },
  {
   "fr": "Bien moins boisé que ce que vous aimez",
   "en": "Much less oaky than you like",
   "es": "Mucho menos amaderado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:229"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:234"
  },
  {
   "fr": "À l'âge où vous l'aimez",
   "en": "At the age you like",
   "es": "En la edad en que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:230"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:235"
  },
  {
   "fr": "Un peu plus évolué que ce que vous aimez",
   "en": "A little more mature than you like",
   "es": "Algo más evolucionado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:231"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:236"
  },
  {
   "fr": "Un peu plus jeune que ce que vous aimez",
   "en": "A little younger than you like",
   "es": "Algo más joven de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:232"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:237"
  },
  {
   "fr": "Plus évolué que ce que vous aimez",
   "en": "More mature than you like",
   "es": "Más evolucionado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:233"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:238"
  },
  {
   "fr": "Plus jeune que ce que vous aimez",
   "en": "Younger than you like",
   "es": "Más joven de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:234"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:239"
  },
  {
   "fr": "Bien plus évolué que ce que vous aimez",
   "en": "Much more mature than you like",
   "es": "Mucho más evolucionado de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:235"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:240"
  },
  {
   "fr": "Bien plus jeune que ce que vous aimez",
   "en": "Much younger than you like",
   "es": "Mucho más joven de lo que te gusta",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:236"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:241"
  },
  {
   "fr": "Vous aimez les rouges",
   "en": "You like reds",
   "es": "Te gustan los tintos",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:259"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:264"
  },
  {
   "fr": "Vous aimez les rosés",
   "en": "You like rosés",
   "es": "Te gustan los rosados",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:260"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:265"
  },
  {
   "fr": "Vous aimez les bulles",
   "en": "You like sparkling wines",
   "es": "Te gustan los espumosos",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:261"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:266"
  },
  {
   "fr": "Vous aimez les vins doux",
   "en": "You like sweet wines",
   "es": "Te gustan los vinos dulces",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:263"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:268"
  },
  {
   "fr": "Vous aimez les blancs",
   "en": "You like whites",
   "es": "Te gustan los blancos",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:264"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:269"
  },
  {
   "fr": "Vous aimez les vins nature",
   "en": "You like natural wines",
   "es": "Te gustan los vinos naturales",
-  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:265"
+  "ou": "lib/features/menu_scan/domain/explication_du_score.dart:270"
  },
  {
   "fr": "🥩 Viande Rouge",
@@ -18999,349 +19023,349 @@
   "fr": "le plus charpenté",
   "en": "the most structured",
   "es": "el más estructurado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:530"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:540"
  },
  {
   "fr": "le plus souple",
   "en": "the silkiest",
   "es": "el más suave",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:531"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:541"
  },
  {
   "fr": "le plus frais",
   "en": "the freshest",
   "es": "el más fresco",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:535"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:545"
  },
  {
   "fr": "le plus rond",
   "en": "the roundest",
   "es": "el más redondo",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:536"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:546"
  },
  {
   "fr": "le plus ample",
   "en": "the fullest",
   "es": "el más amplio",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:540"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:550"
  },
  {
   "fr": "le plus léger",
   "en": "the lightest",
   "es": "el más ligero",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:541"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:551"
  },
  {
   "fr": "le plus fruité",
   "en": "the fruitiest",
   "es": "el más afrutado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:544"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:554"
  },
  {
   "fr": "le plus boisé",
   "en": "the oakiest",
   "es": "el más amaderado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:546"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:556"
  },
  {
   "fr": "le moins boisé",
   "en": "the least oaky",
   "es": "el menos amaderado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:547"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:557"
  },
  {
   "fr": "le plus minéral",
   "en": "the most mineral",
   "es": "el más mineral",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:552"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:562"
  },
  {
   "fr": "le plus doux",
   "en": "the sweetest",
   "es": "el más dulce",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:556"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:566"
  },
  {
   "fr": "le seul sec",
   "en": "the only dry one",
   "es": "el único seco",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:557"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:567"
  },
  {
   "fr": "le seul sans bois",
   "en": "the only unoaked one",
   "es": "el único sin madera",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:576"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:586"
  },
  {
   "fr": "À son apogée.",
   "en": "At its peak.",
   "es": "En su punto óptimo.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:136"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:140"
  },
  {
   "fr": "À boire sans trop attendre.",
   "en": "Best drunk soon.",
   "es": "Para beber sin esperar demasiado.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:137"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:141"
  },
  {
   "fr": "Encore jeune : il gagnerait à attendre {annee}.",
   "en": "Still young: worth waiting until {annee}.",
   "es": "Todavía joven: ganaría esperando hasta {annee}.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:138"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:142"
  },
  {
   "fr": "Passé son apogée : à ouvrir sans trop en attendre.",
   "en": "Past its peak: open it without expecting too much.",
   "es": "Pasado su punto óptimo: para abrir sin esperar demasiado de él.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:140"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:144"
  },
  {
   "fr": "{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).",
   "en": "{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).",
   "es": "{guest_name} tiene aversión a los taninos duros: este vino es muy estructurado ({v1}/10).",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:259"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:269"
  },
  {
   "fr": "{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).",
   "en": "{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).",
   "es": "{guest_name} evita la acidez alta: este vino es muy cortante ({v1}/10).",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:264"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:274"
  },
  {
   "fr": "{guest_name} n'apprécie pas le boisé marqué : élevage puissant ({v1}/10).",
   "en": "{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).",
   "es": "A {guest_name} no le gusta la madera marcada: crianza potente ({v1}/10).",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:269"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:279"
  },
  {
   "fr": "{guest_name} n'aime pas les vins sucrés : celui-ci est tendre ou doux.",
   "en": "{guest_name} dislikes sweet wines: this one is off-dry or sweet.",
   "es": "A {guest_name} no le gustan los vinos dulces: este es semiseco o dulce.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:275"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:285"
  },
  {
   "fr": "le meilleur compromis de la table",
   "en": "the best compromise for the table",
   "es": "el mejor compromiso de la mesa",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:365"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:375"
  },
  {
   "fr": "Attention",
   "en": "Heads-up",
   "es": "Atención",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:376"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:386"
  },
  {
   "fr": "{v1} pour l'entrée, {v2} pour le plat : {n} convives sur {m} y trouvent leur compte, contre {k} avec une seule bouteille.",
   "en": "{v1} with the starter, {v2} with the main: {n} of {m} guests are happy, against {k} with a single bottle.",
   "es": "{v1} para el entrante, {v2} para el principal: {n} de {m} comensales quedan contentos, frente a {k} con una sola botella.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:403"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:413"
  },
  {
   "fr": "{v1} et {v2} : {n} convives sur {m} y trouvent leur compte, contre {k} avec une seule bouteille.",
   "en": "{v1} and {v2}: {n} of {m} guests are happy, against {k} with a single bottle.",
   "es": "{v1} y {v2}: {n} de {m} comensales quedan contentos, frente a {k} con una sola botella.",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:405"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:415"
  },
  {
   "fr": "Un vin pour la table",
   "en": "A wine for the table",
   "es": "Un vino para la mesa",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:416"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:426"
  },
  {
   "fr": "Sans doute taillé pour vos goûts",
   "en": "Probably made for your taste",
   "es": "Probablemente hecho para tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:433"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:443"
  },
  {
   "fr": "Sans doute dans vos goûts",
   "en": "Probably close to your taste",
   "es": "Probablemente cerca de tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:434"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:444"
  },
  {
   "fr": "Peut-être un pas de côté par rapport à vos goûts",
   "en": "Perhaps a step away from your usual taste",
   "es": "Quizá un paso al lado de tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:435"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:445"
  },
  {
   "fr": "Taillé pour vos goûts",
   "en": "Made for your taste",
   "es": "Hecho para tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:437"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:447"
  },
  {
   "fr": "Dans vos goûts",
   "en": "Close to your taste",
   "es": "Cerca de tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:438"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:448"
  },
  {
   "fr": "Un pas de côté par rapport à vos goûts",
   "en": "A step away from your usual taste",
   "es": "Un paso al lado de tus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:439"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:449"
  },
  {
   "fr": "vous",
   "en": "you",
   "es": "tú",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:449"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:459"
  },
  {
   "fr": "vous le trouverez {v1}",
   "en": "you may find it {v1}",
   "es": "te parecerá {v1}",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:464"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:474"
  },
  {
   "fr": "{g_name} le trouvera {v1}",
   "en": "{g_name} may find it {v1}",
   "es": "a {g_name} le parecerá {v1}",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:465"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:475"
  },
  {
   "fr": "Un compromis pour toute la table",
   "en": "A compromise for the whole table",
   "es": "Un compromiso para toda la mesa",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:467"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:477"
  },
  {
   "fr": " ; ",
   "en": "; ",
   "es": "; ",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:468"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:478"
  },
  {
   "fr": "un peu tannique",
   "en": "a little tannic",
   "es": "un poco tánico",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:477"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:487"
  },
  {
   "fr": "trop souple",
   "en": "too soft",
   "es": "demasiado suave",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:477"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:487"
  },
  {
   "fr": "un peu puissant",
   "en": "a little powerful",
   "es": "un poco potente",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:478"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:488"
  },
  {
   "fr": "un peu léger",
   "en": "a little light",
   "es": "un poco ligero",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:478"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:488"
  },
  {
   "fr": "un peu vif",
   "en": "a little sharp",
   "es": "un poco ácido",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:479"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:489"
  },
  {
   "fr": "un peu mou",
   "en": "a little flat",
   "es": "un poco plano",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:479"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:489"
  },
  {
   "fr": "un peu boisé",
   "en": "a little oaky",
   "es": "un poco amaderado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:480"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:490"
  },
  {
   "fr": "un peu simple",
   "en": "a little plain",
   "es": "un poco simple",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:480"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:490"
  },
  {
   "fr": "un peu doux",
   "en": "a little sweet",
   "es": "un poco dulce",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:481"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:491"
  },
  {
   "fr": "un peu sec",
   "en": "a little dry",
   "es": "un poco seco",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:481"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:491"
  },
  {
   "fr": "un peu évolué",
   "en": "a little too mature",
   "es": "un poco evolucionado",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:482"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:492"
  },
  {
   "fr": "un peu jeune",
   "en": "a little young",
   "es": "un poco joven",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:482"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:492"
  },
  {
   "fr": "un peu loin de ses goûts",
   "en": "a little far from their taste",
   "es": "un poco lejos de sus gustos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:488"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:498"
  },
  {
   "fr": "des deux",
   "en": "of the two",
   "es": "de los dos",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:499"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:509"
  },
  {
   "fr": "des trois",
   "en": "of the three",
   "es": "de los tres",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:499"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:509"
  },
  {
   "fr": "effervescent",
   "en": "sparkling wine",
   "es": "espumoso",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:502"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:512"
  },
  {
   "fr": "le seul {c} {lot}",
   "en": "the only {c} {lot}",
   "es": "el único {c} {lot}",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:512"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:522"
  },
  {
   "fr": "le seul",
   "en": "the only",
   "es": "el único",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:585"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:595"
  },
  {
   "fr": "le moins cher ({affiche})",
   "en": "the cheapest ({affiche})",
   "es": "el más barato ({affiche})",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:599"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:609"
  },
  {
   "fr": "le plus cher ({affiche})",
   "en": "the priciest ({affiche})",
   "es": "el más caro ({affiche})",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:600"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:610"
  },
  {
   "fr": "à {affiche}",
   "en": "at {affiche}",
   "es": "a {affiche}",
-  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:602"
+  "ou": "lib/features/menu_scan/domain/menu_table_matcher_engine.dart:612"
  },
  {
   "fr": "Excellent rapport prix/plaisir sur la carte",
@@ -24375,157 +24399,157 @@
   "fr": "Vous n'aimez pas les tanins fermes : celui-ci risque d'en avoir trop",
   "en": "You dislike firm tannins: this one may have too much",
   "es": "No te gustan los taninos firmes: este puede tener demasiados",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:509"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:522"
  },
  {
   "fr": "{guest_name} n'aime pas les tanins fermes : celui-ci risque d'en avoir trop",
   "en": "{guest_name} dislikes firm tannins: this one may have too much",
   "es": "A {guest_name} no le gustan los taninos firmes: este puede tener demasiados",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:510"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:523"
  },
  {
   "fr": "Vous n'aimez pas les vins très vifs : celui-ci risque de l'être trop",
   "en": "You dislike very crisp wines: this one may be too sharp",
   "es": "No te gustan los vinos muy vivos: este puede serlo demasiado",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:515"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:527"
  },
  {
   "fr": "{guest_name} n'aime pas les vins très vifs : celui-ci risque de l'être trop",
   "en": "{guest_name} dislikes very crisp wines: this one may be too sharp",
   "es": "A {guest_name} no le gustan los vinos muy vivos: este puede serlo demasiado",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:516"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:528"
  },
  {
   "fr": "Vous n'aimez pas le boisé : celui-ci risque d'en avoir trop",
   "en": "You dislike oak: this one may have too much",
   "es": "No te gusta la madera: este puede tener demasiada",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:521"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:532"
  },
  {
   "fr": "{guest_name} n'aime pas le boisé : celui-ci risque d'en avoir trop",
   "en": "{guest_name} dislikes oak: this one may have too much",
   "es": "A {guest_name} no le gusta la madera: este puede tener demasiada",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:522"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:533"
  },
  {
   "fr": "Une bouteille pour la table",
   "en": "A bottle for the table",
   "es": "Una botella para la mesa",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:649"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:660"
  },
  {
   "fr": "Taillé pour les goûts de {g_name}",
   "en": "Made for {g_name}'s taste",
   "es": "Hecho para los gustos de {g_name}",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:656"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:667"
  },
  {
   "fr": "Dans les goûts de {g_name}",
   "en": "Close to {g_name}'s taste",
   "es": "En la línea de los gustos de {g_name}",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:658"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:669"
  },
  {
   "fr": "Un pas de côté pour {g_name}",
   "en": "A step away from {g_name}'s usual taste",
   "es": "Un paso al lado para {g_name}",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:661"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:672"
  },
  {
   "fr": "≈ : votre palais est encore deviné (connu à {pct} %). Vos accords restent prudents et se précisent à chaque vin noté.",
   "en": "≈: your palate is still guessed ({pct}% known). Your matches stay cautious and sharpen with every wine you rate.",
   "es": "≈: tu paladar aún es estimado (conocido al {pct} %). Tus afinidades siguen siendo prudentes y se afinan con cada vino que valores.",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:753"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:764"
  },
  {
   "fr": "{nom} (connu à {pct} %)",
   "en": "{nom} ({pct}% known)",
   "es": "{nom} (conocido al {pct} %)",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:758"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:769"
  },
  {
   "fr": "≈ : palais encore deviné, {liste}. Ses accords restent prudents et se précisent à chaque vin noté.",
   "en": "≈: palate still guessed, {liste}. Its matches stay cautious and sharpen with every wine rated.",
   "es": "≈: paladar aún estimado, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:761"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:772"
  },
  {
   "fr": "≈ : palais encore devinés, {liste}. Leurs accords restent prudents et se précisent à chaque vin noté.",
   "en": "≈: palates still guessed, {liste}. Their matches stay cautious and sharpen with every wine rated.",
   "es": "≈: paladares aún estimados, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:763"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:774"
  },
  {
   "fr": "Amateur de Grands Rouges Puissants",
   "en": "Lover of big, powerful reds",
   "es": "Amante de los grandes tintos potentes",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:330"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:331"
  },
  {
   "fr": "Adepte de Minéralité & Fraîcheur Droite",
   "en": "Mineral & crisp lover",
   "es": "Adepto de la mineralidad y el frescor recto",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:331"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:332"
  },
  {
   "fr": "Palais Friand & Fruit Croquant",
   "en": "Crunchy-fruit lover",
   "es": "Paladar goloso y de fruta crujiente",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:332"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:333"
  },
  {
   "fr": "Amateur de Vins Épicés & Singuliers",
   "en": "Spicy & singular wines lover",
   "es": "Amante de los vinos especiados y singulares",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:333"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:334"
  },
  {
   "fr": "Amateur de Rouges",
   "en": "Red wine lover",
   "es": "Amante de los tintos",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:334"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:335"
  },
  {
   "fr": "Amateur de Blancs",
   "en": "White wine lover",
   "es": "Amante de los blancos",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:335"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:336"
  },
  {
   "fr": "Amateur de Rosés",
   "en": "Rosé lover",
   "es": "Amante de los rosados",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:336"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:337"
  },
  {
   "fr": "Amateur de Bulles",
   "en": "Sparkling wine lover",
   "es": "Amante de los espumosos",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:337"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:338"
  },
  {
   "fr": "Aversion Tanins Durs",
   "en": "Dislikes firm tannins",
   "es": "Aversión a los taninos duros",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:339"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:340"
  },
  {
   "fr": "Blancs Minéraux & Frais",
   "en": "Crisp, mineral whites",
   "es": "Blancos minerales y frescos",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:342"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:343"
  },
  {
   "fr": "Amateur de Blancs Tendres & Doux",
   "en": "Lover of off-dry and sweet whites",
   "es": "Amante de los blancos semisecos y dulces",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:344"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:345"
  },
  {
   "fr": "Fruit Croquant",
   "en": "Crunchy fruit",
   "es": "Fruta crujiente",
-  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:346"
+  "ou": "lib/features/sommelier/domain/guest_matcher_engine.dart:347"
  },
  {
   "fr": ", millésime {vintage}",

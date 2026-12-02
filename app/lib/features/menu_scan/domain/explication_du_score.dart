@@ -103,15 +103,20 @@ class ExplicationDuScore {
     // 4. Ce que vous n'aimez pas.
     // Progressif (02/12) : rien jusqu'au confort, puis jusqu'au plafond (Aversion.partReveillee).
     final aversions = Aversion.lire(profile.dislikedCharacteristics);
-    void malus(Aversion a, double v, double plafond, String phrase) {
+    void malus(Aversion a, double v, double plafond, String franc, String nuance) {
       if (!aversions.contains(a)) return;
-      final points = ((-plafond * a.partReveillee(v)) * 2).round() / 2;
-      if (points <= -0.5) compter(points, phrase);
+      final part = a.partDansLeVin(v, rouge: wine.isRed);
+      final points = ((-plafond * part) * 2).round() / 2;
+      if (points <= -0.5) compter(points, Aversion.nuance(part) ? nuance : franc);
     }
-    malus(Aversion.tanins, wine.metrics.tannins, 25, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'));
-    malus(Aversion.boise, wine.metrics.oak, 25, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'));
-    malus(Aversion.acidite, wine.metrics.acidity, 20, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'));
-    malus(Aversion.douceur, wine.metrics.sweetness, 20, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'));
+    malus(Aversion.tanins, wine.metrics.tannins, 25, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'),
+        tr('Un peu de tanins, que vous n\'aimez pas', 'Some tannins, which you don\'t like'));
+    malus(Aversion.boise, wine.metrics.oak, 25, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'),
+        tr('Un peu de boisé, que vous n\'aimez pas', 'A touch of oak, which you don\'t like'));
+    malus(Aversion.acidite, wine.metrics.acidity, 20, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'),
+        tr('Une certaine fraîcheur, que vous n\'aimez pas trop', 'Some freshness, which you don\'t much like'));
+    malus(Aversion.douceur, ProfilDuVin.douceurDeLaCarte(wine), 20, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'),
+        tr('Une pointe de sucre, que vous n\'aimez pas', 'A hint of sweetness, which you don\'t like'));
 
     // 5. Le palais de la famille du vin, axe par axe (V2.6 · P5) : un rouge se compare au
     // palais des rouges, un blanc à celui des blancs — douceur, fraîcheur, corps, tanins,

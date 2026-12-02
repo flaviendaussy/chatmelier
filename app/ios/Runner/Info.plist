@@ -38,7 +38,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Chatmelier utilise l'appareil photo pour lire les étiquettes et les cartes des vins.</string>
+	<string>Chatmelier utilise l'appareil photo pour lire les étiquettes, les cartes des vins et le QR d'une table.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chatmelier ouvre vos photos pour lire une étiquette ou une carte des vins que vous avez déjà photographiée.</string>
 	<!-- Gardée : le code des greffons photo (camera, image_picker) parle de l'audio d'iOS, et Apple

@@ -101,19 +101,17 @@ class ExplicationDuScore {
     }
 
     // 4. Ce que vous n'aimez pas.
+    // Progressif (02/12) : rien jusqu'au confort, puis jusqu'au plafond (Aversion.partReveillee).
     final aversions = Aversion.lire(profile.dislikedCharacteristics);
-    if (aversions.contains(Aversion.tanins) && wine.metrics.tannins > 7.0) {
-      compter(-25.0, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'));
+    void malus(Aversion a, double v, double plafond, String phrase) {
+      if (!aversions.contains(a)) return;
+      final points = ((-plafond * a.partReveillee(v)) * 2).round() / 2;
+      if (points <= -0.5) compter(points, phrase);
     }
-    if (aversions.contains(Aversion.boise) && wine.metrics.oak > 7.0) {
-      compter(-25.0, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'));
-    }
-    if (aversions.contains(Aversion.acidite) && wine.metrics.acidity > 7.5) {
-      compter(-20.0, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'));
-    }
-    if (aversions.contains(Aversion.douceur) && wine.metrics.sweetness > 4.0) {
-      compter(-20.0, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'));
-    }
+    malus(Aversion.tanins, wine.metrics.tannins, 25, tr('Des tanins marqués, que vous n\'aimez pas', 'Firm tannins, which you don\'t like'));
+    malus(Aversion.boise, wine.metrics.oak, 25, tr('Un boisé marqué, que vous n\'aimez pas', 'Pronounced oak, which you don\'t like'));
+    malus(Aversion.acidite, wine.metrics.acidity, 20, tr('Une acidité vive, que vous n\'aimez pas', 'Sharp acidity, which you don\'t like'));
+    malus(Aversion.douceur, wine.metrics.sweetness, 20, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'));
 
     // 5. Le palais de la famille du vin, axe par axe (V2.6 · P5) : un rouge se compare au
     // palais des rouges, un blanc à celui des blancs — douceur, fraîcheur, corps, tanins,

@@ -1,7 +1,7 @@
 name: chatmelier
 description: A wine cellar management app.
 publish_to: 'none'
-version: 1.17.0+90
+version: 1.18.0+91
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -52,6 +52,8 @@ dependencies:
   sensors_plus: ^7.1.0
   file_picker: ^11.0.3
   qr_flutter: ^4.1.0
+  # Lire le QR d'une table depuis « Rejoindre une table » (02/12) ; version figée, publiée le 01/11/2026.
+  mobile_scanner: 7.5.0
   url_launcher: ^6.3.2
   flutter_tts: ^4.2.5
   play_install_referrer: ^0.5.0

@@ -182,3 +182,50 @@ input[type="range"] { width: 100%; accent-color: var(--or); }
 
 /* La mention de modération, sous chaque écran (audit 1.3). */
 .moderation { font-size: 12px; opacity: .7; text-align: center; margin: 28px 16px 12px; }
+
+/* La table en quatre temps (maquette validée le 02/12) : le même écran que l'app. */
+.tete-table h1 { margin-top: 2px; }
+.sous-titre { display: flex; align-items: center; gap: 10px; color: var(--discret); font-size: 0.85rem; margin-top: 2px; }
+.en-direct { display: inline-flex; align-items: center; gap: 6px; color: var(--or); font-weight: 700; }
+.en-direct i { width: 8px; height: 8px; border-radius: 50%; background: var(--or); display: inline-block; }
+.surtitre { color: var(--or); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 8px; }
+.nom.grand { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.ce-soir .nom { font-weight: 700; }
+.heros { background: linear-gradient(160deg, #3A1526, #1E1925 70%); }
+.heros .pied { color: var(--discret); font-size: 0.8rem; font-style: italic; }
+.vin .titre .nom { min-width: 0; overflow-wrap: anywhere; }
+details.autres > summary { cursor: pointer; color: var(--discret); padding: 6px 2px; list-style-position: inside; }
+details.autres[open] > summary { margin-bottom: 10px; }
+.lignes { display: flex; flex-direction: column; gap: 8px; }
+.ligne-convive {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--carte-claire); color: var(--texte); border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px; padding: 8px 12px; min-height: 52px; font: inherit;
+}
+button.ligne-convive { cursor: pointer; }
+.ligne-convive.moi { border-color: var(--or); }
+.ligne-convive.halo { background: rgba(212, 175, 55, 0.18); border-color: var(--or); box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35); }
+.ligne-convive .avatar {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--bordeaux); color: #fff;
+  display: grid; place-items: center; font-weight: 700;
+}
+.ligne-convive .qui { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ligne-convive .nom-convive { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ligne-convive small { color: var(--discret); font-size: 0.8rem; }
+.ligne-convive .plat { font-size: 1.3rem; color: var(--discret); }
+.nouveau { background: rgba(212, 175, 55, 0.18); color: var(--or); border-radius: 999px; padding: 1px 8px; font-size: 0.72rem; font-weight: 700; }
+.arrivee-bandeau {
+  display: flex; align-items: center; gap: 10px; background: rgba(212, 175, 55, 0.18); border: 1px solid var(--or);
+  border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 0.9rem;
+}
+
+/* Le mouvement, seulement pour qui ne l'a pas coupé. */
+@media (prefers-reduced-motion: no-preference) {
+  .en-direct i { animation: pouls 1.1s ease-in-out 18 alternate; }
+  .ligne-convive { transition: background-color 0.6s, border-color 0.6s, box-shadow 0.6s; }
+  .ligne-convive.entree { animation: entree 0.45s ease-out; }
+  .arrivee-bandeau { animation: entree 0.35s ease-out; }
+  .heros.change { animation: entree 0.45s ease-out; }
+}
+@keyframes pouls { from { opacity: 1; transform: scale(1); } to { opacity: 0.35; transform: scale(0.7); } }
+@keyframes entree { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

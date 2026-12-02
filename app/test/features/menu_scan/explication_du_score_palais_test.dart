@@ -37,16 +37,17 @@ void main() {
   double? points(ExplicationDuScore? e, String debut) =>
       e?.raisons.where((r) => r.phrase.startsWith(debut)).firstOrNull?.points;
 
+  // Tanins à 9 : le plafond de l'aversion, devenue progressive le 02/12 (à 8, −22).
   group('les aversions', () {
     test('« tanin », la clé du palais de départ, pèse enfin dans le pourcentage', () {
       for (final phrase in ['tanin', 'Trop tannique', 'Tanins trop râpeux']) {
-        final e = ExplicationDuScore.expliquer(vin(tanins: 8), profil(aversions: [phrase]));
+        final e = ExplicationDuScore.expliquer(vin(tanins: 9), profil(aversions: [phrase]));
         expect(points(e, 'Des tanins marqués'), -25, reason: phrase);
       }
     });
 
     test('dite trois fois, elle ne retire ses points qu\'une fois', () {
-      final e = ExplicationDuScore.expliquer(vin(tanins: 8), profil(aversions: ['tanin', 'Trop tannique', 'Tanins trop râpeux']));
+      final e = ExplicationDuScore.expliquer(vin(tanins: 9), profil(aversions: ['tanin', 'Trop tannique', 'Tanins trop râpeux']));
       expect(points(e, 'Des tanins marqués'), -25);
     });
 

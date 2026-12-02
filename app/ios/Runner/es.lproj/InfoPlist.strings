@@ -1,5 +1,5 @@
 /* Los permisos de iOS, en español. */
-"NSCameraUsageDescription" = "Chatmelier usa la cámara para leer las etiquetas y las cartas de vinos.";
+"NSCameraUsageDescription" = "Chatmelier usa la cámara para leer las etiquetas, las cartas de vinos y el QR de una mesa.";
 "NSPhotoLibraryUsageDescription" = "Chatmelier abre tus fotos para leer una etiqueta o una carta de vinos que ya has fotografiado.";
 "NSMicrophoneUsageDescription" = "Chatmelier fotografía etiquetas y cartas de vinos, y nunca graba sonido.";
 "NSLocationWhenInUseUsageDescription" = "Chatmelier usa tu ubicación para proponerte los restaurantes y bares cercanos a tus catas, y para reconocer tu bodega.";

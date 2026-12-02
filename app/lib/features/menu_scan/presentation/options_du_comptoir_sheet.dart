@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/utils/langue.dart';
 
-/// Ce qu'on peut faire à plusieurs devant l'ardoise d'un bar.
+/// Ce qu'on peut faire à plusieurs devant une carte ou l'ardoise d'un bar.
 enum OptionDuComptoir { avecNosPalais, enGlissant, noterNosVerres }
 
-/// Au comptoir, on choisit une bouteille ensemble, ou chacun note ses verres (Flavien, 24/10). Le
-/// bouton n'offrait que le second.
+/// « Inviter sur la carte » (maquette validée le 02/12) : choisir une bouteille ensemble, ou noter nos verres
+/// à plusieurs — sur toute carte scannée, plus seulement l'ardoise d'un bar (Flavien, 24/10 puis 02/12).
 class OptionsDuComptoirSheet extends StatelessWidget {
   const OptionsDuComptoirSheet({super.key});
 
@@ -43,7 +43,7 @@ class OptionsDuComptoirSheet extends StatelessWidget {
             option(OptionDuComptoir.enGlissant, Icons.swipe_rounded, tr('En glissant', 'By swiping'),
                 tr('Chacun dit oui ou non à chaque vin, sur son téléphone.', 'Everyone says yes or no to each wine, on their own phone.')),
             const Divider(height: 18),
-            titre(tr('Goûter plusieurs verres', 'Taste several glasses')),
+            titre(tr('Noter nos verres à plusieurs', 'Rate our glasses together')),
             option(OptionDuComptoir.noterNosVerres, Icons.local_bar_rounded, tr('Noter chacun nos verres', 'Each rate our glasses'),
                 tr('Un geste par verre, et le comptoir dit qui a aimé quoi.', 'One tap per glass, and the bar tells who liked what.')),
             const SizedBox(height: 12),

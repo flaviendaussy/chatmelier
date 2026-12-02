@@ -250,21 +250,28 @@ class MenuTableMatcherEngine {
     // 2. Vérification des aversions strictes : chacune une fois, même dite par trois phrases.
     final profilDuVin = ProfilDuVin.deLaCarte(wine);
     final aversions = Aversion.lire(guest.dislikedCharacteristics);
-    if (aversions.contains(Aversion.tanins) && radar.tannins >= 7.5) {
-      score -= 35.0;
+    // Progressif (02/12) : le malus croît avec ce que le vin en a (Aversion.partReveillee) ; l'alerte ne
+    // se montre que pour un vin qui en a vraiment.
+    double part(Aversion a, double v) => aversions.contains(a) ? a.partReveillee(v) : 0.0;
+    final tanins = part(Aversion.tanins, radar.tannins);
+    score -= 35.0 * tanins;
+    if (tanins >= 0.75) {
       alerts.add(trSi(isFr, '{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).', '{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).', {'guest_name': guest.name, 'v1': radar.tannins.toStringAsFixed(1)}));
     }
-    if (aversions.contains(Aversion.acidite) && radar.acidity >= 8.5) {
-      score -= 30.0;
+    final acidite = part(Aversion.acidite, radar.acidity);
+    score -= 30.0 * acidite;
+    if (acidite >= 0.75) {
       alerts.add(trSi(isFr, '{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).', '{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).', {'guest_name': guest.name, 'v1': radar.acidity.toStringAsFixed(1)}));
     }
-    if (aversions.contains(Aversion.boise) && radar.oak >= 7.5) {
-      score -= 25.0;
+    final boise = part(Aversion.boise, radar.oak);
+    score -= 25.0 * boise;
+    if (boise >= 0.75) {
       alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': radar.oak.toStringAsFixed(1)}));
     }
     // V2.6 : la douceur est un axe, et une aversion qu'on peut dire à table.
-    if (aversions.contains(Aversion.douceur) && (profilDuVin.sur10(AxesDuPalais.douceur) ?? 0) >= 4) {
-      score -= 30.0;
+    final douceur = part(Aversion.douceur, profilDuVin.sur10(AxesDuPalais.douceur) ?? 0);
+    score -= 30.0 * douceur;
+    if (douceur >= 0.75) {
       alerts.add(trSi(isFr, '{guest_name} n\'aime pas les vins sucrés : celui-ci est tendre ou doux.',
           '{guest_name} dislikes sweet wines: this one is off-dry or sweet.', {'guest_name': guest.name}));
     }

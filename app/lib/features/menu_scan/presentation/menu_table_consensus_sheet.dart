@@ -23,11 +23,21 @@ import '../../../shared/utils/app_logger.dart';
 import 'titre_du_classement.dart';
 import '../../../shared/utils/langue.dart';
 import 'carte_deux_bouteilles.dart';
+import 'en_direct.dart';
+import 'radar_de_la_table.dart';
+import 'table_en_quatre_temps.dart';
 import '../domain/fin_de_soiree.dart';
 import 'note_d_un_geste_sheet.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class MenuTableConsensusSheet extends ConsumerStatefulWidget {
+  /// La table ouverte au serveur pour chaque carte (02/12) : fermer puis rouvrir la feuille garde le
+  /// même code, et les amis déjà assis ne restent pas sur une table que plus personne ne regarde.
+  static final Map<String, TableOuverte> _tablesOuvertes = {};
+
+  @visibleForTesting
+  static void oublierLesTablesOuvertes() => _tablesOuvertes.clear();
+
   final ScannedMenu menu;
 
   /// Ouvre d'emblée le choix en glissant (oui, non, peut-être), la table derrière.
@@ -50,7 +60,7 @@ class MenuTableConsensusSheet extends ConsumerStatefulWidget {
   ConsumerState<MenuTableConsensusSheet> createState() => _MenuTableConsensusSheetState();
 }
 
-class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusSheet> {
+class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusSheet> with ArriveesALaTable {
   final List<GuestProfile> _tableGuests = [];
 
   /// Les convives que l'hôte a retirés de la table (prénoms en minuscules) : le sondage ne
@@ -67,7 +77,6 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   /// Le dernier résultat publié pour la page invité (F1) : on ne republie que s'il change.
   String? _dernierResultatPublie;
-  bool _showQrCode = false;
   late final String _tableSessionId;
 
   /// Le code délivré par le serveur, quand la table a pu être ouverte.
@@ -82,6 +91,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   SondageEspace? _sondage;
   bool _connexionPerdue = false;
 
+  /// Au premier sondage, ceux qui étaient déjà là ne « viennent » pas d'arriver.
+  bool _premierSondage = true;
+
   @override
   void initState() {
     super.initState();
@@ -91,7 +103,11 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       await _initHostAndDemo();
       if (widget.enGlissant && mounted) await _ouvrirLeMatchmaker();
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ouvrirLaTable());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ouvrirLaTable();
+      // Le QR attend son logo pour se dessiner : chargé d'avance, il n'apparaît pas en barre blanche.
+      if (mounted) precacheImage(const AssetImage('assets/images/logo_transparent_128.png'), context, onError: (_, __) {});
+    });
   }
 
   @override
@@ -103,10 +119,11 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   /// Ouvre la table côté serveur, et se met à écouter qui arrive.
   Future<void> _ouvrirLaTable() async {
     try {
-      final t = await ref.read(tableSessionServiceProvider).ouvrir(
-            restaurantName: widget.menu.restaurantName,
-            menu: widget.menu,
-          );
+      final deja = MenuTableConsensusSheet._tablesOuvertes[widget.menu.id];
+      final t = deja != null && deja.expireLe.isAfter(DateTime.now().add(const Duration(minutes: 5)))
+          ? deja
+          : await ref.read(tableSessionServiceProvider).ouvrir(restaurantName: widget.menu.restaurantName, menu: widget.menu);
+      MenuTableConsensusSheet._tablesOuvertes[widget.menu.id] = t;
       if (!mounted) return;
       setState(() {
         _codeServeur = t.code;
@@ -304,7 +321,13 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     final lus = await ref.read(tableSessionServiceProvider).lireConvives(code);
     if (lus == null) return false;
     final distants = lus;
-    if (!mounted || distants.isEmpty) return true;
+    if (!mounted) return true;
+    // Une table encore vide compte comme premier sondage : le premier qui arrive ensuite s'annonce.
+    if (distants.isEmpty) {
+      _premierSondage = false;
+      return true;
+    }
+    final arrives = <String>[];
     setState(() {
       for (final g in distants) {
         final nom = g.name.trim().toLowerCase();
@@ -318,10 +341,16 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
           if (!_assisIci(_tableGuests[deja])) _tableGuests[deja] = g;
         } else {
           _tableGuests.add(g);
+          // Au premier sondage, ceux qui étaient déjà là ne « viennent » pas d'arriver.
+          if (!_premierSondage) arrives.add(g.name.trim());
         }
       }
     });
+    _premierSondage = false;
     _calculateConsensus();
+    for (final nom in arrives) {
+      annoncerLArrivee(nom, isFr: _isFr);
+    }
     return true;
   }
 
@@ -457,22 +486,6 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     unawaited(ref.read(tableSessionServiceProvider).publierResultat(code, resultat));
   }
 
-  bool _estChoisi(MenuWine w) => _choix.any((c) => c.cle == w.cacheKey);
-
-  /// « Nous prenons celle-ci » (V2.3 · E2) : trois bouteilles au plus. Le choix part au
-  /// serveur, où chaque convive le verra pour le noter d'un geste.
-  void _basculerLeChoix(MenuWine w) {
-    setState(() {
-      if (_estChoisi(w)) {
-        _choix.removeWhere((c) => c.cle == w.cacheKey);
-      } else if (_choix.length < 3) {
-        _choix.add(VinChoisi.depuisLaCarte(w));
-      }
-    });
-    final code = _codeServeur;
-    if (code != null) unawaited(ref.read(tableSessionServiceProvider).choisirVins(code, List.of(_choix)));
-  }
-
   Future<void> _noter(VinChoisi vin) async {
     if (_cave) return _deboucher(vin);
     final note = await NoteDUnGesteSheet.show(
@@ -498,7 +511,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   /// Les amis de l'hôte, qu'il peut asseoir d'un geste avec leur vrai palais, même absents
   /// de la soirée sur leur téléphone (ce que faisait l'accord multi-palais de la cave).
-  Widget _amisAAsseoir() {
+  Widget _amisAAsseoir({VoidCallback? apres}) {
     final amis = ref.watch(friendsListProvider).valueOrNull ?? const [];
     final libres = [
       for (final f in amis)
@@ -509,7 +522,10 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (libres.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: Wrap(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(trSi(_isFr, 'Mes amis', 'My friends'), style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        const SizedBox(height: 6),
+        Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
@@ -519,11 +535,14 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
               side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
               avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
               label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              onPressed: () => _asseoir(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName)
-                  .copie(id: 'guest_ami_${f.friendUserId}')),
+              onPressed: () {
+                _asseoir(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName).copie(id: 'guest_ami_${f.friendUserId}'));
+                apres?.call();
+              },
             ),
         ],
       ),
+      ]),
     );
   }
 
@@ -659,14 +678,27 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _cave
-                            ? trSi(_isFr, 'Choisir ensemble dans la cave', 'Choose together from the cellar')
-                            : trSi(_isFr, 'Consensus de Table Multi-Palais', 'Multi-Palate Table Consensus'),
+                        _cave ? trSi(_isFr, 'Choisir ensemble dans la cave', 'Choose together from the cellar') : widget.menu.restaurantName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
                       ),
-                      Text(
-                        vinsPourConvives(widget.menu.wines.length, _tableGuests.length, _isFr),
-                        style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 12),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _codeServeur != null
+                                  ? trSi(_isFr, 'Table {code}', 'Table {code}', {'code': _codeServeur})
+                                  : vinsPourConvives(widget.menu.wines.length, _tableGuests.length, _isFr),
+                              style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 12),
+                            ),
+                          ),
+                          // En direct : la table est ouverte au serveur et le sondage répond.
+                          if (_codeServeur != null && !_connexionPerdue) ...[
+                            const SizedBox(width: 8),
+                            EnDirect(isFr: _isFr),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -682,135 +714,33 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
           // Liste déroulante
           Expanded(
-            child: ListView(
+            // Le fond de la feuille est peint au-dessus : un Material transparent porte les effets du
+            // toucher des lignes et de « Autres choix ».
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                // Bouton / Carte QR Code pour les amis à table
-                _buildQrInviteBanner(),
-                const SizedBox(height: 18),
-
-                // Convives à table
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      trSi(_isFr, 'Convives autour de la table :', 'Around the table:'),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFD4AF37),
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-                      label: Text(trSi(_isFr, 'Ajouter', 'Add'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                      onPressed: _addGuestDialog,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _tableGuests.map((g) {
-                    final plat = g.plat;
-                    return InputChip(
-                      onPressed: _platModifiable(g) ? () => _choisirLePlat(g) : null,
-                      backgroundColor: const Color(0xFF22162A),
-                      side: const BorderSide(color: Color(0xFFD4AF37), width: 0.8),
-                      avatar: CircleAvatar(
-                        backgroundColor: const Color(0xFF8B1E3F),
-                        child: Text(
-                          g.name.isNotEmpty ? g.name[0].toUpperCase() : '?',
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      label: Text(
-                        '${_nomAffiche(g)} (${GuestProfile.archetypeAffiche(g.archetype, _isFr)})'
-                        '${plat != null ? ' · ${FoodPairingEngine.emoji(plat)}' : ''}',
-                        style: const TextStyle(color: Colors.white, fontSize: 11),
-                      ),
-                      onDeleted: _tableGuests.length > 1
-                          ? () {
-                              _ecartes.add(g.name.trim().toLowerCase());
-                              setState(() => _tableGuests.remove(g));
-                              _calculateConsensus();
-                              // Sa place part aussi de la table du serveur, pour tous les téléphones.
-                              final code = _codeServeur;
-                              if (code != null && g.id != _idHote) {
-                                unawaited(ref.read(tableSessionServiceProvider).retirerConvive(code, g.name));
-                              }
-                            }
-                          : null,
-                      deleteIconColor: Colors.white38,
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  trSi(_isFr, 'Touchez votre nom pour dire ce que vous mangez : le plat pèse sur le choix.',
-                      'Tap your name to say what you\'re eating: the dish weighs on the choice.'),
-                  style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.3),
-                ),
-                _amisAAsseoir(),
-                if (PalaisDevine.legende(_tableGuests, fr: _isFr, idLecteur: _idHote, nom: _nomAffiche) case final legende?) ...[
-                  const SizedBox(height: 8),
-                  Text(legende, style: const TextStyle(color: Colors.white54, fontSize: 11, fontStyle: FontStyle.italic, height: 1.3)),
+                if (annonceDArrivee != null) BandeauDArrivee(annonceDArrivee!),
+                // Une bouteille prise : le temps 4, pour tout le monde. Hôte seul : inviter d'abord.
+                // Dès le deuxième convive : le choix de la table en haut.
+                if (_choix.isNotEmpty) ...[
+                  _ceSoirOnBoit(),
+                  const SizedBox(height: 18),
+                  _aTable(),
+                ] else if (_tableGuests.length < 2) ...[
+                  _blocInviter(),
+                  const SizedBox(height: 18),
+                  _aTable(),
+                  const SizedBox(height: 18),
+                  _leChoix(),
+                ] else ...[
+                  _leChoix(),
+                  const SizedBox(height: 18),
+                  _aTable(),
                 ],
-                const SizedBox(height: 24),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4AF37).withValues(alpha: 0.18),
-                      foregroundColor: const Color(0xFFD4AF37),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: _ouvrirLeMatchmaker,
-                    icon: const Icon(Icons.how_to_vote_rounded),
-                    label: Text(_avisHote.isEmpty
-                        ? tr('Le matchmaker de la table', 'The table matchmaker')
-                        : tr('Revoir mes {n} avis', 'Review my {n} views', {'n': _avisHote.length})),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Les plus ADAPTÉES, pas les meilleures : le premier de la carte peut
-                // déplaire à toute la table (retour du 29/09).
-                if (_choix.isNotEmpty)
-                  CarteDuChoixDeLaTable(
-                    choix: _choix,
-                    notes: _notesDuSoir,
-                    onNoter: _noter,
-                    // Dans sa cave, l'hôte ouvre la bouteille : elle sort du stock.
-                    libelleDeLAction: _cave ? trSi(_isFr, 'Déboucher et noter', 'Open and rate') : null,
-                  ),
-                TitreDuClassement(isFr: Localizations.localeOf(context).languageCode == 'fr', cave: _cave),
-                const SizedBox(height: 12),
-
-                if (_top3.isEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        _cave
-                            ? trSi(_isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
-                            : trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
-                        style: const TextStyle(color: Colors.white54),
-                      ),
-                    ),
-                  )
-                else
-                  ..._top3.asMap().entries.map((entry) {
-                    final rank = entry.key + 1;
-                    final match = entry.value;
-                    return _buildTopMatchCard(rank, match);
-                  }),
-                if (_paire != null) CarteDeuxBouteilles(paire: _paire!, isFr: _isFr),
               ],
+            ),
             ),
           ),
         ],
@@ -818,95 +748,334 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     );
   }
 
-  Widget _buildQrInviteBanner() {
+  // ─── La table en quatre temps (maquette validée par Flavien le 02/12) ─────────────────────────
+  // Hôte seul : « Inviter » en haut. Dès le deuxième convive : « Le choix de la table » en haut. Une
+  // bouteille prise : « Ce soir, on boit » pour tout le monde. Un seul bloc « À table (n) ».
+
+  static const _or = orDeLaTable;
+
+  /// Inviter : le code et le QR tout de suite visibles, le lien à partager, les amis à asseoir.
+  Widget _blocInviter({StateSetter? setFeuille}) {
     return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF1F1626),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+        border: Border.all(color: _or.withValues(alpha: 0.5)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            leading: const Icon(Icons.qr_code_rounded, color: Color(0xFFD4AF37), size: 28),
-            title: Text(
-              trSi(_isFr, 'Inviter la table', 'Invite the table'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+          Text(trSi(_isFr, 'Inviter à la table', 'Invite to the table'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+          if (_connexionPerdue) BandeauConnexionPerdue(onReessayer: () => _sondage?.relancer()),
+          if (_codeServeur != null) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: SelectableText(_codeServeur!,
+                  style: const TextStyle(color: _or, fontSize: 30, fontWeight: FontWeight.bold, letterSpacing: 6)),
             ),
-            subtitle: Text(
-              _ouvertureEnCours
-                  ? (trSi(_isFr, 'Ouverture de la table…', 'Opening the table…'))
-                  : (_codeServeur != null
-                      ? (trSi(_isFr, 'Code {codeServeur} — ou faites scanner le QR', 'Code {codeServeur} — or let them scan the QR', {'codeServeur': _codeServeur}))
-                      : (trSi(_isFr, 'Hors ligne : ajoutez vos convives à la main ci-dessus', 'Offline: add your guests by hand above'))),
-              style: const TextStyle(color: Colors.white54, fontSize: 11),
+            Center(
+              child: Text(trSi(_isFr, 'Le code, à dire à voix haute', 'The code, to say out loud'),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11)),
             ),
-            trailing: IconButton(
-              icon: Icon(_showQrCode ? Icons.expand_less : Icons.expand_more, color: const Color(0xFFD4AF37)),
-              onPressed: () => setState(() => _showQrCode = !_showQrCode),
-            ),
-          ),
-          if (_showQrCode) ...[
-            const Divider(color: Colors.white12, height: 1),
-            // Le code d'abord, le QR ensuite. Une photo échoue pour mille raisons — écran
-            // rayé, lumière basse, téléphone sans appareil photo ; six caractères dits à
-            // voix haute, non.
-            if (_codeServeur != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                  children: [
-                    if (_connexionPerdue) BandeauConnexionPerdue(onReessayer: () => _sondage?.relancer()),
-                    Text(trSi(_isFr, 'CODE DE LA TABLE', 'TABLE CODE'),
-                        style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 10,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      _codeServeur!,
-                      style: const TextStyle(
-                        color: Color(0xFFD4AF37),
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 6,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      trSi(_isFr, 'À saisir dans Chatmelier, onglet « Ce soir »', 'Enter it in Chatmelier, Tonight tab'),
-                      style: const TextStyle(color: Colors.white38, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
+          ] else if (_ouvertureEnCours)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(trSi(_isFr, 'Ouverture de la table…', 'Opening the table…'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: StylizedChatmelierQr(
                 sessionId: _tableSessionId,
                 title: _cave
                     ? trSi(_isFr, 'CHOISIR ENSEMBLE · CHATMELIER', 'CHOOSE TOGETHER · CHATMELIER')
-                    : trSi(_isFr, 'CONSENSUS DE TABLE CHATMELIER', 'CHATMELIER TABLE CONSENSUS'),
+                    : trSi(_isFr, 'À TABLE AVEC CHATMELIER', 'AT THE TABLE WITH CHATMELIER'),
                 icon: Icons.groups_rounded,
-                customUrl: MenuTableSessionManager.buildQrUrl(
-                  sessionId: _tableSessionId,
-                  menu: widget.menu,
-                  code: _codeServeur,
-                ),
+                customUrl: MenuTableSessionManager.buildQrUrl(sessionId: _tableSessionId, menu: widget.menu, code: _codeServeur),
                 shareMessage: _messageDInvitation(),
                 shareSubject: _codeServeur != null
                     ? (trSi(_isFr, 'Table Chatmelier — code {codeServeur}', 'Chatmelier table — code {codeServeur}', {'codeServeur': _codeServeur}))
                     : (trSi(_isFr, 'Table Chatmelier', 'Chatmelier table')),
-                // Le code serveur est déjà affiché en grand au-dessus ; l'identifiant local
-                // de la table ne sert à personne.
                 afficherLeCode: false,
-                size: 260,
+                size: 200,
               ),
             ),
-          ],
+          ),
+          _amisAAsseoir(apres: setFeuille == null ? null : () => setFeuille(() {})),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: _or),
+              onPressed: _addGuestDialog,
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+              label: Text(trSi(_isFr, 'Ajouter quelqu\'un à la main', 'Add someone by hand')),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Future<void> _ouvrirInviter() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        backgroundColor: const Color(0xFF140F1A),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setFeuille) => SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: _blocInviter(setFeuille: setFeuille),
+            ),
+          ),
+        ),
+      );
+
+  /// Le choix de la table : une bouteille mise en avant, les autres repliées.
+  Widget _leChoix() {
+    if (_top3.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          _cave
+              ? trSi(_isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
+              : trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white54),
+        ),
+      );
+    }
+    final heros = _top3.first;
+    return LeChoixDeLaTable(
+      heros: _affiche(heros),
+      isFr: _isFr,
+      cave: _cave,
+      action: FilledButton(
+        key: const ValueKey('prendre-le-choix'),
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF8B1E3F),
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        onPressed: () => _prendre(heros.menuWine),
+        child: Text(_cave ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one') : trSi(_isFr, 'On prend celle-ci', 'We\'ll take this one'),
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+      ),
+      autres: _top3.length > 1 || _paire != null ? _autresChoix() : null,
+    );
+  }
+
+  ChoixAffiche _affiche(MenuTableMatchResult m) => ChoixAffiche.duMoteur(m, isFr: _isFr, nomDe: (id) {
+        final g = _tableGuests.where((x) => x.id == id).firstOrNull;
+        return g == null ? null : _nomAffiche(g);
+      });
+
+  Widget _boutonPrendre(VoidCallback onPressed, {bool lesDeux = false}) => OutlinedButton(
+        style: OutlinedButton.styleFrom(foregroundColor: _or, side: const BorderSide(color: _or), visualDensity: VisualDensity.compact),
+        onPressed: onPressed,
+        child: Text(lesDeux
+            ? (_cave ? trSi(_isFr, 'On ouvre les deux', 'We\'ll open both') : trSi(_isFr, 'On prend les deux', 'We\'ll take both'))
+            : (_cave ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one') : trSi(_isFr, 'On prend celle-ci', 'We\'ll take this one'))),
+      );
+
+  Widget _autresChoix() {
+    final autres = _top3.skip(1).toList();
+    return AutresChoixDeLaTable(
+      n: autres.length + (_paire != null ? 1 : 0),
+      isFr: _isFr,
+      enfants: [
+        for (final m in autres)
+          CarteAutreChoix(
+            choix: _affiche(m),
+            isFr: _isFr,
+            action: _boutonPrendre(() => _prendre(m.menuWine)),
+          ),
+        if (_paire != null)
+          CarteDeuxBouteilles(
+            paire: _paire!,
+            isFr: _isFr,
+            action: _boutonPrendre(() => _prendre(_paire!.premiere.menuWine, aussi: _paire!.seconde.menuWine), lesDeux: true),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: _or),
+            onPressed: _ouvrirLeMatchmaker,
+            icon: const Icon(Icons.how_to_vote_rounded, size: 18),
+            label: Text(_avisHote.isEmpty
+                ? trSi(_isFr, 'Pas d\'accord ? Donnez votre avis vin par vin', 'Disagree? Give your view wine by wine')
+                : tr('Revoir mes {n} avis', 'Review my {n} views', {'n': _avisHote.length})),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// L'hôte prend une bouteille : elle part au serveur, et chaque écran passe au temps 4.
+  void _prendre(MenuWine w, {MenuWine? aussi}) {
+    setState(() => _choix
+      ..clear()
+      ..add(VinChoisi.depuisLaCarte(w))
+      ..addAll([if (aussi != null) VinChoisi.depuisLaCarte(aussi)]));
+    final code = _codeServeur;
+    if (code != null) unawaited(ref.read(tableSessionServiceProvider).choisirVins(code, List.of(_choix)));
+  }
+
+  /// Le temps 4 : « Ce soir, on boit » et un gros bouton pour noter ; l'hôte seul peut changer d'avis.
+  Widget _ceSoirOnBoit() => CeSoirOnBoit(
+        vins: _choix,
+        notes: _notesDuSoir,
+        isFr: _isFr,
+        cave: _cave,
+        deboucher: _cave,
+        onNoter: _noter,
+        onChangerDAvis: () {
+          setState(_choix.clear);
+          final code = _codeServeur;
+          if (code != null) unawaited(ref.read(tableSessionServiceProvider).choisirVins(code, const []));
+        },
+      );
+
+  /// Un seul bloc pour les convives : qui, ses goûts en mots, son plat.
+  Widget _aTable() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: _ouvrirInviter),
+        const SizedBox(height: 6),
+        for (final g in _tableGuests)
+          LigneDeConvive(
+            key: ValueKey('convive-${g.id}'),
+            convive: g,
+            nom: _nomAffiche(g),
+            isFr: _isFr,
+            moi: g.id == _idHote,
+            halo: enHalo(g.name),
+            nouveau: estNouveau(g.name),
+            onTap: () => g.id == _idHote ? _mesGoutsEtMonPlat() : _menuDuConvive(g),
+          ),
+      ],
+    );
+  }
+
+  /// Sa propre ligne : son plat, ou « je ne bois pas ce soir ». Ses goûts viennent de son palais.
+  Future<void> _mesGoutsEtMonPlat() async {
+    final moi = _tableGuests.where((g) => g.id == _idHote).firstOrNull;
+    if (moi == null) return;
+    final fr = _isFr;
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1020),
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Text(trSi(fr, 'Mes goûts et mon plat', 'My tastes and my dish'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(trSi(fr, 'Vos goûts viennent de votre palais ; le plat pèse sur le choix.', 'Your tastes come from your palate; the dish weighs on the choice.'),
+                    style: const TextStyle(color: Colors.white60, fontSize: 12)),
+              ),
+              for (final c in FoodPairingEngine.categories)
+                ListTile(
+                  title: Text(FoodPairingEngine.libelle(c, isFr: fr), style: const TextStyle(color: Colors.white)),
+                  trailing: moi.plat == c ? const Icon(Icons.check_rounded, color: _or) : null,
+                  onTap: () => Navigator.pop(ctx, c),
+                ),
+              ListTile(
+                title: Text(trSi(fr, 'Rien de particulier', 'Nothing in particular'), style: const TextStyle(color: Colors.white70)),
+                trailing: moi.plat == null ? const Icon(Icons.check_rounded, color: _or) : null,
+                onTap: () => Navigator.pop(ctx, ''),
+              ),
+              const Divider(color: Colors.white12),
+              ListTile(
+                leading: const Icon(Icons.no_drinks_rounded, color: Colors.white70),
+                title: Text(trSi(fr, 'Je ne bois pas ce soir', 'I\'m not drinking tonight'), style: const TextStyle(color: Colors.white)),
+                trailing: moi.neBoitPas ? const Icon(Icons.check_rounded, color: _or) : null,
+                onTap: () => Navigator.pop(ctx, '__ne_boit_pas'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choix == null || !mounted) return;
+    final nouveau = choix == '__ne_boit_pas'
+        ? moi.copie(neBoitPas: !moi.neBoitPas)
+        : choix.isEmpty
+            ? moi.copie(sansPlat: true)
+            : moi.copie(plat: choix);
+    setState(() {
+      final i = _tableGuests.indexWhere((x) => x.id == moi.id);
+      if (i >= 0) _tableGuests[i] = nouveau;
+    });
+    _calculateConsensus();
+    await _envoyerLaPlaceDeLHote(nouveau);
+  }
+
+  /// L'hôte, sur un autre convive : ce qu'il mange (s'il est assis ici), ou le retirer.
+  Future<void> _menuDuConvive(GuestProfile g) async {
+    final fr = _isFr;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1020),
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(_nomAffiche(g), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            if (_platModifiable(g))
+              ListTile(
+                leading: const Icon(Icons.restaurant_rounded, color: Colors.white70),
+                title: Text(trSi(fr, 'Ce qu\'il mange', 'What they\'re eating'), style: const TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(ctx, 'plat'),
+              ),
+            if (_tableGuests.length > 1)
+              ListTile(
+                leading: const Icon(Icons.person_remove_rounded, color: Color(0xFFE57373)),
+                title: Text(trSi(fr, 'Retirer de la table', 'Remove from the table'), style: const TextStyle(color: Color(0xFFE57373))),
+                onTap: () => Navigator.pop(ctx, 'retirer'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'plat') await _choisirLePlat(g);
+    if (action == 'retirer') _retirer(g);
+  }
+
+  void _retirer(GuestProfile g) {
+    _ecartes.add(g.name.trim().toLowerCase());
+    setState(() => _tableGuests.remove(g));
+    _calculateConsensus();
+    // Sa place part aussi de la table du serveur, pour tous les téléphones.
+    final code = _codeServeur;
+    if (code != null && g.id != _idHote) {
+      unawaited(ref.read(tableSessionServiceProvider).retirerConvive(code, g.name));
+    }
+  }
+
+  void _voirLeRadar() {
+    final premier = _top3.isEmpty ? null : _top3.first.menuWine;
+    RadarDeLaTable.show(
+      context,
+      convives: List.of(_tableGuests),
+      idLecteur: _idHote,
+      nomAffiche: _nomAffiche,
+      blancsParDefaut: premier != null && (premier.isWhite || premier.isSparkling),
     );
   }
 
@@ -918,176 +1087,5 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
         : trSi(_isFr, 'Rejoins notre table sur Chatmelier pour choisir le vin ensemble ! ', 'Join our table on Chatmelier to choose the wine together! ');
     if (_codeServeur == null) return '$appel$lien';
     return trSi(_isFr, '{appel}Code : {codeServeur} — ou clique ici : {lien}', '{appel}Code: {codeServeur} — or tap here: {lien}', {'appel': appel, 'codeServeur': _codeServeur, 'lien': lien});
-  }
-
-  Widget _buildTopMatchCard(int rank, MenuTableMatchResult match) {
-    final wine = match.menuWine;
-    final trophy = rank == 1 ? '🥇' : (rank == 2 ? '🥈' : '🥉');
-    final rankColor = rank == 1
-        ? const Color(0xFFD4AF37)
-        : (rank == 2 ? const Color(0xFFC0C0C0) : const Color(0xFFCD7F32));
-
-    final priceStr = wine.bottlePrice != null ? wine.formaterPrix(wine.bottlePrice!) : '';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF26172D),
-            rankColor.withValues(alpha: 0.08),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: rankColor.withValues(alpha: 0.6), width: rank == 1 ? 1.8 : 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(trophy, style: const TextStyle(fontSize: 28)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      wine.name,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${wine.appellation ?? wine.region ?? ''} • ${wine.vintage ?? 'NV'}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: rankColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: rankColor),
-                    ),
-                    child: Text(
-                      '${PalaisDevine.prefixe(_tableGuests)}${match.harmonyScore.toStringAsFixed(0)}% ${trSi(_isFr, 'accord', 'match')}',
-                      style: TextStyle(color: rankColor, fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                  ),
-                  if (priceStr.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      priceStr,
-                      style: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(color: Colors.white10),
-          const SizedBox(height: 8),
-
-          // Rationale sommelier
-          Text(
-            match.consensusRationale,
-            style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3),
-          ),
-          const SizedBox(height: 12),
-
-          // Scores individuels des convives
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: match.guestScores.entries.map((e) {
-              final guest = _tableGuests.firstWhere((g) => g.id == e.key, orElse: () => _tableGuests.first);
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1422),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_nomAffiche(guest), style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                    const SizedBox(width: 4),
-                    Text(
-                      PalaisDevine.pourcentage(guest, e.value),
-                      style: TextStyle(
-                        // Deviné : une estimation, sans le vert ni le rouge d'une certitude (K5).
-                        color: guest.palaisDevine
-                            ? Colors.white60
-                            : (e.value >= 80 ? Colors.greenAccent : (e.value >= 60 ? Colors.orangeAccent : Colors.redAccent)),
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-
-          if (match.aversionAlerts.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      match.aversionAlerts.first,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // La boucle de la soirée (E2) : ce que la table commande.
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: _estChoisi(match.menuWine)
-                ? TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFD4AF37)),
-                    onPressed: () => _basculerLeChoix(match.menuWine),
-                    icon: const Icon(Icons.check_circle, size: 18),
-                    label: Text(trSi(_isFr, 'Choisie ce soir · annuler', 'Chosen tonight · undo')),
-                  )
-                : OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFD4AF37),
-                      side: const BorderSide(color: Color(0xFFD4AF37)),
-                    ),
-                    onPressed: _choix.length >= 3 ? null : () => _basculerLeChoix(match.menuWine),
-                    icon: const Icon(Icons.local_bar_outlined, size: 18),
-                    label: Text(_cave
-                        ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one')
-                        : trSi(_isFr, 'Nous prenons celle-ci', 'We\'re having this one')),
-                  ),
-          ),
-        ],
-      ),
-    );
   }
 }

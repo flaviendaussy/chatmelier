@@ -124,11 +124,13 @@ void main() {
 
       // 3. Verify screen rendered menu content immediately
       expect(find.text('Osteria di Graziano'), findsOneWidget);
-      expect(find.textContaining('Consensus de Table Multi-Palais'), findsOneWidget);
-      expect(find.text('Hôte de la table (Curieux & Éclectique)'), findsOneWidget);
+      // La table en quatre temps (02/12) : le choix de la table, puis « À table », une ligne par convive.
+      expect(find.text('Le choix de la table'), findsOneWidget);
+      expect(find.text('Hôte de la table'), findsOneWidget);
+      expect(find.text('Curieux & Éclectique'), findsOneWidget);
 
-      // 4. Verify initial top 3 list is visible
-      expect(find.text('LES 3 BOUTEILLES LES PLUS ADAPTÉES À LA TABLE'), findsOneWidget);
+      // 4. Les autres bouteilles, repliées sous le choix.
+      expect(find.text('Autres choix (2)'), findsOneWidget);
 
       // 5. Persona 1 inputs name and sets aversion to heavy tannins
       final nameField = find.byType(TextField);
@@ -157,6 +159,10 @@ void main() {
 
       // 7. Verify consensus update: Chablis or Fleurie (low tannin) is recommended,
       // and Madiran (tannins: 9.5) triggers aversion warning for Camille
+      final autres = find.textContaining('Autres choix');
+      await tester.ensureVisible(autres);
+      await tester.tap(autres);
+      await tester.pumpAndSettle();
       expect(find.textContaining('Chablis 1er Cru'), findsWidgets);
       expect(find.textContaining('Fleurie Clos de la Roilette'), findsWidgets);
       expect(find.textContaining('a une aversion pour les tanins durs'), findsOneWidget);
@@ -189,9 +195,12 @@ void main() {
 
       // Check title and top 3 bottles
       expect(find.text('Osteria di Graziano'), findsOneWidget);
-      // « pour 1 convives » : le test figeait la faute de pluriel (corrigée le 29/09).
-      expect(find.textContaining('3 vins analysés pour 1 convive'), findsOneWidget);
-      expect(find.text('Chablis 1er Cru Montée de Tonnerre'), findsOneWidget);
+      expect(find.text('Le choix de la table'), findsOneWidget);
+      final autres = find.textContaining('Autres choix');
+      await tester.ensureVisible(autres);
+      await tester.tap(autres);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Chablis 1er Cru Montée de Tonnerre'), findsOneWidget);
     });
   });
 }

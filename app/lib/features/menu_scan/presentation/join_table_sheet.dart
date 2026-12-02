@@ -9,6 +9,7 @@ import '../../auth/presentation/keep_evening_sheet.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../data/table_session_service.dart';
 import 'menu_table_consensus_guest_screen.dart';
+import 'scanner_de_table.dart';
 import '../../auth/presentation/reprise_de_soiree_sheet.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
@@ -160,6 +161,17 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
     await KeepEveningSheet.show(context, cequiSeraGarde: lignes);
   }
 
+  /// Le QR lu : son code remplit la case ; le prénom déjà là, on rejoint aussitôt.
+  Future<void> _scannerLeQr({required bool isFr}) async {
+    final code = await ScannerDeTable.scanner(context);
+    if (code == null || !mounted) return;
+    setState(() {
+      _code.text = code;
+      _erreur = null;
+    });
+    if (_nom.text.trim().isNotEmpty) await _rejoindre(isFr: isFr);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
@@ -181,7 +193,25 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
               trSi(isFr, 'Le code à six caractères affiché sur le téléphone qui a scanné la carte.', 'The six-character code shown on the phone that scanned the menu.'),
               style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+            // Le QR de l'hôte, lu par l'appareil photo (02/12) ; le code reste là pour tout le reste.
+            OutlinedButton.icon(
+              key: const ValueKey('scanner-le-qr'),
+              onPressed: _enCours ? null : () => _scannerLeQr(isFr: isFr),
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: Text(trSi(isFr, 'Scanner le QR de la table', 'Scan the table\'s QR code')),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: Text(trSi(isFr, 'ou tapez le code', 'or type the code'),
+                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
+              ),
+            ),
             TextField(
               controller: _code,
               autofocus: true,

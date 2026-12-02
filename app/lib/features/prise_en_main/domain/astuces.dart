@@ -55,8 +55,8 @@ class Astuces {
       emoji: '👥',
       titre: Phrase('Choisir à plusieurs', 'Choosing together'),
       texte: Phrase(
-          'Au restaurant, « Choisir en groupe » fait voter la table : chacun donne ses goûts sur son propre téléphone, même sans l\'app.',
-          'At a restaurant, “Choose as a group” lets the table vote: everyone gives their taste on their own phone, even without the app.'),
+          'Au restaurant, « Inviter sur la carte » fait voter la table : chacun donne ses goûts sur son propre téléphone, même sans l\'app.',
+          'At a restaurant, “Invite to this list” lets the table vote: everyone gives their taste on their own phone, even without the app.'),
       destination: Destination.ceSoir,
     ),
     Astuce(

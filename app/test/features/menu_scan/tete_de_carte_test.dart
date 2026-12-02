@@ -88,15 +88,20 @@ void main() {
     expect(groupe, findsOneWidget, reason: 'revenu tout en haut, la tête de la carte revient');
   });
 
-  testWidgets('devant une ardoise : les options du comptoir', (t) async {
-    await ouvrir(t, ardoise: true);
-    await t.tap(find.byKey(const Key('choisir_en_groupe')));
-    await t.pump(const Duration(milliseconds: 600));
-    expect(find.byType(OptionsDuComptoirSheet), findsOneWidget);
-    expect(find.text('Avec nos palais'), findsOneWidget);
-    expect(find.text('En glissant'), findsOneWidget);
-    expect(find.text('Noter chacun nos verres'), findsOneWidget);
-  });
+  for (final ardoise in [true, false]) {
+    testWidgets('« Inviter sur la carte » (${ardoise ? 'ardoise' : 'carte de bouteilles'}) : choisir ensemble, ou noter nos verres', (t) async {
+      await ouvrir(t, ardoise: ardoise);
+      expect(find.text('Inviter sur la carte'), findsOneWidget);
+      await t.tap(find.byKey(const Key('choisir_en_groupe')));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(OptionsDuComptoirSheet), findsOneWidget);
+      expect(find.text('Choisir une bouteille ensemble'), findsOneWidget);
+      expect(find.text('Avec nos palais'), findsOneWidget);
+      expect(find.text('En glissant'), findsOneWidget);
+      expect(find.text('Noter nos verres à plusieurs'), findsOneWidget);
+      expect(find.text('Noter chacun nos verres'), findsOneWidget);
+    });
+  }
 
   testWidgets('chaque option rend ce qu\'elle dit', (t) async {
     final rendues = <OptionDuComptoir?>[];

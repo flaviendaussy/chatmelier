@@ -527,9 +527,9 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     );
   }
 
-  /// Devant l'ardoise d'un bar : choisir ensemble (avec ses palais, ou en glissant), ou noter ses
-  /// verres.
-  Future<void> _optionsDuComptoir() async {
+  /// « Inviter sur la carte » : choisir une bouteille ensemble (avec ses palais, ou en glissant), ou
+  /// noter nos verres à plusieurs — devant n'importe quelle carte, plus seulement une ardoise (02/12).
+  Future<void> _inviterSurLaCarte() async {
     final choix = await OptionsDuComptoirSheet.demander(context);
     if (choix == null || !mounted) return;
     switch (choix) {
@@ -538,7 +538,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
       case OptionDuComptoir.enGlissant:
         await MenuTableConsensusSheet.show(context, menu: _menu, enGlissant: true);
       case OptionDuComptoir.noterNosVerres:
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComptoirScreen(ardoise: _menu)));
+        // Les amis qui rejoignent par le QR voient le comptoir (des verres à noter), pas la table.
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComptoirScreen(ardoise: _menu.copie(ardoise: true))));
     }
   }
 
@@ -677,16 +678,13 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 child: _ActionDeLaCarte(
                   key: const Key('choisir_en_groupe'),
                   grande: true,
-                  icone: _menu.ardoise ? Icons.local_bar_rounded : Icons.groups_rounded,
-                  titre: _menu.ardoise
-                      ? tr('Le comptoir à plusieurs 🥂', 'Bar with friends 🥂')
-                      : trSi(isFr, 'Choisir en groupe 👥', 'Choose as a group 👥'),
-                  detail: _menu.ardoise
-                      ? tr('Choisir une bouteille ensemble, ou noter chacun ses verres', 'Choose a bottle together, or each rate your glasses')
-                      : trSi(isFr, 'Chacun vote sur son téléphone, même sans l\'app', 'Everyone votes on their own phone, even without the app'),
+                  icone: Icons.qr_code_2_rounded,
+                  titre: trSi(isFr, 'Inviter sur la carte', 'Invite to this list'),
+                  detail: trSi(isFr, 'Choisir une bouteille ensemble, ou noter nos verres à plusieurs — chacun sur son téléphone, même sans l\'app',
+                      'Choose a bottle together, or rate our glasses together — each on their own phone, even without the app'),
                   fond: const [Color(0xFF8B1E3F), Color(0xFF530E26)],
                   accent: const Color(0xFFD4AF37),
-                  onTap: () => _menu.ardoise ? _optionsDuComptoir() : MenuTableConsensusSheet.show(context, menu: _menu),
+                  onTap: _inviterSurLaCarte,
                 ),
               ),
               Padding(

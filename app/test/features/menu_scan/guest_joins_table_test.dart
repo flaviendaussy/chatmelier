@@ -51,14 +51,20 @@ class _FausseTable extends Fake implements TableSessionService {
   @override
   Future<List<GuestProfile>> convives(String code) async => aTable;
 
-  @override
-  Future<List<GuestProfile>?> lireConvives(String code) async => aTable;
+  int lectures = 0;
 
-  /// Ce que l'hôte a indiqué avoir commandé (E2).
+  @override
+  Future<List<GuestProfile>?> lireConvives(String code) async {
+    lectures++;
+    return aTable;
+  }
+
+  /// Ce que l'hôte a indiqué avoir commandé (E2), et le résultat qu'il a publié.
   List<VinChoisi> choix = const [];
+  Map<String, dynamic>? resultat;
 
   @override
-  Future<EtatDeTable?> lireEtat(String code) async => EtatDeTable(choix: choix);
+  Future<EtatDeTable?> lireEtat(String code) async => EtatDeTable(choix: choix, resultat: resultat);
 }
 
 /// Le palais Chatmelier de l'appareil : douze dégustations, un goût des rouges charpentés.
@@ -167,6 +173,15 @@ void main() {
     expect(table.arrivees.single.$2, 'Guest (2)');
   });
 
+  /// Assis, ses goûts et son plat s'ouvrent en touchant sa propre ligne (maquette du 02/12).
+  Future<void> maPlace(WidgetTester tester) async {
+    final ligne = find.textContaining('(you)');
+    await tester.ensureVisible(ligne);
+    await tester.tap(ligne);
+    await tester.pumpAndSettle();
+    expect(find.text('My tastes and my dish'), findsOneWidget);
+  }
+
   Future<_FausseTable> ouvrir(WidgetTester tester, {TasteProfile? palais}) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1;
@@ -198,6 +213,7 @@ void main() {
 
     expect(table.arrivees.single, ('KYZ3YZ', 'Paul'));
     expect(table.profils.single!.sansPreferences, isTrue);
+    await maPlace(tester);
     expect(find.textContaining('You joined without preferences'), findsOneWidget);
   });
 
@@ -219,7 +235,8 @@ void main() {
     expect(table.profils.single!.plat, 'poisson');
     expect(table.profils.single!.sansPreferences, isTrue);
 
-    // Assise : elle change d'avis, sa place repart avec la volaille.
+    // Assise : elle change d'avis (sa ligne, puis le plat), sa place repart avec la volaille.
+    await maPlace(tester);
     final volaille = find.text('🍗 Poultry');
     await tester.ensureVisible(volaille);
     await tester.tap(volaille);
@@ -259,7 +276,15 @@ void main() {
 
     expect(table.arrivees.single, ('KYZ3YZ', 'Léa'));
     expect(table.profils.single!.neBoitPas, isTrue);
+    expect(find.text('Not drinking tonight'), findsOneWidget, reason: 'sa ligne le dit à toute la table');
+    await maPlace(tester);
     expect(find.textContaining('without drinking tonight'), findsOneWidget);
+
+    // Il change d'avis : il reprend le vin, sans tout redécrire.
+    await tester.tap(find.byKey(const ValueKey('ne-boit-pas')));
+    await tester.pumpAndSettle();
+    expect(table.profils.last!.neBoitPas, isFalse);
+    expect(find.text('Not drinking tonight'), findsNothing);
   });
 
   testWidgets('fin de soirée : l\'hôte a choisi, l\'invité le note d\'un geste (V2.3 · E2)', (tester) async {
@@ -291,9 +316,10 @@ void main() {
     await tester.tap(refus);
     await tester.pumpAndSettle();
 
-    expect(find.text('Tonight, the table chose'), findsOneWidget);
+    expect(find.text('Tonight we drink'), findsOneWidget);
     expect(find.text('Barolo 2019'), findsOneWidget);
-    final noter = find.text('Rate it in one tap');
+    expect(find.text('Change our mind'), findsNothing, reason: 'seul l\'hôte revient sur le choix');
+    final noter = find.text('Rate this wine');
     await tester.ensureVisible(noter);
     await tester.tap(noter);
     await tester.pumpAndSettle();
@@ -309,7 +335,7 @@ void main() {
     expect(recu.lieu, 'The Kitchin');
     expect(recu.convives, ['Flavien'], reason: 'les autres convives, pas soi-même');
     expect(recu.convivesApprennent, isFalse, reason: 'chacun note sur son propre téléphone');
-    expect(find.textContaining('rated'), findsOneWidget);
+    expect(find.text('Rated 8/10'), findsOneWidget);
   });
 
   testWidgets('« Oui, j\'ai un compte » : le palais Chatmelier de l\'appareil part à table', (tester) async {
@@ -362,6 +388,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(table.arrivees.single, ('KYZ3YZ', 'Caro'));
     expect(find.byType(PalaisExpress), findsNothing);
+    await maPlace(tester);
     expect(find.textContaining('You\'re at the table with your palate, Caro'), findsOneWidget);
     expect(find.textContaining('What you\'re eating'), findsOneWidget, reason: 'le plat, lui, change d\'un soir à l\'autre');
 
@@ -395,12 +422,103 @@ void main() {
     await tester.tap(valider);
     await tester.pumpAndSettle();
 
+    await maPlace(tester);
     final maj = find.text('Update my preferences');
     await tester.ensureVisible(maj);
     await tester.tap(maj);
     await tester.pumpAndSettle();
 
     expect(table.arrivees.map((a) => a.$2), ['Caro', 'Caro']);
+    expect(find.text('My tastes and my dish'), findsNothing, reason: 'valider referme la feuille');
+  });
+
+  group('La table en quatre temps, côté invité (maquette validée le 02/12)', () {
+    Future<_FausseTable> assis(WidgetTester tester, _FausseTable table) async {
+      Langue.code = 'en';
+      addTearDown(() => Langue.code = 'fr');
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          tableSessionServiceProvider.overrideWithValue(table),
+          authRepositoryProvider.overrideWithValue(_FauxCompte()),
+          tasteProfileServiceProvider.overrideWithValue(_PalaisDeLAppareil(null)),
+        ],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MenuTableConsensusGuestScreen(codeTable: 'KYZ3YZ', prechargedMenu: _carte, dejaAssis: true, nomAssis: 'Paul'),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      return table;
+    }
+
+    testWidgets('le chiffre est celui que l\'hôte a publié, et seul l\'hôte prend la bouteille', (tester) async {
+      final table = _FausseTable()
+        ..aTable = const [
+          GuestProfile(id: 'hote', name: 'Flavien', favoriteTypes: ['Rouge']),
+          GuestProfile(id: 'paul', name: 'Paul', favoriteTypes: ['Blanc']),
+        ]
+        ..resultat = {
+          'version': 1,
+          'podium': [
+            {
+              'cle': 'inconnue',
+              'nom': 'Barolo',
+              'millesime': 2019,
+              'couleur': 'red',
+              'prix': '90 £',
+              'accord': 87,
+              'raison': 'Raison de l\'hôte',
+              'raisons': {'en': 'The host\'s reason'},
+              'scores': {'Flavien': 91, 'Paul': 72},
+            },
+            {'cle': 'autre', 'nom': 'Chablis', 'accord': 64, 'raison': 'Plus vif.'},
+          ],
+        };
+      await assis(tester, table);
+
+      expect(find.text('The table\'s choice'), findsOneWidget);
+      expect(find.text('Barolo 2019'), findsOneWidget);
+      expect(find.text('87% match'), findsOneWidget, reason: 'le chiffre publié, pas un recalcul');
+      expect(find.text('The host\'s reason'), findsOneWidget, reason: 'la raison, dans la langue de l\'invité');
+      expect(find.text('😊 Flavien 91'), findsOneWidget);
+      expect(find.text('🙂 Paul 72'), findsOneWidget);
+      expect(find.text('Other choices (1)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('prendre-le-choix')), findsNothing);
+      expect(find.textContaining('The host confirms the bottle'), findsOneWidget);
+      expect(find.text('At the table (2)'), findsOneWidget);
+      expect(find.text('Paul (you)'), findsOneWidget);
+      expect(find.text('Live'), findsOneWidget, reason: 'la pastille « En direct » dans la barre');
+    });
+
+    testWidgets('« Actualiser » relit la table sur le serveur', (tester) async {
+      final table = await assis(tester, _FausseTable());
+      final avant = table.lectures;
+      await tester.tap(find.byKey(const ValueKey('actualiser')));
+      await tester.pump();
+      expect(table.lectures, avant + 1);
+    });
+
+    testWidgets('un convive arrive : bandeau, badge « New », puis tout s\'apaise', (tester) async {
+      final table = await assis(tester, _FausseTable());
+      expect(find.textContaining('just joined'), findsNothing, reason: 'ceux qui étaient là n\'arrivent pas');
+      table.aTable = [...table.aTable, const GuestProfile(id: 'arthur', name: 'Arthur', favoriteTypes: ['Rouge'])];
+      for (var i = 0; i < 16 && find.text('Arthur just joined the table').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Arthur just joined the table'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.textContaining('just joined'), findsNothing);
+      expect(find.text('New'), findsNothing);
+      // Le sondage continue : on arrête l'écran proprement.
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   test('un convive sans préférences ne change pas le classement de la table', () {

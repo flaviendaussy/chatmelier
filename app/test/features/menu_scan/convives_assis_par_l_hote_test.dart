@@ -45,12 +45,16 @@ const _caro = Friend(
 
 class _TableDuServeur extends Fake implements TableSessionService {
   final ouverture = Completer<TableOuverte>();
+  int ouvertures = 0;
   final inscrits = <String>[];
   final retires = <String>[];
   List<GuestProfile> distants = [];
 
   @override
-  Future<TableOuverte> ouvrir({required String restaurantName, required ScannedMenu menu}) => ouverture.future;
+  Future<TableOuverte> ouvrir({required String restaurantName, required ScannedMenu menu}) {
+    ouvertures++;
+    return ouverture.future;
+  }
 
   @override
   Future<TableRejointe> rejoindre({required String code, required String nom, GuestProfile? profil}) async {
@@ -95,10 +99,15 @@ Future<void> _ouvrirLaTable(WidgetTester tester, _TableDuServeur serveur) async 
   await tester.pumpAndSettle();
 }
 
-Finder _place(String nom) => find.ancestor(of: find.textContaining(nom), matching: find.byType(InputChip));
+// Une place à table : une ligne du bloc « À table (n) » (les pastilles du choix portent aussi les prénoms).
+Finder _place(String nom) => find.ancestor(of: find.textContaining(nom), matching: find.byType(ListTile));
 
 void main() {
-  setUp(() => Langue.estFr = true);
+  setUp(() {
+    Langue.estFr = true;
+    // Une table ouverte reste ouverte d'une feuille à l'autre : chaque essai repart de zéro.
+    MenuTableConsensusSheet.oublierLesTablesOuvertes();
+  });
 
   testWidgets('au restaurant aussi, un ami s\'assoit d\'un geste, et rejoint la table du serveur', (tester) async {
     final serveur = _TableDuServeur();
@@ -144,7 +153,10 @@ void main() {
     expect(_place('Caro'), findsOneWidget, reason: 'Caro reste une seule place, celle que l\'hôte a donnée');
     expect(find.textContaining('Écho du serveur'), findsNothing);
 
-    await tester.tap(find.descendant(of: _place('Marie'), matching: find.byType(Icon)).last);
+    // L'hôte touche la ligne de Marie, puis « Retirer de la table ».
+    await tester.tap(_place('Marie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retirer de la table'));
     await tester.pumpAndSettle();
     expect(_place('Marie'), findsNothing);
     expect(serveur.retires, ['Marie'], reason: 'sa place part aussi du serveur, pour tous les téléphones');
@@ -154,6 +166,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(_place('Marie'), findsNothing, reason: 'le sondage ne rassoit pas une invitée retirée');
     expect(serveur.inscrits.where((n) => n == 'Marie'), isEmpty);
+  });
+
+  group('La table en quatre temps (maquette validée le 02/12)', () {
+    TableOuverte table() => TableOuverte(sessionId: 's1', code: 'ABC123', expireLe: DateTime(2100));
+
+    testWidgets('hôte seul : « Inviter » en haut ; dès le deuxième convive, le choix de la table en haut', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      expect(find.text('Inviter à la table'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Inviter à la table')).dy, lessThan(tester.getTopLeft(find.text('Le choix de la table')).dy));
+
+      await tester.tap(find.widgetWithText(ActionChip, 'Caro'));
+      await tester.pumpAndSettle();
+      expect(find.text('Inviter à la table'), findsNothing, reason: 'à deux, l\'invitation passe dans « + Inviter »');
+      expect(tester.getTopLeft(find.text('Le choix de la table')).dy, lessThan(tester.getTopLeft(find.text('À table (2)')).dy));
+    });
+
+    testWidgets('un convive arrive : bandeau, badge « Nouveau », puis tout s\'apaise', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 7)); // premier sondage : la table est vide
+      await tester.pumpAndSettle();
+      serveur.distants = [const GuestProfile(id: 'd_arthur', name: 'Arthur', favoriteTypes: ['Rouge'], archetype: 'Grands Rouges Puissants')];
+      // Le prochain sondage (toutes les six secondes) l'assoit.
+      for (var i = 0; i < 16 && find.text('Arthur vient d\'arriver à table').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Arthur vient d\'arriver à table'), findsOneWidget);
+      expect(find.text('Nouveau'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Arthur vient d\'arriver à table'), findsNothing);
+      expect(find.text('Nouveau'), findsNothing);
+      expect(_place('Arthur'), findsOneWidget);
+    });
+
+    testWidgets('« On prend celle-ci » : « Ce soir, on boit » et « Noter ce vin »', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, 'Caro'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('prendre-le-choix')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ce soir, on boit'), findsOneWidget);
+      expect(find.text('Noter ce vin'), findsOneWidget);
+      expect(find.text('Le choix de la table'), findsNothing);
+    });
+
+    testWidgets('fermer puis rouvrir la feuille garde la même table, sans nouveau code', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('ailleurs'))));
+      await _ouvrirLaTable(tester, serveur);
+      await tester.pumpAndSettle();
+      expect(serveur.ouvertures, 1);
+      expect(find.text('Table ABC123'), findsOneWidget);
+    });
   });
 
   group('Au débouchage, les convives de la table', () {

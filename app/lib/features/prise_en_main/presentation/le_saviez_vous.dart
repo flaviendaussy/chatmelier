@@ -39,8 +39,8 @@ class LeSaviezVous {
         ),
       'table' => (
           CiblesDuProjecteur.scannerLaCarte,
-          tr('Scannez la carte, puis « Choisir en groupe » : chacun vote sur son téléphone, même sans l\'app.',
-              'Scan the list, then “Choose as a group”: everyone votes on their own phone, even without the app.'),
+          tr('Scannez la carte, puis « Inviter sur la carte » : chacun vote sur son téléphone, même sans l\'app.',
+              'Scan the list, then “Invite to this list”: everyone votes on their own phone, even without the app.'),
         ),
       'vin_dehors' => (
           CiblesDuProjecteur.vinBuDehors,

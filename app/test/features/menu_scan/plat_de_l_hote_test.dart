@@ -50,13 +50,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Touchez votre nom'), findsOneWidget);
-    await tester.tap(find.byType(InputChip).first);
+    // Sa propre ligne, « (vous) », ouvre « Mes goûts et mon plat ».
+    await tester.tap(find.textContaining('(vous)'));
     await tester.pumpAndSettle();
-    expect(find.text('Ce que vous mangez (le plus proche)'), findsOneWidget);
+    expect(find.text('Mes goûts et mon plat'), findsOneWidget);
     await tester.tap(find.text('🐟 Poisson & Crustacés'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('· 🐟'), findsOneWidget);
+    expect(find.descendant(of: find.ancestor(of: find.textContaining('(vous)'), matching: find.byType(ListTile)), matching: find.text('🐟')),
+        findsOneWidget);
   });
 }

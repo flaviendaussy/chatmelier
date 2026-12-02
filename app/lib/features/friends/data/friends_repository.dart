@@ -7,6 +7,7 @@ import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/user_profile.dart';
+import '../../journal/domain/tasting_entry.dart';
 import '../domain/cellar_access_request.dart';
 import '../domain/friend.dart';
 import '../domain/user_notification.dart';
@@ -17,6 +18,10 @@ final friendsRepositoryProvider = Provider<FriendsRepository>((ref) {
   final client = ref.watch(supabaseProvider);
   return FriendsRepository(client);
 });
+
+/// Les vins goûtés d'un ami, par son identifiant de compte (radar de la table, 02/12).
+final vinsGoutesDUnAmiProvider = FutureProvider.autoDispose.family<List<TastingEntry>, String>(
+    (ref, amiId) => ref.read(friendsRepositoryProvider).vinsGoutesDUnAmi(amiId));
 
 final friendsListProvider = FutureProvider<List<Friend>>((ref) async {
   final repo = ref.watch(friendsRepositoryProvider);
@@ -778,6 +783,23 @@ class FriendsRepository {
     } catch (e) {
       AppLogger.debug('FRIENDS', 'Palais de ${ami.displayName} illisible : $e');
       return null;
+    }
+  }
+
+  /// Les vins goûtés d'un ami (migration 20261202050000) : ses dégustations notées, sans rien de personnel
+  /// (ni notes écrites, ni lieu, ni convives), pour son nuage dans le radar de la table. Vide si ce n'est
+  /// pas un ami, si la fonction manque encore, ou sans réseau : le radar montre alors ses plages.
+  Future<List<TastingEntry>> vinsGoutesDUnAmi(String amiId) async {
+    try {
+      final r = await _client.rpc('vins_goutes_d_un_ami', params: {'p_ami': amiId}).timeout(_delaiReseau);
+      if (r is! List) return const [];
+      return [
+        for (final l in r)
+          if (l is Map) TastingEntry.fromJson(Map<String, dynamic>.from(l)),
+      ];
+    } catch (e) {
+      AppLogger.debug('FRIENDS', 'Vins goûtés d\'un ami illisibles : $e');
+      return const [];
     }
   }
 

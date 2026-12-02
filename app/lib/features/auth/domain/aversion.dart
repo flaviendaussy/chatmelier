@@ -52,4 +52,19 @@ enum Aversion {
       };
 
   static Aversion? deLAxe(String axe) => values.where((a) => a.axe == axe).firstOrNull;
+
+  /// La part d'une aversion qu'un vin réveille, de 0 à 1, selon ce qu'il en a (sur 10). Progressive
+  /// (Flavien, 02/12 : « les pénalités doivent être progressives, pas fixes ») : rien jusqu'au confort,
+  /// puis de plus en plus, jusqu'au plein. Avant, tout ou rien au-delà d'un seuil : un Saint-Joseph à 7
+  /// de tanins passait sans malus pour qui ne les aime pas, un vin à 7,5 perdait tout d'un coup.
+  /// L'alcool ne se mesure pas sur la carte : il ne retire rien ici.
+  double partReveillee(double v) => switch (this) {
+        tanins => _rampe(v, 4.5, 8.5),
+        boise => _rampe(v, 4.0, 8.0),
+        acidite => _rampe(v, 6.0, 9.0),
+        douceur => _rampe(v, 1.5, 5.0),
+        alcool => 0.0,
+      };
+
+  static double _rampe(double v, double confort, double plein) => ((v - confort) / (plein - confort)).clamp(0.0, 1.0);
 }

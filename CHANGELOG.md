@@ -2,6 +2,30 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.18.0+91] — 2026-12-03 — La table en quatre temps
+
+> La maquette `table_en_quatre_temps.html`, validée par Flavien le 02/12 avec six ajustements : un seul écran pour l'hôte, l'invité dans l'app et la page web — le choix en haut, « À table », puis « Ce soir, on boit ».
+
+### 🍷 Ce qui change pour vous
+- **Le choix de la table, en haut** : une bouteille mise en avant (couleur, appellation, « 71 % d'accord », pourquoi en une phrase, un visage par convive) ; les autres repliées sous « Autres choix », avec « À deux bouteilles ». Seul l'hôte prend la bouteille (« On prend celle-ci ») ; ensuite, pour tout le monde, **« Ce soir, on boit »** et un gros bouton « Noter ce vin ».
+- **Seul, l'hôte invite d'abord** : le code et le QR tout de suite visibles, le lien à partager, ses amis à asseoir d'un geste.
+- **« À table (n) »** : une ligne par convive (ses goûts en mots, son plat) ; toucher la sienne ouvre « Mes goûts et mon plat », « Je ne bois pas ce soir » compris ; l'hôte retire un invité depuis sa ligne.
+- **Quand quelqu'un arrive**, ça se voit : « Arthur vient d'arriver à table », une vibration, sa ligne qui s'allume ; la pastille « En direct » dit que la table suit. Rien ne bouge si le téléphone coupe les animations.
+- **Le même chiffre partout** : l'invité voit le classement que l'hôte a calculé et publié, dans sa langue.
+- **Le radar de la table** : Rouges | Blancs, Vue simple | Détaillée (une personne à la fois, deux au plus) ; en détail, un ami assis montre le nuage de ses vins goûtés (partagés entre amis : la note, le vin, rien de personnel).
+- **Les pénalités sont progressives** : un vin un peu tannique gêne un peu Camille, un vin très tannique beaucoup (plus de malus fixe).
+- **« Inviter sur la carte »** sur toute carte scannée : choisir une bouteille ensemble, ou noter nos verres à plusieurs (le comptoir n'est plus réservé aux ardoises).
+- **Rejoindre une table en scannant son QR**, depuis l'app.
+- Fermer puis rouvrir la table garde le même code ; « Actualiser », chez l'invité, relit vraiment la table.
+
+### 🛠️ Notes Techniques (Développeurs)
+- **SQL** : `20261202050000_vins_goutes_entre_amis` (`vins_goutes_d_un_ami` : amis acceptés seulement, ni bloqué ni anonyme, sans notes écrites, lieu ni convives, rien des 48 dernières heures, 80 au plus) ; essai fidèle ; ajoutée au contrôle « blocage respecté partout ».
+- **App** : `table_en_quatre_temps.dart` (`ChoixAffiche.duMoteur` / `.publie`, `CarteHerosDuChoix`, `LeChoixDeLaTable`, `AutresChoixDeLaTable`, `CarteAutreChoix`, `CeSoirOnBoit`, `EnTeteATable`, `LigneDeConvive`, mixin `ArriveesALaTable`) partagé par `MenuTableConsensusSheet` et `MenuTableConsensusGuestScreen` ; `en_direct.dart` ; `radar_de_la_table.dart` ; `scanner_de_table.dart` (`codeDeTableDepuisQr`) ; cache `MenuTableConsensusSheet._tablesOuvertes` ; `Aversion.partReveillee` (rampes confort → plein) ; `ScannedMenu.copie(ardoise:)`.
+- **Dépendance** : `mobile_scanner` 7.5.0 (figée) ; Android en ML Kit non embarqué (`dev.steenbakker.mobile_scanner.useUnbundled=true`) ; libellé de la permission caméra iOS mis à jour (4 langues).
+- **Page invité** (`web/table/table.js`, `table.css`) : même ordre, pastille « En direct », arrivées (bandeau, halo, « Nouveau », vibration après un premier toucher), « Ce soir, on boit », `prefers-reduced-motion` respecté ; 15 mots neufs × 4 langues.
+- Retirés : « Consensus de Table Multi-Palais », « Harmonie », le « ≈ » du palais deviné à l'écran, les médailles du podium.
+- Traductions : 50 phrases neuves en espagnol et en italien.
+
 ## [v1.17.0+90] — 2026-12-02 — Les amis à table, un « pour vous » plus juste, rien ne se perd
 
 > L'audit du 01/12, lot 1 : la fiabilité hors ligne, la vidéo qui ne fait plus payer deux fois, les retours du terrain d'octobre et novembre, et la page des invités au niveau de l'app.

@@ -193,11 +193,11 @@ void main() {
       await tester.tap(find.widgetWithText(ActionChip, 'Caro'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(ActionChip, 'Caro'), findsNothing);
-      expect(find.descendant(of: find.byType(InputChip), matching: find.textContaining('Caro')), findsOneWidget);
+      expect(find.ancestor(of: find.textContaining('Caro'), matching: find.byType(ListTile)), findsOneWidget);
 
       await tester.tap(find.text('On ouvre celle-ci').first);
       await tester.pumpAndSettle();
-      expect(find.text('Ce soir, la table a choisi'), findsOneWidget);
+      expect(find.text('Ce soir, on ouvre'), findsOneWidget);
       await tester.tap(find.text('Déboucher et noter'));
       await tester.pumpAndSettle();
       expect(find.text('Passage en caisse'), findsOneWidget);

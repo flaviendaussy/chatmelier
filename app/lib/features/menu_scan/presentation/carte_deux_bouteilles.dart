@@ -10,7 +10,10 @@ class CarteDeuxBouteilles extends StatelessWidget {
   final PaireDeBouteilles paire;
   final bool isFr;
 
-  const CarteDeuxBouteilles({super.key, required this.paire, required this.isFr});
+  /// Chez l'hôte : « On prend les deux ».
+  final Widget? action;
+
+  const CarteDeuxBouteilles({super.key, required this.paire, required this.isFr, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +47,7 @@ class CarteDeuxBouteilles extends StatelessWidget {
             RedactionDesRaisons.phraseDeLaPaire(paire, isFr: isFr),
             style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
           ),
+          if (action != null) Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 6), child: action)),
         ],
       ),
     );

@@ -686,7 +686,7 @@ class ScannedMenu {
   /// La même carte, autrement nommée ou avec d'autres vins (annotés par la cave) : la
   /// devise, les pages non lues et l'ardoise suivent. Reconstruire la carte champ par
   /// champ les perdait, et une carte d'Édimbourg repassait en euros (29/09).
-  ScannedMenu copie({String? restaurantName, List<MenuWine>? wines}) => ScannedMenu(
+  ScannedMenu copie({String? restaurantName, List<MenuWine>? wines, bool? ardoise}) => ScannedMenu(
         id: id,
         restaurantName: restaurantName ?? this.restaurantName,
         scannedAt: scannedAt,
@@ -694,7 +694,7 @@ class ScannedMenu {
         wines: wines ?? this.wines,
         currency: currency,
         pagesNonLues: pagesNonLues,
-        ardoise: ardoise,
+        ardoise: ardoise ?? this.ardoise,
         cave: cave,
       );
 

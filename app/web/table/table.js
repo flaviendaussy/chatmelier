@@ -83,6 +83,20 @@ const TEXTES = {
     podiumTitre: 'Les trois bouteilles qui vont le mieux à la table',
     podiumAttente: 'L\'hôte prépare le classement : il apparaîtra ici dès qu\'il l\'aura publié.',
     accord: '{n} % d\'accord',
+    enDirect: 'En direct',
+    leChoix: 'Le choix de la table',
+    leChoixCave: 'La bouteille de la table',
+    piedInvite: 'L\'hôte valide la bouteille ; vous la noterez ensuite.',
+    autresChoix: 'Autres choix ({n})',
+    vous: '(vous)',
+    nouveau: 'Nouveau',
+    arrive: '{nom} vient d\'arriver à table',
+    ceSoirOnBoit: 'Ce soir, on boit',
+    ceSoirOnOuvre: 'Ce soir, on ouvre',
+    noterCeVin: 'Noter ce vin',
+    mesGouts: 'Mes goûts et mon plat',
+    nePasBoireLigne: 'Ne boit pas ce soir',
+    retourTable: 'Retour à la table',
     devineUn: '≈ : palais encore deviné, {liste}. Ses accords restent prudents et se précisent à chaque vin noté.',
     devinePlusieurs: '≈ : palais encore devinés, {liste}. Leurs accords restent prudents et se précisent à chaque vin noté.',
     connuA: '{nom} (connu à {pct} %)',
@@ -163,6 +177,20 @@ const TEXTES = {
     podiumTitre: 'The three bottles that suit the table best',
     podiumAttente: 'The host is preparing the ranking: it will show up here once published.',
     accord: '{n}% match',
+    enDirect: 'Live',
+    leChoix: 'The table\'s choice',
+    leChoixCave: 'The table\'s bottle',
+    piedInvite: 'The host confirms the bottle; you\'ll rate it afterwards.',
+    autresChoix: 'Other choices ({n})',
+    vous: '(you)',
+    nouveau: 'New',
+    arrive: '{nom} just joined the table',
+    ceSoirOnBoit: 'Tonight we drink',
+    ceSoirOnOuvre: 'Tonight we open',
+    noterCeVin: 'Rate this wine',
+    mesGouts: 'My tastes and my dish',
+    nePasBoireLigne: 'Not drinking tonight',
+    retourTable: 'Back to the table',
     devineUn: '≈: palate still guessed, {liste}. Its matches stay cautious and sharpen with every wine rated.',
     devinePlusieurs: '≈: palates still guessed, {liste}. Their matches stay cautious and sharpen with every wine rated.',
     connuA: '{nom} ({pct}% known)',
@@ -243,6 +271,20 @@ const TEXTES = {
     podiumTitre: 'Las tres botellas que mejor van a la mesa',
     podiumAttente: 'El anfitrión prepara la clasificación: aparecerá aquí en cuanto la publique.',
     accord: '{n} % de acuerdo',
+    enDirect: 'En directo',
+    leChoix: 'La elección de la mesa',
+    leChoixCave: 'La botella de la mesa',
+    piedInvite: 'El anfitrión confirma la botella; la valorarás después.',
+    autresChoix: 'Otras opciones ({n})',
+    vous: '(tú)',
+    nouveau: 'Nuevo',
+    arrive: '{nom} acaba de llegar a la mesa',
+    ceSoirOnBoit: 'Esta noche bebemos',
+    ceSoirOnOuvre: 'Esta noche abrimos',
+    noterCeVin: 'Valorar este vino',
+    mesGouts: 'Mis gustos y mi plato',
+    nePasBoireLigne: 'No bebe esta noche',
+    retourTable: 'Volver a la mesa',
     devineUn: '≈: paladar aún estimado, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.',
     devinePlusieurs: '≈: paladares aún estimados, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.',
     connuA: '{nom} (conocido al {pct} %)',
@@ -323,6 +365,20 @@ const TEXTES = {
     podiumTitre: 'Le tre bottiglie più adatte al tavolo',
     podiumAttente: 'Chi ospita sta preparando la classifica: comparirà qui appena pubblicata.',
     accord: '{n}% di affinità',
+    enDirect: 'In diretta',
+    leChoix: 'La scelta del tavolo',
+    leChoixCave: 'La bottiglia del tavolo',
+    piedInvite: 'Chi ospita conferma la bottiglia; la valuterai dopo.',
+    autresChoix: 'Altre scelte ({n})',
+    vous: '(tu)',
+    nouveau: 'Nuovo',
+    arrive: 'Nuovo arrivo a tavola: {nom}',
+    ceSoirOnBoit: 'Stasera beviamo',
+    ceSoirOnOuvre: 'Stasera apriamo',
+    noterCeVin: 'Vota questo vino',
+    mesGouts: 'I miei gusti e il mio piatto',
+    nePasBoireLigne: 'Stasera non beve',
+    retourTable: 'Torna al tavolo',
     devineUn: '≈: palato ancora stimato, {liste}. Le sue affinità restano prudenti e si precisano a ogni vino votato.',
     devinePlusieurs: '≈: palati ancora stimati, {liste}. Le loro affinità restano prudenti e si precisano a ogni vino votato.',
     connuA: '{nom} (conosciuto al {pct}%)',
@@ -577,6 +633,12 @@ const etat = {
   menu: null,
   prenomSaisi: '',
   empreinte: null,
+  // Les arrivées (02/12) : les prénoms déjà lus (null avant la première lecture), l'heure de chaque
+  // arrivée, le bandeau, et la bouteille montrée en dernier (pour animer son changement).
+  connus: null,
+  arrivees: new Map(),
+  annonce: null,
+  dernierHeros: null,
 };
 
 const CLE_NOM = () => `chatmelier.table.${etat.code}.nom`;
@@ -653,16 +715,111 @@ function ecranErreur() {
   );
 }
 
-function blocConvives() {
-  const moi = lire(CLE_NOM(), '') || '';
+// ---------------------------------------------------------------------------
+// La table en quatre temps (maquette validée par Flavien le 02/12) : le même écran que l'app.
+// Le choix de la table en haut, « À table (n) », puis « Ce soir, on boit » une fois la bouteille prise.
+// ---------------------------------------------------------------------------
+const visageDuScore = (s) => (s >= 80 ? '😊' : s >= 65 ? '🙂' : s >= 50 ? '😐' : '😕');
+const COULEURS_DU_JOURNAL = { red: 'Rouge', white: 'Blanc', rose: 'Rosé', sparkling: 'Bulles' };
+
+function blocAnnonce() {
+  return el('div', { id: 'annonce', role: 'status' },
+    etat.annonce ? el('div', { class: 'arrivee-bandeau' }, el('span', { 'aria-hidden': 'true' }, '👋'), etat.annonce) : null);
+}
+
+/** Un convive arrive : bandeau ~3 s et vibration, halo doré ~1,5 s, « Nouveau » ~4 s. */
+function annoncerLArrivee(nom) {
+  etat.arrivees.set(nom.toLowerCase(), Date.now());
+  etat.annonce = t('arrive', { nom });
+  // Le navigateur ne vibre qu'après un premier toucher de la page : sans lui, on ne demande pas.
+  try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(80); } catch { /* refusé : rien */ }
+  for (const ms of [1500, 3000, 4000]) {
+    setTimeout(() => {
+      if (ms === 3000) etat.annonce = null;
+      redessinerLaTable();
+    }, ms);
+  }
+}
+
+/** Sans toucher au formulaire sous les doigts de l'invité qui n'est pas encore assis. */
+function redessinerLaTable() {
+  if (!lire(CLE_NOM(), '') || etat.modeProfil) {
+    remplacer('annonce', blocAnnonce());
+    remplacer('convives', blocATable());
+  } else {
+    rendre();
+  }
+}
+
+function blocATable() {
+  const moi = (lire(CLE_NOM(), '') || '').toLowerCase();
+  const maintenant = Date.now();
   return el('section', { class: 'carte', id: 'convives' },
-    el('h2', {}, t(estUnComptoir() ? 'auComptoir' : 'aTable')),
+    el('h2', {}, `${t(estUnComptoir() ? 'auComptoir' : 'aTable')} (${etat.convives.length})`),
     etat.convives.length === 0
       ? el('p', { class: 'discret' }, t('personne'))
-      : el('div', { class: 'convives' }, etat.convives.map((c) => el('span', {
-          class: `convive${c.nom.toLowerCase() === moi.toLowerCase() ? ' moi' : ''}`,
-        }, c.nom, c.neBoitPas ? ` · ${t('nePasBoire')}` : (c.archetype ? ` · ${archetypeLu(c.archetype)}` : ''),
-        c.plat && T.platsNoms[c.plat] ? ` · ${T.platsNoms[c.plat].split(' ')[0]}` : ''))),
+      : el('div', { class: 'lignes' }, etat.convives.map((c) => {
+          const estMoi = moi !== '' && c.nom.toLowerCase() === moi;
+          const depuis = maintenant - (etat.arrivees.get(c.nom.toLowerCase()) ?? -Infinity);
+          const plat = c.plat && T.platsNoms[c.plat] ? T.platsNoms[c.plat].split(' ')[0] : '·';
+          const contenu = [
+            el('span', { class: 'avatar', 'aria-hidden': 'true' }, c.nom.slice(0, 1).toUpperCase()),
+            el('span', { class: 'qui' },
+              el('span', { class: 'nom-convive' }, c.nom, estMoi ? ` ${t('vous')}` : '',
+                depuis < 4000 ? el('span', { class: 'nouveau' }, t('nouveau')) : null),
+              el('small', {}, c.neBoitPas ? t('nePasBoireLigne') : (c.archetype ? archetypeLu(c.archetype) : ''))),
+            el('span', { class: 'plat', 'aria-hidden': 'true' }, plat),
+          ];
+          const classe = `ligne-convive${estMoi ? ' moi' : ''}${depuis < 1500 ? ' halo' : ''}${depuis < 600 ? ' entree' : ''}`;
+          // Sa propre ligne ouvre « Mes goûts et mon plat ».
+          return estMoi
+            ? el('button', { class: classe, title: t('mesGouts'), onclick: () => { etat.modeProfil = true; rendre(); } }, contenu)
+            : el('div', { class: classe }, contenu);
+        })),
+  );
+}
+
+function detailsDuVin(v) {
+  const couleur = T.couleursNoms[COULEURS_DU_JOURNAL[v.couleur]] || null;
+  return [couleur, v.producteur].filter(Boolean).join(' · ');
+}
+
+/** Le choix de la table : la bouteille que l'hôte a calculée et publiée, les autres repliées. */
+function blocLeChoix() {
+  const moi = lire(CLE_NOM(), '');
+  const podium = etat.resultat?.podium || [];
+  const cave = etat.menu?.cave === true;
+  if (podium.length === 0) {
+    return el('div', { id: 'podium', class: 'pile' },
+      el('section', { class: 'carte' }, el('h2', {}, t(cave ? 'leChoixCave' : 'leChoix')), el('p', { class: 'discret' }, t('podiumAttente'))));
+  }
+  const [heros, ...autres] = podium;
+  const change = etat.dernierHeros !== null && etat.dernierHeros !== heros.cle;
+  etat.dernierHeros = heros.cle;
+  const paire = etat.resultat.paire
+    ? el('section', { class: 'carte or' },
+        el('h2', {}, `🍷🍷 ${t('deuxBouteilles')}`), el('p', {}, etat.resultat.paire.phrases?.[LANGUE] || etat.resultat.paire.phrase))
+    : null;
+  const vin = (v, grand) => [
+    el('div', { class: 'titre' },
+      el('span', { class: grand ? 'nom grand' : 'nom' }, `${v.nom}${v.millesime && !String(v.nom).includes(String(v.millesime)) ? ` ${v.millesime}` : ''}`),
+      v.prix ? el('span', { class: 'prix' }, v.prix) : null),
+    detailsDuVin(v) ? el('span', { class: 'discret' }, detailsDuVin(v)) : null,
+    el('span', { class: 'accord' }, t('accord', { n: v.accord })),
+    el('p', {}, v.raisons?.[LANGUE] || v.raison || ''),
+    el('div', { class: 'scores' }, Object.entries(v.scores || {}).map(([nom, s]) => el('span', {
+      class: `score${nom === moi ? ' moi' : ''}`,
+    }, `${visageDuScore(s)} ${nom} `, el('b', {}, `${s}`)))),
+  ];
+  const n = autres.length + (paire ? 1 : 0);
+  return el('div', { id: 'podium', class: 'pile' },
+    el('div', {},
+      el('p', { class: 'surtitre' }, t(cave ? 'leChoixCave' : 'leChoix')),
+      el('section', { class: `carte or vin heros${change ? ' change' : ''}` }, vin(heros, true),
+        el('p', { class: 'pied' }, t('piedInvite')))),
+    n ? el('details', { class: 'autres' },
+      el('summary', {}, t('autresChoix', { n })),
+      el('div', { class: 'pile' }, autres.map((v) => el('section', { class: 'carte vin' }, vin(v, false))), paire)) : null,
   );
 }
 
@@ -824,7 +981,7 @@ function blocProfil() {
       id: 'prenom', type: 'text', maxlength: 30, autocomplete: 'given-name', value: etat.prenomSaisi,
       oninput: (e) => { etat.prenomSaisi = e.target.value; },
     }),
-    el('h2', {}, t('vosGouts')),
+    el('h2', {}, t(assis ? 'mesGouts' : 'vosGouts')),
     el('p', { class: 'discret' }, t(estUnComptoir() ? 'vosGoutsAideComptoir' : 'vosGoutsAide')),
     dessin,
     curseurs,
@@ -841,58 +998,28 @@ function blocProfil() {
     }, libelle))),
     el('button', { class: 'principal', onclick: () => rejoindre({}) }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
     assis ? null : el('button', { class: 'lien', onclick: () => rejoindre({ sansPreferences: true }) }, t('justeMonPrenom')),
-    assis ? null : el('button', { class: 'lien', onclick: () => rejoindre({ sansPreferences: true, neBoitPas: true }) }, t('jeNeBoisPas')),
-  );
-}
-
-function classeScore(s) { return s >= 80 ? 'bon' : s >= 60 ? 'moyen' : 'faible'; }
-
-function blocPodium() {
-  const moi = lire(CLE_NOM(), '');
-  const podium = etat.resultat?.podium || [];
-  if (podium.length === 0) {
-    return el('div', { id: 'podium', class: 'pile' },
-      el('section', { class: 'carte' }, el('h2', {}, t('podiumTitre')), el('p', { class: 'discret' }, t('podiumAttente'))));
-  }
-  const medailles = ['🥇', '🥈', '🥉'];
-  // Un palais encore deviné (V2.3 · K5) : « ≈ » devant ses accords, et une ligne qui le dit.
-  const devines = new Map((etat.resultat.convives || []).filter((c) => c.devine).map((c) => [c.nom, c.connu ?? 0]));
-  const liste = [...devines].map(([nom, pct]) => t('connuA', { nom, pct })).join(', ');
-  return el('div', { id: 'podium', class: 'pile' },
-    el('section', { class: 'carte' },
-      el('h2', {}, t('podiumTitre')),
-      podium.map((v, i) => el('article', { class: 'vin' },
-        el('div', { class: 'titre' },
-          el('span', { class: 'nom' }, `${medailles[i] || ''} ${v.nom}${v.millesime ? ` ${v.millesime}` : ''}`),
-          v.prix ? el('span', { class: 'prix' }, v.prix) : null),
-        v.producteur ? el('span', { class: 'discret' }, v.producteur) : null,
-        el('span', { class: 'accord' }, t('accord', { n: `${devines.size ? '≈' : ''}${v.accord}` })),
-        el('p', {}, v.raisons?.[LANGUE] || v.raison || ''),
-        el('div', { class: 'scores' }, Object.entries(v.scores || {}).map(([nom, s]) => el('span', {
-          class: `score ${devines.has(nom) ? 'devine' : classeScore(s)}${nom === moi ? ' moi' : ''}`,
-        }, `${nom} `, el('b', {}, `${devines.has(nom) ? '≈' : ''}${s}%`)))),
-      )),
-      devines.size ? el('p', { class: 'discret' }, t(devines.size === 1 ? 'devineUn' : 'devinePlusieurs', { liste })) : null),
-    etat.resultat.paire ? el('section', { class: 'carte or' },
-      el('h2', {}, `🍷🍷 ${t('deuxBouteilles')}`), el('p', {}, etat.resultat.paire.phrases?.[LANGUE] || etat.resultat.paire.phrase)) : null,
+    lire(CLE_MODE(), '') === 'sans_boire' ? null
+      : el('button', { class: 'lien', onclick: () => rejoindre({ sansPreferences: true, neBoitPas: true }) }, t('jeNeBoisPas')),
   );
 }
 
 function blocChoix() {
-  if (!etat.choix.length || lire(CLE_MODE(), '') === 'sans_boire') return null;
+  if (!etat.choix.length) return null;
+  const sansBoire = lire(CLE_MODE(), '') === 'sans_boire';
   const notes = lire(CLE_NOTES(), {});
   const visages = ['😖', '😕', '😐', '😊', '😍'];
   const valeurs = [2.5, 4.5, 6.5, 8, 9.5];
-  return el('section', { class: 'carte or' },
-    el('h2', {}, t('choixTitre')),
-    etat.choix.map((v) => {
+  return el('section', { class: 'carte or ce-soir' },
+    el('p', { class: 'surtitre' }, t(etat.menu?.cave === true ? 'ceSoirOnOuvre' : 'ceSoirOnBoit')),
+    etat.choix.map((v, i) => {
       const libelle = `${v.nom}${v.millesime ? ` ${v.millesime}` : ''}`;
+      if (sansBoire) return el('p', { class: i === 0 ? 'nom grand' : 'nom' }, libelle);
       if (notes[v.cle] !== undefined) {
-        return el('p', {}, `${libelle} — ${visages[valeurs.indexOf(notes[v.cle])] || '✓'} ${t('note')}`);
+        return el('p', { class: 'nom' }, `${libelle} — ${visages[valeurs.indexOf(notes[v.cle])] || '✓'} ${t('note')}`);
       }
       if (etat.noteEnCours?.cle !== v.cle) {
-        return el('div', { class: 'titre' }, el('span', { class: 'nom' }, libelle),
-          el('button', { class: 'secondaire', onclick: () => { etat.noteEnCours = { cle: v.cle, visage: null, racheter: null }; rendre(); } }, t('noter')));
+        return el('div', { class: 'vin' }, el('span', { class: i === 0 ? 'nom grand' : 'nom' }, libelle),
+          el('button', { class: i === 0 ? 'principal' : 'secondaire', onclick: () => { etat.noteEnCours = { cle: v.cle, visage: null, racheter: null }; rendre(); } }, t('noterCeVin')));
       }
       const n = etat.noteEnCours;
       return el('div', { class: 'vin' },
@@ -1135,26 +1262,34 @@ function rendre() {
   if (etat.erreur) return ecranErreur();
   const assis = lire(CLE_NOM(), '');
   const mode = lire(CLE_MODE(), '');
-  const entete = el('h1', {}, etat.restaurant
-    ? t('tableDe', { code: etat.code, restaurant: etat.restaurant })
-    : t('tableSeule', { code: etat.code }));
+  // Le lieu, puis « Table K7RX4P » et la pastille « En direct » tant que la table répond.
+  const entete = el('div', { class: 'tete-table' },
+    el('h1', {}, etat.restaurant || t('tableSeule', { code: etat.code })),
+    el('p', { class: 'sous-titre' },
+      etat.restaurant ? el('span', {}, t('tableSeule', { code: etat.code })) : null,
+      etat.connexionPerdue ? null : el('span', { class: 'en-direct' }, el('i', { 'aria-hidden': 'true' }), t('enDirect'))));
   const bandeau = etat.connexionPerdue ? el('div', { class: 'bandeau' }, t('connexionPerdue'),
     el('button', { class: 'lien', onclick: () => { sondage.reprendre(); } }, t('reessayer'))) : null;
   if (!assis || etat.modeProfil) {
-    return afficher(entete, bandeau, blocConvives(), blocProfil(),
-      assis || estUnComptoir() ? null : blocPodium(), assis ? null : lienVersionComplete());
+    // Pas encore assis : s'asseoir d'abord. Assis, « Mes goûts et mon plat » (sa ligne à table).
+    return afficher(entete, bandeau, blocAnnonce(),
+      assis ? el('button', { class: 'lien', onclick: () => { etat.modeProfil = false; rendre(); } }, `← ${t('retourTable')}`) : null,
+      blocProfil(),
+      assis || estUnComptoir() ? null : blocLeChoix(),
+      blocATable(),
+      assis ? null : lienVersionComplete());
   }
   afficher(
     entete,
     bandeau,
-    el('section', { class: 'carte' },
-      el('p', {}, t(estUnComptoir() ? 'assisComptoir' : 'assis', { nom: assis })),
-      mode === 'sans_boire' ? el('p', { class: 'discret' }, t('assisSansBoire'))
-        // Au comptoir, pas de classement : la phrase n'aurait pas de sens.
-        : mode === 'sans_gouts' && !estUnComptoir() ? el('p', { class: 'discret' }, t('assisSansGouts')) : null,
-      el('button', { class: 'lien', onclick: () => { etat.modeProfil = true; rendre(); } }, t('modifier'))),
-    estUnComptoir() ? blocComptoir() : [blocChoix(), blocPodium()],
-    blocConvives(),
+    blocAnnonce(),
+    estUnComptoir() ? blocComptoir() : (etat.choix.length ? blocChoix() : blocLeChoix()),
+    blocATable(),
+    // Sans préférences, le classement ne tient pas compte de ses goûts : on le dit, d'un lien pour les donner.
+    mode === 'sans_gouts' && !estUnComptoir()
+      ? el('p', { class: 'discret' }, t('assisSansGouts'), ' ',
+          el('button', { class: 'lien', onclick: () => { etat.modeProfil = true; rendre(); } }, t('modifier')))
+      : null,
     blocGarder(),
     lienVersionComplete(),
   );
@@ -1188,6 +1323,16 @@ async function rafraichir() {
     plat: typeof g.profile?.plat === 'string' ? g.profile.plat : null,
     verres: g.profile?.verres && typeof g.profile.verres === 'object' ? g.profile.verres : {},
   }));
+  // Un prénom jamais vu (après la première lecture) vient d'arriver ; soi-même, on le sait déjà.
+  const moi = (lire(CLE_NOM(), '') || '').toLowerCase();
+  const lus = etat.convives.map((c) => c.nom.toLowerCase());
+  if (etat.connus) {
+    for (const c of etat.convives) {
+      const cle = c.nom.toLowerCase();
+      if (!etat.connus.has(cle) && cle !== moi) annoncerLArrivee(c.nom);
+    }
+  }
+  etat.connus = new Set([...(etat.connus || []), ...lus]);
   const e = Array.isArray(etatTable) ? etatTable[0] : etatTable;
   etat.resultat = e?.resultat || null;
   etat.choix = Array.isArray(e?.choix) ? e.choix : [];
@@ -1197,9 +1342,10 @@ async function rafraichir() {
   etat.empreinte = empreinte;
   if (!lire(CLE_NOM(), '') || etat.modeProfil) {
     // Le formulaire ne bouge pas sous les doigts de l'invité : seuls la table et le podium.
-    if (estUnComptoir()) return remplacer('convives', blocConvives());
-    remplacer('convives', blocConvives());
-    remplacer('podium', blocPodium());
+    remplacer('annonce', blocAnnonce());
+    if (estUnComptoir()) return remplacer('convives', blocATable());
+    remplacer('convives', blocATable());
+    remplacer('podium', blocLeChoix());
   } else {
     rendre();
   }

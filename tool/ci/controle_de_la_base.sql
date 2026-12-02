@@ -24,7 +24,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM cron.job WHERE jobname IN (''chatmelier_purge_anonymes'', ''chatmelier_purge_tables'', ''chatmelier_menage'', ''chatmelier_durees'', ''purge-cartes-de-lieux'')', false, true, '')))[1]::text::int = 5 END),
   ('modèles : Hydrogen, pas 3.8 Flash', NOT EXISTS (SELECT 1 FROM app_config c, jsonb_each(c.valeur) t WHERE c.cle = 'modeles_ia'
                                           AND t.value ->> 'modele' ~ '^(gemini-3\.[5-8]-flash|flash)$')
-                                          AND to_regprocedure('public.cout_ia_usd(text,integer,integer,timestamptz)') IS NOT NULL
-                                          AND public.cout_ia_usd('gemini-4-hydrogen', 1000000, 1000000, now()) = 9.00),
+                                          -- Le tableau lu tel quel : le contrôle, en lecture seule, n'a pas le droit d'appeler cout_ia_usd.
+                                          AND EXISTS (SELECT 1 FROM tarifs_ia WHERE motif = '%hydrogen%' AND entree_usd = 1.50 AND sortie_usd = 7.50)),
   ('favoris et corrections',            to_regclass('public.vins_favoris') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'palais_utilisateur' AND column_name = 'corrections'))
 ) AS v(point, fait);

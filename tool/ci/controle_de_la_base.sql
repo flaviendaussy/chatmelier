@@ -13,7 +13,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
   ('écritures directes fermées',        NOT has_table_privilege('authenticated', 'public.friendships', 'INSERT') AND NOT has_table_privilege('authenticated', 'public.user_notifications', 'INSERT')),
   ('annuaire fermé',                    NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'profiles' AND policyname LIKE 'Public profiles%')),
   ('blocage respecté partout',          (SELECT bool_and(position('est_bloque' IN pg_get_functiondef(p.oid)) > 0) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                                          WHERE n.nspname = 'public' AND p.proname IN ('proposer_degustation', 'palais_d_un_ami', 'inviter_a_noter', 'request_friend_cellar_access', 'signaler_ajout_en_cave', 'chercher_des_membres'))),
+                                          WHERE n.nspname = 'public' AND p.proname IN ('proposer_degustation', 'palais_d_un_ami', 'inviter_a_noter', 'request_friend_cellar_access', 'signaler_ajout_en_cave', 'chercher_des_membres', 'vins_goutes_d_un_ami'))),
   ('chemins de recherche fixés',        NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace LEFT JOIN pg_depend d ON d.objid = p.oid AND d.deptype = 'e'
                                           WHERE n.nspname = 'public' AND p.prosecdef AND p.prokind = 'f' AND d.objid IS NULL
                                             AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c LIKE 'search_path=%'))),

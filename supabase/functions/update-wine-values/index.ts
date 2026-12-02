@@ -250,6 +250,8 @@ async function appelerGemini(
   corpsPour: (niveau: string | null) => Record<string, unknown>,
   delaiMs: number,
   utilisable?: (data: any) => boolean,
+  // Une échéance de l'appelant (la cote, 02/12) : passée, l'appel en cours s'arrête et aucun relais ne part.
+  annuler?: AbortSignal,
 ): Promise<AppelReussi> {
   const essayes = new Set<string>()
   const introuvables: string[] = []
@@ -265,6 +267,7 @@ async function appelerGemini(
       candidats.push(...(await modelesDeRelais(apiKey, reglage.modele, essayes)))
       if (i === candidats.length) break
     }
+    if (annuler?.aborted) throw new Error('délai')
     const modele = candidats[i]
     essayes.add(modele)
     // Déjà introuvable dans cette instance : le relais, sans rappeler Google.
@@ -279,7 +282,7 @@ async function appelerGemini(
           // La clé voyage dans l'en-tête, pas dans l'adresse : un message d'erreur réseau cite l'adresse.
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(corpsPour(niveau)),
-          signal: AbortSignal.timeout(delaiMs),
+          signal: annuler ? AbortSignal.any([AbortSignal.timeout(delaiMs), annuler]) : AbortSignal.timeout(delaiMs),
         })
         if (res.ok) {
           const data = await res.json()
@@ -306,6 +309,7 @@ async function appelerGemini(
         // Un niveau de réflexion refusé : le cran au-dessus, puis sans réglage.
         niveau = res.status === 400 && niveau !== null && /thinking/i.test(texte) ? niveauAuDessus(niveau) : undefined
       } catch (e) {
+        if (annuler?.aborted) throw new Error('délai')
         console.warn(`Model ${modele} failed:`, e instanceof Error ? e.message : e)
         derniereErreur = e
         niveau = undefined
@@ -364,7 +368,7 @@ function json(corps: unknown, statut = 200): Response {
 type Cote = { valeur: number; devise: string; source: string } | null
 // Chaque appel au modèle compte pour la facture, qu'il ait trouvé ou non.
 type AppelDeCote = { appel: AppelReussi; requetes: number }
-type Recherche = { cote: Cote; appels: AppelDeCote[] }
+type Recherche = { cote: Cote; appels: AppelDeCote[]; echec?: string }
 
 async function reglageDesCotes(supabase: any): Promise<Reglage> {
   try {
@@ -413,17 +417,27 @@ SOURCE: <the full address of the page that shows this price>   (or SOURCE: none)
   // Chercher demande de réfléchir : la réflexion la plus profonde, quel que soit le réglage.
   const reglageDeRecherche: Reglage = { ...reglage, reflexion: 'high' }
 
+  // L'app attend 70 s (02/12 : chercher en réfléchissant longtemps dépassait 30 s par appel, puis le
+  // relais et l'insistance s'ajoutaient, et l'app abandonnait). Tout tient en 60 s : la question jusqu'à
+  // 55 s, l'insistance seulement s'il reste du temps. `COTE_LIMITE_MS` : pour le banc d'essai.
+  const limite = Number(Deno.env.get('COTE_LIMITE_MS')) || 60_000
+  const debut = Date.now()
   const appels: AppelDeCote[] = []
   for (const insistance of insister ? [false, true] : [false]) {
+    const reste = limite - (Date.now() - debut)
+    if (reste < limite / 4) break
     let appel: AppelReussi
+    // L'échéance arrête l'appel en cours et empêche le relais d'en lancer un autre pour rien.
+    const echeance = AbortSignal.timeout(reste)
     try {
       appel = await appelerGemini(apiKey, reglageDeRecherche, (niveau) => ({
         contents: [{ role: 'user', parts: [{ text: consigne(insistance) }] }],
         tools: [{ google_search: {} }],
         ...(niveau ? { generationConfig: { thinkingConfig: { thinkingLevel: niveau } } } : {}),
-      }), 30_000)
-    } catch (_) {
-      break
+      }), Math.min(reste, 55_000), undefined, echeance)
+    } catch (e) {
+      const raison = e instanceof Error && e.message === 'délai' ? 'délai dépassé' : 'aucun modèle n\'a répondu'
+      return { cote: null, appels, echec: `${raison} après ${Math.round((Date.now() - debut) / 1000)} s (appel ${appels.length + 1})` }
     }
     const requetes = requetesDeRecherche(appel.data)
     appels.push({ appel, requetes })
@@ -467,9 +481,9 @@ function donnee(v: unknown, max: number): string {
 // Diagnostic temporaire (02/12) : où Gemini 4 range ses requêtes et ses sources quand il cherche.
 // Une ligne par appel au journal de la console (« IA_FORME »), sans rien de la personne. À retirer
 // une fois la cote confirmée.
-async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolean): Promise<void> {
+async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolean, echec?: string): Promise<void> {
   try {
-    const lignes = appels.map(({ appel, requetes }, i) => {
+    const lignes: Record<string, unknown>[] = appels.map(({ appel, requetes }, i) => {
       const c = appel.data?.candidates?.[0] ?? {}
       const g = c.groundingMetadata ?? {}
       const morceaux = Array.isArray(g.groundingChunks) ? g.groundingChunks : []
@@ -490,6 +504,7 @@ async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolea
         },
       }
     })
+    if (echec) lignes.push({ tag: 'IA_FORME', level: 'warning', platform: 'serveur', message: `cote : ${echec}`, metadata: {} })
     if (lignes.length) await serveur.from('app_diagnostic_logs').insert(lignes).abortSignal(AbortSignal.timeout(3_000))
   } catch (_) { /* un diagnostic ne casse jamais la cote */ }
 }
@@ -533,13 +548,13 @@ async function coteDUnVin(req: Request): Promise<Response> {
   const { data: vin } = await serveur.from('wines').select('name, producer, cuvee_parcel, vintage').eq('id', wineId).maybeSingle()
   if (!vin) return json({ error: 'vin_introuvable' }, 404)
 
-  const { cote, appels } = await chercherLaCote(apiKey, await reglageDesCotes(serveur), {
+  const { cote, appels, echec } = await chercherLaCote(apiKey, await reglageDesCotes(serveur), {
     producer: vin.producer, wine_name: vin.name, cuvee_parcel: vin.cuvee_parcel, vintage: vin.vintage,
   })
   const couts = appels.map(({ appel, requetes }) => (
     { fonction: 'cote_a_la_demande', modele: appel.modele, usageMetadata: appel.data.usageMetadata ?? null, recherche: requetes > 0, requetes, reflexion: appel.reflexion }
   ))
-  await noterLaForme(serveur, appels, cote !== null)
+  await noterLaForme(serveur, appels, cote !== null, echec)
   if (!cote) return json({ cote: null, raison: 'aucune cote sourcée', couts })
   await enregistrerLaCote(serveur, wineId, cote)
   return json({ cote, couts })

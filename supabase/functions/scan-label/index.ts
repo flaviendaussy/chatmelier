@@ -174,6 +174,8 @@ async function appelerGemini(
   corpsPour: (niveau: string | null) => Record<string, unknown>,
   delaiMs: number,
   utilisable?: (data: any) => boolean,
+  // Une échéance de l'appelant (la cote, 02/12) : passée, l'appel en cours s'arrête et aucun relais ne part.
+  annuler?: AbortSignal,
 ): Promise<AppelReussi> {
   const essayes = new Set<string>()
   const introuvables: string[] = []
@@ -189,6 +191,7 @@ async function appelerGemini(
       candidats.push(...(await modelesDeRelais(apiKey, reglage.modele, essayes)))
       if (i === candidats.length) break
     }
+    if (annuler?.aborted) throw new Error('délai')
     const modele = candidats[i]
     essayes.add(modele)
     // Déjà introuvable dans cette instance : le relais, sans rappeler Google.
@@ -203,7 +206,7 @@ async function appelerGemini(
           // La clé voyage dans l'en-tête, pas dans l'adresse : un message d'erreur réseau cite l'adresse.
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(corpsPour(niveau)),
-          signal: AbortSignal.timeout(delaiMs),
+          signal: annuler ? AbortSignal.any([AbortSignal.timeout(delaiMs), annuler]) : AbortSignal.timeout(delaiMs),
         })
         if (res.ok) {
           const data = await res.json()
@@ -230,6 +233,7 @@ async function appelerGemini(
         // Un niveau de réflexion refusé : le cran au-dessus, puis sans réglage.
         niveau = res.status === 400 && niveau !== null && /thinking/i.test(texte) ? niveauAuDessus(niveau) : undefined
       } catch (e) {
+        if (annuler?.aborted) throw new Error('délai')
         console.warn(`Model ${modele} failed:`, e instanceof Error ? e.message : e)
         derniereErreur = e
         niveau = undefined

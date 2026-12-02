@@ -426,6 +426,20 @@ async function signalerDesModelesIntrouvables(introuvables: string[], servi: str
 function texteDeLaReponse(data: any): string {
   return data?.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('') ?? ''
 }
+// Une recherche Google a-t-elle eu lieu, et combien de requêtes ? Gemini 3.x les liste dans
+// `groundingMetadata.webSearchQueries` ; Gemini 4 peut ne remplir que les sources lues
+// (`groundingChunks`, `groundingSupports`) ou l'encart de recherche (`searchEntryPoint`) : la cote
+// jetait une réponse sourcée en la croyant tirée de mémoire (02/12). Une seule trace suffit.
+function requetesDeRecherche(data: any): number {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return 0
+  const requetes = Array.isArray(g.webSearchQueries) ? g.webSearchQueries.length : 0
+  if (requetes > 0) return requetes
+  const traces = (Array.isArray(g.groundingChunks) && g.groundingChunks.length > 0) ||
+    (Array.isArray(g.groundingSupports) && g.groundingSupports.length > 0) ||
+    typeof g.searchEntryPoint?.renderedContent === 'string'
+  return traces ? 1 : 0
+}
 // <<< Modèles Gemini <<<
 
 function lireJson(raw: string): any {
@@ -842,8 +856,7 @@ Return strictly one JSON object, and nothing else: {"trouve": true, "cepages": [
       if (!appel) return json({ error: 'aucun_modele' }, 502)
       break
     }
-    const requetes = appel.data.candidates?.[0]?.groundingMetadata?.webSearchQueries
-    n = Array.isArray(requetes) ? requetes.length : 0
+    n = requetesDeRecherche(appel.data)
     couts.push({ fonction: 'cepages', modele: appel.modele, usageMetadata: appel.data.usageMetadata ?? null, recherche: n > 0, requetes: n, reflexion: appel.reflexion })
     if (n > 0) break
   }
@@ -1069,8 +1082,7 @@ serve(async (req) => {
     }
     const brut = texteDeLaReponse(appel.data).trim()
     const usage = appel.data.usageMetadata ?? null
-    const requetes = appel.data.candidates?.[0]?.groundingMetadata?.webSearchQueries
-    const n = Array.isArray(requetes) ? requetes.length : 0
+    const n = requetesDeRecherche(appel.data)
     return json({
       tache,
       resultat: c.enJson || c.recherche ? (tache === 'synthese_table' ? brut : lireJson(brut)) : brut,

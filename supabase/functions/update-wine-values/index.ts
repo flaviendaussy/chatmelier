@@ -341,6 +341,20 @@ async function signalerDesModelesIntrouvables(introuvables: string[], servi: str
 function texteDeLaReponse(data: any): string {
   return data?.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('') ?? ''
 }
+// Une recherche Google a-t-elle eu lieu, et combien de requêtes ? Gemini 3.x les liste dans
+// `groundingMetadata.webSearchQueries` ; Gemini 4 peut ne remplir que les sources lues
+// (`groundingChunks`, `groundingSupports`) ou l'encart de recherche (`searchEntryPoint`) : la cote
+// jetait une réponse sourcée en la croyant tirée de mémoire (02/12). Une seule trace suffit.
+function requetesDeRecherche(data: any): number {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return 0
+  const requetes = Array.isArray(g.webSearchQueries) ? g.webSearchQueries.length : 0
+  if (requetes > 0) return requetes
+  const traces = (Array.isArray(g.groundingChunks) && g.groundingChunks.length > 0) ||
+    (Array.isArray(g.groundingSupports) && g.groundingSupports.length > 0) ||
+    typeof g.searchEntryPoint?.renderedContent === 'string'
+  return traces ? 1 : 0
+}
 // <<< Modèles Gemini <<<
 
 function json(corps: unknown, statut = 200): Response {
@@ -406,8 +420,7 @@ Return strictly one JSON object, and nothing else:
     } catch (_) {
       break
     }
-    const recherches = appel.data.candidates?.[0]?.groundingMetadata?.webSearchQueries
-    const requetes = Array.isArray(recherches) ? recherches.length : 0
+    const requetes = requetesDeRecherche(appel.data)
     appels.push({ appel, requetes })
     // Sans recherche, la réponse vient de la mémoire du modèle : jamais retenue.
     if (requetes > 0) return { cote: coteLue(appel.data), appels }
@@ -435,6 +448,36 @@ function donnee(v: unknown, max: number): string {
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069{}<>[\]`"\\|]/g, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+// Diagnostic temporaire (02/12) : où Gemini 4 range ses requêtes et ses sources quand il cherche.
+// Une ligne par appel au journal de la console (« IA_FORME »), sans rien de la personne. À retirer
+// une fois la cote confirmée.
+async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolean): Promise<void> {
+  try {
+    const lignes = appels.map(({ appel, requetes }, i) => {
+      const c = appel.data?.candidates?.[0] ?? {}
+      const g = c.groundingMetadata ?? {}
+      const morceaux = Array.isArray(g.groundingChunks) ? g.groundingChunks : []
+      return {
+        tag: 'IA_FORME',
+        level: 'info',
+        platform: 'serveur',
+        message: `cote, appel ${i + 1} : ${appel.modele}, ${requetes} recherche(s), cote ${trouvee ? 'trouvée' : 'absente'}`,
+        metadata: {
+          candidat: Object.keys(c),
+          grounding: Object.keys(g),
+          webSearchQueries: Array.isArray(g.webSearchQueries) ? g.webSearchQueries.slice(0, 5) : null,
+          sources: morceaux.slice(0, 5).map((m: any) => m?.web?.title ?? Object.keys(m ?? {}).join('+')),
+          supports: Array.isArray(g.groundingSupports) ? g.groundingSupports.length : null,
+          encart: typeof g.searchEntryPoint === 'object',
+          parties: (c.content?.parts ?? []).map((p: any) => Object.keys(p ?? {}).join('+')),
+          texte: texteDeLaReponse(appel.data).slice(0, 400),
+        },
+      }
+    })
+    if (lignes.length) await serveur.from('app_diagnostic_logs').insert(lignes).abortSignal(AbortSignal.timeout(3_000))
+  } catch (_) { /* un diagnostic ne casse jamais la cote */ }
 }
 
 async function enregistrerLaCote(supabase: any, wineId: string, cote: NonNullable<Cote>): Promise<void> {
@@ -482,6 +525,7 @@ async function coteDUnVin(req: Request): Promise<Response> {
   const couts = appels.map(({ appel, requetes }) => (
     { fonction: 'cote_a_la_demande', modele: appel.modele, usageMetadata: appel.data.usageMetadata ?? null, recherche: requetes > 0, requetes, reflexion: appel.reflexion }
   ))
+  await noterLaForme(serveur, appels, cote !== null)
   if (!cote) return json({ cote: null, raison: 'aucune cote sourcée', couts })
   await enregistrerLaCote(serveur, wineId, cote)
   return json({ cote, couts })

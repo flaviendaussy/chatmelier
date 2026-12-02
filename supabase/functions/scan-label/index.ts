@@ -265,6 +265,20 @@ async function signalerDesModelesIntrouvables(introuvables: string[], servi: str
 function texteDeLaReponse(data: any): string {
   return data?.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('') ?? ''
 }
+// Une recherche Google a-t-elle eu lieu, et combien de requêtes ? Gemini 3.x les liste dans
+// `groundingMetadata.webSearchQueries` ; Gemini 4 peut ne remplir que les sources lues
+// (`groundingChunks`, `groundingSupports`) ou l'encart de recherche (`searchEntryPoint`) : la cote
+// jetait une réponse sourcée en la croyant tirée de mémoire (02/12). Une seule trace suffit.
+function requetesDeRecherche(data: any): number {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return 0
+  const requetes = Array.isArray(g.webSearchQueries) ? g.webSearchQueries.length : 0
+  if (requetes > 0) return requetes
+  const traces = (Array.isArray(g.groundingChunks) && g.groundingChunks.length > 0) ||
+    (Array.isArray(g.groundingSupports) && g.groundingSupports.length > 0) ||
+    typeof g.searchEntryPoint?.renderedContent === 'string'
+  return traces ? 1 : 0
+}
 // <<< Modèles Gemini <<<
 
 // La lecture ou la description d'une étiquette, avec ou sans recherche Google.
@@ -281,8 +295,7 @@ async function appelerPourLaFiche(
     if (avecRecherche) corps.tools = [{ google_search: {} }]
     return corps
   }, avecRecherche ? DELAI_RECHERCHE_MS : DELAI_LECTURE_MS)
-  const requetes = appel.data?.candidates?.[0]?.groundingMetadata?.webSearchQueries
-  const n = Array.isArray(requetes) ? requetes.length : 0
+  const n = requetesDeRecherche(appel.data)
   let resultat: any = {}
   let illisible = false
   try {

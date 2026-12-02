@@ -161,6 +161,10 @@ def lancer(script, *args, **env):
     return r
 
 
+def captures_en_place(r):
+    return sum(1 for l in r.stdout.splitlines() if 'captures' in l and 'déjà en place' in l)
+
+
 def verifie(nom, condition, detail=''):
     print(('  ✓ ' if condition else '  ✗ ') + nom + ('' if condition else f'  → {detail}'))
     if not condition: sys.exit(1)
@@ -201,10 +205,10 @@ verifie('version 1.16.0, publication manuelle', R[('appStoreVersions', v)]['attr
 verifie('catégories', R[('appInfos', info)]['liens'].get('primaryCategory') == 'FOOD_AND_DRINK' and R[('appInfos', info)]['liens'].get('secondaryCategory') == 'LIFESTYLE')
 verifie('notes pour l’examinateur', 'Guideline 1.2' in de('appStoreReviewDetails', appStoreVersion=v)[0]['attributes']['notes'])
 neuf('builds', {'version': '89', 'processingState': 'VALID'})
-r = fiche(); verifie('relancé, build arrivé : tout est vert, aucune capture renvoyée', r.returncode == 0 and r.stdout.count('déjà en place') == 10 and not any('appScreenshots' in c for _, c in ECRITURES), r.stdout)
+r = fiche(); verifie('relancé, build arrivé : tout est vert, aucune capture renvoyée', r.returncode == 0 and captures_en_place(r) == 10 and 'notes pour l’examinateur : déjà en place' in r.stdout and not any('appScreenshots' in c for _, c in ECRITURES), r.stdout)
 verifie('le build 89 est choisi', R[('appStoreVersions', v)]['liens'].get('build', '').startswith('buil'))
 (tmp / 'captures/iphone_6.9/fr/1_x.png').write_bytes(os.urandom(777))
-r = fiche(); verifie('une image changée : ce seul ensemble est renvoyé, et reste à huit', r.returncode == 0 and r.stdout.count('déjà en place') == 9 and all(len(de('appScreenshots', appScreenshotSet=e['id'])) == 8 for e in ens), r.stdout)
+r = fiche(); verifie('une image changée : ce seul ensemble est renvoyé, et reste à huit', r.returncode == 0 and captures_en_place(r) == 9 and all(len(de('appScreenshots', appScreenshotSet=e['id'])) == 8 for e in ens), r.stdout)
 panne.update(chemin='PATCH /v1/appInfos/', code=409, fois=1)
 r = fiche(); verifie('un refus d’Apple n’arrête pas le reste', r.returncode == 1 and 'refus simulé' in r.stdout and 'build 89 choisi' in r.stdout, r.stdout)
 panne.update(chemin='PATCH /v1/appInfos/', code=503, fois=2)

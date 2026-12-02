@@ -365,6 +365,11 @@ function json(corps: unknown, statut = 200): Response {
   return new Response(JSON.stringify(corps), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: statut })
 }
 
+// La cote est retirée (Flavien, 02/12 : « on va complètement enlever le concept de cote si ça coûte si
+// cher » — près d'une minute et environ 0,11 $ par recherche avec Gemini 4). Ni la demande ni la nuit
+// n'appellent plus Gemini ; le code reste pour le jour où elle revient (vrai, puis déployer).
+const COTE_ACTIVE = false
+
 type Cote = { valeur: number; devise: string; source: string } | null
 // Chaque appel au modèle compte pour la facture, qu'il ait trouvé ou non.
 type AppelDeCote = { appel: AppelReussi; requetes: number; ms?: number }
@@ -565,6 +570,9 @@ async function coteDUnVin(req: Request): Promise<Response> {
   })
   const { refus } = await garderIA(req, personne, 'cote', true, { compter: false })
   if (refus) return refus
+  // Les apps 1.15 et 1.16 gardent le bouton : une réponse immédiate, sans rien payer ; l'app dit
+  // « aucune cote trouvée ». La 1.17 n'a plus le bouton.
+  if (!COTE_ACTIVE) return json({ cote: null, raison: 'cote_retiree', couts: [] })
   const { data: bouteilles } = await personne.from('bottles').select('id').eq('wine_id', wineId).limit(1)
   if (!bouteilles || bouteilles.length === 0) return json({ error: 'vin_inaccessible' }, 403)
   const quotaAtteint = await compterAuQuota(personne, 'cote')
@@ -610,6 +618,13 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Invalid months parameter' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400,
+      })
+    }
+
+    if (!COTE_ACTIVE) {
+      return new Response(JSON.stringify({ message: 'Cote retirée : aucune revalorisation.' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
       })
     }
 

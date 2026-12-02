@@ -17,7 +17,9 @@ permissions:
 
 jobs:
   simulateur:
-    runs-on: macos-15
+    # Xcode 27 (SDK iOS 27) : Apple refuse les envois faits avec un SDK plus ancien à partir d'avril 2027 (ITMS-90725,
+    # reçu pour le build 89, fait avec iOS 26.2). La machine macos-15 s'arrête à Xcode 26.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - name: Code

@@ -222,7 +222,7 @@ void main() {
       expect(find.text('La cave de Flavien'), findsOneWidget);
       expect(find.text('Choisir ensemble dans la cave'), findsOneWidget);
       expect(find.text('La cave'), findsOneWidget);
-      expect(find.text('Flights'), findsNothing);
+      expect(find.text('Parcours en 3 verres'), findsNothing);
       expect(find.text('Carte des Vins'), findsNothing);
     });
   });

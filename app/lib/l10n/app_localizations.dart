@@ -165,7 +165,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionCheckoutBottle.
   ///
   /// In en, this message translates to:
-  /// **'Taste / Checkout bottle'**
+  /// **'Open a bottle'**
   String get actionCheckoutBottle;
 
   /// No description provided for @actionCheckoutBottleSub.
@@ -3525,7 +3525,7 @@ abstract class AppLocalizations {
   /// No description provided for @externalTastingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Out-of-Cellar Tasting'**
+  /// **'Rate a wine'**
   String get externalTastingTitle;
 
   /// No description provided for @externalTastingSubtitle.

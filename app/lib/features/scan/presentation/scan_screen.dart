@@ -253,7 +253,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
+          leading: IconButton(tooltip: tr('Retour', 'Back'), 
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => context.pop(),
           ),
@@ -458,7 +458,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
               children: [
                 CircleAvatar(
                   backgroundColor: Colors.black54,
-                  child: IconButton(
+                  child: IconButton(tooltip: tr('Fermer', 'Close'), 
                     icon: const Icon(Icons.close, color: Colors.white, size: 24),
                     onPressed: () => context.pop(),
                   ),

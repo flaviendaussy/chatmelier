@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/responsive_layout.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -639,7 +640,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     const SizedBox(height: 8),
                     Text(
                       trSi(isFr, '🏰 Terroir de prédilection : {topRegion} ({v1} btl)', '🏰 Favorite terroir: {topRegion} ({v1} btl)', {'topRegion': stats.topRegion, 'v1': stats.byRegion[stats.topRegion]}),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFD4AF37)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFFD4AF37))),
                     ),
                   ],
                 ],

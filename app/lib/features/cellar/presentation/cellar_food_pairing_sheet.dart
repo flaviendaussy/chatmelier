@@ -170,7 +170,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -188,7 +188,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
                 hintText: tr('Ex: Bar de ligne, Magret de canard, Risotto...', 'e.g. Ribeye steak, Duck breast, Risotto, Salmon...'),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFD4AF37)),
                 suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
+                    ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchController.clear();

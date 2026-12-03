@@ -712,7 +712,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            IconButton.filled(
+            IconButton.filled(tooltip: tr('Envoyer', 'Send'), 
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFF8B1E3F),
                 foregroundColor: Colors.white,

@@ -13,6 +13,7 @@ import '../../journal/presentation/journal_screen.dart' show tastingLogProvider;
 import '../../auth/data/taste_profile_service.dart' show tasteProfilesListProvider;
 import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 
@@ -120,7 +121,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
           SnackBar(
             content: Text(
               accept
-                  ? tr('🍾 Accès accordé à {requesterName} ({v1}) !', '🍾 Access granted to {requesterName} ({v1})!', {'requesterName': req.requesterName, 'v1': role == "editor" ? tr('Sommelier', 'Sommelier') : tr('Lecteur', 'Viewer')})
+                  ? tr('🍾 Accès accordé à {requesterName} ({v1}) !', '🍾 Access granted to {requesterName} ({v1})!', {'requesterName': req.requesterName, 'v1': role == "editor" ? tr('Co-gestionnaire', 'Co-manager') : tr('Lecteur', 'Viewer')})
                   : tr('Demande d\'accès refusée.', 'Access request declined.'),
             ),
             backgroundColor: accept ? const Color(0xFF10B981) : Colors.grey.shade800,
@@ -573,7 +574,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                         ),
                         TextButton(
                           onPressed: _markAllRead,
-                          child: Text(tr('Tout marquer comme lu', 'Mark all as read'), style: const TextStyle(fontSize: 12, color: Color(0xFFD4AF37))),
+                          child: Text(tr('Tout marquer comme lu', 'Mark all as read'), style: TextStyle(fontSize: 12, color: accentLisible(context, const Color(0xFFD4AF37)))),
                         ),
                       ],
                     ),
@@ -674,7 +675,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                       ),
                       Text(
                         friend.handle,
-                        style: const TextStyle(color: Color(0xFF8B1E3F), fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -792,8 +793,8 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                     border: Border.all(color: const Color(0xFFD4AF37)),
                   ),
                   child: Text(
-                    req.requestedRole == 'editor' ? tr('✍️ Sommelier', '✍️ Sommelier') : tr('👁️ Lecteur', '👁️ Viewer'),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37)),
+                    req.requestedRole == 'editor' ? tr('✍️ Co-gestionnaire', '✍️ Co-manager') : tr('👁️ Lecteur', '👁️ Viewer'),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37))),
                   ),
                 ),
               ],
@@ -826,7 +827,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                     ),
                     icon: const Icon(Icons.check, size: 16),
                     label: Text(
-                      tr('Accorder l\'accès ({v1})', 'Grant access ({v1})', {'v1': req.requestedRole == "editor" ? tr('Sommelier', 'Sommelier') : tr('Lecteur', 'Viewer')}),
+                      tr('Accorder l\'accès ({v1})', 'Grant access ({v1})', {'v1': req.requestedRole == "editor" ? tr('Co-gestionnaire', 'Co-manager') : tr('Lecteur', 'Viewer')}),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                     onPressed: _isProcessing

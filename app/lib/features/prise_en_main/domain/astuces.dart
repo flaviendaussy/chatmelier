@@ -64,8 +64,8 @@ class Astuces {
       emoji: '🥂',
       titre: Phrase('Un vin bu ailleurs', 'A wine you had elsewhere'),
       texte: Phrase(
-          'Chez des amis ou au restaurant, « Noter un vin bu dehors » le garde dans votre journal, sans toucher à votre cave.',
-          'At friends\' or at a restaurant, “Rate a wine had out” keeps it in your journal without touching your cellar.'),
+          'Chez des amis ou au restaurant, « Noter un vin », dans Ce soir, le garde dans votre journal, sans toucher à votre cave.',
+          'At friends\' or at a restaurant, “Rate a wine”, in Tonight, keeps it in your journal without touching your cellar.'),
       destination: Destination.ceSoir,
     ),
     Astuce(

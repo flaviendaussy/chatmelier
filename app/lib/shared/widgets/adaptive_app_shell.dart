@@ -191,7 +191,7 @@ class _MobileAppShell extends ConsumerWidget {
                   icon: Icons.wine_bar_outlined,
                   color: const Color(0xFFD4AF37),
                   title: l10n?.actionCheckoutBottle ??
-                      (trSi(isFr, 'Déguster / Sortir une bouteille', 'Taste / Checkout a bottle')),
+                      (trSi(isFr, 'Ouvrir une bouteille', 'Open a bottle')),
                   subtitle: l10n?.actionCheckoutBottleSub ??
                       (trSi(isFr, 'Enregistrer une dégustation et sortir du stock', 'Log a tasting and deduct from stock')),
                   onTap: () {
@@ -572,7 +572,7 @@ class _DesktopAppShell extends ConsumerWidget {
                       ),
                       _SidebarActionItem(
                         icon: Icons.shelves,
-                        label: trSi(isFr, 'Meubles & Rayonnages', 'Furniture & Shelves'),
+                        label: trSi(isFr, 'Mes étagères', 'My shelves'),
                         color: const Color(0xFFD4AF37),
                         onTap: () {
                           if (currentCellarId != null) {
@@ -582,13 +582,13 @@ class _DesktopAppShell extends ConsumerWidget {
                       ),
                       _SidebarActionItem(
                         icon: Icons.wine_bar,
-                        label: l10n?.actionCheckoutBottle ?? (trSi(isFr, 'Déguster / Sortir un vin', 'Taste / Checkout wine')),
+                        label: l10n?.actionCheckoutBottle ?? (trSi(isFr, 'Ouvrir une bouteille', 'Open a bottle')),
                         color: const Color(0xFFD4AF37),
                         onTap: () => context.push('/checkout'),
                       ),
                       _SidebarActionItem(
                         icon: Icons.restaurant,
-                        label: trSi(isFr, 'Déguster Hors-Cave', 'Taste Out of Cellar'),
+                        label: trSi(isFr, 'Noter un vin', 'Rate a wine'),
                         color: const Color(0xFFE65100),
                         onTap: () => ExternalTastingDialog.show(context),
                       ),

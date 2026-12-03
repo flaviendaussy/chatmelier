@@ -361,7 +361,7 @@ class BottleContextSheet extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                     icon: const Icon(Icons.remove),
                     onPressed: qtyToAdd > 1 ? () => setDlgState(() => qtyToAdd--) : null,
                   ),
@@ -372,7 +372,7 @@ class BottleContextSheet extends ConsumerWidget {
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                     icon: const Icon(Icons.add),
                     onPressed: () => setDlgState(() => qtyToAdd++),
                   ),
@@ -508,7 +508,7 @@ class BottleContextSheet extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    IconButton.filledTonal(
+                    IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                       icon: const Icon(Icons.remove),
                       onPressed: qtyToMove > 1 ? () => setDlgState(() => qtyToMove--) : null,
                     ),
@@ -516,7 +516,7 @@ class BottleContextSheet extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text('$qtyToMove', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                     ),
-                    IconButton.filledTonal(
+                    IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                       icon: const Icon(Icons.add),
                       onPressed: qtyToMove < bottle.quantity ? () => setDlgState(() => qtyToMove++) : null,
                     ),

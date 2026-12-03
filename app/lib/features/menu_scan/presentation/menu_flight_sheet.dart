@@ -144,7 +144,7 @@ class _MenuFlightSheetState extends State<MenuFlightSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        trSi(isFr, 'Flight Sommelier Dégustation', 'Tasting Wine Flight'),
+                        trSi(isFr, 'Parcours en 3 verres', '3-glass flight'),
                         style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
                       ),
                       Text(
@@ -156,10 +156,10 @@ class _MenuFlightSheetState extends State<MenuFlightSheet> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.share_rounded, color: Color(0xFFD4AF37)),
-                  tooltip: trSi(isFr, 'Partager le flight', 'Share flight'),
+                  tooltip: trSi(isFr, 'Partager le parcours', 'Share the flight'),
                   onPressed: _shareFlight,
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close, color: Colors.white60),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -382,7 +382,7 @@ class _MenuFlightSheetState extends State<MenuFlightSheet> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          trSi(isFr, 'Prix estimé du flight', 'Estimated flight total'),
+                          trSi(isFr, 'Prix estimé du parcours', 'Estimated flight total'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white60, fontSize: 11),

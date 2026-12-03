@@ -65,7 +65,7 @@ class CellarSwitcherSheet extends ConsumerWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              IconButton(
+              IconButton(tooltip: tr('Fermer', 'Close'), 
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -142,7 +142,7 @@ class CellarSwitcherSheet extends ConsumerWidget {
                     roleColor = const Color(0xFF2E7D32);
                     roleIcon = Icons.edit_note;
                   } else {
-                    roleLabel = trSi(isFr, 'Lecture seule', 'Read-only');
+                    roleLabel = trSi(isFr, 'Lecteur', 'Viewer');
                     roleColor = const Color(0xFF6B7280);
                     roleIcon = Icons.visibility;
                   }

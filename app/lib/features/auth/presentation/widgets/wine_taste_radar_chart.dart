@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+
+import '../../../../shared/utils/langue.dart';
 import '../../domain/palais.dart';
 import '../../domain/wine_taste_radar.dart';
 import '../../../../shared/utils/app_motion.dart';
@@ -231,6 +233,15 @@ class WineTasteRadarChart extends StatefulWidget {
     this.surAxe,
   });
 
+  /// Ce que le radar montre, en mots : chaque forme, ses axes et leur valeur sur 10.
+  static String description(List<RadarChartDataset> jeux, List<String> axes) => [
+        for (final j in jeux)
+          '${j.label} : ${[
+            for (var i = 0; i < axes.length && i < j.values.length; i++)
+              tr('{axe} {v} sur 10', '{axe} {v} out of 10', {'axe': axes[i], 'v': j.values[i].round()}),
+          ].join(', ')}',
+      ].join(' ; ');
+
   @override
   State<WineTasteRadarChart> createState() => _WineTasteRadarChartState();
 }
@@ -316,14 +327,20 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
           ),
         );
         final surAxe = widget.surAxe;
-        if (surAxe == null) return radar;
+        // Le lecteur d'écran lit le radar axe par axe (03/12) : une forme ne se voit pas à l'oreille.
+        final lu = Semantics(
+          image: true,
+          label: WineTasteRadarChart.description(widget.datasets.where((d) => d.isVisible).toList(), resolvedAxisLabels),
+          child: radar,
+        );
+        if (surAxe == null) return lu;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) {
             final i = WineTasteRadarChart.axeTouche(details.localPosition, widget.size, resolvedAxisLabels.length);
             if (i != null) surAxe(i);
           },
-          child: radar,
+          child: lu,
         );
       },
     );

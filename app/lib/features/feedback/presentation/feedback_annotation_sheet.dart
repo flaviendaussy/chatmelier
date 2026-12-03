@@ -267,7 +267,7 @@ class _FeedbackAnnotationSheetState extends State<FeedbackAnnotationSheet> {
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'pastille_du_vin.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/mots_du_palais.dart';
@@ -190,11 +192,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 7, right: 8),
-              child: Container(
-                width: 11,
-                height: 11,
-                decoration: BoxDecoration(color: v.colorIndicator, shape: BoxShape.circle),
-              ),
+              child: pastilleDuVin(v),
             ),
             Expanded(
               child: Text.rich(

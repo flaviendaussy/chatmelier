@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../features/cellar/domain/wine.dart';
 import '../../features/cellar/domain/wine_service_advisor.dart';
+import '../utils/langue.dart';
 
 /// Où tombent l'éveil, l'apogée, le déclin et aujourd'hui sur la jauge, entre 0 et 1.
 ///
@@ -91,8 +92,14 @@ class MaturityColorbar extends StatelessWidget {
     final status = wine.windowStatus;
     final statusText = status.phrase.dans(isFr);
     final statusColor = status.color;
+    final f = wine.fenetreEffective;
 
-    return Column(
+    // Le lecteur d'écran lit l'état et l'apogée, pas des couleurs (03/12).
+    return Semantics(
+      label: trSi(isFr, 'Garde : {etat} ; apogée de {pic1} à {pic2}.', 'Ageing: {etat}; peak from {pic1} to {pic2}.',
+          {'etat': statusText, 'pic1': f.peakStart, 'pic2': f.peakEnd}),
+      excludeSemantics: true,
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -146,6 +153,7 @@ class MaturityColorbar extends StatelessWidget {
           ),
         ),
       ],
+    ),
     );
   }
 }

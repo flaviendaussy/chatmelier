@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../auth/presentation/taste_profiles_dialog.dart';
 import '../domain/menu_wine.dart';
@@ -12,6 +13,7 @@ import '../domain/cellar_bridge.dart';
 import '../data/cellar_context_provider.dart';
 import '../data/recent_menus_store.dart';
 import 'fiche_du_vin_de_la_carte.dart';
+import 'pastille_du_vin.dart';
 import 'mes_verres_sheet.dart';
 import '../data/verres_de_la_soiree_store.dart';
 import 'menu_chat_assistant_sheet.dart';
@@ -310,7 +312,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             children: [
               Icon(icone, size: 14, color: const Color(0xFF8B1E3F)),
               const SizedBox(width: 4),
-              Text(libelle, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F))),
+              Text(libelle, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F)))),
             ],
           ),
         ),
@@ -695,8 +697,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       child: _ActionDeLaCarte(
                         key: const Key('discuter_avec_la_carte'),
                         icone: Icons.chat_bubble_rounded,
-                        titre: trSi(isFr, 'Discuter avec la Carte', 'Chat with the Wine List'),
-                        detail: trSi(isFr, 'Accords, conseils', 'Pairings, advice'),
+                        titre: trSi(isFr, 'Demander au sommelier', 'Ask the sommelier'),
+                        detail: trSi(isFr, 'Sur cette carte : accords, conseils', 'About this list: pairings, advice'),
                         fond: const [Color(0xFF33163A), Color(0xFF1E0B24)],
                         accent: const Color(0xFFD4AF37),
                         onTap: () => MenuChatAssistantSheet.show(context, _menu),
@@ -707,7 +709,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       child: _ActionDeLaCarte(
                         key: const Key('parcours_de_verres'),
                         icone: Icons.flight_takeoff_rounded,
-                        titre: trSi(isFr, 'Flight Sommelier 🍷', 'Wine Flight 🍷'),
+                        titre: trSi(isFr, 'Parcours en 3 verres', '3-glass flight'),
                         detail: trSi(isFr, '3 ou 5 verres en ordre', '3 or 5 glasses in order'),
                         fond: const [Color(0xFF1E1F3B), Color(0xFF0F1024)],
                         accent: const Color(0xFFBA68C8),
@@ -730,7 +732,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 hintText: trSi(isFr, 'Rechercher un vin, domaine, cépage, appellation...', 'Search wine, estate, grape, appellation...'),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
+                    ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchCtrl.clear();
@@ -1005,28 +1007,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             ],
             Row(
           children: [
-            // Chat Sommelier Button
-            Expanded(
-              flex: 4,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B1E3F),
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFD4AF37), width: 1.2),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
-                ),
-                onPressed: () => MenuChatAssistantSheet.show(context, _menu),
-                icon: const Icon(Icons.chat_bubble_rounded, size: 16, color: Color(0xFFD4AF37)),
-                label: Text(
-                  trSi(isFr, 'Chat Menu', 'Chat Menu'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-
+            // « Demander au sommelier » est la tuile du haut (03/12) : le doublon « Chat Menu » est parti.
             // Compare Button (active when >= 2 selected)
             Expanded(
               flex: 4,
@@ -1056,7 +1037,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             ),
             const SizedBox(width: 6),
 
-            // Matchmaker Button
+            // L'aide au choix, seul (03/12) ; à table, c'est « Donner son avis ».
             Expanded(
               flex: 4,
               child: OutlinedButton.icon(
@@ -1070,12 +1051,12 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   MenuMatchmakerSheet.show(context, pool);
                 },
                 icon: const Icon(Icons.style_outlined, size: 16, color: Color(0xFFD4AF37)),
-                label: const Text(
-                  'Matchmaker',
+                label: Text(
+                  trSi(isFr, 'Aide au choix', 'Help me choose'),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
-                    color: Color(0xFFD4AF37),
+                    color: accentLisible(context, const Color(0xFFD4AF37)),
                   ),
                 ),
               ),
@@ -1093,19 +1074,35 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   Widget _boutonVerre(MenuWine wine) {
     final carte = carteDeLaSoiree(_menu);
     final pris = ref.watch(verresDeLaSoireeProvider(carte)).contient(wine.id);
-    // Aussi bas que la case du comparatif : la vue compacte reste dense (un IconButton
-    // réserve 48 px de haut et repoussait les vins suivants hors de l'écran).
-    return Tooltip(
-      message: pris ? tr('Retirer de mes verres', 'Remove from my glasses') : tr('Je le goûte', 'I\'m tasting it'),
-      child: InkResponse(
-        radius: 20,
+    final couleur = accentLisible(context, const Color(0xFF8B1E3F));
+    // Une icône seule ne se comprenait pas, et sa cible faisait 25 px (03/12) : un libellé court, et
+    // 44 dp à toucher sans grandir la ligne plus que la case du comparatif.
+    return Semantics(
+      button: true,
+      selected: pris,
+      label: pris ? tr('Retirer de mes verres', 'Remove from my glasses') : tr('Je le goûte', 'I\'m tasting it'),
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('verre-${wine.id}'),
+        borderRadius: BorderRadius.circular(22),
         onTap: () {
           HapticFeedback.selectionClick();
           ref.read(verresDeLaSoireeProvider(carte).notifier).basculer(wine);
         },
-        child: Padding(
-          padding: const EdgeInsets.only(left: 8, right: 2),
-          child: Icon(pris ? Icons.wine_bar : Icons.wine_bar_outlined, size: 21, color: const Color(0xFF8B1E3F)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 6, right: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(pris ? Icons.wine_bar : Icons.wine_bar_outlined, size: 18, color: couleur),
+                const SizedBox(width: 2),
+                Text(pris ? tr('Mon verre', 'My glass') : tr('Goûter', 'Taste'),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: couleur)),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1173,7 +1170,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         onTap: () => _ouvrirLaFiche(wine),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1181,13 +1178,14 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
               // Line 1: Compact Checkbox, Color Dot, Name, Inline Flag, Bottle/Glass Price
               Row(
                 children: [
+                  // 44 dp à toucher (03/12), la case visible garde sa taille : la vue compacte reste dense.
                   SizedBox(
-                    width: 22,
-                    height: 22,
+                    width: 30,
+                    height: 44,
                     child: Checkbox(
                       value: isSelected,
                       activeColor: const Color(0xFF8B1E3F),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       visualDensity: VisualDensity.compact,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       onChanged: (val) {
@@ -1202,14 +1200,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: wine.colorIndicator,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
+                  pastilleDuVin(wine),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Row(
@@ -1287,7 +1278,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
               // différentes, et la seconde vaut souvent plus que la première.
               if (wine.pontDeCave != null)
                 Padding(
-                  padding: const EdgeInsets.only(left: 34, top: 4),
+                  padding: const EdgeInsets.only(left: 36, top: 4),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1324,11 +1315,11 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 ),
 
               if (_ligneAPrixEgal(wine, isDark, taille: 11) case final ligne?)
-                Padding(padding: const EdgeInsets.only(left: 34, top: 4), child: ligne),
+                Padding(padding: const EdgeInsets.only(left: 36, top: 4), child: ligne),
 
               // Line 2: Origin & Producer + Glass Price / Match score
               Padding(
-                padding: const EdgeInsets.only(left: 34, top: 2),
+                padding: const EdgeInsets.only(left: 36, top: 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -1382,7 +1373,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   (wine.isWhite && wine.metrics.minerality > 0) ||
                   (wine.sommelierComment != null && wine.sommelierComment!.isNotEmpty)) ...[
                 Padding(
-                  padding: const EdgeInsets.only(left: 34, top: 3),
+                  padding: const EdgeInsets.only(left: 36, top: 3),
                   child: Row(
                     children: [
                       if (wine.isRed && wine.metrics.tannins > 0)
@@ -1535,14 +1526,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: wine.colorIndicator,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
+                            pastilleDuVin(wine),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
@@ -1572,7 +1556,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       if (_menu.ardoise && wine.glassPrices.isNotEmpty) ...[
                         Text(
                           wine.glassPrices.map((g) => '${_prix(g.price)}/${g.format}').join(' • '),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF8B1E3F)),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: accentLisible(context, const Color(0xFF8B1E3F))),
                         ),
                         if (wine.bottlePrice != null)
                           Text('${_prix(wine.bottlePrice!)}/${wine.uniteDuPrix()}',

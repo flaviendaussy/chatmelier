@@ -5,6 +5,7 @@ import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
@@ -942,7 +943,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             icon: const Icon(Icons.mic, color: Color(0xFF8B1E3F)),
             onPressed: _showVoiceDictationDialog,
           ),
-          IconButton(
+          IconButton(tooltip: tr('Fermer', 'Close'), 
             icon: const Icon(Icons.close),
             onPressed: () => _confirmClose(context),
           ),
@@ -2037,7 +2038,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close, size: 18, color: Colors.grey),
                   onPressed: () => setState(() => _tastingPhoto = null),
                 ),
@@ -2156,7 +2157,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   const SizedBox(width: 6),
                   Text(
                     l10n.tastingBottleRemoved,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                   ),
                 ],
               ),
@@ -2329,7 +2330,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                         style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                         onPressed: () => TastingPedagogySheet.show(context, report: report),
                         child: Text(tr('Le débrief complet du sommelier', 'The sommelier\'s full debrief'),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF8B1E3F))),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFF8B1E3F)))),
                       ),
                     ),
                   ],
@@ -3014,7 +3015,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                           ],
                         ),
                       ),
-                      IconButton(
+                      IconButton(tooltip: tr('Fermer', 'Close'), 
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -3296,7 +3297,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               const SizedBox(width: 8),
               Text(
                 l10n.tastingConclaveSummary,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF8B1E3F)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: accentLisible(context, const Color(0xFF8B1E3F))),
               ),
             ],
           ),
@@ -3365,7 +3366,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   if (_r.aromes.isNotEmpty || _r.aromesLibres.isNotEmpty)
                     Text(
                       tr('{v1} sélectionné(s)', '{v1} selected', {'v1': _r.aromes.length + _r.aromesLibres.length}),
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF8B1E3F), fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.w600),
                     ),
                 ],
               ),
@@ -3507,7 +3508,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               Center(
                 child: Text(
                   emojiDescs[_r.visage],
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF8B1E3F)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFF8B1E3F))),
                 ),
               ),
               Slider(

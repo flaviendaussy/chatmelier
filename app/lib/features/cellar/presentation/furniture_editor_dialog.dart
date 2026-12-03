@@ -270,7 +270,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                         style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: tr('Fermer', 'Close'), 
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -417,7 +417,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                       const SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          IconButton(
+                                          IconButton(tooltip: tr('Un de moins', 'One less'), 
                                             visualDensity: VisualDensity.compact,
                                             icon: const Icon(Icons.remove, size: 18),
                                             onPressed: _columns > 2 ? () => _updateDimensions(_columns - 1, _rows) : null,
@@ -427,7 +427,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                                 textAlign: TextAlign.center,
                                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                                           ),
-                                          IconButton(
+                                          IconButton(tooltip: tr('Un de plus', 'One more'), 
                                             visualDensity: VisualDensity.compact,
                                             icon: const Icon(Icons.add, size: 18),
                                             onPressed: _columns < 12 ? () => _updateDimensions(_columns + 1, _rows) : null,
@@ -457,7 +457,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                       const SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          IconButton(
+                                          IconButton(tooltip: tr('Un de moins', 'One less'), 
                                             visualDensity: VisualDensity.compact,
                                             icon: const Icon(Icons.remove, size: 18),
                                             onPressed: _rows > 1 ? () => _updateDimensions(_columns, _rows - 1) : null,
@@ -467,7 +467,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                                 textAlign: TextAlign.center,
                                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                                           ),
-                                          IconButton(
+                                          IconButton(tooltip: tr('Un de plus', 'One more'), 
                                             visualDensity: VisualDensity.compact,
                                             icon: const Icon(Icons.add, size: 18),
                                             onPressed: _rows < 14 ? () => _updateDimensions(_columns, _rows + 1) : null,
@@ -645,7 +645,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                 const SizedBox(height: 12),
                                 Row(
                                   children: [
-                                    IconButton.filledTonal(
+                                    IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                                       visualDensity: VisualDensity.compact,
                                       icon: const Icon(Icons.remove, size: 18),
                                       onPressed: _rows > 1 ? () => _updateDimensions(1, _rows - 1) : null,
@@ -657,7 +657,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                                       ),
                                     ),
-                                    IconButton.filledTonal(
+                                    IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                                       visualDensity: VisualDensity.compact,
                                       icon: const Icon(Icons.add, size: 18),
                                       onPressed: _rows < 14 ? () => _updateDimensions(1, _rows + 1) : null,

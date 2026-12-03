@@ -76,7 +76,7 @@ void main() {
     for (final texte in [
       'Scanner la carte des vins',
       'Rejoindre une table',
-      'Noter un vin bu dehors',
+      'Noter un vin',
       'Ouvrir une bouteille',
       'Quel vin pour mon plat ?',
     ]) {
@@ -87,7 +87,7 @@ void main() {
     // Caro, 24/10 et 29/11 : « À l'extérieur » au-dessus des deux tuiles, la carte en dessous.
     double y(String t) => tester.getTopLeft(find.text(t)).dy;
     expect(y('À L\'EXTÉRIEUR'), lessThan(y('Rejoindre une table')));
-    expect(y('Noter un vin bu dehors'), lessThan(y('Scanner la carte des vins')));
+    expect(y('Noter un vin'), lessThan(y('Scanner la carte des vins')));
     expect(y('Scanner la carte des vins'), lessThan(y('À LA MAISON')));
     expect(find.text('À L\'EXTÉRIEUR'), findsOneWidget);
 

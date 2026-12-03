@@ -204,7 +204,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
                     ],
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
+                IconButton(tooltip: tr('Fermer', 'Close'), icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
               ],
             ),
           ),

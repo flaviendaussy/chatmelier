@@ -1159,7 +1159,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
+          leading: IconButton(tooltip: tr('Retour', 'Back'), 
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => context.pop(),
           ),
@@ -1556,17 +1556,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                               const Icon(Icons.add, size: 16, color: Colors.grey),
                               Column(
                                 children: [
-                                  Text(l10n?.reviewStockAddition ?? 'Ajout', style: const TextStyle(fontSize: 11, color: Color(0xFFD4AF37), fontWeight: FontWeight.bold)),
+                                  Text(l10n?.reviewStockAddition ?? 'Ajout', style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold)),
                                   const SizedBox(height: 2),
-                                  Text('+$_quantity', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37))),
+                                  Text('+$_quantity', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37)))),
                                 ],
                               ),
                               const Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
                               Column(
                                 children: [
-                                  Text(l10n?.reviewStockNewTotal ?? 'Nouveau total', style: const TextStyle(fontSize: 11, color: Color(0xFF8B1E3F), fontWeight: FontWeight.bold)),
+                                  Text(l10n?.reviewStockNewTotal ?? 'Nouveau total', style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold)),
                                   const SizedBox(height: 2),
-                                  Text('$totalStock', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F))),
+                                  Text('$totalStock', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F)))),
                                 ],
                               ),
                             ],
@@ -1579,7 +1579,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                           children: [
                             Text(l10n?.reviewQuantityToAdd ?? 'Quantité à ajouter :', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                             const Spacer(),
-                            IconButton.filledTonal(
+                            IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                               visualDensity: VisualDensity.compact,
                               onPressed: _quantity > 1
                                   ? () {
@@ -1612,7 +1612,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                                 },
                               ),
                             ),
-                            IconButton.filledTonal(
+                            IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                               visualDensity: VisualDensity.compact,
                               onPressed: () {
                                 setState(() {
@@ -1673,7 +1673,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         children: [
                           Text(
                             trSi(isFr, 'Vin identifié par l\'IA Sommelier ✨', 'Wine identified by Sommelier AI ✨'),
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF8B1E3F)),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: accentLisible(context, const Color(0xFF8B1E3F))),
                           ),
                           Text(
                             trSi(isFr, 'Informations extraites de votre étiquette. Vérifiez ou ajustez les détails ci-dessous.', 'Information extracted from your label. Verify or adjust the details below.'),
@@ -1752,7 +1752,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                               right: 12,
                               child: CircleAvatar(
                                 backgroundColor: Colors.black54,
-                                child: IconButton(
+                                child: IconButton(tooltip: tr('Fermer', 'Close'), 
                                   icon: const Icon(Icons.close, color: Colors.white),
                                   onPressed: () => Navigator.of(ctx).pop(),
                                 ),
@@ -2086,7 +2086,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       children: [
                         Text(trSi(isFr, 'Quantité :', 'Quantity:'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                         const Spacer(),
-                        IconButton.filledTonal(
+                        IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                           visualDensity: VisualDensity.compact,
                           onPressed: _quantity > 1
                               ? () {
@@ -2119,7 +2119,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                             },
                           ),
                         ),
-                        IconButton.filledTonal(
+                        IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
                             setState(() {

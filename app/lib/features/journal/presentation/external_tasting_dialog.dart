@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../shared/services/nearby_places_service.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/widgets/bottle_image_view.dart';
 import '../../scan/data/scan_service.dart';
@@ -816,7 +817,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                   icon: const Icon(Icons.person_add, size: 15, color: Color(0xFF8B1E3F)),
                   label: Text(
                     '+ ${l10n.checkoutAddGuest}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                   ),
                 ),
               ],

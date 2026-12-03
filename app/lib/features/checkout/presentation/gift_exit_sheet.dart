@@ -218,7 +218,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),
                   const Spacer(),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                     onPressed: _quantite > 1 ? () => setState(() => _quantite--) : null,
                     icon: const Icon(Icons.remove),
                   ),
@@ -228,7 +228,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
                         style: const TextStyle(
                             fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                     onPressed:
                         _quantite < maxQte ? () => setState(() => _quantite++) : null,
                     icon: const Icon(Icons.add),

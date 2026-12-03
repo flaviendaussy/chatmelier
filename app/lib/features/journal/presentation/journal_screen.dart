@@ -324,7 +324,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           const BoutonSommelier(),
           IconButton(
             icon: const Icon(Icons.add_circle_outline, color: Color(0xFF8B1E3F)),
-            tooltip: trSi(isFr, 'Dégustation Hors-Cave (Restaurant, Amis)', 'Out-of-Cellar Tasting (Restaurant, Friends)'),
+            tooltip: trSi(isFr, 'Noter un vin (restaurant, amis)', 'Rate a wine (restaurant, friends)'),
             onPressed: () => ExternalTastingDialog.show(context),
           ),
         ],
@@ -333,7 +333,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         heroTag: 'journal_external_tasting_fab',
         onPressed: () => ExternalTastingDialog.show(context),
         icon: const Icon(Icons.restaurant),
-        label: Text(trSi(isFr, 'Déguster Hors-Cave', 'Taste Out-of-Cellar')),
+        label: Text(trSi(isFr, 'Noter un vin', 'Rate a wine')),
         backgroundColor: const Color(0xFF8B1E3F),
         foregroundColor: Colors.white,
       ),
@@ -365,7 +365,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         (trSi(isFr, 'Dégustez et sortez une bouteille de votre cave, notez un vin bu au restaurant ou scannez une carte.', 'Taste and check out a bottle from your cellar, rate a wine at a restaurant or scan a menu.')),
                     action: FilledButton.icon(
                       icon: const Icon(Icons.restaurant_menu),
-                      label: Text(trSi(isFr, 'Noter un vin hors-cave (Restaurant, Amis)', 'Log out-of-cellar wine (Restaurant, Friends)')),
+                      label: Text(trSi(isFr, 'Noter un vin (restaurant, amis)', 'Rate a wine (restaurant, friends)')),
                       style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF8B1E3F),
                           foregroundColor: Colors.white),
@@ -412,7 +412,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                             prefixIcon:
                                 const Icon(Icons.search, color: Color(0xFF8B1E3F)),
                             suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
+                                ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                                     icon: const Icon(Icons.clear, size: 18),
                                     onPressed: () {
                                       _searchController.clear();
@@ -494,7 +494,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                               FilterChip(
                                 avatar: const Text('🍽️',
                                     style: TextStyle(fontSize: 12)),
-                                label: Text(trSi(isFr, 'Hors-Cave', 'Out-of-Cellar')),
+                                label: Text(trSi(isFr, 'Hors cave', 'Outside the cellar')),
                                 selected: _selectedOriginFilter == 'external',
                                 selectedColor:
                                     Colors.orange.withValues(alpha: 0.2),
@@ -1020,7 +1020,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         color: Colors.orange.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(trSi(isFr, '🍽️ Hors-Cave', '🍽️ Out-of-Cellar'),
+                      child: Text(trSi(isFr, '🍽️ Hors cave', '🍽️ Outside the cellar'),
                           style: const TextStyle(
                               fontSize: 10.5, color: Colors.deepOrange)),
                     )

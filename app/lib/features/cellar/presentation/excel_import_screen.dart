@@ -451,7 +451,7 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                                             ),
                                             const Spacer(),
                                             // Quantity stepper
-                                            IconButton(
+                                            IconButton(tooltip: tr('Un de moins', 'One less'), 
                                               visualDensity: VisualDensity.compact,
                                               icon: const Icon(Icons.remove, size: 16),
                                               onPressed: wine.quantity > 1
@@ -459,7 +459,7 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                                                   : null,
                                             ),
                                             Text('x${wine.quantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                            IconButton(
+                                            IconButton(tooltip: tr('Un de plus', 'One more'), 
                                               visualDensity: VisualDensity.compact,
                                               icon: const Icon(Icons.add, size: 16),
                                               onPressed: () => setState(() => wine.quantity++),

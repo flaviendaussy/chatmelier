@@ -314,7 +314,7 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
                 padding: const EdgeInsets.only(top: 12),
                 child: _cible(
                   actif: _choix == null,
-                  child: IconButton.filledTonal(
+                  child: IconButton.filledTonal(tooltip: tr('Demander au sommelier', 'Ask the sommelier'), 
                     iconSize: 44,
                     onPressed: () => _repondre(
                         0,

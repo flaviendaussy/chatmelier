@@ -490,7 +490,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -871,7 +871,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
               child: TextFormField(
                 controller: _cuveeParcelCtrl,
                 decoration: InputDecoration(
-                  labelText: tr('Cuvée / Lieu-dit / Parcelle', 'Cuvée / lieu-dit / plot'),
+                  labelText: tr('Cuvée / Parcelle :', 'Cuvée / plot:'),
                   hintText: tr('ex: Les Amoureuses', 'e.g. Les Amoureuses'),
                   border: const OutlineInputBorder(),
                 ),
@@ -1209,7 +1209,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
             Expanded(
               child: Row(
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       final val = int.tryParse(_quantityCtrl.text) ?? 0;
@@ -1236,7 +1236,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
                     ),
                   ),
                   const SizedBox(width: 4),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       final val = int.tryParse(_quantityCtrl.text) ?? 0;

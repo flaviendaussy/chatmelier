@@ -116,7 +116,7 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),

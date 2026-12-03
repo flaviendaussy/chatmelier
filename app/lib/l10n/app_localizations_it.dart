@@ -39,7 +39,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get actionAddBottleSub => 'Scansiona etichetta o inserimento manuale';
 
   @override
-  String get actionCheckoutBottle => 'Degusta / Stappa una bottiglia';
+  String get actionCheckoutBottle => 'Apri una bottiglia';
 
   @override
   String get actionCheckoutBottleSub =>
@@ -1947,7 +1947,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get checkoutActionAerationTimer => 'Timer di aerazione ⏱️';
 
   @override
-  String get externalTastingTitle => 'Degustazione fuori cantina';
+  String get externalTastingTitle => 'Annota un vino';
 
   @override
   String get externalTastingSubtitle =>

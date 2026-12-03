@@ -413,7 +413,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -485,7 +485,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          IconButton.filledTonal(
+                          IconButton.filledTonal(tooltip: tr('Rejouer', 'Replay'), 
                             icon: const Icon(Icons.replay),
                             onPressed: _resetTimer,
                           ),

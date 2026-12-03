@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
@@ -472,7 +473,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                         ],
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: tr('Fermer', 'Close'), 
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -994,7 +995,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            leading: IconButton(
+            leading: IconButton(tooltip: tr('Retour', 'Back'), 
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               onPressed: () {
                 if (context.canPop()) {
@@ -1381,7 +1382,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                       icon: const Icon(Icons.room_service_outlined, color: Color(0xFFD4AF37)),
                       label: Text(
                         trSi(isFr, 'Mode Sommelier à Table (Service & Notes)', 'Table Sommelier Mode (Service & Notes)'),
-                        style: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.bold),
+                        style: TextStyle(color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFFD4AF37), width: 1.4),
@@ -1728,7 +1729,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 ),
                                 icon: const Text('👨‍🍳', style: TextStyle(fontSize: 16)),
                                 label: Text(
-                                  trSi(isFr, 'Que cuisiner avec ce vin ? (Accords Inversés)', 'What to cook with this wine? (Reverse Pairings)'),
+                                  trSi(isFr, 'Que cuisiner avec ?', 'What to cook with it?'),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                 ),
                                 onPressed: () => WineReverseFoodPairingSheet.show(context, wine),
@@ -1963,21 +1964,23 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
+                                              // Lisible dans les deux thèmes (03/12) : du blanc sur un fond presque blanc
+                                              // disparaissait en thème clair, l'or sur crème aussi.
                                               Text(
                                                 trSi(isFr, 'Temps passé en fût & Élevage', 'Barrel Aging Duration & Method'),
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Color(0xFFD4AF37),
+                                                  color: accentLisible(context, const Color(0xFFD4AF37)),
                                                 ),
                                               ),
                                               const SizedBox(height: 3),
                                               Text(
                                                 oenology.barrelAgingDuration!,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Colors.white,
+                                                  color: theme.colorScheme.onSurface,
                                                 ),
                                               ),
                                             ],
@@ -2565,7 +2568,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                       icon: const Icon(Icons.edit_note, size: 18, color: Color(0xFFD4AF37)),
                       label: Text(
                         trSi(isFr, '+ Ajouter une note personnelle (souvenirs, circonstances d\'achat...)', '+ Add a personal note (memories, purchase context...)'),
-                        style: const TextStyle(fontSize: 13, color: Color(0xFFD4AF37), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.w600),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
@@ -3038,17 +3041,17 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 const Icon(Icons.add, size: 16, color: Colors.grey),
                                 Column(
                                   children: [
-                                    Text(trSi(isFr, 'Ajout', 'Added'), style: const TextStyle(fontSize: 11, color: Color(0xFFD4AF37), fontWeight: FontWeight.bold)),
+                                    Text(trSi(isFr, 'Ajout', 'Added'), style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold)),
                                     const SizedBox(height: 2),
-                                    Text('+$extraQty', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37))),
+                                    Text('+$extraQty', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37)))),
                                   ],
                                 ),
                                 const Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
                                 Column(
                                   children: [
-                                    Text(trSi(isFr, 'Nouveau total', 'New total'), style: const TextStyle(fontSize: 11, color: Color(0xFF8B1E3F), fontWeight: FontWeight.bold)),
+                                    Text(trSi(isFr, 'Nouveau total', 'New total'), style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold)),
                                     const SizedBox(height: 2),
-                                    Text('$currentTotal', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F))),
+                                    Text('$currentTotal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F)))),
                                   ],
                                 ),
                               ],
@@ -3063,7 +3066,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 flex: 3,
                                 child: Text(trSi(isFr, 'Quantité ajoutée :', 'Added quantity:'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                                 visualDensity: VisualDensity.compact,
                                 onPressed: extraQty > 1 ? () => updateByDelta(-1) : null,
                                 icon: const Icon(Icons.remove, size: 18),
@@ -3091,7 +3094,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   },
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => updateByDelta(1),
                                 icon: const Icon(Icons.add, size: 18),
@@ -3107,10 +3110,10 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 flex: 3,
                                 child: Text(
                                   trSi(isFr, 'Nouveau stock total :', 'New total stock:'),
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF8B1E3F)),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                                 visualDensity: VisualDensity.compact,
                                 onPressed: extraQty > 1 ? () => updateByDelta(-1) : null,
                                 icon: const Icon(Icons.remove, size: 18),
@@ -3121,7 +3124,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   controller: totalCtrl,
                                   keyboardType: TextInputType.number,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF8B1E3F)),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                   decoration: InputDecoration(
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
@@ -3138,7 +3141,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   },
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => updateByDelta(1),
                                 icon: const Icon(Icons.add, size: 18),

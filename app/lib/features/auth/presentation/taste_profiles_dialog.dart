@@ -4,6 +4,7 @@ import '../data/taste_profile_service.dart';
 import '../domain/taste_profile.dart';
 import 'taste_profile_radar_screen.dart';
 import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
@@ -181,7 +182,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                               ),
                                               child: Text(
                                                 tr('Principal', 'Main'),
-                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                               ),
                                             ),
                                           ],
@@ -195,12 +196,12 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                     ],
                                   ),
                                 ),
-                                IconButton(
+                                IconButton(tooltip: tr('Modifier', 'Edit'), 
                                   icon: const Icon(Icons.edit_outlined, size: 20),
                                   onPressed: () => _showEditProfileSheet(profile),
                                 ),
                                 if (!profile.isPrimary)
-                                  IconButton(
+                                  IconButton(tooltip: tr('Supprimer', 'Delete'), 
                                     icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
                                     onPressed: () async {
                                       final conteneur = ProviderScope.containerOf(context, listen: false);
@@ -250,7 +251,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                     const SizedBox(width: 6),
                                     Text(
                                       tr('Voir le radar de ce profil', 'See this profile\'s taste radar'),
-                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                     ),
                                     const Spacer(),
                                     const Icon(Icons.arrow_forward_ios, size: 10, color: Color(0xFF8B1E3F)),

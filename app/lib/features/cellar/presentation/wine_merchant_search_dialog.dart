@@ -246,7 +246,7 @@ class _WineMerchantSearchDialogState extends ConsumerState<WineMerchantSearchDia
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -277,7 +277,7 @@ class _WineMerchantSearchDialogState extends ConsumerState<WineMerchantSearchDia
                         padding: EdgeInsets.all(12),
                         child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                       )
-                    : IconButton(
+                    : IconButton(tooltip: tr('Suivant', 'Next'), 
                         icon: const Icon(Icons.arrow_forward),
                         onPressed: () => _performSearch(_searchCtrl.text),
                       ),

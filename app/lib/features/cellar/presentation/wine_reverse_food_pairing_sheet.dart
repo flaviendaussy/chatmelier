@@ -125,7 +125,7 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                         ],
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: tr('Fermer', 'Close'), 
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),

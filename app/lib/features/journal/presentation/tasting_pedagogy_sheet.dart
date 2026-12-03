@@ -103,7 +103,7 @@ class TastingPedagogySheet extends StatelessWidget {
                         ],
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: tr('Fermer', 'Close'), 
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),

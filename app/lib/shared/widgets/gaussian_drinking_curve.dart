@@ -120,7 +120,13 @@ class GaussianDrinkingCurve extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        SizedBox(
+        // Le lecteur d'écran lit ce que la courbe dessine (03/12).
+        Semantics(
+          image: true,
+          label: tr('Courbe de garde : à boire de {debut} à {fin}, apogée de {pic1} à {pic2} ; nous sommes en {annee}.',
+              'Drinking curve: drink from {debut} to {fin}, peak from {pic1} to {pic2}; it is now {annee}.',
+              {'debut': drinkStart, 'fin': drinkEnd, 'pic1': peakStart, 'pic2': peakEnd, 'annee': currentYear}),
+          child: SizedBox(
           height: height,
           width: double.infinity,
           child: CustomPaint(
@@ -138,7 +144,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
               isFr: isFr,
             ),
           ),
-        ),
+        )),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(10),

@@ -103,7 +103,7 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr('Opportunités de cave', 'Cellar opportunities'),
+                        tr('Équilibre de ma cave', 'My cellar\'s balance'),
                         style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       Text(

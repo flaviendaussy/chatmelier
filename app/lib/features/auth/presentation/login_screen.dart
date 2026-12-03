@@ -607,8 +607,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                   const SizedBox(height: 20),
 
                   // Tab Views
+                  // Grandit avec les grands caractères (03/12) : à 380 fixes, le formulaire se coupait.
                   SizedBox(
-                    height: 380,
+                    height: MediaQuery.textScalerOf(context).scale(380).clamp(380.0, 760.0),
                     child: TabBarView(
                       controller: _tabController,
                       children: [

@@ -1072,7 +1072,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
               _cave
                   ? Tab(icon: const Icon(Icons.inventory_2_outlined, size: 20), text: trSi(isFr, 'La cave', 'The cellar'))
                   : Tab(icon: const Icon(Icons.menu_book_rounded, size: 20), text: trSi(isFr, 'Carte des Vins', 'Wine List')),
-              if (!_cave) Tab(icon: const Icon(Icons.wine_bar_rounded, size: 20), text: trSi(isFr, 'Flights', 'Flights')),
+              if (!_cave) Tab(icon: const Icon(Icons.wine_bar_rounded, size: 20), text: trSi(isFr, 'Parcours en 3 verres', '3-glass flight')),
               Tab(icon: const Icon(Icons.restaurant_rounded, size: 20), text: trSi(isFr, 'Accords Mets', 'Food Match')),
             ],
           ),
@@ -1557,7 +1557,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
             hintStyle: const TextStyle(color: Colors.white38),
             prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFD4AF37), size: 20),
             suffixIcon: _wineSearchQuery.isNotEmpty
-                ? IconButton(
+                ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                     icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
                     onPressed: () {
                       _wineSearchCtrl.clear();
@@ -1887,7 +1887,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          trSi(isFr, 'Parcours Dégustation (Flights)', 'Tasting Flights'),
+                          trSi(isFr, 'Parcours en 3 verres', '3-glass flight'),
                           style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         Text(
@@ -2137,7 +2137,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                   hintStyle: const TextStyle(color: Colors.white38),
                   prefixIcon: const Icon(Icons.restaurant_menu_rounded, color: Color(0xFFD4AF37), size: 20),
                   suffixIcon: _dishSearchCtrl.text.isNotEmpty
-                      ? IconButton(
+                      ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                           icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
                           onPressed: () {
                             _dishSearchCtrl.clear();

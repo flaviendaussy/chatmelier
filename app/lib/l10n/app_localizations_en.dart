@@ -39,7 +39,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionAddBottleSub => 'Scan label or manual entry';
 
   @override
-  String get actionCheckoutBottle => 'Taste / Checkout bottle';
+  String get actionCheckoutBottle => 'Open a bottle';
 
   @override
   String get actionCheckoutBottleSub => 'Record tasting & decrement stock';
@@ -1932,7 +1932,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkoutActionAerationTimer => 'Aeration timer ⏱️';
 
   @override
-  String get externalTastingTitle => 'Out-of-Cellar Tasting';
+  String get externalTastingTitle => 'Rate a wine';
 
   @override
   String get externalTastingSubtitle =>

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/taste_profile_service.dart';
 import '../domain/taste_evidence.dart';
+import '../../../shared/utils/langue.dart';
 
 /// Montre ce qui a construit le profil de goût, dans l'ordre où c'est arrivé.
 ///
@@ -89,7 +90,7 @@ class _TasteEvidenceContent extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  IconButton(
+                  IconButton(tooltip: tr('Fermer', 'Close'), 
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),

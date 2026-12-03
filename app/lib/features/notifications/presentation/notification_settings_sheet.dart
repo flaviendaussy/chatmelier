@@ -168,7 +168,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),

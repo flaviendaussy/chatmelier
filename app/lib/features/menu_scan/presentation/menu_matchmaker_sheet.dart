@@ -578,7 +578,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        trSi(isFr, 'Le Sommelier Matchmaker', 'Sommelier Matchmaker'),
+                        trSi(isFr, 'Aide au choix', 'Help me choose'),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
                       ),
                       Text(
@@ -590,7 +590,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -1205,7 +1205,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
             ),
             onPressed: _reset,
             icon: const Icon(Icons.refresh),
-            label: Text(trSi(isFr, 'Recommencer le Matchmaker', 'Restart Matchmaker')),
+            label: Text(trSi(isFr, 'Recommencer', 'Start again')),
           ),
         ],
       ),

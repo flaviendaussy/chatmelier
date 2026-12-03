@@ -88,7 +88,7 @@ class _TableMatchmakerSheetState extends State<TableMatchmakerSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      trSi(fr, 'Le matchmaker de la table', 'The table matchmaker'),
+                      trSi(fr, 'Donner son avis', 'Give your view'),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
                     ),
                   ),

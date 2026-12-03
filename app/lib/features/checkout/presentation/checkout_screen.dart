@@ -28,6 +28,7 @@ import '../../journal/data/tasting_ai_assistant_service.dart';
 import '../../../config/router.dart';
 import '../data/post_tasting_notification_service.dart';
 import '../../offline/data/offline_storage_service.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -1191,17 +1192,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      IconButton(
+                      IconButton(tooltip: tr('Un de moins', 'One less'), 
                         icon: const Icon(Icons.remove_circle_outline, color: Color(0xFFD4AF37)),
                         onPressed: tempMin > 10 ? () => setDlgState(() => tempMin -= 5) : null,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         '$tempMin min',
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37)),
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37))),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
+                      IconButton(tooltip: tr('Un de plus', 'One more'), 
                         icon: const Icon(Icons.add_circle_outline, color: Color(0xFFD4AF37)),
                         onPressed: tempMin < 180 ? () => setDlgState(() => tempMin += 5) : null,
                       ),
@@ -1486,7 +1487,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       appBar: AppBar(
         title: Text(l10n?.checkoutTitle ?? tr('Déguster & Sortir de la Cave', 'Taste & take out of the cellar')),
         leading: widget.bottleId == null
-            ? IconButton(
+            ? IconButton(tooltip: tr('Retour', 'Back'), 
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => setState(() => _selectedBottle = null),
               )
@@ -1602,7 +1603,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                     onPressed: _consumeCount > 1 ? () => setState(() => _consumeCount--) : null,
                     icon: const Icon(Icons.remove),
                   ),
@@ -1610,7 +1611,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text('$_consumeCount', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                     onPressed: _consumeCount < maxQty ? () => setState(() => _consumeCount++) : null,
                     icon: const Icon(Icons.add),
                   ),
@@ -1638,7 +1639,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   icon: const Icon(Icons.person_add, size: 15, color: Color(0xFF8B1E3F)),
                   label: Text(
                     '+ ${l10n?.checkoutAddGuest ?? tr("Ajouter un convive", 'Add a guest')}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                   ),
                 ),
               ],
@@ -1793,11 +1794,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.star, size: 16, color: Colors.white),
+                            // Du brun foncé sur l'or (03/12) : le blanc n'y avait que 2 de contraste.
+                            const Icon(Icons.star, size: 16, color: Color(0xFF2B1D0E)),
                             const SizedBox(width: 4),
                             Text(
                               _noteTouchee ? '${_rating.toStringAsFixed(1)} / 10' : '— / 10',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              style: const TextStyle(color: Color(0xFF2B1D0E), fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ],
                         ),
@@ -1835,7 +1837,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     : (_rating >= 6.0
                                         ? (l10n?.ratingPleasant ?? tr('👍 Agréable', '👍 Pleasant'))
                                         : (l10n?.ratingPassable ?? tr('Passable', 'Fair'))))),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFD4AF37)),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFFD4AF37))),
                       ),
                       const Text('10.0', style: TextStyle(fontSize: 11, color: Colors.grey)),
                     ],
@@ -2191,7 +2193,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(width: 8),
               Text(
                 l10n?.checkoutSommelierServiceAdvice ?? tr('Conseils Sommelier de Service', 'Sommelier\'s serving tips'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFD4AF37)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37))),
               ),
               const Spacer(),
               InkWell(
@@ -2211,7 +2213,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       const SizedBox(width: 4),
                       Text(
                         l10n?.checkoutHistoryAnecdotes ?? tr('Histoire & Anecdotes', 'History & anecdotes'),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                       ),
                     ],
                   ),

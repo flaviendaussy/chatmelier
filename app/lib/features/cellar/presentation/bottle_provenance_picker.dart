@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/wine_merchant_service.dart';
 import 'wine_merchant_search_dialog.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 
 class BottleProvenancePicker extends ConsumerStatefulWidget {
@@ -158,7 +159,7 @@ class _BottleProvenancePickerState extends ConsumerState<BottleProvenancePicker>
                     const SizedBox(height: 6),
                     Text(
                       tr('🏪 Caviste sélectionné : {detailsCtrl_text}', '🏪 Wine shop selected: {detailsCtrl_text}', {'detailsCtrl_text': _detailsCtrl.text}),
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF8B1E3F), fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 12, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold),
                     ),
                   ],
                 ],
@@ -169,7 +170,7 @@ class _BottleProvenancePickerState extends ConsumerState<BottleProvenancePicker>
               controller: _detailsCtrl,
               decoration: InputDecoration(
                 hintText: tr('Nom du caviste...', 'Wine shop name...'),
-                suffixIcon: IconButton(
+                suffixIcon: IconButton(tooltip: tr('Rechercher', 'Search'), 
                   icon: const Icon(Icons.search),
                   onPressed: () async {
                     final selected = await WineMerchantSearchDialog.show(context);

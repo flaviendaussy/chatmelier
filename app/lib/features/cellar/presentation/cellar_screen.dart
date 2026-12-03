@@ -704,7 +704,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
           // Mode Shelves (Meubles & Rayonnages)
           IconButton(
             icon: const Icon(Icons.shelves, color: Color(0xFFD4AF37)),
-            tooltip: trSi(isFr, 'Meubles & Rayonnages (Mode Shelves)', 'Furniture & Shelves (Shelf View)'),
+            tooltip: trSi(isFr, 'Mes étagères', 'My shelves'),
             onPressed: () {
               final cid = currentCellarId;
               if (cid != null) {
@@ -785,7 +785,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                   hintText: l10n?.searchWinePlaceholder ?? (trSi(isFr, 'Rechercher un millésime, domaine, appellation...', 'Search vintage, estate, appellation...')),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
+                      ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                           icon: const Icon(Icons.clear),
                           onPressed: () {
                             _searchController.clear();
@@ -1102,7 +1102,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                                         ),
                                         child: Text(
                                           '${displayedBottles.fold<int>(0, (sum, b) => sum + b.quantity)}',
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                         ),
                                       ),
                                     ],
@@ -1283,7 +1283,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             ActionChip(
               avatar: const Text('📊', style: TextStyle(fontSize: 14)),
               label: Text(
-                trSi(isFr, 'Opportunités de Cave', 'Cellar opportunities'),
+                trSi(isFr, 'Équilibre de ma cave', 'My cellar\'s balance'),
                 style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF2E7D32))),
               ),
               backgroundColor: Theme.of(context).brightness == Brightness.dark

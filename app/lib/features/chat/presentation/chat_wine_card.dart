@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 
 class ChatWineCardData {
@@ -280,7 +281,7 @@ class ChatWineCard extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               '${data.name} (${data.vintage ?? "NV"})',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+              style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
             ),
             const SizedBox(height: 12),
             Container(

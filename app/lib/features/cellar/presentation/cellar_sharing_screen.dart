@@ -9,6 +9,7 @@ import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../notifications/presentation/notification_pre_permission_dialog.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -320,7 +321,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                               children: [
                                 const Icon(Icons.visibility, size: 16, color: Color(0xFF6B7280)),
                                 const SizedBox(width: 6),
-                                Text(tr('Lecture seule', 'Read only')),
+                                Text(tr('Lecteur', 'Viewer')),
                               ],
                             ),
                           ),
@@ -393,7 +394,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                             ? tr('👑 Propriétaire', '👑 Owner')
                             : (role == 'editor'
                                 ? tr('✍️ Lecture & Écriture', '✍️ Read & write')
-                                : tr('👁️ Lecture seule', '👁️ Read only')),
+                                : tr('👁️ Lecteur', '👁️ Viewer')),
                         style: TextStyle(
                           color: isOwner
                               ? theme.colorScheme.primary
@@ -420,7 +421,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                                   value: 'toggle_role',
                                   child: Text(
                                     role == 'editor'
-                                        ? tr('Passer en Lecture seule', 'Switch to read only')
+                                        ? tr('Passer en lecteur', 'Make viewer')
                                         : tr('Passer en Lecture & Écriture', 'Switch to read & write'),
                                   ),
                                 ),
@@ -529,7 +530,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
               const SizedBox(width: 8),
               Text(
                 tr('Demandes d\'accès reçues ({requests_length})', 'Access requests ({requests_length})', {'requests_length': requests.length}),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFFD4AF37)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: accentLisible(context, const Color(0xFFD4AF37))),
               ),
             ],
           ),
@@ -537,7 +538,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
           ...requests.map((r) {
             final req = r;
             final reqName = req.requesterName as String? ?? tr('Un ami', 'A friend');
-            final role = req.requestedRole == 'editor' ? tr('Sommelier ✍️', 'Sommelier ✍️') : tr('Lecteur 👁️', 'Viewer 👁️');
+            final role = req.requestedRole == 'editor' ? tr('Co-gestionnaire ✍️', 'Co-manager ✍️') : tr('Lecteur 👁️', 'Viewer 👁️');
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -614,7 +615,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
             Text(tr('Partager avec mes amis', 'Share with my friends'), style: theme.textTheme.titleMedium),
             TextButton.icon(
               icon: const Icon(Icons.person_add, size: 16, color: Color(0xFFD4AF37)),
-              label: Text(tr('Ajouter un ami', 'Add a friend'), style: const TextStyle(fontSize: 12, color: Color(0xFFD4AF37))),
+              label: Text(tr('Ajouter un ami', 'Add a friend'), style: TextStyle(fontSize: 12, color: accentLisible(context, const Color(0xFFD4AF37)))),
               onPressed: () => context.push('/friends'),
             ),
           ],
@@ -666,7 +667,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     leading: OwnerAvatar(userId: friend.friendUserId, displayName: friend.displayName, avatarUrl: friend.avatarUrl, radius: 20),
                     title: Text(friend.displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    subtitle: Text(friend.handle, style: const TextStyle(fontSize: 12, color: Color(0xFF8B1E3F))),
+                    subtitle: Text(friend.handle, style: TextStyle(fontSize: 12, color: accentLisible(context, const Color(0xFF8B1E3F)))),
                     trailing: isAlreadyMember
                         ? Container(
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -676,7 +677,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                               border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
                             ),
                             child: Text(
-                              memberRole == 'editor' ? tr('✍️ Sommelier', '✍️ Sommelier') : tr('👁️ Lecteur', '👁️ Viewer'),
+                              memberRole == 'editor' ? tr('✍️ Co-gestionnaire', '✍️ Co-manager') : tr('👁️ Lecteur', '👁️ Viewer'),
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Color(0xFF10B981)),
                             ),
                           )
@@ -742,7 +743,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                       value: 'viewer',
                     ),
                     RadioListTile<String>(
-                      title: Text(tr('Sommelier Délégué (Éditeur ✍️)', 'Deputy sommelier (editor ✍️)'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      title: Text(tr('Co-gestionnaire ✍️', 'Co-manager ✍️'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                       subtitle: Text(tr('Peut ajouter, déplacer et consommer des bouteilles dans cette cave.', 'Can add, move and drink bottles in this cellar.'), style: const TextStyle(fontSize: 11)),
                       value: 'editor',
                     ),

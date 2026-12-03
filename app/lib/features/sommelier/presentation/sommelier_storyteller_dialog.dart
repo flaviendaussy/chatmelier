@@ -302,7 +302,7 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
                     ],
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.close, color: Colors.white60), onPressed: () => Navigator.pop(context)),
+                IconButton(tooltip: tr('Fermer', 'Close'), icon: const Icon(Icons.close, color: Colors.white60), onPressed: () => Navigator.pop(context)),
               ],
             ),
           ),

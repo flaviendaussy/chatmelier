@@ -110,7 +110,7 @@ class CeSoirScreen extends ConsumerWidget {
                   child: _Tuile(
                     key: CiblesDuProjecteur.vinBuDehors,
                     icone: Icons.restaurant,
-                    titre: tr('Noter un vin bu dehors', 'Rate a wine had out'),
+                    titre: tr('Noter un vin', 'Rate a wine'),
                     sousTitre: tr('Restaurant, amis', 'Restaurant, friends'),
                     couleur: Colors.orange.shade800,
                     onTap: () => ExternalTastingDialog.show(context),

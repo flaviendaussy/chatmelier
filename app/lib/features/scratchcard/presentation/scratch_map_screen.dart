@@ -11,6 +11,7 @@ import '../../journal/presentation/journal_screen.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../data/terroir_resolver_service.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/langue.dart';
 
 final allUserBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
   final repo = ref.watch(cellarRepositoryProvider);
@@ -563,7 +564,7 @@ class _ScratchMapScreenState extends ConsumerState<ScratchMapScreen> with Ticker
                               border: InputBorder.none,
                               icon: const Icon(Icons.search, size: 20, color: Color(0xFF8B1E3F)),
                               suffixIcon: _searchQuery.isNotEmpty
-                                  ? IconButton(
+                                  ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                                       icon: const Icon(Icons.clear, size: 18),
                                       onPressed: () {
                                         setState(() {
@@ -1020,7 +1021,7 @@ class _TerroirDetailContent extends StatelessWidget {
         if (onClose != null)
           Align(
             alignment: Alignment.topRight,
-            child: IconButton(
+            child: IconButton(tooltip: tr('Fermer', 'Close'), 
               icon: const Icon(Icons.close, size: 20),
               onPressed: onClose,
             ),

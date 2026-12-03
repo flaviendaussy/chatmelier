@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/phone_dial_code.dart';
 import '../../../shared/widgets/owner_avatar.dart';
 import '../data/friends_repository.dart';
@@ -88,7 +89,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                       children: [
                         RadioListTile<String>(
                           value: 'viewer',
-                          title: Text(tr('👁️ Consultation (Lecture seule)', '👁️ View only'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          title: Text(tr('👁️ Lecteur', '👁️ Viewer'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                           subtitle: Text(tr('Voir les bouteilles, emplacements et apogées.', 'See bottles, where they are, and when they peak.'), style: const TextStyle(fontSize: 11)),
                           activeColor: const Color(0xFF8B1E3F),
                           contentPadding: EdgeInsets.zero,
@@ -475,7 +476,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                     const SizedBox(height: 2),
                     Text(
                       friend.handle,
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF8B1E3F), fontSize: 13),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFF8B1E3F)), fontSize: 13),
                     ),
                     if (friend.phoneNumber != null || friend.email != null)
                       Text(
@@ -509,7 +510,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      tr('Accès cave partagée : {v1}', 'Shared cellar access: {v1}', {'v1': friend.cellarAccessRole == "editor" ? tr('Sommelier / Éditeur ✍️', 'sommelier / editor ✍️') : tr('Consultation 👁️', 'view only 👁️')}),
+                      tr('Accès cave partagée : {v1}', 'Shared cellar access: {v1}', {'v1': friend.cellarAccessRole == "editor" ? tr('Co-gestionnaire ✍️', 'co-manager ✍️') : tr('Lecteur 👁️', 'viewer 👁️')}),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
                     ),
                   ),

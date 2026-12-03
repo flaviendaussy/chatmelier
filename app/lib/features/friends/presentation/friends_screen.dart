@@ -18,6 +18,7 @@ import 'friend_taste_card_sheet.dart';
 import 'contact_invite_sheet.dart';
 import 'personnes_bloquees_sheet.dart';
 import 'signaler_ou_bloquer.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../notifications/presentation/notification_pre_permission_dialog.dart';
@@ -343,7 +344,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                             ),
                             Text(
                               friend.handle,
-                              style: const TextStyle(color: Color(0xFF8B1E3F), fontWeight: FontWeight.w600, fontSize: 12),
+                              style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.w600, fontSize: 12),
                             ),
                           ],
                         ),
@@ -523,7 +524,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                       value: 'viewer',
                     ),
                     RadioListTile<String>(
-                      title: Text(tr('Sommelier Délégué (Éditeur ✍️)', 'Deputy sommelier (editor ✍️)'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      title: Text(tr('Co-gestionnaire ✍️', 'Co-manager ✍️'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                       subtitle: Text(tr('Peut ajouter, déplacer et consommer des bouteilles dans votre cave.', 'Can add, move and drink bottles in your cellar.'), style: const TextStyle(fontSize: 11)),
                       value: 'editor',
                     ),
@@ -646,7 +647,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFFD4AF37)),
+      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: accentLisible(context, const Color(0xFFD4AF37))),
     );
   }
 
@@ -665,7 +666,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(friend.displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(friend.handle, style: const TextStyle(color: Color(0xFF8B1E3F), fontSize: 12)),
+                  Text(friend.handle, style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontSize: 12)),
                   const SizedBox(height: 2),
                   Text(tr('Souhaite devenir votre ami', 'Would like to be your friend'), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ],
@@ -739,8 +740,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    req.requestedRole == 'editor' ? tr('✍️ Sommelier', '✍️ Sommelier') : tr('👁️ Consultation', '👁️ View only'),
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                    req.requestedRole == 'editor' ? tr('✍️ Co-gestionnaire', '✍️ Co-manager') : tr('👁️ Lecteur', '👁️ Viewer'),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                   ),
                 ),
               ],
@@ -772,7 +773,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.check, size: 16),
-                  label: Text(tr('Accepter ({v1})', 'Accept ({v1})', {'v1': req.requestedRole == "editor" ? tr('Éditeur', 'editor') : tr('Lecteur', 'viewer')})),
+                  label: Text(tr('Accepter ({v1})', 'Accept ({v1})', {'v1': req.requestedRole == "editor" ? tr('Co-gestionnaire', 'co-manager') : tr('Lecteur', 'viewer')})),
                   onPressed: () => _respondCellarRequest(req, true, req.requestedRole),
                 ),
               ],
@@ -844,7 +845,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               hintText: tr('Rechercher par @pseudo, nom, tél ou email...', 'Search by @username, name, phone or email...'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
+                  ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                       icon: const Icon(Icons.clear),
                       onPressed: () {
                         _searchController.clear();
@@ -887,7 +888,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                     title: Text(user.displayName, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(
                       '@${user.username ?? user.displayName.toLowerCase()}',
-                      style: const TextStyle(color: Color(0xFF8B1E3F), fontSize: 12),
+                      style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontSize: 12),
                     ),
                     trailing: isAlreadyFriend
                         ? Container(
@@ -905,7 +906,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                                   color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Text(tr('⏳ Envoyée', '⏳ Sent'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37))),
+                                child: Text(tr('⏳ Envoyée', '⏳ Sent'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37)))),
                               )
                             : ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(

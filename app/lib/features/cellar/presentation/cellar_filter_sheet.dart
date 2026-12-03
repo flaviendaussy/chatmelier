@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../domain/bottle.dart';
 import '../domain/cellar_filter_state.dart';
 import '../../../shared/widgets/grape_chart.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 
@@ -256,7 +257,7 @@ class _CellarFilterSheetState extends State<CellarFilterSheet> {
                       TextButton.icon(
                         onPressed: () => setState(() => _current = const CellarFilterState()),
                         icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF8B1E3F)),
-                        label: Text(tr('Réinitialiser', 'Reset'), style: const TextStyle(color: Color(0xFF8B1E3F), fontWeight: FontWeight.bold)),
+                        label: Text(tr('Réinitialiser', 'Reset'), style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold)),
                       ),
                   ],
                 ),
@@ -422,7 +423,7 @@ class _CellarFilterSheetState extends State<CellarFilterSheet> {
           ],
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF8B1E3F)),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: accentLisible(context, const Color(0xFF8B1E3F))),
           ),
         ],
       ),

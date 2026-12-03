@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../domain/bottle.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/messages_devant.dart';
@@ -194,7 +195,7 @@ class _DeleteBottleDialogState extends ConsumerState<DeleteBottleDialog> {
                       children: [
                         Text(
                           tr('Sortir / Boire (Recommandé)', 'Take out / drink (recommended)'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF8B1E3F)),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFF8B1E3F))),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -252,7 +253,7 @@ class _DeleteBottleDialogState extends ConsumerState<DeleteBottleDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de moins', 'One less'), 
                     icon: const Icon(Icons.remove),
                     onPressed: _quantityToDelete > 1
                         ? () => setState(() => _quantityToDelete--)
@@ -265,7 +266,7 @@ class _DeleteBottleDialogState extends ConsumerState<DeleteBottleDialog> {
                       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.filledTonal(tooltip: tr('Un de plus', 'One more'), 
                     icon: const Icon(Icons.add),
                     onPressed: _quantityToDelete < totalQty
                         ? () => setState(() => _quantityToDelete++)
@@ -295,7 +296,7 @@ class _DeleteBottleDialogState extends ConsumerState<DeleteBottleDialog> {
                   context.push('/checkout?bottleId=${widget.bottle.id}');
                 },
           icon: const Icon(Icons.wine_bar, size: 16, color: Color(0xFF8B1E3F)),
-          label: Text(tr('Boire plutôt', 'Drink it instead'), style: const TextStyle(color: Color(0xFF8B1E3F))),
+          label: Text(tr('Boire plutôt', 'Drink it instead'), style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)))),
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: Color(0xFF8B1E3F)),
           ),

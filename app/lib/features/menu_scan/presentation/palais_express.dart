@@ -301,8 +301,10 @@ class _Curseur extends StatelessWidget {
             trackHeight: 3,
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
           ),
+          // 40 de haut (03/12) : le pouce attrape le curseur ; les bouts, dessous, passent à la ligne en
+          // grands caractères au lieu d'être coupés.
           child: SizedBox(
-            height: 30,
+            height: 40,
             child: Slider(
               value: valeur,
               min: 0,
@@ -318,8 +320,8 @@ class _Curseur extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Expanded(child: Text(bas, style: style, overflow: TextOverflow.ellipsis)),
-              Expanded(child: Text(haut, style: style, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end)),
+              Expanded(child: Text(bas, style: style)),
+              Expanded(child: Text(haut, style: style, textAlign: TextAlign.end)),
             ],
           ),
         ),

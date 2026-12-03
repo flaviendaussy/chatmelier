@@ -179,7 +179,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -196,7 +196,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                 hintText: tr('Rechercher par @pseudo, nom, tél ou email...', 'Search by @username, name, phone or email...'),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
+                    ? IconButton(tooltip: tr('Effacer', 'Clear'), 
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchCtrl.clear();

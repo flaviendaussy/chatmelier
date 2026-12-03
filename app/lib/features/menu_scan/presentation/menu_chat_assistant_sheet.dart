@@ -321,7 +321,7 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
                     onPressed: _effacer,
                     icon: const Icon(Icons.delete_sweep_outlined),
                   ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -443,7 +443,7 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
+                IconButton.filled(tooltip: tr('Remonter', 'Scroll up'), 
                   style: IconButton.styleFrom(
                     backgroundColor: const Color(0xFF8B1E3F),
                     foregroundColor: Colors.white,

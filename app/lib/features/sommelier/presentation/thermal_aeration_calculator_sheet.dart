@@ -181,7 +181,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close, color: Colors.white60),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -483,7 +483,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
               ],
             ),
           ),
-          IconButton(
+          IconButton(tooltip: tr('Pause', 'Pause'), 
             icon: Icon(_timerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill, color: Colors.white),
             onPressed: () {
               if (_timerRunning) {
@@ -493,7 +493,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
               }
             },
           ),
-          IconButton(
+          IconButton(tooltip: tr('Arrêter', 'Stop'), 
             icon: const Icon(Icons.stop_circle_outlined, color: Colors.redAccent),
             onPressed: () {
               _countdownTimer?.cancel();

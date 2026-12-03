@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../shared/providers/auth_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../domain/user_profile.dart';
 import '../../../shared/utils/langue.dart';
@@ -323,7 +324,7 @@ class _MandatoryUsernameDialogState extends ConsumerState<MandatoryUsernameDialo
                                 // Le message entier : tronqué, il ne disait pas quoi corriger (15/10).
                                 errorMaxLines: 3,
                                 prefixText: '@ ',
-                                prefixStyle: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                                prefixStyle: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                 // La forme d'un pseudo, sans être le nom de quelqu'un.
                                 hintText: tr('amateur_de_syrah', 'syrah_fan'),
                                 errorText: _usernameError,

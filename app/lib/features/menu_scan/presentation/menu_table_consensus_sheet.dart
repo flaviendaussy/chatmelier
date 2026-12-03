@@ -775,7 +775,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: tr('Fermer', 'Close'), 
                   icon: const Icon(Icons.close, color: Colors.white60),
                   onPressed: () => Navigator.pop(context),
                 ),

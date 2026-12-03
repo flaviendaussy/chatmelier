@@ -247,7 +247,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                       tooltip: tr('Ajouter un invité / proche', 'Add a guest / friend'),
                       onPressed: () => _showAddGuestDialog(context),
                     ),
-                    IconButton(
+                    IconButton(tooltip: tr('Fermer', 'Close'), 
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -447,14 +447,11 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.6,
-              children: [
+            // Des tuiles à leur hauteur naturelle (03/12) : la grille au rapport fixe (2,6) coupait les
+            // libellés en grands caractères.
+            LayoutBuilder(builder: (context, contraintes) {
+              final largeur = (contraintes.maxWidth - 10) / 2;
+              final tuiles = <Widget>[
                 for (final axe in AxesDuPalais.duRadar(famille))
                   if (carte?[axe] case final deLaCarte? when deLaCarte.vins.isNotEmpty)
                     _buildMetricTile(
@@ -478,8 +475,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                       observations: currentProfile.observationsSur(famille, axe),
                       bout: _boutDe(axe, palais.valeur(axe)),
                     ),
-              ],
-            ),
+              ];
+              return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in tuiles) SizedBox(width: largeur, child: t)]);
+            }),
           ],
         ),
         const SizedBox(height: 20),
@@ -645,7 +643,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                 Text(
                   bout == null ? label : '$label · $bout',
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),

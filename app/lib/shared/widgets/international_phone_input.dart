@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/accent_lisible.dart';
 import '../utils/phone_dial_code.dart';
 
 class InternationalPhoneInput extends StatefulWidget {
@@ -337,11 +338,11 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
               children: [
                 // PRÉSUGGÉRÉS (FR, UK, GPS)
                 if (_searchController.text.isEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                     child: Text(
                       'PRÉSUGGÉRÉS (FR, UK & GPS)',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F), letterSpacing: 0.5),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F)), letterSpacing: 0.5),
                     ),
                   ),
                   ...preSuggested.map((c) {
@@ -371,7 +372,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                       ),
                       trailing: Text(
                         c.dialCode,
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8B1E3F)),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                       ),
                       onTap: () => widget.onSelected(c),
                     );

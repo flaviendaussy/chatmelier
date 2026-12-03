@@ -212,7 +212,7 @@ class _WineEnrichmentDiffDialogState extends State<WineEnrichmentDiffDialog> {
     );
     checkField(
       key: 'cuvee_parcel',
-      label: tr('Cuvée / Parcelle', 'Cuvée / plot'),
+      label: tr('Cuvée / Parcelle :', 'Cuvée / plot:'),
       icon: Icons.local_offer,
       currentValue: wine.cuveeParcel,
       aiValue: enriched['cuvee_parcel'],

@@ -63,7 +63,8 @@ class CurrencyHelper {
   }
 
   static String formatPrice(num? amount, {String? currency, int decimals = 0}) {
-    if (amount == null) return '';
+    // NaN ou l'infini ne s'affichent pas : `round()` les refusait et l'écran plantait (03/12, P0).
+    if (amount == null || !amount.isFinite) return '';
     final opt = getOption(currency);
     var formattedNum = decimals > 0
         ? amount.toStringAsFixed(decimals)

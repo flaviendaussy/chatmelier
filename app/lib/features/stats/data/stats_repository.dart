@@ -37,6 +37,9 @@ class StatsRepository {
       if (b.isConsumed) {
         totalConsumed += b.quantity;
       } else {
+        // Une ligne de cave à zéro bouteille (03/12, P0) : 0 / 0 donnait NaN, qui contaminait la valeur de la
+        // cave et faisait planter l'écran des statistiques. Elle ne compte pas.
+        if (b.quantity <= 0) continue;
         totalBottles += b.quantity;
         double? bottleValueInDisplay;
         double? bottlePaidInDisplay;
@@ -48,7 +51,8 @@ class StatsRepository {
           paidByCurrency[currency] = (paidByCurrency[currency] ?? 0.0) + bottleTotal;
           final convertedPaid = CurrencyHelper.convert(bottleTotal, from: currency, to: displayCurrency);
           totalPaidValue += convertedPaid;
-          bottlePaidInDisplay = convertedPaid / b.quantity;
+          // Le prix d'une bouteille, converti directement : jamais de division par la quantité.
+          bottlePaidInDisplay = CurrencyHelper.convert(b.purchasePrice!, from: currency, to: displayCurrency);
         }
 
         if (b.wine != null) {
@@ -96,7 +100,7 @@ class StatsRepository {
               to: displayCurrency,
             );
             totalEstimatedMarketValue += convertedEst;
-            bottleValueInDisplay = convertedEst / b.quantity;
+            bottleValueInDisplay = CurrencyHelper.convert(wine.valeurFiable!, from: 'EUR', to: displayCurrency);
 
             if (bottlePaidInDisplay != null) {
               comparablePaidTotal += bottlePaidInDisplay * b.quantity;

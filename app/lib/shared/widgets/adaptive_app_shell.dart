@@ -120,7 +120,7 @@ class _MobileAppShell extends ConsumerWidget {
       ),
       floatingActionButton: (onglets[currentIndex].chemin == '/' && canEdit)
           ? FloatingActionButton(
-              onPressed: () => _showCellarActionMenu(context, ref),
+              onPressed: () => showCellarActionMenu(context, ref),
               backgroundColor: const Color(0xFF8B1E3F),
               foregroundColor: Colors.white,
               elevation: 4,
@@ -130,7 +130,8 @@ class _MobileAppShell extends ConsumerWidget {
     );
   }
 
-  void _showCellarActionMenu(BuildContext context, WidgetRef ref) {
+  /// Le menu du « + » de la cave, le même sur le téléphone et la tablette (03/12).
+  static void showCellarActionMenu(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -251,6 +252,15 @@ class _MobileAppShell extends ConsumerWidget {
   }
 }
 
+/// Le rôle dans la cave permet-il d'y ajouter ? Oui tant qu'on ne sait pas (un écran monté sans préférences).
+bool _peutModifier(WidgetRef ref) {
+  try {
+    return ref.watch(currentCellarRoleProvider) != 'viewer';
+  } catch (_) {
+    return true;
+  }
+}
+
 /// 📟 Tablet Layout: Sleek Side Navigation Rail
 class _TabletAppShell extends ConsumerWidget {
   final List<OngletDeLApp> onglets;
@@ -307,15 +317,20 @@ class _TabletAppShell extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.add, size: 22),
-                    tooltip: trSi(isFr, 'Ajouter une bouteille', 'Add a bottle'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
-                      foregroundColor: const Color(0xFF8B1E3F),
+                  // Le même « + » que sur le téléphone (03/12) : son menu (ajouter, ouvrir, importer, un plat),
+                  // et rien pour qui ne fait que lire la cave. Il menait droit à l'appareil photo.
+                  if (_peutModifier(ref))
+                    IconButton.filled(
+                      key: const ValueKey('plus-de-la-tablette'),
+                      icon: const Icon(Icons.add, size: 24),
+                      tooltip: trSi(isFr, 'Ajouter, ouvrir, importer', 'Add, open, import'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF8B1E3F),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () => _MobileAppShell.showCellarActionMenu(context, ref),
                     ),
-                    onPressed: () => context.push('/scan'),
-                  ),
                 ],
               ),
             ),

@@ -205,4 +205,31 @@ void main() {
     final back3Handled = await tester.binding.handlePopRoute();
     expect(back3Handled, isFalse);
   });
+
+  testWidgets('sur tablette, le « + » ouvre le même menu que sur le téléphone (03/12)', (tester) async {
+    tester.view.physicalSize = const Size(900, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final routeur = GoRouter(
+      navigatorKey: rootNavigatorKey,
+      routes: [
+        ShellRoute(
+          navigatorKey: shellNavigatorKey,
+          builder: (context, state, child) => AdaptiveAppShell(child: child),
+          routes: [
+            GoRoute(path: '/', pageBuilder: (_, __) => const NoTransitionPage(child: Scaffold(body: Text('Screen: Cave')))),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(ProviderScope(child: MaterialApp.router(routerConfig: routeur)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('plus-de-la-tablette')));
+    await tester.pumpAndSettle();
+    // L'app d'essai parle anglais (pas de traductions chargées).
+    expect(find.text('Add a bottle'), findsOneWidget, reason: 'le menu, pas l\'appareil photo d\'emblée');
+    expect(find.text('Import File (Excel / CSV)'), findsOneWidget);
+  });
 }

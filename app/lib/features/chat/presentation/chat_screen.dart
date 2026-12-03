@@ -490,8 +490,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.all(16),
-                itemCount: _messages.length,
+                itemCount: _messages.length + (_suitesVisibles ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (index == _messages.length) return _suites();
                   final msg = _messages[index];
                   return ChatBubble(
                     key: index == _messages.length - 1 ? _lastMessageKey : null,
@@ -532,13 +533,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     _buildChip(tr('🌡️ Comment le servir ?', '🌡️ How should I serve it?')),
                     _buildChip(tr('🗺️ Que raconte son terroir ?', '🗺️ What does its terroir say?')),
                   ]
-                : [
-                    if (duoChipText != null) _buildChip(duoChipText),
-                    _buildChip(l10n?.chatChipTonight ?? '🍾 Que devrais-je boire ce soir ?'),
-                    _buildChip(l10n?.chatChipSteak ?? '🥩 Quel vin servir avec une viande rouge ?'),
-                    _buildChip(l10n?.chatChipSeafood ?? '🐟 Quel blanc ouvrir pour un poisson ?'),
-                    _buildChip(l10n?.chatChipPeak ?? '⏰ Quelles bouteilles sont à leur apogée ?'),
-                  ],
+                : _caveVide()
+                    // Une cave vide (03/12) : rien à ouvrir ni à son apogée ; les questions du restaurant, du
+                    // magasin et des débuts.
+                    ? [
+                        _buildChip(tr('🛒 Un bon rouge à moins de 15 € ?', '🛒 A good red under €15?')),
+                        _buildChip(tr('🍽️ Que boire avec un poisson au restaurant ?', '🍽️ What to drink with fish when eating out?')),
+                        _buildChip(tr('🥂 Quel vin pour un apéritif ?', '🥂 Which wine for pre-dinner drinks?')),
+                        _buildChip(tr('🍷 Par quoi commencer une cave ?', '🍷 How do I start a cellar?')),
+                      ]
+                    : [
+                        if (duoChipText != null) _buildChip(duoChipText),
+                        _buildChip(l10n?.chatChipTonight ?? '🍾 Que devrais-je boire ce soir ?'),
+                        _buildChip(l10n?.chatChipSteak ?? '🥩 Quel vin servir avec une viande rouge ?'),
+                        _buildChip(l10n?.chatChipSeafood ?? '🐟 Quel blanc ouvrir pour un poisson ?'),
+                        _buildChip(l10n?.chatChipPeak ?? '⏰ Quelles bouteilles sont à leur apogée ?'),
+                      ],
           ),
         ),
         const Divider(height: 1),
@@ -591,8 +601,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       controller: _scrollController,
                       padding:
                           const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                      itemCount: _messages.length,
+                      itemCount: _messages.length + (_suitesVisibles ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index == _messages.length) return _suites();
                         final msg = _messages[index];
                         return ChatBubble(
                           key: index == _messages.length - 1 ? _lastMessageKey : null,
@@ -906,6 +917,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+  /// La cave est-elle vide ? Faux tant qu'on ne sait pas : on garde les questions de la cave.
+  bool _caveVide() {
+    try {
+      final cave = ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull;
+      return cave != null && !cave.any((b) => b.quantity > 0);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sous la dernière réponse du sommelier, la suite qu'on lui demande le plus (03/12) : un geste au lieu
+  /// d'une phrase à taper. Pas sous l'accueil, ni pendant qu'il écrit.
+  bool get _suitesVisibles => suitesDuSommelierVisibles(_messages, enCours: _isLoading);
+
+  Widget _suites() {
+    Widget suite(String libelle, String question) => ActionChip(
+          avatar: const Icon(Icons.subdirectory_arrow_right_rounded, size: 16, color: Color(0xFF8B1E3F)),
+          label: Text(libelle, style: const TextStyle(fontSize: 12.5)),
+          onPressed: _isLoading ? null : () => _sendMessage(question),
+        );
+    return Padding(
+      key: const ValueKey('suites-du-sommelier'),
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          suite(tr('Carafage ?', 'Decant it?'), tr('Faut-il le carafer, et combien de temps ?', 'Should I decant it, and for how long?')),
+          suite(tr('Une autre idée ?', 'Another idea?'), tr('Tu aurais une autre idée ?', 'Do you have another idea?')),
+          suite(tr('Plus léger ?', 'Something lighter?'), tr('Et quelque chose de plus léger ?', 'And something lighter?')),
+        ],
+      ),
+    );
+  }
+
   Widget _buildChip(String label) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -928,4 +974,13 @@ List<ChatMessage> historiqueAvantLEchange(List<ChatMessage> ecran, List<ChatMess
     for (final m in ecran)
       if (m.id != 'welcome' && m.id != 'bottle_welcome' && !dejaLa.contains(m.id)) m,
   ];
+}
+
+/// Les suites (« Carafage ? », « Une autre idée ? », « Plus léger ? ») se montrent sous une vraie réponse du
+/// sommelier : pas sous l'accueil, ni sous une question, ni pendant qu'il écrit (03/12).
+@visibleForTesting
+bool suitesDuSommelierVisibles(List<ChatMessage> messages, {required bool enCours}) {
+  if (enCours || messages.isEmpty) return false;
+  final dernier = messages.last;
+  return !dernier.isUser && dernier.content.trim().isNotEmpty && dernier.id != 'welcome' && dernier.id != 'bottle_welcome';
 }

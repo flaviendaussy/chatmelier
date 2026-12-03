@@ -886,26 +886,44 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               child: bottles.when(
                 data: (bottleList) {
                   if (bottleList.isEmpty) {
+                    // La cave vide (03/12) : le geste d'abord — scanner sa première bouteille —, l'import
+                    // ensuite ; plus de « Touchez Actions Cave », un menu que personne ne trouvait par ce nom.
                     return EmptyState(
                       icon: Icons.wine_bar_outlined,
-                      title: trSi(isFr, 'Aucune bouteille', 'No bottles'),
+                      title: isViewOnly ? trSi(isFr, 'Aucune bouteille', 'No bottles') : trSi(isFr, 'Votre cave est vide', 'Your cellar is empty'),
                       subtitle: isViewOnly
                           ? (trSi(isFr, 'Cette cave est vide', 'This cellar is empty'))
-                          : (trSi(isFr, 'Touchez Actions Cave pour ajouter une bouteille ou importez directement votre fichier Excel / CSV !', 'Tap Cellar Actions to add a bottle or import directly your Excel / CSV file!')),
+                          : (trSi(isFr, 'Photographiez l\'étiquette d\'une bouteille : Chatmelier remplit sa fiche et vous dit quand l\'ouvrir.',
+                              'Take a photo of a bottle\'s label: Chatmelier fills in its details and tells you when to open it.')),
                       action: isViewOnly
                           ? null
-                          : ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1B5E20),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              icon: const Icon(Icons.table_chart_outlined),
-                              label: Text(trSi(isFr, 'Importer un fichier Excel / CSV', 'Import Excel / CSV file')),
-                              onPressed: () {
-                                context.push('/cellar/import-excel?cellarId=${currentCellarId ?? ""}');
-                              },
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FilledButton.icon(
+                                  key: const ValueKey('scanner-ma-premiere-bouteille'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF8B1E3F),
+                                    foregroundColor: Colors.white,
+                                    minimumSize: const Size(0, 52),
+                                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                  ),
+                                  icon: const Icon(Icons.add_a_photo_outlined),
+                                  label: Text(trSi(isFr, 'Scanner ma première bouteille', 'Scan my first bottle'),
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                  onPressed: () => context.push('/scan'),
+                                ),
+                                const SizedBox(height: 10),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                                  icon: const Icon(Icons.table_chart_outlined, size: 18),
+                                  label: Text(trSi(isFr, 'Ou importer un fichier Excel / CSV', 'Or import an Excel / CSV file')),
+                                  onPressed: () {
+                                    context.push('/cellar/import-excel?cellarId=${currentCellarId ?? ""}');
+                                  },
+                                ),
+                              ],
                             ),
                     );
                   }

@@ -189,6 +189,28 @@ void main() {
     expect(TastingQuestionnaireResult.emojiIndexForRating(r.noteOutOf10), 2);
   });
 
+  testWidgets('express à deux (03/12) : pas de fausse page, un retour, le défaut, et le bon bouton', (tester) async {
+    final palais = await _ouvrir(tester, type: 'red', express: true, profils: const [_moi, _caro], convives: ['caro']);
+
+    await _toucher(tester, find.text('Commencer (2)'));
+    expect(find.textContaining('Passez le téléphone'), findsNothing, reason: 'personne n\'a encore répondu');
+    await _jusquA(tester, find.byKey(const ValueKey('express-retour')));
+    expect(find.byKey(const ValueKey('express-retour')), findsOneWidget, reason: 'sur iPhone, pas de retour du système');
+    await _jusquA(tester, find.byKey(const ValueKey('express-defaut')));
+    await _toucher(tester, find.byKey(const ValueKey('express-defaut')));
+    await _jusquA(tester, find.text('Valider → Dégustateur suivant'));
+    await _toucher(tester, find.text('Valider → Dégustateur suivant'));
+    // Le tour de Caro : le téléphone passe, ses réponses sont les siennes, et c'est la fin.
+    expect(find.textContaining('Passez le téléphone à Caro'), findsOneWidget);
+    await _toucher(tester, find.text('C\'est parti, Caro !'));
+    expect(find.byKey(const ValueKey('express-retour')), findsNothing, reason: 'le retour ne rouvre pas le choix des dégustateurs');
+    await _toucher(tester, find.text('😕').first);
+    await _toucher(tester, find.text('Valider & Terminer'));
+
+    expect(palais.recus, isEmpty, reason: 'bouchonnée pour toute la table : personne n\'en apprend rien');
+    expect(find.text('C\'est parti, Caro !'), findsNothing);
+  });
+
   testWidgets('un ami qui a l\'app note lui-même : on le lui demande, on ne répond plus pour lui (#59)', (tester) async {
     const flavien = TasteProfile(id: 'flavien', name: 'Flavien', friendUserId: 'u-flavien');
     final partage = _Partage();
@@ -209,8 +231,10 @@ void main() {
     final palais = await _ouvrir(tester, type: 'red', profils: const [_moi, _caro], convives: ['caro']);
 
     await _toucher(tester, find.text('Commencer (2)'));
-    // À plusieurs, le premier convive est annoncé lui aussi (V2.4 · R3, Caro, 07/10).
-    await _toucher(tester, find.text('C\'est parti, Moi !'));
+    // Avant le premier tour, plus de « Passez le téléphone à Moi — vos réponses ont bien été enregistrées »
+    // (Flavien, 02/12) : personne n'a encore répondu. L'en-tête dit à qui c'est le tour.
+    expect(find.textContaining('Passez le téléphone'), findsNothing);
+    expect(find.textContaining('(1/2)'), findsOneWidget);
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
@@ -230,7 +254,6 @@ void main() {
     await _ouvrir(tester, type: 'red', profils: const [_moi, _caro], convives: ['caro']);
 
     await _toucher(tester, find.text('Commencer (2)'));
-    await _toucher(tester, find.text('C\'est parti, Moi !'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
@@ -250,7 +273,6 @@ void main() {
     final bouchon = find.widgetWithText(FilterChip, '📦 Carton mouillé, cave humide');
 
     await _toucher(tester, find.text('Commencer (2)'));
-    await _toucher(tester, find.text('C\'est parti, Moi !'));
     await _jusquA(tester, bouchon);
     await _toucher(tester, bouchon);
     await _toucher(tester, find.text('Suivant'));

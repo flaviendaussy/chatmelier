@@ -23,8 +23,15 @@ void main() {
     await tester.pump();
     expect(find.textContaining('thé trop infusé'), findsOneWidget);
     // V2.6 : la douceur a son exemple ; la minéralité n'est plus un curseur.
-    expect(find.textContaining('Sauternes'), findsOneWidget);
+    expect(find.textContaining('compote'), findsOneWidget);
     expect(find.textContaining('pierre mouillée'), findsNothing);
+    // 03/12 : des sensations de tous les jours, jamais une appellation qu'il faudrait connaître.
+    for (final appellation in ['Sauternes', 'Sancerre', 'Vouvray', 'Chablis', 'Viognier', 'Madiran', 'Beaujolais']) {
+      expect(find.textContaining(appellation), findsNothing, reason: appellation);
+    }
+    for (final sensation in ['citron', 'lait écrémé', 'vanille']) {
+      expect(find.textContaining(sensation), findsOneWidget, reason: sensation);
+    }
   });
 
   testWidgets('en anglais aussi', (tester) async {

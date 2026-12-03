@@ -31,6 +31,7 @@ import '../../../shared/providers/premium_provider.dart';
 import '../../monetization/admob_service.dart';
 import '../../monetization/proposer_une_video.dart';
 import '../../cellar/presentation/custom_bottle_size_dialog.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../monetization/domain/reglages_de_la_pub.dart';
@@ -892,7 +893,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     super.dispose();
   }
 
-  Future<void> _saveBottle() async {
+  /// [puisLaSuivante] : le mode rafale (03/12) — la bouteille rangée, l'appareil photo se rouvre pour la
+  /// suivante ; le retour ramène à la cave.
+  Future<void> _saveBottle({bool puisLaSuivante = false}) async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
@@ -1091,10 +1094,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       '🍾 ${_nameCtrl.text.trim()} ajouté avec succès à la cave !',
             ),
             backgroundColor: const Color(0xFF8B1E3F),
-            duration: Duration(seconds: enAttente ? 7 : 4),
+            duration: Duration(seconds: enAttente ? (puisLaSuivante ? 4 : 7) : (puisLaSuivante ? 2 : 4)),
           ),
         );
-        context.go('/');
+        final routeur = GoRouter.of(context);
+        routeur.go('/');
+        if (puisLaSuivante) routeur.push('/scan');
       }
     } catch (e, stack) {
       AppLogger.error('REVIEW_SCREEN', 'Error saving bottle', e, stack);
@@ -2262,6 +2267,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ),
               ),
             ),
+            // Le mode rafale (03/12) : un carton à ranger, une bouteille après l'autre.
+            if (widget.prefillBottle == null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: TextButton.icon(
+                  key: const ValueKey('enregistrer-et-scanner-la-suivante'),
+                  onPressed: _isSaving ? null : () => _saveBottle(puisLaSuivante: true),
+                  style: TextButton.styleFrom(foregroundColor: accentLisible(context, const Color(0xFF8B1E3F))),
+                  icon: const Icon(Icons.burst_mode_outlined, size: 20),
+                  label: Text(tr('Enregistrer & scanner la suivante', 'Save & scan the next one'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

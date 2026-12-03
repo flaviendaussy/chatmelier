@@ -51,28 +51,35 @@ class _PalaisExpressState extends State<PalaisExpress> {
   /// Le lexique sous les curseurs, replié par défaut (V2.3 · G3).
   bool _lexiqueOuvert = false;
 
-  /// Un exemple concret par mot : « tanins » ne dit rien à quelqu'un qui boit surtout de la
-  /// bière. Replié, il ne prend qu'une ligne.
+  /// Un exemple concret par mot : « tanins » ne dit rien à quelqu'un qui boit surtout de la bière. Des
+  /// sensations de tous les jours — citron, thé trop infusé, lait ou crème, vanille et toasté —, jamais une
+  /// appellation qu'il faudrait déjà connaître (03/12). La page web de la table dit les mêmes (`table.js`).
+  /// Replié, il ne prend qu'une ligne.
   static List<(String, String)> lexique(bool fr) => [
         (
           trSi(fr, 'Sec ou doux', 'Dry or sweet'),
-          trSi(fr, 'Le sucre qu\'on sent : aucun dans un Sancerre, un peu dans un Vouvray demi-sec, beaucoup dans un Sauternes.', 'The sugar you taste: none in a Sancerre, a little in a demi-sec Vouvray, a lot in a Sauternes.')
+          trSi(fr, 'Le sucre qu\'on sent sur la langue. Sec : pas plus qu\'un thé sans sucre. Doux : comme une compote, ou du miel.',
+              'The sugar you taste on your tongue. Dry: no more than unsweetened tea. Sweet: like stewed apples, or honey.')
         ),
         (
           trSi(fr, 'Rond ou vif', 'Soft or crisp'),
-          trSi(fr, 'Ce qui fait saliver et donne de la fraîcheur, comme un zeste de citron. Vif dans un Chablis, rond dans un Viognier.', 'What makes your mouth water, like a squeeze of lemon. Crisp in a Chablis, soft in a Viognier.')
+          trSi(fr, 'Ce qui fait saliver. Vif : comme un zeste de citron ou une pomme verte. Rond : doux et coulant, comme une poire bien mûre.',
+              'What makes your mouth water. Crisp: like lemon zest or a green apple. Soft: smooth and mellow, like a ripe pear.')
         ),
         (
           trSi(fr, 'Léger ou puissant', 'Light or full'),
-          trSi(fr, 'Le poids du vin en bouche : léger comme du lait écrémé, ou ample comme de la crème.', 'The weight in your mouth: skimmed milk, or cream.')
+          trSi(fr, 'Le poids en bouche. Léger : comme du lait écrémé. Puissant : comme de la crème entière.',
+              'The weight in your mouth. Light: like skimmed milk. Full: like double cream.')
         ),
         (
           trSi(fr, 'Tanins', 'Tannins'),
-          trSi(fr, 'Ce qui assèche la bouche, comme un thé trop infusé. Fermes dans un Madiran, souples dans un Beaujolais.', 'What dries your mouth, like over-brewed tea. Firm in a Madiran, soft in a Beaujolais.')
+          trSi(fr, 'Ce qui assèche la bouche et accroche les gencives. Souples : à peine. Fermes : comme un thé trop infusé.',
+              'What dries your mouth and grips your gums. Soft: barely. Firm: like over-brewed tea.')
         ),
         (
           trSi(fr, 'Boisé', 'Oak'),
-          trSi(fr, 'La vanille, le toasté ou le fumé que donne l\'élevage en fût de chêne.', 'Vanilla, toast or smoky notes from ageing in oak barrels.')
+          trSi(fr, 'Ce que donne le fût de chêne : vanille, pain grillé, toasté, un peu de fumé — comme une brioche dorée.',
+              'What the oak barrel gives: vanilla, toast, a hint of smoke — like a golden brioche.')
         ),
       ];
 

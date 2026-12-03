@@ -474,7 +474,10 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       _demarre = true;
       _currentStep = 1;
       _pageController = PageController(initialPage: 1);
-      if (_selectedProfiles.length > 1) {
+      // Avant le premier tour, pas de « Passez le téléphone à Moi — vos réponses ont bien été enregistrées » :
+      // personne n'a encore répondu (03/12). L'en-tête dit à qui c'est le tour. On ne passe le téléphone
+      // qu'en reprenant une dégustation déjà commencée.
+      if (_selectedProfiles.length > 1 && _completedResults.isNotEmpty && suivant > 0) {
         _currentProfileIndex = suivant - 1;
         _isTransitioningToNextTaster = true;
       } else {
@@ -2656,13 +2659,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             ),
             const SizedBox(height: 24),
             Text(
-              l10n.tastingPassPhoneTo(nextProfile.name),
+              l10n.tastingPassPhoneTo(_profileDisplayName(nextProfile)),
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             Text(
-              l10n.tastingAnswersSavedTurn(nextProfile.name),
+              l10n.tastingAnswersSavedTurn(_profileDisplayName(nextProfile)),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
             ),
@@ -3520,8 +3523,9 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               ),
               const Divider(height: 24),
               _blocDuPlat(theme, l10n, compact: true),
+              // « En rachèteriez-vous ? » : pas une seconde fois quand la « Gorgée » l'a déjà demandé (03/12).
+              if (!_racheterDejaDit) ...[
               const SizedBox(height: 12),
-              // Would buy again
               Text(l10n.tastingBuyAgain, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Row(
@@ -3548,6 +3552,25 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   ),
                 ],
               ),
+              ],
+              // Bouchonné, oxydé, réduit (03/12) : une case, comme en mode Sommelier ; la dégustation reste au
+              // journal, mais n'apprend rien au palais.
+              const SizedBox(height: 6),
+              // Sa propre Material : la carte colorée qui l'entoure cacherait l'éclaboussure du toucher.
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                key: const ValueKey('express-defaut'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: const Color(0xFFB3261E),
+                value: _defaut != null,
+                title: Text(tr('Bouchonné ou défaut', 'Corked or faulty'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: _defaut == null ? null : Text(l10n.tastingFaultExcluded, style: const TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic)),
+                onChanged: (v) => setState(() => _defaut = v == true ? (_defaut ?? 'cork') : null),
+                ),
+              ),
+              if (_defaut != null) _buildFaultCheck(theme, l10n),
             ],
           ),
         ),
@@ -3565,13 +3588,27 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           icon: _isSaving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
               : const Icon(Icons.check_circle_outline),
+          // À plusieurs, le bon mot : le suivant attend, ce n'est pas encore « Terminer » (03/12).
           label: Text(
             _isSaving
                 ? l10n.tastingSaving
-                : l10n.tastingConfirmAndFinish,
+                : (_separateTurns && _currentProfileIndex < _selectedProfiles.length - 1
+                    ? l10n.tastingNextTaster
+                    : l10n.tastingConfirmAndFinish),
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
+        // Un retour visible : sur iPhone, une feuille n'a pas de bouton « retour » du système (03/12).
+        if (_peutRevenir)
+          Center(
+            child: TextButton.icon(
+              key: const ValueKey('express-retour'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: _prevStep,
+              icon: const Icon(Icons.arrow_back, size: 16),
+              label: Text(l10n.tastingBack),
+            ),
+          ),
         const SizedBox(height: 24),
       ],
     );

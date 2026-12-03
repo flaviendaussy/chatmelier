@@ -19,13 +19,16 @@ class DetailDeLAxeSheet extends StatelessWidget {
   final AxeDeLaCarte axe;
   final Color couleur;
 
-  const DetailDeLAxeSheet({super.key, required this.axe, required this.couleur});
+  /// Faux sur le radar d'un ami (03/12) : on regarde ses vins, on ne les replace pas sur sa propre carte.
+  final bool modifiable;
 
-  static Future<void> show(BuildContext context, AxeDeLaCarte axe, Color couleur) => showModalBottomSheet(
+  const DetailDeLAxeSheet({super.key, required this.axe, required this.couleur, this.modifiable = true});
+
+  static Future<void> show(BuildContext context, AxeDeLaCarte axe, Color couleur, {bool modifiable = true}) => showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (_) => DetailDeLAxeSheet(axe: axe, couleur: couleur),
+        builder: (_) => DetailDeLAxeSheet(axe: axe, couleur: couleur, modifiable: modifiable),
       );
 
   @override
@@ -54,12 +57,13 @@ class DetailDeLAxeSheet extends StatelessWidget {
               style: discret?.copyWith(height: 1.35),
             ),
             const SizedBox(height: 14),
-            Text(tr('Un vin mal placé ? Touchez-le pour le placer vous-même.', 'A wine in the wrong place? Tap it to place it yourself.'),
-                style: discret?.copyWith(fontStyle: FontStyle.italic)),
+            if (modifiable)
+              Text(tr('Un vin mal placé ? Touchez-le pour le placer vous-même.', 'A wine in the wrong place? Tap it to place it yourself.'),
+                  style: discret?.copyWith(fontStyle: FontStyle.italic)),
             const SizedBox(height: 6),
             for (final v in vins)
               InkWell(
-                onTap: () => _corriger(context, v),
+                onTap: modifiable ? () => _corriger(context, v) : null,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
                   child: Row(
@@ -77,8 +81,10 @@ class DetailDeLAxeSheet extends StatelessWidget {
                         style: discret,
                       ),
                       // Un crayon sur chaque ligne (03/12) : on voit qu'on peut replacer le vin.
-                      const SizedBox(width: 6),
-                      Icon(Icons.edit_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant, semanticLabel: tr('Replacer ce vin', 'Move this wine')),
+                      if (modifiable) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.edit_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant, semanticLabel: tr('Replacer ce vin', 'Move this wine')),
+                      ],
                     ],
                   ),
                 ),

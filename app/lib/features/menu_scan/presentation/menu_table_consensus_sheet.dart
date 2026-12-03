@@ -181,7 +181,17 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
         }
       }
       if (!mounted) return;
-      unawaited(_inscrireLHote(t.code, reprise: reprise));
+      final inscription = _inscrireLHote(t.code, reprise: reprise);
+      if (reprise) {
+        // Table reprise (03/12) : l'hôte est inscrit sous son prénom AVANT la première lecture des convives ;
+        // sinon il s'y voyait deux fois (« Moi » et « Flavien ») et comptait double toute la soirée.
+        try {
+          await inscription.timeout(const Duration(seconds: 8));
+        } catch (_) {}
+        if (!mounted) return;
+      } else {
+        unawaited(inscription);
+      }
       // Les convives assis avant que la table ne s'ouvre la rejoignent aussi.
       for (final g in List.of(_tableGuests)) {
         unawaited(_asseoirAuServeur(g));
@@ -354,6 +364,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       final userId = conteneur.read(currentUserProvider)?.id;
       final compte = userId == null ? null : await conteneur.read(authRepositoryProvider).getProfile(userId);
       final prenom = (compte?.displayName.trim().isNotEmpty ?? false) ? compte!.displayName.trim() : primary.name;
+      // Connu dès maintenant : le sondage reconnaît la place de l'hôte même si son inscription traîne.
+      _nomHoteInscrit = prenom;
       // Sa place à l'écran si elle existe déjà : un plat ou des avis donnés avant que la
       // table ne soit ouverte partent avec lui.
       var local = _tableGuests.where((g) => g.id == _idHote).firstOrNull;
@@ -369,6 +381,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
             final i = _tableGuests.indexWhere((g) => g.id == _idHote);
             if (i >= 0) _tableGuests[i] = repris.copie(id: _tableGuests[i].id);
           });
+          // Son plat et ses avis retrouvés comptent tout de suite dans le choix de la table.
+          _calculateConsensus();
         }
       }
       await conteneur.read(tableSessionServiceProvider).rejoindre(
@@ -1018,7 +1032,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Hôte seul, la grande carte « Inviter » est juste au-dessus : pas de second bouton (03/12).
-        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: _tableGuests.length < 2 ? null : _ouvrirInviter),
+        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: (_choix.isEmpty && _tableGuests.length < 2) ? null : _ouvrirInviter),
         const SizedBox(height: 6),
         for (final g in _tableGuests)
           LigneDeConvive(

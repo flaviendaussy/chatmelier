@@ -12,7 +12,7 @@ import '../../auth/presentation/widgets/radar_du_palais.dart';
 import '../../auth/presentation/widgets/radar_legende.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../cellar/data/favorite_wines_service.dart';
-import '../../friends/data/friends_repository.dart';
+import '../../friends/data/friends_repository.dart' show friendsListProvider, palaisDesAmisProvider, vinsGoutesDUnAmiProvider;
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
@@ -83,9 +83,16 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
   /// même un compte et un journal) ; celui qu'il a apporté sinon.
   TasteProfile? _profilDe(GuestProfile g) {
     if (g.tasteProfile != null) return g.tasteProfile;
-    if (g.id != widget.idLecteur) return null;
-    final profils = ref.watch(tasteProfilesListProvider).valueOrNull ?? const <TasteProfile>[];
-    return profils.where((p) => p.isPrimary).firstOrNull;
+    if (g.id == widget.idLecteur) {
+      final profils = ref.watch(tasteProfilesListProvider).valueOrNull ?? const <TasteProfile>[];
+      return profils.where((p) => p.isPrimary).firstOrNull;
+    }
+    // Un ami venu par le QR ou le code (03/12) : la table ne porte que ses curseurs ; son palais d'ami
+    // donne ses plages, et le nuage de ses vins goûtés en vue détaillée.
+    final compte = _compteDUnAmi(g);
+    if (compte == null) return null;
+    final amis = ref.watch(palaisDesAmisProvider).valueOrNull ?? const <TasteProfile>[];
+    return amis.where((p) => p.friendUserId == compte).firstOrNull;
   }
 
   /// Le compte d'un ami : assis par l'hôte (`guest_ami_<compte>`), ou venu par le QR sous le prénom d'un ami
@@ -151,7 +158,6 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
     final jeux = _detaillee ? [for (final g in montres) _detail(g, seul: seul)] : [for (final g in widget.convives) _forme(g)];
     final nuage = _detaillee && seul && (jeux.single.densites?.any((d) => d != null) ?? false);
     final premier = montres.isEmpty ? null : montres.first;
-    final profilDuPremier = premier == null ? null : _profilDe(premier);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -207,7 +213,7 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
             else if (premier != null)
               LegendeDuRadar(
                 color: seul ? _couleurDe(premier) : Theme.of(context).colorScheme.onSurfaceVariant,
-                plages: profilDuPremier != null && montres.any((g) => _aDesPlages(_profilDe(g))),
+                plages: montres.any((g) => _aDesPlages(_profilDe(g))),
                 densites: nuage,
               ),
             const SizedBox(height: 8),

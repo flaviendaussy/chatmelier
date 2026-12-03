@@ -268,6 +268,35 @@ void main() {
       expect(serveur.places['Moi']?.plat, 'poisson', reason: 'la place neuve de l\'hôte garde son plat');
     });
 
+    testWidgets('03/12 : rouvrir une table, l\'hôte n\'y est qu\'une fois (pas « Moi » + son écho du serveur)', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      // Au serveur, sa place porte son prénom (ici « Moi », sans compte dans l'essai) et son plat.
+      serveur.distants = [const GuestProfile(id: 'h', name: 'Moi', plat: 'poisson')];
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('ailleurs'))));
+      await _ouvrirLaTable(tester, serveur);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('À table (1)'), findsOneWidget, reason: 'l\'hôte compte une fois, dès la première lecture');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('03/12 : seul à table mais la bouteille prise, « Inviter » reste actif', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      serveur.choix = [VinChoisi.depuisLaCarte(_carte.wines.first)];
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('ailleurs'))));
+      await _ouvrirLaTable(tester, serveur);
+      await tester.pumpAndSettle();
+      expect(find.text('Ce soir, on boit'), findsOneWidget);
+      expect(find.text('Inviter'), findsWidgets, reason: 'la bouteille est prise : on peut encore inviter des amis à la noter');
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('rien de neuf à la table : pas de republication toutes les six secondes', (tester) async {
       final serveur = _TableDuServeur();
       await _ouvrirLaTable(tester, serveur);

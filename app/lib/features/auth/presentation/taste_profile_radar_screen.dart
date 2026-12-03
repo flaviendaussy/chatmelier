@@ -415,7 +415,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               final deLaCarte = carte?[axes[i]];
               if (deLaCarte == null || deLaCarte.vins.isEmpty) return;
               Usage.trace('carte_des_gouts_axe');
-              DetailDeLAxeSheet.show(context, deLaCarte, couleur);
+              DetailDeLAxeSheet.show(context, deLaCarte, couleur, modifiable: currentProfile.isPrimary);
             },
           ),
         ),
@@ -463,7 +463,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                       plages: deLaCarte.plagesEnBref,
                       onTap: () {
                         Usage.trace('carte_des_gouts_axe');
-                        DetailDeLAxeSheet.show(context, deLaCarte, couleur);
+                        DetailDeLAxeSheet.show(context, deLaCarte, couleur, modifiable: currentProfile.isPrimary);
                       },
                     )
                   else
@@ -483,7 +483,8 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         const SizedBox(height: 20),
 
         // Ce que la carte propose de goûter (28/10) : là où elle ne sait pas encore.
-        if (carte != null) _aExplorer(theme, famille, couleur),
+        // « À goûter pour préciser votre carte » : pour la sienne seulement (03/12), pas sur le radar d'un ami.
+        if (carte != null && currentProfile.isPrimary) _aExplorer(theme, famille, couleur),
 
         // Les arômes : des étiquettes, plus des axes (V2.6). La minéralité en est une.
         if (MotsDuPalais.aromesPreferes(currentProfile) case final aromes when aromes.isNotEmpty) ...[

@@ -162,6 +162,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// La famille du radar de la carte (V2.6) : celle qu'on a choisie, sinon la mieux connue.
   String? _familleDuRadar;
 
+  /// La carte du palais s'ouvre en vue simple, comme partout ailleurs (03/12).
+  bool _radarDetaille = false;
+
   Widget _buildConfidenceLine(ThemeData theme, TasteProfile profile, String famille) {
     final l10n = AppLocalizations.of(context)!;
     final lang = Localizations.localeOf(context).languageCode;
@@ -1223,9 +1226,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 const SizedBox(height: 10),
                 // Un palais par famille (V2.6) : les rouges, ou les blancs, rosés et bulles.
                 Center(
-                  child: ChoixDeFamille(
-                    famille: famille,
-                    onChanged: (f) => setState(() => _familleDuRadar = f),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      ChoixDeFamille(
+                        famille: famille,
+                        onChanged: (f) => setState(() => _familleDuRadar = f),
+                      ),
+                      ChoixDeLaVue(detaillee: _radarDetaille, onChanged: (d) => setState(() => _radarDetaille = d)),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1240,23 +1251,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: WineTasteRadarChart(
                         customAxisLabels: RadarDuPalais.libelles(famille),
                         datasets: [
-                          RadarDuPalais.jeu(
-                            currentProfile,
-                            famille,
-                            label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
-                            color: const Color(0xFF8B1E3F),
-                            carte: carte,
-                          ),
+                          if (_radarDetaille)
+                            RadarDuPalais.jeu(
+                              currentProfile,
+                              famille,
+                              label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
+                              color: const Color(0xFF8B1E3F),
+                              carte: carte,
+                            )
+                          else
+                            RadarDuPalais.forme(
+                              currentProfile,
+                              famille,
+                              label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
+                              color: const Color(0xFF8B1E3F),
+                            ),
                         ],
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 4),
-                LegendeDuRadar(
-                  plages: RadarDuPalais.aDesPlages(currentProfile, famille),
-                  densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
-                ),
+                if (_radarDetaille)
+                  LegendeDuRadar(
+                    plages: RadarDuPalais.aDesPlages(currentProfile, famille),
+                    densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
+                  ),
                 const SizedBox(height: 8),
 
                 _buildConfidenceLine(theme, currentProfile, famille),

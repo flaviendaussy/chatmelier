@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/feedback/domain/fil_d_ariane.dart';
+import '../shared/widgets/page_introuvable.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
 import '../features/auth/domain/retour_du_lien.dart';
 import '../features/auth/presentation/login_screen.dart';
@@ -71,6 +72,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/login',
     // Le fil d'Ariane des retours (16/10) : les feuilles et dialogues ouverts.
     observers: [FilDAriane.racine],
+    // Une adresse qui n'existe pas (ou plus : un ancien lien « /blind… », 03/12) : une page qui le dit,
+    // et qui ramène à l'accueil — plus l'écran d'erreur brut de go_router.
+    errorBuilder: (context, state) => const PageIntrouvable(),
     refreshListenable: Listenable.merge([GoRouterRefreshStream(supabase.auth.onAuthStateChange), lienSansEffet]),
     redirect: (context, state) {
       final session = supabase.auth.currentSession;
@@ -147,11 +151,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => PendingInvitesScreen(code: state.pathParameters['code']),
       ),
 
-      // Blind Battle est masqué (V2.3 · I2) : un ancien QR mène à l'accueil plutôt qu'à une
-      // partie qui n'existe que sur le téléphone de l'hôte.
-      GoRoute(path: '/blind', redirect: (context, state) => '/login'),
-      GoRoute(path: '/blind/:sessionId', redirect: (context, state) => '/login'),
-      GoRoute(path: '/blind-host', redirect: (context, state) => '/'),
+      // La bataille à l'aveugle, les badges et la carte à gratter ont été supprimés le 03/12 : un ancien
+      // lien (« /blind… ») tombe sur la page « introuvable », qui ramène à l'accueil.
 
       // Le lien d'une table (QR, partage) : https://chatmelier.github.io/table/?t=CODE. Sur le
       // web, c'est la page invité légère ; ouvert dans l'app installée (#25), l'écran invité
@@ -190,7 +191,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Public Restaurant Menu Scan routes (no account required)
       GoRoute(
         path: '/scan/menu',
-        builder: (context, state) => MenuPhotoCaptureScreen(ardoise: state.uri.queryParameters['mode'] == 'ardoise'),
+        builder: (context, state) => const MenuPhotoCaptureScreen(),
       ),
       GoRoute(
         path: '/scan/menu/result',

@@ -30,10 +30,9 @@ import '../../../shared/widgets/tous_les_lieux_sheet.dart';
 import 'etiquette_plutot_que_carte.dart';
 
 class MenuPhotoCaptureScreen extends ConsumerStatefulWidget {
-  /// L'ardoise d'un bar (V2.3 · J4) plutôt qu'une carte : les prix au verre d'abord.
-  final bool ardoise;
-
-  const MenuPhotoCaptureScreen({super.key, this.ardoise = false});
+  // Le mode « ardoise » (V2.3 · J4) n'avait plus d'entrée depuis le 22/10 (une carte ou une ardoise : le
+  // même scan) ; il est retiré le 03/12. Le comptoir, lui, s'ouvre depuis n'importe quelle carte.
+  const MenuPhotoCaptureScreen({super.key});
 
   @override
   ConsumerState<MenuPhotoCaptureScreen> createState() => _MenuPhotoCaptureScreenState();
@@ -70,7 +69,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
   @override
   void initState() {
     super.initState();
-    Usage.trace(widget.ardoise ? 'scan_ardoise' : 'scan_carte');
+    Usage.trace('scan_carte');
     AdMobService().assurerUnePubPrete();
     // Sans rien demander : si la position est déjà permise, les lieux viennent d'eux-mêmes.
     _chercherLesLieux(demander: false);
@@ -412,7 +411,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
 
       // Un seul vin sur une seule photo : c'est souvent l'étiquette d'une bouteille. Trois des
       // huit premiers scans de nouveaux venus se sont trompés de bouton (revue du 30/11).
-      if (EtiquettePlutotQueCarte.aProposer(vins: menu.wines.length, pages: _capturedPages.length, ardoise: widget.ardoise)) {
+      if (EtiquettePlutotQueCarte.aProposer(vins: menu.wines.length, pages: _capturedPages.length)) {
         final photo = _capturedPages.single;
         final etiquette = await EtiquettePlutotQueCarte.demander(context, menu.wines.firstOrNull?.name);
         if (!mounted) return;
@@ -482,7 +481,6 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
         restaurantNameHint: restName,
         userTasteProfile: activeProfile,
         languageCode: currentLang,
-        ardoise: widget.ardoise,
         // Sans lieu dit par la personne, ceux d'alentour : la carte dira peut-être duquel
         // elle vient (V2.5 · F9). Les noms seulement, jamais la position.
         lieuxProches: restName == null ? [for (final l in _lieuxProches.take(20)) l.name] : const [],
@@ -509,9 +507,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.ardoise
-            ? tr('Scanner l\'ardoise', 'Scan the board')
-            : trSi(isFr, 'Scanner la Carte des Vins', 'Scan Wine List')),
+        title: Text(trSi(isFr, 'Scanner la Carte des Vins', 'Scan Wine List')),
         elevation: 0,
         actions: [
           if (_capturedPages.isNotEmpty && !_isAnalyzing)
@@ -560,17 +556,12 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.ardoise
-                                  ? tr('L\'ardoise du bar', 'The bar\'s board')
-                                  : trSi(isFr, 'Capture Multi-Pages', 'Multi-Page Capture'),
+                              trSi(isFr, 'Capture Multi-Pages', 'Multi-Page Capture'),
                               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              widget.ardoise
-                                  ? tr('Photographiez l\'ardoise, en plusieurs fois si elle est grande : les prix au verre passeront en premier.',
-                                      'Photograph the board, in several shots if it is large: glass prices will come first.')
-                                  : trSi(isFr, 'Prenez toutes les pages de la carte (blancs, rouges, bulles...). Elles seront fusionnées et analysées en une seule fois par l\'IA !', 'Capture all pages of the list (whites, reds, sparkling...). They will be merged and analyzed together by AI!'),
+                              trSi(isFr, 'Prenez toutes les pages de la carte (blancs, rouges, bulles...). Elles seront fusionnées et analysées en une seule fois par l\'IA !', 'Capture all pages of the list (whites, reds, sparkling...). They will be merged and analyzed together by AI!'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: isDark ? Colors.white70 : Colors.black87,
@@ -606,10 +597,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 36.0),
                                 child: Text(
-                                  widget.ardoise
-                                      ? tr('Prenez l\'ardoise en photo, ou choisissez une photo dans la galerie.',
-                                          'Take a photo of the board, or pick one from the gallery.')
-                                      : trSi(isFr, 'Prenez la première page de la carte des vins avec l\'appareil photo ou la galerie.', 'Capture the first page of the wine list using the camera or gallery.'),
+                                  trSi(isFr, 'Prenez la première page de la carte des vins avec l\'appareil photo ou la galerie.', 'Capture the first page of the wine list using the camera or gallery.'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 13, color: Colors.grey),
                                 ),
@@ -806,12 +794,8 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                               _avecVideo
                                   // La vidéo s'annonce sur le bouton qui la lance (règle d'AdMob :
                                   // une vidéo récompensée se choisit).
-                                  ? (widget.ardoise
-                                      ? tr('Analyser · courte vidéo', 'Analyze · short video')
-                                      : tr('Analyser la carte · courte vidéo', 'Analyze the list · short video'))
-                                  : widget.ardoise
-                                      ? tr('Analyser l\'ardoise', 'Analyze the board')
-                                      : _capturedPages.length > 1
+                                  ? tr('Analyser la carte · courte vidéo', 'Analyze the list · short video')
+                                  : _capturedPages.length > 1
                                           ? trSi(isFr, 'Analyser la carte ({n} pages)', 'Analyze wine list ({n} pages)', {'n': _capturedPages.length})
                                           : trSi(isFr, 'Analyser la carte ({n} page)', 'Analyze wine list ({n} page)', {'n': _capturedPages.length}),
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),

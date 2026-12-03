@@ -1,5 +1,5 @@
-import '../../scratchcard/data/terroir_resolver_service.dart';
-import '../../scratchcard/domain/terroir_gis_catalog.dart';
+import '../data/terroir_resolver_service.dart';
+import 'terroir_gis_catalog.dart';
 
 /// Une contradiction entre ce que dit le NOM d'un vin et la région que l'enrichissement
 /// lui a attribuée.

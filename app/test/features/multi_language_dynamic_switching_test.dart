@@ -10,8 +10,6 @@ import 'package:chatmelier/shared/providers/locale_provider.dart';
 import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:chatmelier/shared/widgets/adaptive_app_shell.dart';
 import 'package:chatmelier/features/auth/presentation/profile_screen.dart';
-import 'package:chatmelier/features/badges/domain/badge.dart';
-import 'package:chatmelier/features/badges/data/badges_provider.dart';
 import 'package:chatmelier/shared/providers/auth_provider.dart';
 import 'package:chatmelier/features/auth/data/auth_repository.dart';
 import 'package:chatmelier/features/auth/domain/user_profile.dart';
@@ -84,36 +82,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(notifier.state, isNull);
       notifier.dispose();
-    });
-
-    testWidgets('BadgeCategory and BadgeTier display authentic translations in fr, en, es', (tester) async {
-      for (final loc in const [Locale('fr'), Locale('en'), Locale('es')]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            locale: loc,
-            localizationsDelegates: kAppLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Builder(
-              builder: (ctx) {
-                for (final cat in BadgeCategory.values) {
-                  expect(cat.label(ctx).isNotEmpty, isTrue,
-                      reason: 'Category $cat should have non-empty label for ${loc.languageCode}');
-                }
-                for (final tier in BadgeTier.values) {
-                  expect(tier.label(ctx).isNotEmpty, isTrue,
-                      reason: 'Tier $tier should have non-empty label for ${loc.languageCode}');
-                }
-                if (loc.languageCode == 'es') {
-                  expect(BadgeCategory.milestones.label(ctx), 'Hitos de Bodega');
-                  expect(BadgeCategory.grapes.label(ctx), 'Variedades de Uva');
-                  expect(BadgeCategory.chatmelierSavant.label(ctx), 'El Chatmelier Erudito');
-                }
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-      }
     });
 
     testWidgets('App navigation destinations update dynamically across the three languages', (tester) async {
@@ -211,7 +179,6 @@ void main() {
                 {'cellar_id': 'cellar_1', 'cellars': {'name': 'Grand Cru Cellar'}, 'role': 'owner'}
               ]),
           unreadNotificationsCountProvider.overrideWith((ref) => 0),
-          userBadgesProgressProvider.overrideWithValue([]),
         ],
       );
 

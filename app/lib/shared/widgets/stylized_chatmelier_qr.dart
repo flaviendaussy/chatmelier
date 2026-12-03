@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../shared/utils/langue.dart';
+import '../utils/langue.dart';
 
 class StylizedChatmelierQr extends StatelessWidget {
   final String sessionId;

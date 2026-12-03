@@ -71,8 +71,6 @@ class MenuScanService {
     TasteProfile? userTasteProfile,
     String languageCode = 'fr',
     void Function(String step)? onStepUpdate,
-    // L'ardoise d'un bar (V2.3 · J4) : le serveur lit les prix au verre en priorité.
-    bool ardoise = false,
     // Les noms des lieux proches, jamais la position (V2.5 · F9) : la carte dit-elle d'où
     // elle vient ?
     List<String> lieuxProches = const [],
@@ -125,7 +123,7 @@ class MenuScanService {
     _coupureVue = false;
     _causeServeur = null;
     parsedJson = await _analyserPagesEnParallele(parts, languageCode, restaurantNameHint, onStepUpdate, isEn,
-        ardoise: ardoise, lieuxProches: lieuxProches);
+        lieuxProches: lieuxProches);
     usedModel = parsedJson?['modele'] as String?;
 
     if (parsedJson == null) {
@@ -267,7 +265,6 @@ class MenuScanService {
       wines: flaggedWines,
       currency: devise,
       pagesNonLues: pagesNonLues,
-      ardoise: ardoise,
     );
   }
 
@@ -285,18 +282,16 @@ class MenuScanService {
     String? restaurantNameHint,
     void Function(String step)? onStepUpdate,
     bool isEn, {
-    bool ardoise = false,
     List<String> lieuxProches = const [],
   }) async {
     final pages = parts.where((p) => p['inlineData'] != null).toList();
     if (pages.length <= 1) {
-      return _invokeEdgeFunction(pages, languageCode, restaurantNameHint, ardoise: ardoise, lieuxProches: lieuxProches);
+      return _invokeEdgeFunction(pages, languageCode, restaurantNameHint, lieuxProches: lieuxProches);
     }
 
     var lues = 0;
     final resultats = await Future.wait(pages.map((page) async {
-      final r = await _invokeEdgeFunction([page], languageCode, restaurantNameHint,
-          ardoise: ardoise, lieuxProches: lieuxProches);
+      final r = await _invokeEdgeFunction([page], languageCode, restaurantNameHint, lieuxProches: lieuxProches);
       lues++;
       onStepUpdate?.call(isEn
           ? 'Page $lues of ${pages.length} read…'
@@ -482,7 +477,6 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
     List<Map<String, dynamic>> parts,
     String languageCode,
     String? restaurantNameHint, {
-    bool ardoise = false,
     List<String> lieuxProches = const [],
   }) async {
     final client = _supabaseClient ?? (Supabase.instance.isInitialized ? Supabase.instance.client : null);
@@ -511,7 +505,6 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
         'imagesBase64': imagesBase64,
         'languageCode': languageCode,
         'restaurantNameHint': restaurantNameHint,
-        if (ardoise) 'mode': 'ardoise',
         if (lieuxProches.isNotEmpty) 'lieux_proches': lieuxProches.take(20).toList(),
       };
       // 150 s : la limite de durée d'une fonction edge. Abandonner avant ne fait rien

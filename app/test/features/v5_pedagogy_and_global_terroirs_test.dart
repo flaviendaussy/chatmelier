@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/journal/domain/tasting_pedagogy_engine.dart';
-import 'package:chatmelier/features/scratchcard/domain/terroir_node.dart';
-import 'package:chatmelier/features/scratchcard/domain/terroir_catalog.dart';
 
 void main() {
   group('V5 Tasting Pedagogy & Global Terroirs Tests', () {
@@ -119,27 +117,6 @@ void main() {
       expect(report.scientificPillars.any((p) => p.chemicalKey.contains('Diacétyle') || p.title.contains('Autolyse')), isTrue);
     });
 
-    test('Terroir Catalog includes complete worldwide wine regions and appellations', () {
-      final regions = TerroirCatalog.defaultNodes.where((n) => n.level == TerroirLevel.region).map((n) => n.name).toList();
-      final apps = TerroirCatalog.defaultNodes.where((n) => n.level == TerroirLevel.appellation).map((n) => n.name).toList();
-
-      expect(regions, contains('Vallée du Douro'));
-      expect(regions, contains('Vinho Verde'));
-      expect(regions, contains('Mosel (Moselle)'));
-      expect(regions, contains('Wachau'));
-      expect(regions, contains('Sonoma County'));
-      expect(regions, contains('Willamette Valley'));
-      expect(regions, contains('Valle de Uco'));
-      expect(regions, contains('Valle del Maipo'));
-      expect(regions, contains('Barossa Valley'));
-      expect(regions, contains('Marlborough'));
-      expect(regions, contains('Stellenbosch'));
-
-      expect(apps, contains('Porto Vintage'));
-      expect(apps, contains('Mosel Kabinett'));
-      expect(apps, contains('Oakville AVA'));
-      expect(apps, contains('Barolo DOCG'));
-    });
 
     test('TastingPedagogyEngine produces discriminating acuity scores for distinct tasters', () {
       const sampleBlend = Wine(

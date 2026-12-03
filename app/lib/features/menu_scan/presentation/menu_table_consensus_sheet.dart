@@ -10,7 +10,7 @@ import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../domain/menu_wine.dart';
 import '../domain/menu_table_matcher_engine.dart';
 import '../domain/food_pairing_engine.dart';
-import '../../blind_battle/presentation/widgets/stylized_chatmelier_qr.dart';
+import '../../../shared/widgets/stylized_chatmelier_qr.dart';
 import '../data/menu_table_session_manager.dart';
 import '../data/table_session_service.dart';
 import '../domain/palais_saisi.dart';

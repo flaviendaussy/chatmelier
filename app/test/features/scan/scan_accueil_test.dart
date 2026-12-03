@@ -25,13 +25,12 @@ void main() {
     await t.pump(const Duration(seconds: 40));
   });
 
-  test('un vin au plus, une photo, pas une ardoise', () {
-    bool p(int vins, int pages, {bool ardoise = false}) => EtiquettePlutotQueCarte.aProposer(vins: vins, pages: pages, ardoise: ardoise);
+  test('un vin au plus, une photo', () {
+    bool p(int vins, int pages) => EtiquettePlutotQueCarte.aProposer(vins: vins, pages: pages);
     expect(p(1, 1), isTrue);
     expect(p(0, 1), isTrue);
     expect(p(2, 1), isFalse);
     expect(p(1, 2), isFalse, reason: 'deux pages : une carte');
-    expect(p(1, 1, ardoise: true), isFalse);
   });
 
   testWidgets('« C\'est une étiquette ? » : les deux réponses', (t) async {

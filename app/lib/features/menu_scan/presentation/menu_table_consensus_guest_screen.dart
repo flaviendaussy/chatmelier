@@ -34,7 +34,7 @@ import 'carte_deux_bouteilles.dart';
 import '../domain/fin_de_soiree.dart';
 import 'note_d_un_geste_sheet.dart';
 import '../../../shared/services/liens_des_stores.dart';
-import '../../blind_battle/presentation/widgets/stylized_chatmelier_qr.dart';
+import '../../../shared/widgets/stylized_chatmelier_qr.dart';
 import 'en_direct.dart';
 import 'radar_de_la_table.dart';
 import 'comptoir_screen.dart';

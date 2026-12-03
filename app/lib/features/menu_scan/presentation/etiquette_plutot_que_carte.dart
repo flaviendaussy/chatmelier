@@ -7,8 +7,8 @@ import '../../../shared/utils/langue.dart';
 class EtiquettePlutotQueCarte {
   EtiquettePlutotQueCarte._();
 
-  /// Un vin au plus, sur une seule photo, hors ardoise (une ardoise d'un seul vin existe).
-  static bool aProposer({required int vins, required int pages, required bool ardoise}) => vins <= 1 && pages == 1 && !ardoise;
+  /// Un vin au plus, sur une seule photo.
+  static bool aProposer({required int vins, required int pages}) => vins <= 1 && pages == 1;
 
   static Future<bool> demander(BuildContext context, String? vinLu) async {
     final nom = (vinLu ?? '').trim();

@@ -6,7 +6,6 @@
 library;
 
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
-import 'package:chatmelier/features/badges/data/badge_evaluator.dart';
 import 'package:chatmelier/features/auth/presentation/widgets/bouteilles_qui_apprendraient.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 import 'package:chatmelier/features/cellar/domain/cellar_gap_engine.dart';
@@ -92,7 +91,6 @@ void main() {
 
   test('banc', () {
     print('— $n bouteilles (VM de test, JIT : l\'appli en release est 2 à 5 fois plus rapide)');
-    mesurer('BadgeEvaluator.evaluate($n bouteilles, 0 dégustation)', () => BadgeEvaluator.evaluate(bottles: bouteilles, tastings: const [], isLatin: false), tours: 2);
     mesurer('Wine.fenetreEffective ×$n', () {
       for (final w in vins) {
         w.fenetreEffective;

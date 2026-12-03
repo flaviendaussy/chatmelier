@@ -8,7 +8,7 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
-import '../../blind_battle/presentation/widgets/stylized_chatmelier_qr.dart';
+import '../../../shared/widgets/stylized_chatmelier_qr.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../data/menu_table_session_manager.dart';
 import '../data/table_session_service.dart';

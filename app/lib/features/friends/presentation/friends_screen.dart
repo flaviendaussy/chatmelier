@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/providers/auth_provider.dart';
@@ -243,7 +244,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
         children: [
           // 1. MES AMIS
           friendsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const SqueletteDeListe(lignes: 4),
             error: (err, _) => Center(child: Text(tr('Erreur: {err}', 'Error: {err}', {'err': err}))),
             data: (friends) => _buildFriendsList(friends, isDark),
           ),

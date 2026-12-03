@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -172,7 +173,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         ),
       ),
       body: bottlesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteDePage(hauteurDuHaut: 160),
         error: (err, stack) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

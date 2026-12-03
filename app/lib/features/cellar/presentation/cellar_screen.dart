@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -852,7 +853,9 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                         ),
                       ),
                     )
-                  : const Center(child: CircularProgressIndicator()),
+                  // Les caves arrivent : la forme de la liste, pas un rond (03/12) ; le même squelette continue
+                  // pendant que les bouteilles arrivent, sans second rond.
+                  : const SqueletteDeListe(),
             )
           else if (cellarsList.isEmpty)
             Expanded(
@@ -1165,7 +1168,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                     ],
                   );
                 },
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const SqueletteDeListe(),
                 error: (err, _) => Center(child: Text(trSi(isFr, 'Erreur : {err}', 'Error: {err}', {'err': err}))),
               ),
             ),
@@ -1849,7 +1852,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                           cellarId: activeCellarId,
                         ),
                       ).animate()
-                        .fadeIn(delay: Duration(milliseconds: index * 40))
+                        .fadeIn(delay: Duration(milliseconds: index.clamp(0, 6) * 35))
                         .slideY(begin: 0.08, end: 0);
                     },
                   )
@@ -1873,7 +1876,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                             cellarId: activeCellarId,
                           ),
                         ).animate()
-                          .fadeIn(delay: Duration(milliseconds: index * 25));
+                          .fadeIn(delay: Duration(milliseconds: index.clamp(0, 6) * 35));
                       },
                     ),
                   ),

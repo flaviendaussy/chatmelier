@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/cellar_access_request.dart';
@@ -427,6 +428,10 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
     refreshFriendsAndNotifications(ref);
   }
 
+  /// Rien n'est encore arrivé de l'une des trois sources.
+  static bool _enChargement(AsyncValue<dynamic> a, AsyncValue<dynamic> b, AsyncValue<dynamic> c) =>
+      [a, b, c].any((v) => v.isLoading && !v.hasValue);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -577,8 +582,11 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                     const SizedBox(height: 16),
                   ],
 
+                  // Encore en route : la forme de la boîte, pas « vide » pendant une seconde (03/12).
+                  if (activeFriends.isEmpty && activeCellar.isEmpty && activeNotifs.isEmpty && _enChargement(incomingFriendsAsync, incomingCellarAsync, notificationsAsync))
+                    const SizedBox(height: 260, child: SqueletteDeListe(lignes: 3))
                   // Empty State
-                  if (activeFriends.isEmpty && activeCellar.isEmpty && activeNotifs.isEmpty) ...[
+                  else if (activeFriends.isEmpty && activeCellar.isEmpty && activeNotifs.isEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Column(

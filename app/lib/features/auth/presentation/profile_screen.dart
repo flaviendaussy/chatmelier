@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../friends/presentation/personnes_bloquees_sheet.dart';
 import 'package:go_router/go_router.dart';
@@ -1113,7 +1114,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const SqueletteDePage(hauteurDuHaut: 220)
                   : TabBarView(
                       children: [
                         _buildPalaisAndBadgesTab(context, theme, isDark, isFr),

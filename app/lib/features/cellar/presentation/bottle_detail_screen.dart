@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -916,7 +917,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
 
     if (_isLoading) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: SqueletteDePage(hauteurDuHaut: 260),
       );
     }
 

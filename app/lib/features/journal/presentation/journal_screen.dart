@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -337,7 +338,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         foregroundColor: Colors.white,
       ),
       body: entriesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SqueletteDeListe(),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

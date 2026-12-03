@@ -2985,6 +2985,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               padding: const EdgeInsets.all(20),
+              // Défilante (03/12) : le clavier et la scène d'attente ne tenaient pas ensemble sur un petit écran.
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3115,7 +3117,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                                 );
                               }
                             } catch (e) {
-                              setSheetState(() => isProcessing = false);
+                              if (context.mounted) setSheetState(() => isProcessing = false);
                             }
                           },
                     icon: isProcessing
@@ -3127,6 +3129,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           );
@@ -3567,7 +3570,6 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 activeColor: const Color(0xFFB3261E),
                 value: _defaut != null,
                 title: Text(tr('Bouchonné ou défaut', 'Corked or faulty'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: _defaut == null ? null : Text(l10n.tastingFaultExcluded, style: const TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic)),
                 onChanged: (v) => setState(() => _defaut = v == true ? (_defaut ?? 'cork') : null),
                 ),
               ),

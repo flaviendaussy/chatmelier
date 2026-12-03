@@ -665,16 +665,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                 SaisieDuCode(adresse: () => _emailCtrl.text, onConnecte: _entrer),
                                 const SizedBox(height: 16),
                                 FilledButton.icon(
-                                  onPressed: _isLoading ? null : _sendMagicLink,
+                                  onPressed: _isLoading ? null : () => _avec('renvoi', _sendMagicLink),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: const Color(0xFF8B1E3F),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
-                                  icon: const Icon(Icons.refresh, size: 18),
+                                  icon: _boutonOccupe == 'renvoi' ? const AnneauDeBouton(couleur: Colors.white) : const Icon(Icons.refresh, size: 18),
+                                  // Le libellé suit CE bouton, pas l'attente de tout l'écran (03/12).
                                   label: Text(
-                                    _isLoading ? tr('Renvoi en cours...', 'Resending...') : tr('Renvoyer le lien de connexion', 'Resend the sign-in link'),
+                                    _boutonOccupe == 'renvoi' ? tr('Renvoi en cours...', 'Resending...') : tr('Renvoyer le lien de connexion', 'Resend the sign-in link'),
                                     style: const TextStyle(fontWeight: FontWeight.bold),
                                   ),
                                 ),
@@ -700,7 +701,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                       ? const AnneauDeBouton(couleur: Colors.white)
                                       : const Icon(Icons.send, color: Colors.white, size: 18),
                                   label: Text(
-                                    _isLoading ? tr('Envoi en cours...', 'Sending...') : (l10n?.loginSendMagicLink ?? tr('Recevoir mon lien de connexion', 'Email me a sign-in link')),
+                                    _boutonOccupe == 'lien' ? tr('Envoi en cours...', 'Sending...') : (l10n?.loginSendMagicLink ?? tr('Recevoir mon lien de connexion', 'Email me a sign-in link')),
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                                   ),
                                 ),
@@ -774,7 +775,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                     ? const AnneauDeBouton(couleur: Colors.white)
                                     : const SizedBox.square(dimension: 18),
                                 label: Text(
-                                  _isLoading ? tr('Connexion...', 'Signing in...') : (l10n?.loginSignInButton ?? tr('Se connecter', 'Sign in')),
+                                  _boutonOccupe == 'mot_de_passe' ? tr('Connexion...', 'Signing in...') : (l10n?.loginSignInButton ?? tr('Se connecter', 'Sign in')),
                                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                 ),
                               ),

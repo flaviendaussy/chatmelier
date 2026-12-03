@@ -48,4 +48,19 @@ void main() {
     expect(find.text('Finalisation…'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
   });
+
+  testWidgets('03/12 : les phrases changent en route, jusqu\'à aucune — ni plantage ni division par zéro', (t) async {
+    Widget scene(List<Phrase> phrases) => MaterialApp(
+          home: Scaffold(body: ChatmelierWaitingStage(mascotte: Mascotte.sommelier, phrases: phrases)),
+        );
+    await t.pumpWidget(scene(const [Phrase('Un', 'One'), Phrase('Deux', 'Two'), Phrase('Trois', 'Three')]));
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpWidget(scene(const [Phrase('Seule', 'Only')]));
+    await t.pump(const Duration(seconds: 6));
+    expect(find.text('Seule'), findsOneWidget);
+    await t.pumpWidget(scene(const []));
+    await t.pump(const Duration(seconds: 6));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
 }

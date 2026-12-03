@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/providers/cellar_provider.dart';
 import '../data/cellar_export_service.dart';
@@ -42,11 +44,20 @@ class _CellarExportDialogState extends ConsumerState<CellarExportDialog> {
       Navigator.pop(context);
     }
 
+    // Capturé avant : le dialogue peut s'être fermé (partage ouvert) quand l'erreur arrive.
+    final messager = ScaffoldMessenger.maybeOf(context);
     try {
       await export(fermer);
-    } finally {
-      if (!ferme && mounted) setState(() => _enPreparation = null);
+      // Succès : fermé si le partage ne l'a pas déjà fait.
       fermer();
+    } catch (e) {
+      // Un échec se dit, et le dialogue reste ouvert pour réessayer (03/12) : il se fermait en silence.
+      AppLogger.warning('EXPORT', 'Export ($quoi) impossible : $e');
+      if (!ferme && mounted) setState(() => _enPreparation = null);
+      messager?.showSnackBar(SnackBar(
+        content: Text(tr('L\'export n\'a pas pu être préparé : {e}', 'The export couldn\'t be prepared: {e}', {'e': messageDErreur(e)})),
+        backgroundColor: Colors.red.shade800,
+      ));
     }
   }
 

@@ -75,22 +75,39 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncAnimations();
+  }
+
+  /// Les phrases peuvent changer en route (une étape qui avance) : la rotation suit (03/12).
+  @override
+  void didUpdateWidget(covariant ChatmelierWaitingStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAnimations();
+  }
+
+  /// Points et rotation des phrases, selon le mouvement permis et le nombre de phrases ; jamais de division
+  /// par zéro quand la liste se vide.
+  void _syncAnimations() {
     final reduit = AppMotion.reduit(context);
-    if (reduit == _reduit && (_rotation != null || reduit)) return;
     _reduit = reduit;
-    _rotation?.cancel();
-    _rotation = null;
+    final n = widget.phrases.length;
+    _indice = n == 0 ? 0 : _indice % n;
     if (reduit) {
       _points
         ..stop()
         ..value = 1;
-    } else {
+    } else if (!_points.isAnimating) {
       _points.repeat();
-      if (widget.phrases.length > 1) {
-        _rotation = Timer.periodic(const Duration(milliseconds: 2600), (_) {
-          if (mounted) setState(() => _indice = (_indice + 1) % widget.phrases.length);
-        });
-      }
+    }
+    final tourner = !reduit && n > 1;
+    if (!tourner) {
+      _rotation?.cancel();
+      _rotation = null;
+    } else {
+      _rotation ??= Timer.periodic(const Duration(milliseconds: 2600), (_) {
+        final m = widget.phrases.length;
+        if (mounted && m > 1) setState(() => _indice = (_indice + 1) % m);
+      });
     }
   }
 
@@ -203,6 +220,8 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
           ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: DecoratedBox(
+              // Devant l'image (03/12) : derrière, le WebP opaque la cachait.
+              position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 border: Border.all(color: ChatmelierWaitingStage.or.withValues(alpha: 0.55), width: 1.5),
                 borderRadius: BorderRadius.circular(24),

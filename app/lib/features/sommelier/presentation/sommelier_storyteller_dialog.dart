@@ -206,10 +206,25 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
     }
   }
 
+  /// Le mouvement permis, relu quand le téléphone le change : pas lu dans `setState` (03/12).
+  bool _reduit = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduit = AppMotion.reduit(context);
+    _syncOnde();
+  }
+
   @override
   void setState(VoidCallback fn) {
     super.setState(fn);
-    final bouge = (_preparation || _enLecture) && !AppMotion.reduit(context);
+    _syncOnde();
+  }
+
+  /// L'onde ne bouge que pendant la préparation et la lecture.
+  void _syncOnde() {
+    final bouge = (_preparation || _enLecture) && !_reduit;
     if (bouge && !_onde.isAnimating) {
       _onde.repeat();
     } else if (!bouge && _onde.isAnimating) {
@@ -310,7 +325,9 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
           Expanded(
             child: _chargement || recit == null
                 // Le sommelier qui écrit (03/12), sur le fond sombre du conteur.
+                // Défilante (03/12) : en grands caractères ou à l'horizontale, la scène débordait.
                 ? Center(
+                    child: SingleChildScrollView(
                     child: Theme(
                       data: ThemeData(brightness: Brightness.dark, useMaterial3: true),
                       child: const ChatmelierWaitingStage(mascotte: Mascotte.sommelier, phrases: [
@@ -318,6 +335,7 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
                         Phrase('Il remonte le temps du domaine…', 'Going back through the estate\'s history…'),
                         Phrase('Il choisit ses mots…', 'Choosing his words…'),
                       ]),
+                    ),
                     ),
                   )
                 : ListView(

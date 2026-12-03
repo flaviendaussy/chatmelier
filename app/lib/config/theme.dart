@@ -26,6 +26,10 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
+          // Désactivé (occupé, ou pas encore prêt) : un bordeaux pâli, texte et anneau blancs lisibles — le gris
+          // clair par défaut rendait l'anneau blanc invisible en thème clair (03/12).
+          disabledBackgroundColor: primaryColor.withValues(alpha: 0.45),
+          disabledForegroundColor: Colors.white.withValues(alpha: 0.9),
           elevation: 2,
           textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -55,6 +59,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: darkPrimary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: darkPrimary.withValues(alpha: 0.45),
+          disabledForegroundColor: Colors.white.withValues(alpha: 0.9),
           elevation: 2,
           textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

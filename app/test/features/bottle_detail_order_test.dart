@@ -79,9 +79,17 @@ void main() {
 
     test('l\'entretien de la fiche passe après ce qu\'elle raconte', () {
       // Enrichissement IA et « tout modifier » sont de la maintenance de données : utiles,
-      // mais pas ce qu'on vient chercher en ouvrant une bouteille.
-      expect(position('ACTIONS: AI ENRICHMENT & EDIT ALL FIELDS'),
-          greaterThan(position('USER PERSONAL NOTES')));
+      // mais pas ce qu'on vient chercher en ouvrant une bouteille. Depuis le 03/12, ils ne
+      // vivent plus qu'en haut, dans la barre de titre : leur doublon en bas de fiche est parti.
+      expect(source.contains('ACTIONS: AI ENRICHMENT & EDIT ALL FIELDS'), isFalse);
+      expect(RegExp(r'_enrichWineData\(').allMatches(source).length, 2, reason: 'sa définition et le bouton de la barre');
+      expect('Modifier toutes les informations'.allMatches(source).length, 1);
+    });
+
+    test('discuter de ce vin vient tout de suite après les actions (03/12)', () {
+      expect(position('Discuter de ce vin, près du haut'), greaterThan(position('AGIR SUR CETTE BOUTEILLE')));
+      expect(position('Discuter de ce vin, près du haut'), lessThan(position('SOMMELIER SERVICE & TEMPERATURE ADVICE')));
+      expect('Mode Sommelier à Table'.allMatches(source).length, 2, reason: 'le bouton, et le commentaire qui dit son doublon parti');
     });
   });
 }

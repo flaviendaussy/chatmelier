@@ -2,6 +2,29 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.19.0+92] — 2026-12-03 — Une app évidente pour tous
+
+> Les quatre chantiers demandés par Flavien le 02/12 au soir, après la revue des 1.17 et 1.18 : finitions de la table, attentes animées, une app évidente dès les premières minutes, et le ménage des fonctions mortes.
+
+### 🍷 Ce qui change pour vous
+- **Les premières minutes, dans l'ordre** : âge, connexion, prénom, puis une question (« J'ai une cave » / « Surtout resto & achats » / « Les deux »), le palais de départ, et l'écran d'arrivée qui va avec ; le guide ensuite, jamais par-dessus. L'app ne se monte plus derrière l'écran du prénom.
+- **« Est-ce pour moi ? »** : une étiquette photographiée en magasin dit tout de suite « Pour votre palais : X % » et pourquoi, avec trois sorties — Ajouter à ma cave, Je le bois maintenant, Juste vérifier. Sur « Ce soir », une cave vide propose « Vérifier une bouteille ».
+- **Rejoindre une table sans compte**, aussi dans l'app installée ; slogan élargi au restaurant et au magasin.
+- **Débutants** : les mots du goût expliqués par des sensations (citron, thé trop infusé, lait ou crème, vanille), dans l'app et sur la page de la table ; « Scanner ma première bouteille » sur une cave vide ; « Enregistrer & scanner la suivante ».
+- **Dégustation Express** : un bouton Retour, la case Bouchonné ou défaut, plus de question en double ni de fausse page avant le premier tour.
+- **Le sommelier** propose la suite (« Carafage ? », « Une autre idée ? », « Plus léger ? ») et des questions adaptées à une cave vide.
+- **Radar** : « Vue simple | Détaillée » partout ; les vins goûtés de vos amis dans leur nuage.
+- **Attentes** : les mascottes animées remplacent les ronds gris ; squelettes de chargement ; boutons verrouillés pendant leur travail (plus de double envoi).
+- **Accessibilité** : contrastes corrigés, cibles de 44 dp, pastilles de couleur lettrées (R / B / Ro / Bu), lecteur d'écran (radar, garde, boutons), grands caractères sans texte coupé.
+- **Vocabulaire unifié** (FR/EN/ES/IT) : Ouvrir une bouteille, Noter un vin, Demander au sommelier, Aide au choix / Donner son avis, Mes étagères, Parcours en 3 verres, Équilibre de ma cave, Lecteur / Co-gestionnaire…
+- **Pépites remontées** : Amis & proches sur Ce soir et sous le palais ; Équilibre de ma cave dans le menu du + ; simulateur de garde dans la carte Garde de la fiche ; « Voir la fiche › » au journal ; un crayon par vin dans le détail d'un axe.
+- **Retirés** : badges, bataille à l'aveugle, carte à gratter, scan « ardoise » (le comptoir reste, ouvert depuis n'importe quelle carte).
+
+### 🔧 Sous le capot
+- Aversions progressives partout (plus de falaise), douceur unique y compris pour les vins mutés ; tanins comptés sur les rouges seulement.
+- Table : reprise de l'hôte (choix, plat, votes), pas de republication sans changement, scanner QR fiabilisé (lampe, Réglages, fragment), page web partielle à l'arrivée, coûts de scan-menu dédupliqués.
+- Aucune migration, aucune fonction edge modifiée.
+
 ## [v1.18.0+91] — 2026-12-03 — La table en quatre temps
 
 > La maquette `table_en_quatre_temps.html`, validée par Flavien le 02/12 avec six ajustements : un seul écran pour l'hôte, l'invité dans l'app et la page web — le choix en haut, « À table », puis « Ce soir, on boit ».

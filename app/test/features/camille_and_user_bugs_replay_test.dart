@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:chatmelier/features/auth/presentation/widgets/radar_legende.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -155,6 +156,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+
+      // La vue simple d'abord (03/12) : pas de légende ; « Détaillée » la montre.
+      expect(find.byKey(const ValueKey('choix-de-la-vue')), findsOneWidget);
+      expect(find.byType(LegendeDuRadar), findsNothing);
+      await tester.tap(find.text('Détaillée'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LegendeDuRadar), findsOneWidget);
 
       // Check title and segmented control modes
       expect(find.text('Radar des goûts'), findsOneWidget);

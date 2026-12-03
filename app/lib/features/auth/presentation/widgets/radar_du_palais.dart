@@ -69,6 +69,17 @@ class RadarDuPalais {
     );
   }
 
+  /// La vue simple (maquette du 02/12, généralisée le 03/12) : une forme lisse par personne, le même dessin
+  /// pour tous — ni plages, ni pointillés, ni nuage.
+  static RadarChartDataset forme(TasteProfile p, String famille, {required String label, required Color color}) {
+    final palais = p.palaisPour(famille);
+    return RadarChartDataset(
+      label: label,
+      color: color,
+      customValues: [for (final a in AxesDuPalais.duRadar(famille)) palais.valeur(a)],
+    );
+  }
+
   /// Ce qu'un vin goûté a laissé, au seuil de la personne : plu (point vert), tiède (anneau
   /// ambre), déplu (croix rouge).
   static AvisDuVin avisDeLaNote(double note, double seuil) {
@@ -80,6 +91,31 @@ class RadarDuPalais {
   /// Le palais a-t-il des plages tirées des vins goûtés, pour cette famille ?
   static bool aDesPlages(TasteProfile p, String famille) =>
       AxesDuPalais.duRadar(famille).any((a) => (p.zonesPalais[famille]?[a] ?? const []).isNotEmpty);
+}
+
+/// « Vue simple | Détaillée » : la même bascule sur chaque radar de l'app (03/12). Simple par défaut.
+class ChoixDeLaVue extends StatelessWidget {
+  final bool detaillee;
+  final ValueChanged<bool> onChanged;
+
+  const ChoixDeLaVue({super.key, required this.detaillee, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget libelle(String texte) =>
+        FittedBox(fit: BoxFit.scaleDown, child: Text(texte, maxLines: 1, softWrap: false));
+    return SegmentedButton<bool>(
+      key: const ValueKey('choix-de-la-vue'),
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: [
+        ButtonSegment(value: false, label: libelle(tr('Vue simple', 'Simple'))),
+        ButtonSegment(value: true, label: libelle(tr('Détaillée', 'Detailed'))),
+      ],
+      selected: {detaillee},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
 }
 
 /// Rouges ou blancs : la famille dont on regarde le palais.

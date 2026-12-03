@@ -657,7 +657,13 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         ),
         const SizedBox(height: 8),
         Center(
-          child: SizedBox(
+          // Le fond est prune quel que soit le thème : en thème clair, les axes s'écrivaient en noir dessus
+          // (03/12). Le radar se dessine donc toujours en lecture sombre.
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: Theme.of(context).colorScheme.copyWith(brightness: Brightness.dark, onSurface: Colors.white),
+            ),
+            child: SizedBox(
             width: 210,
             height: 210,
             child: WineTasteRadarChart(
@@ -674,6 +680,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
                 ),
               ],
             ),
+          ),
           ),
         ),
         const SizedBox(height: 4),

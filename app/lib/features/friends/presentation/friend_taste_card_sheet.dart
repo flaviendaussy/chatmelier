@@ -7,6 +7,8 @@ import '../../../shared/widgets/owner_avatar.dart';
 import '../data/friends_repository.dart';
 import '../domain/friend.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../auth/domain/carte_des_gouts.dart';
+import '../../journal/domain/tasting_entry.dart';
 import '../../auth/domain/mots_du_palais.dart';
 import '../../auth/presentation/widgets/radar_du_palais.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
@@ -39,6 +41,9 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
 
   /// La famille de son radar (V2.6) : celle qu'on a choisie, sinon celle qu'il connaît le mieux.
   String? _famille;
+
+  /// Vue simple par défaut ; détaillée : ses plages et le nuage de ses vins goûtés (03/12).
+  bool _detaillee = false;
 
   Future<void> _showRequestCellarAccessDialog() async {
     String selectedRole = 'viewer';
@@ -526,28 +531,51 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
                 else if (palais.valueOrNull != null) ...[
                   Center(
-                    child: ChoixDeFamille(
-                      famille: _famille ?? taste.familleDominante,
-                      onChanged: (f) => setState(() => _famille = f),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: WineTasteRadarChart(
-                      size: 240,
-                      customAxisLabels: RadarDuPalais.libelles(_famille ?? taste.familleDominante),
-                      datasets: [
-                        RadarDuPalais.jeu(
-                          taste,
-                          _famille ?? taste.familleDominante,
-                          label: friend.displayName,
-                          color: const Color(0xFF8B1E3F),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        ChoixDeFamille(
+                          famille: _famille ?? taste.familleDominante,
+                          onChanged: (f) => setState(() => _famille = f),
                         ),
+                        ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const LegendeDuRadar(color: Color(0xFF8B1E3F)),
+                  const SizedBox(height: 8),
+                  Builder(builder: (context) {
+                    final famille = _famille ?? taste.familleDominante;
+                    // Ses vins goûtés, que le serveur partage entre amis (migration du 02/12).
+                    final journal = _detaillee
+                        ? ref.watch(vinsGoutesDUnAmiProvider(friend.friendUserId)).valueOrNull ?? const <TastingEntry>[]
+                        : const <TastingEntry>[];
+                    final carte = journal.isEmpty ? null : CarteDesGouts.pour(taste, famille, journal);
+                    return Column(
+                      children: [
+                        Center(
+                          child: WineTasteRadarChart(
+                            size: 240,
+                            customAxisLabels: RadarDuPalais.libelles(famille),
+                            datasets: [
+                              _detaillee
+                                  ? RadarDuPalais.jeu(taste, famille, label: friend.displayName, color: const Color(0xFF8B1E3F), carte: carte)
+                                  : RadarDuPalais.forme(taste, famille, label: friend.displayName, color: const Color(0xFF8B1E3F)),
+                            ],
+                          ),
+                        ),
+                        if (_detaillee) ...[
+                          const SizedBox(height: 6),
+                          LegendeDuRadar(
+                            color: const Color(0xFF8B1E3F),
+                            plages: RadarDuPalais.aDesPlages(taste, famille),
+                            densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
+                          ),
+                        ],
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 16),
                 ] else
                   Padding(

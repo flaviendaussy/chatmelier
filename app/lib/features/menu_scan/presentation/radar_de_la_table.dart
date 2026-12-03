@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../auth/data/corrections_de_la_carte.dart';
+import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/carte_des_gouts.dart';
 import '../../auth/domain/palais.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../../auth/presentation/widgets/radar_du_palais.dart';
+import '../../auth/presentation/widgets/radar_legende.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../cellar/data/favorite_wines_service.dart';
 import '../../friends/data/friends_repository.dart';
@@ -17,8 +21,9 @@ import '../../sommelier/domain/guest_matcher_engine.dart';
 /// rouges ou pour les blancs (par défaut, la couleur du vin recommandé).
 ///
 /// Vue simple (par défaut) : une forme lisse par convive, toutes superposées, le même dessin pour tout
-/// le monde. Vue détaillée : une personne à la fois (deux au plus) — trois nuages superposés ne se liraient
-/// plus —, avec ses plages, et pour soi le nuage de son journal ; lisible en thème clair comme en sombre.
+/// le monde. Vue détaillée : une personne à la fois (deux au plus). Seule, son nuage de vins goûtés —
+/// les siens pour soi, ceux d'un ami que le serveur partage ; à deux, chacun en plages de sa couleur :
+/// deux nuages de la même palette dorée ne se distingueraient plus (03/12).
 class RadarDeLaTable extends ConsumerStatefulWidget {
   final List<GuestProfile> convives;
   final String? idLecteur;
@@ -61,15 +66,42 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
     Color(0xFFFF7043),
   ];
 
+  /// Le préfixe des amis assis par l'hôte (`guest_ami_<compte>`) : on sait à qui demander ses vins goûtés.
+  static const _prefixeAmi = 'guest_ami_';
+
   late String _famille = widget.blancsParDefaut ? FamillesDeVins.blanc : FamillesDeVins.rouge;
   bool _detaillee = false;
   late final List<String> _montres = [
     if (widget.convives.any((g) => g.id == widget.idLecteur)) widget.idLecteur! else if (widget.convives.isNotEmpty) widget.convives.first.id,
   ];
 
-  Color _couleurDe(GuestProfile g) => _couleurs[widget.convives.indexOf(g) % _couleurs.length];
+  /// La couleur d'une personne, lisible sur le fond du thème (l'or et le bleu clair ne se lisent pas sur
+  /// un fond clair).
+  Color _couleurDe(GuestProfile g) => accentLisible(context, _couleurs[widget.convives.indexOf(g) % _couleurs.length]);
+
+  /// Son palais : le sien pour soi, même assis sans profil (l'invité qui a rejoint avec ses curseurs a quand
+  /// même un compte et un journal) ; celui qu'il a apporté sinon.
+  TasteProfile? _profilDe(GuestProfile g) {
+    if (g.tasteProfile != null) return g.tasteProfile;
+    if (g.id != widget.idLecteur) return null;
+    final profils = ref.watch(tasteProfilesListProvider).valueOrNull ?? const <TasteProfile>[];
+    return profils.where((p) => p.isPrimary).firstOrNull;
+  }
+
+  /// Le compte d'un ami : assis par l'hôte (`guest_ami_<compte>`), ou venu par le QR sous le prénom d'un ami
+  /// de la liste. Le serveur ne rend ses vins qu'à ses amis : un homonyme ne voit rien de plus.
+  String? _compteDUnAmi(GuestProfile g) {
+    if (g.id == widget.idLecteur) return null;
+    if (g.id.startsWith(_prefixeAmi) && g.id.length > _prefixeAmi.length) return g.id.substring(_prefixeAmi.length);
+    final nom = g.name.trim().toLowerCase();
+    final amis = ref.watch(friendsListProvider).valueOrNull ?? const [];
+    final memes = [for (final f in amis) if (f.displayName.trim().toLowerCase() == nom) f];
+    return memes.length == 1 ? memes.single.friendUserId : null;
+  }
 
   RadarChartDataset _forme(GuestProfile g) {
+    final profil = _profilDe(g);
+    if (profil != null) return RadarDuPalais.forme(profil, _famille, label: widget.nomAffiche(g), color: _couleurDe(g));
     final palais = g.palaisPour(_famille);
     return RadarChartDataset(
       label: widget.nomAffiche(g),
@@ -78,26 +110,29 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
     );
   }
 
-  /// Le préfixe des amis assis par l'hôte (`guest_ami_<compte>`) : on sait à qui demander ses vins goûtés.
-  static const _prefixeAmi = 'guest_ami_';
-
-  /// En détail : pour soi, le nuage de son journal ; pour un ami assis par l'hôte, le nuage de ses vins goûtés
-  /// (partagés entre amis, 02/12) ; sinon, son palais et ses plages.
-  RadarChartDataset _detail(GuestProfile g) {
-    final profil = g.tasteProfile;
-    if (profil == null) return _forme(g);
-    Map<String, AxeDeLaCarte>? carte;
+  /// Sa carte des goûts : pour soi, son journal ; pour un ami, ses vins goûtés partagés. Nulle sinon.
+  Map<String, AxeDeLaCarte>? _carteDe(GuestProfile g, TasteProfile profil) {
     if (g.id == widget.idLecteur) {
       final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
       final corrections = ref.watch(correctionsDeLaCarteProvider).valueOrNull ?? const <String, Map<String, double>>{};
       final favoris = ref.watch(favoriteWineIdsProvider);
-      carte = CarteDesGouts.pour(profil, _famille, journal, corrections: corrections, favoris: favoris);
-    } else if (g.id.startsWith(_prefixeAmi) && g.id.length > _prefixeAmi.length) {
-      final journal = ref.watch(vinsGoutesDUnAmiProvider(g.id.substring(_prefixeAmi.length))).valueOrNull ?? const <TastingEntry>[];
-      if (journal.isNotEmpty) carte = CarteDesGouts.pour(profil, _famille, journal);
+      return CarteDesGouts.pour(profil, _famille, journal, corrections: corrections, favoris: favoris);
     }
+    final compte = _compteDUnAmi(g);
+    if (compte == null) return null;
+    final journal = ref.watch(vinsGoutesDUnAmiProvider(compte)).valueOrNull ?? const <TastingEntry>[];
+    return journal.isEmpty ? null : CarteDesGouts.pour(profil, _famille, journal);
+  }
+
+  /// En détail : seul, son nuage s'il en a un (ses plages sinon) ; à deux, des plages de couleurs distinctes.
+  RadarChartDataset _detail(GuestProfile g, {required bool seul}) {
+    final profil = _profilDe(g);
+    if (profil == null) return _forme(g);
+    final carte = seul ? _carteDe(g, profil) : null;
     return RadarDuPalais.jeu(profil, _famille, label: widget.nomAffiche(g), color: _couleurDe(g), carte: carte);
   }
+
+  bool _aDesPlages(TasteProfile? p) => p != null && RadarDuPalais.aDesPlages(p, _famille);
 
   void _basculer(String id) => setState(() {
         if (_montres.contains(id)) {
@@ -112,7 +147,11 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
   Widget build(BuildContext context) {
     final fr = Langue.estFr;
     final montres = [for (final g in widget.convives) if (_montres.contains(g.id)) g];
-    final jeux = _detaillee ? [for (final g in montres) _detail(g)] : [for (final g in widget.convives) _forme(g)];
+    final seul = montres.length == 1;
+    final jeux = _detaillee ? [for (final g in montres) _detail(g, seul: seul)] : [for (final g in widget.convives) _forme(g)];
+    final nuage = _detaillee && seul && (jeux.single.densites?.any((d) => d != null) ?? false);
+    final premier = montres.isEmpty ? null : montres.first;
+    final profilDuPremier = premier == null ? null : _profilDe(premier);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -127,16 +166,7 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
               runSpacing: 8,
               children: [
                 ChoixDeFamille(famille: _famille, onChanged: (f) => setState(() => _famille = f)),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                  segments: [
-                    ButtonSegment(value: false, label: Text(trSi(fr, 'Vue simple', 'Simple'))),
-                    ButtonSegment(value: true, label: Text(trSi(fr, 'Détaillée', 'Detailed'))),
-                  ],
-                  selected: {_detaillee},
-                  onSelectionChanged: (s) => setState(() => _detaillee = s.first),
-                ),
+                ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
               ],
             ),
             if (_detaillee) ...[
@@ -173,12 +203,21 @@ class _RadarDeLaTableState extends ConsumerState<RadarDeLaTable> {
                   for (final g in widget.convives)
                     Text('● ${widget.nomAffiche(g)}', style: TextStyle(color: _couleurDe(g), fontWeight: FontWeight.w600, fontSize: 12)),
                 ],
+              )
+            else if (premier != null)
+              LegendeDuRadar(
+                color: seul ? _couleurDe(premier) : Theme.of(context).colorScheme.onSurfaceVariant,
+                plages: profilDuPremier != null && montres.any((g) => _aDesPlages(_profilDe(g))),
+                densites: nuage,
               ),
             const SizedBox(height: 8),
             Text(
               _detaillee
-                  ? trSi(fr, 'Une personne à la fois (deux au plus) : ses plages, et le nuage de ses vins goûtés — les vôtres, et ceux de vos amis.',
-                      'One person at a time (two at most): their ranges, and the cloud of the wines they tasted — yours, and your friends\'.')
+                  ? (seul
+                      ? trSi(fr, 'Une personne à la fois (deux au plus) : ses plages, et le nuage de ses vins goûtés — les vôtres, et ceux de vos amis.',
+                          'One person at a time (two at most): their ranges, and the cloud of the wines they tasted — yours, and your friends\'.')
+                      : trSi(fr, 'À deux, chacun en plages de sa couleur : deux nuages ne se liraient plus.',
+                          'Two at once: each in ranges of their own colour, as two clouds would no longer be readable.'))
                   : trSi(fr, 'Une forme par convive : ce qu\'il aime dans les {famille}.', 'One shape per guest: what they like in {famille}.',
                       {'famille': FamillesDeVins.nom(_famille).toLowerCase()}),
               textAlign: TextAlign.center,

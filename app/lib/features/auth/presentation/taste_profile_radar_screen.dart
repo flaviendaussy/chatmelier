@@ -23,7 +23,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
-import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider;
+import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider, vinsGoutesDUnAmiProvider;
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/utils/usage.dart';
 import '../../cellar/data/favorite_wines_service.dart';
@@ -373,7 +373,16 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               onPressed: () => _retirer(currentProfile),
             ),
           ),
-        _choixDeFamille(famille),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            _choixDeFamille(famille),
+            // La même bascule que le radar de la table (03/12) : la forme d'abord, le détail sur demande.
+            ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
+          ],
+        ),
         const SizedBox(height: 10),
         // À quel point ce palais est connu (Flavien, 24/10).
         Center(
@@ -395,7 +404,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
             size: 270,
             customAxisLabels: RadarDuPalais.libelles(famille),
             datasets: [
-              RadarDuPalais.jeu(currentProfile, famille, label: currentProfile.name, color: couleur, carte: carte),
+              _detaillee
+                  ? RadarDuPalais.jeu(currentProfile, famille, label: currentProfile.name, color: couleur, carte: carte)
+                  : RadarDuPalais.forme(currentProfile, famille, label: currentProfile.name, color: couleur),
             ],
             // Toucher un axe ouvre son détail, comme sa tuile plus bas (audit 1.3).
             surAxe: (i) {
@@ -409,11 +420,12 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           ),
         ),
         const SizedBox(height: 6),
-        LegendeDuRadar(
-          color: couleur,
-          plages: RadarDuPalais.aDesPlages(currentProfile, famille),
-          densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
-        ),
+        if (_detaillee)
+          LegendeDuRadar(
+            color: couleur,
+            plages: RadarDuPalais.aDesPlages(currentProfile, famille),
+            densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
+          ),
         const SizedBox(height: 20),
 
         // Les bouteilles de la cave qui trancheraient ce que le radar devine (V2.5 · F3).
@@ -532,13 +544,21 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     );
   }
 
+  /// Vue simple (par défaut) ou détaillée (03/12).
+  bool _detaillee = false;
+
   /// La carte des goûts d'une famille, calculée une fois par journal, profil et famille.
   (Object?, Object?, Object?, Object?, String, Map<String, AxeDeLaCarte>)? _carte;
 
-  /// Sa propre carte des goûts, tirée du journal ; nulle pour le palais de quelqu'un d'autre
-  /// (ses notes sont dans son journal, pas dans le nôtre).
+  /// Sa carte des goûts, tirée du journal ; pour un ami, de ses vins goûtés que le serveur partage entre
+  /// amis (03/12) ; nulle pour un proche sans compte (ses notes ne sont nulle part).
   Map<String, AxeDeLaCarte>? _carteDe(TasteProfile profil, String famille) {
-    if (!profil.isPrimary) return null;
+    if (!profil.isPrimary) {
+      final compte = profil.friendUserId;
+      if (compte == null || compte.isEmpty) return null;
+      final journal = ref.watch(vinsGoutesDUnAmiProvider(compte)).valueOrNull ?? const <TastingEntry>[];
+      return journal.isEmpty ? null : CarteDesGouts.pour(profil, famille, journal);
+    }
     final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
     final corrections = ref.watch(correctionsDeLaCarteProvider).valueOrNull ?? const <String, Map<String, double>>{};
     final favoris = ref.watch(favoriteWineIdsProvider);

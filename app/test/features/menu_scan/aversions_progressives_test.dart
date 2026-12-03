@@ -72,14 +72,14 @@ void main() {
     test('les tanins ne se reprochent qu\'à un rouge', () {
       MenuWine blanc(double t) => MenuWine(id: 'b$t', name: 'Blanc', producer: '', wineType: 'white',
           metrics: MenuWineRadarMetrics(tannins: t, acidity: 6, body: 5, fruit: 6, oak: 2, minerality: 5, butteriness: 0, sweetness: 0));
-      final c = const GuestProfile(id: 'c', name: 'Camille', favoriteTypes: ['Blanc'], dislikedCharacteristics: ['tanin']);
-      final sans = const GuestProfile(id: 's', name: 'Sans', favoriteTypes: ['Blanc']);
+      const c = GuestProfile(id: 'c', name: 'Camille', favoriteTypes: ['Blanc'], dislikedCharacteristics: ['tanin']);
+      const sans = GuestProfile(id: 's', name: 'Sans', favoriteTypes: ['Blanc']);
       double score(GuestProfile g) => MenuTableMatcherEngine.classerLaCarte(menuWines: [blanc(8)], guests: [g]).single.guestScores[g.id]!;
       expect(score(c), score(sans), reason: 'un blanc lu à 8 de tanins ne coûte rien à qui ne les aime pas');
     });
 
     test('un vin muté (Porto) réveille l\'aversion au sucre, même sans famille de palais', () {
-      final porto = MenuWine(id: 'p', name: 'Porto Tawny 10 ans', producer: '', wineType: 'fortified', region: 'Douro',
+      const porto = MenuWine(id: 'p', name: 'Porto Tawny 10 ans', producer: '', wineType: 'fortified', region: 'Douro',
           metrics: MenuWineRadarMetrics(tannins: 4, acidity: 5, body: 7, fruit: 7, oak: 3, minerality: 3, butteriness: 0, sweetness: 0));
       const sucre = GuestProfile(id: 'x', name: 'Léa', favoriteTypes: ['Rouge'], dislikedCharacteristics: ['sucré']);
       const neutre = GuestProfile(id: 'y', name: 'Paul', favoriteTypes: ['Rouge']);

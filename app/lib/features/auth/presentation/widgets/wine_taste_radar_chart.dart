@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../domain/palais.dart';
 import '../../domain/wine_taste_radar.dart';
+import '../../../../shared/utils/app_motion.dart';
 
 /// Ce qu'un vin goûté a laissé, au seuil de la personne. Chacun a sa forme autant que sa
 /// couleur, un point plein, un anneau, une croix : le vert et le rouge se confondent pour un
@@ -246,7 +247,18 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
       duration: const Duration(milliseconds: 750),
     );
     _animation = CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
-    if (widget.anime) {
+    if (!widget.anime) _animController.value = 1.0;
+  }
+
+  /// Le premier dessin attend `MediaQuery` : mouvement réduit (03/12), la forme est là d'emblée.
+  bool _premierDessin = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_premierDessin) return;
+    _premierDessin = false;
+    if (widget.anime && !AppMotion.reduit(context)) {
       _animController.forward();
     } else {
       _animController.value = 1.0;
@@ -259,7 +271,11 @@ class _WineTasteRadarChartState extends State<WineTasteRadarChart> with SingleTi
     // Une liste neuve aux mêmes valeurs (chaque reconstruction de l'écran) ne relance pas
     // l'animation : seules les valeurs qui changent la rejouent.
     if (widget.anime && _empreinte(oldWidget.datasets) != _empreinte(widget.datasets)) {
-      _animController.forward(from: 0.0);
+      if (AppMotion.reduit(context)) {
+        _animController.value = 1.0;
+      } else {
+        _animController.forward(from: 0.0);
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/services/croissance.dart';
@@ -882,7 +883,19 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         elevation: 0,
         title: Text(trSi(isFr, 'Table {code}', 'Table {code}', {'code': _code ?? ''})),
       ),
-      body: const Center(child: CircularProgressIndicator(color: Color(0xFFD4AF37))),
+      // La carte arrive (03/12) : la mascotte de la carte, sur le fond prune de la table.
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Theme(
+            data: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+            child: const ChatmelierWaitingStage.compact(mascotte: Mascotte.carte, phrases: [
+              Phrase('La carte de la table arrive…', 'The table\'s wine list is on its way…'),
+              Phrase('Encore un instant…', 'One more moment…'),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 

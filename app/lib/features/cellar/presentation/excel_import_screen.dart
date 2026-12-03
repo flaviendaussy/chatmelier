@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/providers/cellar_provider.dart';
@@ -263,29 +265,27 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
             ),
         ],
       ),
-      body: _isAnalyzing
+      // Les deux attentes de l'import (lecture du fichier, puis entrée en cave) : la carte qui travaille,
+      // une barre qui avance vraiment, et le compte (03/12).
+      body: _isAnalyzing || _isImporting
           ? Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.auto_awesome, color: Color(0xFFD4AF37), size: 48),
-                    const SizedBox(height: 20),
-                    Text(tr('Analyse sommelier par IA...', 'AI sommelier analysis...'), style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    Text(_analyzeStatus, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
-                    const SizedBox(height: 20),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: _analyzeProgress,
-                        minHeight: 8,
-                        backgroundColor: theme.dividerColor.withValues(alpha: 0.2),
-                        color: const Color(0xFF8B1E3F),
-                      ),
-                    ),
-                  ],
+                child: ChatmelierWaitingStage(
+                  mascotte: Mascotte.carte,
+                  phrases: _isImporting
+                      ? const [
+                          Phrase('Vos vins entrent en cave…', 'Your wines are going into the cellar…'),
+                          Phrase('Chaque bouteille trouve sa place…', 'Each bottle is finding its place…'),
+                        ]
+                      : const [
+                          Phrase('Le sommelier lit votre fichier…', 'The sommelier is reading your file…'),
+                          Phrase('Il reconnaît chaque vin…', 'Recognising each wine…'),
+                          Phrase('Il retrouve millésimes et appellations…', 'Finding vintages and appellations…'),
+                        ],
+                  progression: _isImporting ? (_aFaire == 0 ? null : _faits / _aFaire) : _analyzeProgress,
+                  couleurDeBarre: const Color(0xFF8B1E3F),
+                  detail: _isImporting ? tr('Import : {n} / {total}', 'Importing: {n} / {total}', {'n': _faits, 'total': _aFaire}) : _analyzeStatus,
                 ),
               ),
             )

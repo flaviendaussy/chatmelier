@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -565,28 +566,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
     try {
       final supabase = ref.read(supabaseProvider);
       final scanService = ScanService(supabase);
-      final isFr = mounted ? Localizations.localeOf(context).languageCode == 'fr' : true;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  trSi(isFr, 'Chatmelier recherche les données et cépages manquants...', 'Chatmelier is searching for missing data and grape varieties...'),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 4),
-        ),
-      );
+      // Le bandeau du détective reste en haut de la fiche tant que la recherche dure (03/12) : plus d'annonce
+      // de quatre secondes qui disparaît avant la réponse.
 
       // Version vérifiée : si le nom du vin contredit la région renvoyée, une seconde
       // source est interrogée. Gardé par un budget strict — voir
@@ -1120,6 +1102,20 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_isEnriching)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+                      ),
+                      child: const ChatmelierWaitingStage.compact(mascotte: Mascotte.detective, phrases: [
+                        Phrase('Chatmelier recherche les données et cépages manquants…', 'Chatmelier is searching for missing data and grape varieties…'),
+                        Phrase('Il vérifie l\'appellation et la garde…', 'Checking the appellation and ageing…'),
+                      ]),
+                    ),
                   // Badges Row
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

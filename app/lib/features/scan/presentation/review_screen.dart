@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../monetization/domain/politique_pub.dart';
@@ -21,7 +22,6 @@ import '../data/scan_service.dart';
 import '../domain/completion_par_le_web.dart';
 import '../domain/scan_result.dart';
 import '../../journal/presentation/external_tasting_dialog.dart';
-import '../../../shared/widgets/chatmelier_loader.dart';
 import '../../offline/presentation/chatmelier_offline_antenna_widget.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../offline/data/connectivity_service.dart';
@@ -442,12 +442,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _rechercheWeb == _RechercheWeb.enCours
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(icone, color: couleur, size: 22),
-          const SizedBox(width: 12),
+          // Pendant la recherche, le détective (compact) dit lui-même ce qu'il fait (03/12).
+          if (_rechercheWeb != _RechercheWeb.enCours) ...[Icon(icone, color: couleur, size: 22), const SizedBox(width: 12)],
           Expanded(
-            child: Column(
+            child: _rechercheWeb == _RechercheWeb.enCours
+                ? ChatmelierWaitingStage.compact(mascotte: Mascotte.detective, phrases: [Phrase(titre, titre), Phrase(detail, detail)])
+                : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(titre, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: couleur)),
@@ -1121,10 +1121,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       child: _buildPhotoPreview(height: 130, width: 100, fit: BoxFit.cover),
                     ),
                   ),
-                ChatmelierLoader.detective(
-                  size: 190,
-                  title: tr('Chatmelier essaye de trouver...', 'Chatmelier is looking...'),
-                  subtitle: tr('Lecture de l\'étiquette, détection du domaine ou de la distillerie, millésime...', 'Reading the label, finding the estate or distillery, the vintage...'),
+                // L'étape 1 (03/12) : le détective, ses phrases qui tournent, la fine barre dorée.
+                Theme(
+                  data: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+                  child: const ChatmelierWaitingStage(mascotte: Mascotte.detective, phrases: [
+                    Phrase('Chatmelier lit l\'étiquette…', 'Chatmelier is reading the label…'),
+                    Phrase('Il cherche le domaine ou la distillerie…', 'Looking for the estate or distillery…'),
+                    Phrase('Il retrouve le millésime et l\'appellation…', 'Finding the vintage and the appellation…'),
+                    Phrase('Encore un instant : la fiche se remplit…', 'One more moment: the sheet is filling in…'),
+                  ]),
                 ),
               ],
             ),
@@ -2173,18 +2178,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Action Buttons
+            // L'étape 2 se termine pendant qu'on vérifie : on le voit (03/12).
+            if (_descriptionEnRoute != null && !_descriptionEnRoute!.isCompleted)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Center(child: PiluleDAttente(tr('Finalisation des cépages et de la garde…', 'Finishing the grapes and the ageing…'))),
+              ),
+            // Action Buttons — verrouillé pendant l'enregistrement : un second toucher ajoutait une seconde bouteille.
             SizedBox(
               width: double.infinity,
               height: 52,
               child: FilledButton.icon(
-                onPressed: _saveBottle,
+                onPressed: _isSaving ? null : _saveBottle,
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF8B1E3F),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                icon: const Icon(Icons.add_circle_outline, size: 20),
+                icon: _isSaving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.add_circle_outline, size: 20),
                 label: Text(
                   tr('Ajouter à ma cave', 'Add to my cellar'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

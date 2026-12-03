@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1383,14 +1384,15 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                 ),
               ),
-              if (_isQuickAnalyzing)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8B1E3F)),
-                ),
             ],
           ),
+          if (_isQuickAnalyzing) ...[
+            const SizedBox(height: 8),
+            const ChatmelierWaitingStage.compact(mascotte: Mascotte.detective, phrases: [
+              Phrase('Le détective cherche ce vin…', 'The detective is looking this wine up…'),
+              Phrase('Il retrouve son domaine et son millésime…', 'Finding its estate and vintage…'),
+            ]),
+          ],
           const SizedBox(height: 6),
           Text(
             tr('Un verre au bar, une ardoise : quelques mots suffisent (« Saint-Joseph Coursodon 2021 »), l\'IA remplit la fiche.',
@@ -1448,32 +1450,12 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFD4AF37)),
         ),
-        child: Row(
-          children: [
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFFD4AF37)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.scanAnalyzing,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFD4AF37)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.externalTastingAiScanningSub,
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        // Le détective qui lit l'étiquette (03/12), plutôt qu'un rond.
+        child: ChatmelierWaitingStage(mascotte: Mascotte.detective, phrases: [
+          Phrase(l10n.scanAnalyzing, l10n.scanAnalyzing),
+          Phrase(l10n.externalTastingAiScanningSub, l10n.externalTastingAiScanningSub),
+          const Phrase('Il déchiffre l\'étiquette…', 'Deciphering the label…'),
+        ]),
       );
     }
 

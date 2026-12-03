@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -402,21 +404,15 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
             ),
           ),
 
+          // Le sommelier qui lit la carte (03/12), plutôt qu'un rond de 16 pixels.
           if (_isLoading)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8B1E3F)),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(trSi(isFr, 'Le sommelier réfléchit...', 'Sommelier reflecting...'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: ChatmelierWaitingStage.compact(mascotte: Mascotte.sommelier, phrases: [
+                Phrase('Le sommelier parcourt la carte…', 'The sommelier is reading the list…'),
+                Phrase('Il compare les vins à vos goûts…', 'Comparing the wines with your tastes…'),
+                Phrase('Il pèse les prix et les accords…', 'Weighing prices and pairings…'),
+              ]),
             ),
 
           // Input Bar

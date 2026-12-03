@@ -9261,739 +9261,745 @@
   "fr": "Cote relevée sur le web",
   "en": "Price found on the web",
   "it": "Quotazione trovata sul web",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:67"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:68"
  },
  {
   "fr": "Cote relevée sur le web le {date}",
   "en": "Price found on the web on {date}",
   "it": "Quotazione trovata sul web il {date}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:68"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:69"
  },
  {
   "fr": "Cote relevée sur {site}",
   "en": "Price found on {site}",
   "it": "Quotazione trovata su {site}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:71"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:72"
  },
  {
   "fr": "Cote relevée sur {site} le {date}",
   "en": "Price found on {site} on {date}",
   "it": "Quotazione trovata su {site} il {date}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:72"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:73"
  },
  {
   "fr": "Aucune cote trouvée avec une source vérifiable, et Chatmelier n'invente pas de prix. Vous pouvez saisir la vôtre dans « Modifier la fiche ».",
   "en": "No market price found with a verifiable source, and Chatmelier doesn't make prices up. You can enter your own in “Edit Details”.",
   "it": "Nessuna quotazione trovata con una fonte verificabile, e Chatmelier non inventa i prezzi. Puoi inserire la tua in «Modifica la scheda».",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2240"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2236"
  },
  {
   "fr": "Recherche en cours…",
   "en": "Searching…",
   "it": "Ricerca in corso…",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2262"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2258"
  },
  {
   "fr": "Chercher sa cote en ligne",
   "en": "Look up its market price",
   "it": "Cerca la sua quotazione online",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2263"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2259"
  },
  {
   "fr": "Votre estimation",
   "en": "Your own estimate",
   "it": "La tua stima",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2273"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2269"
  },
  {
   "fr": "Service",
   "en": "Service",
   "it": "Servizio",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2842"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2838"
  },
  {
   "fr": "Terroir",
   "en": "Terroir",
   "it": "Terroir",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2844"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2840"
+ },
+ {
+  "fr": "Chatmelier recherche les données et cépages manquants…",
+  "en": "Chatmelier is searching for missing data and grape varieties…",
+  "it": "Chatmelier cerca i dati e i vitigni mancanti…",
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1115"
+ },
+ {
+  "fr": "Il vérifie l'appellation et la garde…",
+  "en": "Checking the appellation and ageing…",
+  "it": "Verifica la denominazione e l'invecchiamento…",
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1116"
  },
  {
   "fr": "Photo & Étiquette",
   "en": "Photo & Label",
   "it": "Foto ed etichetta",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:271"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:272"
  },
  {
   "fr": "Prendre une photo",
   "en": "Take a photo",
   "it": "Scatta una foto",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:279"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:280"
  },
  {
   "fr": "Photographier l'étiquette de cette bouteille",
   "en": "Photograph this bottle's label",
   "it": "Fotografa l'etichetta di questa bottiglia",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:280"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:281"
  },
  {
   "fr": "Choisir depuis la galerie",
   "en": "Choose from gallery",
   "it": "Scegli dalla galleria",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:288"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:289"
  },
  {
   "fr": "Sélectionner une photo existante",
   "en": "Select an existing photo",
   "it": "Seleziona una foto esistente",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:289"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:290"
  },
  {
   "fr": "Restaurer l'étiquette officielle",
   "en": "Restore official label",
   "it": "Ripristina l'etichetta ufficiale",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:297"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:298"
  },
  {
   "fr": "Appliquer le visuel haute résolution du domaine",
   "en": "Apply high-resolution estate visual",
   "it": "Applica l'immagine in alta risoluzione del produttore",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:298"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:299"
  },
  {
   "fr": "✨ Étiquette officielle du domaine appliquée !",
   "en": "✨ Official estate label applied!",
   "it": "✨ Etichetta ufficiale del produttore applicata!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:323"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:324"
  },
  {
   "fr": "📸 Photo de la bouteille enregistrée avec succès !",
   "en": "📸 Bottle photo saved successfully!",
   "it": "📸 Foto della bottiglia salvata!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:396"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:397"
  },
  {
   "fr": "Mes Notes & Commentaires",
   "en": "My Notes & Comments",
   "it": "Le mie note e commenti",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:456"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:457"
  },
  {
   "fr": "Privé • Strictement réservé à votre usage",
   "en": "Private • Strictly for your personal use",
   "it": "Privato • Solo per uso personale",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:460"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:461"
  },
  {
   "fr": "Vos impressions, circonstances d'achat, potentiel ressenti...",
   "en": "Your impressions, purchase context, perceived potential...",
   "it": "Le tue impressioni, le circostanze dell'acquisto, il potenziale percepito...",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:478"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:479"
  },
  {
   "fr": "🗑️ Note personnelle effacée",
   "en": "🗑️ Personal note cleared",
   "it": "🗑️ Nota personale cancellata",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:502"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:503"
  },
  {
   "fr": "Effacer",
   "en": "Clear",
   "it": "Cancella",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:509"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:510"
  },
  {
   "fr": "✅ Note personnelle enregistrée !",
   "en": "✅ Personal note saved!",
   "it": "✅ Nota personale salvata!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:537"
- },
- {
-  "fr": "Chatmelier recherche les données et cépages manquants...",
-  "en": "Chatmelier is searching for missing data and grape varieties...",
-  "it": "Chatmelier cerca i dati e i vitigni mancanti...",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:582"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:538"
  },
  {
   "fr": "✨ Données et apogée mis à jour avec vos sélections !",
   "en": "✨ Data and peak window updated with your selections!",
   "it": "✨ Dati e apice aggiornati con le tue scelte!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:689"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:671"
  },
  {
   "fr": "✨ Données œnologiques, cépages et apogée enrichis avec succès !",
   "en": "✨ Oenological data, grapes, and peak window successfully enriched!",
   "it": "✨ Dati enologici, vitigni e apice completati!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:745"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:727"
  },
  {
   "fr": "Impossible d'enrichir les données : {e}",
   "en": "Unable to enrich data: {e}",
   "it": "Impossibile completare i dati: {e}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:757"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:739"
  },
  {
   "fr": "Qu'est-ce que l'Apogée ?",
   "en": "What is the Peak Window?",
   "it": "Che cos'è l'apice?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:780"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:762"
  },
  {
   "fr": "L'apogée est la période idéale pour déguster un vin. C'est le moment où il atteint son équilibre parfait entre arômes, tanins et acidité.",
   "en": "The peak window is the ideal period to enjoy a wine. It is the moment when it reaches perfect balance between aromas, tannins, and acidity.",
   "it": "L'apice è il periodo ideale per degustare un vino: il momento in cui raggiunge l'equilibrio perfetto tra aromi, tannini e acidità.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:791"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:773"
  },
  {
   "fr": "Trop jeune / En garde : le vin gagnera en complexité en vieillissant en cave.",
   "en": "Too young / Aging: the wine will gain complexity as it ages in cellar.",
   "it": "Troppo giovane / in invecchiamento: il vino guadagnerà complessità invecchiando in cantina.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:801"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:783"
  },
  {
   "fr": "À l'apogée : le vin est à son sommet gustatif, moment idéal pour l'ouvrir.",
   "en": "At peak: the wine is at its taste peak, perfect time to open it.",
   "it": "All'apice: il vino è al suo massimo, il momento ideale per aprirlo.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:814"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:796"
  },
  {
   "fr": "En déclin : le vin approche ou dépasse sa limite de garde, à boire sans tarder.",
   "en": "In decline: the wine is nearing or past its aging limit, drink promptly.",
   "it": "In declino: il vino si avvicina al limite di invecchiamento o l'ha superato; bevilo senza indugio.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:827"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:809"
  },
  {
   "fr": "💡 Chatmelier estime cette fenêtre grâce à l'IA à partir du domaine, de l'appellation et du millésime. Vous pouvez la personnaliser à tout moment.",
   "en": "💡 Chatmelier estimates this window using AI based on producer, appellation, and vintage. You can customize it at any time.",
   "it": "💡 Chatmelier stima questa finestra con l'IA a partire dal produttore, dalla denominazione e dall'annata. Puoi personalizzarla in qualsiasi momento.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:835"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:817"
  },
  {
   "fr": "Compris !",
   "en": "Got it!",
   "it": "Capito!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:847"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:829"
  },
  {
   "fr": "Modifier Prix & Devise",
   "en": "Edit Price & Currency",
   "it": "Modifica prezzo e valuta",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:866"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:848"
  },
  {
   "fr": "Prix d'achat unitaire",
   "en": "Unit purchase price",
   "it": "Prezzo d'acquisto unitario",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:874"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:856"
  },
  {
   "fr": "Devise d'achat",
   "en": "Purchase currency",
   "it": "Valuta d'acquisto",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:883"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:865"
  },
  {
   "fr": "Fiche Bouteille",
   "en": "Bottle Details",
   "it": "Scheda bottiglia",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:943"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:925"
  },
  {
   "fr": "Erreur : {v1}",
   "en": "Error: {v1}",
   "it": "Errore: {v1}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:944"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:926"
  },
  {
   "fr": "Bouteille introuvable",
   "en": "Bottle not found",
   "it": "Bottiglia non trovata",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:944"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:926"
  },
  {
   "fr": "Modifier toutes les informations",
   "en": "Edit all details",
   "it": "Modifica tutte le informazioni",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1091"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1073"
  },
  {
   "fr": "Chercher données manquantes / Vérifier avec l'IA",
   "en": "Find missing data / Verify with AI",
   "it": "Cerca i dati mancanti / verifica con l'IA",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1102"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1084"
  },
  {
   "fr": "plein",
   "en": "full",
   "it": "piena",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1206"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1202"
  },
  {
   "fr": "NM • Achat {v1}",
   "en": "NV • Cellared {v1}",
   "it": "s.a. • Acquisto {v1}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1261"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1257"
  },
  {
   "fr": "Offerte à {giftedTo} le {v1}",
   "en": "Given to {giftedTo} on {v1}",
   "it": "Regalata a {giftedTo} il {v1}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1300"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1296"
  },
  {
   "fr": "Offerte à {giftedTo}",
   "en": "Given to {giftedTo}",
   "it": "Regalata a {giftedTo}",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1301"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1297"
  },
  {
   "fr": "Sortir cette bouteille",
   "en": "Checkout this bottle",
   "it": "Stappa questa bottiglia",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1350"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1346"
  },
  {
   "fr": "Mode Sommelier à Table (Service & Notes)",
   "en": "Table Sommelier Mode (Service & Notes)",
   "it": "Modalità sommelier a tavola (servizio e note)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1377"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1373"
  },
  {
   "fr": "Mode consultation (lecture seule)",
   "en": "View-only mode (read-only)",
   "it": "Modalità consultazione (sola lettura)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1401"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1397"
  },
  {
   "fr": "Conseils de Service & Dégustation",
   "en": "Service & Tasting Advice",
   "it": "Consigli di servizio e degustazione",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1443"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1439"
  },
  {
   "fr": "Température",
   "en": "Temperature",
   "it": "Temperatura",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1467"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1463"
  },
  {
   "fr": "Aération",
   "en": "Aeration",
   "it": "Ossigenazione",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1495"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1491"
  },
  {
   "fr": "Verre conseillé",
   "en": "Recommended glassware",
   "it": "Calice consigliato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1522"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1518"
  },
  {
   "fr": "Mode Sommelier à Table (Minuteur & Notes)",
   "en": "Table Sommelier Mode (Timer & Notes)",
   "it": "Modalità sommelier a tavola (timer e note)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1540"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1536"
  },
  {
   "fr": "Thermocourbe",
   "en": "Thermal Curve",
   "it": "Curva di temperatura",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1560"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1556"
  },
  {
   "fr": "Récit Audio",
   "en": "Storyteller",
   "it": "Racconto audio",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1580"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1576"
  },
  {
   "fr": "Simulateur de vieillissement",
   "en": "Ageing simulator",
   "it": "Simulatore di invecchiamento",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1605"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1601"
  },
  {
   "fr": "Profil Sommelier",
   "en": "Sommelier Profile",
   "it": "Profilo sommelier",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1648"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1644"
  },
  {
   "fr": "Fiche œnologique & aromatique (estimée par l'IA)",
   "en": "Oenological & aromatic profile (AI estimate)",
   "it": "Scheda enologica e aromatica (stimata dall'IA)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1652"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1648"
  },
  {
   "fr": "Modifier le profil sommelier",
   "en": "Edit sommelier profile",
   "it": "Modifica il profilo sommelier",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1664"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1660"
  },
  {
   "fr": "Accords & Dégustation conseillés",
   "en": "Recommended pairings & tasting",
   "it": "Abbinamenti e degustazione consigliati",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1688"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1684"
  },
  {
   "fr": "Accords Mets & Vins conseillés",
   "en": "Recommended Food & Wine Pairings",
   "it": "Abbinamenti cibo-vino consigliati",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1689"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1685"
  },
  {
   "fr": "Que cuisiner avec ce vin ? (Accords Inversés)",
   "en": "What to cook with this wine? (Reverse Pairings)",
   "it": "Cosa cucinare con questo vino? (abbinamenti inversi)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1725"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1721"
  },
  {
   "fr": "Garde & Fenêtre d'Apogée",
   "en": "Aging & Peak Drinking Window",
   "it": "Invecchiamento e finestra di apice",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1765"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1761"
  },
  {
   "fr": "Garde & Maturité (Non Millésimé)",
   "en": "Aging & Maturity (Non-Vintage)",
   "it": "Invecchiamento e maturità (senza annata)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1766"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1762"
  },
  {
   "fr": "Personnalisé",
   "en": "Custom",
   "it": "Personalizzato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1783"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1779"
  },
  {
   "fr": "Qu'est-ce que l'apogée ?",
   "en": "What is the peak window?",
   "it": "Che cos'è l'apice?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1790"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1786"
  },
  {
   "fr": "Modifier les dates d'apogée et de garde",
   "en": "Edit peak and drinking window dates",
   "it": "Modifica le date di apice e di invecchiamento",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1796"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1792"
  },
  {
   "fr": "Origine Géographique & Terroir",
   "en": "Geographic Origin & Terroir",
   "it": "Origine geografica e terroir",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1827"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1823"
  },
  {
   "fr": "Composition & Cépages (Raisin)",
   "en": "Composition & Grape Varieties",
   "it": "Composizione e vitigni",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1867"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1863"
  },
  {
   "fr": "Modifier les cépages",
   "en": "Edit grape varieties",
   "it": "Modifica i vitigni",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1874"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1870"
  },
  {
   "fr": "Élevage & Vinification",
   "en": "Aging & Vinification",
   "it": "Affinamento e vinificazione",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1930"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1926"
  },
  {
   "fr": "Temps passé en fût & Élevage",
   "en": "Barrel Aging Duration & Method",
   "it": "Tempo in botte e affinamento",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1961"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1957"
  },
  {
   "fr": "Fermentation malolactique",
   "en": "Malolactic fermentation",
   "it": "Fermentazione malolattica",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2000"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1996"
  },
  {
   "fr": "Mode de vendanges",
   "en": "Harvest method",
   "it": "Tipo di vendemmia",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2010"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2006"
  },
  {
   "fr": "Potentiel de garde estimé",
   "en": "Estimated aging potential",
   "it": "Potenziale di invecchiamento stimato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2019"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2015"
  },
  {
   "fr": "Données d'élevage & vinification non renseignées par le domaine.",
   "en": "Aging and vinification technical data not provided by estate.",
   "it": "Il produttore non ha fornito dati su affinamento e vinificazione.",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2038"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2034"
  },
  {
   "fr": "Notes & Distinctions des Guides ({v1})",
   "en": "Ratings & Guide Awards ({v1})",
   "it": "Punteggi e riconoscimenti delle guide ({v1})",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2075"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2071"
  },
  {
   "fr": "Estimation & Valeur patrimoniale",
   "en": "Valuation & Asset Value",
   "it": "Stima e valore del patrimonio",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2147"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2143"
  },
  {
   "fr": "Modifier prix ou devise",
   "en": "Edit price or currency",
   "it": "Modifica prezzo o valuta",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2152"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2148"
  },
  {
   "fr": "{n} bouteilles en cave",
   "en": "{n} bottles in cellar",
   "it": "{n} bottiglie in cantina",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2158"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2154"
  },
  {
   "fr": "{n} bouteille en cave",
   "en": "{n} bottle in cellar",
   "it": "{n} bottiglia in cantina",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2159"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2155"
  },
  {
   "fr": "Prix d'achat",
   "en": "Purchase price",
   "it": "Prezzo d'acquisto",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2175"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2171"
  },
  {
   "fr": "Confidentiel",
   "en": "Confidential",
   "it": "Riservato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2181"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2177"
  },
  {
   "fr": "Valeur estimée",
   "en": "Estimated value",
   "it": "Valore stimato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2204"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2200"
  },
  {
   "fr": "Non cotée",
   "en": "Not valued",
   "it": "Non quotata",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2222"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2218"
  },
  {
   "fr": "Non renseignée",
   "en": "Not set",
   "it": "Non indicato",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2223"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2219"
  },
  {
   "fr": "Retirer du meuble ?",
   "en": "Remove from furniture?",
   "it": "Togliere dal mobile?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2342"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2338"
  },
  {
   "fr": "Voulez-vous retirer cette bouteille de son meuble et la replacer en stockage non assigné ?",
   "en": "Do you want to remove this bottle from its furniture and return it to unassigned storage?",
   "it": "Vuoi togliere questa bottiglia dal suo mobile e riportarla tra le bottiglie senza posto?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2344"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2340"
  },
  {
   "fr": "Provenance",
   "en": "Origin",
   "it": "Provenienza",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2394"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2390"
  },
  {
   "fr": "Emplacement & Meuble de cave",
   "en": "Location & Cellar Furniture",
   "it": "Posizione e mobile di cantina",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2419"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2415"
  },
  {
   "fr": "Ranger dans un meuble (Mode Rayonnage)",
   "en": "Store in furniture (Shelf Mode)",
   "it": "Sistema in un mobile (modalità scaffale)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2426"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2422"
  },
  {
   "fr": "Mes Notes & Commentaires Personnels",
   "en": "My Personal Notes & Comments",
   "it": "Le mie note e commenti personali",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2490"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2486"
  },
  {
   "fr": "Privé • Rédigé par vous (non modifiable par l'IA)",
   "en": "Private • Written by you (not modifiable by AI)",
   "it": "Privato • Scritto da te (l'IA non può modificarlo)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2494"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2490"
  },
  {
   "fr": "Modifier ma note",
   "en": "Edit my note",
   "it": "Modifica la mia nota",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2506"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2502"
  },
  {
   "fr": "Supprimer ma note",
   "en": "Delete my note",
   "it": "Elimina la mia nota",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2511"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2507"
  },
  {
   "fr": "Supprimer votre note ?",
   "en": "Delete your note?",
   "it": "Eliminare la tua nota?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2517"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2513"
  },
  {
   "fr": "Voulez-vous effacer vos commentaires personnels pour cette bouteille ?",
   "en": "Do you want to erase your personal comments for this bottle?",
   "it": "Vuoi cancellare i tuoi commenti personali su questa bottiglia?",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2518"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2514"
  },
  {
   "fr": "Supprimer",
   "en": "Delete",
   "it": "Elimina",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2524"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2520"
  },
  {
   "fr": "+ Ajouter une note personnelle (souvenirs, circonstances d'achat...)",
   "en": "+ Add a personal note (memories, purchase context...)",
   "it": "+ Aggiungi una nota personale (ricordi, circostanze dell'acquisto...)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2561"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2557"
  },
  {
   "fr": "💬 Discuter de ce vin avec le Chatmelier",
   "en": "💬 Chat about this wine with Chatmelier",
   "it": "💬 Parla di questo vino con Chatmelier",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2619"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2615"
  },
  {
   "fr": "Recherche IA",
   "en": "AI Search",
   "it": "Ricerca con IA",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2674"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2670"
  },
  {
   "fr": "Cépages & Apogée",
   "en": "Grapes & Peak",
   "it": "Vitigni e apice",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2682"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2678"
  },
  {
   "fr": "Modifier la fiche",
   "en": "Edit Details",
   "it": "Modifica la scheda",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2722"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2718"
  },
  {
   "fr": "Tous les champs",
   "en": "All fields",
   "it": "Tutti i campi",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2730"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2726"
  },
  {
   "fr": "+ 1 Bouteille / Ajouter un exemplaire",
   "en": "+ 1 Bottle / Add duplicate",
   "it": "+ 1 bottiglia / aggiungi un esemplare",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2757"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2753"
  },
  {
   "fr": "Supprimer définitivement de la cave",
   "en": "Permanently delete from cellar",
   "it": "Elimina definitivamente dalla cantina",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2780"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2776"
  },
  {
   "fr": "Niveau",
   "en": "Fill Level",
   "it": "Livello",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2836"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2832"
  },
  {
   "fr": "Apogée",
   "en": "Peak Window",
   "it": "Apice",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2839"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2835"
  },
  {
   "fr": "Cépages",
   "en": "Grapes",
   "it": "Vitigni",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2847"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2843"
  },
  {
   "fr": "Élevage",
   "en": "Aging",
   "it": "Affinamento",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2851"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2847"
  },
  {
   "fr": "Ajuster le stock / Exemplaire",
   "en": "Adjust Stock / Add Duplicate",
   "it": "Regola le scorte / esemplare",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2981"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:2977"
  },
  {
   "fr": "1. Ajuster le stock de cette fiche",
   "en": "1. Adjust stock for this entry",
   "it": "1. Regola le scorte di questa scheda",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3009"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3005"
  },
  {
   "fr": "Stock actuel",
   "en": "Current stock",
   "it": "Scorte attuali",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3027"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3023"
  },
  {
   "fr": "Ajout",
   "en": "Added",
   "it": "Aggiunta",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3035"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3031"
  },
  {
   "fr": "Nouveau total",
   "en": "New total",
   "it": "Nuovo totale",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3043"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3039"
  },
  {
   "fr": "Quantité ajoutée :",
   "en": "Added quantity:",
   "it": "Quantità aggiunta:",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3058"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3054"
  },
  {
   "fr": "Nouveau stock total :",
   "en": "New total stock:",
   "it": "Nuovo totale delle scorte:",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3103"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3099"
  },
  {
   "fr": "🍾 Stock mis à jour : {finalTotal} bouteilles en cave !",
   "en": "🍾 Stock updated: {finalTotal} bottles in cellar!",
   "it": "🍾 Scorte aggiornate: {finalTotal} bottiglie in cantina!",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3158"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3154"
  },
  {
   "fr": "Valider le stock total ({currentTotal} btl • +{extraQty})",
   "en": "Confirm total stock ({currentTotal} btl • +{extraQty})",
   "it": "Conferma il totale ({currentTotal} bott. • +{extraQty})",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3166"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3162"
  },
  {
   "fr": "2. Créer une nouvelle entrée (autre casier / prix)",
   "en": "2. Create a new entry (different slot / price)",
   "it": "2. Crea una nuova voce (altro portabottiglie / altro prezzo)",
-  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3196"
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:3192"
  },
  {
   "fr": "✅ Toutes les modifications et apogées ont été enregistrées avec succès !",
@@ -11685,103 +11691,103 @@
   "fr": "Fichier vide ou illisible.",
   "en": "Empty or unreadable file.",
   "it": "File vuoto o illeggibile.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:59"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:61"
  },
  {
   "fr": "Lecture et extraction du fichier...",
   "en": "Reading the file...",
   "it": "Lettura del file...",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:70"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:72"
  },
  {
   "fr": "Aucune ligne de texte trouvée dans le fichier.",
   "en": "No lines of text found in the file.",
   "it": "Nessuna riga di testo trovata nel file.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:79"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:81"
  },
  {
   "fr": "Analyse sommelier par IA (lot {v1}/{totalBatches})...",
   "en": "AI sommelier analysis (batch {v1}/{totalBatches})...",
   "it": "Analisi del sommelier IA (lotto {v1}/{totalBatches})...",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:101"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:103"
  },
  {
   "fr": "✨ {candidates_length} vins identifiés avec succès !",
   "en": "✨ {candidates_length} wines identified!",
   "it": "✨ {candidates_length} vini identificati!",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:124"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:126"
  },
  {
   "fr": "{candidates_length} vins identifiés. La limite du jour est atteinte : importez le reste demain.",
   "en": "{candidates_length} wines identified. Today's limit is reached: import the rest tomorrow.",
   "it": "{candidates_length} vini identificati. Il limite del giorno è stato raggiunto: importa il resto domani.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:128"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:130"
  },
  {
   "fr": "{candidates_length} vins identifiés ; {lotsNonLus} partie(s) du fichier n'ont pas pu être lues. Vérifiez votre connexion et réessayez.",
   "en": "{candidates_length} wines identified; {lotsNonLus} part(s) of the file couldn't be read. Check your connection and try again.",
   "it": "{candidates_length} vini identificati; {lotsNonLus} parte/i del file non è stata letta. Controlla la connessione e riprova.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:129"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:131"
  },
  {
   "fr": "L'import n'a pas abouti : {e}",
   "en": "The import didn't go through: {e}",
   "it": "L'importazione non è andata a buon fine: {e}",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:145"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:147"
  },
  {
   "fr": "{n} vin(s) importé(s). Les autres restent dans la liste : {e}",
   "en": "{n} wine(s) imported. The others stay in the list: {e}",
   "it": "{n} vino/i importato/i. Gli altri restano nell'elenco: {e}",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:208"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:210"
  },
  {
   "fr": "Import Terminé !",
   "en": "Import complete!",
   "it": "Importazione completata!",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:226"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:228"
  },
  {
   "fr": "Félicitations ! {importedCount} bouteilles ont été intégrées dans votre cave avec tous leurs détails sommelier.",
   "en": "Congratulations! {importedCount} bottles are now in your cellar, with all their sommelier details.",
   "it": "Complimenti! {importedCount} bottiglie sono state aggiunte alla tua cantina con tutti i dettagli del sommelier.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:230"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:232"
  },
  {
   "fr": "{n} vin(s) que vous n'avez pas coché(s) attendent encore dans la liste.",
   "en": "{n} wine(s) you left unticked are still in the list.",
   "it": "{n} vino/i che non hai selezionato aspettano ancora nell'elenco.",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:233"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:235"
  },
  {
   "fr": "Revenir à la liste",
   "en": "Back to the list",
   "it": "Torna all'elenco",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:236"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:238"
  },
  {
   "fr": "Voir ma cave",
   "en": "See my cellar",
   "it": "Vedi la mia cantina",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:240"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:242"
  },
  {
   "fr": "Importer une liste Excel / CSV",
   "en": "Import an Excel / CSV list",
   "it": "Importa un elenco Excel / CSV",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:256"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:258"
  },
  {
   "fr": "Recommencer l'import",
   "en": "Start the import again",
   "it": "Ricomincia l'importazione",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:261"
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:263"
  },
  {
-  "fr": "Analyse sommelier par IA...",
-  "en": "AI sommelier analysis...",
-  "it": "Analisi del sommelier IA...",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:275"
+  "fr": "Import : {n} / {total}",
+  "en": "Importing: {n} / {total}",
+  "it": "Importazione: {n} / {total}",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:288"
  },
  {
   "fr": "Importez votre cave en quelques secondes",
@@ -11820,178 +11826,220 @@
   "ou": "lib/features/cellar/presentation/excel_import_screen.dart:425"
  },
  {
-  "fr": "Import : {n} / {total}",
-  "en": "Importing: {n} / {total}",
-  "it": "Importazione: {n} / {total}",
-  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:518"
- },
- {
   "fr": "Importer les {selectedCount} vins",
   "en": "Import the {selectedCount} wines",
   "it": "Importa i {selectedCount} vini",
   "ou": "lib/features/cellar/presentation/excel_import_screen.dart:519"
  },
  {
+  "fr": "Vos vins entrent en cave…",
+  "en": "Your wines are going into the cellar…",
+  "it": "I tuoi vini entrano in cantina…",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:278"
+ },
+ {
+  "fr": "Chaque bouteille trouve sa place…",
+  "en": "Each bottle is finding its place…",
+  "it": "Ogni bottiglia trova il suo posto…",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:279"
+ },
+ {
+  "fr": "Le sommelier lit votre fichier…",
+  "en": "The sommelier is reading your file…",
+  "it": "Il sommelier legge il tuo file…",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:282"
+ },
+ {
+  "fr": "Il reconnaît chaque vin…",
+  "en": "Recognising each wine…",
+  "it": "Riconosce ogni vino…",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:283"
+ },
+ {
+  "fr": "Il retrouve millésimes et appellations…",
+  "en": "Finding vintages and appellations…",
+  "it": "Ritrova annate e denominazioni…",
+  "ou": "lib/features/cellar/presentation/excel_import_screen.dart:284"
+ },
+ {
   "fr": "✨ Meuble analysé : {columns}x{rows} ({layout_name})",
   "en": "✨ Rack analysed: {columns}x{rows} ({layout_name})",
   "it": "✨ Mobile analizzato: {columns}x{rows} ({layout_name})",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:153"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:154"
  },
  {
   "fr": "Impossible d'analyser la photo du meuble. Ajustez manuellement.",
   "en": "Couldn't analyse the photo of the rack. Adjust it by hand.",
   "it": "Impossibile analizzare la foto del mobile. Regolalo a mano.",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:163"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:164"
  },
  {
   "fr": "Modifier le meuble",
   "en": "Edit the rack",
   "it": "Modifica il mobile",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:268"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:269"
  },
  {
   "fr": "Nouveau meuble de cave",
   "en": "New cellar rack",
   "it": "Nuovo mobile di cantina",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:268"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:269"
  },
  {
   "fr": "Nom du meuble *",
   "en": "Rack name *",
   "it": "Nome del mobile *",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:292"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:293"
  },
  {
   "fr": "ex: Casier chêne, Étagère A...",
   "en": "e.g. Oak rack, Shelf A...",
   "it": "es.: Portabottiglie in rovere, Scaffale A...",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:293"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:294"
  },
  {
   "fr": "Requis",
   "en": "Required",
   "it": "Obbligatorio",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:297"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:298"
  },
  {
   "fr": "Scanner",
   "en": "Scan",
   "it": "Scansiona",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:313"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:314"
  },
  {
   "fr": "Disposition / Forme",
   "en": "Layout / shape",
   "it": "Disposizione / forma",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:321"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:322"
  },
  {
   "fr": "Casier Rectangle",
   "en": "Rectangular rack",
   "it": "Portabottiglie rettangolare",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:331"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:332"
  },
  {
   "fr": "Triangle / Pyramide",
   "en": "Triangle / pyramid",
   "it": "Triangolo / piramide",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:347"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:348"
  },
  {
   "fr": "Décalé 4+2",
   "en": "Staggered 4+2",
   "it": "Sfalsato 4+2",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:355"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:356"
  },
  {
   "fr": "Placard / Étagère libre : les bouteilles sont disposées librement sans case fixe (placard de cuisine, buffet, étagère en vrac). Vous pouvez ajouter, retirer ou déplacer vos bouteilles à tout moment sans contrainte de coordonnées.",
   "en": "Cupboard / open shelf: bottles sit freely with no fixed slot (kitchen cupboard, sideboard, open shelving). Add, remove or move bottles at any time, with no coordinates to respect.",
   "it": "Armadio / scaffale libero: le bottiglie sono sistemate liberamente, senza posto fisso (pensile della cucina, credenza, scaffale aperto). Puoi aggiungere, togliere o spostare le bottiglie quando vuoi, senza coordinate da rispettare.",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:387"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:388"
  },
  {
   "fr": "Colonnes (A-{v1})",
   "en": "Columns (A-{v1})",
   "it": "Colonne (A-{v1})",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:413"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:414"
  },
  {
   "fr": "Rangées (1-{rows})",
   "en": "Rows (1-{rows})",
   "it": "File (1-{rows})",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:453"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:454"
  },
  {
   "fr": "Modélisation en blocs",
   "en": "Block model",
   "it": "Modellazione a blocchi",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:488"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:489"
  },
  {
   "fr": "{activeSlotsCount} places actives",
   "en": "{activeSlotsCount} active slots",
   "it": "{activeSlotsCount} posti attivi",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:499"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:500"
  },
  {
   "fr": "Touchez un bloc pour l'activer ou le désactiver selon votre meuble réel.",
   "en": "Tap a block to turn it on or off to match your actual rack.",
   "it": "Tocca un blocco per attivarlo o disattivarlo secondo il tuo mobile reale.",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:511"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:512"
  },
  {
   "fr": "Nombre d'étagères / niveaux",
   "en": "Number of shelves / levels",
   "it": "Numero di ripiani / livelli",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:618"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:619"
  },
  {
   "fr": "Capacité libre & indéfinie",
   "en": "Free, open-ended capacity",
   "it": "Capienza libera e indefinita",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:629"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:630"
  },
  {
   "fr": "Placement totalement libre : chaque étagère accueille vos bouteilles en vrac, sans largeur ni contrainte de nombre.",
   "en": "Completely free placement: each shelf holds your bottles loosely, with no width or number limit.",
   "it": "Sistemazione completamente libera: ogni ripiano accoglie le bottiglie sfuse, senza limiti di larghezza o di numero.",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:641"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:642"
  },
  {
   "fr": "{rows} étagères",
   "en": "{rows} shelves",
   "it": "{rows} ripiani",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:654"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:655"
  },
  {
   "fr": "{rows} étagère",
   "en": "{rows} shelf",
   "it": "{rows} ripiano",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:654"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:655"
  },
  {
   "fr": "Aperçu du meuble",
   "en": "Rack preview",
   "it": "Anteprima del mobile",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:675"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:676"
  },
  {
   "fr": "{rows} étagères ouvertes",
   "en": "{rows} open shelves",
   "it": "{rows} ripiani aperti",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:680"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:681"
  },
  {
   "fr": "Rangement libre • Quantité indéfinie",
   "en": "Free storage • Any quantity",
   "it": "Sistemazione libera • Quantità indefinita",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:714"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:715"
  },
  {
   "fr": "Enregistrer le meuble",
   "en": "Save the rack",
   "it": "Salva il mobile",
-  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:754"
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:755"
+ },
+ {
+  "fr": "Le détective mesure votre meuble…",
+  "en": "The detective is measuring your furniture…",
+  "it": "Il detective misura il tuo mobile…",
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:780"
+ },
+ {
+  "fr": "Il compte les étagères et les rangées…",
+  "en": "Counting the shelves and rows…",
+  "it": "Conta i ripiani e le file…",
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:781"
+ },
+ {
+  "fr": "Il dessine le plan…",
+  "en": "Drawing the layout…",
+  "it": "Disegna la pianta…",
+  "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:782"
  },
  {
   "fr": "Impossible de charger les invitations : {e}",
@@ -13479,43 +13527,43 @@
   "fr": "Chatmelier explore les recoins de votre cave...",
   "en": "Chatmelier is exploring your cellar shelves...",
   "it": "Chatmelier esplora gli angoli della tua cantina...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:15"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:14"
  },
  {
   "fr": "Chatmelier consulte ses grimoires œnologiques...",
   "en": "Chatmelier is consulting oenological archives...",
   "it": "Chatmelier consulta i suoi grimori enologici...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:16"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:15"
  },
  {
   "fr": "Chatmelier réfléchit aux meilleurs accords mets-vins...",
   "en": "Chatmelier is pondering the finest food pairings...",
   "it": "Chatmelier pensa ai migliori abbinamenti...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:17"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:16"
  },
  {
   "fr": "Chatmelier analyse les terroirs et les millésimes...",
   "en": "Chatmelier is analyzing terroirs and vintages...",
   "it": "Chatmelier analizza terroir e annate...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:18"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:17"
  },
  {
   "fr": "Chatmelier prépare votre recommandation sur-mesure...",
   "en": "Chatmelier is crafting your tailored recommendation...",
   "it": "Chatmelier prepara il tuo consiglio su misura...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:19"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:18"
  },
  {
   "fr": "Chatmelier affine ses conseils de service et carafage...",
   "en": "Chatmelier is refining decanting & service advice...",
   "it": "Chatmelier affina i consigli di servizio e decantazione...",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:20"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:19"
  },
  {
   "fr": "Sommelier en réflexion",
   "en": "Sommelier reflecting...",
   "it": "Il sommelier sta riflettendo",
-  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:144"
+  "ou": "lib/features/chat/presentation/chatmelier_thinking_indicator.dart:46"
  },
  {
   "fr": "{n} jours",
@@ -13533,475 +13581,475 @@
   "fr": "Ajouter un convive",
   "en": "Add a guest",
   "it": "Aggiungi un commensale",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:181"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:183"
  },
  {
   "fr": "Ajoutez un proche ou membre de la famille présent à cette dégustation (ex: Papa, Maman, Sophie...).",
   "en": "Add a friend or family member who shared this bottle (e.g. Dad, Mum, Sophie...).",
   "it": "Aggiungi un amico o un familiare presente a questa degustazione (es.: papà, mamma, Sofia...).",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:190"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:192"
  },
  {
   "fr": "Prénom / Nom",
   "en": "First name / name",
   "it": "Nome / cognome",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:198"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:200"
  },
  {
   "fr": "ex: Papa",
   "en": "e.g. Dad",
   "it": "es.: papà",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:199"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:201"
  },
  {
   "fr": "Cave distante détectée",
   "en": "Remote cellar detected",
   "it": "Rilevata una cantina lontana",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:278"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:280"
  },
  {
   "fr": "{warning}\n\nSouhaitez-vous quand même enregistrer la sortie de cette bouteille depuis la cave \"{v1}\" ?",
   "en": "{warning}\n\nDo you still want to take this bottle out of the cellar \"{v1}\"?",
   "it": "{warning}\n\nVuoi comunque registrare l'uscita di questa bottiglia dalla cantina «{v1}»?",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:286"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:288"
  },
  {
   "fr": "Continuer quand même",
   "en": "Continue anyway",
   "it": "Continua comunque",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:300"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:302"
  },
  {
   "fr": "Vin dégusté",
   "en": "Wine tasted",
   "it": "Vino degustato",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:397"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:399"
  },
  {
   "fr": "Dégustation enregistrée !",
   "en": "Tasting saved!",
   "it": "Degustazione salvata!",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:650"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:652"
  },
  {
   "fr": "Conseil Sommelier : carafer {carafeMinutes} min. Chrono lockscreen prêt.",
   "en": "Sommelier's tip: decant for {carafeMinutes} min. Lock-screen timer ready.",
   "it": "Consiglio del sommelier: decantare {carafeMinutes} min. Timer sulla schermata di blocco pronto.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:656"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:658"
  },
  {
   "fr": "Rappel pour noter vos impressions prévu après dégustation.",
   "en": "A reminder to note your impressions is set for after the tasting.",
   "it": "Un promemoria per annotare le tue impressioni è previsto dopo la degustazione.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:658"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:660"
  },
  {
   "fr": "Chrono {carafeMinutes}m ⏱️",
   "en": "Timer {carafeMinutes}m ⏱️",
   "it": "Timer {carafeMinutes} min ⏱️",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:668"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:670"
  },
  {
   "fr": "⏱️ Compte à rebours d'aération actif sur votre écran de verrouillage !",
   "en": "⏱️ Breathing-time countdown running on your lock screen!",
   "it": "⏱️ Conto alla rovescia di ossigenazione attivo sulla schermata di blocco!",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:679"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:681"
  },
  {
   "fr": "Noter le vin",
   "en": "Rate the wine",
   "it": "Dai un voto al vino",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:686"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:688"
  },
  {
   "fr": "Débouché • Dégustation à noter ultérieurement",
   "en": "Opened • Tasting notes to add later",
   "it": "Stappata • Degustazione da annotare più tardi",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:765"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:767"
  },
  {
   "fr": "ce soir à {timeStr}",
   "en": "tonight at {timeStr}",
   "it": "stasera alle {timeStr}",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:946"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:948"
  },
  {
   "fr": "demain à {timeStr}",
   "en": "tomorrow at {timeStr}",
   "it": "domani alle {timeStr}",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:948"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:950"
  },
  {
   "fr": "le {day}/{month} à {timeStr}",
   "en": "on {day}/{month} at {timeStr}",
   "it": "il {day}/{month} alle {timeStr}",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:950"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:952"
  },
  {
   "fr": "Bouteille sortie de cave !",
   "en": "Bottle taken out of the cellar!",
   "it": "Bottiglia uscita dalla cantina!",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:966"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:968"
  },
  {
   "fr": "Profitez de votre dégustation. Rappel prévu {dateLabel} pour noter vos impressions.",
   "en": "Enjoy your tasting. A reminder to note your impressions is set for {dateLabel}.",
   "it": "Goditi la degustazione. Promemoria previsto {dateLabel} per annotare le tue impressioni.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:971"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:973"
  },
  {
   "fr": "Déboucher & Noter plus tard",
   "en": "Open now & rate later",
   "it": "Stappa e vota più tardi",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1043"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1045"
  },
  {
   "fr": "Quand souhaitez-vous recevoir un rappel pour vos impressions ?",
   "en": "When would you like a reminder to note your impressions?",
   "it": "Quando vuoi ricevere un promemoria per le tue impressioni?",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1047"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1049"
  },
  {
   "fr": "Ce soir à 21h00",
   "en": "Tonight at 9 pm",
   "it": "Stasera alle 21:00",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1064"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1066"
  },
  {
   "fr": "Idéal après le repas pour savourer le moment",
   "en": "Ideal after the meal, to savour the moment",
   "it": "Ideale dopo il pasto, per gustarsi il momento",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1065"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1067"
  },
  {
   "fr": "Demain matin à 11h00",
   "en": "Tomorrow at 11 am",
   "it": "Domani mattina alle 11:00",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1077"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1079"
  },
  {
   "fr": "Pour vous remémorer vos impressions au calme",
   "en": "To recall your impressions at leisure",
   "it": "Per ripensare alle tue impressioni con calma",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1078"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1080"
  },
  {
   "fr": "Ce week-end (Samedi à 11h00)",
   "en": "This weekend (Saturday at 11 am)",
   "it": "Questo fine settimana (sabato alle 11:00)",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1090"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1092"
  },
  {
   "fr": "Prenez le temps pendant votre temps libre",
   "en": "Take your time when you're free",
   "it": "Prenditi il tempo nel tuo tempo libero",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1091"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1093"
  },
  {
   "fr": "Rappel rapide en fin de dégustation",
   "en": "Quick reminder at the end of the tasting",
   "it": "Promemoria rapido a fine degustazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1105"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1107"
  },
  {
   "fr": "Choisir une date & heure personnalisée...",
   "en": "Choose a custom date & time...",
   "it": "Scegli una data e un'ora personalizzate...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1117"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1119"
  },
  {
   "fr": "Minuteur d'aération",
   "en": "Breathing timer",
   "it": "Timer di ossigenazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1170"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1172"
  },
  {
   "fr": "La bouteille sera immédiatement débouchée et sortie de cave. Confirmez la durée d'aération avant dégustation :",
   "en": "The bottle will be opened and taken out of the cellar right away. Confirm how long it should breathe before tasting:",
   "it": "La bottiglia sarà stappata e uscirà subito dalla cantina. Conferma quanto deve ossigenarsi prima della degustazione:",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1178"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1180"
  },
  {
   "fr": "Lancer le minuteur ⏱️",
   "en": "Start the timer ⏱️",
   "it": "Avvia il timer ⏱️",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1223"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1225"
  },
  {
   "fr": "Bouteille débouchée ! Minuteur d'aération ({confirmedMinutes} min) lancé sur votre écran.",
   "en": "Bottle opened! Breathing timer ({confirmedMinutes} min) running on your screen.",
   "it": "Bottiglia stappata! Timer di ossigenazione ({confirmedMinutes} min) avviato sullo schermo.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1280"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1282"
  },
  {
   "fr": "Déguster & Sortir de la Cave",
   "en": "Taste & take out of the cellar",
   "it": "Degusta e togli dalla cantina",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1364"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1366"
  },
  {
   "fr": "Rechercher une bouteille dans votre cave...",
   "en": "Search your cellar for a bottle...",
   "it": "Cerca una bottiglia nella tua cantina...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1392"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1394"
  },
  {
   "fr": "Aucune bouteille disponible",
   "en": "No bottle available",
   "it": "Nessuna bottiglia disponibile",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1407"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1409"
  },
  {
   "fr": "{producer} • En stock : {qty} bouteilles",
   "en": "{producer} • In stock: {qty} bottles",
   "it": "{producer} • In cantina: {qty} bottiglie",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1437"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1439"
  },
  {
   "fr": "{producer} • En stock : {qty} bouteille",
   "en": "{producer} • In stock: {qty} bottle",
   "it": "{producer} • In cantina: {qty} bottiglia",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1438"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1440"
  },
  {
   "fr": "Déguster",
   "en": "Taste",
   "it": "Degusta",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1441"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1443"
  },
  {
   "fr": "Cave de {ownerDisplayName}",
   "en": "{ownerDisplayName}'s cellar",
   "it": "Cantina di {ownerDisplayName}",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1534"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1536"
  },
  {
   "fr": "Stock : {maxQty} bout.",
   "en": "Stock: {maxQty} btl.",
   "it": "Scorte: {maxQty} bott.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1545"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1547"
  },
  {
   "fr": "Nombre de bouteilles ouvertes",
   "en": "Number of bottles opened",
   "it": "Numero di bottiglie aperte",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1599"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1601"
  },
  {
   "fr": "sur {maxQty} en cave",
   "en": "of {maxQty} in the cellar",
   "it": "su {maxQty} in cantina",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1616"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1618"
  },
  {
   "fr": "Qui a dégusté ce vin avec vous ?",
   "en": "Who shared this wine with you?",
   "it": "Chi ha degustato questo vino con te?",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1629"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1631"
  },
  {
   "fr": "Les goûts de chaque participant seront automatiquement enrichis dans son profil.",
   "en": "Each person's palate profile will learn from this tasting automatically.",
   "it": "Il profilo di gusto di ogni partecipante imparerà automaticamente da questa degustazione.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1646"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1648"
  },
  {
   "fr": "Ajouter (Papa, Maman...)",
   "en": "Add (Dad, Mum...)",
   "it": "Aggiungi (papà, mamma...)",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1719"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1721"
  },
  {
   "fr": "Mets & Accords associés (optionnel)",
   "en": "Food pairing (optional)",
   "it": "Piatti e abbinamenti (facoltativo)",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1730"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1732"
  },
  {
   "fr": "Ex: Côte de bœuf grillée, Risotto aux truffes...",
   "en": "E.g. grilled rib of beef, truffle risotto...",
   "it": "Es.: costata alla griglia, risotto al tartufo...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1731"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1733"
  },
  {
   "fr": "Impressions & Commentaires de dégustation",
   "en": "Impressions & tasting notes",
   "it": "Impressioni e commenti di degustazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1743"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1745"
  },
  {
   "fr": "Arômes, équilibre des tanins, fraîcheur, moment partagé...",
   "en": "Aromas, tannin balance, freshness, the moment shared...",
   "it": "Aromi, equilibrio dei tannini, freschezza, momento condiviso...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1745"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1747"
  },
  {
   "fr": "Arômes, minéralité, vivacité, fraîcheur, accords mets...",
   "en": "Aromas, minerality, acidity, freshness, food pairings...",
   "it": "Aromi, mineralità, vivacità, freschezza, abbinamenti...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1746"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1748"
  },
  {
   "fr": "Note de dégustation",
   "en": "Rating",
   "it": "Voto di degustazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1776"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1778"
  },
  {
   "fr": "Attribuez votre note globale après dégustation",
   "en": "Give your overall rating after tasting",
   "it": "Dai il tuo voto complessivo dopo la degustazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1780"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1782"
  },
  {
   "fr": "Touchez le curseur pour noter",
   "en": "Move the slider to rate",
   "it": "Tocca il cursore per votare",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1826"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1828"
  },
  {
   "fr": "🏆 Exceptionnel",
   "en": "🏆 Exceptional",
   "it": "🏆 Eccezionale",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1828"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1830"
  },
  {
   "fr": "✨ Remarquable",
   "en": "✨ Remarkable",
   "it": "✨ Notevole",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1830"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1832"
  },
  {
   "fr": "🍷 Très bon",
   "en": "🍷 Very good",
   "it": "🍷 Molto buono",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1832"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1834"
  },
  {
   "fr": "👍 Agréable",
   "en": "👍 Pleasant",
   "it": "👍 Piacevole",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1834"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1836"
  },
  {
   "fr": "Passable",
   "en": "Fair",
   "it": "Passabile",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1835"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1837"
  },
  {
   "fr": "Rassurez-vous : cette bouteille sera précieusement archivée dans votre Journal de Dégustation avec vos photos et notes.",
   "en": "Don't worry: this bottle will be kept safe in your tasting journal, with your photos and notes.",
   "it": "Tranquillo: questa bottiglia sarà archiviata con cura nel tuo diario di degustazione, con le tue foto e note.",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1861"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1863"
  },
  {
   "fr": "Sortie de cave rapide",
   "en": "Quick take-out",
   "it": "Uscita rapida dalla cantina",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1894"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1896"
  },
  {
   "fr": "Sortie en cours...",
   "en": "Taking out...",
   "it": "Uscita in corso...",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1908"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1910"
  },
  {
   "fr": "Sortir sans noter ⚡",
   "en": "Exit without rating ⚡",
   "it": "Togli senza votare ⚡",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1910"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1912"
  },
  {
   "fr": "Sortie rapide sans questionnaire ⚡",
   "en": "Quick take-out, no questionnaire ⚡",
   "it": "Uscita rapida senza questionario ⚡",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1911"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1913"
  },
  {
   "fr": "Rappel plus tard",
   "en": "Remind me later",
   "it": "Ricordamelo più tardi",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1940"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1942"
  },
  {
   "fr": "Chrono aération",
   "en": "Breathing timer",
   "it": "Timer di ossigenazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1958"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1960"
  },
  {
   "fr": "Recommandé",
   "en": "Recommended",
   "it": "Consigliato",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2017"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2019"
  },
  {
   "fr": "Déguster ce vin",
   "en": "Taste this wine",
   "it": "Degusta questo vino",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2032"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2034"
  },
  {
   "fr": "Partagez vos impressions chacun son tour ou ensemble",
   "en": "Share your impressions one at a time or together",
   "it": "Condividete le vostre impressioni a turno o insieme",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2043"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2045"
  },
  {
   "fr": "Analysez vos sensations & enrichissez votre carnet",
   "en": "Analyse what you taste & build up your journal",
   "it": "Analizza ciò che percepisci e arricchisci il tuo diario",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2045"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2047"
  },
  {
   "fr": "1 page • 30 secondes",
   "en": "1 page • 30 seconds",
   "it": "1 pagina • 30 secondi",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2087"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2089"
  },
  {
   "fr": "5 étapes • Analyse complète",
   "en": "5 steps • Full analysis",
   "it": "5 passaggi • Analisi completa",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2130"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2132"
  },
  {
   "fr": "Conseils Sommelier de Service",
   "en": "Sommelier's serving tips",
   "it": "Consigli di servizio del sommelier",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2191"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2193"
  },
  {
   "fr": "Histoire & Anecdotes",
   "en": "History & anecdotes",
   "it": "Storia e aneddoti",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2211"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2213"
  },
  {
   "fr": "⏱️ Chrono d'aération ({carafeMinutes} min) lancé sur l'écran de verrouillage !",
   "en": "⏱️ Breathing timer ({carafeMinutes} min) started on the lock screen!",
   "it": "⏱️ Timer di ossigenazione ({carafeMinutes} min) avviato sulla schermata di blocco!",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2259"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2261"
  },
  {
   "fr": "Lancer le chrono ({carafeMinutes}m) ⏱️",
   "en": "Start the timer ({carafeMinutes}m) ⏱️",
   "it": "Avvia il timer ({carafeMinutes} min) ⏱️",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2266"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2268"
  },
  {
   "fr": "L'Histoire de cette Bouteille 📖",
   "en": "The story of this bottle 📖",
   "it": "La storia di questa bottiglia 📖",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2404"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2406"
  },
  {
   "fr": "Anecdotes captivantes à raconter à table",
   "en": "Stories worth telling at the table",
   "it": "Aneddoti da raccontare a tavola",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2408"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2410"
  },
  {
   "fr": "Le sommelier prépare les anecdotes de dégustation...",
@@ -14013,43 +14061,55 @@
   "fr": "Terroir & Cépages",
   "en": "Terroir & grapes",
   "it": "Terroir e vitigni",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2433"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2436"
  },
  {
   "fr": "L'Histoire du Millésime",
   "en": "The story of the vintage",
   "it": "La storia dell'annata",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2440"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2443"
  },
  {
   "fr": "Le Secret de Dégustation",
   "en": "The tasting secret",
   "it": "Il segreto della degustazione",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2447"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2450"
  },
  {
   "fr": "L'Anecdote de Table",
   "en": "The table anecdote",
   "it": "L'aneddoto da tavola",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2454"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2457"
  },
  {
   "fr": "Fermer & Déguster 🍷",
   "en": "Close & taste 🍷",
   "it": "Chiudi e degusta 🍷",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2469"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2472"
+ },
+ {
+  "fr": "Il raconte le terroir et les cépages…",
+  "en": "Telling the terroir and the grapes…",
+  "it": "Racconta il terroir e i vitigni…",
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2427"
+ },
+ {
+  "fr": "Il retrouve l'histoire du millésime…",
+  "en": "Finding the story of the vintage…",
+  "it": "Ritrova la storia dell'annata…",
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:2428"
  },
  {
   "fr": "Bouteille offerte 🎁",
   "en": "Bottle given 🎁",
   "it": "Bottiglia regalata 🎁",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1352"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1354"
  },
  {
   "fr": "Vous l'offrez plutôt ? →",
   "en": "Giving it away instead? →",
   "it": "Preferisci regalarla? →",
-  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1579"
+  "ou": "lib/features/checkout/presentation/checkout_screen.dart:1581"
  },
  {
   "fr": "Souvenir de Dégustation",
@@ -16923,103 +16983,121 @@
   "fr": "Vin non reconnu avec certitude : complétez à la main, rien n'a été inventé.",
   "en": "Wine not recognised with certainty: fill it in by hand, nothing was made up.",
   "it": "Vino non riconosciuto con certezza: completa a mano, non è stato inventato nulla.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:453"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:454"
  },
  {
   "fr": "Enregistré dans votre journal, sans note : vous pourrez la donner plus tard.",
   "en": "Saved to your journal, unrated: you can rate it later.",
   "it": "Salvata nel tuo diario, senza voto: potrai darlo più tardi.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:673"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:674"
  },
  {
   "fr": "{noms} recevra ce vin à noter sur son téléphone.",
   "en": "{noms} will get this wine to rate on their phone.",
   "it": "{noms} riceverà questo vino da votare sul suo telefono.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:907"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:908"
  },
  {
   "fr": "ex. Maroc",
   "en": "e.g. Morocco",
   "it": "es. Marocco",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:996"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:997"
  },
  {
   "fr": "Reprendre la description du sommelier",
   "en": "Use the sommelier's description",
   "it": "Riprendi la descrizione del sommelier",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1030"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1031"
  },
  {
   "fr": "Comment le noter ?",
   "en": "How to rate it?",
   "it": "Come votarlo?",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1043"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1044"
  },
  {
   "fr": "Express",
   "en": "Express",
   "it": "Express",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1051"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1052"
  },
  {
   "fr": "La note et trois questions",
   "en": "Rating and three questions",
   "it": "Il voto e tre domande",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1052"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1053"
  },
  {
   "fr": "Sommelier",
   "en": "Sommelier",
   "it": "Sommelier",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1059"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1060"
  },
  {
   "fr": "Le nez, la bouche, le verdict",
   "en": "Nose, palate, verdict",
   "it": "Il naso, la bocca, il verdetto",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1060"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1061"
  },
  {
   "fr": "Enregistrer sans noter",
   "en": "Save without rating",
   "it": "Salva senza voto",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1073"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1074"
  },
  {
   "fr": "Tous ({n})",
   "en": "All ({n})",
   "it": "Tutti ({n})",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1281"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1282"
  },
  {
   "fr": "Pas d'étiquette sous la main ? Tapez son nom",
   "en": "No label at hand? Type its name",
   "it": "Nessuna etichetta a portata di mano? Scrivi il nome",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1382"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1383"
  },
  {
   "fr": "Un verre au bar, une ardoise : quelques mots suffisent (« Saint-Joseph Coursodon 2021 »), l'IA remplit la fiche.",
   "en": "A glass at the bar, a chalkboard: a few words are enough (\"Saint-Joseph Coursodon 2021\"), the AI fills in the rest.",
   "it": "Un calice al bancone, una lavagna: bastano poche parole («Saint-Joseph Coursodon 2021») e l'IA compila la scheda.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1396"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1398"
  },
  {
   "fr": "Complété d'après le nom : vérifiez avant d'enregistrer.",
   "en": "Filled in from the name: check before saving.",
   "it": "Completato in base al nome: verifica prima di salvare.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1431"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1433"
  },
  {
   "fr": "Photographier l'étiquette",
   "en": "Photograph the label",
   "it": "Fotografa l'etichetta",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1599"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1581"
  },
  {
   "fr": "Le plus sûr : l'IA y lit le vin, le domaine et le millésime.",
   "en": "The surest way: the AI reads the wine, producer and vintage.",
   "it": "Il modo più sicuro: l'IA legge il vino, il produttore e l'annata.",
-  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1603"
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1585"
+ },
+ {
+  "fr": "Le détective cherche ce vin…",
+  "en": "The detective is looking this wine up…",
+  "it": "Il detective cerca questo vino…",
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1392"
+ },
+ {
+  "fr": "Il retrouve son domaine et son millésime…",
+  "en": "Finding its estate and vintage…",
+  "it": "Ritrova la sua tenuta e la sua annata…",
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1393"
+ },
+ {
+  "fr": "Il déchiffre l'étiquette…",
+  "en": "Deciphering the label…",
+  "it": "Decifra l'etichetta…",
+  "ou": "lib/features/journal/presentation/external_tasting_dialog.dart:1457"
  },
  {
   "fr": "Filtrer le journal",
@@ -17673,235 +17751,247 @@
   "fr": "Pas senti",
   "en": "Not at all",
   "it": "Non sentito",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:369"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:370"
  },
  {
   "fr": "Discret",
   "en": "Subtle",
   "it": "Discreto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:370"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:371"
  },
  {
   "fr": "Marqué",
   "en": "Marked",
   "it": "Marcato",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:371"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:372"
  },
  {
   "fr": "Son bois, vous l'avez senti ?",
   "en": "Did you notice any oak?",
   "it": "Ha sentito il legno?",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:379"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:380"
  },
  {
   "fr": "On ne connaît pas son élevage : votre réponse le place sur votre carte des goûts.",
   "en": "Its ageing is unknown: your answer places it on your taste map.",
   "it": "Non si conosce il suo affinamento: la sua risposta lo colloca sulla sua mappa dei gusti.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:383"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:384"
  },
  {
   "fr": "Moi ({userDisplayName})",
   "en": "Me ({userDisplayName})",
   "it": "Io ({userDisplayName})",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:410"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:411"
  },
  {
   "fr": "Bouteille mystère ({v1})",
   "en": "Mystery bottle ({v1})",
   "it": "Bottiglia misteriosa ({v1})",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:919"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:920"
  },
  {
   "fr": "L'invitation n'est pas partie : vous pouvez répondre pour {nom}.",
   "en": "The invitation didn't go through: you can answer for {nom}.",
   "it": "L'invito non è partito: puoi rispondere per {nom}.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1157"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1158"
  },
  {
   "fr": "✓ Demandé : {nom} note sur son téléphone.",
   "en": "✓ Asked: {nom} rates it on their phone.",
   "it": "✓ Chiesto: {nom} lo vota sul suo telefono.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1171"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1172"
  },
  {
   "fr": "Inviter {nom} à noter sur son téléphone",
   "en": "Invite {nom} to rate it on their phone",
   "it": "Invita {nom} a votarlo sul suo telefono",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1191"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1192"
  },
  {
   "fr": "La note et trois questions. Une minute.",
   "en": "Your rating and three questions. One minute.",
   "it": "Il voto e tre domande. Un minuto.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1239"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1240"
  },
  {
   "fr": "Le nez, la bouche, le verdict : de quoi décrire le vin.",
   "en": "Nose, palate, verdict: enough to describe the wine.",
   "it": "Il naso, la bocca, il verdetto: quanto basta per descrivere il vino.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1245"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1246"
  },
  {
   "fr": "Pour vous, ce vin est…",
   "en": "For you, this wine is…",
   "it": "Per te, questo vino è…",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1796"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1797"
  },
  {
   "fr": "Décrire le vin",
   "en": "Describe the wine",
   "it": "Descrivi il vino",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1804"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1805"
  },
  {
   "fr": "Pour votre journal : sa vivacité, sa structure, sa longueur. Facultatif.",
   "en": "For your journal: its crispness, structure, length. Optional.",
   "it": "Per il tuo diario: la sua vivacità, la sua struttura, la sua persistenza. Facoltativo.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1806"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1807"
  },
  {
   "fr": "Enregistrée dans votre journal.",
   "en": "Saved to your journal.",
   "it": "Salvata nel tuo diario.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2106"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2107"
  },
  {
   "fr": "Bouteille défectueuse : {defaut}",
   "en": "Faulty bottle: {defaut}",
   "it": "Bottiglia difettosa: {defaut}",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2126"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2127"
  },
  {
   "fr": "Elle est dans votre journal, sans note. Votre palais n'apprend rien d'une bouteille abîmée : ce n'est pas le vin que vous avez goûté.",
   "en": "It is in your journal, unrated. Your palate learns nothing from a damaged bottle: that is not the wine you tasted.",
   "it": "È nel tuo diario, senza voto. Il tuo palato non impara nulla da una bottiglia rovinata: non è il vino che hai assaggiato.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2131"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2132"
  },
  {
   "fr": "Le débrief complet du sommelier",
   "en": "The sommelier's full debrief",
   "it": "Il resoconto completo del sommelier",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2327"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2328"
  },
  {
   "fr": "Bouteille défectueuse : le palais de {name} n'a pas été modifié.",
   "en": "Faulty bottle: {name}'s palate was not changed.",
   "it": "Bottiglia difettosa: il palato di {name} non è stato modificato.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2346"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2347"
  },
  {
   "fr": "Envoyée à {name} : elle entrera dans son journal une fois acceptée.",
   "en": "Sent to {name}: it goes into their journal once they accept it.",
   "it": "Inviata a {name}: entrerà nel suo diario una volta accettata.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2367"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2368"
  },
  {
   "fr": "Pas envoyée à {name} : vérifiez la connexion.",
   "en": "Not sent to {name}: check the connection.",
   "it": "Non inviata a {name}: controlla la connessione.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2370"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2371"
  },
  {
   "fr": "D'où viennent ses goûts",
   "en": "Where its flavours come from",
   "it": "Da dove vengono i suoi sapori",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2396"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2397"
  },
  {
   "fr": "Les cépages, le terroir, l'élevage.",
   "en": "Grapes, terroir, ageing.",
   "it": "I vitigni, il terroir, l'affinamento.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2398"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2399"
  },
  {
   "fr": "défaut",
   "en": "fault",
   "it": "difetto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2429"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2430"
  },
  {
   "fr": "Acuité sensorielle",
   "en": "Sensory acuity",
   "it": "Acutezza sensoriale",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2459"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2460"
  },
  {
   "fr": "Bien vu",
   "en": "Spot on",
   "it": "Ben visto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2505"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2506"
  },
  {
   "fr": "À côté",
   "en": "Off the mark",
   "it": "Fuori strada",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2506"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2507"
  },
  {
   "fr": "À chercher la prochaine fois",
   "en": "To look for next time",
   "it": "Da cercare la prossima volta",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2507"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2508"
  },
  {
   "fr": "Vous l'avez bu avec un plat ?",
   "en": "Did you have it with food?",
   "it": "L'hai bevuto con un piatto?",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2757"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2758"
  },
  {
   "fr": "Oui, avec un plat",
   "en": "Yes, with food",
   "it": "Sì, con un piatto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2763"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2764"
  },
  {
   "fr": "Non, seul",
   "en": "No, on its own",
   "it": "No, da solo",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2765"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2766"
  },
  {
   "fr": "Quel plat ? (facultatif)",
   "en": "Which dish? (optional)",
   "it": "Quale piatto? (facoltativo)",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2778"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2779"
  },
  {
   "fr": "L'accord avec « {plat} »",
   "en": "The pairing with \"{plat}\"",
   "it": "L'abbinamento con «{plat}»",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2785"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2786"
  },
  {
   "fr": "Domaine",
   "en": "Producer",
   "it": "Produttore",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3195"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3204"
  },
  {
   "fr": "Cépage",
   "en": "Grape",
   "it": "Vitigno",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3224"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3233"
  },
  {
   "fr": "Prix",
   "en": "Price",
   "it": "Prezzo",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3240"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3249"
  },
  {
   "fr": "{v1} sélectionné(s)",
   "en": "{v1} selected",
   "it": "{v1} selezionato/i",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3355"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3364"
  },
  {
   "fr": "Le goût, pour vous",
   "en": "The taste, for you",
   "it": "Il gusto, per te",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3425"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3434"
+ },
+ {
+  "fr": "Le sommelier range vos arômes…",
+  "en": "The sommelier is sorting your aromas…",
+  "it": "Il sommelier ordina i tuoi aromi…",
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3055"
+ },
+ {
+  "fr": "Il traduit vos mots en notes…",
+  "en": "Turning your words into notes…",
+  "it": "Trasforma le tue parole in note…",
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3056"
  },
  {
   "fr": "Ce que ce verre a appris à votre palais",
@@ -19617,67 +19707,79 @@
   "fr": "Cette carte n'est plus disponible : scannez-la, la suivante en profitera.",
   "en": "This menu is no longer available: scan it, the next person will benefit.",
   "it": "Questa carta non è più disponibile: scansionala, la prossima persona ne approfitterà.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:19"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:20"
  },
  {
   "fr": "Carte scannée {age} : les prix ont pu changer, vérifiez-les avant de commander.",
   "en": "Menu scanned {age}: prices may have changed, check them before ordering.",
   "it": "Carta scansionata {age}: i prezzi potrebbero essere cambiati, verificali prima di ordinare.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:40"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:41"
  },
  {
   "fr": "Carte scannée {age} par un autre membre : rescannez-la si elle a changé.",
   "en": "Menu scanned {age} by another member: rescan it if it has changed.",
   "it": "Carta scansionata {age} da un altro membro: riscansionala se è cambiata.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:42"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:43"
  },
  {
   "fr": "La carte de « {lieu} » existe déjà",
   "en": "The menu of “{lieu}” already exists",
   "it": "La carta di «{lieu}» esiste già",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:75"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:76"
  },
  {
   "fr": "Scannée {age}",
   "en": "Scanned {age}",
   "it": "Scansionata {age}",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:82"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:83"
  },
  {
   "fr": "prix à vérifier",
   "en": "check prices",
   "it": "prezzi da verificare",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:84"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:85"
  },
  {
   "fr": "Ouvrir",
   "en": "Open",
   "it": "Apri",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:92"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:93"
  },
  {
   "fr": "Les cartes autour de vous",
   "en": "Menus around you",
   "it": "Le carte qui intorno",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:147"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:148"
  },
  {
   "fr": "Scannées par d'autres membres ces 30 derniers jours : ouvrez-en une sans rescanner.",
   "en": "Scanned by other members in the last 30 days: open one without rescanning.",
   "it": "Scansionate da altri membri negli ultimi 30 giorni: aprine una senza riscansionare.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:151"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:152"
  },
  {
   "fr": "Position indisponible : autorisez-la, ou scannez la carte.",
   "en": "Location unavailable: allow it, or scan the menu.",
   "it": "Posizione non disponibile: autorizzala, o scansiona la carta.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:157"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:158"
  },
  {
   "fr": "Aucune carte récente ici : scannez-la, la personne suivante en profitera.",
   "en": "No recent menu here: scan it, the next person will benefit.",
   "it": "Nessuna carta recente qui: scansionala, la prossima persona ne approfitterà.",
-  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:162"
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:169"
+ },
+ {
+  "fr": "On cherche les cartes de ce lieu…",
+  "en": "Looking for this place's wine lists…",
+  "it": "Cerchiamo le carte di questo locale…",
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:164"
+ },
+ {
+  "fr": "Celles des 30 derniers jours…",
+  "en": "From the last 30 days…",
+  "it": "Quelle degli ultimi 30 giorni…",
+  "ou": "lib/features/menu_scan/presentation/carte_du_lieu_vue.dart:165"
  },
  {
   "fr": "Le comptoir · {bar}",
@@ -20379,73 +20481,85 @@
   "fr": "Effacer la conversation",
   "en": "Clear conversation",
   "it": "Cancella la conversazione",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:318"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:320"
  },
  {
   "fr": "🐟 Quel vin avec du poisson / fruits de mer ?",
   "en": "🐟 Which wine with fish / seafood?",
   "it": "🐟 Quale vino con pesce o frutti di mare?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:125"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:127"
  },
  {
   "fr": "🥩 Quel vin rouge pour une viande rouge savoureuse ?",
   "en": "🥩 Which red wine for savory red meat?",
   "it": "🥩 Quale rosso per una carne rossa saporita?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:126"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:128"
  },
  {
   "fr": "💎 Le meilleur rapport qualité / prix de la carte ?",
   "en": "💎 Best value for money on this list?",
   "it": "💎 Il miglior rapporto qualità/prezzo della carta?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:127"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:129"
  },
  {
   "fr": "🍷 Un vin rouge souple et très peu tannique ?",
   "en": "🍷 A smooth red wine with low tannins?",
   "it": "🍷 Un rosso morbido e pochissimo tannico?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:128"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:130"
  },
  {
   "fr": "🧀 Quel accord parfait avec un plateau de fromages ?",
   "en": "🧀 Best pairing for a cheese board?",
   "it": "🧀 Quale abbinamento perfetto con un tagliere di formaggi?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:129"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:131"
+ },
+ {
+  "fr": "Le sommelier parcourt la carte…",
+  "en": "The sommelier is reading the list…",
+  "it": "Il sommelier scorre la carta…",
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:412"
+ },
+ {
+  "fr": "Il compare les vins à vos goûts…",
+  "en": "Comparing the wines with your tastes…",
+  "it": "Confronta i vini con i tuoi gusti…",
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:413"
+ },
+ {
+  "fr": "Il pèse les prix et les accords…",
+  "en": "Weighing prices and pairings…",
+  "it": "Valuta prezzi e abbinamenti…",
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:414"
  },
  {
   "fr": "Bonjour ! Je suis votre Sommelier personnel chez \"{restaurantName}\". J'ai analysé les {wines_length} références de cette carte des vins. Que mangez-vous ce soir, ou quelles sont vos envies pour vous guider ?",
   "en": "Hello! I'm your personal Sommelier at \"{restaurantName}\". I have analyzed the {wines_length} wines on this list. What are you dining on tonight, or what are you in the mood for?",
   "it": "Ciao! Sono il tuo sommelier personale da «{restaurantName}». Ho analizzato le {wines_length} referenze di questa carta dei vini. Cosa mangi stasera, o cosa ti va, per orientarti?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:142"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:144"
  },
  {
   "fr": "Désolé, une erreur est survenue : {e}",
   "en": "Sorry, an error occurred: {e}",
   "it": "Spiacente, si è verificato un errore: {e}",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:235"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:237"
  },
  {
   "fr": "Conseil Sommelier sur cette carte",
   "en": "Sommelier Advice on this Wine List",
   "it": "Il consiglio del sommelier su questa carta",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:306"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:308"
  },
  {
   "fr": "{restaurantName} • {wines_length} vins analysés",
   "en": "{restaurantName} • {wines_length} wines analyzed",
   "it": "{restaurantName} • {wines_length} vini analizzati",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:310"
- },
- {
-  "fr": "Le sommelier réfléchit...",
-  "en": "Sommelier reflecting...",
-  "it": "Il sommelier sta riflettendo...",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:417"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:312"
  },
  {
   "fr": "Ex: Quel vin pour du canard rôti ?",
   "en": "E.g.: Which wine for roasted duck?",
   "it": "Es.: quale vino con un'anatra arrosto?",
-  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:437"
+  "ou": "lib/features/menu_scan/presentation/menu_chat_assistant_sheet.dart:433"
  },
  {
   "fr": "📈 En montant en intensité",
@@ -21150,526 +21264,538 @@
   "ou": "lib/features/menu_scan/presentation/menu_photo_capture_screen.dart:971"
  },
  {
+  "fr": "La carte de la table arrive…",
+  "en": "The table's wine list is on its way…",
+  "it": "La carta del tavolo sta arrivando…",
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:893"
+ },
+ {
+  "fr": "Encore un instant…",
+  "en": "One more moment…",
+  "it": "Ancora un istante…",
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:894"
+ },
+ {
   "fr": "Sans préférences déclarées",
   "en": "No stated preferences",
   "it": "Nessuna preferenza indicata",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:443"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:444"
  },
  {
   "fr": "Convive",
   "en": "Guest",
   "it": "Commensale",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:448"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:449"
  },
  {
   "fr": "Ce que vous mangez (le plus proche)",
   "en": "What you're eating (closest match)",
   "it": "Cosa mangi (il più vicino)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:477"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:478"
  },
  {
   "fr": "Vous êtes à table avec votre palais, {nom}.",
   "en": "You're at the table with your palate, {nom}.",
   "it": "Sei al tavolo con il tuo palato, {nom}.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:571"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:572"
  },
  {
   "fr": "D'autres envies ce soir ?",
   "en": "Different cravings tonight?",
   "it": "Altre voglie stasera?",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:583"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:584"
  },
  {
   "fr": "Vous êtes à table sans boire ce soir : les bouteilles se choisissent pour les autres. Si vous changez d'avis, décrivez vos goûts :",
   "en": "You're at the table without drinking tonight: the bottles are chosen for the others. If you change your mind, describe your tastes:",
   "it": "Stasera sei a tavola senza bere: le bottiglie si scelgono per gli altri. Se cambi idea, descrivi i tuoi gusti:",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:596"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:597"
  },
  {
   "fr": "Vous êtes à table sans préférences : le classement ne tient pas compte de vos goûts. Décrivez-les quand vous voulez :",
   "en": "You joined without preferences: the ranking ignores your taste. Describe it whenever you like:",
   "it": "Sei a tavola senza preferenze: la classifica non tiene conto dei tuoi gusti. Descrivili quando vuoi:",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:603"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:604"
  },
  {
   "fr": "Mettre à jour mes préférences",
   "en": "Update my preferences",
   "it": "Aggiorna le mie preferenze",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:610"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:611"
  },
  {
   "fr": "Vous avez un compte Chatmelier ?",
   "en": "Do you have a Chatmelier account?",
   "it": "Hai un account Chatmelier?",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:625"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:626"
  },
  {
   "fr": "Oui",
   "en": "Yes",
   "it": "Sì",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:635"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:636"
  },
  {
   "fr": "Votre palais Chatmelier sera utilisé ({questionnairesCompleted} dégustations).",
   "en": "Your Chatmelier palate will be used ({questionnairesCompleted} tastings).",
   "it": "Verrà usato il tuo palato Chatmelier ({questionnairesCompleted} degustazioni).",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:663"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:664"
  },
  {
   "fr": "Votre palais",
   "en": "Your palate",
   "it": "Il tuo palato",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:685"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:686"
  },
  {
   "fr": "Votre palais, pour les rouges : plus la forme s'étend vers un mot, plus vous aimez ce trait dans un vin.",
   "en": "Your palate for reds: the further the shape reaches towards a word, the more you like that trait in a wine.",
   "it": "Il tuo palato, per i rossi: più la forma si estende verso una parola, più ti piace quel tratto in un vino.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:698"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:699"
  },
  {
   "fr": "Votre palais, pour les blancs : plus la forme s'étend vers un mot, plus vous aimez ce trait dans un vin.",
   "en": "Your palate for whites: the further the shape reaches towards a word, the more you like that trait in a wine.",
   "it": "Il tuo palato, per i bianchi: più la forma si estende verso una parola, più ti piace quel tratto in un vino.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:700"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:701"
  },
  {
   "fr": "Rejoindre avec mon palais",
   "en": "Join with my palate",
   "it": "Unisciti con il mio palato",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:716"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:717"
  },
  {
   "fr": "Plutôt décrire mes goûts ici",
   "en": "Describe my tastes here instead",
   "it": "Preferisco descrivere qui i miei gusti",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:724"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:725"
  },
  {
   "fr": "Votre palais n'a pas encore assez goûté. Décrivez vos goûts en vingt secondes — c'est facultatif :",
   "en": "Your palate hasn't tasted enough yet. Describe your tastes in twenty seconds — optional:",
   "it": "Il tuo palato non ha ancora assaggiato abbastanza. Descrivi i tuoi gusti in venti secondi (è facoltativo):",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:737"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:738"
  },
  {
   "fr": "Aucun palais Chatmelier sur cet appareil. Décrivez vos goûts en vingt secondes — c'est facultatif :",
   "en": "No Chatmelier palate on this device. Describe your tastes in twenty seconds — optional:",
   "it": "Nessun palato Chatmelier su questo dispositivo. Descrivi i tuoi gusti in venti secondi (è facoltativo):",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:740"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:741"
  },
  {
   "fr": "Décrivez vos goûts en vingt secondes — c'est facultatif :",
   "en": "Describe your tastes in twenty seconds — optional:",
   "it": "Descrivi i tuoi gusti in venti secondi (è facoltativo):",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:741"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:742"
  },
  {
   "fr": "Valider mes goûts pour la table",
   "en": "Confirm my tastes for the table",
   "it": "Conferma i miei gusti per il tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:747"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:748"
  },
  {
   "fr": "Cette table a expiré : l'hôte ne vous verra pas. Demandez-lui un nouveau code.",
   "en": "This table has expired: the host won't see you. Ask for a new code.",
   "it": "Questo tavolo è scaduto: chi ospita non ti vedrà. Chiedigli un nuovo codice.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:794"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:795"
  },
  {
   "fr": "Pas de réseau : l'hôte ne vous voit pas encore.",
   "en": "No connection: the host can't see you yet.",
   "it": "Niente rete: chi ospita non ti vede ancora.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:795"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:796"
  },
  {
   "fr": "Table {code}",
   "en": "Table {code}",
   "it": "Tavolo {code}",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:883"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:884"
  },
  {
   "fr": "Rejoignez la table pour voir la carte",
   "en": "Join the table to see the wine list",
   "it": "Unisciti al tavolo per vedere la carta",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:910"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:923"
  },
  {
   "fr": "Votre prénom suffit : la carte arrive dès que vous êtes à table, et vous pourrez décrire vos goûts ensuite.",
   "en": "Your first name is enough: the wine list arrives as soon as you are at the table, and you can describe your tastes afterwards.",
   "it": "Basta il tuo nome: la carta arriva appena sei al tavolo, e potrai descrivere i tuoi gusti dopo.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:916"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:929"
  },
  {
   "fr": "Rejoindre la table",
   "en": "Join the table",
   "it": "Unisciti al tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:946"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:959"
  },
  {
   "fr": "Carte indisponible",
   "en": "Menu unavailable",
   "it": "Carta non disponibile",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:963"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:976"
  },
  {
   "fr": "Cette carte n'a pas pu être chargée",
   "en": "This menu could not be loaded",
   "it": "Impossibile caricare questa carta",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:975"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:988"
  },
  {
   "fr": "Le lien est incomplet ou a expiré. Demandez à la personne qui a scanné la carte de réafficher son QR code, puis scannez-le à nouveau.",
   "en": "The link is incomplete or has expired. Ask whoever scanned the menu to show their QR code again, then scan it once more.",
   "it": "Il link è incompleto o è scaduto. Chiedi a chi ha scansionato la carta di mostrare di nuovo il suo codice QR, poi scansionalo di nuovo.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:984"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:997"
  },
  {
   "fr": "Menu de Table",
   "en": "Table Menu",
   "it": "La carta del tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1025"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1038"
  },
  {
   "fr": "Choisir ensemble dans la cave",
   "en": "Choose together from the cellar",
   "it": "Scegliere insieme in cantina",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1030"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1043"
  },
  {
   "fr": "Actualiser",
   "en": "Refresh",
   "it": "Aggiorna",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1047"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1060"
  },
  {
   "fr": "La table",
   "en": "The table",
   "it": "Il tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1058"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1071"
  },
  {
   "fr": "La cave",
   "en": "The cellar",
   "it": "La cantina",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1060"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1073"
  },
  {
   "fr": "Carte des Vins",
   "en": "Wine List",
   "it": "Carta dei vini",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1061"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1074"
  },
  {
   "fr": "Flights",
   "en": "Flights",
   "it": "Percorsi",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1062"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1075"
  },
  {
   "fr": "Accords Mets",
   "en": "Food Match",
   "it": "Abbinamenti",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1063"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1076"
  },
  {
   "fr": "Rejoindre la table avec vos goûts :",
   "en": "Join the table with your tastes:",
   "it": "Unisciti al tavolo con i tuoi gusti:",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1138"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1151"
  },
  {
   "fr": "Hôte de la table",
   "en": "Table host",
   "it": "Chi ospita",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1173"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1186"
  },
  {
   "fr": "Aucun vin en stock dans cette cave.",
   "en": "No wine in stock in this cellar.",
   "it": "Nessun vino disponibile in questa cantina.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1186"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1199"
  },
  {
   "fr": "Aucune correspondance trouvée sur cette carte.",
   "en": "No match found on this list.",
   "it": "Nessuna corrispondenza trovata in questa carta.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1187"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1200"
  },
  {
   "fr": "Pas d'accord ? Donnez votre avis vin par vin",
   "en": "Disagree? Give your view wine by wine",
   "it": "Non sei d'accordo? Dai il tuo parere vino per vino",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1211"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1224"
  },
  {
   "fr": "Revoir mes {mesAvis_length} avis",
   "en": "Review my {mesAvis_length} views",
   "it": "Rivedi i miei {mesAvis_length} pareri",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1212"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1225"
  },
  {
   "fr": "L'hôte choisit la bouteille à ouvrir ; vous la noterez ensuite.",
   "en": "The host picks the bottle to open; you'll rate it afterwards.",
   "it": "Chi ospita sceglie la bottiglia da aprire; la valuterai dopo.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1222"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1235"
  },
  {
   "fr": "L'hôte valide la bouteille ; vous la noterez ensuite.",
   "en": "The host confirms the bottle; you'll rate it afterwards.",
   "it": "Chi ospita conferma la bottiglia; la valuterai dopo.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1223"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1236"
  },
  {
   "fr": "Viens choisir avec nous la bouteille de ce soir, sur Chatmelier ! ",
   "en": "Come and choose tonight's bottle with us, on Chatmelier! ",
   "it": "Vieni a scegliere con noi la bottiglia di stasera, su Chatmelier! ",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1279"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1292"
  },
  {
   "fr": "Rejoins notre table sur Chatmelier pour choisir le vin ensemble ! ",
   "en": "Join our table on Chatmelier to choose the wine together! ",
   "it": "Unisciti al nostro tavolo su Chatmelier per scegliere il vino insieme! ",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1280"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1293"
  },
  {
   "fr": "Inviter à la table",
   "en": "Invite to the table",
   "it": "Invita al tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1292"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1305"
  },
  {
   "fr": "Le code, à dire à voix haute",
   "en": "The code, to say out loud",
   "it": "Il codice, da dire ad alta voce",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1300"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1313"
  },
  {
   "fr": "CHOISIR ENSEMBLE · CHATMELIER",
   "en": "CHOOSE TOGETHER · CHATMELIER",
   "it": "SCEGLIERE INSIEME · CHATMELIER",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1309"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1322"
  },
  {
   "fr": "À TABLE AVEC CHATMELIER",
   "en": "AT THE TABLE WITH CHATMELIER",
   "it": "A TAVOLA CON CHATMELIER",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1310"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1323"
  },
  {
   "fr": "{appel}Code : {code} — ou clique ici : {lien}",
   "en": "{appel}Code: {code} — or tap here: {lien}",
   "it": "{appel}Codice: {code} — oppure tocca qui: {lien}",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1313"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1326"
  },
  {
   "fr": "Table Chatmelier — code {code}",
   "en": "Chatmelier table — code {code}",
   "it": "Tavolo Chatmelier — codice {code}",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1315"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1328"
  },
  {
   "fr": "Mes goûts et mon plat",
   "en": "My tastes and my dish",
   "it": "I miei gusti e il mio piatto",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1346"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1359"
  },
  {
   "fr": "Je ne bois pas ce soir",
   "en": "I'm not drinking tonight",
   "it": "Stasera non bevo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1355"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1368"
  },
  {
   "fr": "Pas de réseau : la table n'a pas pu être relue.",
   "en": "No connection: the table could not be refreshed.",
   "it": "Nessuna connessione: impossibile aggiornare il tavolo.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1404"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1417"
  },
  {
   "fr": "Chatmelier — Sommelier Intelligent",
   "en": "Chatmelier — Your Smart Sommelier",
   "it": "Chatmelier — Sommelier intelligente",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1423"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1436"
  },
  {
   "fr": "L'app arrive bientôt sur iPhone. D'ici là, gardez votre soirée avec un code de reprise, juste au-dessus.",
   "en": "The iPhone app is coming soon. Until then, keep your evening with a recovery code, just above.",
   "it": "L'app arriva presto su iPhone. Nel frattempo, conserva la tua serata con un codice di recupero, qui sopra.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1430"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1443"
  },
  {
   "fr": "Gardez votre palais, gérez votre cave et découvrez des accords sur mesure dans l'app iPhone.",
   "en": "Keep your palate, manage your cellar and discover tailored pairings in the iPhone app.",
   "it": "Conserva il tuo palato, gestisci la tua cantina e scopri abbinamenti su misura nell'app per iPhone.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1432"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1445"
  },
  {
   "fr": "Gardez votre palais, gérez votre cave et découvrez des accords sur mesure dans l'app Android.",
   "en": "Keep your palate, manage your cellar and discover tailored pairings in the Android app.",
   "it": "Conserva il tuo palato, gestisci la tua cantina e scopri abbinamenti su misura nell'app Android.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1434"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1447"
  },
  {
   "fr": "Installer l'app",
   "en": "Install the app",
   "it": "Installa l'app",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1446"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1459"
  },
  {
   "fr": "Rechercher un vin, domaine, appellation...",
   "en": "Search wine, estate, appellation...",
   "it": "Cerca un vino, un produttore, una denominazione...",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1543"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1556"
  },
  {
   "fr": "✨ Bulles",
   "en": "✨ Sparkling",
   "it": "✨ Bollicine",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1577"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1590"
  },
  {
   "fr": "⭐ Pépites & Bons Plans",
   "en": "⭐ Gems & Deals",
   "it": "⭐ Chicche e affari",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1582"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1595"
  },
  {
   "fr": "{n} vins trouvés",
   "en": "{n} wines found",
   "it": "{n} vini trovati",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1602"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1615"
  },
  {
   "fr": "{n} vin trouvé",
   "en": "{n} wine found",
   "it": "{n} vino trovato",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1603"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1616"
  },
  {
   "fr": "Aucun vin ne correspond à ces critères.",
   "en": "No wine matches these filters.",
   "it": "Nessun vino corrisponde a questi criteri.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1612"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1625"
  },
  {
   "fr": "Verre : ",
   "en": "Glass: ",
   "it": "Calice: ",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1637"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1650"
  },
  {
   "fr": "⭐ Pépite",
   "en": "⭐ Gem",
   "it": "⭐ Chicca",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1697"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1710"
  },
  {
   "fr": "🏷️ Bon Plan",
   "en": "🏷️ Deal",
   "it": "🏷️ Affare",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1707"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1720"
  },
  {
   "fr": "Profil sensoriel estimé :",
   "en": "Estimated sensory profile:",
   "it": "Profilo sensoriale stimato:",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1785"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1798"
  },
  {
   "fr": "Corps / Puissance",
   "en": "Body / Power",
   "it": "Corpo / potenza",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1789"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1802"
  },
  {
   "fr": "Acidité / Fraîcheur",
   "en": "Acidity / Freshness",
   "it": "Acidità / freschezza",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1790"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1803"
  },
  {
   "fr": "Tanins & Structure",
   "en": "Tannins & Structure",
   "it": "Tannini e struttura",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1795"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1808"
  },
  {
   "fr": "Minéralité & Tension",
   "en": "Minerality & Tension",
   "it": "Mineralità e tensione",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1797"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1810"
  },
  {
   "fr": "Parcours Dégustation (Flights)",
   "en": "Tasting Flights",
   "it": "Percorsi di degustazione",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1877"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1890"
  },
  {
   "fr": "Une progression œnologique sur-mesure composée sur la carte",
   "en": "A tailored sommelier progression composed from this menu",
   "it": "Una progressione enologica su misura, composta sulla carta",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1881"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1894"
  },
  {
   "fr": "3 Verres (Express)",
   "en": "3 Glasses (Express)",
   "it": "3 calici (express)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1896"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1909"
  },
  {
   "fr": "5 Verres (Grand Sommelier)",
   "en": "5 Glasses (Grand Sommelier)",
   "it": "5 calici (grande sommelier)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1909"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1922"
  },
  {
   "fr": "bout.",
   "en": "btl",
   "it": "bott.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:1991"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2004"
  },
  {
   "fr": "Accords Mets & Vins",
   "en": "Food & Wine Pairings",
   "it": "Abbinamenti cibo-vino",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2102"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2115"
  },
  {
   "fr": "Trouvez la bouteille de la cave qui ira le mieux avec votre plat",
   "en": "Find the bottle in the cellar that best suits your dish",
   "it": "Trovate la bottiglia della cantina più adatta al vostro piatto",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2107"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2120"
  },
  {
   "fr": "Trouvez la bouteille idéale de cette carte pour accompagner votre plat",
   "en": "Find the ideal bottle on this menu to accompany your dish",
   "it": "Trova in questa carta la bottiglia ideale per il tuo piatto",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2108"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2121"
  },
  {
   "fr": "Quel plat mangez-vous ? (ex: Côte de bœuf, Saumon, Risotto)",
   "en": "What are you eating? (e.g., Steak, Salmon, Risotto)",
   "it": "Che piatto mangi? (es.: costata, salmone, risotto)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2123"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2136"
  },
  {
   "fr": "Aucun vin de la cave ne va avec ce plat.",
   "en": "No wine in the cellar suits this dish.",
   "it": "Nessun vino della cantina si abbina a questo piatto.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2176"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2189"
  },
  {
   "fr": "Aucun vin adapté trouvé sur cette carte.",
   "en": "No suitable wine on this list.",
   "it": "Nessun vino adatto in questa carta.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2177"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2190"
  },
  {
   "fr": "{v1}% Accord",
   "en": "{v1}% match",
   "it": "{v1} % di affinità",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2240"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart:2253"
  },
  {
   "fr": "Moi (hôte)",
@@ -23862,88 +23988,106 @@
   "ou": "lib/features/scan/presentation/review_screen.dart:1039"
  },
  {
-  "fr": "Chatmelier essaye de trouver...",
-  "en": "Chatmelier is looking...",
-  "it": "Chatmelier sta cercando...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1126"
- },
- {
-  "fr": "Lecture de l'étiquette, détection du domaine ou de la distillerie, millésime...",
-  "en": "Reading the label, finding the estate or distillery, the vintage...",
-  "it": "Lettura dell'etichetta, riconoscimento della cantina o della distilleria, dell'annata...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1127"
- },
- {
   "fr": "Retour",
   "en": "Back",
   "it": "Indietro",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1145"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1150"
  },
  {
   "fr": "Mode Hors-Ligne",
   "en": "Offline mode",
   "it": "Modalità offline",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1148"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1153"
  },
  {
   "fr": "Chatmelier cherche du réseau...",
   "en": "Chatmelier is looking for a connection...",
   "it": "Chatmelier cerca la rete...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1157"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1162"
  },
  {
   "fr": "La détection photo automatique par IA a besoin d'une connexion internet. Vous pouvez saisir les détails manuellement ou réessayer dès que le réseau revient.",
   "en": "Automatic photo recognition needs an internet connection. You can enter the details by hand, or try again once you're back online.",
   "it": "Il riconoscimento automatico delle foto con l'IA ha bisogno di internet. Puoi inserire i dati a mano o riprovare appena torna la rete.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1158"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1163"
  },
  {
   "fr": "Saisir manuellement ma bouteille",
   "en": "Enter my bottle by hand",
   "it": "Inserisci a mano la mia bottiglia",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1178"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1183"
  },
  {
   "fr": "Réessayer l'analyse IA",
   "en": "Retry the AI analysis",
   "it": "Riprova l'analisi con l'IA",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1653"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1658"
  },
  {
   "fr": "Niveau / Rangée",
   "en": "Shelf / row",
   "it": "Livello / fila",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2134"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2139"
  },
  {
   "fr": "Notes & Commentaires Personnels",
   "en": "Personal notes",
   "it": "Note e commenti personali",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2160"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2165"
  },
  {
   "fr": "Impressions, potentiel de garde, circonstances particulières...",
   "en": "Impressions, ageing potential, special occasions...",
   "it": "Impressioni, potenziale di invecchiamento, circostanze particolari...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2166"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2171"
+ },
+ {
+  "fr": "Finalisation des cépages et de la garde…",
+  "en": "Finishing the grapes and the ageing…",
+  "it": "Completamento dei vitigni e dell'invecchiamento…",
+  "ou": "lib/features/scan/presentation/review_screen.dart:2185"
  },
  {
   "fr": "Ajouter à ma cave",
   "en": "Add to my cellar",
   "it": "Aggiungi alla mia cantina",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2189"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2202"
  },
  {
   "fr": "Dégusté hors cave (Chez des proches, resto...)",
   "en": "Tasted outside the cellar (friends, restaurant...)",
   "it": "Degustato fuori cantina (da amici, al ristorante...)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2220"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2233"
  },
  {
   "fr": "Annuler et fermer sans ajouter",
   "en": "Cancel and close without adding",
   "it": "Annulla e chiudi senza aggiungere",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2231"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2244"
+ },
+ {
+  "fr": "Chatmelier lit l'étiquette…",
+  "en": "Chatmelier is reading the label…",
+  "it": "Chatmelier legge l'etichetta…",
+  "ou": "lib/features/scan/presentation/review_screen.dart:1128"
+ },
+ {
+  "fr": "Il cherche le domaine ou la distillerie…",
+  "en": "Looking for the estate or distillery…",
+  "it": "Cerca la tenuta o la distilleria…",
+  "ou": "lib/features/scan/presentation/review_screen.dart:1129"
+ },
+ {
+  "fr": "Il retrouve le millésime et l'appellation…",
+  "en": "Finding the vintage and the appellation…",
+  "it": "Ritrova l'annata e la denominazione…",
+  "ou": "lib/features/scan/presentation/review_screen.dart:1130"
+ },
+ {
+  "fr": "Encore un instant : la fiche se remplit…",
+  "en": "One more moment: the sheet is filling in…",
+  "it": "Ancora un istante: la scheda si sta completando…",
+  "ou": "lib/features/scan/presentation/review_screen.dart:1131"
  },
  {
   "fr": "Carton de 6 bouteilles 📦",
@@ -23967,229 +24111,229 @@
   "fr": "Abandonner",
   "en": "Discard",
   "it": "Abbandona",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1206"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1211"
  },
  {
   "fr": "Bouteille non détectée",
   "en": "Bottle not detected",
   "it": "Bottiglia non rilevata",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1210"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1215"
  },
  {
   "fr": "Vin non reconnu",
   "en": "Wine not recognized",
   "it": "Vino non riconosciuto",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1258"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1263"
  },
  {
   "fr": "Chatmelier n'a pas réussi à identifier l'étiquette sur cette photo. Elle est peut-être trop sombre, floue ou avec des reflets.",
   "en": "Chatmelier could not identify the label on this photo. It may be too dark, blurry, or have reflections.",
   "it": "Chatmelier non è riuscito a riconoscere l'etichetta in questa foto. Forse è troppo scura, sfocata o con riflessi.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1267"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1272"
  },
  {
   "fr": "Reprendre une photo",
   "en": "Retake photo",
   "it": "Scatta un'altra foto",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1289"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1294"
  },
  {
   "fr": "Entrer manuellement les détails",
   "en": "Enter details manually",
   "it": "Inserisci i dati a mano",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1309"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1314"
  },
  {
   "fr": "Vous avez des informations non enregistrées sur cette bouteille. Souhaitez-vous vraiment quitter sans sauvegarder ?",
   "en": "You have unsaved information for this bottle. Are you sure you want to discard without saving?",
   "it": "Hai informazioni non salvate su questa bottiglia. Vuoi davvero uscire senza salvare?",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1351"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1356"
  },
  {
   "fr": "Annuler et fermer",
   "en": "Cancel and close",
   "it": "Annulla e chiudi",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1377"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1382"
  },
  {
   "fr": "Déguster hors-cave (Restaurant/Amis)",
   "en": "Taste outside cellar (Restaurant/Friends)",
   "it": "Degusta fuori cantina (ristorante/amici)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1396"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1401"
  },
  {
   "fr": "Vin déjà présent dans votre cave ! ({dupStock} en stock)",
   "en": "Wine already in your cellar! ({dupStock} in stock)",
   "it": "Vino già presente nella tua cantina! ({dupStock} in cantina)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1457"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1462"
  },
  {
   "fr": "Ce vin existe déjà ({v1} {v2}). Que souhaitez-vous faire ?",
   "en": "This wine already exists ({v1} {v2}). What would you like to do?",
   "it": "Questo vino esiste già ({v1} {v2}). Cosa vuoi fare?",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1465"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1470"
  },
  {
   "fr": "Augmenter le stock existant ({totalStock} btl au total)",
   "en": "Increase existing stock ({totalStock} bottles total)",
   "it": "Aumenta le scorte ({totalStock} bott. in totale)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1565"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1570"
  },
  {
   "fr": "Vin identifié par l'IA Sommelier ✨",
   "en": "Wine identified by Sommelier AI ✨",
   "it": "Vino riconosciuto dal sommelier IA ✨",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1607"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1612"
  },
  {
   "fr": "Informations extraites de votre étiquette. Vérifiez ou ajustez les détails ci-dessous.",
   "en": "Information extracted from your label. Verify or adjust the details below.",
   "it": "Dati estratti dalla tua etichetta. Verifica o correggi i dettagli qui sotto.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1611"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1616"
  },
  {
   "fr": "ex: Château Margaux, Domaine de la Solitude...",
   "en": "e.g. Château Margaux, Opus One...",
   "it": "es.: Château Margaux, Sassicaia...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1757"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1762"
  },
  {
   "fr": "Veuillez saisir le nom du vin",
   "en": "Please enter wine name",
   "it": "Inserisci il nome del vino",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1761"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1766"
  },
  {
   "fr": "ex: Famille Perrin, Antinori...",
   "en": "e.g. Famille Perrin, Antinori...",
   "it": "es.: Famille Perrin, Antinori...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1769"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1774"
  },
  {
   "fr": "ex: 2018",
   "en": "e.g. 2018",
   "it": "es.: 2018",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1784"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1789"
  },
  {
   "fr": "Non millésimé",
   "en": "Non-vintage",
   "it": "Senza annata",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1789"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1794"
  },
  {
   "fr": "ex: 13.5 ou 40",
   "en": "e.g. 13.5 or 40",
   "it": "es.: 13.5 o 40",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1807"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1812"
  },
  {
   "fr": "Catégorie",
   "en": "Category",
   "it": "Categoria",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1822"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1827"
  },
  {
   "fr": "Cliquer si Non millésimé (NM)",
   "en": "Tap if Non-vintage (NV)",
   "it": "Tocca se è senza annata (s.a.)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1888"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1893"
  },
  {
   "fr": "Pays *",
   "en": "Country *",
   "it": "Paese *",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1927"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1932"
  },
  {
   "fr": "Pays obligatoire",
   "en": "Country required",
   "it": "Il paese è obbligatorio",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1931"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1936"
  },
  {
   "fr": "Région / Vignoble *",
   "en": "Region / Vineyard *",
   "it": "Regione / vigneto *",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1937"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1942"
  },
  {
   "fr": "ex: Bordeaux, Bourgogne, Vallée du Rhône...",
   "en": "e.g. Bordeaux, Burgundy, Napa Valley...",
   "it": "es.: Bordeaux, Borgogna, Valle del Rodano...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1938"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1943"
  },
  {
   "fr": "Région obligatoire",
   "en": "Region required",
   "it": "La regione è obbligatoria",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1942"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1947"
  },
  {
   "fr": "Appellation (AOC / AOP / DOCG)",
   "en": "Appellation (AOC / AOP / DOCG)",
   "it": "Denominazione (DOC / DOCG / AOC)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1948"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1953"
  },
  {
   "fr": "ex: Margaux, Pauillac, Saint-Émilion...",
   "en": "e.g. Margaux, Pauillac, Saint-Émilion...",
   "it": "es.: Margaux, Pauillac, Saint-Émilion...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1949"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1954"
  },
  {
   "fr": "Format / Contenance",
   "en": "Bottle Size / Volume",
   "it": "Formato / capacità",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1978"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1983"
  },
  {
   "fr": "Quantité :",
   "en": "Quantity:",
   "it": "Quantità:",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2019"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2024"
  },
  {
   "fr": "Prix unitaire",
   "en": "Unit price",
   "it": "Prezzo unitario",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2076"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2081"
  },
  {
   "fr": "Circonstances de l'achat (texte libre)",
   "en": "Purchase notes (optional)",
   "it": "Circostanze dell'acquisto (testo libero)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2110"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2115"
  },
  {
   "fr": "ex. : acheté en vacances au Chili…",
   "en": "e.g. bought on holiday in Chile…",
   "it": "es.: comprata in vacanza in Cile…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2111"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2116"
  },
  {
   "fr": "Casier / Étagère",
   "en": "Rack / Shelf",
   "it": "Portabottiglie / scaffale",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2123"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2128"
  },
  {
   "fr": "Indiquez ou confirmez l'année de récolte de cette bouteille :",
   "en": "Enter or confirm the harvest year of this bottle:",
   "it": "Indica o conferma l'anno di vendemmia di questa bottiglia:",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2363"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2376"
  },
  {
   "fr": "Année (ex: 2018, 2020)",
   "en": "Year (e.g. 2018, 2020)",
   "it": "Anno (es.: 2018, 2020)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2372"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2385"
  },
  {
   "fr": "C'est un Non millésimé (NM)",
   "en": "Non-vintage (NV)",
   "it": "È un vino senza annata (s.a.)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2395"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2408"
  },
  {
   "fr": "La photo n'a pas pu être prise : {e}",
@@ -25101,79 +25245,91 @@
   "fr": "L'histoire de ce vin",
   "en": "The story of this wine",
   "it": "La storia di questo vino",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:278"
- },
- {
-  "fr": "Le sommelier cherche l'histoire de ce vin…",
-  "en": "The sommelier is looking up this wine's story…",
-  "it": "Il sommelier cerca la storia di questo vino…",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:302"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:294"
  },
  {
   "fr": "Récit simplifié : le sommelier n'a pas pu chercher l'histoire de ce vin (réseau ?). Il ne dit que ce que la fiche contient.",
   "en": "Simplified story: the sommelier couldn't look up this wine's history (network?). It only says what the record contains.",
   "it": "Racconto semplificato: il sommelier non ha potuto cercare la storia di questo vino (rete?). Dice solo ciò che contiene la scheda.",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:326"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:342"
  },
  {
   "fr": "Le lieu",
   "en": "The place",
   "it": "Il luogo",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:340"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:356"
  },
  {
   "fr": "L'histoire",
   "en": "The history",
   "it": "La storia",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:342"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:358"
  },
  {
   "fr": "Au verre",
   "en": "In the glass",
   "it": "Nel calice",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:344"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:360"
  },
  {
   "fr": "Sources",
   "en": "Sources",
   "it": "Fonti",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:347"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:363"
  },
  {
   "fr": "Le sommelier s'éclaircit la voix…",
   "en": "The sommelier is warming up…",
   "it": "Il sommelier si schiarisce la voce…",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:412"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:430"
  },
  {
   "fr": "Voix naturelle",
   "en": "Natural voice",
   "it": "Voce naturale",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:415"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:433"
  },
  {
   "fr": "Voix du téléphone",
   "en": "Phone voice",
   "it": "Voce del telefono",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:416"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:434"
  },
  {
   "fr": "Appuyez sur Lecture pour écouter",
   "en": "Press play to listen",
   "it": "Premi riproduci per ascoltare",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:417"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:435"
  },
  {
   "fr": "Reculer de 10 secondes",
   "en": "Back 10 seconds",
   "it": "Indietro di 10 secondi",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:463"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:481"
  },
  {
   "fr": "Avancer de 10 secondes",
   "en": "Forward 10 seconds",
   "it": "Avanti di 10 secondi",
-  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:487"
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:505"
+ },
+ {
+  "fr": "Le sommelier cherche l'histoire de ce vin…",
+  "en": "The sommelier is looking up this wine's story…",
+  "it": "Il sommelier cerca la storia di questo vino…",
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:317"
+ },
+ {
+  "fr": "Il remonte le temps du domaine…",
+  "en": "Going back through the estate's history…",
+  "it": "Ripercorre la storia della tenuta…",
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:318"
+ },
+ {
+  "fr": "Il choisit ses mots…",
+  "en": "Choosing his words…",
+  "it": "Sceglie le parole…",
+  "ou": "lib/features/sommelier/presentation/sommelier_storyteller_dialog.dart:319"
  },
  {
   "fr": "🍷 Température de service atteinte ! Dégustez votre flacon.",

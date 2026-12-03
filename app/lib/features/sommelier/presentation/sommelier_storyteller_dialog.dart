@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+
+import '../../../shared/utils/app_motion.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,7 +69,9 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
   @override
   void initState() {
     super.initState();
-    _onde = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+    // L'onde ne bouge que pendant la préparation de la voix et la lecture (03/12) : à l'arrêt, plus rien
+    // ne tourne pour rien.
+    _onde = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
     _ecrire();
     _preparerLaVoixDuTelephone();
   }
@@ -201,6 +206,17 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
     }
   }
 
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    final bouge = (_preparation || _enLecture) && !AppMotion.reduit(context);
+    if (bouge && !_onde.isAnimating) {
+      _onde.repeat();
+    } else if (!bouge && _onde.isAnimating) {
+      _onde.stop();
+    }
+  }
+
   void _arreter() {
     _minuteur?.cancel();
     setState(() {
@@ -293,15 +309,15 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
           const Divider(color: Colors.white10, height: 1),
           Expanded(
             child: _chargement || recit == null
+                // Le sommelier qui écrit (03/12), sur le fond sombre du conteur.
                 ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(color: _or),
-                        const SizedBox(height: 16),
-                        Text(tr('Le sommelier cherche l\'histoire de ce vin…', 'The sommelier is looking up this wine\'s story…'),
-                            style: const TextStyle(color: Colors.white70)),
-                      ],
+                    child: Theme(
+                      data: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+                      child: const ChatmelierWaitingStage(mascotte: Mascotte.sommelier, phrases: [
+                        Phrase('Le sommelier cherche l\'histoire de ce vin…', 'The sommelier is looking up this wine\'s story…'),
+                        Phrase('Il remonte le temps du domaine…', 'Going back through the estate\'s history…'),
+                        Phrase('Il choisit ses mots…', 'Choosing his words…'),
+                      ]),
                     ),
                   )
                 : ListView(
@@ -391,7 +407,9 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
               builder: (context, _) => Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(26, (i) {
-                  final f = _enLecture ? (0.3 + 0.7 * math.sin((_onde.value * 2 * math.pi) + (i * 0.4)).abs()) : 0.15;
+                  final vague = math.sin((_onde.value * 2 * math.pi) + (i * 0.4)).abs();
+                  // En lecture, l'onde pleine ; pendant la préparation de la voix, une onde basse, dorée.
+                  final f = _enLecture ? (0.3 + 0.7 * vague) : _preparation ? (0.14 + 0.16 * vague) : 0.15;
                   return Container(
                     width: 4,
                     height: (f * 46.0).clamp(6.0, 46.0),

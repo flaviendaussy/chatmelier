@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -3048,6 +3049,14 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                     ),
                   ),
                   const SizedBox(height: 16),
+                  // Le sommelier qui écoute et range les arômes (03/12), le temps de l'analyse.
+                  if (isProcessing) ...[
+                    const ChatmelierWaitingStage.compact(mascotte: Mascotte.sommelier, phrases: [
+                      Phrase('Le sommelier range vos arômes…', 'The sommelier is sorting your aromas…'),
+                      Phrase('Il traduit vos mots en notes…', 'Turning your words into notes…'),
+                    ]),
+                    const SizedBox(height: 12),
+                  ],
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF8B1E3F),

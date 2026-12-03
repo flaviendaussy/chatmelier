@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../shared/providers/cellar_provider.dart';
@@ -240,7 +241,7 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Dialog(
+    final dialogue = Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
@@ -760,6 +761,32 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
           ),
         ),
       ),
+    );
+    // Le scan IA du meuble (03/12) : le détective au premier plan, le temps de lire la photo.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        dialogue,
+        if (_isScanning)
+          Positioned.fill(
+            child: ColoredBox(
+              color: theme.colorScheme.surface.withValues(alpha: 0.92),
+              child: const Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(24),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ChatmelierWaitingStage(mascotte: Mascotte.detective, phrases: [
+                      Phrase('Le détective mesure votre meuble…', 'The detective is measuring your furniture…'),
+                      Phrase('Il compte les étagères et les rangées…', 'Counting the shelves and rows…'),
+                      Phrase('Il dessine le plan…', 'Drawing the layout…'),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

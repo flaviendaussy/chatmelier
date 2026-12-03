@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -157,7 +158,13 @@ class _CartesAutourDeMoiSheetState extends ConsumerState<CartesAutourDeMoiSheet>
               Text(tr('Position indisponible : autorisez-la, ou scannez la carte.',
                   'Location unavailable: allow it, or scan the menu.'))
             else if (cartes == null)
-              const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: ChatmelierWaitingStage.compact(mascotte: Mascotte.carte, phrases: [
+                  Phrase('On cherche les cartes de ce lieu…', 'Looking for this place\'s wine lists…'),
+                  Phrase('Celles des 30 derniers jours…', 'From the last 30 days…'),
+                ]),
+              )
             else if (cartes.isEmpty)
               Text(tr('Aucune carte récente ici : scannez-la, la personne suivante en profitera.',
                   'No recent menu here: scan it, the next person will benefit.'))

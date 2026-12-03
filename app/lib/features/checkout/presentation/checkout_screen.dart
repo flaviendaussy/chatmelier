@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:uuid/uuid.dart';
 import '../../cellar/domain/bottle.dart';
 import 'gift_exit_sheet.dart';
@@ -2415,15 +2417,16 @@ class _WineStorytellingSheetState extends ConsumerState<_WineStorytellingSheet> 
           ),
           const SizedBox(height: 16),
           Expanded(
+            // Le sommelier qui rédige (03/12), plutôt qu'un rond.
             child: _isLoading
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const CircularProgressIndicator(color: Color(0xFFD4AF37)),
-                        const SizedBox(height: 14),
-                        Text(l10n?.checkoutSommelierThinking ?? tr('Le sommelier prépare les anecdotes de dégustation...', 'The sommelier is preparing the stories...'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      ],
+                    child: SingleChildScrollView(
+                      child: ChatmelierWaitingStage(mascotte: Mascotte.sommelier, phrases: [
+                        Phrase(l10n?.checkoutSommelierThinking ?? tr('Le sommelier prépare les anecdotes de dégustation...', 'The sommelier is preparing the stories...'),
+                            l10n?.checkoutSommelierThinking ?? tr('Le sommelier prépare les anecdotes de dégustation...', 'The sommelier is preparing the stories...')),
+                        const Phrase('Il raconte le terroir et les cépages…', 'Telling the terroir and the grapes…'),
+                        const Phrase('Il retrouve l\'histoire du millésime…', 'Finding the story of the vintage…'),
+                      ]),
                     ),
                   )
                 : ListView(

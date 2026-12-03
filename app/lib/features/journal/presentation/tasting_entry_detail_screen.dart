@@ -14,8 +14,6 @@ import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
 import '../../../shared/widgets/grape_chart.dart';
-import '../domain/tasting_pedagogy_engine.dart';
-import 'tasting_pedagogy_sheet.dart';
 import 'journal_screen.dart';
 import '../data/degustation_rapide.dart';
 import '../data/tasting_deletion_service.dart';
@@ -669,40 +667,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                           ),
                         ],
                         const SizedBox(height: 16),
-                        // Le débriefing dit la note : il attend aussi.
-                        if (!masquee) SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF722F37),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            icon: const Text('🎓', style: TextStyle(fontSize: 18)),
-                            label: Text(
-                              trSi(isFr, 'Débriefing Oenologique & Secrets Moléculaires', 'Oenological Debrief & Molecular Insights'),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                            onPressed: () {
-                              final wineObj = _wine ?? Wine(
-                                id: entry.wineId,
-                                name: entry.wineName ?? tr('Vin', 'Wine'),
-                                vintage: entry.vintage,
-                                region: entry.region ?? '',
-                                country: entry.country ?? '',
-                                appellation: entry.appellation,
-                                type: entry.wineType ?? 'red',
-                              );
-                              final report = TastingPedagogyEngine.analyze(
-                                wine: wineObj,
-                                userRating: _noteAffichee ?? 0,
-                                userComment: entry.tastingNotes,
-                              );
-                              TastingPedagogySheet.show(context, report: report);
-                            },
-                          ),
-                        ),
+                        // « Débriefing œnologique & secrets moléculaires » retiré (Flavien, 03/12).
                       ],
                     ),
                   ),
@@ -845,9 +810,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                       const SizedBox(height: 16),
                     ],
 
-                    // Décryptage Moléculaire & Science Œnologique
-                    _buildMolecularScienceCard(wine, entry, theme, isDark, isFr),
-                    const SizedBox(height: 20),
 
                     // Bouton de redirection vers Ma Cave
                     SizedBox(
@@ -874,169 +836,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                   ],
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMolecularScienceCard(Wine wine, TastingEntry entry, ThemeData theme, bool isDark, bool isFr) {
-    final wineType = (entry.wineType ?? wine.type).toLowerCase();
-    final isRed = wineType.contains('red') || wineType.contains('rouge');
-    final isSparkling = wineType.contains('sparkling') || wineType.contains('bulles') || wineType.contains('champagne') ||
-        wineType.contains('effervescent') || wineType.contains('crémant');
-    final region = wine.region.toLowerCase();
-    final allGrapes = wine.grapes.map((g) => g.name.toLowerCase()).join(' ');
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E242C) : const Color(0xFFF0F4F8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3), width: 1.2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.science_outlined, color: Color(0xFF2563EB), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trSi(isFr, 'DÉCRYPTAGE MOLÉCULAIRE & SCIENCE', 'MOLECULAR INSIGHTS & SCIENCE'),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                        color: Color(0xFF2563EB),
-                      ),
-                    ),
-                    Text(
-                      trSi(isFr, 'Biochimie & composés aromatiques du vin', 'Wine biochemistry & aroma compounds'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white60 : Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // 1. Phénols & Couleur
-          _buildMoleculeTopic(
-            emoji: '🍇',
-            title: isRed
-                ? trSi(isFr, 'Anthocyanes & Tannins Polymérisés', 'Anthocyanins & Polymerized Tannins')
-                : (isSparkling
-                    ? trSi(isFr, 'Mannoprotéines & Autolyse', 'Mannoproteins & Autolysis')
-                    : trSi(isFr, 'Acides Hydroxycinnamiques', 'Hydroxycinnamic Acids')),
-            description: isRed
-                ? trSi(isFr, 'Malvidine-3-glucoside et tannins condensés (proanthocyanidines). Au fil des ans, les tannins se polymérisent, adoucissant l\'astringence en précipitant moins les protéines salivaires (proline).', 'Malvidin-3-glucoside and condensed tannins (proanthocyanidins). Over time, tannins polymerize, softening astringency by binding fewer salivary proteins (proline).')
-                : (isSparkling
-                    ? trSi(isFr, 'L\'élevage sur lies libère des mannoprotéines par autolyse des levures (Saccharomyces cerevisiae), stabilisant la texture crémeuse et la finesse de l\'effervescence.', 'Aging on lees releases mannoproteins through yeast autolysis (Saccharomyces cerevisiae), stabilizing creamy texture and bubble finesse.')
-                    : trSi(isFr, 'Acide caftarique et flavonoïdes offrant la brillance jaune doré et agissant comme antioxydants naturels.', 'Caftaric acid and flavonoids providing golden brilliance and acting as natural antioxidants.')),
-            isDark: isDark,
-          ),
-          const SizedBox(height: 10),
-
-          // 2. Molécules Aromatiques Clés
-          _buildMoleculeTopic(
-            emoji: '🧪',
-            title: trSi(isFr, 'Profil des Molécules Aromatiques', 'Aromatic Molecules Profile'),
-            description: _getAromaticMoleculesSummary(allGrapes, region, isRed, isSparkling, isFr: isFr),
-            isDark: isDark,
-          ),
-          const SizedBox(height: 10),
-
-          // 3. Équilibre Acido-Basique
-          _buildMoleculeTopic(
-            emoji: '⚖️',
-            title: trSi(isFr, 'Équilibre Acide & Salinité Minérale', 'Acid Balance & Mineral Salinity'),
-            description: trSi(isFr, 'Acide tartrique (C₄H₆O₆) garantissant la vivacité et la longévité, complété par l\'acide malique ou lactique (C₃H₆O₃) adoucissant le volume en bouche.', 'Tartaric acid (C₄H₆O₆) ensuring freshness and longevity, balanced by malic or lactic acid (C₃H₆O₃) softening roundness on the palate.'),
-            isDark: isDark,
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _getAromaticMoleculesSummary(String grapes, String region, bool isRed, bool isSparkling, {bool isFr = true}) {
-    String t(String fr, String en) => trSi(isFr, fr, en);
-    final list = <String>[];
-    if (grapes.contains('sauvignon') || grapes.contains('cabernet') || grapes.contains('merlot')) {
-      list.add(t('• Pyrazines (2-isobutyl-3-méthoxypyrazine) : notes végétales nobles, poivron, bourgeon de cassis.',
-          '• Pyrazines (2-isobutyl-3-methoxypyrazine): green notes, bell pepper, blackcurrant bud.'));
-    }
-    if (grapes.contains('syrah') || region.contains('rhône') || region.contains('rhone')) {
-      list.add(t('• Rotundone (sesquiterpènes) : signature poivre noir et épices intenses.',
-          '• Rotundone (sesquiterpenes): the black-pepper signature.'));
-    }
-    if (grapes.contains('chardonnay') || isSparkling) {
-      list.add(t('• Diacétyle (2,3-butanedione) : le beurre frais de la fermentation malolactique.',
-          '• Diacetyl (2,3-butanedione): the fresh butter of malolactic fermentation.'));
-    }
-    if (grapes.contains('viognier') || grapes.contains('muscat') || grapes.contains('gewurz') || grapes.contains('riesling')) {
-      list.add(t('• Monoterpènes (linalol, géraniol) : effluves de fleur d\'oranger et de rose.',
-          '• Monoterpenes (linalool, geraniol): orange blossom and rose.'));
-    }
-    // Les esters sentent le fruit du vin : rouge dans un rouge, pas dans un blanc.
-    list.add(isRed
-        ? t('• Esters éthyliques : arômes fermentaires de fruits rouges croquants.', '• Ethyl esters: fermentation aromas of crunchy red fruit.')
-        : t('• Esters (acétate d\'isoamyle, hexanoate d\'éthyle) : poire, pomme et fruits blancs.',
-            '• Esters (isoamyl acetate, ethyl hexanoate): pear, apple and white fruit.'));
-    list.add(t('• Lactones de chêne (si élevage sous bois) : vanille et notes toastées.', '• Oak lactones (if oak-aged): vanilla and toasty notes.'));
-    return list.join('\n');
-  }
-
-  Widget _buildMoleculeTopic({
-    required String emoji,
-    required String title,
-    required String description,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF151921) : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.4,
-              color: isDark ? Colors.white70 : Colors.black87,
             ),
           ),
         ],

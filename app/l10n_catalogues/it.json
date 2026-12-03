@@ -12375,313 +12375,313 @@
   "fr": "🔔 Le vin est parfaitement aéré et prêt pour la dégustation !",
   "en": "🔔 The wine has breathed perfectly and is ready to taste!",
   "it": "🔔 Il vino è perfettamente ossigenato e pronto per la degustazione!",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:188"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:186"
  },
  {
   "fr": "Robe : {selectedAppearance}",
   "en": "Colour: {selectedAppearance}",
   "it": "Colore: {selectedAppearance}",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:222"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:220"
  },
  {
   "fr": "Nez : {v1}",
   "en": "Nose: {v1}",
   "it": "Naso: {v1}",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:225"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:223"
  },
  {
   "fr": "Bouche : {selectedStructure} (Longueur : {caudalies} caudalies)",
   "en": "Palate: {selectedStructure} (length: {caudalies} seconds)",
   "it": "Bocca: {selectedStructure} (persistenza: {caudalies} caudalie)",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:228"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:226"
  },
  {
   "fr": "Impression : {v1}",
   "en": "Impression: {v1}",
   "it": "Impressione: {v1}",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:231"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:229"
  },
  {
   "fr": "Dégustation Sommelier à Table",
   "en": "Sommelier tasting at the table",
   "it": "Degustazione del sommelier a tavola",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:248"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:246"
  },
  {
   "fr": "✨ Fiche de dégustation enregistrée dans votre Journal !",
   "en": "✨ Tasting note saved in your journal!",
   "it": "✨ Scheda di degustazione salvata nel tuo diario!",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:317"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:305"
  },
  {
   "fr": "Rejouer",
   "en": "Replay",
   "it": "Riproduci di nuovo",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:488"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:475"
  },
  {
   "fr": "Sommelier à Table",
   "en": "Table Sommelier",
   "it": "Sommelier a tavola",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:398"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:385"
  },
  {
   "fr": "Service du vin",
   "en": "Wine service",
   "it": "Servizio del vino",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:405"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:392"
  },
  {
   "fr": "Minuteur & Aération",
   "en": "Timer & Aeration",
   "it": "Timer e ossigenazione",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:431"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:418"
  },
  {
   "fr": "Dégustation Guidée",
   "en": "Guided Tasting",
   "it": "Degustazione guidata",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:432"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:419"
  },
  {
   "fr": "En cours d'aération",
   "en": "Aerating in progress",
   "it": "In ossigenazione",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:471"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:458"
  },
  {
   "fr": "En attente",
   "en": "Waiting",
   "it": "In attesa",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:471"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:458"
  },
  {
   "fr": "Démarrer Minuteur",
   "en": "Start Timer",
   "it": "Avvia il timer",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:500"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:487"
  },
  {
   "fr": "Chrono actif en direct sur votre écran de verrouillage",
   "en": "Live timer active on your lock screen",
   "it": "Cronometro attivo in diretta sulla schermata di blocco",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:523"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:510"
  },
  {
   "fr": "Conseils de Service Idéal",
   "en": "Ideal Service Advice",
   "it": "Consigli per un servizio ideale",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:556"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:543"
  },
  {
   "fr": "1. 👁️ L'Œil (Robe & Reflets)",
   "en": "1. 👁️ Sight (Appearance & Hue)",
   "it": "1. 👁️ La vista (colore e riflessi)",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:582"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:569"
  },
  {
   "fr": "2. 👃 Le Nez (Familles Aromatiques)",
   "en": "2. 👃 Nose (Aroma Families)",
   "it": "2. 👃 Il naso (famiglie aromatiche)",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:606"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:593"
  },
  {
   "fr": "3. 👄 La Bouche & Texture",
   "en": "3. 👄 Palate & Texture",
   "it": "3. 👄 La bocca e la texture",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:634"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:621"
  },
  {
   "fr": "Longueur en bouche : ",
   "en": "Palate length: ",
   "it": "Persistenza in bocca: ",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:660"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:647"
  },
  {
   "fr": "caudalies (secondes)",
   "en": "caudalies (seconds)",
   "it": "caudalie (secondi)",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:661"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:648"
  },
  {
   "fr": "Note globale :",
   "en": "Overall rating:",
   "it": "Voto complessivo:",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:682"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:669"
  },
  {
   "fr": "Impression personnelle, accord du repas...",
   "en": "Personal impression, food pairing...",
   "it": "Impressione personale, abbinamento del pasto...",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:719"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:706"
  },
  {
   "fr": "Enregistrer dans le Journal",
   "en": "Save to Journal",
   "it": "Salva nel diario",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:744"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:731"
  },
  {
   "fr": "Rubis brillant",
   "en": "Bright ruby",
   "it": "Rubino brillante",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:84"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:82"
  },
  {
   "fr": "Grenat profond",
   "en": "Deep garnet",
   "it": "Granato profondo",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:85"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:83"
  },
  {
   "fr": "Pourpre intense",
   "en": "Intense purple",
   "it": "Porpora intenso",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:86"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:84"
  },
  {
   "fr": "Tuilé / Évolué",
   "en": "Tawny / Evolved",
   "it": "Aranciato / evoluto",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:87"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:85"
  },
  {
   "fr": "Doré éclatant",
   "en": "Radiant gold",
   "it": "Dorato brillante",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:88"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:86"
  },
  {
   "fr": "Or pâle",
   "en": "Pale gold",
   "it": "Oro pallido",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:89"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:87"
  },
  {
   "fr": "Paille",
   "en": "Straw yellow",
   "it": "Paglierino",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:90"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:88"
  },
  {
   "fr": "Robe ambrée",
   "en": "Amber hue",
   "it": "Ambrato",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:91"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:89"
  },
  {
   "fr": "Rosé saumoné",
   "en": "Salmon rosé",
   "it": "Rosa salmone",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:92"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:90"
  },
  {
   "fr": "🍒 Fruits rouges",
   "en": "🍒 Red berries",
   "it": "🍒 Frutti rossi",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:96"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:94"
  },
  {
   "fr": "🫐 Fruits noirs",
   "en": "🫐 Black fruit",
   "it": "🫐 Frutti neri",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:97"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:95"
  },
  {
   "fr": "🪵 Boisé / Chêne",
   "en": "🪵 Oak / Vanilla",
   "it": "🪵 Legno / rovere",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:98"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:96"
  },
  {
   "fr": "🌲 Sous-bois / Humus",
   "en": "🌲 Forest floor / Earth",
   "it": "🌲 Sottobosco / humus",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:99"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:97"
  },
  {
   "fr": "🪨 Minéral / Craie",
   "en": "🪨 Mineral / Chalk",
   "it": "🪨 Minerale / gesso",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:100"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:98"
  },
  {
   "fr": "🌸 Floral / Violette",
   "en": "🌸 Floral / Violet",
   "it": "🌸 Floreale / violetta",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:101"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:99"
  },
  {
   "fr": "🌿 Végétal noble",
   "en": "🌿 Noble herbaceous",
   "it": "🌿 Vegetale nobile",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:102"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:100"
  },
  {
   "fr": "☕ Cacao / Torréfaction",
   "en": "☕ Cocoa / Roasted",
   "it": "☕ Cacao / tostatura",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:103"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:101"
  },
  {
   "fr": "🍯 Miel / Cire",
   "en": "🍯 Honey / Beeswax",
   "it": "🍯 Miele / cera",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:104"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:102"
  },
  {
   "fr": "🧈 Beurre / Brioche",
   "en": "🧈 Butter / Brioche",
   "it": "🧈 Burro / brioche",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:105"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:103"
  },
  {
   "fr": "🌶️ Poivre / Épices",
   "en": "🌶️ Pepper / Spice",
   "it": "🌶️ Pepe / spezie",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:106"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:104"
  },
  {
   "fr": "🍋 Agrumes / Zeste",
   "en": "🍋 Citrus / Zest",
   "it": "🍋 Agrumi / scorza",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:107"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:105"
  },
  {
   "fr": "Tanins soyeux et fondus",
   "en": "Silky, melted tannins",
   "it": "Tannini setosi e fusi",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:111"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:109"
  },
  {
   "fr": "Tanins fermes et structurés",
   "en": "Firm, structured tannins",
   "it": "Tannini fermi e strutturati",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:112"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:110"
  },
  {
   "fr": "Grande rondeur et gras",
   "en": "Great roundness & richness",
   "it": "Grande rotondità e grassezza",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:113"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:111"
  },
  {
   "fr": "Vivacité et fraîcheur saline",
   "en": "Vibrant acidity & saline finish",
   "it": "Vivacità e freschezza sapida",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:114"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:112"
  },
  {
   "fr": "Équilibre parfait",
   "en": "Perfect balance",
   "it": "Equilibrio perfetto",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:115"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:113"
  },
  {
   "fr": "Légèreté et fluidité",
   "en": "Lightness & easy drinking",
   "it": "Leggerezza e scorrevolezza",
-  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:116"
+  "ou": "lib/features/cellar/presentation/sommelier_table_mode_sheet.dart:114"
  },
  {
   "fr": "Niveau de la bouteille",
@@ -13134,16 +13134,10 @@
   "ou": "lib/features/cellar/presentation/wine_reverse_food_pairing_sheet.dart:322"
  },
  {
-  "fr": "Pourquoi l'accord fonctionne (Science & Molécules) :",
-  "en": "Why the pairing works (Science & Molecules):",
-  "it": "Perché l'abbinamento funziona (scienza e molecole):",
-  "ou": "lib/features/cellar/presentation/wine_reverse_food_pairing_sheet.dart:361"
- },
- {
   "fr": "Demander la recette complète à Chatmelier",
   "en": "Ask Chatmelier for the full recipe",
   "it": "Chiedi a Chatmelier la ricetta completa",
-  "ou": "lib/features/cellar/presentation/wine_reverse_food_pairing_sheet.dart:398"
+  "ou": "lib/features/cellar/presentation/wine_reverse_food_pairing_sheet.dart:361"
  },
  {
   "fr": "*Le sommelier est injoignable pour le moment : voici une piste tirée de votre cave, sans lui.*",
@@ -17403,631 +17397,505 @@
   "fr": "Note changée : {n}/10. Votre palais suit.",
   "en": "Rating changed: {n}/10. Your palate follows.",
   "it": "Voto cambiato: {n}/10. Il tuo palato lo segue.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:71"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:69"
  },
  {
   "fr": "Vous avez bu ce vin ensemble : notez-le d'abord, la note et les mots de l'autre se montreront ensuite.",
   "en": "You drank this wine together: rate it first, then the other person's rating and words will show.",
   "it": "Avete bevuto questo vino insieme: votalo prima, il voto e le parole dell'altro compariranno dopo.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:639"
- },
- {
-  "fr": "• Pyrazines (2-isobutyl-3-méthoxypyrazine) : notes végétales nobles, poivron, bourgeon de cassis.",
-  "en": "• Pyrazines (2-isobutyl-3-methoxypyrazine): green notes, bell pepper, blackcurrant bud.",
-  "it": "• Pirazine (2-isobutil-3-metossipirazina): note vegetali nobili, peperone, gemma di ribes nero.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:982"
- },
- {
-  "fr": "• Rotundone (sesquiterpènes) : signature poivre noir et épices intenses.",
-  "en": "• Rotundone (sesquiterpenes): the black-pepper signature.",
-  "it": "• Rotundone (sesquiterpeni): la firma del pepe nero e delle spezie intense.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:986"
- },
- {
-  "fr": "• Diacétyle (2,3-butanedione) : le beurre frais de la fermentation malolactique.",
-  "en": "• Diacetyl (2,3-butanedione): the fresh butter of malolactic fermentation.",
-  "it": "• Diacetile (2,3-butandione): il burro fresco della fermentazione malolattica.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:990"
- },
- {
-  "fr": "• Monoterpènes (linalol, géraniol) : effluves de fleur d'oranger et de rose.",
-  "en": "• Monoterpenes (linalool, geraniol): orange blossom and rose.",
-  "it": "• Monoterpeni (linalolo, geraniolo): effluvi di fiori d'arancio e di rosa.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:994"
- },
- {
-  "fr": "• Esters éthyliques : arômes fermentaires de fruits rouges croquants.",
-  "en": "• Ethyl esters: fermentation aromas of crunchy red fruit.",
-  "it": "• Esteri etilici: aromi fermentativi di frutti rossi croccanti.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:999"
- },
- {
-  "fr": "• Esters (acétate d'isoamyle, hexanoate d'éthyle) : poire, pomme et fruits blancs.",
-  "en": "• Esters (isoamyl acetate, ethyl hexanoate): pear, apple and white fruit.",
-  "it": "• Esteri (acetato di isoamile, esanoato di etile): pera, mela e frutta bianca.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1000"
- },
- {
-  "fr": "• Lactones de chêne (si élevage sous bois) : vanille et notes toastées.",
-  "en": "• Oak lactones (if oak-aged): vanilla and toasty notes.",
-  "it": "• Lattoni del rovere (se c'è affinamento in legno): vaniglia e note tostate.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1002"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:637"
  },
  {
   "fr": "Lieu de dégustation",
   "en": "Tasting location",
   "it": "Luogo della degustazione",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:138"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:136"
  },
  {
   "fr": "Chez des amis, Le Comptoir…",
   "en": "At a friend's, Le Comptoir…",
   "it": "Da amici, Le Comptoir…",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:144"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:142"
  },
  {
   "fr": "Le lieu n'a pas pu être enregistré. Réessayez une fois connecté.",
   "en": "The location could not be saved. Try again once online.",
   "it": "Impossibile salvare il luogo. Riprova quando sei connesso.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:172"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:170"
  },
  {
   "fr": "{nom} disparaîtra de votre journal, et ce qu'il a appris à votre profil de goût sera défait autant que possible.",
   "en": "{nom} will disappear from your journal, and what it taught your taste profile will be undone as far as possible.",
   "it": "{nom} sparirà dal tuo diario, e ciò che ha insegnato al tuo profilo di gusto sarà annullato per quanto possibile.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:197"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:195"
  },
  {
   "fr": "Dégustation supprimée.",
   "en": "Tasting deleted.",
   "it": "Degustazione eliminata.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:228"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:226"
  },
  {
   "fr": "Dégustation supprimée. {reste}",
   "en": "Tasting deleted. {reste}",
   "it": "Degustazione eliminata. {reste}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:229"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:227"
  },
  {
   "fr": "Dégusté",
   "en": "Tasted",
   "it": "Degustato",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:244"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:242"
  },
  {
   "fr": "Exceptionnel 🏆",
   "en": "Exceptional 🏆",
   "it": "Eccezionale 🏆",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:246"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:244"
  },
  {
   "fr": "Remarquable ✨",
   "en": "Remarkable ✨",
   "it": "Notevole ✨",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:247"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:245"
  },
  {
   "fr": "Très bon vin 🍷",
   "en": "Very good wine 🍷",
   "it": "Ottimo vino 🍷",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:248"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:246"
  },
  {
   "fr": "Agréable 👍",
   "en": "Pleasant 👍",
   "it": "Piacevole 👍",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:249"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:247"
  },
  {
   "fr": "Passable / Correct",
   "en": "Fair / Decent",
   "it": "Passabile / corretto",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:250"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:248"
  },
  {
   "fr": "🍷 Souvenir de Dégustation : {wineTitle}",
   "en": "🍷 Tasting Memory: {wineTitle}",
   "it": "🍷 Ricordo di degustazione: {wineTitle}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:258"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:256"
  },
  {
   "fr": "⭐ Note : {ratingStr} ({v1})",
   "en": "⭐ Rating: {ratingStr} ({v1})",
   "it": "⭐ Voto: {ratingStr} ({v1})",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:259"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:257"
  },
  {
   "fr": "📍 Lieu : {locationName}",
   "en": "📍 Location: {locationName}",
   "it": "📍 Luogo: {locationName}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:261"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:259"
  },
  {
   "fr": "👥 Partagé avec : {v1}",
   "en": "👥 Shared with: {v1}",
   "it": "👥 Condiviso con: {v1}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:264"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:262"
  },
  {
   "fr": "🍽️ Accord : {foodPaired}",
   "en": "🍽️ Pairing: {foodPaired}",
   "it": "🍽️ Abbinamento: {foodPaired}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:267"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:265"
  },
  {
   "fr": "📝 Notes : {tastingNotes}",
   "en": "📝 Notes: {tastingNotes}",
   "it": "📝 Note: {tastingNotes}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:270"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:268"
  },
  {
   "fr": "\nPartagé depuis Chatmelier 🍇",
   "en": "\nShared from Chatmelier 🍇",
   "it": "\nCondiviso da Chatmelier 🍇",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:272"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:270"
  },
  {
   "fr": "Dégustation : {wineTitle}",
   "en": "Tasting: {wineTitle}",
   "it": "Degustazione: {wineTitle}",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:274"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:272"
  },
  {
   "fr": "Non Millésimé (NM)",
   "en": "Non-Vintage (NV)",
   "it": "Senza annata (s.a.)",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:288"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:286"
  },
  {
   "fr": "EEEE d MMMM yyyy à HH:mm",
   "en": "EEEE, MMMM d, yyyy at h:mm a",
   "it": "EEEE d MMMM yyyy 'alle' HH:mm",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:295"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:293"
  },
  {
   "fr": "Aller à Ma Cave",
   "en": "Go to My Cellar",
   "it": "Vai alla mia cantina",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:314"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:312"
  },
  {
   "fr": "Partager cette dégustation",
   "en": "Share this tasting",
   "it": "Condividi questa degustazione",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:322"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:320"
  },
  {
   "fr": "Plus d'options",
   "en": "More options",
   "it": "Altre opzioni",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:328"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:326"
  },
  {
   "fr": "FICHE DE DÉGUSTATION",
   "en": "TASTING SHEET",
   "it": "SCHEDA DI DEGUSTAZIONE",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:489"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:487"
  },
  {
   "fr": "Appréciation : ",
   "en": "Rating: ",
   "it": "Giudizio: ",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:558"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:556"
  },
  {
   "fr": "Partagé avec :",
   "en": "Shared with:",
   "it": "Condiviso con:",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:603"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:601"
  },
  {
   "fr": "Accord mets & vin dégusté",
   "en": "Food & wine pairing tasted",
   "it": "Abbinamento degustato",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:629"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:627"
  },
  {
   "fr": "Impressions & Arômes :",
   "en": "Impressions & Aromas:",
   "it": "Impressioni e aromi:",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:654"
- },
- {
-  "fr": "Débriefing Oenologique & Secrets Moléculaires",
-  "en": "Oenological Debrief & Molecular Insights",
-  "it": "Debriefing enologico e segreti molecolari",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:684"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:652"
  },
  {
   "fr": "Carte & Fiche du Vin",
   "en": "Wine Identity & Details",
   "it": "Identità e scheda del vino",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:718"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:683"
  },
  {
   "fr": "Alcool",
   "en": "Alcohol",
   "it": "Alcol",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:739"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:704"
  },
  {
   "fr": "Apogée & Maturité Sommelier",
   "en": "Drinking Peak & Maturity",
   "it": "Apice e maturità",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:756"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:721"
  },
  {
   "fr": "Cépages & Assemblage",
   "en": "Grape Varieties & Blend",
   "it": "Vitigni e assemblaggio",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:772"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:737"
  },
  {
   "fr": "Notes des Critiques & Guides",
   "en": "Critics Scores & Guides",
   "it": "Punteggi della critica e delle guide",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:793"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:758"
  },
  {
   "fr": "Terroir & Géographie",
   "en": "Terroir & Geography",
   "it": "Terroir e geografia",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:829"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:794"
  },
  {
   "fr": "Voir mon stock dans Ma Cave 🍾",
   "en": "View my stock in My Cellar 🍾",
   "it": "Vedi le mie scorte nella mia cantina 🍾",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:862"
- },
- {
-  "fr": "DÉCRYPTAGE MOLÉCULAIRE & SCIENCE",
-  "en": "MOLECULAR INSIGHTS & SCIENCE",
-  "it": "DECIFRAZIONE MOLECOLARE E SCIENZA",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:918"
- },
- {
-  "fr": "Biochimie & composés aromatiques du vin",
-  "en": "Wine biochemistry & aroma compounds",
-  "it": "Biochimica e composti aromatici del vino",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:927"
- },
- {
-  "fr": "Anthocyanes & Tannins Polymérisés",
-  "en": "Anthocyanins & Polymerized Tannins",
-  "it": "Antociani e tannini polimerizzati",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:944"
- },
- {
-  "fr": "Mannoprotéines & Autolyse",
-  "en": "Mannoproteins & Autolysis",
-  "it": "Mannoproteine e autolisi",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:946"
- },
- {
-  "fr": "Acides Hydroxycinnamiques",
-  "en": "Hydroxycinnamic Acids",
-  "it": "Acidi idrossicinnamici",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:947"
- },
- {
-  "fr": "Malvidine-3-glucoside et tannins condensés (proanthocyanidines). Au fil des ans, les tannins se polymérisent, adoucissant l'astringence en précipitant moins les protéines salivaires (proline).",
-  "en": "Malvidin-3-glucoside and condensed tannins (proanthocyanidins). Over time, tannins polymerize, softening astringency by binding fewer salivary proteins (proline).",
-  "it": "Malvidina-3-glucoside e tannini condensati (proantocianidine). Con gli anni, i tannini polimerizzano e ammorbidiscono l'astringenza, perché fanno precipitare meno le proteine della saliva (prolina).",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:949"
- },
- {
-  "fr": "L'élevage sur lies libère des mannoprotéines par autolyse des levures (Saccharomyces cerevisiae), stabilisant la texture crémeuse et la finesse de l'effervescence.",
-  "en": "Aging on lees releases mannoproteins through yeast autolysis (Saccharomyces cerevisiae), stabilizing creamy texture and bubble finesse.",
-  "it": "L'affinamento sui lieviti libera mannoproteine per autolisi dei lieviti (Saccharomyces cerevisiae), che stabilizzano la texture cremosa e la finezza dell'effervescenza.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:951"
- },
- {
-  "fr": "Acide caftarique et flavonoïdes offrant la brillance jaune doré et agissant comme antioxydants naturels.",
-  "en": "Caftaric acid and flavonoids providing golden brilliance and acting as natural antioxidants.",
-  "it": "Acido caftarico e flavonoidi, che danno la brillantezza giallo oro e agiscono come antiossidanti naturali.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:952"
- },
- {
-  "fr": "Profil des Molécules Aromatiques",
-  "en": "Aromatic Molecules Profile",
-  "it": "Profilo delle molecole aromatiche",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:960"
- },
- {
-  "fr": "Équilibre Acide & Salinité Minérale",
-  "en": "Acid Balance & Mineral Salinity",
-  "it": "Equilibrio acido e sapidità minerale",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:969"
- },
- {
-  "fr": "Acide tartrique (C₄H₆O₆) garantissant la vivacité et la longévité, complété par l'acide malique ou lactique (C₃H₆O₃) adoucissant le volume en bouche.",
-  "en": "Tartaric acid (C₄H₆O₆) ensuring freshness and longevity, balanced by malic or lactic acid (C₃H₆O₃) softening roundness on the palate.",
-  "it": "Acido tartarico (C₄H₆O₆), che garantisce vivacità e longevità, completato dall'acido malico o lattico (C₃H₆O₃), che ammorbidisce il volume in bocca.",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:970"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:824"
  },
  {
   "fr": "Conseils de Service du Sommelier",
   "en": "Sommelier Service Advice",
   "it": "Consigli di servizio del sommelier",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1136"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:935"
  },
  {
   "fr": "Carafage",
   "en": "Decanting",
   "it": "Decantazione",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1152"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:951"
  },
  {
   "fr": "Non requis",
   "en": "Not required",
   "it": "Non necessaria",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1153"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:952"
  },
  {
   "fr": "Verre",
   "en": "Glassware",
   "it": "Calice",
-  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:1157"
- },
- {
-  "fr": "Chatmelier, j'ai dégusté mon flacon de {wineName} ({region}, {v1}). Peux-tu m'expliquer en détail les secrets de vinification du domaine, le type de barrique utilisé, et pourquoi ces molécules aromatiques s'expriment ainsi ?",
-  "en": "Chatmelier, I tasted my bottle of {wineName} ({region}, {v1}). Can you explain in detail the winemaking secrets of the domaine, the type of oak barrel used, and why these aromatic molecules express themselves this way?",
-  "it": "Chatmelier, ho degustato la mia bottiglia di {wineName} ({region}, {v1}). Puoi spiegarmi nei dettagli i segreti di vinificazione del produttore, il tipo di barrique usato e perché queste molecole aromatiche si esprimono così?",
-  "ou": "lib/features/journal/presentation/tasting_pedagogy_sheet.dart:27"
+  "ou": "lib/features/journal/presentation/tasting_entry_detail_screen.dart:956"
  },
  {
   "fr": "Pas senti",
   "en": "Not at all",
   "it": "Non sentito",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:371"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:370"
  },
  {
   "fr": "Discret",
   "en": "Subtle",
   "it": "Discreto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:372"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:371"
  },
  {
   "fr": "Marqué",
   "en": "Marked",
   "it": "Marcato",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:373"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:372"
  },
  {
   "fr": "Son bois, vous l'avez senti ?",
   "en": "Did you notice any oak?",
   "it": "Ha sentito il legno?",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:381"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:380"
  },
  {
   "fr": "On ne connaît pas son élevage : votre réponse le place sur votre carte des goûts.",
   "en": "Its ageing is unknown: your answer places it on your taste map.",
   "it": "Non si conosce il suo affinamento: la sua risposta lo colloca sulla sua mappa dei gusti.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:385"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:384"
  },
  {
   "fr": "Moi ({userDisplayName})",
   "en": "Me ({userDisplayName})",
   "it": "Io ({userDisplayName})",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:412"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:411"
  },
  {
   "fr": "Bouteille mystère ({v1})",
   "en": "Mystery bottle ({v1})",
   "it": "Bottiglia misteriosa ({v1})",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:924"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:923"
  },
  {
   "fr": "L'invitation n'est pas partie : vous pouvez répondre pour {nom}.",
   "en": "The invitation didn't go through: you can answer for {nom}.",
   "it": "L'invito non è partito: puoi rispondere per {nom}.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1162"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1161"
  },
  {
   "fr": "✓ Demandé : {nom} note sur son téléphone.",
   "en": "✓ Asked: {nom} rates it on their phone.",
   "it": "✓ Chiesto: {nom} lo vota sul suo telefono.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1176"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1175"
  },
  {
   "fr": "Inviter {nom} à noter sur son téléphone",
   "en": "Invite {nom} to rate it on their phone",
   "it": "Invita {nom} a votarlo sul suo telefono",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1196"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1195"
  },
  {
   "fr": "La note et trois questions. Une minute.",
   "en": "Your rating and three questions. One minute.",
   "it": "Il voto e tre domande. Un minuto.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1244"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1243"
  },
  {
   "fr": "Le nez, la bouche, le verdict : de quoi décrire le vin.",
   "en": "Nose, palate, verdict: enough to describe the wine.",
   "it": "Il naso, la bocca, il verdetto: quanto basta per descrivere il vino.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1250"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1249"
  },
  {
   "fr": "Pour vous, ce vin est…",
   "en": "For you, this wine is…",
   "it": "Per te, questo vino è…",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1801"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1800"
  },
  {
   "fr": "Décrire le vin",
   "en": "Describe the wine",
   "it": "Descrivi il vino",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1809"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1808"
  },
  {
   "fr": "Pour votre journal : sa vivacité, sa structure, sa longueur. Facultatif.",
   "en": "For your journal: its crispness, structure, length. Optional.",
   "it": "Per il tuo diario: la sua vivacità, la sua struttura, la sua persistenza. Facoltativo.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1811"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:1810"
  },
  {
   "fr": "Enregistrée dans votre journal.",
   "en": "Saved to your journal.",
   "it": "Salvata nel tuo diario.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2111"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2110"
  },
  {
   "fr": "Bouteille défectueuse : {defaut}",
   "en": "Faulty bottle: {defaut}",
   "it": "Bottiglia difettosa: {defaut}",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2131"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2130"
  },
  {
   "fr": "Elle est dans votre journal, sans note. Votre palais n'apprend rien d'une bouteille abîmée : ce n'est pas le vin que vous avez goûté.",
   "en": "It is in your journal, unrated. Your palate learns nothing from a damaged bottle: that is not the wine you tasted.",
   "it": "È nel tuo diario, senza voto. Il tuo palato non impara nulla da una bottiglia rovinata: non è il vino che hai assaggiato.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2136"
- },
- {
-  "fr": "Le débrief complet du sommelier",
-  "en": "The sommelier's full debrief",
-  "it": "Il resoconto completo del sommelier",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2332"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2135"
  },
  {
   "fr": "Bouteille défectueuse : le palais de {name} n'a pas été modifié.",
   "en": "Faulty bottle: {name}'s palate was not changed.",
   "it": "Bottiglia difettosa: il palato di {name} non è stato modificato.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2351"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2342"
  },
  {
   "fr": "Envoyée à {name} : elle entrera dans son journal une fois acceptée.",
   "en": "Sent to {name}: it goes into their journal once they accept it.",
   "it": "Inviata a {name}: entrerà nel suo diario una volta accettata.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2372"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2363"
  },
  {
   "fr": "Pas envoyée à {name} : vérifiez la connexion.",
   "en": "Not sent to {name}: check the connection.",
   "it": "Non inviata a {name}: controlla la connessione.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2375"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2366"
  },
  {
   "fr": "D'où viennent ses goûts",
   "en": "Where its flavours come from",
   "it": "Da dove vengono i suoi sapori",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2401"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2392"
  },
  {
   "fr": "Les cépages, le terroir, l'élevage.",
   "en": "Grapes, terroir, ageing.",
   "it": "I vitigni, il terroir, l'affinamento.",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2403"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2394"
  },
  {
   "fr": "défaut",
   "en": "fault",
   "it": "difetto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2434"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2425"
  },
  {
   "fr": "Acuité sensorielle",
   "en": "Sensory acuity",
   "it": "Acutezza sensoriale",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2464"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2455"
  },
  {
   "fr": "Bien vu",
   "en": "Spot on",
   "it": "Ben visto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2510"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2501"
  },
  {
   "fr": "À côté",
   "en": "Off the mark",
   "it": "Fuori strada",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2511"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2502"
  },
  {
   "fr": "À chercher la prochaine fois",
   "en": "To look for next time",
   "it": "Da cercare la prossima volta",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2512"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2503"
  },
  {
   "fr": "Vous l'avez bu avec un plat ?",
   "en": "Did you have it with food?",
   "it": "L'hai bevuto con un piatto?",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2762"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2753"
  },
  {
   "fr": "Oui, avec un plat",
   "en": "Yes, with food",
   "it": "Sì, con un piatto",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2768"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2759"
  },
  {
   "fr": "Non, seul",
   "en": "No, on its own",
   "it": "No, da solo",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2770"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2761"
  },
  {
   "fr": "Quel plat ? (facultatif)",
   "en": "Which dish? (optional)",
   "it": "Quale piatto? (facoltativo)",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2783"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2774"
  },
  {
   "fr": "L'accord avec « {plat} »",
   "en": "The pairing with \"{plat}\"",
   "it": "L'abbinamento con «{plat}»",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2790"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:2781"
  },
  {
   "fr": "Domaine",
   "en": "Producer",
   "it": "Produttore",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3211"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3202"
  },
  {
   "fr": "Cépage",
   "en": "Grape",
   "it": "Vitigno",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3240"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3231"
  },
  {
   "fr": "Prix",
   "en": "Price",
   "it": "Prezzo",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3256"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3247"
  },
  {
   "fr": "{v1} sélectionné(s)",
   "en": "{v1} selected",
   "it": "{v1} selezionato/i",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3371"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3362"
  },
  {
   "fr": "Le goût, pour vous",
   "en": "The taste, for you",
   "it": "Il gusto, per te",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3441"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3432"
  },
  {
   "fr": "Bouchonné ou défaut",
   "en": "Corked or faulty",
   "it": "Sa di tappo o difettoso",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3572"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3563"
  },
  {
   "fr": "Le sommelier range vos arômes…",
   "en": "The sommelier is sorting your aromas…",
   "it": "Il sommelier ordina i tuoi aromi…",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3061"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3052"
  },
  {
   "fr": "Il traduit vos mots en notes…",
   "en": "Turning your words into notes…",
   "it": "Trasforma le tue parole in note…",
-  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3062"
+  "ou": "lib/features/journal/presentation/tasting_questionnaire_sheet.dart:3053"
  },
  {
   "fr": "Ce que ce verre a appris à votre palais",

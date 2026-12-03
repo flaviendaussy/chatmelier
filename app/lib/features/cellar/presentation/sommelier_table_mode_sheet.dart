@@ -10,8 +10,6 @@ import '../domain/wine_service_advisor.dart';
 import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/journal_screen.dart';
-import '../../journal/domain/tasting_pedagogy_engine.dart';
-import '../../journal/presentation/tasting_pedagogy_sheet.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../notifications/data/local_notification_service.dart';
 import '../../../shared/utils/langue.dart';
@@ -299,16 +297,6 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
         } catch (_) {}
       }
 
-      final report = TastingPedagogyEngine.analyze(
-        wine: wine,
-        userAppearance: _selectedAppearance,
-        userAromas: _selectedAromas.toList(),
-        userStructure: _selectedStructure,
-        userCaudalies: _caudalies,
-        userRating: _noteSaisie ?? 0,
-        userComment: _commentController.text.trim(),
-      );
-
       if (mounted) {
         HapticFeedback.heavyImpact();
         Navigator.of(context).pop();
@@ -318,8 +306,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
             backgroundColor: const Color(0xFF4CAF50),
           ),
         );
-        // Display educational debriefing sheet immediately
-        TastingPedagogySheet.show(context, report: report);
+        // Le débriefing « moléculaire » qui s'ouvrait ici est retiré (Flavien, 03/12).
       }
     } catch (e) {
       if (mounted) {

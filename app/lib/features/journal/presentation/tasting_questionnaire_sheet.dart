@@ -28,7 +28,6 @@ import '../../sommelier/domain/profil_du_vin.dart';
 import 'widgets/ce_que_ce_verre_a_appris.dart';
 import 'widgets/pour_vous.dart';
 import '../domain/tasting_pedagogy_engine.dart';
-import 'tasting_pedagogy_sheet.dart';
 import 'journal_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../offline/data/offline_storage_service.dart';
@@ -2324,15 +2323,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                       const SizedBox(height: 10),
                       _debriefDesAromes(report),
                     ],
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                        onPressed: () => TastingPedagogySheet.show(context, report: report),
-                        child: Text(tr('Le débrief complet du sommelier', 'The sommelier\'s full debrief'),
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFF8B1E3F)))),
-                      ),
-                    ),
+                    // « Le débrief complet » (décryptage moléculaire & science) retiré (Flavien, 03/12).
                   ],
                   if (_appris[profile.id] case final traces? when traces.isNotEmpty) ...[
                     const SizedBox(height: 8),

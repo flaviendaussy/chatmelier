@@ -338,44 +338,7 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                               ),
                             ),
 
-                            const SizedBox(height: 12),
-
-                            // Molecular Explanation
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('🔬', style: TextStyle(fontSize: 16)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          tr("Pourquoi l'accord fonctionne (Science & Molécules) :", "Why the pairing works (Science & Molecules):"),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                            color: Color(0xFFD4AF37),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          currentPairing.molecularRationale,
-                                          style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            // « Pourquoi l'accord fonctionne (Science & Molécules) » retiré (Flavien, 03/12).
                           ],
                         ),
                       ),

@@ -40,7 +40,11 @@ class ReviewScreen extends ConsumerStatefulWidget {
   final String imagePath;
   final Uint8List? imageBytes;
   final Bottle? prefillBottle;
-  const ReviewScreen({super.key, required this.imagePath, this.imageBytes, this.prefillBottle});
+
+  /// Ouvert depuis l'écran du scan, qui reste dessous caméra ouverte : « Enregistrer & scanner la suivante »
+  /// y revient, sans fermer une caméra pendant qu'une autre s'ouvre (03/12).
+  final bool depuisLeScan;
+  const ReviewScreen({super.key, required this.imagePath, this.imageBytes, this.prefillBottle, this.depuisLeScan = false});
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -1098,8 +1102,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           ),
         );
         final routeur = GoRouter.of(context);
-        routeur.go('/');
-        if (puisLaSuivante) routeur.push('/scan');
+        if (puisLaSuivante && widget.depuisLeScan && routeur.canPop()) {
+          // Le scan est juste dessous, sa caméra déjà prête : on y revient, la suivante se photographie.
+          routeur.pop();
+        } else {
+          routeur.go('/');
+          if (puisLaSuivante) routeur.push('/scan');
+        }
       }
     } catch (e, stack) {
       AppLogger.error('REVIEW_SCREEN', 'Error saving bottle', e, stack);

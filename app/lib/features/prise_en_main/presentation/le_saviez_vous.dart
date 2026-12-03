@@ -16,6 +16,7 @@ import '../../cellar/presentation/cellar_export_dialog.dart';
 import '../domain/astuces.dart';
 import '../domain/usage_de_l_app.dart';
 import 'question_d_usage.dart';
+import '../../auth/data/palais_distant.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../../shared/providers/auth_provider.dart';
@@ -188,7 +189,7 @@ class PriseEnMainAuDemarrage extends ConsumerStatefulWidget {
   @visibleForTesting
   static void oublierCeLancement() {
     _PriseEnMainAuDemarrageState._faitCeLancement = false;
-    _PriseEnMainAuDemarrageState._accueilDecide = false;
+    _PriseEnMainAuDemarrageState._accueilsDecides.clear();
     _PriseEnMainAuDemarrageState._comptesAccueillis.clear();
   }
 
@@ -199,8 +200,9 @@ class PriseEnMainAuDemarrage extends ConsumerStatefulWidget {
 class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage> {
   static bool _faitCeLancement = false;
 
-  /// L'écran d'arrivée se décide une fois par lancement : qui revient exprès sur l'onglet Cave y reste.
-  static bool _accueilDecide = false;
+  /// L'écran d'arrivée se décide une fois par lancement et par compte (03/12) : qui revient exprès sur
+  /// l'onglet Cave y reste ; un autre compte sur ce téléphone a le sien.
+  static final _accueilsDecides = <String>{};
 
   /// Les comptes déjà accueillis pendant ce lancement (un autre compte sur le même téléphone l'est à son tour).
   static final _comptesAccueillis = <String>{};
@@ -277,12 +279,21 @@ class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage>
       usage = UsageDeLApp.lire(prefs);
       if (moi == null || moi.isAnonymous || _comptesAccueillis.contains(moi.id)) return (usage: usage, fenetres: false);
       final palaisPropose = prefs.getBool(PalaisDeDepartSheet.cleDejaPropose) ?? false;
-      if (usage != null && palaisPropose) {
+      // Le palais déjà proposé : rien à demander, pas même la question d'usage — qui avait l'app avant la 1.19
+      // n'est pas un nouveau venu (03/12).
+      if (palaisPropose) {
         _comptesAccueillis.add(moi.id);
         return (usage: usage, fenetres: false);
       }
+      final guideVu = await PreferencesDePriseEnMain.guideVu();
       // Arrivé par un lien (une invitation, une table) : on ne passe pas devant ; un autre lancement.
       if (!_libre) return (usage: usage, fenetres: false);
+      // Un nouveau téléphone : le palais du compte revient d'abord du serveur (quatre secondes au plus), sinon
+      // un habitué paraîtrait vierge et se verrait reposer ses questions (03/12).
+      try {
+        await PalaisDistant.recuperer().timeout(const Duration(seconds: 4));
+      } catch (_) {}
+      if (!mounted) return (usage: usage, fenetres: false);
       final palais = await ref.read(tasteProfileServiceProvider).getPrimaryProfile().timeout(const Duration(seconds: 8));
       _comptesAccueillis.add(moi.id);
       final vierge = PalaisDeDepartSheet.estVierge(palais);
@@ -291,7 +302,7 @@ class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage>
         if (!palaisPropose) await prefs.setBool(PalaisDeDepartSheet.cleDejaPropose, true);
         return (usage: usage, fenetres: false);
       }
-      if (usage == null && mounted && _libre) {
+      if (usage == null && !guideVu && mounted && _libre) {
         usage = await QuestionDUsage.poser(context);
         await UsageDeLApp.retenir(prefs, usage);
         ref.invalidate(usageDeLAppProvider);
@@ -299,7 +310,7 @@ class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage>
         fenetres = true;
         await _laisserSeFermer();
       }
-      if (!palaisPropose && mounted && _rienDOuvert) {
+      if (mounted && _rienDOuvert) {
         await PalaisDeDepartSheet.montrer(context);
         fenetres = true;
       }
@@ -314,8 +325,7 @@ class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage>
   /// au restaurant arrive sur « Ce soir » ; une cave vide aussi (V2.3 · E1), sauf pour qui a dit avoir une
   /// cave — elle l'attend, avec « Scanner ma première bouteille ».
   Future<void> _arriver(UsageDeLApp? usage) async {
-    if (_accueilDecide) return;
-    _accueilDecide = true;
+    if (!_accueilsDecides.add(ref.read(currentUserProvider)?.id ?? '')) return;
     if (!mounted || _emplacement != '/' || usage == UsageDeLApp.cave) return;
     try {
       if (usage != UsageDeLApp.dehors) {

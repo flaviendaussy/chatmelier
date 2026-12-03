@@ -180,6 +180,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           context.push('/review', extra: {
             'path': file.path,
             'bytes': bytes,
+            // L'écran du scan reste dessous, caméra ouverte : le mode rafale y revient (03/12).
+            'depuisLeScan': true,
           });
         }
       } catch (e) {
@@ -211,6 +213,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         context.push('/review', extra: {
           'path': image.path,
           'bytes': bytes,
+          'depuisLeScan': true,
         });
       }
     } catch (e) {
@@ -233,6 +236,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         context.push('/review', extra: {
           'path': image.path,
           'bytes': bytes,
+          'depuisLeScan': true,
         });
       }
     } catch (e) {

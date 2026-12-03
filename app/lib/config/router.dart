@@ -329,6 +329,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               imagePath: (map['path'] as String?) ?? '',
               imageBytes: map['bytes'] as Uint8List?,
               prefillBottle: map['prefillBottle'] as Bottle?,
+              depuisLeScan: map['depuisLeScan'] == true,
             );
           }
           return ReviewScreen(

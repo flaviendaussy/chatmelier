@@ -8,13 +8,12 @@ void main() {
       GardeDesRoutes.redirection(web: web, connecte: connecte, chemin: chemin, emplacement: emplacement ?? chemin, suite: suite);
 
   group('l\'app installée', () {
-    test('sans compte, tout mène au compte, y compris les parcours invités', () {
+    test('sans compte, tout mène au compte, sauf une table (03/12)', () {
       expect(aller('/', web: false), '/login');
       expect(aller('/cellar', web: false), '/login');
       expect(aller('/scan/menu', web: false), '/login');
-      expect(aller('/table-consensus', web: false, emplacement: '/table-consensus?code=KYZ3YZ'),
-          '/login?suite=%2Ftable-consensus%3Fcode%3DKYZ3YZ',
-          reason: 'le lien d\'une table ouvert dans l\'app y ramène après l\'inscription');
+      expect(aller('/table-consensus', web: false, emplacement: '/table-consensus?code=KYZ3YZ'), isNull,
+          reason: 'un ami qui scanne le QR avec l\'appareil photo arrive à la table, sans compte');
     });
 
     test('l\'accueil et l\'inscription restent accessibles', () {
@@ -54,11 +53,12 @@ void main() {
     });
   });
 
-  test('le lien d\'une table ouvert dans l\'app sans compte y revient après l\'inscription (#25)', () {
-    expect(
-      GardeDesRoutes.redirection(web: false, connecte: false, chemin: '/table', emplacement: '/table?t=KYZ3YZ'),
-      '/login?suite=${Uri.encodeComponent('/table?t=KYZ3YZ')}',
-    );
+  test('le lien d\'une table ouvert dans l\'app sans compte mène à la table (03/12)', () {
+    expect(GardeDesRoutes.redirection(web: false, connecte: false, chemin: '/table', emplacement: '/table?t=KYZ3YZ'), isNull);
+    expect(GardeDesRoutes.redirection(web: false, connecte: false, chemin: '/table-consensus', emplacement: '/table-consensus?table=KYZ3YZ'), isNull);
+    // Une invitation (cave, amis) demande toujours un compte dans l'app.
+    expect(GardeDesRoutes.redirection(web: false, connecte: false, chemin: '/invite/ABC', emplacement: '/invite/ABC'),
+        '/login?suite=${Uri.encodeComponent('/invite/ABC')}');
     expect(GardeDesRoutes.redirection(web: false, connecte: true, chemin: '/table', emplacement: '/table?t=KYZ3YZ'), isNull);
   });
 

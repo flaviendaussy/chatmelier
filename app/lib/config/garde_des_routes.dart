@@ -14,6 +14,9 @@ class GardeDesRoutes {
 
   static bool estUnParcoursInvite(String chemin) => parcoursInvites.any(chemin.startsWith);
 
+  /// La table qu'on rejoint par son QR ou son lien : `/table` et `/table-consensus`.
+  static bool estUneTable(String chemin) => chemin == '/table' || chemin.startsWith('/table?') || chemin.startsWith('/table-consensus');
+
   /// La redirection à faire, ou nul pour laisser passer.
   ///
   /// [chemin] : la route demandée ; [emplacement] : son adresse complète (avec ses
@@ -35,6 +38,9 @@ class GardeDesRoutes {
     if (!connecte) {
       if (connexion) return null;
       if (web && estUnParcoursInvite(chemin)) return null;
+      // Une table, aussi dans l'app installée (03/12) : un ami qui scanne le QR avec l'appareil photo du
+      // téléphone arrive à la table, sans compte, comme par « Rejoindre une table ». Le reste demande un compte.
+      if (!web && estUneTable(chemin)) return null;
       if (!web && estUnParcoursInvite(chemin) && emplacement != null) {
         return '/login?suite=${Uri.encodeComponent(emplacement)}';
       }

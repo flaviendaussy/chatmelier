@@ -73,6 +73,18 @@ void main() {
     expect(find.text('Je le bois maintenant'), findsOneWidget, reason: 'les sorties restent');
   });
 
+  testWidgets('03/12 : un spiritueux n\'a pas de pourcentage, seulement les trois sorties', (t) async {
+    const whisky = Wine(id: 'wh', name: 'Lagavulin 16', producer: 'Lagavulin', type: 'whisky', country: 'Écosse', region: 'Islay');
+    await t.pumpWidget(_app(EstCePourMoi(vin: whisky, onAjouter: () {}, onBoire: () {}, onFermer: () {}), palais: _amateurDeRouges));
+    await t.pumpAndSettle();
+    expect(EstCePourMoi.juger(whisky, _amateurDeRouges), isNull);
+    expect(find.textContaining('Pour votre palais'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
+    expect(find.text('Ajouter à ma cave'), findsOneWidget);
+    expect(find.text('Je le bois maintenant'), findsOneWidget);
+    expect(find.text('Juste vérifier (fermer)'), findsOneWidget);
+  });
+
   testWidgets('fermer une fiche qu\'on n\'a pas touchée ne demande rien ; ce qu\'on a tapé, si', (t) async {
     final bouteille = Bottle(
       id: 'b',

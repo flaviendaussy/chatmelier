@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'keep_evening_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -174,10 +175,35 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
                   Expanded(child: Text(r.message, style: theme.textTheme.bodyLarge)),
                 ],
               ),
-              const SizedBox(height: 18),
-              FilledButton(
+              // Sans compte (la page de connexion de l'app) : la soirée est retrouvée sur une session de passage ;
+              // pour la garder, un compte (03/12). On le dit, et on y mène.
+              if (ref.watch(currentUserProvider)?.isAnonymous ?? false) ...[
+                const SizedBox(height: 10),
+                Text(
+                  tr('Pour la garder, créez votre compte (ou connectez-vous) : elle s\'y rattachera.',
+                      'To keep it, create your account (or sign in): it will be attached to it.'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const ValueKey('reprise-garder-avec-un-compte'),
+                  icon: const Icon(Icons.person_add_alt_1),
+                  onPressed: () async {
+                    final lignes = [r.message];
+                    final navigateur = Navigator.of(context);
+                    navigateur.pop();
+                    final racine = navigateur.context;
+                    if (racine.mounted) await KeepEveningSheet.show(racine, cequiSeraGarde: lignes);
+                  },
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  label: Text(tr('Garder ma soirée avec un compte', 'Keep my evening with an account')),
+                ),
+                const SizedBox(height: 8),
+              ] else
+                const SizedBox(height: 18),
+              TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 child: Text(tr('Terminé', 'Done')),
               ),
             ] else ...[

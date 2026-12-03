@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/prise_en_main/domain/usage_de_l_app.dart';
+
 import '../../features/auth/data/corrections_de_la_carte.dart';
 import '../../features/auth/data/taste_profile_service.dart';
 import '../../features/auth/presentation/porte_du_nom.dart';
@@ -49,6 +51,8 @@ void oublierLeCompte(ProviderContainer c) {
     pendingResolutionWinesProvider,
     compteSansNomProvider,
     isAdminProvider,
+    // L'usage déclaré suit le compte (sa clé passe au coffre) : relu pour le suivant (03/12).
+    usageDeLAppProvider,
   ]) {
     c.invalidate(p);
   }

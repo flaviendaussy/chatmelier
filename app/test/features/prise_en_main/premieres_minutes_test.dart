@@ -185,4 +185,23 @@ void main() {
     expect(UsageDeLApp.lire(prefs), UsageDeLApp.lesDeux);
     expect(palaisDeDepart, findsOneWidget);
   });
+
+  testWidgets('03/12 : qui avait déjà l\'app (guide vu) n\'a pas la question d\'usage, seulement le palais s\'il est vierge', (t) async {
+    final (_, prefs) = await monter(t, prefsDeDepart: const {'prise_en_main_guide_vu_v1': true, 'prise_en_main_astuces_actives_v1': false});
+    expect(question, findsNothing);
+    expect(palaisDeDepart, findsOneWidget);
+    expect(UsageDeLApp.lire(prefs), isNull);
+    await t.ensureVisible(find.text('Plus tard'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Plus tard'));
+    await laisser(t);
+    await finir(t);
+  });
+
+  testWidgets('03/12 : le palais déjà proposé (un habitué), ni question ni palais', (t) async {
+    await monter(t, prefsDeDepart: const {'chatmelier_palais_de_depart_propose': true, ...sansGuideNiAstuce});
+    expect(question, findsNothing);
+    expect(palaisDeDepart, findsNothing);
+    await finir(t);
+  });
 }

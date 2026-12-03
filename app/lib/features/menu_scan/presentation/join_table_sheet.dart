@@ -123,8 +123,9 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
       final compteAvant = avant.questionnairesCompleted;
       if (!mounted) return;
 
+      // La feuille reste montée sous l'écran de la table (03/12) : au retour, elle propose de garder la
+      // soirée, puis se referme. Refermée avant, elle n'était plus là pour le proposer.
       final navigateur = Navigator.of(context);
-      navigateur.pop();
       await navigateur.push(MaterialPageRoute(
         // Une ardoise de bar : l'invité note ses verres au comptoir, comme sur la page web (03/12).
         builder: (_) => t.menu.ardoise
@@ -149,6 +150,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
         lieu: t.menu.restaurantName,
         isFr: isFr,
       );
+      if (mounted) Navigator.of(context).pop();
     } on TableSessionException catch (e) {
       if (!mounted) return;
       setState(() {

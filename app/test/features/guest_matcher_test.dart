@@ -225,7 +225,7 @@ void main() {
   test('03/12 : dans la cave aussi, un vin sucré alerte qui n\'aime pas le sucre', () {
     const sauternes = Wine(id: 'w_sau', name: 'Château Suduiraut', type: 'dessert', country: 'France', region: 'Bordeaux', appellation: 'Sauternes', vintage: 2015);
     final bouteille = Bottle(id: 'b_sau', cellarId: 'c', wineId: 'w_sau', addedBy: 'u', ownerId: 'u', createdAt: DateTime(2026, 12, 3), wine: sauternes);
-    final ines = GuestProfile(id: 'ines', name: 'Inès', dislikedCharacteristics: const ['Trop sucré']);
+    const ines = GuestProfile(id: 'ines', name: 'Inès', dislikedCharacteristics: ['Trop sucré']);
     final r = GuestMatcherEngine.rankBottlesForGuests(bottles: [bouteille], guests: [ines]).single;
     expect(r.aversionAlerts.join(' '), contains('sucrés'));
   });

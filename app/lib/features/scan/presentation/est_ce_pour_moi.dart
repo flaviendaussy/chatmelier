@@ -6,6 +6,7 @@ import '../../../shared/utils/langue.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
+import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
 import '../../menu_scan/domain/carte_de_la_cave.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
@@ -28,8 +29,11 @@ class EstCePourMoi extends ConsumerWidget {
   static const _or = Color(0xFFD4AF37);
 
   /// Le pourcentage et ses raisons pour [vin], nul si le palais ne suffit pas pour juger.
-  static ExplicationDuScore? juger(Wine vin, TasteProfile? palais) =>
-      palais == null ? null : ExplicationDuScore.expliquer(CarteDeLaCave.depuisLeVin(vin, id: 'etiquette'), palais);
+  /// Un spiritueux (whisky, gin, rhum, cognac…) n'a pas de pourcentage (03/12) : le palais du vin ne dit
+  /// rien de lui, et « 70 % » serait inventé.
+  static ExplicationDuScore? juger(Wine vin, TasteProfile? palais) => palais == null || !TypeDeVin.estUnVin(vin.type)
+      ? null
+      : ExplicationDuScore.expliquer(CarteDeLaCave.depuisLeVin(vin, id: 'etiquette'), palais);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,6 +45,7 @@ class EstCePourMoi extends ConsumerWidget {
         ? theme.colorScheme.onSurfaceVariant
         : accentLisible(context, e.score >= ExplicationDuScore.seuilTaillePourVous ? const Color(0xFF2E7D32) : e.score >= 65 ? _or : const Color(0xFFE65100));
     final raison = e?.raisons.firstOrNull?.phrase;
+    final unVin = TypeDeVin.estUnVin(vin.type);
 
     return Container(
       key: const ValueKey('est-ce-pour-moi'),
@@ -74,6 +79,8 @@ class EstCePourMoi extends ConsumerWidget {
               raison == null ? ExplicationDuScore.verdict(e.score) : '${ExplicationDuScore.verdict(e.score)} — $raison',
               style: theme.textTheme.bodyLarge?.copyWith(height: 1.35),
             ),
+          ] else if (!unVin) ...[
+            // Un spiritueux : pas de pourcentage, seulement les sorties.
           ] else if (profils.isLoading) ...[
             Text(tr('Pour votre palais…', 'For your palate…'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
           ] else ...[
@@ -95,7 +102,7 @@ class EstCePourMoi extends ConsumerWidget {
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          if (e != null || unVin) const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

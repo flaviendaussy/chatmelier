@@ -88,6 +88,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Le modèle de lecture des QR (ML Kit des services Google Play) se télécharge à l'installation :
+             le premier scan d'une table, dans un restaurant sans réseau, ne l'attend pas (03/12). -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode" />
     </application>
     <queries>
         <intent>

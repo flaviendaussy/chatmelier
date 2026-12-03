@@ -7,6 +7,7 @@ import '../../features/cellar/data/favorite_wines_service.dart';
 import '../../features/friends/data/friends_repository.dart';
 import '../../features/journal/presentation/journal_screen.dart';
 import '../../features/menu_scan/data/recent_menus_store.dart';
+import '../../features/menu_scan/presentation/menu_table_consensus_sheet.dart';
 import '../../features/menu_scan/data/verres_de_la_soiree_store.dart';
 import '../../features/notifications/presentation/noter_une_invitation.dart';
 import '../../features/offline/presentation/sync_provider.dart';
@@ -18,6 +19,8 @@ import 'premium_provider.dart';
 /// n'est plus à personne (`NettoyageDeSession`).
 void oublierLeCompte(ProviderContainer c) {
   c.read(currentCellarIdProvider.notifier).state = null;
+  // Les tables ouvertes par l'autre compte ne se rouvrent pas sous celui-ci.
+  MenuTableConsensusSheet.oublierLesTablesOuvertes();
   for (final p in <ProviderOrFamily>[
     userCellarsProvider,
     bottlesProvider,

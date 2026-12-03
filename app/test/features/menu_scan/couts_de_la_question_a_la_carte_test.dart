@@ -44,4 +44,14 @@ void main() {
     expect(locaux, hasLength(1));
     expect(enFile, hasLength(1));
   });
+
+  test('scan-menu aussi (03/12) : un coût écrit par le serveur n\'est pas renvoyé ; sans `couts`, l\'ancien relevé', () async {
+    await MenuScanService.noterLesCouts({
+      'wines': const [], 'modele': 'gemini-4-hydrogen', 'usageMetadata': usage,
+      'couts': [{'fonction': 'menu_scan_vision', 'modele': 'gemini-4-hydrogen', 'usageMetadata': usage, 'id': '1a2b3c4d-1111-4222-8333-944455556666'}],
+    }, 'moi', fonction: 'menu_scan_vision');
+    final (locaux, enFile) = await lire();
+    expect(locaux.single['feature'], 'menu_scan_vision');
+    expect(enFile, isEmpty);
+  });
 }

@@ -35,8 +35,10 @@ class CarteDeLaCave {
       // Le même vin sur deux lignes (deux emplacements, deux achats) : une fois à table.
       if (vus.add(vin.cacheKey)) vins.add(vin);
     }
+    // Un identifiant stable (03/12) : rouvrir « Choisir ensemble » dans la même cave retrouve la même table.
+    final caves = {for (final b in bouteilles) b.cellarId}.toList()..sort();
     return ScannedMenu(
-      id: 'cave_${quand.millisecondsSinceEpoch}',
+      id: caves.isEmpty ? 'cave_${quand.millisecondsSinceEpoch}' : 'cave_${caves.join('+')}',
       restaurantName: nom,
       scannedAt: quand,
       pagePhotoPaths: const [],

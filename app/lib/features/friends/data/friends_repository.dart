@@ -795,7 +795,8 @@ class FriendsRepository {
       if (r is! List) return const [];
       return [
         for (final l in r)
-          if (l is Map) TastingEntry.fromJson(Map<String, dynamic>.from(l)),
+          // Son auteur : sans lui, `TastingEntry.estDe(moi)` la prendrait pour l'une des nôtres.
+          if (l is Map) TastingEntry.fromJson({...Map<String, dynamic>.from(l), 'user_id': amiId}),
       ];
     } catch (e) {
       AppLogger.debug('FRIENDS', 'Vins goûtés d\'un ami illisibles : $e');

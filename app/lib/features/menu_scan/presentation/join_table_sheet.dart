@@ -199,7 +199,8 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
               style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
             ),
             const SizedBox(height: 14),
-            // Le QR de l'hôte, lu par l'appareil photo (02/12) ; le code reste là pour tout le reste.
+            // Le QR de l'hôte, lu par l'appareil photo (02/12) ; le code reste là pour tout le reste. Pas sur le web.
+            if (ScannerDeTable.disponible) ...[
             OutlinedButton.icon(
               key: const ValueKey('scanner-le-qr'),
               onPressed: _enCours ? null : () => _scannerLeQr(isFr: isFr),
@@ -217,6 +218,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
                     style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
               ),
             ),
+            ],
             TextField(
               controller: _code,
               textCapitalization: TextCapitalization.characters,

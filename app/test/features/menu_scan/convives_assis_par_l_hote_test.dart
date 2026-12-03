@@ -11,6 +11,7 @@ import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/menu_scan/presentation/menu_table_consensus_sheet.dart';
 import 'package:chatmelier/features/sommelier/domain/guest_matcher_engine.dart';
 import 'package:chatmelier/shared/utils/langue.dart';
+import 'package:chatmelier/shared/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +60,7 @@ class _TableDuServeur extends Fake implements TableSessionService {
   @override
   Future<TableRejointe> rejoindre({required String code, required String nom, GuestProfile? profil}) async {
     inscrits.add(nom);
+    places[nom] = profil;
     return TableRejointe(sessionId: 's1', menu: _carte, expireLe: DateTime(2100));
   }
 
@@ -72,11 +74,24 @@ class _TableDuServeur extends Fake implements TableSessionService {
     return true;
   }
 
-  @override
-  Future<bool> publierResultat(String code, Map<String, dynamic> resultat) async => true;
+  int publications = 0;
+  List<VinChoisi> choix = const [];
+  final places = <String, GuestProfile?>{};
 
   @override
-  Future<bool> choisirVins(String code, List<VinChoisi> vins) async => true;
+  Future<bool> publierResultat(String code, Map<String, dynamic> resultat) async {
+    publications++;
+    return true;
+  }
+
+  @override
+  Future<bool> choisirVins(String code, List<VinChoisi> vins) async {
+    choix = List.of(vins);
+    return true;
+  }
+
+  @override
+  Future<EtatDeTable?> lireEtat(String code) async => EtatDeTable(choix: choix);
 }
 
 Future<void> _ouvrirLaTable(WidgetTester tester, _TableDuServeur serveur) async {
@@ -88,6 +103,8 @@ Future<void> _ouvrirLaTable(WidgetTester tester, _TableDuServeur serveur) async 
       tableSessionServiceProvider.overrideWithValue(serveur),
       tasteProfilesListProvider.overrideWith((ref) async => const [TasteProfile(id: 'moi', name: 'Moi', isPrimary: true)]),
       friendsListProvider.overrideWith((ref) async => const [_caro]),
+      // Sans session lisible, l'hôte ne s'inscrivait pas à sa propre table dans ces essais.
+      currentUserProvider.overrideWithValue(null),
     ],
     child: MaterialApp(
       locale: const Locale('fr'),
@@ -230,6 +247,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(serveur.ouvertures, 1);
       expect(find.text('Table ABC123'), findsOneWidget);
+    });
+
+    testWidgets('rouvrir après « On prend celle-ci » : « Ce soir, on boit » revient, le plat de l\'hôte reste', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, 'Caro'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('prendre-le-choix')));
+      await tester.pumpAndSettle();
+      // Sa place au serveur porte son plat (dit avant de fermer).
+      serveur.distants = [const GuestProfile(id: 'h', name: 'Moi', plat: 'poisson')];
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('ailleurs'))));
+      await _ouvrirLaTable(tester, serveur);
+      await tester.pumpAndSettle();
+      expect(serveur.ouvertures, 1);
+      expect(find.text('Ce soir, on boit'), findsOneWidget, reason: 'le choix se relit au serveur');
+      expect(serveur.places['Moi']?.plat, 'poisson', reason: 'la place neuve de l\'hôte garde son plat');
+    });
+
+    testWidgets('rien de neuf à la table : pas de republication toutes les six secondes', (tester) async {
+      final serveur = _TableDuServeur();
+      await _ouvrirLaTable(tester, serveur);
+      serveur.ouverture.complete(table());
+      serveur.distants = [const GuestProfile(id: 'd', name: 'Arthur', favoriteTypes: ['Rouge'])];
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      final avant = serveur.publications;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 6));
+      }
+      expect(serveur.publications, avant);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

@@ -12,6 +12,7 @@ void main() {
     expect(codeDeTableDepuisQr('https://chatmelier.github.io/table/?t=k7rx4p&utm_source=x'), 'K7RX4P');
     expect(codeDeTableDepuisQr('https://chatmelier.github.io/table-consensus?table=KYZ3YZ'), 'KYZ3YZ');
     expect(codeDeTableDepuisQr('  kyz3yz '), 'KYZ3YZ');
+    expect(codeDeTableDepuisQr('https://chatmelier.github.io/#/table-consensus?table=K7RX4P'), 'K7RX4P', reason: 'derrière le #');
   });
 
   test('un autre QR n\'est pas une table', () {

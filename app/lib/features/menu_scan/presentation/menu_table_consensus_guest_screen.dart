@@ -118,6 +118,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// table (maquette du 02/12). Tant qu'il n'est pas là, le calcul local prend le relais.
   Map<String, dynamic>? _resultatPublie;
 
+  /// Quand cet invité a changé sa place (goûts, plat, avis) : un résultat publié avant ne le compte pas
+  /// encore, l'écran calcule lui-même jusqu'à la publication suivante de l'hôte (03/12).
+  DateTime? _modifieLocalementLe;
+
   /// La feuille « Mes goûts et mon plat », quand elle est ouverte : elle se redessine avec l'écran.
   StateSetter? _majFeuille;
   BuildContext? _contexteFeuille;
@@ -447,6 +451,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     // Sans vin ce soir, pas de plat à accorder.
     final newGuest = base.neBoitPas || _plat == null ? base.copie(sansPlat: true) : base.copie(plat: _plat);
 
+    // Le résultat publié ne le compte pas encore : l'écran calcule, jusqu'à la prochaine publication.
+    _modifieLocalementLe = DateTime.now();
+    _resultatPublie = null;
     setState(() {
       // Retirer aussi sa copie venue du serveur : sinon on se compte deux fois jusqu'au
       // prochain sondage.
@@ -810,9 +817,11 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     // migration 057, `null` : rien ne change.
     final etat = await conteneur.read(tableSessionServiceProvider).lireEtat(code);
     if (etat != null && mounted) {
+      final modifie = _modifieLocalementLe;
+      final aJour = modifie == null || (etat.publieLe != null && etat.publieLe!.isAfter(modifie));
       setState(() {
         _choixDeLaTable = etat.choix;
-        _resultatPublie = etat.resultat;
+        _resultatPublie = aJour ? etat.resultat : null;
       });
     }
     final distants = lus;
@@ -1243,6 +1252,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
             halo: enHalo(g.name),
             nouveau: estNouveau(g.name),
             onTap: _estMoi(g) && _hasJoined ? _mesGoutsEtMonPlat : null,
+            geste: _estMoi(g) && _hasJoined ? GesteDeLaLigne.modifier : GesteDeLaLigne.aucun,
           ),
       ],
     );

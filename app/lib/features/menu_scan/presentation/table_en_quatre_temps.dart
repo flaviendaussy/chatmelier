@@ -533,8 +533,12 @@ class EnTeteATable extends StatelessWidget {
   }
 }
 
+/// Ce qu'on peut faire d'une ligne : rien, la modifier (la sienne), ou ouvrir son menu (l'hôte, sur un autre).
+enum GesteDeLaLigne { aucun, modifier, menu }
+
 /// Une ligne « À table » : avatar, prénom, ses goûts en mots, son plat. Halo doré à son arrivée,
-/// puis un badge « Nouveau » quelques secondes.
+/// puis un badge « Nouveau » quelques secondes. Un crayon discret sur la sienne, un ⋮ chez l'hôte : on voit
+/// qu'on peut la toucher (03/12).
 class LigneDeConvive extends StatelessWidget {
   final GuestProfile convive;
   final String nom;
@@ -543,6 +547,7 @@ class LigneDeConvive extends StatelessWidget {
   final bool halo;
   final bool nouveau;
   final VoidCallback? onTap;
+  final GesteDeLaLigne geste;
 
   const LigneDeConvive({
     super.key,
@@ -553,6 +558,7 @@ class LigneDeConvive extends StatelessWidget {
     this.halo = false,
     this.nouveau = false,
     this.onTap,
+    this.geste = GesteDeLaLigne.aucun,
   });
 
   @override
@@ -598,7 +604,24 @@ class LigneDeConvive extends StatelessWidget {
             convive.neBoitPas ? trSi(isFr, 'Ne boit pas ce soir', 'Not drinking tonight') : GuestProfile.archetypeAffiche(convive.archetype, isFr),
             style: const TextStyle(color: Colors.white54, fontSize: 12),
           ),
-          trailing: Text(plat != null ? FoodPairingEngine.emoji(plat) : '·', style: const TextStyle(fontSize: 20, color: Colors.white38)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (plat != null) Text(FoodPairingEngine.emoji(plat), style: const TextStyle(fontSize: 20)),
+              if (geste == GesteDeLaLigne.modifier)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(Icons.edit_outlined, size: 18, color: Colors.white54,
+                      semanticLabel: trSi(isFr, 'Mes goûts et mon plat', 'My tastes and my dish')),
+                )
+              else if (geste == GesteDeLaLigne.menu)
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Icon(Icons.more_vert_rounded, size: 20, color: Colors.white54,
+                      semanticLabel: trSi(isFr, 'Options', 'Options')),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -31,11 +31,12 @@ import 'note_d_un_geste_sheet.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class MenuTableConsensusSheet extends ConsumerStatefulWidget {
-  /// La table ouverte au serveur pour chaque carte (02/12) : fermer puis rouvrir la feuille garde le
-  /// même code, et les amis déjà assis ne restent pas sur une table que plus personne ne regarde.
+  /// La table ouverte au serveur pour chaque carte et chaque compte (02/12, clé « compte|carte » depuis le
+  /// 03/12) : fermer puis rouvrir la feuille garde le même code, et les amis déjà assis ne restent pas sur
+  /// une table que plus personne ne regarde. Un autre compte sur le téléphone n'en hérite pas.
   static final Map<String, TableOuverte> _tablesOuvertes = {};
 
-  @visibleForTesting
+  /// Tout oublier : changement de compte (`oublierLeCompte`), essais.
   static void oublierLesTablesOuvertes() => _tablesOuvertes.clear();
 
   final ScannedMenu menu;
@@ -77,6 +78,30 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   /// Le dernier résultat publié pour la page invité (F1) : on ne republie que s'il change.
   String? _dernierResultatPublie;
+
+  /// La place de l'hôte au serveur, lue en rouvrant une table (son plat, ses avis), et sa fusion avec la
+  /// place à l'écran : ce qui est dit à l'écran l'emporte, ce qui n'y est pas encore revient du serveur.
+  GuestProfile? _placeReprise;
+
+  GuestProfile _fusionnerLaPlace(GuestProfile local) {
+    final serveur = _placeReprise;
+    if (serveur == null) return local;
+    final fusion = local.copie(
+      plat: local.plat ?? serveur.plat,
+      avis: local.avis.isEmpty ? serveur.avis : local.avis,
+      neBoitPas: local.neBoitPas || serveur.neBoitPas,
+    );
+    if (_avisHote.isEmpty && fusion.avis.isNotEmpty) {
+      _avisHote = {
+        for (final e in fusion.avis.entries)
+          if (AvisDeTable.depuis(e.value) case final a?) e.key: a,
+      };
+    }
+    return fusion;
+  }
+
+  /// La table telle que le serveur l'a rendue au dernier sondage.
+  String? _derniereTableLue;
   late final String _tableSessionId;
 
   /// Le code délivré par le serveur, quand la table a pu être ouverte.
@@ -117,19 +142,46 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   }
 
   /// Ouvre la table côté serveur, et se met à écouter qui arrive.
+  String get _cleDeLaTable {
+    String? compte;
+    try {
+      compte = ref.read(currentUserProvider)?.id;
+    } catch (_) {}
+    return '${compte ?? '-'}|${widget.menu.id}';
+  }
+
   Future<void> _ouvrirLaTable() async {
     try {
-      final deja = MenuTableConsensusSheet._tablesOuvertes[widget.menu.id];
-      final t = deja != null && deja.expireLe.isAfter(DateTime.now().add(const Duration(minutes: 5)))
-          ? deja
-          : await ref.read(tableSessionServiceProvider).ouvrir(restaurantName: widget.menu.restaurantName, menu: widget.menu);
-      MenuTableConsensusSheet._tablesOuvertes[widget.menu.id] = t;
+      final cle = _cleDeLaTable;
+      var deja = MenuTableConsensusSheet._tablesOuvertes[cle];
+      // Expirée (ou sur le point de l'être) : on l'oublie et on en ouvre une autre.
+      if (deja != null && !deja.expireLe.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {
+        MenuTableConsensusSheet._tablesOuvertes.remove(cle);
+        deja = null;
+      }
+      final reprise = deja != null;
+      final t = deja ?? await ref.read(tableSessionServiceProvider).ouvrir(restaurantName: widget.menu.restaurantName, menu: widget.menu);
+      MenuTableConsensusSheet._tablesOuvertes[cle] = t;
       if (!mounted) return;
       setState(() {
         _codeServeur = t.code;
         _ouvertureEnCours = false;
       });
-      unawaited(_inscrireLHote(t.code));
+      if (reprise) {
+        // Rouvrir la feuille : la bouteille déjà prise (temps 4) revient, sans attendre de la reprendre.
+        EtatDeTable? etat;
+        try {
+          etat = await ref.read(tableSessionServiceProvider).lireEtat(t.code);
+        } catch (_) {}
+        final repris = etat?.choix ?? const <VinChoisi>[];
+        if (mounted && repris.isNotEmpty) {
+          setState(() => _choix
+            ..clear()
+            ..addAll(repris));
+        }
+      }
+      if (!mounted) return;
+      unawaited(_inscrireLHote(t.code, reprise: reprise));
       // Les convives assis avant que la table ne s'ouvre la rejoignent aussi.
       for (final g in List.of(_tableGuests)) {
         unawaited(_asseoirAuServeur(g));
@@ -144,7 +196,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
         surAlerte: (alerte) {
           if (mounted) setState(() => _connexionPerdue = alerte);
         },
-      )..demarrer(immediat: false);
+        // Une table reprise a déjà ses convives : on les relit tout de suite, pas dans six secondes.
+      )..demarrer(immediat: reprise);
     } catch (_) {
       if (!mounted) return;
       // La table reste utilisable en local : l'hôte garde son écran, ses convives ajoutés
@@ -293,7 +346,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   ///
   /// Sans cela, les invités ne le voyaient pas : leur écran calculait le consensus avec
   /// un « Hôte de la table » aux goûts génériques (« Rouge, Blanc »).
-  Future<void> _inscrireLHote(String code) async {
+  Future<void> _inscrireLHote(String code, {bool reprise = false}) async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
     try {
       final profiles = await conteneur.read(tasteProfilesListProvider.future);
@@ -303,7 +356,21 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       final prenom = (compte?.displayName.trim().isNotEmpty ?? false) ? compte!.displayName.trim() : primary.name;
       // Sa place à l'écran si elle existe déjà : un plat ou des avis donnés avant que la
       // table ne soit ouverte partent avec lui.
-      final local = _tableGuests.where((g) => g.id == _idHote).firstOrNull;
+      var local = _tableGuests.where((g) => g.id == _idHote).firstOrNull;
+      // Table reprise : sa place au serveur garde son plat et ses avis ; une place neuve ne doit pas les
+      // effacer (03/12). L'écran de l'hôte peut ne pas être encore prêt : la place lue l'attend.
+      if (reprise) {
+        final lus = await conteneur.read(tableSessionServiceProvider).lireConvives(code) ?? const <GuestProfile>[];
+        _placeReprise = lus.where((g) => g.name.trim().toLowerCase() == prenom.toLowerCase()).firstOrNull;
+        if (_placeReprise != null && mounted) {
+          final repris = _fusionnerLaPlace(local ?? GuestProfile.fromTasteProfile(primary));
+          local = repris;
+          setState(() {
+            final i = _tableGuests.indexWhere((g) => g.id == _idHote);
+            if (i >= 0) _tableGuests[i] = repris.copie(id: _tableGuests[i].id);
+          });
+        }
+      }
       await conteneur.read(tableSessionServiceProvider).rejoindre(
             code: code,
             nom: prenom,
@@ -322,6 +389,11 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (lus == null) return false;
     final distants = lus;
     if (!mounted) return true;
+    // Rien n'a changé à la table depuis le dernier passage : ni recalcul, ni republication toutes les six
+    // secondes (03/12).
+    final empreinte = jsonEncode([for (final g in distants) g.toJson()]);
+    if (empreinte == _derniereTableLue && !_premierSondage) return true;
+    _derniereTableLue = empreinte;
     // Une table encore vide compte comme premier sondage : le premier qui arrive ensuite s'annonce.
     if (distants.isEmpty) {
       _premierSondage = false;
@@ -359,7 +431,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       final profiles = await ref.read(tasteProfilesListProvider.future);
       final primary = profiles.firstWhere((p) => p.isPrimary, orElse: () => profiles.first);
       if (mounted) {
-        final host = GuestProfile.fromTasteProfile(primary);
+        final host = _fusionnerLaPlace(GuestProfile.fromTasteProfile(primary));
         _idHote = host.id;
         setState(() {
           if (!_tableGuests.any((g) => g.id == host.id)) {
@@ -945,7 +1017,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: _ouvrirInviter),
+        // Hôte seul, la grande carte « Inviter » est juste au-dessus : pas de second bouton (03/12).
+        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: _tableGuests.length < 2 ? null : _ouvrirInviter),
         const SizedBox(height: 6),
         for (final g in _tableGuests)
           LigneDeConvive(
@@ -957,6 +1030,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
             halo: enHalo(g.name),
             nouveau: estNouveau(g.name),
             onTap: () => g.id == _idHote ? _mesGoutsEtMonPlat() : _menuDuConvive(g),
+            geste: g.id == _idHote ? GesteDeLaLigne.modifier : GesteDeLaLigne.menu,
           ),
       ],
     );

@@ -533,14 +533,9 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
 
       if (data != null) {
         final modele = data['modele'] as String?;
-        if (modele != null && data['usageMetadata'] is Map) {
-          AiCostTrackerService().recordRawResponse(
-            model: modele,
-            feature: 'menu_scan_vision',
-            responseJson: {'usageMetadata': data['usageMetadata']},
-            isSearchGrounded: false,
-          );
-        }
+        // Comme menu-chat depuis la 90 (03/12) : les coûts que le serveur a déjà écrits (`couts[].id`) ne
+        // repartent pas ; un serveur d'avant `couts`, l'ancien relevé.
+        unawaited(noterLesCouts(Map<String, dynamic>.from(data), client.auth.currentUser?.id, fonction: 'menu_scan_vision'));
         AppLogger.info('MENU_SCAN',
             'scan-menu answered in ${DateTime.now().difference(debut).inMilliseconds}ms via $modele '
             '(${(data['wines'] as List?)?.length ?? 0} wines)');
@@ -602,6 +597,8 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
               'apikey': AppConstants.supabaseAnonKey,
               'Authorization': 'Bearer ${jeton ?? AppConstants.supabaseAnonKey}',
               'Content-Type': 'application/json',
+              // Qui appelle : le serveur rend ses coûts avec leur `id` (voir [noterLesCouts]).
+              ...EnvoiParLots.enteteDuClient,
             },
             body: jsonEncode(corps),
           )
@@ -714,7 +711,14 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
   /// un coût qu'il a déjà écrit (`couts[].id`, quand `couts_par_le_serveur` sera rallumé) n'est pas
   /// renvoyé — sinon la question serait comptée deux fois. Un serveur d'avant `couts` : l'ancien relevé.
   @visibleForTesting
-  static Future<void> noterLesCoutsDeLaQuestion(Map<String, dynamic> data, String? uid, {AiCostTrackerService? suivi}) async {
+  static Future<void> noterLesCoutsDeLaQuestion(Map<String, dynamic> data, String? uid, {AiCostTrackerService? suivi}) =>
+      noterLesCouts(data, uid, fonction: 'menu_chat_assistant', suivi: suivi);
+
+  /// Les coûts d'un appel à une fonction de la carte (`menu-chat`, `scan-menu`) : `couts` du serveur,
+  /// sans renvoyer ceux qu'il a déjà écrits ; l'ancien relevé pour un serveur d'avant `couts`.
+  @visibleForTesting
+  static Future<void> noterLesCouts(Map<String, dynamic> data, String? uid,
+      {required String fonction, AiCostTrackerService? suivi}) async {
     final service = suivi ?? AiCostTrackerService();
     try {
       if (data['couts'] is List) {
@@ -725,13 +729,13 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
       if (modele is String && data['usageMetadata'] is Map) {
         await service.recordRawResponse(
           model: modele,
-          feature: 'menu_chat_assistant',
+          feature: fonction,
           responseJson: {'usageMetadata': data['usageMetadata']},
           userId: uid,
         );
       }
     } catch (e) {
-      AppLogger.warning('AI_COST', 'Coût de la question à la carte non noté : $e');
+      AppLogger.warning('AI_COST', 'Coût de $fonction non noté : $e');
     }
   }
 }

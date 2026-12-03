@@ -97,6 +97,7 @@ const TEXTES = {
     mesGouts: 'Mes goûts et mon plat',
     nePasBoireLigne: 'Ne boit pas ce soir',
     retourTable: 'Retour à la table',
+    liquoreux: 'Liquoreux',
     devineUn: '≈ : palais encore deviné, {liste}. Ses accords restent prudents et se précisent à chaque vin noté.',
     devinePlusieurs: '≈ : palais encore devinés, {liste}. Leurs accords restent prudents et se précisent à chaque vin noté.',
     connuA: '{nom} (connu à {pct} %)',
@@ -191,6 +192,7 @@ const TEXTES = {
     mesGouts: 'My tastes and my dish',
     nePasBoireLigne: 'Not drinking tonight',
     retourTable: 'Back to the table',
+    liquoreux: 'Sweet',
     devineUn: '≈: palate still guessed, {liste}. Its matches stay cautious and sharpen with every wine rated.',
     devinePlusieurs: '≈: palates still guessed, {liste}. Their matches stay cautious and sharpen with every wine rated.',
     connuA: '{nom} ({pct}% known)',
@@ -285,6 +287,7 @@ const TEXTES = {
     mesGouts: 'Mis gustos y mi plato',
     nePasBoireLigne: 'No bebe esta noche',
     retourTable: 'Volver a la mesa',
+    liquoreux: 'Dulce',
     devineUn: '≈: paladar aún estimado, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.',
     devinePlusieurs: '≈: paladares aún estimados, {liste}. Sus afinidades siguen siendo prudentes y se afinan con cada vino valorado.',
     connuA: '{nom} (conocido al {pct} %)',
@@ -379,6 +382,7 @@ const TEXTES = {
     mesGouts: 'I miei gusti e il mio piatto',
     nePasBoireLigne: 'Stasera non beve',
     retourTable: 'Torna al tavolo',
+    liquoreux: 'Dolce',
     devineUn: '≈: palato ancora stimato, {liste}. Le sue affinità restano prudenti e si precisano a ogni vino votato.',
     devinePlusieurs: '≈: palati ancora stimati, {liste}. Le loro affinità restano prudenti e si precisano a ogni vino votato.',
     connuA: '{nom} (conosciuto al {pct}%)',
@@ -449,7 +453,12 @@ const ARCHETYPES = {
   'Sans préférences déclarées': { en: 'No stated preferences', es: 'Sin preferencias indicadas', it: 'Nessuna preferenza indicata' },
   'Ne boit pas ce soir': { en: 'Not drinking tonight', es: 'No bebe esta noche', it: 'Stasera non beve' },
 };
-const archetypeLu = (a) => (LANGUE === 'fr' ? a : ARCHETYPES[a]?.[LANGUE] ?? a);
+// Dans les deux sens (03/12) : la clé française, ou un libellé déjà traduit par l'app d'un convive.
+const VERS_LA_CLE = new Map(Object.entries(ARCHETYPES).flatMap(([cle, tr]) => Object.values(tr).map((v) => [v, cle])));
+const archetypeLu = (a) => {
+  const cle = ARCHETYPES[a] ? a : (VERS_LA_CLE.get(a) ?? a);
+  return LANGUE === 'fr' ? cle : (ARCHETYPES[cle]?.[LANGUE] ?? a);
+};
 
 // ---------------------------------------------------------------------------
 // Session anonyme, ouverte au premier geste (rejoindre), gardée dans ce navigateur.
@@ -633,10 +642,14 @@ const etat = {
   menu: null,
   prenomSaisi: '',
   empreinte: null,
+  empreinteDuChoix: null,
+  // « Autres choix » ouverts : ils le restent d'un dessin à l'autre.
+  autresOuverts: false,
   // Les arrivées (02/12) : les prénoms déjà lus (null avant la première lecture), l'heure de chaque
   // arrivée, le bandeau, et la bouteille montrée en dernier (pour animer son changement).
   connus: null,
   arrivees: new Map(),
+  minuteursDArrivee: [],
   annonce: null,
   dernierHeros: null,
 };
@@ -720,7 +733,7 @@ function ecranErreur() {
 // Le choix de la table en haut, « À table (n) », puis « Ce soir, on boit » une fois la bouteille prise.
 // ---------------------------------------------------------------------------
 const visageDuScore = (s) => (s >= 80 ? '😊' : s >= 65 ? '🙂' : s >= 50 ? '😐' : '😕');
-const COULEURS_DU_JOURNAL = { red: 'Rouge', white: 'Blanc', rose: 'Rosé', sparkling: 'Bulles' };
+const COULEURS_DU_JOURNAL = { red: 'Rouge', white: 'Blanc', rose: 'Rosé', sparkling: 'Bulles', dessert: 'Liquoreux' };
 
 function blocAnnonce() {
   return el('div', { id: 'annonce', role: 'status' },
@@ -733,22 +746,17 @@ function annoncerLArrivee(nom) {
   etat.annonce = t('arrive', { nom });
   // Le navigateur ne vibre qu'après un premier toucher de la page : sans lui, on ne demande pas.
   try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(80); } catch { /* refusé : rien */ }
-  for (const ms of [1500, 3000, 4000]) {
-    setTimeout(() => {
-      if (ms === 3000) etat.annonce = null;
-      redessinerLaTable();
-    }, ms);
-  }
+  for (const m of etat.minuteursDArrivee) clearTimeout(m);
+  etat.minuteursDArrivee = [1500, 3000, 4000].map((ms) => setTimeout(() => {
+    if (ms === 3000) etat.annonce = null;
+    redessinerLaTable();
+  }, ms));
 }
 
-/** Sans toucher au formulaire sous les doigts de l'invité qui n'est pas encore assis. */
+/** Seulement le bandeau et « À table » : ni le formulaire en cours, ni les « Autres choix » ouverts (03/12). */
 function redessinerLaTable() {
-  if (!lire(CLE_NOM(), '') || etat.modeProfil) {
-    remplacer('annonce', blocAnnonce());
-    remplacer('convives', blocATable());
-  } else {
-    rendre();
-  }
+  remplacer('annonce', blocAnnonce());
+  remplacer('convives', blocATable());
 }
 
 function blocATable() {
@@ -780,7 +788,8 @@ function blocATable() {
 }
 
 function detailsDuVin(v) {
-  const couleur = T.couleursNoms[COULEURS_DU_JOURNAL[v.couleur]] || null;
+  const cle = COULEURS_DU_JOURNAL[v.couleur];
+  const couleur = cle === 'Liquoreux' ? t('liquoreux') : (T.couleursNoms[cle] || null);
   return [couleur, v.producteur].filter(Boolean).join(' · ');
 }
 
@@ -817,7 +826,7 @@ function blocLeChoix() {
       el('p', { class: 'surtitre' }, t(cave ? 'leChoixCave' : 'leChoix')),
       el('section', { class: `carte or vin heros${change ? ' change' : ''}` }, vin(heros, true),
         el('p', { class: 'pied' }, t('piedInvite')))),
-    n ? el('details', { class: 'autres' },
+    n ? el('details', { class: 'autres', open: etat.autresOuverts, ontoggle: (e) => { etat.autresOuverts = e.currentTarget.open; } },
       el('summary', {}, t('autresChoix', { n })),
       el('div', { class: 'pile' }, autres.map((v) => el('section', { class: 'carte vin' }, vin(v, false))), paire)) : null,
   );
@@ -1003,7 +1012,7 @@ function blocProfil() {
   );
 }
 
-function blocChoix() {
+function blocChoix({ lectureSeule = false } = {}) {
   if (!etat.choix.length) return null;
   const sansBoire = lire(CLE_MODE(), '') === 'sans_boire';
   const notes = lire(CLE_NOTES(), {});
@@ -1012,8 +1021,8 @@ function blocChoix() {
   return el('section', { class: 'carte or ce-soir' },
     el('p', { class: 'surtitre' }, t(etat.menu?.cave === true ? 'ceSoirOnOuvre' : 'ceSoirOnBoit')),
     etat.choix.map((v, i) => {
-      const libelle = `${v.nom}${v.millesime ? ` ${v.millesime}` : ''}`;
-      if (sansBoire) return el('p', { class: i === 0 ? 'nom grand' : 'nom' }, libelle);
+      const libelle = `${v.nom}${v.millesime && !String(v.nom).includes(String(v.millesime)) ? ` ${v.millesime}` : ''}`;
+      if (sansBoire || lectureSeule) return el('p', { class: i === 0 ? 'nom grand' : 'nom' }, libelle);
       if (notes[v.cle] !== undefined) {
         return el('p', { class: 'nom' }, `${libelle} — ${visages[valeurs.indexOf(notes[v.cle])] || '✓'} ${t('note')}`);
       }
@@ -1033,7 +1042,7 @@ function blocChoix() {
         n.visage === null ? null : el('div', { class: 'puces' }, [['yes', t('oui')], ['maybe', t('peutEtre')], ['no', t('non')]].map(([cle, lib]) => el('button', {
           class: 'puce', 'aria-pressed': n.racheter === cle ? 'true' : 'false', onclick: () => { n.racheter = n.racheter === cle ? null : cle; rendre(); },
         }, lib))),
-        el('button', { class: 'principal', disabled: n.visage === null, onclick: () => enregistrerLaNote(v, valeurs[n.visage], n.racheter) }, t('enregistrer')),
+        el('button', { class: 'principal', disabled: n.visage === null || n.envoi === true, 'aria-busy': n.envoi ? 'true' : null, onclick: () => enregistrerLaNote(v, valeurs[n.visage], n.racheter) }, t('enregistrer')),
       );
     }),
   );
@@ -1062,12 +1071,17 @@ async function enregistrerAuJournal(vin, note, racheter) {
 }
 
 async function enregistrerLaNote(vin, note, racheter) {
+  if (etat.noteEnCours?.envoi) return;
+  if (etat.noteEnCours) etat.noteEnCours.envoi = true;
+  rendre();
   try {
     await enregistrerAuJournal(vin, note, racheter);
     noterEvenement('invite_web_note');
   } catch (e) {
     // Sans compte possible, la note reste sur ce téléphone (blocGarder le dit).
     if (!(e instanceof SansSession)) {
+      if (etat.noteEnCours) etat.noteEnCours.envoi = false;
+      rendre();
       alert(t('noteEchec'));
       return;
     }
@@ -1274,6 +1288,7 @@ function rendre() {
     // Pas encore assis : s'asseoir d'abord. Assis, « Mes goûts et mon plat » (sa ligne à table).
     return afficher(entete, bandeau, blocAnnonce(),
       assis ? el('button', { class: 'lien', onclick: () => { etat.modeProfil = false; rendre(); } }, `← ${t('retourTable')}`) : null,
+      assis || estUnComptoir() ? null : blocChoix({ lectureSeule: true }),
       blocProfil(),
       assis || estUnComptoir() ? null : blocLeChoix(),
       blocATable(),
@@ -1339,7 +1354,12 @@ async function rafraichir() {
 
   const empreinte = JSON.stringify([etat.restaurant, etat.convives, etat.resultat, etat.choix, Boolean(etat.menu)]);
   if (empreinte === etat.empreinte) return;
+  // Seuls les convives ont changé (une arrivée, un plat) : le bandeau et « À table », pas tout l'écran (03/12).
+  const empreinteDuChoix = JSON.stringify([etat.restaurant, etat.resultat, etat.choix, Boolean(etat.menu)]);
+  const seulementLesConvives = etat.empreinte !== null && empreinteDuChoix === etat.empreinteDuChoix;
   etat.empreinte = empreinte;
+  etat.empreinteDuChoix = empreinteDuChoix;
+  if (seulementLesConvives) return redessinerLaTable();
   if (!lire(CLE_NOM(), '') || etat.modeProfil) {
     // Le formulaire ne bouge pas sous les doigts de l'invité : seuls la table et le podium.
     remplacer('annonce', blocAnnonce());

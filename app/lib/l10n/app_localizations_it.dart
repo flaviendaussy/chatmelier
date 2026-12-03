@@ -403,7 +403,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get loginTitle => 'Accedi';
 
   @override
-  String get loginTagline => 'Il sommelier della tua tavola';
+  String get loginTagline =>
+      'Il tuo sommelier, al ristorante, in negozio e a casa';
 
   @override
   String get loginTabMagicLink => '✉️ Link di Accesso';

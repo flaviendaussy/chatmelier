@@ -1,0 +1,145 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../shared/utils/accent_lisible.dart';
+import '../../../shared/utils/langue.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
+import '../../auth/presentation/palais_de_depart_sheet.dart';
+import '../../cellar/domain/wine.dart';
+import '../../menu_scan/domain/carte_de_la_cave.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
+
+/// « Est-ce pour moi ? » (03/12) : devant le rayon ou chez le caviste, l'étiquette lue, la réponse
+/// d'abord — « Pour votre palais : 82 % » et sa raison principale —, puis trois sorties limpides.
+///
+/// Le pourcentage est celui d'un vin de la carte au restaurant (`ExplicationDuScore`), sur le profil que la
+/// cave estime au vin : le même calcul partout. Un palais encore trop vide ne fait pas deviner un accord :
+/// on le dit, et on propose de le dessiner.
+class EstCePourMoi extends ConsumerWidget {
+  final Wine vin;
+  final VoidCallback? onAjouter;
+  final VoidCallback onBoire;
+  final VoidCallback onFermer;
+
+  const EstCePourMoi({super.key, required this.vin, required this.onAjouter, required this.onBoire, required this.onFermer});
+
+  static const _bordeaux = Color(0xFF8B1E3F);
+  static const _or = Color(0xFFD4AF37);
+
+  /// Le pourcentage et ses raisons pour [vin], nul si le palais ne suffit pas pour juger.
+  static ExplicationDuScore? juger(Wine vin, TasteProfile? palais) =>
+      palais == null ? null : ExplicationDuScore.expliquer(CarteDeLaCave.depuisLeVin(vin, id: 'etiquette'), palais);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final profils = ref.watch(tasteProfilesListProvider);
+    final palais = profils.valueOrNull?.where((p) => p.isPrimary).firstOrNull;
+    final e = juger(vin, palais);
+    final couleur = e == null
+        ? theme.colorScheme.onSurfaceVariant
+        : accentLisible(context, e.score >= ExplicationDuScore.seuilTaillePourVous ? const Color(0xFF2E7D32) : e.score >= 65 ? _or : const Color(0xFFE65100));
+    final raison = e?.raisons.firstOrNull?.phrase;
+
+    return Container(
+      key: const ValueKey('est-ce-pour-moi'),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _or.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _or.withValues(alpha: 0.7), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (e != null) ...[
+            Semantics(
+              label: tr('Pour votre palais : {p} %', 'For your palate: {p}%', {'p': e.score.round()}),
+              excludeSemantics: true,
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: tr('Pour votre palais : ', 'For your palate: ')),
+                  TextSpan(
+                    text: tr('{p} %', '{p}%', {'p': e.score.round()}),
+                    style: TextStyle(color: couleur, fontWeight: FontWeight.w900),
+                  ),
+                ]),
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              raison == null ? ExplicationDuScore.verdict(e.score) : '${ExplicationDuScore.verdict(e.score)} — $raison',
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.35),
+            ),
+          ] else if (profils.isLoading) ...[
+            Text(tr('Pour votre palais…', 'For your palate…'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          ] else ...[
+            Text(tr('Pour votre palais : pas encore', 'For your palate: not yet'),
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(
+              tr('Je ne connais pas encore assez vos goûts pour vous le dire. Dessinez votre palais en trente secondes, ou notez quelques vins.',
+                  'I don\'t know your taste well enough yet to tell you. Sketch your palate in thirty seconds, or rate a few wines.'),
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.35),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('dessiner-mon-palais'),
+                icon: const Icon(Icons.radar, size: 18),
+                label: Text(tr('Dessiner mon palais', 'Sketch my palate')),
+                onPressed: () => PalaisDeDepartSheet.montrer(context),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('pour-moi-ajouter'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _bordeaux,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  onPressed: onAjouter,
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: Text(tr('Ajouter à ma cave', 'Add to my cellar'), textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('pour-moi-boire'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accentLisible(context, _bordeaux),
+                    side: BorderSide(color: accentLisible(context, _bordeaux), width: 1.5),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  onPressed: onBoire,
+                  icon: const Icon(Icons.wine_bar_outlined, size: 18),
+                  label: Text(tr('Je le bois maintenant', 'I\'m drinking it now'), textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+          Center(
+            child: TextButton(
+              key: const ValueKey('pour-moi-fermer'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: onFermer,
+              child: Text(tr('Juste vérifier (fermer)', 'Just checking (close)')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

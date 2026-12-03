@@ -401,7 +401,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginTitle => 'Login';
 
   @override
-  String get loginTagline => 'The sommelier for your table';
+  String get loginTagline =>
+      'Your sommelier — eating out, in the shop and at home';
 
   @override
   String get loginTabMagicLink => '✉️ Sign-in Link';

@@ -21,6 +21,7 @@ import '../../menu_scan/domain/menu_wine.dart';
 import '../../menu_scan/presentation/carte_du_lieu_vue.dart';
 import '../../menu_scan/presentation/join_table_sheet.dart';
 import '../../notifications/presentation/noter_une_invitation.dart';
+import '../../prise_en_main/domain/usage_de_l_app.dart';
 import '../../prise_en_main/presentation/cibles_du_projecteur.dart';
 
 /// L'onglet « Ce soir » (V2.3 · E1) : ce qu'on fait d'un vin ce soir, au restaurant ou à
@@ -55,6 +56,17 @@ class CeSoirScreen extends ConsumerWidget {
             DateTime.now().difference(n.createdAt) < const Duration(hours: 18))
           n,
     ];
+
+    // Une cave vide (03/12) : « À la maison » se replie en une ligne, et « Vérifier une bouteille » — au
+    // supermarché, chez le caviste — prend sa place. Tant qu'on ne sait pas, rien ne bouge.
+    List<Bottle>? cave;
+    try {
+      cave = ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull;
+    } catch (_) {
+      cave = null; // sans préférences lisibles (un écran isolé) : comme une cave qu'on ne connaît pas encore
+    }
+    final caveVide = cave != null && !cave.any((b) => b.quantity > 0);
+    final verifier = caveVide || ref.watch(usageDeLAppProvider) == UsageDeLApp.dehors;
 
     return Scaffold(
       appBar: AppBar(
@@ -138,8 +150,33 @@ class CeSoirScreen extends ConsumerWidget {
                 if (choisie != null && context.mounted) await ouvrirLaCarteDuLieu(context, ref, choisie);
               },
             ),
+            if (verifier) ...[
+              const SizedBox(height: 22),
+              _Titre(tr('En magasin', 'In the shop')),
+              _GrandeAction(
+                key: const ValueKey('verifier-une-bouteille'),
+                icone: Icons.fact_check_outlined,
+                titre: tr('Vérifier une bouteille', 'Check a bottle'),
+                sousTitre: tr('Au supermarché, chez le caviste : photographiez l\'étiquette, je vous dis si elle est pour vous',
+                    'At the supermarket, at the wine shop: take a photo of the label, I\'ll tell you whether it suits you'),
+                couleur: const Color(0xFF2E7D32),
+                onTap: () => context.push('/scan'),
+              ),
+            ],
             const SizedBox(height: 22),
             _Titre(tr('À la maison', 'At home')),
+            if (caveVide)
+              _Ligne(
+                key: const ValueKey('cave-vide'),
+                icone: Icons.inventory_2_outlined,
+                couleur: _bordeaux,
+                titre: tr('Votre cave est encore vide', 'Your cellar is still empty'),
+                sousTitre: tr('Ajoutez vos bouteilles : je vous dirai quand les ouvrir, et laquelle avec votre plat',
+                    'Add your bottles: I\'ll tell you when to open them, and which one goes with your dish'),
+                fond: isDark ? const Color(0xFF2B1E22) : const Color(0xFFFBF0F2),
+                onTap: () => context.go('/'),
+              )
+            else ...[
             Row(
               children: [
                 Expanded(
@@ -177,6 +214,7 @@ class CeSoirScreen extends ConsumerWidget {
                 await ChoisirEnsemble.ouvrir(context, ref, bouteilles: bouteilles, nomDeLaCave: nom);
               },
             ),
+            ],
           ],
         ),
       ),
@@ -418,6 +456,7 @@ class _Ligne extends StatelessWidget {
   final IconData fin;
 
   const _Ligne({
+    super.key,
     required this.icone,
     required this.couleur,
     required this.titre,

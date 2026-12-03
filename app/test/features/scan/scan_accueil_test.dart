@@ -47,7 +47,7 @@ void main() {
     await t.tap(find.text('lire'));
     await t.pumpAndSettle();
     expect(find.textContaining('Bandol 2019'), findsOneWidget);
-    await t.tap(find.text('Oui, l\'ajouter'));
+    await t.tap(find.text('Oui, une bouteille'));
     await t.pumpAndSettle();
     await t.tap(find.text('lire'));
     await t.pumpAndSettle();

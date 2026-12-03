@@ -17,6 +17,8 @@ import '../../../shared/services/cellar_location_service.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/bottle_size.dart';
+import '../../cellar/domain/wine.dart';
+import 'est_ce_pour_moi.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../data/scan_service.dart';
 import '../domain/completion_par_le_web.dart';
@@ -77,6 +79,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   List<String> _sourcesWeb = const [];
   List<String> _completesWeb = const [];
 
+  /// Ce que la lecture (ou la fiche reprise) a écrit : seul ce que la personne tape ensuite mérite qu'on lui
+  /// demande avant de fermer. Une étiquette juste vérifiée se ferme sans « Abandonner la saisie ? » (03/12).
+  String _saisieDeDepart = '|||';
+
+  String _saisie() => [_nameCtrl, _producerCtrl, _vintageCtrl, _priceCtrl].map((c) => c.text.trim()).join('|');
+
+  /// La personne a-t-elle tapé quelque chose depuis la lecture ? Tenu à jour à chaque frappe : le garde de
+  /// la fermeture se décide au dessin de l'écran, qu'une frappe seule ne refait pas.
+  bool _saisieModifiee = false;
+
+  void _retenirLaSaisie() {
+    _saisieDeDepart = _saisie();
+    _saisieModifiee = false;
+  }
+
+  void _surLaSaisie() {
+    final modifiee = _saisie() != _saisieDeDepart;
+    if (modifiee != _saisieModifiee && mounted) setState(() => _saisieModifiee = modifiee);
+  }
+
   Bottle? _duplicateBottle;
   bool _dismissDuplicate = false;
   bool _ignoreUndetected = false;
@@ -99,6 +121,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   @override
   void initState() {
     super.initState();
+    for (final c in [_nameCtrl, _producerCtrl, _vintageCtrl, _priceCtrl]) {
+      c.addListener(_surLaSaisie);
+    }
     AdMobService().assurerUnePubPrete();
     if (widget.prefillBottle != null) {
       _prefillFromExisting(widget.prefillBottle!);
@@ -240,6 +265,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (w?.alcoholPct != null) {
       _alcoholPctCtrl.text = w!.alcoholPct!.toStringAsFixed(w.alcoholPct! % 1 == 0 ? 0 : 1);
     }
+    _retenirLaSaisie();
   }
 
   Future<ScanResult?> _analyzeImage({bool runPrompts = true}) async {
@@ -341,6 +367,41 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     // Le prix d'achat n'est pas la valeur de marché : on ne le préremplit plus avec
     // une estimation (30/09). La personne saisit ce qu'elle a payé.
     _rechercheWeb = _RechercheWeb.aucune;
+    _retenirLaSaisie();
+  }
+
+  /// Le vin de la fiche, tel qu'elle le dit en ce moment : pour juger s'il est pour soi.
+  Wine _vinDeLaFiche() {
+    final lu = _scanResult;
+    return Wine(
+      id: 'etiquette',
+      name: _nameCtrl.text.trim(),
+      producer: _producerCtrl.text.trim(),
+      type: _wineType,
+      country: _countryCtrl.text.trim(),
+      region: _regionCtrl.text.trim(),
+      appellation: _appellationCtrl.text.trim(),
+      classification: lu?.classification,
+      vintage: int.tryParse(_vintageCtrl.text.trim()),
+      alcoholPct: double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.')),
+      grapes: lu?.grapes ?? const [],
+    );
+  }
+
+  /// « Je le bois maintenant » : le vin entre au journal, sans toucher à la cave.
+  void _boireMaintenant() {
+    final vintage = int.tryParse(_vintageCtrl.text.trim());
+    ExternalTastingDialog.show(
+      context,
+      wineName: _nameCtrl.text.trim(),
+      producer: _producerCtrl.text.trim(),
+      vintage: vintage,
+      region: _regionCtrl.text.trim(),
+      appellation: _appellationCtrl.text.trim(),
+      country: _countryCtrl.text.trim(),
+      wineType: _wineType,
+      photoUrl: widget.imagePath.isNotEmpty ? widget.imagePath : null,
+    );
   }
 
   /// Ce que la fiche dit en ce moment : la lecture de l'étiquette, corrigée par la personne.
@@ -392,6 +453,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         _sourcesWeb = trouve.sources;
         _completesWeb = trouve.completes;
         _rechercheWeb = _RechercheWeb.trouve;
+        _retenirLaSaisie();
       });
     } catch (e) {
       AppLogger.warning('SCAN_WEB', 'Recherche sur le web interrompue : $e');
@@ -802,7 +864,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       barrierDismissible: false,
       builder: (_) => _DialogueDuMillesime(l10n: AppLocalizations.of(context), isFr: Localizations.localeOf(context).languageCode == 'fr'),
     );
-    if (choix != null && mounted) _vintageCtrl.text = choix;
+    if (choix != null && mounted) {
+      _vintageCtrl.text = choix;
+      _retenirLaSaisie();
+    }
   }
 
   String _normalizeWineType(String type) {
@@ -1339,10 +1404,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       );
     }
 
-    final hasUnsavedData = _nameCtrl.text.trim().isNotEmpty ||
-        _producerCtrl.text.trim().isNotEmpty ||
-        _vintageCtrl.text.trim().isNotEmpty ||
-        _priceCtrl.text.trim().isNotEmpty;
+    // Seulement ce que la personne a tapé depuis la lecture : une étiquette vérifiée se referme d'un geste.
+    final hasUnsavedData = _saisieModifiee;
 
     return PopScope(
       canPop: !hasUnsavedData,
@@ -1398,21 +1461,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           else ...[
             IconButton(
               icon: const Icon(Icons.restaurant_menu, color: Color(0xFFE65100)),
-              tooltip: trSi(isFr, 'Déguster hors-cave (Restaurant/Amis)', 'Taste outside cellar (Restaurant/Friends)'),
-              onPressed: () {
-                final vintage = int.tryParse(_vintageCtrl.text.trim());
-                ExternalTastingDialog.show(
-                  context,
-                  wineName: _nameCtrl.text.trim(),
-                  producer: _producerCtrl.text.trim(),
-                  vintage: vintage,
-                  region: _regionCtrl.text.trim(),
-                  appellation: _appellationCtrl.text.trim(),
-                  country: _countryCtrl.text.trim(),
-                  wineType: _wineType,
-                  photoUrl: widget.imagePath.isNotEmpty ? widget.imagePath : null,
-                );
-              },
+              tooltip: tr('Je le bois maintenant', 'I\'m drinking it now'),
+              onPressed: _boireMaintenant,
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -1436,6 +1486,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // « Est-ce pour moi ? » (03/12) : l'étiquette lue, la réponse d'abord, et trois sorties.
+            if (widget.prefillBottle == null && _scanResult != null && _nameCtrl.text.trim().isNotEmpty)
+              EstCePourMoi(
+                vin: _vinDeLaFiche(),
+                onAjouter: _isSaving ? null : _saveBottle,
+                onBoire: _boireMaintenant,
+                onFermer: () => context.pop(),
+              ),
             // DUPLICATE SUGGESTION BANNER
             if (_duplicateBottle != null && !_dismissDuplicate) ...[
               Builder(
@@ -2209,28 +2267,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               width: double.infinity,
               height: 50,
               child: OutlinedButton.icon(
-                onPressed: () {
-                  final vintage = int.tryParse(_vintageCtrl.text.trim());
-                  ExternalTastingDialog.show(
-                    context,
-                    wineName: _nameCtrl.text.trim(),
-                    producer: _producerCtrl.text.trim(),
-                    vintage: vintage,
-                    region: _regionCtrl.text.trim(),
-                    appellation: _appellationCtrl.text.trim(),
-                    country: _countryCtrl.text.trim(),
-                    wineType: _wineType,
-                    photoUrl: widget.imagePath.isNotEmpty ? widget.imagePath : null,
-                  );
-                },
+                onPressed: _boireMaintenant,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF8B1E3F),
                   side: const BorderSide(color: Color(0xFF8B1E3F), width: 1.5),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                icon: const Icon(Icons.restaurant, size: 18),
+                icon: const Icon(Icons.wine_bar_outlined, size: 18),
                 label: Text(
-                  tr('Dégusté hors cave (Chez des proches, resto...)', 'Tasted outside the cellar (friends, restaurant...)'),
+                  tr('Je le bois maintenant', 'I\'m drinking it now'),
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -2241,7 +2286,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 onPressed: () => context.pop(),
                 icon: const Icon(Icons.close, size: 18, color: Colors.grey),
                 label: Text(
-                  tr('Annuler et fermer sans ajouter', 'Cancel and close without adding'),
+                  tr('Juste vérifier (fermer)', 'Just checking (close)'),
                   style: const TextStyle(color: Colors.grey, fontSize: 14),
                 ),
               ),

@@ -403,7 +403,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get loginTitle => 'Iniciar Sesión';
 
   @override
-  String get loginTagline => 'El sumiller de tu mesa';
+  String get loginTagline =>
+      'Tu sumiller, en el restaurante, en la tienda y en casa';
 
   @override
   String get loginTabMagicLink => '✉️ Enlace de Acceso';

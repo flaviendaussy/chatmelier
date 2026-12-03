@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:chatmelier/features/ce_soir/presentation/ce_soir_screen.dart';
+import 'package:chatmelier/features/cellar/domain/bottle.dart';
+import 'package:chatmelier/shared/providers/cellar_provider.dart';
 import 'package:chatmelier/features/friends/data/friends_repository.dart';
 import 'package:chatmelier/features/friends/domain/user_notification.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
@@ -92,6 +94,44 @@ void main() {
     await tester.tap(find.text('Scanner la carte des vins'));
     await tester.pumpAndSettle();
     expect(ouvert, '/scan/menu');
+  });
+
+  testWidgets('cave vide : « À la maison » se replie, « Vérifier une bouteille » ouvre le scan (03/12)', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    String? ouvert;
+    final routeur = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
+      GoRoute(path: '/scan', builder: (_, __) {
+        ouvert = '/scan';
+        return const Scaffold(body: Text('Étiquette'));
+      }),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentCellarIdProvider.overrideWith((ref) => _Cave('cave')),
+        bottlesProvider.overrideWith((ref, id) async => const <Bottle>[]),
+      ],
+      child: MaterialApp.router(
+        locale: const Locale('fr'),
+        localizationsDelegates: kAppLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: routeur,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Votre cave est encore vide'), findsOneWidget);
+    for (final absent in ['Ouvrir une bouteille', 'Quel vin pour mon plat ?', 'Choisir ensemble']) {
+      expect(find.text(absent), findsNothing, reason: '$absent demande des bouteilles');
+    }
+    double y(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(y('Vérifier une bouteille'), lessThan(y('À LA MAISON')));
+    await tester.tap(find.text('Vérifier une bouteille'));
+    await tester.pumpAndSettle();
+    expect(ouvert, '/scan');
   });
 
   testWidgets('plusieurs cartes passées : une seule ligne, et leur liste déroulante (11/10)', (tester) async {
@@ -234,4 +274,11 @@ void main() {
     expect(ardoise.copie(restaurantName: 'Chez Paul').ardoise, isTrue);
     expect(ScannedMenu.fromJson(ardoise.copie().toJson()..remove('ardoise')).ardoise, isFalse);
   });
+}
+
+class _Cave extends StateNotifier<String?> implements CurrentCellarNotifier {
+  _Cave(super.state);
+
+  @override
+  void selectCellar(String? cellarId) => state = cellarId;
 }

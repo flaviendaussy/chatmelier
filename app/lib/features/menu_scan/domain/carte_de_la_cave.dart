@@ -49,8 +49,11 @@ class CarteDeLaCave {
 
   /// Une bouteille de cave, telle que la table la lit. Son identifiant est celui de la
   /// bouteille : l'hôte la retrouve pour l'ouvrir.
-  static MenuWine versLaTable(Bottle b, {int? annee}) {
-    final w = b.wine!;
+  static MenuWine versLaTable(Bottle b, {int? annee}) => depuisLeVin(b.wine!, id: b.id, annee: annee);
+
+  /// Un vin, tel qu'une carte le présenterait, avec le profil que la cave lui estime : une étiquette
+  /// qu'on vient de lire se juge alors comme un vin de la carte (« Est-ce pour moi ? », 03/12).
+  static MenuWine depuisLeVin(Wine w, {required String id, int? annee}) {
     final r = ProfilDuVinDeCave.estimer(w, annee: annee);
     final cepages = [for (final g in w.grapes) g.name];
     // La douceur que la cave calcule, classification comprise : une carte ne la connaît pas,
@@ -67,7 +70,7 @@ class CarteDeLaCave {
     final rouge = TasteProfile.familleDe(w.type) == FamillesDeVins.rouge;
     final maturite = w.windowStatus;
     return MenuWine(
-      id: b.id,
+      id: id,
       name: w.name,
       producer: w.producer ?? '',
       vintage: w.vintage,

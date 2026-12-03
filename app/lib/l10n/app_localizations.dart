@@ -831,7 +831,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginTagline.
   ///
   /// In en, this message translates to:
-  /// **'The sommelier for your table'**
+  /// **'Your sommelier — eating out, in the shop and at home'**
   String get loginTagline;
 
   /// No description provided for @loginTabMagicLink.

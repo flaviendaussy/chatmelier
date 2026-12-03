@@ -379,7 +379,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    l10n?.loginTagline ?? tr('Votre cave à vin intelligente et partagée', 'Your smart, shared wine cellar'),
+                    l10n?.loginTagline ?? tr('Votre sommelier, au restaurant, en magasin et à la maison', 'Your sommelier — eating out, in the shop and at home'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -387,9 +387,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                   ),
                   const SizedBox(height: 16),
 
-                  // 🍽️ Les parcours invités sans compte : sur la page web seulement (V2.4 · R2). L'app
-                  // installée exige un compte dès la première ouverture ; le web recrute.
-                  if (kIsWeb) ...[
+                  // 🍽️ Rejoindre une table, sans compte : sur la page web et dans l'app (03/12). Le reste de
+                  // l'app installée demande un compte (V2.4 · R2) ; la soirée, elle, se garde ensuite d'un geste.
+                  ...[
                     // 🍽️ Section Invité / Restaurant (Accès immédiat sans compte)
                     Container(
                       margin: const EdgeInsets.only(bottom: 20),
@@ -458,12 +458,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                         ],
                       ),
                     ),
-                  ] else
+                  ],
+                  if (!kIsWeb)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 20),
                       child: Text(
-                        tr('Créez votre compte pour garder votre cave, vos dégustations et votre palais.',
-                            'Create your account to keep your cellar, your tastings and your palate.'),
+                        tr('Un compte garde votre palais, vos dégustations et, si vous en avez une, votre cave.',
+                            'An account keeps your palate, your tastings and, if you have one, your cellar.'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),

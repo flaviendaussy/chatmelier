@@ -517,6 +517,9 @@ void main() {
 
       // Tap password tab
       final passwordTab = find.text('🔑 Mot de passe');
+      // « Rejoindre une table », sans compte, est aussi sur le téléphone depuis le 03/12 : l'onglet descend.
+      await tester.ensureVisible(passwordTab);
+      await tester.pumpAndSettle();
       await tester.tap(passwordTab);
       await tester.pumpAndSettle();
 

@@ -406,7 +406,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           
           // Target focus reticle with clear aspect guidance
           // Quatre coins dorés et un discret faisceau (03/12), plutôt qu'un cadre blanc fermé.
+          // Le viseur se regarde, il ne se touche pas (03/12) : les gestes passent à la caméra dessous.
           Center(
+            child: IgnorePointer(
             child: ViseurDore(
               largeur: 290,
               hauteur: 420,
@@ -449,7 +451,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
           ),
 
           // Top action bar

@@ -632,6 +632,9 @@ function noterEvenement(type) {
 // ---------------------------------------------------------------------------
 const params = new URLSearchParams(location.search);
 const etat = {
+  // Les actions réseau en cours, par groupe de boutons (03/12) : le verrou survit au sondage des 6 s, qui
+  // redessine l'écran et créait des boutons neufs, déverrouillés.
+  enCours: new Set(),
   code: (params.get('t') || params.get('table') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6),
   restaurant: '',
   convives: [],
@@ -694,15 +697,29 @@ function el(balise, attributs = {}, ...enfants) {
 
 // Une action réseau à la fois par bouton (03/12) : verrouillé, un anneau doré, et le verrou tombe à la fin
 // (même en erreur). Zéro double envoi, zéro clic mort.
-async function avecAttente(bouton, action) {
+async function avecAttente(bouton, action, groupe = null) {
   if (bouton?.getAttribute('aria-busy') === 'true') return undefined;
+  if (groupe && etat.enCours.has(groupe)) return undefined;
+  if (groupe) {
+    etat.enCours.add(groupe);
+    // Tout le groupe se verrouille (les cinq visages d'un verre, les trois façons de s'asseoir) ; seul le
+    // bouton touché porte l'anneau.
+    document.querySelectorAll('[data-groupe]').forEach((b) => { if (b.dataset.groupe === groupe) b.disabled = true; });
+  }
   if (bouton) { bouton.setAttribute('aria-busy', 'true'); bouton.disabled = true; }
   try {
     return await action();
   } finally {
+    if (groupe) {
+      etat.enCours.delete(groupe);
+      document.querySelectorAll('[data-groupe]').forEach((b) => { if (b.dataset.groupe === groupe && b !== bouton) b.disabled = false; });
+    }
     if (bouton?.isConnected) { bouton.removeAttribute('aria-busy'); bouton.disabled = false; }
   }
 }
+
+// Un bouton d'un groupe, créé verrouillé si le groupe travaille encore (un sondage l'a redessiné).
+const occupe = (groupe) => etat.enCours.has(groupe);
 
 const racine = document.getElementById('app');
 function afficher(...blocs) {
@@ -1032,20 +1049,22 @@ function blocProfil() {
         if (etat.plat) e.currentTarget.setAttribute('aria-pressed', 'true');
       },
     }, libelle))),
-    el('button', { class: 'principal', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({})) }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
-    assis ? null : el('button', { class: 'lien', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true })) }, t('justeMonPrenom')),
+    el('button', { class: 'principal', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({}), 'profil') }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
+    assis ? null : el('button', { class: 'lien', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true }), 'profil') }, t('justeMonPrenom')),
     lire(CLE_MODE(), '') === 'sans_boire' ? null
-      : el('button', { class: 'lien', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true, neBoitPas: true })) }, t('jeNeBoisPas')),
+      : el('button', { class: 'lien', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true, neBoitPas: true }), 'profil') }, t('jeNeBoisPas')),
   );
 }
 
 function blocChoix({ lectureSeule = false } = {}) {
-  if (!etat.choix.length) return null;
+  // Toujours un emplacement (03/12) : le sondage y redessine « Ce soir, on boit » sous les yeux de qui n'est
+  // pas encore assis, dès que l'hôte prend la bouteille.
+  if (!etat.choix.length) return lectureSeule ? el('div', { id: 'choix' }) : null;
   const sansBoire = lire(CLE_MODE(), '') === 'sans_boire';
   const notes = lire(CLE_NOTES(), {});
   const visages = ['😖', '😕', '😐', '😊', '😍'];
   const valeurs = [2.5, 4.5, 6.5, 8, 9.5];
-  return el('section', { class: 'carte or ce-soir' },
+  return el('section', { class: 'carte or ce-soir', id: lectureSeule ? 'choix' : null },
     el('p', { class: 'surtitre' }, t(etat.menu?.cave === true ? 'ceSoirOnOuvre' : 'ceSoirOnBoit')),
     etat.choix.map((v, i) => {
       const libelle = `${v.nom}${v.millesime && !String(v.nom).includes(String(v.millesime)) ? ` ${v.millesime}` : ''}`;
@@ -1140,7 +1159,7 @@ function blocGarder() {
     el('p', { class: 'discret' }, t('garderAide')),
     (etat.codeReprise ||= codeDejaObtenu())
       ? [el('label', {}, t('codeReprise')), el('p', { class: 'code-reprise' }, etat.codeReprise)]
-      : el('button', { class: 'principal', onclick: (e) => avecAttente(e.currentTarget, obtenirUnCode) }, t('garderBouton')),
+      : el('button', { class: 'principal', 'data-groupe': 'code', disabled: occupe('code'), onclick: (e) => avecAttente(e.currentTarget, obtenirUnCode, 'code') }, t('garderBouton')),
     ios && !APP_STORE ? el('p', { class: 'discret' }, t('iphone')) : installer,
   );
 }
@@ -1181,7 +1200,8 @@ const NOTES_DES_VISAGES = [2.5, 4.5, 6.5, 8, 9.5];
 const visageDe = (n) => VISAGES[n >= 9 ? 4 : n >= 7.5 ? 3 : n >= 5.5 ? 2 : n >= 3.5 ? 1 : 0];
 // La clé de `MenuWine.cacheKey` : la même chez l'hôte et chez chaque invité.
 const cleDuVin = (w) => `${String(w.name || '').trim().toLowerCase()}__${String(w.producer || '').trim().toLowerCase()}__${w.vintage ?? 0}__${String(w.wine_type || '').trim().toLowerCase()}`;
-const nomDuVin = (w) => `${w.name}${w.vintage ? ` ${w.vintage}` : ''}`;
+// Un nom qui porte déjà son millésime (« Morgon 2022 ») ne le répète pas (03/12).
+const nomDuVin = (w) => `${w.name}${w.vintage && !String(w.name || '').includes(String(w.vintage)) ? ` ${w.vintage}` : ''}`;
 
 function prixDuVerre(w) {
   const g = Array.isArray(w.glass_prices) ? w.glass_prices[0] : null;
@@ -1258,7 +1278,8 @@ function blocComptoir() {
             ? el('button', { class: 'lien', onclick: () => { etat.verreEnCours = cle; rendre(); } }, `${visageDe(miens)} ${t('note')} · ${t('changer')}`)
             : el('div', { class: 'visages' }, VISAGES.map((f, i) => el('button', {
                 class: 'visage', 'aria-label': `${NOTES_DES_VISAGES[i]} / 10`,
-                onclick: (e) => avecAttente(e.currentTarget, () => noterUnVerre(w, NOTES_DES_VISAGES[i])),
+                'data-groupe': `verre:${cle}`, disabled: occupe(`verre:${cle}`),
+                onclick: (e) => avecAttente(e.currentTarget, () => noterUnVerre(w, NOTES_DES_VISAGES[i]), `verre:${cle}`),
               }, f))),
         );
       }),
@@ -1393,6 +1414,7 @@ async function rafraichir() {
     // Le formulaire ne bouge pas sous les doigts de l'invité : seuls la table et le podium.
     remplacer('annonce', blocAnnonce());
     if (estUnComptoir()) return remplacer('convives', blocATable());
+    if (!lire(CLE_NOM(), '')) remplacer('choix', blocChoix({ lectureSeule: true }));
     remplacer('convives', blocATable());
     remplacer('podium', blocLeChoix());
   } else {

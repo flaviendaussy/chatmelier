@@ -23,15 +23,16 @@ class StylizedChatmelierQr extends StatelessWidget {
     required this.sessionId,
     this.customUrl,
     this.size = 250,
-    this.title = 'BLIND BATTLE CHATMELIER',
-    this.icon = Icons.sports_esports_rounded,
+    // Les défauts d'une table (03/12) : la bataille à l'aveugle, dont ce QR venait, n'existe plus.
+    this.title = 'CHATMELIER',
+    this.icon = Icons.wine_bar_rounded,
     this.shareMessage,
     this.shareSubject,
     this.afficherLeCode = true,
   });
 
   String get targetUrl =>
-      customUrl ?? 'https://chatmelier.github.io/blind?session=$sessionId';
+      customUrl ?? 'https://chatmelier.github.io/table/?t=$sessionId';
 
   @override
   Widget build(BuildContext context) {
@@ -199,9 +200,9 @@ class StylizedChatmelierQr extends StatelessWidget {
             label: Text(tr('Partager le lien aux convives', 'Share the link with your guests')),
             onPressed: () {
               final msg = shareMessage ??
-                  tr('Rejoins ma dégustation à l\'aveugle Chatmelier ! Entre le code {code} ou clique ici : {lien}',
-                      'Join my Chatmelier blind tasting! Enter the code {code} or tap here: {lien}', {'code': sessionId, 'lien': targetUrl});
-              final subj = shareSubject ?? tr('Blind Battle Chatmelier - Code {code}', 'Chatmelier Blind Battle - Code {code}', {'code': sessionId});
+                  tr('Rejoins ma table Chatmelier ! Entre le code {code} ou touche ici : {lien}',
+                      'Join my Chatmelier table! Enter the code {code} or tap here: {lien}', {'code': sessionId, 'lien': targetUrl});
+              final subj = shareSubject ?? tr('Table Chatmelier - Code {code}', 'Chatmelier table - Code {code}', {'code': sessionId});
               Share.share(msg, subject: subj);
             },
           ),

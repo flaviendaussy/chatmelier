@@ -247,7 +247,16 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
           // 1. MES AMIS
           friendsAsync.when(
             loading: () => const SqueletteDeListe(lignes: 4),
-            error: (err, _) => Center(child: Text(tr('Erreur: {err}', 'Error: {err}', {'err': err}))),
+            // Hors ligne (03/12) : les proches sans l'app restent là, ils vivent sur le téléphone.
+            error: (err, _) => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(tr('Vos amis ne se chargent pas pour le moment. Vérifiez votre connexion.', 'Your friends can\'t be loaded right now. Check your connection.'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                const SizedBox(height: 16),
+                _proches(),
+              ],
+            ),
             data: (friends) => _buildFriendsList(friends, isDark),
           ),
 
@@ -288,8 +297,9 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
 
   Widget _buildFriendsList(List<Friend> friends, bool isDark) {
     if (friends.isEmpty) {
+      // Défilant (03/12) : en grands caractères ou à l'horizontale, l'état vide débordait.
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

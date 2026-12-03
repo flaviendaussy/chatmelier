@@ -257,7 +257,8 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
       appBar: AppBar(
         title: Text(tr('Importer une liste Excel / CSV', 'Import an Excel / CSV list')),
         actions: [
-          if (_candidates.isNotEmpty)
+          // Pas pendant l'entrée en cave (03/12) : recommencer à mi-chemin laissait un import à moitié fait.
+          if (_candidates.isNotEmpty && !_isImporting)
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: tr('Recommencer l\'import', 'Start the import again'),

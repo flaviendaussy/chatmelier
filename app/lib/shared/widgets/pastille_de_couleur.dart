@@ -49,14 +49,18 @@ class PastilleDeCouleur extends StatelessWidget {
       label: couleurDeVin.nom,
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 18),
-        height: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        alignment: Alignment.center,
+        // Une hauteur minimale, pas fixe (03/12) : en grands caractères, la lettre ne se coupe plus.
+        constraints: const BoxConstraints(minWidth: 18, minHeight: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
         decoration: BoxDecoration(color: couleur, borderRadius: BorderRadius.circular(5)),
-        child: Text(
-          couleurDeVin.abrege,
-          style: TextStyle(fontSize: 9.5, height: 1, fontWeight: FontWeight.w800, color: fonce ? Colors.white : const Color(0xFF2B1D0E)),
+        // Centrée sans s'étirer : la pastille garde la taille de sa lettre, même dans une ligne haute.
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            couleurDeVin.abrege,
+            style: TextStyle(fontSize: 9.5, height: 1, fontWeight: FontWeight.w800, color: fonce ? Colors.white : const Color(0xFF2B1D0E)),
+          ),
         ),
       ),
     );

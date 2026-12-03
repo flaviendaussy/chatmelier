@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/services/croissance.dart';
@@ -246,10 +247,8 @@ class _KeepEveningSheetState extends ConsumerState<KeepEveningSheet> {
                       RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 child: _enCours
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                    // Blanc sur le bouton plein (03/12) : l'anneau par défaut ne se voyait pas.
+                    ? const AnneauDeBouton(couleur: Colors.white)
                     : Text(trSi(isFr, 'Garder ma soirée', 'Keep my evening')),
               ),
               Center(

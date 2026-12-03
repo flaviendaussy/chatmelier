@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -118,7 +119,7 @@ class _SaisieDuCodeState extends ConsumerState<SaisieDuCode> {
               key: const Key('valider_le_code'),
               onPressed: _enCours ? null : _valider,
               child: _enCours
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const AnneauDeBouton(couleur: Colors.white)
                   : Text(tr('Valider', 'Confirm')),
             ),
           ],

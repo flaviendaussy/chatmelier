@@ -269,7 +269,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${v.vin.name}${v.vin.vintage != null ? ' ${v.vin.vintage}' : ''}',
+                  BilanDuComptoir.nomDuVin(v.vin),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),

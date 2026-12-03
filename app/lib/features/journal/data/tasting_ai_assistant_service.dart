@@ -362,14 +362,14 @@ class TastingAiAssistantService {
     } else if (p < 60) {
       priceBracket = '30 € - 60 € (Grande cuvée)';
     } else {
-      priceBracket = 'Plus de 60 € (Flacon d\'exception)';
+      priceBracket = 'Plus de 60 € (bouteille d\'exception)';
     }
 
     final priceBrackets = [
       'Moins de 15 € (Plaisir immédiat)',
       '15 € - 30 € (Belle découverte)',
       '30 € - 60 € (Grande cuvée)',
-      'Plus de 60 € (Flacon d\'exception)',
+      'Plus de 60 € (bouteille d\'exception)',
     ];
 
     return BlindQuizData(

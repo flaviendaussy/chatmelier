@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'keep_evening_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -190,8 +191,8 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
               if (_sansCompte()) ...[
                 const SizedBox(height: 10),
                 Text(
-                  tr('Pour la garder, créez votre compte (ou connectez-vous) : elle s\'y rattachera.',
-                      'To keep it, create your account (or sign in): it will be attached to it.'),
+                  tr('Pour la garder, créez votre compte : elle s\'y rattachera.',
+                      'To keep it, create your account: it will be attached to it.'),
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
@@ -244,7 +245,7 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
               FilledButton.icon(
                 onPressed: (!pret || _enCours) ? null : _reprendre,
                 icon: _enCours
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const AnneauDeBouton(couleur: Colors.white)
                     : const Icon(Icons.restore_rounded),
                 label: Text(tr('Retrouver ma soirée', 'Recover my evening')),
                 style: FilledButton.styleFrom(

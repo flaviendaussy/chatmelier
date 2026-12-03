@@ -1553,8 +1553,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get tastingFlavorOriginsTitle =>
-      'Origine des Goûts & Secrets du Flacon';
+  String get tastingFlavorOriginsTitle => 'Origine des goûts & secrets du vin';
 
   @override
   String get tastingFlavorOriginsSubtitle =>
@@ -1601,7 +1600,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tastingWhatYouDetected => 'CE QUE VOUS AVEZ DÉCELÉ :';
 
   @override
-  String get tastingArchetypeSignature => 'SIGNATURE ARCHÉTYPALE DU FLACON :';
+  String get tastingArchetypeSignature => 'SIGNATURE ARCHÉTYPALE DU VIN :';
 
   @override
   String get tastingHiddenNuancesTitle =>

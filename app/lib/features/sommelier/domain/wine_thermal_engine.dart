@@ -223,7 +223,7 @@ class WineThermalEngine {
         break;
       case ThermalAction.iceBucket:
         actionTitle = tr('Seau à glace express', 'Quick ice bucket');
-        actionDesc = tr('Plongez le flacon dans un mélange d\'eau fraîche et de glaçons pendant {duration} min.', 'Plunge the bottle into iced water for {duration} min.', {'duration': duration});
+        actionDesc = tr('Plongez la bouteille dans un mélange d\'eau fraîche et de glaçons pendant {duration} min.', 'Plunge the bottle into iced water for {duration} min.', {'duration': duration});
         timeline.add(tr('Placer dans le seau à glace pendant {duration} minutes.', 'Ice bucket for {duration} minutes.', {'duration': duration}));
         timeline.add(tr('Servir frais à {v1}°C.', 'Serve chilled at {v1}°C.', {'v1': targetTemp.toStringAsFixed(1)}));
         break;

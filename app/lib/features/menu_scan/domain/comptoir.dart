@@ -108,5 +108,10 @@ class BilanDuComptoir {
     ];
   }
 
-  static String _nom(MenuWine w) => '${w.name}${w.vintage != null ? ' ${w.vintage}' : ''}';
+  static String _nom(MenuWine w) => nomDuVin(w);
+
+  /// Le nom d'un vin et son millésime, une fois (03/12) : un nom qui le porte déjà (« Morgon 2022 ») ne le
+  /// répète pas — comme la page web.
+  static String nomDuVin(MenuWine w) =>
+      '${w.name}${w.vintage != null && !w.name.contains('${w.vintage}') ? ' ${w.vintage}' : ''}';
 }

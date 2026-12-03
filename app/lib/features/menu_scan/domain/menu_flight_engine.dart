@@ -345,7 +345,7 @@ class MenuFlightEngine {
         titreDuFlight = (n) => grand
             ? trSi(fr, 'Grand Flight 100% Rouges ({verres})', 'Grand 100% Red Flight ({verres})', {'verres': _verres(n, fr)})
             : trSi(fr, 'Flight 100% Rouges ({verres})', '100% Red Flight ({verres})', {'verres': _verres(n, fr)});
-        // « Aux flacons de noble garde » promettait un vin de garde au bout, fût-il un
+        // l'ancien « Aux bouteilles de noble garde » promettait un vin de garde au bout, fût-il un
         // Côtes-du-Rhône de l'année : on ne promet que ce que l'ordre garantit.
         storyline = trSi(fr, 'Les rouges de {restName}, du plus souple au plus structuré.', 'The reds of {restName}, from the silkiest to the most structured.', {'restName': restName});
 

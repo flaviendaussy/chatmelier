@@ -666,7 +666,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                             ],
                           ),
                         ],
-                        const SizedBox(height: 16),
                         // « Débriefing œnologique & secrets moléculaires » retiré (Flavien, 03/12).
                       ],
                     ),

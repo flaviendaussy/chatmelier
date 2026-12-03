@@ -111,7 +111,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
             icon: Icons.people_outline,
             color: const Color(0xFF10B981),
             title: tr('Caves partagées & Amis', 'Shared cellars & friends'),
-            subtitle: tr('Être prévenu quand un proche sort un flacon ou vous invite.', 'Know when someone close opens a bottle or invites you.'),
+            subtitle: tr('Être prévenu quand un proche ouvre une bouteille ou vous invite.', 'Know when someone close opens a bottle or invites you.'),
           ),
           if (refusees) ...[
             const SizedBox(height: 16),

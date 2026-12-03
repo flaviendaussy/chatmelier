@@ -2462,7 +2462,7 @@ class WineFoodMatcher {
     }
 
     return dire(
-      'Pour ce mets, préférez un vin harmonieux et adapté au profil de cuisson plutôt qu\'un flacon dont les tanins ou l\'acidité entreraient en conflit avec le plat.',
+      'Pour ce mets, préférez un vin harmonieux et adapté au profil de cuisson plutôt qu\'un vin dont les tanins ou l\'acidité entreraient en conflit avec le plat.',
       'For this dish, prefer a harmonious wine tailored to the cooking style rather than a bottle whose tannins or acidity would conflict with the meal.',
       'Para este plato, prefiera un vino armonioso y adaptado al tipo de cocción antes que una botella cuyos taninos o acidez entren en conflicto con la comida.',
       'Per questo piatto, preferisci un vino armonioso e adatto alla cottura, piuttosto che una bottiglia i cui tannini o la cui acidità entrerebbero in conflitto con il piatto.',

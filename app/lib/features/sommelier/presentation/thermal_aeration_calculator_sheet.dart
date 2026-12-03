@@ -83,7 +83,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
           SnackBar(
             backgroundColor: const Color(0xFFD4AF37),
             content: Text(
-              tr('🍷 Température de service atteinte ! Dégustez votre flacon.', '🍷 Serving temperature reached! Enjoy your bottle.'),
+              tr('🍷 Température de service atteinte ! Dégustez votre vin.', '🍷 Serving temperature reached! Enjoy your bottle.'),
               style: const TextStyle(color: Color(0xFF1E1A24), fontWeight: FontWeight.bold),
             ),
           ),
@@ -115,7 +115,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
       useIceBucket: _useIceBucket,
     );
 
-    final wineTitle = _effectiveWine?.name ?? tr('Flacon sélectionné', 'Selected bottle');
+    final wineTitle = _effectiveWine?.name ?? tr('Bouteille sélectionnée', 'Selected bottle');
     final vintage = _effectiveWine?.vintage != null ? '${_effectiveWine!.vintage}' : '';
 
     return Container(
@@ -245,7 +245,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                 _buildBottleSourceSelector(),
                 const SizedBox(height: 12),
                 _buildTemperatureSlider(
-                  label: tr('Température actuelle du flacon', 'Bottle\'s current temperature'),
+                  label: tr('Température actuelle de la bouteille', 'Bottle\'s current temperature'),
                   value: _bottleTemp,
                   min: 4.0,
                   max: 26.0,

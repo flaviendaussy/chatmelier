@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import '../../auth/domain/user_profile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'comptoir_screen.dart';
 import 'menu_table_consensus_guest_screen.dart';
 import 'scanner_de_table.dart';
 import '../../auth/presentation/reprise_de_soiree_sheet.dart';
+import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 
@@ -145,12 +147,20 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
       // garder. Ni pendant — on interromprait le repas — ni plus tard, quand plus rien
       // ne rappellera pourquoi ça vaut la peine.
       if (!mounted) return;
-      await _proposerDeGarder(
-        depart: compteAvant,
-        lieu: t.menu.restaurantName,
-        isFr: isFr,
-      );
-      if (mounted) Navigator.of(context).pop();
+      // La feuille se referme quoi qu'il arrive (03/12) : une erreur en proposant de garder la soirée ne la
+      // laisse plus ouverte, bouton figé.
+      setState(() => _enCours = false);
+      try {
+        await _proposerDeGarder(
+          depart: compteAvant,
+          lieu: t.menu.restaurantName,
+          isFr: isFr,
+        );
+      } catch (e) {
+        AppLogger.info('TABLE', 'Garder la soirée non proposé : $e');
+      } finally {
+        if (mounted) Navigator.of(context).pop();
+      }
     } on TableSessionException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -281,10 +291,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
             FilledButton.icon(
               onPressed: (!pret || _enCours) ? null : () => _rejoindre(isFr: isFr),
               icon: _enCours
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const AnneauDeBouton(couleur: Colors.white)
                   : const Icon(Icons.groups_rounded),
               label: Text(trSi(isFr, 'Rejoindre', 'Join')),
               style: FilledButton.styleFrom(

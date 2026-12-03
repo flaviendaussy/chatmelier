@@ -98,7 +98,7 @@ class TastingPedagogyReport {
   /// Ce qui a été décelé et ce qui a été manqué, arôme par arôme.
   ///
   /// L'écran montrait deux listes côte à côte — « ce que vous avez décelé » et « la
-  /// signature du flacon » — en laissant faire la comparaison de tête. Elle demande de
+  /// signature du vin » — en laissant faire la comparaison de tête. Elle demande de
   /// croiser deux séries de pastilles dans deux vocabulaires différents, ce qui est
   /// précisément le travail que la machine sait faire.
   final List<AromeCompare> comparaisonAromes;
@@ -787,13 +787,13 @@ class TastingPedagogyEngine {
 
     String praise;
     if (finalAcuity >= 90) {
-      praise = 'Nez d\'Or & Dégustateur Averti 🏆 Vous avez immédiatement identifié les marqueurs cardinaux de ce flacon.';
+      praise = 'Nez d\'Or & Dégustateur Averti 🏆 Vous avez immédiatement identifié les marqueurs cardinaux de ce vin.';
     } else if (finalAcuity >= 80) {
       praise = 'Excellente acuité sensorielle ✨ Vous avez décelé les composantes majeures du vin et de sa structure.';
     } else if (finalAcuity >= 65) {
       praise = 'Belle intuition sensorielle 🍷 Votre perception capte de jolis traits du vin ; explorez ci-dessous les nuances subtiles.';
     } else {
-      praise = 'Exploration sensorielle prometteuse 🍇 Laissez vos sens s\'aiguiser en découvrant les secrets moléculaires ci-dessous.';
+      praise = 'Exploration sensorielle prometteuse 🍇 Laissez vos sens s\'aiguiser en explorant les repères aromatiques ci-dessous.';
     }
 
     return _dansLaLangue(TastingPedagogyReport(

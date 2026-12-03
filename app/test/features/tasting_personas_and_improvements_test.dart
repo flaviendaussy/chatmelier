@@ -88,8 +88,8 @@ void main() {
       expect(quiz.correctVintageBracket, 'En pleine jeunesse (3 - 6 ans)');
       expect(quiz.vintageBrackets.contains('En pleine jeunesse (3 - 6 ans)'), isTrue);
 
-      expect(quiz.estimatedPriceBracket, 'Plus de 60 € (Flacon d\'exception)');
-      expect(quiz.priceBrackets.contains('Plus de 60 € (Flacon d\'exception)'), isTrue);
+      expect(quiz.estimatedPriceBracket, 'Plus de 60 € (bouteille d\'exception)');
+      expect(quiz.priceBrackets.contains('Plus de 60 € (bouteille d\'exception)'), isTrue);
     });
 
     test('generateBlindQuizOptions handles Champagne effervescent', () {
@@ -105,7 +105,7 @@ void main() {
       expect(quiz.correctRegion, 'Champagne');
       expect(quiz.correctVintageBracket, 'En pleine jeunesse (3 - 6 ans)');
       expect(quiz.vintageBrackets.contains('En pleine jeunesse (3 - 6 ans)'), isTrue);
-      expect(quiz.estimatedPriceBracket, 'Plus de 60 € (Flacon d\'exception)');
+      expect(quiz.estimatedPriceBracket, 'Plus de 60 € (bouteille d\'exception)');
     });
   });
 

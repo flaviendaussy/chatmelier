@@ -1059,7 +1059,7 @@ function blocProfil() {
 function blocChoix({ lectureSeule = false } = {}) {
   // Toujours un emplacement (03/12) : le sondage y redessine « Ce soir, on boit » sous les yeux de qui n'est
   // pas encore assis, dès que l'hôte prend la bouteille.
-  if (!etat.choix.length) return lectureSeule ? el('div', { id: 'choix' }) : null;
+  if (!etat.choix.length) return lectureSeule ? el('div', { id: 'choix', hidden: true }) : null;
   const sansBoire = lire(CLE_MODE(), '') === 'sans_boire';
   const notes = lire(CLE_NOTES(), {});
   const visages = ['😖', '😕', '😐', '😊', '😍'];

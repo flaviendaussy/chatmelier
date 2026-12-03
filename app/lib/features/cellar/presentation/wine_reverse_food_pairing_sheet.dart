@@ -41,12 +41,12 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
     final wineName = '${widget.wine.producer} ${widget.wine.name} ${widget.wine.vintage ?? ""}';
     final grapesStr = widget.wine.grapes.map((g) => g.name).join(", ");
     final prompt = switch (_langCode) {
-      'en' => 'Chatmelier, please provide the complete gourmet recipe and chef secrets to cook "${pairing.dishName}" to elevate my bottle of $wineName (${widget.wine.region}, $grapesStr). Explain cooking temperatures and molecular pairings.',
-      'es' => 'Chatmelier, dame la receta gastronómica completa y los secretos de chef para cocinar "${pairing.dishName}" para ensalzar mi botella de $wineName (${widget.wine.region}, $grapesStr). Explica cocciones y maridajes moleculares.',
-      'it' => 'Chatmelier, dammi la ricetta gastronomica completa e i segreti dello chef per cucinare "${pairing.dishName}" ed esaltare la mia bottiglia di $wineName (${widget.wine.region}, $grapesStr). Spiega le cotture e gli abbinamenti molecolari.',
-      'ca' => 'Chatmelier, dóna\'m la recepta gastronòmica completa i els secrets de xef per cuinar "${pairing.dishName}" per sublimar la meva ampolla de $wineName (${widget.wine.region}, $grapesStr). Explica coccions i maridatges moleculars.',
+      'en' => 'Chatmelier, please provide the complete gourmet recipe and chef secrets to cook "${pairing.dishName}" to elevate my bottle of $wineName (${widget.wine.region}, $grapesStr). Explain cooking temperatures and why the pairing works.',
+      'es' => 'Chatmelier, dame la receta gastronómica completa y los secretos de chef para cocinar "${pairing.dishName}" para ensalzar mi botella de $wineName (${widget.wine.region}, $grapesStr). Explica cocciones y por qué funciona el maridaje.',
+      'it' => 'Chatmelier, dammi la ricetta gastronomica completa e i segreti dello chef per cucinare "${pairing.dishName}" ed esaltare la mia bottiglia di $wineName (${widget.wine.region}, $grapesStr). Spiega le cotture e perché l\'abbinamento funziona.',
+      'ca' => 'Chatmelier, dóna\'m la recepta gastronòmica completa i els secrets de xef per cuinar "${pairing.dishName}" per sublimar la meva ampolla de $wineName (${widget.wine.region}, $grapesStr). Explica coccions i per què funciona el maridatge.',
       'la' => 'Chatmelier, da mihi integram formulam culinariam et secreta coquendi pro "${pairing.dishName}" ad illustrandam lagenam meam de $wineName (${widget.wine.region}, $grapesStr).',
-      _ => 'Chatmelier, donne-moi la recette gastronomique complète et les secrets de chef pour cuisiner "${pairing.dishName}" afin de sublimer ma bouteille de $wineName (${widget.wine.region}, $grapesStr). Explique les cuissons et accords moléculaires.',
+      _ => 'Chatmelier, donne-moi la recette gastronomique complète et les secrets de chef pour cuisiner "${pairing.dishName}" afin de sublimer ma bouteille de $wineName (${widget.wine.region}, $grapesStr). Explique les cuissons et pourquoi l\'accord fonctionne.',
     };
 
     Navigator.pop(context);

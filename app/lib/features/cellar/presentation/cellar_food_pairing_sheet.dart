@@ -309,7 +309,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          tr('Aucun flacon en cave ne convient', 'No bottle in cellar matches'),
+                          tr('Aucune bouteille de la cave ne convient', 'No bottle in cellar matches'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,

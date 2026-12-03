@@ -536,7 +536,7 @@
       }
     }
   },
-  "tastingFlavorOriginsTitle": "Origine des Goûts & Secrets du Flacon",
+  "tastingFlavorOriginsTitle": "Origine des goûts & secrets du vin",
   "tastingFlavorOriginsSubtitle": "Découvrez d'où viennent les arômes, la couleur et la structure de votre vin",
   "tastingBlindQuizTitle": "Quiz de table aveugle",
   "tastingBlindQuizQ1": "1. Quelle est la région d'origine ?",
@@ -564,7 +564,7 @@
   },
   "tastingConcordanceTitle": "1. CONCORDANCE & SIGNATURE DU CRU",
   "tastingWhatYouDetected": "CE QUE VOUS AVEZ DÉCELÉ :",
-  "tastingArchetypeSignature": "SIGNATURE ARCHÉTYPALE DU FLACON :",
+  "tastingArchetypeSignature": "SIGNATURE ARCHÉTYPALE DU VIN :",
   "tastingHiddenNuancesTitle": "SUBTILITÉS & NUANCES À CHERCHER AU PROCHAIN VERRE :",
   "tastingPillarsTitle": "2. SCIENCE ŒNOLOGIQUE & MOLÉCULES",
   "tastingPillarsSubtitle": "Pourquoi ce vin possède-t-il cette structure, ces arômes et cette couleur ?",

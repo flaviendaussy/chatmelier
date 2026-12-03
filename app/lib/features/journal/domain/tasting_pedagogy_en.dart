@@ -328,14 +328,14 @@ const Map<String, String> pedagogieEnAnglais = {
       'Look at the colour: hue, intensity, glints',
   'Équilibre entre acidité, sucrosité, tanins et alcool, puis longueur en bouche.':
       'Balance between acidity, sweetness, tannins and alcohol, then length on the palate.',
-  'Nez d\'Or & Dégustateur Averti 🏆 Vous avez immédiatement identifié les marqueurs cardinaux de ce flacon.':
+  'Nez d\'Or & Dégustateur Averti 🏆 Vous avez immédiatement identifié les marqueurs cardinaux de ce vin.':
       'Golden nose, seasoned taster 🏆 You spotted this bottle\'s key markers straight away.',
   'Excellente acuité sensorielle ✨ Vous avez décelé les composantes majeures du vin et de sa structure.':
       'Excellent sensory acuity ✨ You picked up the wine\'s main components and its structure.',
   'Belle intuition sensorielle 🍷 Votre perception capte de jolis traits du vin ; explorez ci-dessous les nuances subtiles.':
       'Good sensory intuition 🍷 You caught some lovely traits of the wine; explore the subtler nuances below.',
-  'Exploration sensorielle prometteuse 🍇 Laissez vos sens s\'aiguiser en découvrant les secrets moléculaires ci-dessous.':
-      'A promising exploration 🍇 Sharpen your senses with the molecular secrets below.',
+  'Exploration sensorielle prometteuse 🍇 Laissez vos sens s\'aiguiser en explorant les repères aromatiques ci-dessous.':
+      'A promising exploration 🍇 Sharpen your senses with the aromatic landmarks below.',
   'Élevage en Fût de Chêne (Temps en Tonneau)':
       'Oak ageing (time in barrel)',
   'Micro-oxygénation & Vanilline':

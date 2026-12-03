@@ -64,7 +64,7 @@ class CellarGapEngine {
             title: tr('Cave Vierge', 'Empty cellar'),
             status: 'warning',
             diagnosis: tr('Votre cave est actuellement vide.', 'Your cellar is empty for now.'),
-            sommelierAdvice: tr('Commencez par 3 piliers indispensables : un blanc minéral vif, un rouge soyeux de plaisir et un flacon de garde.', 'Start with 3 essentials: a crisp mineral white, a silky easy-drinking red and a bottle to age.'),
+            sommelierAdvice: tr('Commencez par 3 piliers indispensables : un blanc minéral vif, un rouge soyeux de plaisir et une bouteille de garde.', 'Start with 3 essentials: a crisp mineral white, a silky easy-drinking red and a bottle to age.'),
             recommendedAppellations: ['Chablis', 'Bourgogne Pinot Noir', 'Côtes-du-Rhône'],
           ),
         ],
@@ -122,7 +122,7 @@ class CellarGapEngine {
       gaps.add(CellarGapCategory(
         title: tr('Hégémonie des Rouges', 'Mostly reds'),
         status: 'warning',
-        diagnosis: tr('{v1}% de vos flacons sont des rouges.', '{v1}% of your bottles are reds.', {'v1': (redRatio * 100).toStringAsFixed(0)}),
+        diagnosis: tr('{v1}% de vos bouteilles sont des rouges.', '{v1}% of your bottles are reds.', {'v1': (redRatio * 100).toStringAsFixed(0)}),
         sommelierAdvice: tr('Vous manquez d\'options vives pour les apéritifs spontanés, poissons, volailles crémées ou fromages de chèvre.', 'You\'re short of fresh options for impromptu aperitifs, fish, creamy poultry or goat\'s cheese.'),
         recommendedAppellations: ['Sancerre Blanc', 'Chablis Premier Cru', 'Riesling d\'Alsace'],
       ));
@@ -154,7 +154,7 @@ class CellarGapEngine {
       gaps.add(CellarGapCategory(
         title: tr('Risque d\'Infanticide Oenologique', 'Risk of opening wines too young'),
         status: 'warning',
-        diagnosis: tr('Beaucoup de flacons en vieillissement mais très peu de bouteilles prêtes à boire ({readyCount} flacons).', 'Lots of bottles still ageing, but very few ready to drink ({readyCount} bottles).', {'readyCount': readyCount}),
+        diagnosis: tr('Beaucoup de bouteilles en vieillissement, mais très peu prêtes à boire ({readyCount}).', 'Lots of bottles still ageing, but very few ready to drink ({readyCount}).', {'readyCount': readyCount}),
         sommelierAdvice: tr('Vous risquez d\'ouvrir prématurément de grands vins de garde. Rentrez quelques cuvées de plaisir immédiat.', 'You may end up opening great wines too early. Add a few bottles to enjoy now.'),
         recommendedAppellations: ['Beaujolais Villages', 'Côtes-du-Rhône Méridional', tr('Languedoc frais', 'Fresh Languedoc')],
       ));
@@ -163,7 +163,7 @@ class CellarGapEngine {
 
     if (pastCount > 0) {
       gaps.add(CellarGapCategory(
-        title: tr('Flacons en Urgence de Dégustation', 'Bottles to drink now'),
+        title: tr('Bouteilles à boire sans tarder', 'Bottles to drink now'),
         status: 'critical',
         diagnosis: tr('{pastCount} bouteilles arrivent au bout de leur fenêtre, ou l\'ont passée.',
             '{pastCount} bottles are at the end of their window, or past it.', {'pastCount': pastCount}),

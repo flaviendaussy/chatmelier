@@ -225,4 +225,44 @@ void main() {
     expect(comptoir.ouvertures, 0);
     expect(comptoir.profils.last?.name, 'Caro');
   });
+
+  testWidgets('03/12 : une ardoise ouverte par lien, prénom vide — un seul rejoindre(), les verres déjà notés restent', (tester) async {
+    tester.view.physicalSize = const Size(1600, 3600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final comptoir = _FauxComptoir()
+      ..aTable = [
+        GuestProfile(id: 'Paul', name: 'Paul', verres: {_morgon.cacheKey: 9.5}),
+        // Sa place d'avant (revenu par le lien) : sous le prénom par défaut, avec une note.
+        GuestProfile(id: 'Convive', name: 'Convive', verres: {_muscadet.cacheKey: 6.5}),
+      ];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tableSessionServiceProvider.overrideWithValue(comptoir),
+        degustationRapideProvider.overrideWithValue(_FausseDegustation()),
+        tasteProfilesListProvider.overrideWith((ref) async => const [TasteProfile(id: 'moi', name: 'Moi', isPrimary: true)]),
+        currentUserProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MenuTableConsensusGuestScreen(prechargedMenu: _ardoise, codeTable: 'KYZ3YZ'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // « Vous avez un compte Chatmelier ? » — non : le profilage express, puis « Juste mon prénom ».
+    await tester.tap(find.text('Non'));
+    await tester.pumpAndSettle();
+    final juste = find.textContaining('Juste mon prénom').evaluate().isNotEmpty
+        ? find.textContaining('Juste mon prénom')
+        : find.text('Rejoindre la table');
+    await tester.ensureVisible(juste.first);
+    await tester.pumpAndSettle();
+    await tester.tap(juste.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ComptoirScreen), findsOneWidget);
+    expect(comptoir.profils, hasLength(1), reason: 'le comptoir reprend la place, il ne se rassoit pas');
+    expect(comptoir.profils.single?.verres[_muscadet.cacheKey], 6.5, reason: 'la note d\'avant reste');
+  });
 }

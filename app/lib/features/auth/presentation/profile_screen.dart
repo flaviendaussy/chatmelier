@@ -34,8 +34,6 @@ import '../../../shared/widgets/owner_avatar.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/app_logger.dart';
-import '../../../shared/utils/phone_dial_code.dart';
-import '../../../shared/widgets/international_phone_input.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../domain/user_profile.dart';
 import '../../notifications/presentation/notification_settings_sheet.dart';
@@ -75,7 +73,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String _defaultCurrency = 'EUR';
   String _displayName = '';
   String? _username;
-  String? _phoneNumber;
   String? _avatarUrl;
   TasteProfile? _userTasteProfile;
   bool _isLoading = true;
@@ -110,7 +107,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           setState(() {
             _displayName = profile.displayName;
             _username = profile.username;
-            _phoneNumber = profile.phoneNumber;
             _avatarUrl = profile.avatarUrl;
             _defaultCurrency = profile.defaultCurrency;
           });
@@ -348,7 +344,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await repo.updateProfile(
       displayName: _displayName.isNotEmpty ? _displayName : (user.userMetadata?['display_name'] ?? 'User'),
       username: _username,
-      phoneNumber: _phoneNumber,
       email: user.email,
       avatarUrl: url ?? '',
       defaultCurrency: _defaultCurrency,
@@ -619,7 +614,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         await repo.updateProfile(
           displayName: result,
           username: _username,
-          phoneNumber: _phoneNumber,
           email: user.email,
           avatarUrl: _avatarUrl,
         );
@@ -628,80 +622,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(trSi(isFr, 'Nom d\'affichage mis à jour', 'Display name updated')),
-              backgroundColor: const Color(0xFF10B981),
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _editPhoneNumber() async {
-    final conteneur = ProviderScope.containerOf(context, listen: false);
-    final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    String tempPhone = _phoneNumber ?? '';
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            const Icon(Icons.phone_iphone, color: Color(0xFF8B1E3F)),
-            const SizedBox(width: 8),
-            Text(trSi(isFr, 'Numéro de téléphone', 'Phone Number'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InternationalPhoneInput(
-              initialValue: _phoneNumber,
-              labelText: trSi(isFr, 'Votre numéro (indicatif obligatoire)', 'Your number (country code required)'),
-              helperText: trSi(isFr, 'FR (+33) par défaut, UK (+44) ou indicatif détecté par GPS', 'FR (+33) default, UK (+44) or GPS detected code'),
-              onChanged: (val) => tempPhone = val,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(null),
-            child: Text(trSi(isFr, 'Annuler', 'Cancel')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF8B1E3F),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              final valErr = UserProfile.validatePhoneNumber(tempPhone.isNotEmpty ? tempPhone : null);
-              if (valErr != null) {
-                ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(valErr), backgroundColor: Colors.red));
-                return;
-              }
-              Navigator.of(ctx).pop(tempPhone);
-            },
-            child: Text(trSi(isFr, 'Enregistrer', 'Save'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null) {
-      final user = conteneur.read(currentUserProvider);
-      if (user != null) {
-        final repo = conteneur.read(authRepositoryProvider);
-        await repo.updateProfile(
-          displayName: _displayName,
-          username: _username,
-          phoneNumber: result.isNotEmpty ? result : null,
-          email: user.email,
-          avatarUrl: _avatarUrl,
-        );
-        if (mounted) setState(() => _phoneNumber = result.isNotEmpty ? result : null);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(trSi(isFr, 'Numéro de téléphone mis à jour avec succès', 'Phone number updated successfully')),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
@@ -1827,20 +1747,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const Divider(height: 8),
 
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.phone_outlined, color: Color(0xFF8B1E3F)),
-          title: Text(trSi(isFr, 'Numéro de téléphone', 'Phone Number'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          subtitle: Text(
-            _phoneNumber != null && _phoneNumber!.isNotEmpty
-                ? '${PhoneDialCodeHelper.parseExisting(_phoneNumber).$1.flag} $_phoneNumber'
-                : (trSi(isFr, 'Non renseigné', 'Not set')),
-            style: const TextStyle(fontSize: 12),
-          ),
-          trailing: const Icon(Icons.edit, size: 16),
-          onTap: _editPhoneNumber,
-        ),
-        const Divider(height: 8),
+        // Plus de numéro de téléphone (03/12, RGPD) : il n'est plus enregistré depuis la migration 046, et rien ne s'en sert.
 
         ListTile(
           contentPadding: EdgeInsets.zero,

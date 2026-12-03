@@ -137,7 +137,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Nom d\'affichage'), findsOneWidget);
-      expect(find.text('Numéro de téléphone'), findsOneWidget);
+      // Plus de numéro de téléphone (03/12, RGPD).
+      expect(find.text('Numéro de téléphone'), findsNothing);
       expect(find.text('Politique de Confidentialité'), findsOneWidget);
       expect(find.text('Conditions Générales d\'Utilisation'), findsOneWidget);
       expect(find.text('Se déconnecter'), findsOneWidget);

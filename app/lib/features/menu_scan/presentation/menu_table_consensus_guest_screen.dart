@@ -452,7 +452,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         ));
   }
 
-  void _rejoindre(GuestProfile Function(String nom) profil) {
+  Future<void> _rejoindre(GuestProfile Function(String nom) profil) async {
     final saisi = _nameCtrl.text.trim().isEmpty ? (trSi(_isFr, 'Convive', 'Guest')) : _nameCtrl.text.trim();
     final name = _nomLibre(saisi);
     final base = profil(name);
@@ -463,6 +463,19 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     _modifieLocalement = true;
     _publieAvantModif = _dernierPublieLe;
     _resultatPublie = null;
+    // Une ardoise (lien ou QR) : la place au serveur d'abord, sous ce prénom exact, PUIS le comptoir (03/12).
+    // Monté avant, le comptoir ne trouvait pas encore la place et se rasseyait une seconde fois, avec un
+    // profil par défaut, voire sous un autre prénom (« Convive » et le nom du compte).
+    final ardoise = _menu?.ardoise == true && _code != null;
+    if (ardoise) {
+      _monNomAssis = name;
+      try {
+        await _rejoindreLaTable(name, newGuest);
+      } catch (e) {
+        AppLogger.warning('TABLE', 'Place au comptoir non prise : $e');
+      }
+      if (!mounted) return;
+    }
     setState(() {
       // Retirer aussi sa copie venue du serveur : sinon on se compte deux fois jusqu'au
       // prochain sondage.
@@ -474,7 +487,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     });
 
     _recalculateConsensus();
-    if (_code != null) unawaited(_rejoindreLaTable(name, newGuest));
+    if (_code != null && !ardoise) unawaited(_rejoindreLaTable(name, newGuest));
   }
 
   /// « Ce que vous mangez » : une pastille au plus. Assis, la changer met sa place à jour.
@@ -772,9 +785,18 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     if (code == null) return;
     // Un compte sans formulaire (anonyme), comme par la feuille « Rejoindre » : s'il
     // échoue, on rejoint quand même, seule la mémoire de la soirée manquera.
-    await conteneur.read(authRepositoryProvider).assurerUneSession();
     try {
-      final t = await conteneur.read(tableSessionServiceProvider).rejoindre(code: code, nom: nom, profil: profil);
+      await conteneur.read(authRepositoryProvider).assurerUneSession();
+    } catch (e) {
+      AppLogger.info('TABLE', 'Session de passage impossible : $e');
+    }
+    try {
+      final service = conteneur.read(tableSessionServiceProvider);
+      // Déjà assis sous ce prénom (revenir par le lien) : ses verres notés restent. Ses choix, eux, sont ceux
+      // qu'il vient de faire (« Je ne bois pas », son plat) : ici, on met aussi sa place à jour.
+      final place = await TableSessionService.placeDe(service, code, nom);
+      final avecSesVerres = place == null ? profil : profil.copie(verres: {...place.verres, ...profil.verres});
+      final t = await service.rejoindre(code: code, nom: nom, profil: avecSesVerres);
       _monNomAssis = nom;
       if (!mounted) return;
       if (_menu == null || t.menu.wines.length > _menu!.wines.length) {

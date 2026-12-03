@@ -1395,19 +1395,19 @@
   "fr": "Dessinez votre palais de départ",
   "en": "Sketch your starting palate",
   "it": "Disegna il tuo palato di partenza",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:69"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:74"
  },
  {
   "fr": "Trente secondes, facultatif. Chatmelier s'en sert comme point de départ, sans y croire aveuglément : vos vraies dégustations le corrigeront très vite.",
   "en": "Thirty seconds, optional. Chatmelier uses it as a starting point, not as gospel: your real tastings will correct it quickly.",
   "it": "Trenta secondi, facoltativo. Chatmelier lo usa come punto di partenza, senza crederci ciecamente: le tue vere degustazioni lo correggeranno molto presto.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:74"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:79"
  },
  {
   "fr": "Enregistrer mon palais de départ",
   "en": "Save my starting palate",
   "it": "Salva il mio palato di partenza",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:80"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:85"
  },
  {
   "fr": "Mon empreinte de palais, par Chatmelier : https://chatmelier.github.io",
@@ -1449,67 +1449,67 @@
   "fr": "Au moins deux lettres : votre prénom, ou un surnom.",
   "en": "At least two letters: your first name, or a nickname.",
   "it": "Almeno due lettere: il tuo nome, o un soprannome.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:90"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:116"
  },
  {
   "fr": "Quarante caractères au plus.",
   "en": "Forty characters at most.",
   "it": "Quaranta caratteri al massimo.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:92"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:118"
  },
  {
   "fr": "Un prénom, pas une adresse : il sera visible de vos amis.",
   "en": "A first name, not an address: your friends will see it.",
   "it": "Un nome, non un indirizzo: lo vedranno i tuoi amici.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:93"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:119"
  },
  {
   "fr": "Choisissez un nom à vous.",
   "en": "Choose a name of your own.",
   "it": "Scegli un nome che sia tuo.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:94"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:120"
  },
  {
   "fr": "Le nom n'a pas pu être enregistré. Réessayez dans un instant.",
   "en": "Your name couldn't be saved. Try again in a moment.",
   "it": "Impossibile salvare il nome. Riprova tra un attimo.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:116"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:142"
  },
  {
   "fr": "Pas de réseau : réessayez une fois connecté.",
   "en": "No connection: try again once you're online.",
   "it": "Nessuna rete: riprova quando sei connesso.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:117"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:143"
  },
  {
   "fr": "Comment vous appelle-t-on ?",
   "en": "What should we call you?",
   "it": "Come ti chiamano?",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:152"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:178"
  },
  {
   "fr": "Un prénom ou un surnom : c'est ce que verront vos amis, à table et dans une cave partagée.",
   "en": "A first name or a nickname: it's what your friends see, at the table and in a shared cellar.",
   "it": "Un nome o un soprannome: è ciò che vedranno i tuoi amici, a tavola e in una cantina condivisa.",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:157"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:183"
  },
  {
   "fr": "Un instant…",
   "en": "One moment…",
   "it": "Un attimo…",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:191"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:217"
  },
  {
   "fr": "Continuer",
   "en": "Continue",
   "it": "Continua",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:191"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:217"
  },
  {
   "fr": "Ce n'est pas mon compte",
   "en": "This isn't my account",
   "it": "Questo non è il mio account",
-  "ou": "lib/features/auth/presentation/porte_du_nom.dart:196"
+  "ou": "lib/features/auth/presentation/porte_du_nom.dart:222"
  },
  {
   "fr": "Les vidéos publicitaires n'utilisent l'identifiant de votre appareil qu'avec votre accord.",
@@ -10917,259 +10917,259 @@
   "fr": "Toutes ces bouteilles sont bues.",
   "en": "All these bottles have been drunk.",
   "it": "Tutte queste bottiglie sono state bevute.",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1716"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1692"
  },
  {
   "fr": "Les retrouver dans le Journal",
   "en": "Find them in your Journal",
   "it": "Ritrovale nel diario",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1721"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1697"
  },
  {
   "fr": "Non classé",
   "en": "Unassigned",
   "it": "Non classificato",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:479"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:455"
  },
  {
   "fr": "Meuble",
   "en": "Furniture",
   "it": "Mobile",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:482"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:458"
  },
  {
   "fr": "Étagère {v1}",
   "en": "Shelf {v1}",
   "it": "Scaffale {v1}",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:493"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:469"
  },
  {
   "fr": "📍 Casier {rack}",
   "en": "📍 Rack {rack}",
   "it": "📍 Portabottiglie {rack}",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:511"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:487"
  },
  {
   "fr": " • Tablette {shelf}",
   "en": " • Shelf {shelf}",
   "it": " • Ripiano {shelf}",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:513"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:489"
  },
  {
   "fr": "📍 Tablette {shelf}",
   "en": "📍 Shelf {shelf}",
   "it": "📍 Ripiano {shelf}",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:516"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:492"
  },
  {
   "fr": "{n} bouteilles trouvées",
   "en": "{n} bottles found",
   "it": "{n} bottiglie trovate",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:546"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:522"
  },
  {
   "fr": "{n} bouteille trouvée",
   "en": "{n} bottle found",
   "it": "{n} bottiglia trovata",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:546"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:522"
  },
  {
   "fr": "{n} références",
   "en": "{n} references",
   "it": "{n} referenze",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:547"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:523"
  },
  {
   "fr": "{n} référence",
   "en": "{n} reference",
   "it": "{n} referenza",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:547"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:523"
  },
  {
   "fr": "Créer une cave",
   "en": "Create a cellar",
   "it": "Crea una cantina",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:608"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:584"
  },
  {
   "fr": "Meubles & Rayonnages (Mode Shelves)",
   "en": "Furniture & Shelves (Shelf View)",
   "it": "Mobili e scaffalature (vista scaffali)",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:731"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:707"
  },
  {
   "fr": "Mode d'affichage (Grille / Liste)",
   "en": "View mode (Grid / List)",
   "it": "Modalità di visualizzazione (griglia / elenco)",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:748"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:724"
  },
  {
   "fr": "Grille",
   "en": "Grid",
   "it": "Griglia",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:758"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:734"
  },
  {
   "fr": "Liste",
   "en": "List",
   "it": "Elenco",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:768"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:744"
  },
  {
   "fr": "Rechercher un millésime, domaine, appellation...",
   "en": "Search vintage, estate, appellation...",
   "it": "Cerca un'annata, un produttore, una denominazione...",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:809"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:785"
  },
  {
   "fr": "Vos caves n'ont pas pu être chargées. Vérifiez la connexion.",
   "en": "Your cellars could not be loaded. Check your connection.",
   "it": "Non è stato possibile caricare le tue cantine. Controlla la connessione.",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:842"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:818"
  },
  {
   "fr": "Bienvenue sur Chatmelier 🍷",
   "en": "Welcome to Chatmelier 🍷",
   "it": "Benvenuto su Chatmelier 🍷",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:878"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:854"
  },
  {
   "fr": "Pour commencer à gérer vos bouteilles, créez votre première cave à vin personnalisée.",
   "en": "To start managing your bottles, create your first custom wine cellar.",
   "it": "Per iniziare a gestire le tue bottiglie, crea la tua prima cantina personalizzata.",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:884"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:860"
  },
  {
   "fr": "Créer ma première cave",
   "en": "Create my first cellar",
   "it": "Crea la mia prima cantina",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:893"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:869"
  },
  {
   "fr": "Aucune bouteille",
   "en": "No bottles",
   "it": "Nessuna bottiglia",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:915"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:891"
  },
  {
   "fr": "Cette cave est vide",
   "en": "This cellar is empty",
   "it": "Questa cantina è vuota",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:917"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:893"
  },
  {
   "fr": "Touchez Actions Cave pour ajouter une bouteille ou importez directement votre fichier Excel / CSV !",
   "en": "Tap Cellar Actions to add a bottle or import directly your Excel / CSV file!",
   "it": "Tocca Azioni cantina per aggiungere una bottiglia, oppure importa direttamente il tuo file Excel / CSV!",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:918"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:894"
  },
  {
   "fr": "Importer un fichier Excel / CSV",
   "en": "Import Excel / CSV file",
   "it": "Importa un file Excel / CSV",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:929"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:905"
  },
  {
   "fr": "🍷 Vins",
   "en": "🍷 Wines",
   "it": "🍷 Vini",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1026"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1002"
  },
  {
   "fr": "Opportunités de Cave",
   "en": "Cellar opportunities",
   "it": "Opportunità della cantina",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1292"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1268"
  },
  {
   "fr": "Tous",
   "en": "All",
   "it": "Tutti",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1308"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1284"
  },
  {
   "fr": "Favoris",
   "en": "Favorites",
   "it": "Preferiti",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1324"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1300"
  },
  {
   "fr": "Rouge",
   "en": "Red",
   "it": "Rosso",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1338"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1314"
  },
  {
   "fr": "Blanc",
   "en": "White",
   "it": "Bianco",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1352"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1328"
  },
  {
   "fr": "Rosé",
   "en": "Rosé",
   "it": "Rosato",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1366"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1342"
  },
  {
   "fr": "Rhum",
   "en": "Rum",
   "it": "Rum",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1450"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1426"
  },
  {
   "fr": "fr",
   "en": "en",
   "it": "it",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1703"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1679"
  },
  {
   "fr": "Aucune bouteille dans cette catégorie",
   "en": "No bottles in this category",
   "it": "Nessuna bottiglia in questa categoria",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1735"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1711"
  },
  {
   "fr": "Aucune bouteille ne correspond à ces critères",
   "en": "No bottles match these criteria",
   "it": "Nessuna bottiglia corrisponde a questi criteri",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1748"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1724"
  },
  {
   "fr": "Effacer les filtres",
   "en": "Clear filters",
   "it": "Cancella i filtri",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1754"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1730"
  },
  {
   "fr": "Coût total estimé : {v1} ({totalBottles} btl • {totalReferences} réf.)",
   "en": "Estimated total value: {v1} ({totalBottles} btl • {totalReferences} ref.)",
   "it": "Costo totale stimato: {v1} ({totalBottles} bott. • {totalReferences} ref.)",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1918"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1894"
  },
  {
   "fr": "{n} groupes",
   "en": "{n} groups",
   "it": "{n} gruppi",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1982"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1958"
  },
  {
   "fr": "{n} groupe",
   "en": "{n} group",
   "it": "{n} gruppo",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1983"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1959"
  },
  {
   "fr": "Tout déplier",
   "en": "Expand all",
   "it": "Espandi tutto",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:2047"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:2023"
  },
  {
   "fr": "Tout replier",
   "en": "Collapse all",
   "it": "Comprimi tutto",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:2048"
+  "ou": "lib/features/cellar/presentation/cellar_screen.dart:2024"
  },
  {
   "fr": "Invitation envoyée à {email}",
@@ -23571,259 +23571,319 @@
   "fr": "Passer",
   "en": "Skip",
   "it": "Salta",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:98"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:104"
  },
  {
   "fr": "Commencer",
   "en": "Start",
   "it": "Inizia",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:132"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:138"
  },
  {
   "fr": "C'est parti",
   "en": "Let's go",
   "it": "Si parte",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:134"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:140"
  },
  {
   "fr": "Suivant",
   "en": "Next",
   "it": "Avanti",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:136"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:142"
  },
  {
   "fr": "Faites le geste ci-dessus",
   "en": "Try the gesture above",
   "it": "Fai il gesto qui sopra",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:137"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:143"
  },
  {
   "fr": "Bienvenue dans Chatmelier",
   "en": "Welcome to Chatmelier",
   "it": "Benvenuto in Chatmelier",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:152"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:158"
  },
  {
   "fr": "Il vous aide à choisir un vin, au restaurant comme à la maison, et à ouvrir vos bouteilles au bon moment. Voyons comment, en une minute.",
   "en": "It helps you choose a wine, out or at home, and open your bottles at the right time. Let's see how, in one minute.",
   "it": "Ti aiuta a scegliere un vino, al ristorante come a casa, e ad aprire le tue bottiglie al momento giusto. Vediamo come, in un minuto.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:153"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:159"
  },
  {
   "fr": "Votre cave",
   "en": "Your cellar",
   "it": "La tua cantina",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:160"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:166"
  },
  {
   "fr": "Touchez une bouteille : sa jauge dit quand l'ouvrir.",
   "en": "Tap a bottle: its gauge tells you when to open it.",
   "it": "Tocca una bottiglia: il suo indicatore dice quando aprirla.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:161"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:167"
  },
  {
   "fr": "Champagne brut",
   "en": "Champagne brut",
   "it": "Champagne brut",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:165"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:171"
  },
  {
   "fr": "Prêt à boire",
   "en": "Ready to drink",
   "it": "Pronto da bere",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:165"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:171"
  },
  {
   "fr": "Prêt à boire : un champagne sans millésime se boit dans les deux ou trois ans.",
   "en": "Ready to drink: a non-vintage champagne is best within two or three years.",
   "it": "Pronto da bere: uno champagne senza annata si beve entro due o tre anni.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:167"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:173"
  },
  {
   "fr": "En garde : ce Bandol rouge donnera le meilleur de lui-même de {pic1} à {pic2}.",
   "en": "Keep for now: this red Bandol will be at its best from {pic1} to {pic2}.",
   "it": "Da conservare: questo Bandol rosso darà il meglio di sé dal {pic1} al {pic2}.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:172"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:178"
  },
  {
   "fr": "À boire vite : un Beaujolais-Villages se boit jeune, pour son fruit ; celui-ci est à boire avant {fin}.",
   "en": "Drink soon: a Beaujolais-Villages is drunk young, for its fruit; this one should be drunk before {fin}.",
   "it": "Da bere presto: un Beaujolais-Villages si beve giovane, per il suo frutto; questo va bevuto prima del {fin}.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:177"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:183"
  },
  {
   "fr": "Ajouter une bouteille",
   "en": "Add a bottle",
   "it": "Aggiungi una bottiglia",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:187"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:195"
  },
  {
-  "fr": "Touchez le bouton +. Dans l'app, il ouvre l'appareil photo : Chatmelier lit l'étiquette et remplit la fiche.",
-  "en": "Tap the + button. In the app it opens the camera: Chatmelier reads the label and fills in the details.",
-  "it": "Tocca il pulsante +. Nell'app apre la fotocamera: Chatmelier legge l'etichetta e compila la scheda.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:188"
+  "fr": "Touchez le bouton +, en bas de la cave, puis « Ajouter une bouteille » : Chatmelier lit l'étiquette et remplit la fiche.",
+  "en": "Tap the + button at the bottom of the cellar, then “Add a bottle”: Chatmelier reads the label and fills in the details.",
+  "it": "Tocca il pulsante +, in fondo alla cantina, poi «Aggiungi una bottiglia»: Chatmelier legge l'etichetta e compila la scheda.",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:196"
+ },
+ {
+  "fr": "Scanner une étiquette ou saisie manuelle",
+  "en": "Scan a label or enter manually",
+  "it": "Scansiona un'etichetta o inserisci a mano",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:212"
  },
  {
   "fr": "Ici, l'appareil photo s'ouvrirait. Rien n'est enregistré pendant ce guide.",
   "en": "This is where the camera would open. Nothing is saved during this guide.",
   "it": "Qui si aprirebbe la fotocamera. Durante questa guida non viene salvato nulla.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:201"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:215"
+ },
+ {
+  "fr": "Le bouton +",
+  "en": "The + button",
+  "it": "Il pulsante +",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:226"
  },
  {
   "fr": "Au restaurant",
   "en": "Eating out",
   "it": "Al ristorante",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:212"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:240"
  },
  {
   "fr": "Photographiez la carte des vins : Chatmelier classe chaque vin selon vos goûts. Touchez celui qui vous tente.",
   "en": "Take a photo of the wine list: Chatmelier ranks each wine for your taste. Tap the one you fancy.",
   "it": "Fotografa la carta dei vini: Chatmelier ordina ogni vino secondo i tuoi gusti. Tocca quello che ti ispira.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:213"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:241"
  },
  {
   "fr": "⚖️ À prix égal, je prendrais celui-ci",
   "en": "⚖️ At the same price, I'd pick this one",
   "it": "⚖️ A parità di prezzo, sceglierei questo",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:221"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:249"
  },
  {
-  "fr": "Noter un verre",
-  "en": "Rate a glass",
-  "it": "Annotare un calice",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:228"
+  "fr": "Noter un vin",
+  "en": "Rate a wine",
+  "it": "Annota un vino",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:259"
  },
  {
-  "fr": "Après un vin, notez-le d'un geste : votre palais apprend, et les conseils vous ressemblent de plus en plus.",
-  "en": "After a wine, rate it in one tap: your palate learns, and the advice fits you better and better.",
-  "it": "Dopo un vino, annotalo con un gesto: il tuo palato impara, e i consigli ti somigliano sempre di più.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:229"
+  "fr": "Après une bouteille de votre cave, ou un vin bu ailleurs (« Noter un vin », dans Ce soir), Chatmelier demande votre ressenti : un visage, puis une note sur 10. Votre palais apprend, et les conseils vous ressemblent de plus en plus.",
+  "en": "After a bottle from your cellar, or a wine had elsewhere (“Rate a wine”, in Tonight), Chatmelier asks how you felt: a face, then a score out of 10. Your palate learns, and the advice fits you better and better.",
+  "it": "Dopo una bottiglia della tua cantina, o un vino bevuto altrove («Annota un vino», in Stasera), Chatmelier ti chiede com'è andata: un viso, poi un voto su 10. Il tuo palato impara, e i consigli ti somigliano sempre di più.",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:260"
  },
  {
-  "fr": "Noté ! Pour de faux : ce guide n'écrit rien dans votre journal.",
-  "en": "Rated! Only pretend: this guide writes nothing to your journal.",
-  "it": "Annotato! Per finta: questa guida non scrive nulla nel tuo diario.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:244"
+  "fr": "{visage} : {note} / 10. Dans l'app, le curseur l'affine au demi-point ; ici, rien n'est écrit dans votre journal.",
+  "en": "{visage}: {note} / 10. In the app, the slider fine-tunes it by half a point; here, nothing is written to your journal.",
+  "it": "{visage}: {note} / 10. Nell'app, il cursore lo affina di mezzo punto; qui non viene scritto nulla nel tuo diario.",
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:277"
  },
  {
   "fr": "Une question ?",
   "en": "A question?",
   "it": "Una domanda?",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:264"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:309"
  },
  {
   "fr": "La bulle, en haut de chaque écran, ouvre le sommelier. Touchez-la.",
   "en": "The bubble at the top of every screen opens the sommelier. Tap it.",
   "it": "La bolla, in alto in ogni schermata, apre il sommelier. Toccala.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:265"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:310"
  },
  {
   "fr": "« Que boire avec un poulet rôti ? » — « Un blanc ample, comme un Meursault, ou un rouge léger, comme un Fleurie. »",
   "en": "“What goes with roast chicken?” — “A rich white, like a Meursault, or a light red, like a Fleurie.”",
   "it": "«Cosa bere con un pollo arrosto?» — «Un bianco ampio, come un Meursault, o un rosso leggero, come un Fleurie.»",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:276"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:321"
  },
  {
   "fr": "C'est parti !",
   "en": "You're all set!",
   "it": "Si parte!",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:287"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:332"
  },
  {
   "fr": "Vous retrouverez ce guide dans Profil → Réglages. Une astuce vous attendra parfois à l'ouverture : un geste suffit pour les couper.",
   "en": "You'll find this guide again in Profile → Settings. A tip will sometimes greet you when the app opens: one tap turns them off.",
   "it": "Ritroverai questa guida in Profilo → Impostazioni. A volte ti aspetterà un consiglio all'apertura: basta un gesto per disattivarli.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:288"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:333"
  },
  {
   "fr": "« À prix égal, je prendrais celui-ci » : plus proche de vos goûts que le Morgon, au même prix.",
   "en": "“At the same price, I'd pick this one”: closer to your taste than the Morgon, for the same price.",
   "it": "«A parità di prezzo, sceglierei questo»: più vicino ai tuoi gusti del Morgon, allo stesso prezzo.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:391"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:436"
  },
  {
   "fr": "{n} % pour vous : la part de vos goûts que ce vin coche. Plus vous notez, plus ce chiffre est juste.",
   "en": "{n}% for you: how much of your taste this wine ticks. The more you rate, the more accurate it gets.",
   "it": "{n}% per te: la parte dei tuoi gusti che questo vino soddisfa. Più annoti, più la cifra è precisa.",
-  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:393"
+  "ou": "lib/features/prise_en_main/presentation/guide_de_prise_en_main.dart:438"
  },
  {
   "fr": "Photographiez la carte du restaurant : quand deux vins ont le même prix, ⚖️ vous dit lequel prendre.",
   "en": "Take a photo of the wine list: when two wines cost the same, ⚖️ tells you which one to pick.",
   "it": "Fotografa la carta del ristorante: quando due vini costano uguale, ⚖️ ti dice quale prendere.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:37"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:44"
  },
  {
   "fr": "Scannez la carte, puis « Inviter sur la carte » : chacun vote sur son téléphone, même sans l'app.",
   "en": "Scan the list, then “Invite to this list”: everyone votes on their own phone, even without the app.",
   "it": "Scansiona la carta, poi «Invita su questa carta»: ognuno vota dal proprio telefono, anche senza l'app.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:42"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:49"
  },
  {
   "fr": "Ici, un vin bu chez des amis ou au restaurant entre dans votre journal, sans toucher à votre cave.",
   "en": "Here, a wine had at friends' or at a restaurant goes into your journal, without touching your cellar.",
   "it": "Qui, un vino bevuto da amici o al ristorante entra nel tuo diario, senza toccare la tua cantina.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:47"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:54"
  },
  {
   "fr": "Dites ce que vous cuisinez : Chatmelier choisit parmi vos propres bouteilles.",
   "en": "Say what you're cooking: Chatmelier picks from your own bottles.",
   "it": "Di' cosa cucini: Chatmelier sceglie tra le tue bottiglie.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:52"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:59"
  },
  {
-  "fr": "Votre palais : trait plein, ce que l'app a observé ; pointillés, ce qu'elle devine encore.",
-  "en": "Your palate: solid line, what the app has observed; dotted, what it still guesses.",
-  "it": "Il tuo palato: linea continua, ciò che l'app ha osservato; tratteggiata, ciò che ancora intuisce.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:57"
+  "fr": "Votre palais : ce que vous aimez, axe par axe ; chaque vin noté le précise. Touchez-le pour le voir en grand, en vue simple ou détaillée.",
+  "en": "Your palate: what you like, axis by axis; every wine you rate sharpens it. Tap it to see it full size, in simple or detailed view.",
+  "it": "Il tuo palato: ciò che ti piace, asse per asse; ogni vino annotato lo affina. Toccalo per vederlo in grande, in vista semplice o dettagliata.",
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:66"
  },
  {
   "fr": "💡 Le saviez-vous ?",
   "en": "💡 Did you know?",
   "it": "💡 Lo sapevi?",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:116"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:125"
  },
  {
   "fr": "Me montrer",
   "en": "Show me",
   "it": "Mostramelo",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:134"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:143"
  },
  {
   "fr": "Ne plus afficher ces astuces",
   "en": "Don't show these tips again",
   "it": "Non mostrare più questi consigli",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:141"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:150"
  },
  {
   "fr": "Astuces coupées. Profil → Réglages pour les remettre.",
   "en": "Tips turned off. Profile → Settings to bring them back.",
   "it": "Consigli disattivati. Profilo → Impostazioni per riattivarli.",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:147"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:156"
  },
  {
   "fr": "Revoir la prise en main",
   "en": "See the walkthrough again",
   "it": "Rivedi la guida iniziale",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:260"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:371"
  },
  {
   "fr": "Une minute, sur de fausses bouteilles",
   "en": "One minute, on pretend bottles",
   "it": "Un minuto, con bottiglie per finta",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:262"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:373"
  },
  {
   "fr": "« Le saviez-vous ? » à l'ouverture",
   "en": "“Did you know?” when opening",
   "it": "«Lo sapevi?» all'apertura",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:270"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:381"
  },
  {
   "fr": "Une astuce sur une fonction de l'app, à chaque lancement",
   "en": "A tip about one feature of the app, each time it starts",
   "it": "Un consiglio su una funzione dell'app, a ogni avvio",
-  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:272"
+  "ou": "lib/features/prise_en_main/presentation/le_saviez_vous.dart:383"
+ },
+ {
+  "fr": "Qu'est-ce qui vous amène ?",
+  "en": "What brings you here?",
+  "it": "Cosa ti porta qui?",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:67"
+ },
+ {
+  "fr": "Pour vous ouvrir le bon écran. Tout reste à portée de main.",
+  "en": "So we open the right screen for you. Everything stays within reach.",
+  "it": "Per aprirti la schermata giusta. Tutto resta a portata di mano.",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:70"
+ },
+ {
+  "fr": "J'ai une cave",
+  "en": "I have a cellar",
+  "it": "Ho una cantina",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:73"
+ },
+ {
+  "fr": "Suivre mes bouteilles, les ouvrir au bon moment",
+  "en": "Keep track of my bottles, open them at the right time",
+  "it": "Seguire le mie bottiglie e aprirle al momento giusto",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:74"
+ },
+ {
+  "fr": "Surtout resto & achats",
+  "en": "Mostly eating out & shopping",
+  "it": "Soprattutto ristoranti e acquisti",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:75"
+ },
+ {
+  "fr": "Choisir sur une carte, vérifier une bouteille en magasin",
+  "en": "Choose from a wine list, check a bottle in the shop",
+  "it": "Scegliere da una carta, verificare una bottiglia in negozio",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:76"
+ },
+ {
+  "fr": "Les deux",
+  "en": "Both",
+  "it": "Entrambi",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:77"
+ },
+ {
+  "fr": "La cave à la maison, la carte au restaurant",
+  "en": "The cellar at home, the wine list when eating out",
+  "it": "La cantina a casa, la carta al ristorante",
+  "ou": "lib/features/prise_en_main/presentation/question_d_usage.dart:78"
  },
  {
   "fr": "Aucune photo à lire.",
@@ -26188,12 +26248,6 @@
   "en": "Cellar Actions",
   "it": "Azioni della cantina",
   "ou": "lib/shared/widgets/adaptive_app_shell.dart:168"
- },
- {
-  "fr": "Scanner une étiquette ou saisie manuelle",
-  "en": "Scan a label or enter manually",
-  "it": "Scansiona un'etichetta o inserisci a mano",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:182"
  },
  {
   "fr": "Déguster / Sortir une bouteille",

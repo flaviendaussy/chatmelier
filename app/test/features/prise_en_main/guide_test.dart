@@ -53,7 +53,12 @@ void main() {
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     expect(find.text('Ajouter une bouteille'), findsOneWidget);
+    // Comme dans l'app : le « + » ouvre un petit menu, et c'est « Ajouter une bouteille » qui ouvre l'appareil photo.
     await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rien n\'est enregistré'), findsNothing);
+    expect(find.text('Suivant'), findsNothing, reason: 'le geste n\'est pas fini');
+    await tester.tap(find.byKey(const ValueKey('guide-ajouter-une-bouteille')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Rien n\'est enregistré'), findsOneWidget);
     await tester.tap(find.text('Suivant'));
@@ -64,8 +69,11 @@ void main() {
     expect(find.textContaining('plus proche de vos goûts que le Morgon'), findsOneWidget);
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
+    // Comme dans la dégustation : un visage, ses mots, et la note sur 10 qu'il préremplit.
+    expect(find.text('Noter un vin'), findsOneWidget);
     await tester.tap(find.text('😍'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('9.5 / 10'), findsOneWidget);
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.sms_rounded));

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/langue.dart';
+import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
@@ -35,6 +37,9 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
   /// Ce qui a été touché à l'étape en cours (une bouteille, un vin, une note).
   int? _choix;
 
+  /// À l'étape du « + » : son petit menu est ouvert.
+  bool _menuDuPlus = false;
+
   bool get _sansGeste => _etape == 0 || _etape == _nombreDEtapes - 1;
 
   Future<void> _terminer() async {
@@ -51,6 +56,7 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
       _etape++;
       _reponse = null;
       _choix = null;
+      _menuDuPlus = false;
     });
   }
 
@@ -181,29 +187,51 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
               ],
             ),
           ),
+        // Fidèle à l'app (03/12) : le « + » de la cave ouvre un petit menu, dont « Ajouter une bouteille » ouvre
+        // l'appareil photo — il n'ouvre pas l'appareil photo d'emblée.
         2 => _page(
             theme,
             emoji: '📸',
             titre: tr('Ajouter une bouteille', 'Add a bottle'),
-            texte: tr('Touchez le bouton +. Dans l\'app, il ouvre l\'appareil photo : Chatmelier lit l\'étiquette et remplit la fiche.',
-                'Tap the + button. In the app it opens the camera: Chatmelier reads the label and fills in the details.'),
-            enfant: Center(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: _cible(
-                  actif: _choix == null,
-                  child: FloatingActionButton.large(
-                    heroTag: null,
-                    backgroundColor: _bordeaux,
-                    foregroundColor: Colors.white,
-                    onPressed: () => _repondre(
-                        0,
-                        tr('Ici, l\'appareil photo s\'ouvrirait. Rien n\'est enregistré pendant ce guide.',
-                            'This is where the camera would open. Nothing is saved during this guide.')),
-                    child: const Icon(Icons.add, size: 40),
+            texte: tr('Touchez le bouton +, en bas de la cave, puis « Ajouter une bouteille » : Chatmelier lit l\'étiquette et remplit la fiche.',
+                'Tap the + button at the bottom of the cellar, then “Add a bottle”: Chatmelier reads the label and fills in the details.'),
+            enfant: Column(
+              children: [
+                const SizedBox(height: 12),
+                if (_menuDuPlus)
+                  _cible(
+                    actif: _choix == null,
+                    child: Material(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                      child: ListTile(
+                        key: const ValueKey('guide-ajouter-une-bouteille'),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        leading: const Icon(Icons.add_a_photo_outlined, color: _bordeaux),
+                        title: Text(tr('Ajouter une bouteille', 'Add a bottle'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(tr('Scanner une étiquette ou saisie manuelle', 'Scan a label or enter manually')),
+                        onTap: () => _repondre(
+                            0,
+                            tr('Ici, l\'appareil photo s\'ouvrirait. Rien n\'est enregistré pendant ce guide.',
+                                'This is where the camera would open. Nothing is saved during this guide.')),
+                      ),
+                    ),
+                  )
+                else
+                  Center(
+                    child: _cible(
+                      actif: true,
+                      child: FloatingActionButton(
+                        heroTag: null,
+                        tooltip: tr('Le bouton +', 'The + button'),
+                        backgroundColor: _bordeaux,
+                        foregroundColor: Colors.white,
+                        onPressed: () => setState(() => _menuDuPlus = true),
+                        child: const Icon(Icons.add, size: 28),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
           ),
         3 => _page(
@@ -222,41 +250,58 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
               ],
             ),
           ),
+        // Fidèle à l'app (03/12) : on note un vin en ouvrant une bouteille de sa cave, ou par « Noter un vin »
+        // pour un vin bu ailleurs ; la dégustation demande un visage (les mêmes cinq, les mêmes mots), puis
+        // une note sur 10 que le visage préremplit.
         4 => _page(
             theme,
             emoji: '📓',
-            titre: tr('Noter un verre', 'Rate a glass'),
+            titre: tr('Noter un vin', 'Rate a wine'),
             texte: tr(
-                'Après un vin, notez-le d\'un geste : votre palais apprend, et les conseils vous ressemblent de plus en plus.',
-                'After a wine, rate it in one tap: your palate learns, and the advice fits you better and better.'),
-            enfant: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 10,
-              children: [
-                for (final (i, emoji) in const ['😖', '😕', '😐', '🙂', '😍'].indexed)
-                  _cible(
-                    actif: _choix == null,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(40),
-                      onTap: () => _repondre(
-                          i,
-                          tr('Noté ! Pour de faux : ce guide n\'écrit rien dans votre journal.',
-                              'Rated! Only pretend: this guide writes nothing to your journal.')),
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _choix == i ? _or.withValues(alpha: 0.3) : theme.colorScheme.surfaceContainerHighest,
+                'Après une bouteille de votre cave, ou un vin bu ailleurs (« Noter un vin », dans Ce soir), Chatmelier demande votre ressenti : un visage, puis une note sur 10. Votre palais apprend, et les conseils vous ressemblent de plus en plus.',
+                'After a bottle from your cellar, or a wine had elsewhere (“Rate a wine”, in Tonight), Chatmelier asks how you felt: a face, then a score out of 10. Your palate learns, and the advice fits you better and better.'),
+            enfant: Builder(builder: (context) {
+              final mots = TastingQuestionnaireResult.getEmojiDescriptions(AppLocalizations.of(context));
+              return Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 4,
+                runSpacing: 10,
+                children: [
+                  for (final (i, emoji) in TastingQuestionnaireResult.emojiLabels.indexed)
+                    _cible(
+                      actif: _choix == null,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(40),
+                        onTap: () => _repondre(
+                            i,
+                            tr('{visage} : {note} / 10. Dans l\'app, le curseur l\'affine au demi-point ; ici, rien n\'est écrit dans votre journal.',
+                                '{visage}: {note} / 10. In the app, the slider fine-tunes it by half a point; here, nothing is written to your journal.',
+                                {'visage': mots[i], 'note': TastingQuestionnaireResult.notesDesVisages[i].toStringAsFixed(1)})),
+                        child: SizedBox(
+                          width: 58,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _choix == i ? _or.withValues(alpha: 0.3) : theme.colorScheme.surfaceContainerHighest,
+                                ),
+                                child: Text(emoji, style: const TextStyle(fontSize: 26)),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(mots[i], textAlign: TextAlign.center, style: theme.textTheme.labelSmall),
+                            ],
+                          ),
                         ),
-                        child: Text(emoji, style: const TextStyle(fontSize: 26)),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              );
+            }),
           ),
         5 => _page(
             theme,

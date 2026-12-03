@@ -125,7 +125,9 @@ void main() {
     expect(porte, findsNothing, reason: 'hors ligne : on ne sait pas, on ne retient pas');
   });
 
-  testWidgets('l\'app dessous ne se remonte pas quand la porte s\'ouvre puis se ferme', (t) async {
+  testWidgets('l\'app ne se monte qu\'après le prénom : rien ne tourne derrière l\'écran du nom', (t) async {
+    // Le 03/12 : montée derrière l'écran (Offstage), la cave proposait le palais de départ dans le vide et
+    // marquait la proposition faite. Elle ne se monte plus qu'une fois le nom donné, et une seule fois.
     var montages = 0;
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -141,11 +143,32 @@ void main() {
         home: Scaffold(body: _Compteur(() => montages++)),
       ),
     ));
+    expect(find.byKey(const Key('porte_du_nom_attente')), findsOneWidget, reason: 'le temps de la question au serveur');
     await t.pumpAndSettle();
     expect(porte, findsOneWidget);
+    expect(montages, 0);
     await saisir(t, 'Axel');
     expect(porte, findsNothing);
-    expect(montages, 1, reason: 'une connexion en cours dessous ne doit pas repartir de zéro');
+    expect(montages, 1);
+  });
+
+  testWidgets('un nom déjà connu du téléphone : l\'app tout de suite, sans écran d\'attente', (t) async {
+    SharedPreferences.setMockInitialValues({'user_profile_name_u-axel': 'Axel'});
+    final prefs = await SharedPreferences.getInstance();
+    final depot = _Depot(SupabaseClient('https://t.supabase.co', 'c', authOptions: const AuthClientOptions(autoRefreshToken: false)));
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesInstanceProvider.overrideWithValue(prefs),
+        authRepositoryProvider.overrideWithValue(depot),
+        currentUserProvider.overrideWithValue(_compte()),
+      ],
+      child: MaterialApp(
+        builder: (_, child) => PorteDuNom(child: child!),
+        home: const Scaffold(body: Text('La cave')),
+      ),
+    ));
+    expect(find.text('La cave'), findsOneWidget);
+    expect(find.byKey(const Key('porte_du_nom_attente')), findsNothing);
   });
 }
 

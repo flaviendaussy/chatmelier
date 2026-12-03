@@ -40,20 +40,46 @@ class PorteDuNom extends ConsumerWidget {
 
   const PorteDuNom({super.key, required this.child});
 
+  /// Le nom se lit-il déjà sur le téléphone (le compte, ou sa copie locale) ? Alors rien à attendre : pas
+  /// même une image de chargement à chaque lancement.
+  static bool _nomDejaConnu(WidgetRef ref) {
+    final moi = ref.watch(currentUserProvider);
+    if (moi == null || moi.isAnonymous) return true;
+    if (!UserProfile.estUnNomParDefaut(moi.userMetadata?['display_name'] as String?)) return true;
+    try {
+      return !UserProfile.estUnNomParDefaut(ref.watch(sharedPreferencesInstanceProvider).getString('user_profile_name_${moi.id}'));
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sansNom = ref.watch(compteSansNomProvider).valueOrNull == true;
-    // Toujours le même arbre : l'app ne se remonte pas quand la porte s'ouvre ou se ferme. Dessous,
-    // la connexion en cours et sa suite (une invitation, une table) ne se perdent pas.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Offstage(offstage: sansNom, child: child),
-        // Au-dessus du navigateur de l'app, un champ de saisie a besoin de son propre Overlay.
-        if (sansNom) Positioned.fill(child: Overlay(initialEntries: [OverlayEntry(builder: (_) => const EcranDuNom())])),
-      ],
-    );
+    if (_nomDejaConnu(ref)) return child;
+    final etat = ref.watch(compteSansNomProvider);
+    // Rendu strict (03/12) : l'app — les onglets, la cave et ce qu'elle lance à son ouverture — ne se monte
+    // qu'une fois le prénom donné. Derrière l'écran du nom, elle brûlait la proposition du palais de départ
+    // sans que personne ne la voie. La suite d'une connexion (une invitation, une table) n'est pas perdue :
+    // l'adresse vit dans le routeur, qui la rouvre en remontant.
+    if (etat.valueOrNull == true) {
+      // Au-dessus du navigateur de l'app, un champ de saisie a besoin de son propre Overlay.
+      return Overlay(initialEntries: [OverlayEntry(builder: (_) => const EcranDuNom())]);
+    }
+    if (etat.isLoading && !etat.hasValue) return const _Antichambre();
+    return child;
   }
+}
+
+/// Le temps d'une question au serveur (le compte a-t-il un nom ?) : le logo, rien d'autre — ni la cave qui
+/// apparaîtrait une seconde, ni l'écran du nom pour qui en a un.
+class _Antichambre extends StatelessWidget {
+  const _Antichambre();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        key: const Key('porte_du_nom_attente'),
+        body: Center(child: Image.asset('assets/images/logo_transparent_128.png', width: 72, height: 72)),
+      );
 }
 
 class EcranDuNom extends ConsumerStatefulWidget {

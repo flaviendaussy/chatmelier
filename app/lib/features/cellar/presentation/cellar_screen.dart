@@ -28,7 +28,6 @@ import 'create_cellar_dialog.dart';
 import 'shelf_grid_view_sheet.dart';
 import '../data/favorite_wines_service.dart';
 import 'cellar_proximity_banner.dart';
-import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../../shared/widgets/offline_sync_banner.dart';
 import '../../../shared/widgets/grape_chart.dart';
 import '../../../shared/utils/accent_lisible.dart';
@@ -110,31 +109,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
     _loadSortByPreference();
     _loadViewModePreference();
     _loadTotalCostsPreference();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Une seule fois, et seulement pour un palais vierge : le palais de départ. (Le pseudo se
-      // demande là où il sert : chez les amis.)
-      if (mounted) await PalaisDeDepartSheet.proposerSiBesoin(context, ref);
-      if (mounted) await _arriverSurCeSoirSiLaCaveEstVide();
-    });
-  }
-
-  /// Une cave vide n'a rien à montrer : à l'ouverture de l'app, on arrive sur « Ce soir »
-  /// (V2.3 · E1). Une seule fois par lancement : qui revient exprès sur l'onglet Cave y
-  /// reste.
-  static bool _accueilDecide = false;
-
-  Future<void> _arriverSurCeSoirSiLaCaveEstVide() async {
-    if (_accueilDecide) return;
-    _accueilDecide = true;
-    try {
-      final id = ref.read(currentCellarIdProvider);
-      final bouteilles = await ref.read(bottlesProvider(id).future).timeout(const Duration(seconds: 5));
-      if (!mounted || bouteilles.isNotEmpty) return;
-      if (GoRouterState.of(context).matchedLocation != '/') return;
-      context.go('/ce-soir');
-    } catch (_) {
-      // Hors ligne, cave illisible : on reste sur la cave.
-    }
+    // Le palais de départ et l'écran d'arrivée (cave vide → « Ce soir ») : le coordinateur des premières
+    // minutes s'en charge (`PriseEnMainAuDemarrage`), une fenêtre après l'autre (03/12).
   }
 
   Future<void> _loadTotalCostsPreference() async {

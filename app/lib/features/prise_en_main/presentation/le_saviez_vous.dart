@@ -14,6 +14,13 @@ import '../data/preferences_de_prise_en_main.dart';
 import '../../../shared/widgets/projecteur.dart';
 import '../../cellar/presentation/cellar_export_dialog.dart';
 import '../domain/astuces.dart';
+import '../domain/usage_de_l_app.dart';
+import 'question_d_usage.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/presentation/palais_de_depart_sheet.dart';
+import '../../../shared/providers/auth_provider.dart';
+import '../../../shared/providers/cellar_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'cibles_du_projecteur.dart';
 import 'guide_de_prise_en_main.dart';
 
@@ -54,8 +61,10 @@ class LeSaviezVous {
         ),
       'palais' => (
           CiblesDuProjecteur.radarDuPalais,
-          tr('Votre palais : trait plein, ce que l\'app a observé ; pointillés, ce qu\'elle devine encore.',
-              'Your palate: solid line, what the app has observed; dotted, what it still guesses.'),
+          // Plus de « trait plein / pointillés » (03/12) : le radar montre désormais des plages et un nuage, et le
+          // grand radar s'ouvre en vue simple.
+          tr('Votre palais : ce que vous aimez, axe par axe ; chaque vin noté le précise. Touchez-le pour le voir en grand, en vue simple ou détaillée.',
+              'Your palate: what you like, axis by axis; every wine you rate sharpens it. Tap it to see it full size, in simple or detailed view.'),
         ),
       _ => (null, ''),
     };
@@ -156,30 +165,58 @@ class _Feuille extends StatelessWidget {
   }
 }
 
-/// À l'ouverture de l'app : le guide la première fois, ensuite une nouvelle version s'il y en
-/// a une, sinon une astuce. Une fenêtre par lancement, sur l'app installée seulement (le web
-/// sert les invités d'une table), jamais par-dessus un scan ou une autre fenêtre.
-class PriseEnMainAuDemarrage extends StatefulWidget {
+/// Le coordinateur des premières minutes (03/12), monté avec les onglets — donc seulement après l'âge, la
+/// connexion et le prénom (`PorteDuNom` ne monte plus rien derrière son écran). Une fenêtre après l'autre,
+/// jamais deux à la fois :
+///
+/// 1. un compte neuf (palais vierge) : la question d'usage, puis le palais de départ ;
+/// 2. l'écran d'arrivée : la cave, ou « Ce soir » pour qui vient surtout au restaurant et pour une cave vide ;
+/// 3. le guide, la première fois sur ce téléphone (sur l'app installée) ;
+/// 4. les autres jours : une nouvelle version s'il y en a une, sinon une astuce.
+///
+/// Rien ne s'ouvre par-dessus un scan, une invitation ou une autre fenêtre : arrivé par un lien, on remet à
+/// un prochain lancement, sans rien marquer comme fait.
+class PriseEnMainAuDemarrage extends ConsumerStatefulWidget {
   final Widget child;
   const PriseEnMainAuDemarrage({super.key, required this.child});
 
+  /// Les essais l'allument à la main (il dort sous `flutter test`).
+  @visibleForTesting
+  static bool actifDansLesEssais = false;
+
+  /// L'essai repart d'un lancement neuf.
+  @visibleForTesting
+  static void oublierCeLancement() {
+    _PriseEnMainAuDemarrageState._faitCeLancement = false;
+    _PriseEnMainAuDemarrageState._accueilDecide = false;
+    _PriseEnMainAuDemarrageState._comptesAccueillis.clear();
+  }
+
   @override
-  State<PriseEnMainAuDemarrage> createState() => _PriseEnMainAuDemarrageState();
+  ConsumerState<PriseEnMainAuDemarrage> createState() => _PriseEnMainAuDemarrageState();
 }
 
-class _PriseEnMainAuDemarrageState extends State<PriseEnMainAuDemarrage> {
+class _PriseEnMainAuDemarrageState extends ConsumerState<PriseEnMainAuDemarrage> {
   static bool _faitCeLancement = false;
+
+  /// L'écran d'arrivée se décide une fois par lancement : qui revient exprès sur l'onglet Cave y reste.
+  static bool _accueilDecide = false;
+
+  /// Les comptes déjà accueillis pendant ce lancement (un autre compte sur le même téléphone l'est à son tour).
+  static final _comptesAccueillis = <String>{};
 
   static const _onglets = {'/', '/ce-soir', '/journal', '/profile'};
 
-  static bool get _desactive {
-    if (kIsWeb) return true;
+  static bool get _sousLesEssais {
+    if (kIsWeb) return false;
     try {
       return Platform.environment.containsKey('FLUTTER_TEST');
     } catch (_) {
       return false;
     }
   }
+
+  static bool get _endormi => _sousLesEssais && !PriseEnMainAuDemarrage.actifDansLesEssais;
 
   @override
   void initState() {
@@ -190,38 +227,112 @@ class _PriseEnMainAuDemarrageState extends State<PriseEnMainAuDemarrage> {
   bool get _rienDOuvert =>
       !(rootNavigatorKey.currentState?.canPop() ?? false) && !(shellNavigatorKey.currentState?.canPop() ?? false);
 
-  bool get _surUnOnglet {
+  String? get _emplacement {
     try {
-      return _onglets.contains(GoRouter.of(context).routerDelegate.currentConfiguration.uri.path);
+      return GoRouter.of(context).routerDelegate.currentConfiguration.uri.path;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
+  bool get _surUnOnglet => _onglets.contains(_emplacement);
+
+  bool get _libre => mounted && _rienDOuvert && _surUnOnglet;
+
   Future<void> _verifier() async {
-    if (_faitCeLancement || _desactive) return;
+    if (_endormi) return;
+    final accueil = await _premieresMinutes();
+    await _arriver(accueil.usage);
+    // Le guide, la question de l'âge mise à part, vit sur l'app installée : le web sert surtout les invités.
+    if (kIsWeb || _faitCeLancement) return;
     _faitCeLancement = true;
     if (!await PreferencesDePriseEnMain.guideVu()) {
-      if (mounted && _rienDOuvert) await GuideDePriseEnMain.ouvrir(context);
+      if (accueil.fenetres) await _laisserSeFermer();
+      if (mounted && _libre) await GuideDePriseEnMain.ouvrir(context);
       return; // le jour du guide, pas d'astuce
     }
+    if (accueil.fenetres) return; // une question, un palais : assez pour aujourd'hui
     final disponible = await _versionDisponible();
     await Future<void>.delayed(const Duration(seconds: 2));
-    if (!mounted || !_rienDOuvert || !_surUnOnglet) return;
+    if (!mounted || !_libre) return;
     // Une nouvelle version passe avant l'astuce, même quand les astuces sont coupées.
     if (await PropositionDeMiseAJour.montrerSiBesoin(context, disponible)) return;
     if (!await PreferencesDePriseEnMain.astucesActives() || !await PreferencesDePriseEnMain.astuceDue()) return;
-    if (!mounted || !_rienDOuvert || !_surUnOnglet) return;
+    if (!_libre) return;
     final astuce = await PreferencesDePriseEnMain.prochaineAstuce();
-    if (mounted && _rienDOuvert && _surUnOnglet) await LeSaviezVous.montrer(context, astuce);
+    if (mounted && _libre) await LeSaviezVous.montrer(context, astuce);
+  }
+
+  /// Le temps qu'une feuille finisse de descendre : la suivante ne la chevauche pas.
+  Future<void> _laisserSeFermer() => Future<void>.delayed(const Duration(milliseconds: 400));
+
+  /// Un compte neuf : la question d'usage, puis le palais de départ. Rend l'usage connu, et si une fenêtre
+  /// s'est ouverte.
+  Future<({UsageDeLApp? usage, bool fenetres})> _premieresMinutes() async {
+    UsageDeLApp? usage;
+    var fenetres = false;
+    try {
+      final moi = ref.read(currentUserProvider);
+      final prefs = await SharedPreferences.getInstance();
+      usage = UsageDeLApp.lire(prefs);
+      if (moi == null || moi.isAnonymous || _comptesAccueillis.contains(moi.id)) return (usage: usage, fenetres: false);
+      final palaisPropose = prefs.getBool(PalaisDeDepartSheet.cleDejaPropose) ?? false;
+      if (usage != null && palaisPropose) {
+        _comptesAccueillis.add(moi.id);
+        return (usage: usage, fenetres: false);
+      }
+      // Arrivé par un lien (une invitation, une table) : on ne passe pas devant ; un autre lancement.
+      if (!_libre) return (usage: usage, fenetres: false);
+      final palais = await ref.read(tasteProfileServiceProvider).getPrimaryProfile().timeout(const Duration(seconds: 8));
+      _comptesAccueillis.add(moi.id);
+      final vierge = PalaisDeDepartSheet.estVierge(palais);
+      if (!vierge) {
+        // Un palais qui a déjà vécu : rien à demander, jamais.
+        if (!palaisPropose) await prefs.setBool(PalaisDeDepartSheet.cleDejaPropose, true);
+        return (usage: usage, fenetres: false);
+      }
+      if (usage == null && mounted && _libre) {
+        usage = await QuestionDUsage.poser(context);
+        await UsageDeLApp.retenir(prefs, usage);
+        ref.invalidate(usageDeLAppProvider);
+        AppLogger.info('USAGE', 'usage_${usage.code}');
+        fenetres = true;
+        await _laisserSeFermer();
+      }
+      if (!palaisPropose && mounted && _rienDOuvert) {
+        await PalaisDeDepartSheet.montrer(context);
+        fenetres = true;
+      }
+    } catch (e) {
+      // Hors ligne, palais illisible : rien n'est marqué, on reposera la question un autre jour.
+      AppLogger.info('PRISE_EN_MAIN', 'Premières minutes remises : $e');
+    }
+    return (usage: usage, fenetres: fenetres);
+  }
+
+  /// L'écran d'arrivée, une fois par lancement et seulement depuis l'accueil (la cave) : qui vient surtout
+  /// au restaurant arrive sur « Ce soir » ; une cave vide aussi (V2.3 · E1), sauf pour qui a dit avoir une
+  /// cave — elle l'attend, avec « Scanner ma première bouteille ».
+  Future<void> _arriver(UsageDeLApp? usage) async {
+    if (_accueilDecide) return;
+    _accueilDecide = true;
+    if (!mounted || _emplacement != '/' || usage == UsageDeLApp.cave) return;
+    try {
+      if (usage != UsageDeLApp.dehors) {
+        final id = ref.read(currentCellarIdProvider);
+        final bouteilles = await ref.read(bottlesProvider(id).future).timeout(const Duration(seconds: 5));
+        if (bouteilles.isNotEmpty) return;
+      }
+      if (mounted && _emplacement == '/') GoRouter.of(context).go('/ce-soir');
+    } catch (_) {
+      // Hors ligne, cave illisible : on reste sur la cave.
+    }
   }
 
   /// La version proposée, sans attendre plus de huit secondes : hors ligne, l'astuce passe.
   Future<VersionDisponible?> _versionDisponible() async {
     try {
-      return await ProviderScope.containerOf(context, listen: false)
-          .read(versionDisponibleProvider.future)
-          .timeout(const Duration(seconds: 8));
+      return await ref.read(versionDisponibleProvider.future).timeout(const Duration(seconds: 8));
     } catch (_) {
       return null;
     }

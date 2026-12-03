@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../menu_scan/presentation/palais_express.dart';
 import '../data/taste_profile_service.dart';
+import '../domain/taste_profile.dart';
 import '../../../shared/utils/langue.dart';
 
 /// Le palais de départ, proposé une fois à la première ouverture (retour du 28/09).
@@ -19,16 +20,20 @@ class PalaisDeDepartSheet extends ConsumerWidget {
 
   static const cleDejaPropose = 'chatmelier_palais_de_depart_propose';
 
-  /// Propose la feuille si le palais est encore vierge et qu'elle n'a jamais été proposée.
-  static Future<void> proposerSiBesoin(BuildContext context, WidgetRef ref) async {
-    final conteneur = ProviderScope.containerOf(context, listen: false);
+  /// Un palais qui n'a encore rien vécu : ni dégustation notée, ni palais de départ, ni assez d'observations.
+  static bool estVierge(TasteProfile palais) =>
+      palais.questionnairesCompleted == 0 && palais.palaisDeDepart.isEmpty && !palais.isWellProvided;
+
+  /// Montre la feuille, au premier plan : c'est seulement là que la proposition compte comme faite. Le
+  /// coordinateur des premières minutes (`PriseEnMainAuDemarrage`) décide quand ; avant le 03/12, la cave la
+  /// proposait depuis son `initState`, montée derrière l'écran du prénom, et la clé brûlait sans que
+  /// personne n'ait rien vu.
+  static Future<void> montrer(BuildContext context) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(cleDejaPropose) ?? false) return;
-      final palais = await conteneur.read(tasteProfileServiceProvider).getPrimaryProfile();
-      // Proposée une fois, quoi qu'on réponde — et jamais à un palais qui a déjà vécu.
+      if (!context.mounted) return;
+      // Proposée une fois, quoi qu'on réponde.
       await prefs.setBool(cleDejaPropose, true);
-      if (palais.questionnairesCompleted > 0 || palais.palaisDeDepart.isNotEmpty || palais.isWellProvided) return;
       if (!context.mounted) return;
       await showModalBottomSheet<void>(
         context: context,

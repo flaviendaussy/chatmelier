@@ -41,6 +41,7 @@ class NettoyageDeSession {
     'chatmelier_custom_places_v1',
     'chatmelier_is_premium_mode',
     'chatmelier_palais_de_depart_propose',
+    'chatmelier_usage_de_l_app_v1',
     'chatmelier_taste_profiles_v2',
     'chatmelier_taste_evidence_v1',
     'chatmelier_taste_history_v1',

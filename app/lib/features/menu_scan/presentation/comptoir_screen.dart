@@ -102,8 +102,14 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
         : (compte?.displayName.trim().isNotEmpty ?? false)
             ? compte!.displayName.trim()
             : principal.name;
-    final moi = GuestProfile.fromTasteProfile(principal).copie(name: prenom);
-    await conteneur.read(tableSessionServiceProvider).rejoindre(code: code, nom: prenom, profil: moi);
+    final service = conteneur.read(tableSessionServiceProvider);
+    // Sa place, s'il en a déjà une (03/12) : ses verres notés, « Je ne bois pas », son plat restent.
+    final place = await TableSessionService.placeDe(service, code, prenom);
+    // Déjà assis (« Rejoindre une table », un lien) : on reprend sa place telle quelle, sans se rasseoir
+    // une seconde fois par-dessus.
+    if (place != null && dejaAssis != null && dejaAssis.isNotEmpty) return place;
+    final moi = TableSessionService.avecLaPlace(GuestProfile.fromTasteProfile(principal).copie(name: prenom), place)!;
+    await service.rejoindre(code: code, nom: prenom, profil: moi);
     return moi;
   }
 

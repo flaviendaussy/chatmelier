@@ -1383,7 +1383,9 @@ async function rafraichir() {
   if (empreinte === etat.empreinte) return;
   // Seuls les convives ont changé (une arrivée, un plat) : le bandeau et « À table », pas tout l'écran (03/12).
   const empreinteDuChoix = JSON.stringify([etat.restaurant, etat.resultat, etat.choix, Boolean(etat.menu)]);
-  const seulementLesConvives = etat.empreinte !== null && empreinteDuChoix === etat.empreinteDuChoix;
+  // Pas au comptoir (03/12) : les notes des autres et « Qui a aimé quoi » vivent dans les convives, et
+  // le raccourci les figeait.
+  const seulementLesConvives = etat.empreinte !== null && empreinteDuChoix === etat.empreinteDuChoix && !estUnComptoir();
   etat.empreinte = empreinte;
   etat.empreinteDuChoix = empreinteDuChoix;
   if (seulementLesConvives) return redessinerLaTable();

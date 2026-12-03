@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../auth/domain/user_profile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,6 +63,21 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
     super.dispose();
   }
 
+  /// Le prénom du compte : celui du profil serveur, sinon celui de la session, sinon « Invité ».
+  Future<String> _nomDuCompte(ProviderContainer conteneur, bool isFr) async {
+    final moi = conteneur.read(currentUserProvider);
+    try {
+      if (moi != null && !moi.isAnonymous) {
+        final compte = await conteneur.read(authRepositoryProvider).getProfile(moi.id);
+        final nom = compte?.displayName.trim() ?? '';
+        if (nom.isNotEmpty && !UserProfile.estUnNomParDefaut(nom)) return nom;
+      }
+    } catch (_) {}
+    final meta = (moi?.userMetadata?['display_name'] as String?)?.trim() ?? '';
+    if (meta.isNotEmpty && !UserProfile.estUnNomParDefaut(meta)) return meta;
+    return trSi(isFr, 'Invité', 'Guest');
+  }
+
   Future<void> _rejoindre({required bool isFr}) async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
     setState(() {
@@ -89,13 +105,15 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
     }
 
     try {
-      final nomAssis = _nom.text.trim().isEmpty
-          ? (profil?.name ?? (trSi(isFr, 'Invité', 'Guest')))
-          : _nom.text.trim();
-      final t = await conteneur.read(tableSessionServiceProvider).rejoindre(
+      // Sans prénom saisi, celui du compte — jamais « Moi », le nom du profil principal (03/12).
+      final nomAssis = _nom.text.trim().isNotEmpty ? _nom.text.trim() : await _nomDuCompte(conteneur, isFr);
+      final service = conteneur.read(tableSessionServiceProvider);
+      // Déjà assis sous ce prénom (on revient au comptoir) : ses verres notés et ce qu'il avait dit restent.
+      final place = await TableSessionService.placeDe(service, _code.text, nomAssis);
+      final t = await service.rejoindre(
             code: _code.text,
             nom: nomAssis,
-            profil: profil,
+            profil: TableSessionService.avecLaPlace(profil, place),
           );
       if (!mounted) return;
 

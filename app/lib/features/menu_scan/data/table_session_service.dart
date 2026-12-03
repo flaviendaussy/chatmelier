@@ -191,6 +191,26 @@ class TableSessionService {
 
   Future<List<GuestProfile>> convives(String code) async => await lireConvives(code) ?? const [];
 
+  /// La place qu'on a déjà à cette table, sous ce prénom (03/12) : se rasseoir ne doit pas effacer les verres
+  /// déjà notés, ni « Je ne bois pas » ou un plat dits plus tôt — la page web relisait déjà la sienne.
+  static Future<GuestProfile?> placeDe(TableSessionService service, String code, String nom) async {
+    final n = nom.trim().toLowerCase();
+    if (n.isEmpty) return null;
+    final lus = await service.lireConvives(code);
+    return lus?.where((g) => g.name.trim().toLowerCase() == n).firstOrNull;
+  }
+
+  /// [profil] complété de ce que la place existante savait déjà (verres, « Je ne bois pas », plat).
+  static GuestProfile? avecLaPlace(GuestProfile? profil, GuestProfile? place) {
+    if (place == null) return profil;
+    if (profil == null) return place;
+    return profil.copie(
+      verres: {...place.verres, ...profil.verres},
+      neBoitPas: place.neBoitPas || profil.neBoitPas,
+      plat: profil.plat ?? place.plat,
+    );
+  }
+
   /// L'hôte indique ce que la table a commandé (V2.3 · E2) : chaque convive pourra le noter
   /// d'un geste. Une liste vide efface le choix. Vrai si le serveur l'a pris.
   Future<bool> choisirVins(String code, List<VinChoisi> vins) async {

@@ -156,6 +156,51 @@ void main() {
     expect(find.text('😍 Paul'), findsOneWidget);
   });
 
+  Future<_FauxComptoir> monterLeComptoir(WidgetTester tester, {required _FauxComptoir comptoir, String? nomAssis}) async {
+    tester.view.physicalSize = const Size(1600, 3600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tableSessionServiceProvider.overrideWithValue(comptoir),
+        degustationRapideProvider.overrideWithValue(_FausseDegustation()),
+        tasteProfilesListProvider.overrideWith((ref) async => const [TasteProfile(id: 'moi', name: 'Moi', isPrimary: true)]),
+        currentUserProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ComptoirScreen(ardoise: _ardoise, codeExistant: 'KYZ3YZ', nomAssis: nomAssis),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    return comptoir;
+  }
+
+  testWidgets('03/12 : revenir au comptoir garde ses verres notés et « Je ne bois pas »', (tester) async {
+    final comptoir = _FauxComptoir()
+      ..aTable = [
+        GuestProfile(id: 'Paul', name: 'Paul', verres: {_morgon.cacheKey: 9.5}),
+        GuestProfile(id: 'Moi', name: 'Moi', neBoitPas: true, verres: {_muscadet.cacheKey: 6.5}),
+      ];
+    await monterLeComptoir(tester, comptoir: comptoir);
+    final renvoye = comptoir.profils.single!;
+    expect(renvoye.verres[_muscadet.cacheKey], 6.5, reason: 'la note du Muscadet ne s\'efface pas');
+    expect(renvoye.neBoitPas, isTrue);
+  });
+
+  testWidgets('03/12 : déjà assis par « Rejoindre une table » ou un lien, on ne se rassoit pas une seconde fois', (tester) async {
+    final comptoir = _FauxComptoir()
+      ..aTable = [
+        GuestProfile(id: 'Paul', name: 'Paul', verres: {_morgon.cacheKey: 9.5}),
+        GuestProfile(id: 'Caro', name: 'Caro', neBoitPas: true, verres: {_muscadet.cacheKey: 8}),
+      ];
+    await monterLeComptoir(tester, comptoir: comptoir, nomAssis: 'Caro');
+    expect(comptoir.profils, isEmpty, reason: 'un seul rejoindre(), celui de la feuille');
+    expect(comptoir.aTable.firstWhere((g) => g.name == 'Caro').neBoitPas, isTrue);
+  });
+
   testWidgets('l\'invité qui a l\'app, assis devant une ardoise, arrive au comptoir (comme sur la page web)', (tester) async {
     tester.view.physicalSize = const Size(1600, 3600);
     tester.view.devicePixelRatio = 2.0;

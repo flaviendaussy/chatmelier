@@ -1405,7 +1405,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                           Icon(Icons.visibility, size: 16, color: theme.colorScheme.onSurfaceVariant),
                           const SizedBox(width: 8),
                           Text(
-                            trSi(isFr, 'Mode consultation (lecture seule)', 'View-only mode (read-only)'),
+                            trSi(isFr, 'Vous êtes lecteur de cette cave', 'You are a viewer of this cellar'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -1413,6 +1413,68 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 16),
+
+                  // Discuter de ce vin, près du haut (03/12) : il était sous les notes, tout en bas.
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        final vStr = wine.vintage != null && wine.vintage! > 0 ? '${wine.vintage}' : '';
+                        final uri = Uri(
+                          path: '/chat',
+                          queryParameters: {
+                            'bottleId': bottleObj.id,
+                            'wineId': wine.id,
+                            'wineName': wine.name,
+                            'vintage': vStr,
+                            'producer': wine.producer ?? '',
+                            'region': wine.region,
+                            'appellation': wine.appellation ?? '',
+                            'wineType': wine.type,
+                          },
+                        );
+                        context.push(uri.toString());
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              const Color(0xFF8B1E3F).withValues(alpha: 0.12),
+                              const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.chat_bubble_outline, size: 18, color: Color(0xFFD4AF37)),
+                            const SizedBox(width: 8),
+                            // Texte agrandi du téléphone : le libellé passe à la ligne (79 px de
+                            // débordement à 150 %, 09/10).
+                            Flexible(
+                              child: Text(
+                                trSi(isFr, '💬 Discuter de ce vin avec le Chatmelier', '💬 Chat about this wine with Chatmelier'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: Color(0xFFD4AF37),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 16),
 
                   // ================= QUICK SOMMAIRE NAVIGATION =================
@@ -1533,26 +1595,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF722F37),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                    ),
-                                    icon: const Icon(Icons.timer_outlined, color: Color(0xFFD4AF37), size: 20),
-                                    label: Text(
-                                      trSi(isFr, 'Mode Sommelier à Table (Minuteur & Notes)', 'Table Sommelier Mode (Timer & Notes)'),
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                    onPressed: () {
-                                      SommelierTableModeSheet.show(context, bottle: bottleObj);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
+                                // « Mode Sommelier à Table » est en haut de la fiche (03/12) : plus de doublon ici.
                                 Row(
                                   children: [
                                     Expanded(
@@ -1594,34 +1637,6 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                         },
                                       ),
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                          side: const BorderSide(color: Color(0xFFD4AF37)),
-                                        ),
-                                        icon: const Icon(Icons.history_toggle_off, color: Color(0xFFD4AF37), size: 18),
-                                        // Le nom de ce que fait le bouton (Flavien, 04/10).
-                                        label: Text(
-                                          trSi(isFr, 'Simulateur de vieillissement', 'Ageing simulator'),
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        onPressed: () {
-                                          AgingSimulatorSheet.show(context, wine: wine);
-                                        },
-                                      ),
-                                    ),
-                                    // Blind Battle est masqué (V2.3 · I2) : ses parties vivaient sur le
-                                    // seul téléphone de l'hôte, et un invité ailleurs recevait une
-                                    // fausse partie. Il reviendra en variante « à l'aveugle » du comptoir.
                                   ],
                                 ),
                               ],
@@ -1807,6 +1822,23 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               ),
                               const SizedBox(height: 8),
                               GaussianDrinkingCurve(wine: wine),
+                              // Le simulateur de garde vit avec la garde (03/12), plus dans le service.
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  key: const ValueKey('simulateur-de-garde'),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 44),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    side: const BorderSide(color: Color(0xFFD4AF37)),
+                                  ),
+                                  icon: const Icon(Icons.history_toggle_off, color: Color(0xFFD4AF37), size: 18),
+                                  label: Text(trSi(isFr, 'Simulateur de garde', 'Ageing simulator'),
+                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37)))),
+                                  onPressed: () => AgingSimulatorSheet.show(context, wine: wine),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -2579,180 +2611,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // ================= CHAT ABOUT THIS BOTTLE =================
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        final vStr = wine.vintage != null && wine.vintage! > 0 ? '${wine.vintage}' : '';
-                        final uri = Uri(
-                          path: '/chat',
-                          queryParameters: {
-                            'bottleId': bottleObj.id,
-                            'wineId': wine.id,
-                            'wineName': wine.name,
-                            'vintage': vStr,
-                            'producer': wine.producer ?? '',
-                            'region': wine.region,
-                            'appellation': wine.appellation ?? '',
-                            'wineType': wine.type,
-                          },
-                        );
-                        context.push(uri.toString());
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              const Color(0xFF8B1E3F).withValues(alpha: 0.12),
-                              const Color(0xFFD4AF37).withValues(alpha: 0.15),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.chat_bubble_outline, size: 18, color: Color(0xFFD4AF37)),
-                            const SizedBox(width: 8),
-                            // Texte agrandi du téléphone : le libellé passe à la ligne (79 px de
-                            // débordement à 150 %, 09/10).
-                            Flexible(
-                              child: Text(
-                                trSi(isFr, '💬 Discuter de ce vin avec le Chatmelier', '💬 Chat about this wine with Chatmelier'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: Color(0xFFD4AF37),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // ================= ACTIONS: AI ENRICHMENT & EDIT ALL FIELDS =================
-                  Row(
-                    children: [
-                      // Enrichment Button
-                      Expanded(
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: _isEnriching ? null : () => _enrichWineData(wine),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: const Color(0xFFD4AF37).withValues(alpha: 0.4),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  if (_isEnriching)
-                                    const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFFD4AF37),
-                                      ),
-                                    )
-                                  else
-                                    const Icon(Icons.auto_awesome, color: Color(0xFFD4AF37), size: 20),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          trSi(isFr, 'Recherche IA', 'AI Search'),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFFD4AF37),
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        Text(
-                                          trSi(isFr, 'Cépages & Apogée', 'Grapes & Peak'),
-                                          style: const TextStyle(fontSize: 10, color: Colors.grey),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (!isViewOnly) ...[
-                        const SizedBox(width: 10),
-                        // Edit All Fields Button
-                        Expanded(
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () => _showFullEditSheet(wine, bottleObj),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF8B1E3F).withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFF8B1E3F).withValues(alpha: 0.35),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.edit_note, color: Color(0xFF8B1E3F), size: 22),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            trSi(isFr, 'Modifier la fiche', 'Edit Details'),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF8B1E3F),
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                          Text(
-                                            trSi(isFr, 'Tous les champs', 'All fields'),
-                                            style: const TextStyle(fontSize: 10, color: Colors.grey),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
+                  // « Recherche IA » et « Modifier la fiche » sont dans la barre du haut (03/12) : plus de doublon ici.
                   // ================= TENIR LA CAVE =================
                   if (!isConsumed && !ref.watch(currentCellarRoleProvider.select((r) => r == 'viewer'))) ...[
                     // En ajouter un exemplaire.

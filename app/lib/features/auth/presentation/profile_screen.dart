@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../cellar/presentation/cellar_gap_analyzer_sheet.dart';
 import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../friends/presentation/personnes_bloquees_sheet.dart';
@@ -14,7 +15,6 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/providers/premium_provider.dart';
 import '../../cellar/presentation/cellar_export_dialog.dart';
 import '../data/export_des_donnees.dart';
-import 'taste_profiles_dialog.dart';
 import 'taste_profile_edit_sheet.dart';
 import 'taste_profile_radar_screen.dart';
 import 'widgets/radar_du_palais.dart';
@@ -1291,9 +1291,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(vertical: 6),
                         ),
-                        onPressed: () => TasteProfilesDialog.show(context),
+                        // Amis et proches, une seule porte (03/12) : ceux qui ont l'app, et les autres.
+                        onPressed: () => context.push('/friends'),
                         icon: const Icon(Icons.people_outline, size: 15),
-                        label: Text(trSi(isFr, 'Invités / Proches', 'Guests / Friends'), style: const TextStyle(fontSize: 11.5)),
+                        label: Text(trSi(isFr, 'Amis & proches', 'Friends & close ones'), style: const TextStyle(fontSize: 11.5)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1583,13 +1584,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const Divider(height: 12),
 
+        // Les amis ne sont plus un « outil » (03/12) : ils ont leur bouton sous le palais, et sur « Ce soir ».
+        // L'équilibre de la cave, lui, sort de la rangée de filtres où il se coupait.
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.people_alt, color: Color(0xFFD4AF37)),
-          title: Text(trSi(isFr, 'Mes Amis & Cartes des Goûts 🍷', 'My Friends & Taste Maps 🍷'), style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(trSi(isFr, 'Boire ensemble, recherche @pseudo, cartes partagées', 'Drink together, search @username, shared maps'), style: const TextStyle(fontSize: 12)),
+          leading: const Icon(Icons.pie_chart_outline, color: Color(0xFF2E7D32)),
+          title: Text(tr('Équilibre de ma cave', 'My cellar\'s balance'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Ce qui domine, ce qui manque, et quoi acheter ensuite', 'What dominates, what\'s missing, and what to buy next'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/friends'),
+          onTap: () => CellarGapAnalyzerSheet.show(context),
         ),
         const Divider(height: 12),
 

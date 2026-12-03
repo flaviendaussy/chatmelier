@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../features/cellar/presentation/cellar_switcher_sheet.dart';
 import '../../features/cellar/presentation/cellar_food_pairing_sheet.dart';
+import '../../features/cellar/presentation/cellar_gap_analyzer_sheet.dart';
 import '../../features/journal/presentation/external_tasting_dialog.dart';
 import '../providers/cellar_provider.dart';
 import '../providers/supabase_provider.dart';
@@ -240,6 +241,17 @@ class _MobileAppShell extends ConsumerWidget {
                       bottles: bottles,
                       cellarName: cellarName,
                     );
+                  },
+                ),
+                const SizedBox(height: 8),
+                _ActionMenuItem(
+                  icon: Icons.pie_chart_outline,
+                  color: const Color(0xFF2E7D32),
+                  title: trSi(isFr, 'Équilibre de ma cave', 'My cellar\'s balance'),
+                  subtitle: trSi(isFr, 'Ce qui domine, ce qui manque, et quoi acheter ensuite', 'What dominates, what\'s missing, and what to buy next'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    CellarGapAnalyzerSheet.show(context);
                   },
                 ),
                 const SizedBox(height: 12),

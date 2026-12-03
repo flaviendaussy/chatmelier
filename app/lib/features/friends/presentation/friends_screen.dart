@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../auth/presentation/taste_profiles_dialog.dart';
 import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -212,7 +213,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Amis & Caves Partagées', 'Friends & shared cellars')),
+        title: Text(tr('Amis & proches', 'Friends & close ones')),
         actions: [
           const NotificationBellButton(),
           PopupMenuButton<String>(
@@ -268,6 +269,23 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
   // ---------------------------------------------------------------------------
   // Tab 1: Mes Amis
   // ---------------------------------------------------------------------------
+  /// Les proches sans l'app (03/12) : « Invités / Proches » vivait ailleurs, dans le profil. Une seule
+  /// porte pour tous ceux dont on connaît les goûts : les amis qui ont l'app, et les autres.
+  Widget _proches() => Card(
+        key: const ValueKey('proches-sans-l-app'),
+        elevation: 0,
+        color: const Color(0xFFD4AF37).withValues(alpha: 0.10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.5))),
+        child: ListTile(
+          leading: const Icon(Icons.people_outline, color: Color(0xFFD4AF37)),
+          title: Text(tr('Proches sans l\'app', 'Close ones without the app'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Leurs goûts, notés sur votre téléphone, pour choisir ensemble', 'Their tastes, kept on your phone, to choose together'),
+              style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => TasteProfilesDialog.show(context),
+        ),
+      );
+
   Widget _buildFriendsList(List<Friend> friends, bool isDark) {
     if (friends.isEmpty) {
       return Center(
@@ -300,6 +318,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                 label: Text(tr('Rechercher un ami', 'Find a friend')),
                 onPressed: () => _tabController.animateTo(2),
               ),
+              const SizedBox(height: 24),
+              _proches(),
             ],
           ),
         ),
@@ -308,9 +328,10 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
 
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      itemCount: friends.length,
+      itemCount: friends.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
+        if (index == friends.length) return _proches();
         final friend = friends[index];
         final taste = friend.tasteProfile;
 
@@ -519,7 +540,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     RadioListTile<String>(
-                      title: Text(tr('Consultation (Lecteur 👁️)', 'View only (viewer 👁️)'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      title: Text(tr('Lecteur 👁️', 'Viewer 👁️'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                       subtitle: Text(tr('Peut voir votre cave, vos bouteilles et vos fiches de dégustation.', 'Can see your cellar, your bottles and your tasting notes.'), style: const TextStyle(fontSize: 11)),
                       value: 'viewer',
                     ),

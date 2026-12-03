@@ -22,7 +22,6 @@ import 'bottle_context_sheet.dart';
 import 'cellar_filter_sheet.dart';
 import 'cellar_switcher_sheet.dart';
 import 'cellar_food_pairing_sheet.dart';
-import 'cellar_gap_analyzer_sheet.dart';
 import 'choisir_ensemble.dart';
 import 'create_cellar_dialog.dart';
 import 'shelf_grid_view_sheet.dart';
@@ -1279,23 +1278,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             ),
             const SizedBox(width: 8),
 
-            // Cellar Gap Filler (Opportunités de Cave)
-            ActionChip(
-              avatar: const Text('📊', style: TextStyle(fontSize: 14)),
-              label: Text(
-                trSi(isFr, 'Équilibre de ma cave', 'My cellar\'s balance'),
-                style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF2E7D32))),
-              ),
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1E2B20)
-                : const Color(0xFFE8F5E9),
-              side: const BorderSide(color: Color(0xFF2E7D32), width: 1.2),
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                CellarGapAnalyzerSheet.show(context);
-              },
-            ),
-            const SizedBox(width: 8),
+            // « Équilibre de ma cave » est sorti de cette rangée, où il se coupait (03/12) : il est dans le
+            // menu du « + » et dans Profil → Outils.
 
             // All Wine Types
             FilterChip(

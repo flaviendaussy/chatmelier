@@ -22,6 +22,7 @@ import '../../cellar/data/favorite_wines_service.dart';
 import '../../../features/offline/domain/offline_action.dart';
 import '../../../features/offline/presentation/sync_provider.dart';
 import '../../offline/data/offline_storage_service.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/pays.dart';
 import '../../../shared/widgets/onglets.dart';
@@ -1110,17 +1111,26 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Souple : en espagnol, ou sur un petit écran, la ligne débordait.
+                  // Souple : en espagnol, ou sur un petit écran, la ligne débordait. Un lien qui se voit
+                  // (03/12) : la carte entière s'ouvre, mais rien ne le disait.
                   Flexible(
-                    child: Text(
-                      trSi(isFr, 'Fiche complète & arômes', 'Full details & aromas'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF8B1E3F).withValues(alpha: 0.8),
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            trSi(isFr, 'Voir la fiche', 'See the details'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: accentLisible(context, const Color(0xFF8B1E3F)),
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 18, color: accentLisible(context, const Color(0xFF8B1E3F))),
+                      ],
                     ),
                   ),
                   TextButton.icon(

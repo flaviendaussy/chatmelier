@@ -60,8 +60,8 @@ class DetailDeLAxeSheet extends StatelessWidget {
             for (final v in vins)
               InkWell(
                 onTap: () => _corriger(context, v),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
                   child: Row(
                     children: [
                       GlypheDuVin(RadarDuPalais.avisDeLaNote(v.note, axe.seuil)),
@@ -76,6 +76,9 @@ class DetailDeLAxeSheet extends StatelessWidget {
                                 {'x': v.position.round(), 'note': note(v.note)}),
                         style: discret,
                       ),
+                      // Un crayon sur chaque ligne (03/12) : on voit qu'on peut replacer le vin.
+                      const SizedBox(width: 6),
+                      Icon(Icons.edit_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant, semanticLabel: tr('Replacer ce vin', 'Move this wine')),
                     ],
                   ),
                 ),

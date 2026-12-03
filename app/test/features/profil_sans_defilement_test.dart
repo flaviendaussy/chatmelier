@@ -127,10 +127,10 @@ void main() {
       await tester.tap(find.text('Outils'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Mes Amis & Cartes des Goûts'), findsOneWidget);
+      // Les amis ne sont plus un outil (03/12) : ils sont sous le palais et sur « Ce soir ».
+      expect(find.textContaining('Mes Amis & Cartes des Goûts'), findsNothing);
+      expect(find.textContaining('Équilibre de ma cave'), findsOneWidget);
       expect(find.textContaining('Exporter ma cave'), findsOneWidget);
-      // « Carte à Gratter des Terroirs » et « Journal des versions » ont été retirées
-      // de l'app : scratchcard parqué, changelog supprimé — voir HANDOVER.md.
 
       // Switch to Tab 3: Compte
       await tester.tap(find.text('Compte'));

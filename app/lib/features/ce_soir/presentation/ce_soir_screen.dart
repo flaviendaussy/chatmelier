@@ -163,6 +163,17 @@ class CeSoirScreen extends ConsumerWidget {
                 onTap: () => context.push('/scan'),
               ),
             ],
+            const SizedBox(height: 8),
+            // Les amis à portée de main (03/12) : leurs goûts servent à table comme à la maison.
+            _Ligne(
+              key: const ValueKey('amis-et-proches'),
+              icone: Icons.people_alt_outlined,
+              couleur: const Color(0xFF6A4C93),
+              titre: tr('Amis & proches', 'Friends & close ones'),
+              sousTitre: tr('Leurs goûts, pour choisir ensemble', 'Their tastes, to choose together'),
+              fond: isDark ? const Color(0xFF231F2E) : const Color(0xFFF1ECF7),
+              onTap: () => context.push('/friends'),
+            ),
             const SizedBox(height: 22),
             _Titre(tr('À la maison', 'At home')),
             if (caveVide)

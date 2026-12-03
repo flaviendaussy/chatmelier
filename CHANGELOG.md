@@ -2,6 +2,26 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.19.1+93] — 2026-12-03 — Finitions avant les testeurs externes
+
+> La passe demandée par Flavien le 03/12 au matin, après la revue de la 1.19.0+92 : deux P0 du comptoir et les bugs P1/P2 repérés.
+
+### 🍷 Ce qui change pour vous
+- **Comptoir** : sur la page web, les notes des autres et « Qui a aimé quoi » se mettent à jour à chaque sondage ; dans l'app, revenir au comptoir garde ses verres notés, « Je ne bois pas » et son plat ; plus de « Moi » quand on n'a pas tapé de prénom.
+- **Table rouverte** : l'hôte n'y compte plus deux fois ; son plat et ses avis retrouvés comptent tout de suite ; « Inviter » reste là quand il a déjà pris une bouteille.
+- **Radar** : un ami venu par QR retrouve ses plages et ses vins ; le profil s'ouvre en vue simple ; sur le radar d'un ami, ni « À goûter » ni vins à replacer.
+- **Sans compte dans l'app** : le QR lu par l'appareil photo mène à la table ; « Garder ma soirée » s'affiche au retour ; après un code de reprise, « Garder ma soirée avec un compte ».
+- **« Est-ce pour moi ? »** : pas de pourcentage sur un whisky ou un gin, seulement les trois sorties.
+- **Premières minutes** : pas de question d'usage pour qui avait déjà l'app ; le palais d'un compte revient avant de juger qu'il est vierge.
+- **Mode rafale** : retour direct à la caméra déjà ouverte.
+- **Lisibilité** : boutons occupés lisibles en thème clair ; export qui dit son échec ; dictée et conteur défilants ; pastilles sans hauteur figée.
+- **Retiré** : le décryptage moléculaire & science (débriefing, carte de la fiche de dégustation, « Science & Molécules » des accords).
+
+### 🔧 Sous le capot
+- Lecteur de QR robuste (démarrage de la caméra, « % » mal formé) ; fraîcheur des résultats jugée à l'horloge du serveur ; alerte sucre en cave ; animations d'attente resynchronisées ; verrous de la page web qui survivent au sondage.
+- Essais ajoutés : comptoir (place gardée, un seul rejoindre, page web), reprise sans doublon, spiritueux, export en erreur, `didUpdateWidget`, QR mal formé, sucre en cave, premières minutes des habitués.
+- Aucune migration, aucune fonction edge modifiée.
+
 ## [v1.19.0+92] — 2026-12-03 — Une app évidente pour tous
 
 > Les quatre chantiers demandés par Flavien le 02/12 au soir, après la revue des 1.17 et 1.18 : finitions de la table, attentes animées, une app évidente dès les premières minutes, et le ménage des fonctions mortes.

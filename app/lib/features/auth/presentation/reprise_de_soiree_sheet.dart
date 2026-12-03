@@ -145,6 +145,16 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
     });
   }
 
+  /// Une session de passage (anonyme) : la soirée retrouvée n'est pas encore gardée. Faux si la session
+  /// ne se lit pas (un écran isolé).
+  bool _sansCompte() {
+    try {
+      return ref.watch(currentUserProvider)?.isAnonymous ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -177,7 +187,7 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
               ),
               // Sans compte (la page de connexion de l'app) : la soirée est retrouvée sur une session de passage ;
               // pour la garder, un compte (03/12). On le dit, et on y mène.
-              if (ref.watch(currentUserProvider)?.isAnonymous ?? false) ...[
+              if (_sansCompte()) ...[
                 const SizedBox(height: 10),
                 Text(
                   tr('Pour la garder, créez votre compte (ou connectez-vous) : elle s\'y rattachera.',

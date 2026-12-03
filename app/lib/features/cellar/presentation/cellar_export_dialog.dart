@@ -5,8 +5,10 @@ import '../data/cellar_export_service.dart';
 import '../data/cellar_pdf_export_service.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 
-class CellarExportDialog extends ConsumerWidget {
+class CellarExportDialog extends ConsumerStatefulWidget {
   final String cellarName;
 
   const CellarExportDialog({super.key, required this.cellarName});
@@ -20,7 +22,36 @@ class CellarExportDialog extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CellarExportDialog> createState() => _CellarExportDialogState();
+}
+
+class _CellarExportDialogState extends ConsumerState<CellarExportDialog> {
+  /// Le fichier en préparation (03/12) : le dialogue reste ouvert et le dit, puis se ferme quand le partage
+  /// du téléphone s'ouvre — avant, il se fermait d'abord, et rien ne se passait pendant la mise en page.
+  String? _enPreparation;
+
+  String get cellarName => widget.cellarName;
+
+  Future<void> _exporter(String quoi, Future<void> Function(void Function() avantLePartage) export) async {
+    if (_enPreparation != null) return;
+    setState(() => _enPreparation = quoi);
+    var ferme = false;
+    void fermer() {
+      if (ferme || !mounted) return;
+      ferme = true;
+      Navigator.pop(context);
+    }
+
+    try {
+      await export(fermer);
+    } finally {
+      if (!ferme && mounted) setState(() => _enPreparation = null);
+      fermer();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final activeCellarId = ref.watch(currentCellarIdProvider);
     final bottlesAsync = ref.watch(bottlesProvider(activeCellarId));
@@ -63,14 +94,15 @@ class CellarExportDialog extends ConsumerWidget {
             ),
             title: Text(tr('Carte des Vins Sommelier (PDF)', 'Sommelier wine list (PDF)'), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('Document A4 élégant, classé par style, apogée et cépages (Partage & Impression)', 'An elegant A4 document, sorted by style, peak and grapes (share & print)')),
-            onTap: () async {
-              Navigator.pop(context);
-              await CellarPdfExportService.exportSommelierWineMenuPdf(
-                cellarName: cellarName,
-                userName: tr('Propriétaire Chatmelier', 'Chatmelier owner'),
-                bottles: bottles,
-              );
-            },
+            trailing: _enPreparation == 'pdf' ? const AnneauDeBouton(couleur: Color(0xFF8B1E3F)) : null,
+            onTap: _enPreparation != null
+                ? null
+                : () => _exporter('pdf', (avant) => CellarPdfExportService.exportSommelierWineMenuPdf(
+                      cellarName: cellarName,
+                      userName: tr('Propriétaire Chatmelier', 'Chatmelier owner'),
+                      bottles: bottles,
+                      avantLePartage: avant,
+                    )),
           ),
           const SizedBox(height: 12),
 
@@ -86,13 +118,14 @@ class CellarExportDialog extends ConsumerWidget {
             ),
             title: Text(tr('Export Tableur (CSV / Excel)', 'Spreadsheet export (CSV / Excel)'), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('Compatible Excel, Google Sheets, Numbers', 'Works with Excel, Google Sheets, Numbers')),
-            onTap: () async {
-              Navigator.pop(context);
-              await CellarExportService.exportToCsv(
-                cellarName: cellarName,
-                bottles: bottles,
-              );
-            },
+            trailing: _enPreparation == 'csv' ? const AnneauDeBouton(couleur: Color(0xFF2E7D32)) : null,
+            onTap: _enPreparation != null
+                ? null
+                : () => _exporter('csv', (avant) => CellarExportService.exportToCsv(
+                      cellarName: cellarName,
+                      bottles: bottles,
+                      avantLePartage: avant,
+                    )),
           ),
           const SizedBox(height: 12),
 
@@ -108,22 +141,31 @@ class CellarExportDialog extends ConsumerWidget {
             ),
             title: Text(tr('Inventaire avec valeurs', 'Inventory with values'), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(tr('Valeurs indicatives, sans valeur d\'expertise', 'Indicative values, not a professional appraisal')),
-            onTap: () async {
-              Navigator.pop(context);
-              await CellarExportService.exportInsuranceReport(
-                cellarName: cellarName,
-                userName: tr('Propriétaire Chatmelier', 'Chatmelier owner'),
-                bottles: bottles,
-              );
-            },
+            trailing: _enPreparation == 'inventaire' ? const AnneauDeBouton(couleur: Color(0xFF512DA8)) : null,
+            onTap: _enPreparation != null
+                ? null
+                : () => _exporter('inventaire', (avant) => CellarExportService.exportInsuranceReport(
+                      cellarName: cellarName,
+                      userName: tr('Propriétaire Chatmelier', 'Chatmelier owner'),
+                      bottles: bottles,
+                      avantLePartage: avant,
+                    )),
           ),
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('Fermer', 'Close')),
-        ),
+        if (_enPreparation != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: PiluleDAttente(_enPreparation == 'pdf'
+                ? tr('Mise en page de votre carte…', 'Laying out your wine list…')
+                : tr('Préparation du fichier…', 'Preparing the file…')),
+          )
+        else
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('Fermer', 'Close')),
+          ),
       ],
     );
   }

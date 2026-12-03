@@ -10,6 +10,8 @@ class CellarExportService {
   static Future<void> exportToCsv({
     required String cellarName,
     required List<Bottle> bottles,
+    // Appelé quand le fichier est prêt, juste avant le partage : le dialogue se ferme à ce moment-là.
+    void Function()? avantLePartage,
   }) async {
     final rows = <List<dynamic>>[];
 
@@ -63,6 +65,7 @@ class CellarExportService {
     final file = File('${tempDir.path}/$fileName');
     await file.writeAsString(csvData);
 
+    avantLePartage?.call();
     await Share.shareXFiles(
       [XFile(file.path)],
       text: tr('Export de la cave « {cave} » ({n} références) - Chatmelier', 'Export of the cellar "{cave}" ({n} wines) - Chatmelier', {'cave': cellarName, 'n': bottles.length}),
@@ -79,6 +82,8 @@ class CellarExportService {
     required String cellarName,
     required String userName,
     required List<Bottle> bottles,
+    // Appelé quand le fichier est prêt, juste avant le partage : le dialogue se ferme à ce moment-là.
+    void Function()? avantLePartage,
   }) async {
     final dateStr = DateFormat(tr('dd/MM/yyyy à HH:mm', 'dd/MM/yyyy, HH:mm')).format(DateTime.now());
     int totalBottles = 0;
@@ -151,6 +156,7 @@ class CellarExportService {
     final file = File('${tempDir.path}/$fileName');
     await file.writeAsString(buffer.toString());
 
+    avantLePartage?.call();
     await Share.shareXFiles(
       [XFile(file.path)],
       text: tr('Inventaire de la cave « {cave} » (valeurs indicatives)', 'Inventory of the cellar "{cave}" (indicative values)', {'cave': cellarName}),

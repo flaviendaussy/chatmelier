@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -178,7 +179,7 @@ class _EcranDuNomState extends ConsumerState<EcranDuNom> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                FilledButton(
+                FilledButton.icon(
                   key: const Key('porte_du_nom_continuer'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF8B1E3F),
@@ -186,7 +187,8 @@ class _EcranDuNomState extends ConsumerState<EcranDuNom> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: _enCours ? null : _continuer,
-                  child: Text(_enCours ? tr('Un instant…', 'One moment…') : tr('Continuer', 'Continue')),
+                  icon: _enCours ? const AnneauDeBouton(couleur: Colors.white) : const SizedBox.square(dimension: 18),
+                  label: Text(_enCours ? tr('Un instant…', 'One moment…') : tr('Continuer', 'Continue')),
                 ),
                 const SizedBox(height: 4),
                 TextButton(

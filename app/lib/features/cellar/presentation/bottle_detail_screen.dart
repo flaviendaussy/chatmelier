@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import '../../../shared/widgets/chatmelier_shimmer.dart';
 import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter/services.dart';
@@ -105,6 +106,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
   String? _labelPhotoUrl;
   bool _isLoading = true;
   bool _isEnriching = false;
+
+  /// La photo part au serveur (03/12) : le bouton « Photo » montre un anneau et ne se retouche pas.
+  bool _photoEnCours = false;
   bool _coteEnCours = false;
   String? _error;
 
@@ -346,6 +350,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
 
       if (!mounted) return;
       setState(() {
+        _photoEnCours = true;
         _labelPhotoUrl = picked.path;
         if (_bottleData != null) {
           _bottleData!['photo_url'] = picked.path;
@@ -402,6 +407,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       }
     } catch (e) {
       debugPrint('Error picking photo: $e');
+    } finally {
+      if (mounted && _photoEnCours) setState(() => _photoEnCours = false);
     }
   }
 
@@ -1040,7 +1047,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: () => _showPhotoOptions(wine),
+                          onTap: _photoEnCours ? null : () => _showPhotoOptions(wine),
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1049,12 +1056,14 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: Colors.white38, width: 1),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.camera_alt, color: Colors.white, size: 14),
-                                SizedBox(width: 5),
-                                Text(
+                                _photoEnCours
+                                    ? const SizedBox(width: 14, height: 14, child: AnneauDeBouton(couleur: Colors.white))
+                                    : const Icon(Icons.camera_alt, color: Colors.white, size: 14),
+                                const SizedBox(width: 5),
+                                const Text(
                                   'Photo',
                                   style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                                 ),

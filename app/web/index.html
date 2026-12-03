@@ -116,6 +116,10 @@
       0%, 100% { transform: scale(1); opacity: 0.95; }
       50% { transform: scale(1.05); opacity: 1; }
     }
+    /* Moins de mouvement quand le système le demande (03/12) : le logo et l'anneau restent immobiles. */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>

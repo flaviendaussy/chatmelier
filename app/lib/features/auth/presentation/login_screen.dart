@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/providers/supabase_provider.dart';
@@ -42,6 +43,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
 
   bool _isLoading = false;
   bool _magicLinkSent = false;
+
+  /// Le bouton réellement touché (03/12) : lui seul montre l'anneau ; les autres sont simplement verrouillés.
+  String? _boutonOccupe;
+
+  Future<void> _avec(String bouton, Future<void> Function() action) async {
+    if (_isLoading) return;
+    setState(() => _boutonOccupe = bouton);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _boutonOccupe = null);
+    }
+  }
 
   @override
   void initState() {
@@ -471,14 +485,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                   // passe, et la règle 4.8 de l'App Store (pas de Google sans Apple à côté). Le
                   // bouton est celui d'Apple, comme ses règles le demandent.
                   if (AuthRepository.appleDisponible) ...[
-                    SignInWithAppleButton(
-                      onPressed: _isLoading ? null : _appleLogin,
-                      text: tr('Continuer avec Apple', 'Continue with Apple'),
-                      height: 52,
-                      borderRadius: const BorderRadius.all(Radius.circular(12)),
-                      style: Theme.of(context).brightness == Brightness.dark
-                          ? SignInWithAppleButtonStyle.white
-                          : SignInWithAppleButtonStyle.black,
+                    // Le bouton d'Apple ne se modifie pas : l'anneau se pose dessus, à gauche, le temps de la connexion.
+                    Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        SignInWithAppleButton(
+                          onPressed: _isLoading ? null : () => _avec('apple', _appleLogin),
+                          text: tr('Continuer avec Apple', 'Continue with Apple'),
+                          height: 52,
+                          borderRadius: const BorderRadius.all(Radius.circular(12)),
+                          style: Theme.of(context).brightness == Brightness.dark
+                              ? SignInWithAppleButtonStyle.white
+                              : SignInWithAppleButtonStyle.black,
+                        ),
+                        if (_boutonOccupe == 'apple')
+                          Padding(
+                            padding: const EdgeInsets.only(left: 18),
+                            child: AnneauDeBouton(
+                                couleur: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -501,7 +527,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
-                        onTap: _isLoading ? null : _googleLogin,
+                        onTap: _isLoading ? null : () => _avec('google', _googleLogin),
                         child: Container(
                           height: 52,
                           alignment: Alignment.center,
@@ -513,7 +539,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const _LogoGoogle(taille: 20),
+                              // Pendant la connexion, l'anneau prend la place du « G », sans changer la largeur.
+                              _boutonOccupe == 'google'
+                                  ? const SizedBox(width: 20, height: 20, child: AnneauDeBouton(couleur: Color(0xFF4285F4)))
+                                  : const _LogoGoogle(taille: 20),
                               const SizedBox(width: 12),
                               Text(
                                 l10n?.loginGoogleButton ?? tr('Continuer avec Google', 'Continue with Google'),
@@ -658,14 +687,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                 ),
                               ] else ...[
                                 FilledButton.icon(
-                                  onPressed: _isLoading ? null : _sendMagicLink,
+                                  onPressed: _isLoading ? null : () => _avec('lien', _sendMagicLink),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: const Color(0xFF8B1E3F),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(vertical: 14),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
-                                  icon: const Icon(Icons.send, color: Colors.white, size: 18),
+                                  icon: _boutonOccupe == 'lien'
+                                      ? const AnneauDeBouton(couleur: Colors.white)
+                                      : const Icon(Icons.send, color: Colors.white, size: 18),
                                   label: Text(
                                     _isLoading ? tr('Envoi en cours...', 'Sending...') : (l10n?.loginSendMagicLink ?? tr('Recevoir mon lien de connexion', 'Email me a sign-in link')),
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
@@ -731,13 +762,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              FilledButton(
-                                onPressed: _isLoading ? null : _passwordLogin,
+                              FilledButton.icon(
+                                onPressed: _isLoading ? null : () => _avec('mot_de_passe', _passwordLogin),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: const Color(0xFF8B1E3F),
                                   foregroundColor: Colors.white,
                                 ),
-                                child: Text(
+                                icon: _boutonOccupe == 'mot_de_passe'
+                                    ? const AnneauDeBouton(couleur: Colors.white)
+                                    : const SizedBox.square(dimension: 18),
+                                label: Text(
                                   _isLoading ? tr('Connexion...', 'Signing in...') : (l10n?.loginSignInButton ?? tr('Se connecter', 'Sign in')),
                                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                 ),

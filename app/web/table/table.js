@@ -680,6 +680,18 @@ function el(balise, attributs = {}, ...enfants) {
   return n;
 }
 
+// Une action réseau à la fois par bouton (03/12) : verrouillé, un anneau doré, et le verrou tombe à la fin
+// (même en erreur). Zéro double envoi, zéro clic mort.
+async function avecAttente(bouton, action) {
+  if (bouton?.getAttribute('aria-busy') === 'true') return undefined;
+  if (bouton) { bouton.setAttribute('aria-busy', 'true'); bouton.disabled = true; }
+  try {
+    return await action();
+  } finally {
+    if (bouton?.isConnected) { bouton.removeAttribute('aria-busy'); bouton.disabled = false; }
+  }
+}
+
 const racine = document.getElementById('app');
 function afficher(...blocs) {
   racine.replaceChildren(...blocs.flat().filter(Boolean), el('p', { class: 'moderation' }, t('moderation')));
@@ -1005,10 +1017,10 @@ function blocProfil() {
         if (etat.plat) e.currentTarget.setAttribute('aria-pressed', 'true');
       },
     }, libelle))),
-    el('button', { class: 'principal', onclick: () => rejoindre({}) }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
-    assis ? null : el('button', { class: 'lien', onclick: () => rejoindre({ sansPreferences: true }) }, t('justeMonPrenom')),
+    el('button', { class: 'principal', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({})) }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
+    assis ? null : el('button', { class: 'lien', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true })) }, t('justeMonPrenom')),
     lire(CLE_MODE(), '') === 'sans_boire' ? null
-      : el('button', { class: 'lien', onclick: () => rejoindre({ sansPreferences: true, neBoitPas: true }) }, t('jeNeBoisPas')),
+      : el('button', { class: 'lien', onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true, neBoitPas: true })) }, t('jeNeBoisPas')),
   );
 }
 
@@ -1042,7 +1054,7 @@ function blocChoix({ lectureSeule = false } = {}) {
         n.visage === null ? null : el('div', { class: 'puces' }, [['yes', t('oui')], ['maybe', t('peutEtre')], ['no', t('non')]].map(([cle, lib]) => el('button', {
           class: 'puce', 'aria-pressed': n.racheter === cle ? 'true' : 'false', onclick: () => { n.racheter = n.racheter === cle ? null : cle; rendre(); },
         }, lib))),
-        el('button', { class: 'principal', disabled: n.visage === null || n.envoi === true, 'aria-busy': n.envoi ? 'true' : null, onclick: () => enregistrerLaNote(v, valeurs[n.visage], n.racheter) }, t('enregistrer')),
+        el('button', { class: 'principal', disabled: n.visage === null || n.envoi === true, 'aria-busy': n.envoi ? 'true' : null, onclick: (e) => avecAttente(e.currentTarget, () => enregistrerLaNote(v, valeurs[n.visage], n.racheter)) }, t('enregistrer')),
       );
     }),
   );
@@ -1113,7 +1125,7 @@ function blocGarder() {
     el('p', { class: 'discret' }, t('garderAide')),
     (etat.codeReprise ||= codeDejaObtenu())
       ? [el('label', {}, t('codeReprise')), el('p', { class: 'code-reprise' }, etat.codeReprise)]
-      : el('button', { class: 'principal', onclick: obtenirUnCode }, t('garderBouton')),
+      : el('button', { class: 'principal', onclick: (e) => avecAttente(e.currentTarget, obtenirUnCode) }, t('garderBouton')),
     ios && !APP_STORE ? el('p', { class: 'discret' }, t('iphone')) : installer,
   );
 }
@@ -1231,7 +1243,7 @@ function blocComptoir() {
             ? el('button', { class: 'lien', onclick: () => { etat.verreEnCours = cle; rendre(); } }, `${visageDe(miens)} ${t('note')} · ${t('changer')}`)
             : el('div', { class: 'visages' }, VISAGES.map((f, i) => el('button', {
                 class: 'visage', 'aria-label': `${NOTES_DES_VISAGES[i]} / 10`,
-                onclick: () => noterUnVerre(w, NOTES_DES_VISAGES[i]),
+                onclick: (e) => avecAttente(e.currentTarget, () => noterUnVerre(w, NOTES_DES_VISAGES[i])),
               }, f))),
         );
       }),

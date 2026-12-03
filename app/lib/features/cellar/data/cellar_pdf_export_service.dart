@@ -13,6 +13,8 @@ class CellarPdfExportService {
     required String cellarName,
     required String userName,
     required List<Bottle> bottles,
+    // Appelé quand le fichier est prêt, juste avant le partage : le dialogue se ferme à ce moment-là.
+    void Function()? avantLePartage,
   }) async {
     final pdf = pw.Document();
 
@@ -240,6 +242,7 @@ class CellarPdfExportService {
     final file = File('${tempDir.path}/$fileName');
     await file.writeAsBytes(bytes);
 
+    avantLePartage?.call();
     await Share.shareXFiles(
       [XFile(file.path)],
       text: 'Carte des Vins Sommelier • Cave "$cellarName" (${activeBottles.length} références) - Chatmelier',

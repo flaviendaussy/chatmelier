@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/utils/app_motion.dart';
+import 'viseur_dore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +27,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   bool _hasCameraError = false;
   bool _isFlashOn = false;
   bool _isCapturing = false;
+
+  /// L'éclair du déclenchement (03/12).
+  bool _flash = false;
 
   /// La caméra met plus longtemps que d'habitude : on propose alors les autres chemins. Les
   /// montrer d'emblée faisait une page qui passe en un éclair (Axel, 29/11).
@@ -160,7 +165,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
   Future<void> _takePhoto() async {
     if (_controller != null && _controller!.value.isInitialized && !_isCapturing) {
-      setState(() => _isCapturing = true);
+      setState(() {
+        _isCapturing = true;
+        _flash = !AppMotion.reduit(context);
+      });
+      // Le diaphragme : un bref éclair (120 ms) dit que la photo est prise.
+      Future<void>.delayed(const Duration(milliseconds: 120), () {
+        if (mounted && _flash) setState(() => _flash = false);
+      });
       try {
         final file = await _controller!.takePicture();
         final bytes = await file.readAsBytes();
@@ -389,21 +401,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           ),
           
           // Target focus reticle with clear aspect guidance
+          // Quatre coins dorés et un discret faisceau (03/12), plutôt qu'un cadre blanc fermé.
           Center(
-            child: Container(
-              width: 290,
-              height: 420,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white.withAlpha(230), width: 2.5),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(90),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
+            child: ViseurDore(
+              largeur: 290,
+              hauteur: 420,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -595,11 +597,27 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                 ),
 
                 // Shutter Button
+                // Au déclenchement : le bouton reste, un anneau doré fin tourne autour (03/12).
                 _isCapturing
-                    ? const SizedBox(
-                        width: 76,
-                        height: 76,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
+                    ? SizedBox(
+                        width: 78,
+                        height: 78,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 66,
+                              height: 66,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.85)),
+                              child: const Icon(Icons.camera_alt, color: Color(0xFF8B1E3F), size: 30),
+                            ),
+                            const SizedBox(
+                              width: 78,
+                              height: 78,
+                              child: CircularProgressIndicator(color: Color(0xFFD4AF37), strokeWidth: 2),
+                            ),
+                          ],
+                        ),
                       )
                     : GestureDetector(
                         onTap: _takePhoto,
@@ -642,6 +660,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+          // L'éclair du diaphragme, 120 ms, au déclenchement (03/12).
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _flash ? 0.8 : 0,
+              duration: const Duration(milliseconds: 60),
+              child: Container(color: Colors.white),
             ),
           ),
         ],

@@ -229,3 +229,20 @@ button.ligne-convive { cursor: pointer; }
 }
 @keyframes pouls { from { opacity: 1; transform: scale(1); } to { opacity: 0.35; transform: scale(0.7); } }
 @keyframes entree { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Le premier chargement et les boutons qui travaillent (03/12). */
+.attente-initiale { display: flex; align-items: center; gap: 10px; color: var(--discret); font-size: 0.95rem; padding: 8px 0; }
+.anneau, button[aria-busy="true"]::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%; display: inline-block; flex: none;
+  border: 2px solid rgba(212, 175, 55, 0.25); border-top-color: var(--or);
+}
+button[aria-busy="true"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.os { height: 14px; border-radius: 8px; background: var(--carte-claire); margin: 10px 0; width: 80%; }
+.os.court { width: 50%; }
+.os.bloc { height: 120px; width: 100%; border-radius: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .anneau, button[aria-busy="true"]::before { animation: tourne 0.9s linear infinite; }
+  .os { animation: lueur 1.3s ease-in-out infinite alternate; }
+}
+@keyframes tourne { to { transform: rotate(360deg); } }
+@keyframes lueur { from { opacity: 0.55; } to { opacity: 1; } }

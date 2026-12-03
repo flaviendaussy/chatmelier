@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../shared/utils/langue.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../data/cartes_de_lieux_service.dart';
 import '../domain/carte_du_lieu.dart';
@@ -14,7 +17,40 @@ import '../domain/carte_du_lieu.dart';
 Future<void> ouvrirLaCarteDuLieu(BuildContext context, WidgetRef ref, CarteProche c, {bool remplacer = false}) async {
   final conteneur = ProviderScope.containerOf(context, listen: false);
   final messager = ScaffoldMessenger.of(context);
-  final brute = await conteneur.read(cartesDeLieuxServiceProvider).ouvrir(c.lieuCle);
+  // Le temps de la lire (03/12) : la carte qui travaille, et rien d'autre à toucher — un second toucher
+  // l'ouvrait deux fois.
+  final navigateur = Navigator.of(context, rootNavigator: true);
+  var attente = true;
+  unawaited(showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Dialog(
+        child: Padding(
+          padding: EdgeInsets.all(18),
+          child: ChatmelierWaitingStage.compact(mascotte: Mascotte.carte, phrases: [
+            Phrase('On ouvre la carte de ce lieu…', 'Opening this place\'s wine list…'),
+            Phrase('On la recalcule pour votre palais…', 'Recalculating it for your palate…'),
+          ]),
+        ),
+      ),
+    ),
+  ));
+  void finDeLAttente() {
+    if (!attente) return;
+    attente = false;
+    if (navigateur.canPop()) navigateur.pop();
+  }
+
+  final ({Map<String, dynamic> carte, String nom, DateTime deposeeLe})? brute;
+  final List<TasteProfile> profils;
+  try {
+    brute = await conteneur.read(cartesDeLieuxServiceProvider).ouvrir(c.lieuCle);
+    profils = brute == null ? const [] : await conteneur.read(tasteProfilesListProvider.future);
+  } finally {
+    finDeLAttente();
+  }
   if (brute == null) {
     messager.showSnackBar(SnackBar(
       content: Text(tr('Cette carte n\'est plus disponible : scannez-la, la suivante en profitera.',
@@ -22,7 +58,6 @@ Future<void> ouvrirLaCarteDuLieu(BuildContext context, WidgetRef ref, CarteProch
     ));
     return;
   }
-  final profils = await conteneur.read(tasteProfilesListProvider.future);
   final carte = CarteDuLieu.recue(
     brute.carte,
     nomDuLieu: brute.nom.isEmpty ? c.lieuNom : brute.nom,

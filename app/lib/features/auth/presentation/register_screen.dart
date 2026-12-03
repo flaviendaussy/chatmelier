@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/chatmelier_busy_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../config/garde_des_routes.dart';
@@ -367,7 +368,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ],
 
               const SizedBox(height: 24),
-              FilledButton(
+              // Verrouillé, avec un anneau, le temps de l'envoi (03/12).
+              FilledButton.icon(
                 onPressed: _isLoading
                     ? null
                     : (_avecMotDePasse ? _register : _envoyerLeLien),
@@ -378,7 +380,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   shape:
                       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: Text(
+                icon: _isLoading ? const AnneauDeBouton(couleur: Colors.white) : const SizedBox.square(dimension: 18),
+                label: Text(
                   _isLoading
                       ? tr('Un instant…', 'One moment…')
                       : (_avecMotDePasse

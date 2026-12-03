@@ -26,13 +26,23 @@ String? codeDeTableDepuisQr(String brut) {
     return null;
   }
 
-  final direct = dans(uri.queryParameters);
+  String? direct;
+  try {
+    direct = dans(uri.queryParameters);
+  } catch (_) {
+    // « %ZZ » dans la requête : les paramètres ne se décodent pas.
+  }
   if (direct != null) return direct;
   // Le site route aussi par le fragment : `https://chatmelier.github.io/#/table-consensus?table=K7RX4P`.
   final fragment = uri.fragment;
   final interrogation = fragment.indexOf('?');
   if (interrogation < 0) return null;
-  return dans(Uri.splitQueryString(fragment.substring(interrogation + 1)));
+  // Un QR étranger peut porter un « % » mal formé : on ne plante pas, ce n'est pas une table (03/12).
+  try {
+    return dans(Uri.splitQueryString(fragment.substring(interrogation + 1)));
+  } catch (_) {
+    return null;
+  }
 }
 
 /// « Rejoindre une table » par le QR de l'hôte, sans quitter l'app (maquette validée le 02/12) : l'appareil
@@ -69,12 +79,14 @@ class _ScannerDeTableState extends State<ScannerDeTable> with WidgetsBindingObse
   /// où l'on vient d'autoriser l'appareil photo après un refus (03/12).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_lu) return;
+    // Pendant que la caméra démarre (le premier dialogue de permission du système met l'app en pause),
+    // ni relance ni arrêt : « controllerInitializing » (03/12). Une erreur ici n'arrête rien d'autre.
+    if (_lu || _controleur.value.isStarting) return;
     switch (state) {
       case AppLifecycleState.resumed:
-        unawaited(_controleur.start());
+        unawaited(_controleur.start().catchError((Object _) {}));
       case AppLifecycleState.inactive:
-        unawaited(_controleur.stop());
+        unawaited(_controleur.stop().catchError((Object _) {}));
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
@@ -99,7 +111,7 @@ class _ScannerDeTableState extends State<ScannerDeTable> with WidgetsBindingObse
       if (code != null) {
         _lu = true;
         // La caméra s'arrête avant de partir : sinon elle tourne encore le temps de l'animation.
-        unawaited(_controleur.stop());
+        unawaited(_controleur.stop().catchError((Object _) {}));
         Navigator.of(context).pop(code);
         return;
       }

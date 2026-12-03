@@ -21,6 +21,9 @@ void main() {
         reason: 'une table hors ligne n\'a pas de code serveur');
     expect(codeDeTableDepuisQr('K0RX1P'), isNull, reason: 'ni 0 ni 1 dans l\'alphabet des codes');
     expect(codeDeTableDepuisQr('WIFI:S:Bistrot;T:WPA;P:secret;;'), isNull);
+    // 03/12 : un « % » mal formé ne fait plus planter la lecture.
+    expect(codeDeTableDepuisQr('https://example.com/?q=100%ZZ'), isNull);
+    expect(codeDeTableDepuisQr('https://example.com/#/x?t=%E0%A4%A'), isNull);
   });
 
   testWidgets('« Rejoindre une table » propose de scanner le QR, puis le code', (tester) async {

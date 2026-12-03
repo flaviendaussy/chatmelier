@@ -514,7 +514,7 @@ class GuestMatcherEngine {
         final boise = part(Aversion.boise, wineRadar.oak);
         final douceurEcrite = DouceurDuVin.estimer(
             type: wine.type, nom: wine.name, appellation: wine.appellation, region: wine.region, pays: wine.country,
-            cepages: [for (final g in wine.grapes) g.name]);
+            classification: wine.classification, cepages: [for (final g in wine.grapes) g.name]);
         final douceur = part(Aversion.douceur, douceurEcrite.valeur * 10);
         score *= (1 - 0.6 * tanins) * (1 - 0.55 * acidite) * (1 - 0.55 * boise) * (1 - 0.55 * douceur);
         if (tanins >= 0.75) {
@@ -531,6 +531,12 @@ class GuestMatcherEngine {
           aversionAlerts.add(vous
               ? tr('Vous n\'aimez pas le boisé : celui-ci risque d\'en avoir trop', 'You dislike oak: this one may have too much')
               : tr('{guest_name} n\'aime pas le boisé : celui-ci risque d\'en avoir trop', '{guest_name} dislikes oak: this one may have too much', {'guest_name': guest.name}));
+        }
+        // Le sucre aussi, comme les tanins, l'acidité et le bois (03/12) : un Sauternes ou un Porto le dit.
+        if (douceur >= 0.75) {
+          aversionAlerts.add(vous
+              ? tr('Vous n\'aimez pas les vins sucrés : celui-ci risque de l\'être trop', 'You dislike sweet wines: this one may be too sweet')
+              : tr('{guest_name} n\'aime pas les vins sucrés : celui-ci risque de l\'être trop', '{guest_name} dislikes sweet wines: this one may be too sweet', {'guest_name': guest.name}));
         }
 
         guestScores[guest.id] = score.clamp(10.0, 100.0);

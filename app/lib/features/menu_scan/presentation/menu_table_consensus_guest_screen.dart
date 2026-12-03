@@ -121,7 +121,14 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
 
   /// Quand cet invité a changé sa place (goûts, plat, avis) : un résultat publié avant ne le compte pas
   /// encore, l'écran calcule lui-même jusqu'à la publication suivante de l'hôte (03/12).
-  DateTime? _modifieLocalementLe;
+  ///
+  /// Comparé à l'horloge du SERVEUR (03/12) : la publication vue au moment du changement. L'heure du
+  /// téléphone, en avance ou en retard, figeait l'écran ou le faisait recompter trop tôt.
+  bool _modifieLocalement = false;
+  DateTime? _publieAvantModif;
+
+  /// La dernière publication de l'hôte lue au serveur.
+  DateTime? _dernierPublieLe;
 
   /// La feuille « Mes goûts et mon plat », quand elle est ouverte : elle se redessine avec l'écran.
   StateSetter? _majFeuille;
@@ -453,7 +460,8 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     final newGuest = base.neBoitPas || _plat == null ? base.copie(sansPlat: true) : base.copie(plat: _plat);
 
     // Le résultat publié ne le compte pas encore : l'écran calcule, jusqu'à la prochaine publication.
-    _modifieLocalementLe = DateTime.now();
+    _modifieLocalement = true;
+    _publieAvantModif = _dernierPublieLe;
     _resultatPublie = null;
     setState(() {
       // Retirer aussi sa copie venue du serveur : sinon on se compte deux fois jusqu'au
@@ -818,8 +826,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     // migration 057, `null` : rien ne change.
     final etat = await conteneur.read(tableSessionServiceProvider).lireEtat(code);
     if (etat != null && mounted) {
-      final modifie = _modifieLocalementLe;
-      final aJour = modifie == null || (etat.publieLe != null && etat.publieLe!.isAfter(modifie));
+      _dernierPublieLe = etat.publieLe;
+      final aJour = !_modifieLocalement || (etat.publieLe != null && etat.publieLe != _publieAvantModif);
+      if (aJour) _modifieLocalement = false;
       setState(() {
         _choixDeLaTable = etat.choix;
         _resultatPublie = aJour ? etat.resultat : null;

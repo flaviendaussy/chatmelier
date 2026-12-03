@@ -8,6 +8,7 @@ import '../../auth/domain/evening_summary.dart';
 import '../../auth/presentation/keep_evening_sheet.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../data/table_session_service.dart';
+import 'comptoir_screen.dart';
 import 'menu_table_consensus_guest_screen.dart';
 import 'scanner_de_table.dart';
 import '../../auth/presentation/reprise_de_soiree_sheet.dart';
@@ -107,7 +108,10 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
       final navigateur = Navigator.of(context);
       navigateur.pop();
       await navigateur.push(MaterialPageRoute(
-        builder: (_) => MenuTableConsensusGuestScreen(
+        // Une ardoise de bar : l'invité note ses verres au comptoir, comme sur la page web (03/12).
+        builder: (_) => t.menu.ardoise
+            ? ComptoirScreen(ardoise: t.menu, codeExistant: _code.text.trim().toUpperCase(), nomAssis: nomAssis)
+            : MenuTableConsensusGuestScreen(
           initialSessionId: t.sessionId,
           prechargedMenu: t.menu,
           // Le code, pour voir arriver les autres convives ; déjà assis, pour ne pas se
@@ -115,7 +119,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
           codeTable: _code.text.trim().toUpperCase(),
           dejaAssis: true,
           nomAssis: nomAssis,
-        ),
+            ),
       ));
 
       // Au retour de la table : la soirée est finie, c'est le moment de proposer de la
@@ -179,7 +183,8 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
     final pret = _code.text.trim().length == 6;
 
     return SafeArea(
-      child: Padding(
+      // Défilable (03/12) : avec le clavier et le bouton du QR, la feuille débordait sur les écrans moyens.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -214,7 +219,6 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
             ),
             TextField(
               controller: _code,
-              autofocus: true,
               textCapitalization: TextCapitalization.characters,
               maxLength: 6,
               style: const TextStyle(

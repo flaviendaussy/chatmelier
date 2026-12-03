@@ -39,4 +39,29 @@ void main() {
     final code = tester.getRect(find.byType(TextField).first);
     expect(bouton.top, lessThan(code.top), reason: 'le QR d\'abord, le code ensuite');
   });
+
+  testWidgets('petit écran, clavier ouvert : la feuille défile, sans débordement, et le clavier attend qu\'on le demande',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(
+      child: MaterialApp(
+        locale: Locale('fr'),
+        supportedLocales: [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(
+          body: MediaQuery(
+            data: MediaQueryData(size: Size(360, 560), viewInsets: EdgeInsets.only(bottom: 300)),
+            child: Padding(padding: EdgeInsets.only(bottom: 300), child: JoinTableSheet()),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SingleChildScrollView), findsWidgets);
+    final champ = tester.widget<TextField>(find.byType(TextField).first);
+    expect(champ.autofocus, isFalse);
+  });
 }

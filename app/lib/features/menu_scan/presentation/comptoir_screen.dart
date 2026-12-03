@@ -27,7 +27,14 @@ import '../../../shared/utils/usage.dart';
 class ComptoirScreen extends ConsumerStatefulWidget {
   final ScannedMenu ardoise;
 
-  const ComptoirScreen({super.key, required this.ardoise});
+  /// Un comptoir déjà ouvert par quelqu'un d'autre, que l'on rejoint (l'invité qui a l'app, 03/12) ;
+  /// nul : on ouvre le sien.
+  final String? codeExistant;
+
+  /// Le prénom sous lequel on est déjà assis à ce comptoir (« Rejoindre une table »).
+  final String? nomAssis;
+
+  const ComptoirScreen({super.key, required this.ardoise, this.codeExistant, this.nomAssis});
 
   @override
   ConsumerState<ComptoirScreen> createState() => _ComptoirScreenState();
@@ -61,23 +68,23 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
   Future<void> _ouvrir() async {
     final service = ref.read(tableSessionServiceProvider);
     try {
-      final t = await service.ouvrir(restaurantName: widget.ardoise.restaurantName, menu: widget.ardoise);
-      final moi = await _sAsseoir(t.code);
+      final code = widget.codeExistant ?? (await service.ouvrir(restaurantName: widget.ardoise.restaurantName, menu: widget.ardoise)).code;
+      final moi = await _sAsseoir(code);
       if (!mounted) return;
       setState(() {
-        _code = t.code;
+        _code = code;
         _moi = moi;
         _ouverture = false;
       });
       _sondage = SondageEspace(
-        etiquette: 'Comptoir ${t.code}',
+        etiquette: 'Comptoir $code',
         tache: _rafraichir,
         surAlerte: (alerte) {
           if (mounted) setState(() => _connexionPerdue = alerte);
         },
       )..demarrer();
     } catch (e) {
-      AppLogger.warning('COMPTOIR', 'Ouverture du comptoir impossible : $e');
+      AppLogger.warning('COMPTOIR', widget.codeExistant == null ? 'Ouverture du comptoir impossible : $e' : 'Comptoir ${widget.codeExistant} injoignable : $e');
       if (mounted) setState(() => _ouverture = false);
     }
   }
@@ -89,7 +96,12 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
     final principal = profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first);
     final userId = conteneur.read(currentUserProvider)?.id;
     final compte = userId == null ? null : await conteneur.read(authRepositoryProvider).getProfile(userId);
-    final prenom = (compte?.displayName.trim().isNotEmpty ?? false) ? compte!.displayName.trim() : principal.name;
+    final dejaAssis = widget.nomAssis?.trim();
+    final prenom = dejaAssis != null && dejaAssis.isNotEmpty
+        ? dejaAssis
+        : (compte?.displayName.trim().isNotEmpty ?? false)
+            ? compte!.displayName.trim()
+            : principal.name;
     final moi = GuestProfile.fromTasteProfile(principal).copie(name: prenom);
     await conteneur.read(tableSessionServiceProvider).rejoindre(code: code, nom: prenom, profil: moi);
     return moi;

@@ -3,6 +3,7 @@ import 'package:chatmelier/features/auth/domain/taste_profile.dart';
 import 'package:chatmelier/features/journal/data/degustation_rapide.dart';
 import 'package:chatmelier/features/menu_scan/data/table_session_service.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
+import 'package:chatmelier/features/menu_scan/presentation/menu_table_consensus_guest_screen.dart';
 import 'package:chatmelier/features/menu_scan/presentation/comptoir_screen.dart';
 import 'package:chatmelier/features/sommelier/domain/guest_matcher_engine.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
@@ -46,9 +47,13 @@ class _FauxComptoir extends Fake implements TableSessionService {
     GuestProfile(id: 'Paul', name: 'Paul', verres: {_morgon.cacheKey: 9.5}),
   ];
 
+  int ouvertures = 0;
+
   @override
-  Future<TableOuverte> ouvrir({required String restaurantName, required ScannedMenu menu}) async =>
-      TableOuverte(sessionId: 'session', code: 'BAR123', expireLe: DateTime(2030));
+  Future<TableOuverte> ouvrir({required String restaurantName, required ScannedMenu menu}) async {
+    ouvertures++;
+    return TableOuverte(sessionId: 'session', code: 'BAR123', expireLe: DateTime(2030));
+  }
 
   @override
   Future<TableRejointe> rejoindre({required String code, required String nom, GuestProfile? profil}) async {
@@ -123,5 +128,56 @@ void main() {
     expect(comptoir.profils.last?.verres, {_morgon.cacheKey: 8.0}, reason: 'et part au comptoir avec le profil');
     expect(find.text('Qui a aimé quoi'), findsOneWidget);
     expect(find.textContaining('Le préféré du comptoir : Morgon 2022'), findsOneWidget);
+  });
+
+  testWidgets('rejoindre le comptoir d\'un ami : on s\'y assoit sous son prénom, sans en ouvrir un autre', (tester) async {
+    tester.view.physicalSize = const Size(1600, 3600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final comptoir = _FauxComptoir();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tableSessionServiceProvider.overrideWithValue(comptoir),
+        degustationRapideProvider.overrideWithValue(_FausseDegustation()),
+        tasteProfilesListProvider.overrideWith((ref) async => const [TasteProfile(id: 'moi', name: 'Moi', isPrimary: true)]),
+        currentUserProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ComptoirScreen(ardoise: _ardoise, codeExistant: 'KYZ3YZ', nomAssis: 'Caro'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(comptoir.ouvertures, 0, reason: 'le comptoir existe déjà');
+    expect(comptoir.profils.single?.name, 'Caro');
+    expect(find.textContaining('KYZ3YZ'), findsWidgets);
+    expect(find.text('😍 Paul'), findsOneWidget);
+  });
+
+  testWidgets('l\'invité qui a l\'app, assis devant une ardoise, arrive au comptoir (comme sur la page web)', (tester) async {
+    tester.view.physicalSize = const Size(1600, 3600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    final comptoir = _FauxComptoir();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        tableSessionServiceProvider.overrideWithValue(comptoir),
+        degustationRapideProvider.overrideWithValue(_FausseDegustation()),
+        tasteProfilesListProvider.overrideWith((ref) async => const [TasteProfile(id: 'moi', name: 'Moi', isPrimary: true)]),
+        currentUserProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MenuTableConsensusGuestScreen(prechargedMenu: _ardoise, codeTable: 'KYZ3YZ', dejaAssis: true, nomAssis: 'Caro'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(ComptoirScreen), findsOneWidget);
+    expect(comptoir.ouvertures, 0);
+    expect(comptoir.profils.last?.name, 'Caro');
   });
 }

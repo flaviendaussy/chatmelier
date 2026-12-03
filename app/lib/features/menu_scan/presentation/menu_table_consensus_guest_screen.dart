@@ -36,6 +36,7 @@ import '../../../shared/services/liens_des_stores.dart';
 import '../../blind_battle/presentation/widgets/stylized_chatmelier_qr.dart';
 import 'en_direct.dart';
 import 'radar_de_la_table.dart';
+import 'comptoir_screen.dart';
 import 'table_en_quatre_temps.dart';
 
 class MenuTableConsensusGuestScreen extends ConsumerStatefulWidget {
@@ -801,6 +802,8 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     final conteneur = ProviderScope.containerOf(context, listen: false);
     final code = _code;
     if (code == null || !mounted) return true;
+    // Au comptoir, c'est l'écran du comptoir qui suit la table.
+    if (_menu?.ardoise == true && _hasJoined) return true;
     final lus = await conteneur.read(tableSessionServiceProvider).lireConvives(code);
     if (lus == null) return false;
     // Ce que l'hôte a indiqué avoir commandé, pour le noter d'un geste (E2). Sans la
@@ -989,6 +992,11 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
       return _ecranCarteIllisible(isFr);
     }
     final menu = _menu!;
+
+    // Une ardoise de bar, une fois assis : on note ses verres au comptoir, comme sur la page web (03/12).
+    if (menu.ardoise && _code != null && _hasJoined) {
+      return ComptoirScreen(ardoise: menu, codeExistant: _code!, nomAssis: _monNomAssis ?? _nameCtrl.text.trim());
+    }
 
     // Dans une cave, pas de parcours de plusieurs verres : on ouvre une bouteille.
     return DefaultTabController(

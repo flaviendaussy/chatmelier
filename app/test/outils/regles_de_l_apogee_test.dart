@@ -16,6 +16,17 @@ void main() {
     });
   }
 
+  test('le bloc serveur passe ses essais (Node : lecture JSON citée « [1] », vin à enjeu, validation)', () async {
+    final node = await Process.run('which', ['node']);
+    if (node.exitCode != 0) {
+      markTestSkipped('node absent');
+      return;
+    }
+    final r = await Process.run('node', ['../tool/fonctions/essais_apogee.mjs']);
+    expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
+    expect('${r.stdout}', contains('conforme'));
+  });
+
   test('le script de la base passe ses essais, sans rien lire ni écrire', () async {
     final r = await Process.run('python3', ['../tool/recalculer_apogees_base.py', '--essais']);
     expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');

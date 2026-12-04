@@ -320,11 +320,11 @@ class OngletReglages extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => MessageDEchec(erreur: '$e', migration: '060'),
           data: (r) {
-            Widget interrupteur(String cle, String detail, {String? consequence}) => SwitchListTile(
+            Widget interrupteur(String cle, String detail, {String? consequence, bool parDefaut = false}) => SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(DescriptionDeReglage.libelle(cle), style: const TextStyle(fontSize: 14)),
                   subtitle: Text(detail, style: const TextStyle(fontSize: 12)),
-                  value: r.interrupteur(cle),
+                  value: r.interrupteur(cle, parDefaut: parDefaut),
                   onChanged: (v) => _appliquer(context, ref, cle, r.valeur(cle), v, consequence: consequence),
                 );
             final modeles = r.modelesIa;
@@ -351,6 +351,13 @@ class OngletReglages extends ConsumerWidget {
                   interrupteur(
                     'scan_etiquette_recherche',
                     'La description d\'une étiquette s\'appuie sur une recherche Google : plus juste, payante au-delà de 5 000 par mois.',
+                  ),
+                  interrupteur(
+                    'scan_recherche_vins_a_enjeu',
+                    'Au scan, un vin à enjeu (cinq ans d\'âge, grand terroir, domaine de garde) est décrit avec une recherche '
+                        'Google sur les sources œnologiques, pour une apogée vérifiée. Comptes seulement, jamais une session anonyme.',
+                    consequence: 'Chaque scan d\'un vin à enjeu lancera une recherche Google (facturée au-delà du quota offert).',
+                    parDefaut: true,
                   ),
                   interrupteur(
                     'ia_session_obligatoire',

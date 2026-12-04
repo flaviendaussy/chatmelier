@@ -233,15 +233,20 @@ const APOGEE_PREMIERE_ANNEE = 1900
 const APOGEE_TYPES_SPIRITUEUX = new Set([
   'spirit', 'spiritueux', 'liqueur', 'whisky', 'whiskey', 'bourbon', 'scotch', 'gin', 'rum', 'rhum', 'vodka', 'tequila',
   'mezcal', 'cognac', 'armagnac', 'calvados', 'grappa', 'eau-de-vie', 'eau de vie', 'pisco', 'brandy', 'aperitif', 'bitter',
+  'vermouth',
 ])
-const APOGEE_OXYDATIF = /\b(tawny|colheita|madere|madeira|sercial|verdelho|bual|boal|malmsey|sherry|xeres|jerez|fino|manzanilla|amontillado|oloroso|palo cortado|pedro ximenez|marsala|rancio|hors d'age|ambre|tuile|vermouth|vermut|pineau des charentes|floc de gascogne|macvin|ratafia|\d{2} (ans|year|years|anos|anni)( old)?)\b/
+const APOGEE_OXYDATIF = /\b(tawny|colheita|madere|madeira|sercial|verdelho|bual|boal|malmsey|sherry|xeres|jerez|fino|manzanilla|amontillado|oloroso|palo cortado|pedro ximenez|marsala|rancio|hors d'age|ambre|tuile|vermouth|vermut|pineau des charentes|floc de gascogne|macvin|ratafia)\b|\b\d{2}[\s-]*(ans|years?|anos|años|anni)([\s-]*old)?\b/
 const APOGEE_VIN_DE_PAYS = /\b(igp|igt|vdp|vin de pays|vin de france|vdf|vino de la tierra|landwein|vin de table|table wine|vino da tavola)\b/
-const APOGEE_GRAND_TERROIR = /\b(cru classe|grand cru|1er cru|premier cru|premier grand cru|barolo|barbaresco|brunello|hermitage|cote rotie|cote-rotie|cornas|chateauneuf du pape|chateauneuf-du-pape|sauternes|barsac|tokaj|tokaji|trockenbeerenauslese|beerenauslese|vintage port|gran reserva|champagne)\b/
+// Sans « hermitage », « grand cru » ni « cru classé » : traités à part (Crozes-Hermitage, l'AOC Saint-Émilion
+// grand cru, les crus classés de Provence en blanc et rosé ne sont pas des vins de garde).
+const APOGEE_GRAND_TERROIR = /\b(1er cru|premier cru|premier grand cru|grand cru classe|barolo|barbaresco|brunello|cote rotie|cote-rotie|cornas|chateauneuf du pape|chateauneuf-du-pape|sauternes|barsac|tokaj|tokaji|trockenbeerenauslese|beerenauslese|vintage port|porto vintage|gran reserva|champagne)\b/
 // Les domaines de garde que le nom seul désigne (le reste passe par le classement ou l'appellation).
 const APOGEE_ICONES = /\b(musar|petrus|latour|lafite|mouton rothschild|haut brion|haut-brion|cheval blanc|ausone|yquem|romanee conti|romanee-conti|vega sicilia|pingus|sassicaia|masseto|monfortino|penfolds grange|hill of grace|opus one|screaming eagle|krug|dom perignon|tondonia|rayas|chave|egon muller|scharzhofberger)\b/
 
 function apogeeTexte(v: unknown): string {
-  return String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  // Échappements, pas de caractères combinants bruts ; les apostrophes typographiques deviennent droites
+  // (« Banyuls Hors d’Âge »).
+  return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019\u02bc`]/g, "'").toLowerCase()
 }
 
 function apogeeTexteDuVin(vin: any): string {
@@ -252,7 +257,7 @@ function apogeeTexteDuVin(vin: any): string {
 // 'red' | 'white' | 'rose' | 'sparkling' | 'sweet' | 'fortified' | 'orange', comme `AgingReference.couleurDe`.
 function apogeeCouleur(type: unknown): string {
   const t = apogeeTexte(type)
-  if (/fortifi|mute|vdn/.test(t)) return 'fortified'
+  if (/fortifi|mute|vdn|porto|sherry/.test(t)) return 'fortified'
   if (/moelleux|liquoreux|sweet|dessert/.test(t)) return 'sweet'
   if (/bulle|sparkl|effervesc/.test(t)) return 'sparkling'
   if (t.includes('orange')) return 'orange'
@@ -268,11 +273,7 @@ function apogeeMillesime(vin: any): number | null {
 
 // Pas d'apogée à attendre : sans millésime, spiritueux, liqueur, muté oxydatif.
 function apogeeSansFenetre(vin: any): boolean {
-  if (apogeeMillesime(vin) === null) return true
-  const type = apogeeTexte(vin?.wine_type).trim()
-  if (APOGEE_TYPES_SPIRITUEUX.has(type)) return true
-  const couleur = apogeeCouleur(type)
-  return (couleur === 'fortified' || couleur === 'sweet') && APOGEE_OXYDATIF.test(apogeeTexteDuVin(vin))
+  return apogeeMillesime(vin) === null || apogeeSpiritueuxOuOxydatif(vin)
 }
 
 // La plus longue vie qu'un vin de cette couleur puisse avoir : un garde-fou physique, pas une moyenne.
@@ -342,13 +343,28 @@ function estUnVinAEnjeu(vin: any, prix: number | null, annee: number): boolean {
   if (millesime === null || apogeeSansFenetre(vin)) return false
   const texte = apogeeTexteDuVin(vin)
   const couleur = apogeeCouleur(vin?.wine_type)
-  if (couleur === 'rose' || APOGEE_VIN_DE_PAYS.test(texte)) return false
-  if (annee - millesime >= 5) return true
+  // Les icônes et le prix d'abord (04/12) : Sassicaia, Masseto, Tignanello (IGT), la Grange des Pères ou
+  // Trévallon (IGP), un Bandol rosé à 25 € en valent la peine.
+  if (APOGEE_ICONES.test(texte)) return true
   const valeur = prix ?? (Number(vin?.estimated_market_value) || null)
   if (valeur !== null && valeur >= 25) return true
-  if (APOGEE_GRAND_TERROIR.test(texte) || APOGEE_ICONES.test(texte)) return true
+  if (couleur === 'rose' || APOGEE_VIN_DE_PAYS.test(texte)) return false
+  if (annee - millesime >= 5) return true
+  if (apogeeGrandTerroir(texte, couleur)) return true
   if (couleur === 'red' && /\bbandol\b/.test(texte)) return true
   return /\bribera del duero\b/.test(texte) && /\breserva\b/.test(texte)
+}
+
+// Un grand terroir, un classement, une mention de garde — sans les faux amis.
+function apogeeGrandTerroir(texte: string, couleur: string): boolean {
+  if (APOGEE_GRAND_TERROIR.test(texte)) return true
+  // L'Hermitage, pas le Crozes-Hermitage.
+  if (/\bhermitage\b/.test(texte.replace(/crozes[\s-]+hermitage/g, ' '))) return true
+  // Un grand cru, mais pas l'appellation « Saint-Émilion grand cru » (sans classement).
+  if (/\bgrand cru\b/.test(texte.replace(/saint[\s-]+emilion[\s-]+grand[\s-]+cru(?![\s-]+classe)/g, ' '))) return true
+  // Un cru classé, sauf un blanc ou un rosé de Côtes de Provence.
+  const provence = /provence/.test(texte) && (couleur === 'white' || couleur === 'rose')
+  return !provence && /\bcru classe\b/.test(texte)
 }
 
 // Les consignes de la fenêtre, communes à toutes les descriptions (anglais : la langue des consignes).
@@ -365,17 +381,47 @@ function rubriqueApogee(annee: number, langue: string): string {
 The current year is ${annee}.`
 }
 
-// Ce que `wines.external_links` garde de l'apogée.
-function metadonneesApogee(r: any, source: 'sources_web' | 'ia_sommelier'): Record<string, unknown> {
+// Ce que `wines.external_links` garde de l'apogée. [sourcesWeb] : les pages que la recherche a vraiment lues
+// (groundingMetadata), préférées à ce que la réponse dit avoir lu. [vin] : la garde d'un vin sans millésime ne
+// se garde que pour un vrai sans-millésime (ni spiritueux, ni muté oxydatif).
+function metadonneesApogee(r: any, source: 'sources_web' | 'ia_sommelier', sourcesWeb?: string[], vin?: any): Record<string, unknown> {
   const m: Record<string, unknown> = { apogee_source: source, apogee_calculee_le: new Date().toISOString().slice(0, 10) }
   if (['haute', 'moyenne', 'faible'].includes(r?.apogee_confidence)) m.apogee_confidence = r.apogee_confidence
   if (typeof r?.apogee_note === 'string' && r.apogee_note.trim()) m.apogee_note = r.apogee_note.trim().slice(0, 240)
-  const sources = Array.isArray(r?.apogee_sources) ? r.apogee_sources : Array.isArray(r?.sources_verified) ? r.sources_verified : []
-  const propres = sources.filter((s: unknown) => typeof s === 'string' && s.trim()).slice(0, 8)
+  const brutes = Array.isArray(sourcesWeb) && sourcesWeb.length > 0 ? sourcesWeb
+    : Array.isArray(r?.apogee_sources) ? r.apogee_sources : Array.isArray(r?.sources_verified) ? r.sources_verified : []
+  const propres = brutes.filter((s: unknown) => typeof s === 'string' && s.trim()).map((s: string) => s.trim().slice(0, 200)).slice(0, 8)
   if (source === 'sources_web' && propres.length > 0) m.apogee_sources = propres
   const garde = Number.parseInt(String(r?.garde_nm_ans ?? ''), 10)
-  if (Number.isInteger(garde) && garde >= 1) m.garde_nm_ans = Math.min(garde, 10)
+  const vraiSansMillesime = !vin || (apogeeMillesime(vin) === null && !apogeeSpiritueuxOuOxydatif(vin))
+  if (vraiSansMillesime && Number.isInteger(garde) && garde >= 1) m.garde_nm_ans = Math.min(garde, 10)
   return m
+}
+
+// Un spiritueux, une liqueur, un muté oxydatif (qu'il ait un millésime ou non).
+function apogeeSpiritueuxOuOxydatif(vin: any): boolean {
+  const type = apogeeTexte(vin?.wine_type).trim()
+  if (APOGEE_TYPES_SPIRITUEUX.has(type)) return true
+  const couleur = apogeeCouleur(type)
+  return (couleur === 'fortified' || couleur === 'sweet') && APOGEE_OXYDATIF.test(apogeeTexteDuVin(vin))
+}
+
+// Des cépages propres ([{name, pct}]), quelle que soit la forme reçue (chaînes ou objets).
+function apogeeCepages(v: unknown): { name: string; pct: number | null }[] {
+  if (!Array.isArray(v)) return []
+  const sortie: { name: string; pct: number | null }[] = []
+  for (const g of v.slice(0, 12)) {
+    const nom = typeof g === 'string' ? g : (g && typeof g === 'object' ? String((g as any).name ?? '') : '')
+    if (!nom.trim()) continue
+    const pct = g && typeof g === 'object' && Number.isFinite(Number((g as any).pct)) ? Number((g as any).pct) : null
+    sortie.push({ name: nom.trim().slice(0, 60), pct: pct !== null && pct >= 0 && pct <= 100 ? pct : null })
+  }
+  return sortie
+}
+
+// Une durée d'élevage tenable (la contrainte CHECK de la 034 : 0 à 600 mois), ou null.
+function elevageMoisLu(v: unknown): number | null {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 600 ? (v as number) : null
 }
 
 // Un contenant d'élevage reconnu, ou null.
@@ -671,7 +717,7 @@ async function inventaireResume(supabase: any, cellarId: string): Promise<string
   try {
     const { data: bouteilles } = await supabase
       .from('bottles')
-      .select('id, quantity, rack, shelf, wines(name, producer, vintage, wine_type, region, appellation, ideal_drinking_start, ideal_drinking_end)')
+      .select('id, quantity, rack, shelf, wines(name, producer, cuvee_parcel, vintage, wine_type, region, sub_region, appellation, classification, elevage_type, ideal_drinking_start, ideal_drinking_end, peak_drinking_start, peak_drinking_end)')
       .eq('cellar_id', cellarId)
       .eq('status', 'in_cellar')
       .limit(60)

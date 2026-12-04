@@ -25,6 +25,7 @@ class TachesIa {
     'synthese_table': 'Synthèse de table',
     'recit': 'Récit d\'un vin',
     'enrichir_fiche': 'Enrichir une fiche',
+    'verifier_apogee': 'Vérifier l\'apogée en ligne (avec recherche)',
     'traduire_fiche': 'Traduire une fiche (autre langue)',
     'recit_source': 'Récit d\'un vin, avec recherche',
     'voix': 'Voix des récits (nom exact d\'un modèle TTS)',
@@ -124,7 +125,9 @@ class ReglagesDeLaConsole {
   }
 
   Object? valeur(String cle) => valeurs[cle]?.valeur;
-  bool interrupteur(String cle) => valeur(cle) == true;
+  /// [parDefaut] : ce que vaut un réglage absent (la recherche des vins à enjeu est active tant qu'on ne
+  /// l'a pas coupée, 04/12).
+  bool interrupteur(String cle, {bool parDefaut = false}) => valeur(cle) == null ? parDefaut : valeur(cle) == true;
 
   Map<String, Map<String, dynamic>> get modelesIa {
     final v = valeur('modeles_ia');
@@ -141,6 +144,7 @@ class DescriptionDeReglage {
   static const libelles = {
     'modeles_ia': 'Modèles d\'IA',
     'scan_etiquette_recherche': 'Recherche Google au scan d\'étiquette',
+    'scan_recherche_vins_a_enjeu': 'Recherche Google pour les vins à enjeu',
     'ia_session_obligatoire': 'Session obligatoire pour l\'IA',
     'admin_detail_nominatif': 'Console nominative',
     'version_minimale_test': 'Version minimale',
@@ -164,6 +168,7 @@ class DescriptionDeReglage {
   static String difference(String cle, Object? avant, Object? apres) {
     switch (cle) {
       case 'scan_etiquette_recherche':
+      case 'scan_recherche_vins_a_enjeu':
       case 'ia_session_obligatoire':
       case 'admin_detail_nominatif':
       case 'voix_naturelle':

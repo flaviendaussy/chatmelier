@@ -19,6 +19,7 @@ import '../domain/chat_message.dart';
 import '../domain/sujet_de_chat.dart';
 import '../domain/cellar_macro_summary.dart';
 import '../domain/cellar_rag_retriever.dart';
+import '../domain/contexte_du_sommelier.dart';
 
 final chatServiceProvider = Provider<ChatService>((ref) {
   final supabase = ref.read(supabaseProvider);
@@ -172,28 +173,31 @@ class ChatService {
       final noteStr = rawRating == null
           ? 'non notée'
           : '${(scale == 5 ? rawRating * 2 : rawRating).toStringAsFixed(1)}/10';
-      return '- ${w?['name'] ?? "Vin"} (${w?['vintage'] ?? "NM"}, $wType${w?['region'] ?? ""}) : Note $noteStr$coStr, Avis: "${t['tasting_notes'] ?? ""}", Plat: "${t['food_paired'] ?? ""}", Contexte: "${t['occasion'] ?? ""}"';
+      // Une ligne courte par dégustation (1.20.0) : les notes fleuves ne poussent plus les autres dehors.
+      return '- ${w?['name'] ?? "Vin"} (${w?['vintage'] ?? "NM"}, $wType${w?['region'] ?? ""}) : Note $noteStr$coStr, Avis: "${ContexteDuSommelier.noteCourte(t['tasting_notes']?.toString())}", Plat: "${ContexteDuSommelier.noteCourte(t['food_paired']?.toString(), longueur: 60)}", Contexte: "${ContexteDuSommelier.noteCourte(t['occasion']?.toString(), longueur: 60)}"';
     }).join('\n');
 
     // Depuis la V2.3, les consignes du sommelier vivent dans la fonction `chat` ; l'app
     // n'envoie que des données : la cave résumée, les bouteilles choisies pour la question,
     // les palais, les amis et les dernières dégustations.
-    final contexte = [
+    // Compacté section par section (1.20.0) : chacune a son budget, coupé à la ligne, et toutes arrivent —
+    // la coupe nette à 12 000 caractères faisait tomber les dernières dégustations en entier.
+    final contexte = ContexteDuSommelier.compacter([
       // Le vin d'où la conversation est ouverte, en tête : le sommelier en parle d'abord.
-      if (sujet != null) sujet.contexte(cellarBottles),
-      macroSummary,
-      ragResult.formattedContext,
-      'TASTE PROFILES OF THE USER AND CO-TASTERS:\n$profilesContext',
-      'CONNECTED FRIENDS AND THEIR TASTE CARDS:\n$friendsTasteContext',
-      'PAST TASTINGS (what they loved or disliked):\n${tastingLogSummary.isNotEmpty ? tastingLogSummary : '(none recorded yet)'}',
-    ].where((p) => p.trim().isNotEmpty).join('\n\n');
+      if (sujet != null) (sujet.contexte(cellarBottles), 1500),
+      (macroSummary, 1800),
+      (ragResult.formattedContext, 3200),
+      ('TASTE PROFILES OF THE USER AND CO-TASTERS:\n$profilesContext', 2000),
+      ('PAST TASTINGS (what they loved or disliked):\n${tastingLogSummary.isNotEmpty ? tastingLogSummary : '(none recorded yet)'}', 2500),
+      ('CONNECTED FRIENDS AND THEIR TASTE CARDS:\n$friendsTasteContext', 1500),
+    ]);
 
     return _ChatContext(
       user: user,
       resolvedCellarId: resolvedCellarId,
       cellarBottles: cellarBottles,
       sujet: sujet,
-      contexte: contexte.length > 12000 ? contexte.substring(0, 12000) : contexte,
+      contexte: contexte,
     );
   }
 

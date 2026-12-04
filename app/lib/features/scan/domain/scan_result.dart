@@ -1,3 +1,4 @@
+import '../../cellar/domain/apogee.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
 
@@ -29,6 +30,20 @@ class ScanResult {
   final int detectedQuantity;
   final String? packagingType;
 
+  /// La description vient d'une vraie recherche en ligne (04/12) : la fenêtre est alors « vérifiée en ligne ».
+  final bool isVerifiedOnline;
+
+  /// Ce que le sommelier dit de la fenêtre : une phrase, et sa confiance ('haute', 'moyenne', 'faible').
+  final String? apogeeNote;
+  final String? apogeeConfidence;
+
+  /// La garde d'un vin sans millésime, en années après l'achat.
+  final int? gardeNmAns;
+
+  /// L'élevage, demandé dans la même réponse (04/12).
+  final String? elevageType;
+  final int? elevageMonths;
+
   const ScanResult({
     required this.name,
     this.producer,
@@ -56,6 +71,12 @@ class ScanResult {
     this.fromCache = false,
     this.detectedQuantity = 1,
     this.packagingType,
+    this.isVerifiedOnline = false,
+    this.apogeeNote,
+    this.apogeeConfidence,
+    this.gardeNmAns,
+    this.elevageType,
+    this.elevageMonths,
   });
 
   factory ScanResult.fromJson(Map<String, dynamic> json) {
@@ -104,6 +125,12 @@ class ScanResult {
       fromCache: json['from_cache'] as bool? ?? false,
       detectedQuantity: (json['detected_quantity'] as num?)?.toInt() ?? 1,
       packagingType: json['packaging_type'] as String?,
+      isVerifiedOnline: json['is_verified_online'] == true,
+      apogeeNote: json['apogee_note'] is String ? json['apogee_note'] as String : null,
+      apogeeConfidence: json['apogee_confidence'] is String ? json['apogee_confidence'] as String : null,
+      gardeNmAns: (json['garde_nm_ans'] as num?)?.toInt(),
+      elevageType: Apogee.elevageLu(json['elevage_type']),
+      elevageMonths: (json['elevage_months'] as num?)?.toInt(),
     );
   }
 
@@ -134,6 +161,12 @@ class ScanResult {
         'from_cache': fromCache,
         'detected_quantity': detectedQuantity,
         'packaging_type': packagingType,
+        'is_verified_online': isVerifiedOnline,
+        'apogee_note': apogeeNote,
+        'apogee_confidence': apogeeConfidence,
+        'garde_nm_ans': gardeNmAns,
+        'elevage_type': elevageType,
+        'elevage_months': elevageMonths,
       };
 
   ScanResult copyWith({
@@ -163,6 +196,12 @@ class ScanResult {
     bool? fromCache,
     int? detectedQuantity,
     String? packagingType,
+    bool? isVerifiedOnline,
+    String? apogeeNote,
+    String? apogeeConfidence,
+    int? gardeNmAns,
+    String? elevageType,
+    int? elevageMonths,
   }) {
     return ScanResult(
       name: name ?? this.name,
@@ -191,6 +230,12 @@ class ScanResult {
       fromCache: fromCache ?? this.fromCache,
       detectedQuantity: detectedQuantity ?? this.detectedQuantity,
       packagingType: packagingType ?? this.packagingType,
+      isVerifiedOnline: isVerifiedOnline ?? this.isVerifiedOnline,
+      apogeeNote: apogeeNote ?? this.apogeeNote,
+      apogeeConfidence: apogeeConfidence ?? this.apogeeConfidence,
+      gardeNmAns: gardeNmAns ?? this.gardeNmAns,
+      elevageType: elevageType ?? this.elevageType,
+      elevageMonths: elevageMonths ?? this.elevageMonths,
     );
   }
 }

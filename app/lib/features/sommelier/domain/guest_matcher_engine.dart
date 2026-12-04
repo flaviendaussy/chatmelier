@@ -553,7 +553,8 @@ class GuestMatcherEngine {
       // Pénalité proportionnelle à l'hétérogénéité des avis
       final consensusScore = (mean - (stdDev * 0.45)).clamp(5.0, 99.0);
 
-      final maturite = wine.windowStatus;
+      // La maturité de la bouteille servie (format, entrée en cave d'un vin sans millésime, 04/12).
+      final maturite = bottle.windowStatus;
       final rationale = _generateSommelierRationale(guests, guestScores, aversionAlerts, idLecteur);
       final quand = _phraseDeMaturite(wine, maturite);
 
@@ -587,7 +588,7 @@ class GuestMatcherEngine {
   static double _bonusDeMaturite(DrinkWindowStatus? m) => switch (m) {
         DrinkWindowStatus.inPeak => 3.0,
         DrinkWindowStatus.drinkSoon => 2.0,
-        DrinkWindowStatus.aging || null => 0.0,
+        DrinkWindowStatus.aging || DrinkWindowStatus.notApplicable || null => 0.0,
         DrinkWindowStatus.pastPeak => -5.0,
         DrinkWindowStatus.tooYoung => -6.0,
       };
@@ -601,7 +602,7 @@ class GuestMatcherEngine {
       DrinkWindowStatus.tooYoung => tr('Encore jeune : il gagnerait à attendre {annee}.', 'Still young: worth waiting until {annee}.',
           {'annee': wine.fenetreEffective.drinkStart}),
       DrinkWindowStatus.pastPeak => tr('Passé son apogée : à ouvrir sans trop en attendre.', 'Past its peak: open it without expecting too much.'),
-      DrinkWindowStatus.aging => null,
+      DrinkWindowStatus.aging || DrinkWindowStatus.notApplicable => null,
     };
   }
 

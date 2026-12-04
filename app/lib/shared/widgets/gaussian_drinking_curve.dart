@@ -1,87 +1,71 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../features/cellar/domain/bottle.dart';
 import '../../features/cellar/domain/wine.dart';
 import '../../features/cellar/domain/wine_service_advisor.dart';
 import '../../shared/utils/langue.dart';
 
+/// La courbe de garde d'un vin (refaite le 04/12) : deux courbes sur le même axe du temps.
+///
+///  - la **cave fraîche** (12–14 °C), en trait plein sur un dégradé : la fenêtre du vin, ajustée au format
+///    de la bouteille ;
+///  - l'**appartement** (18–20 °C), en pointillés ambrés : le même vin gardé dans un placard s'ouvre plus tôt
+///    et décline plus vite ([WineDrinkingWindowData.pourAppartement]).
+///
+/// Une légende les nomme, avec leurs années. Sous la légende, discrètement : d'où vient la fenêtre, la phrase
+/// qui la justifie, et « Vérifier l'apogée en ligne » quand la fiche le permet.
 class GaussianDrinkingCurve extends StatelessWidget {
   final Wine wine;
+
+  /// La bouteille, quand on l'a : son format ajuste la fenêtre, et un vin sans millésime compte depuis son
+  /// entrée en cave.
+  final Bottle? bouteille;
   final double height;
+
+  /// « Vérifier l'apogée en ligne » : nul, pas de bouton.
+  final VoidCallback? onVerifierEnLigne;
+
+  /// La vérification en cours : le bouton tourne.
+  final bool verificationEnCours;
 
   const GaussianDrinkingCurve({
     super.key,
     required this.wine,
+    this.bouteille,
     this.height = 200,
+    this.onVerifierEnLigne,
+    this.verificationEnCours = false,
   });
+
+  /// La couleur des pointillés de l'appartement : un ambre-corail lisible sur fond clair comme sombre.
+  static Color couleurAppartement(bool sombre) => sombre ? const Color(0xFFFFA36C) : const Color(0xFFD9620F);
 
   /// La fenêtre que la courbe dessine : la démonstration de l'apogée (E6) en tire sa
   /// légende, pour qu'elle dise exactement ce que la courbe montre.
-  static WineDrinkingWindowData fenetreDe(Wine wine) => WineOenologyAdvisor.computeDrinkingWindow(
-        wineType: wine.type,
-        vintage: wine.vintage,
-        country: wine.country,
-        producer: wine.producer,
-        grapes: wine.grapes.map((g) => g.name).toList(),
-        region: wine.region,
-        appellation: wine.appellation,
-        classification: wine.classification,
-        wineName: wine.name,
-        explicitDrinkStart: wine.drinkStart,
-        explicitDrinkEnd: wine.drinkEnd,
-        explicitPeakStart: wine.peakStart,
-        explicitPeakEnd: wine.peakEnd,
-      );
+  static WineDrinkingWindowData fenetreDe(Wine wine, {Bottle? bouteille}) =>
+      bouteille?.fenetreEffective ?? wine.fenetreEffective;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isFr = Localizations.localeOf(context).languageCode == 'fr';
 
-    // For non-vintage wines (Champagne NV, Prosecco, Sans Millésime):
-    // Do not show an artificial chronological curve since harvest year does not exist.
+    if (wine.sansFenetreDeGarde) return _sansApogee(theme);
+    // Un vin sans millésime : pas de vendange à mettre sur l'axe, une garde comptée depuis l'achat.
     if (wine.vintage == null || wine.vintage == 0) {
       return _buildNonVintageView(context, theme, isDark);
     }
 
     final currentYear = DateTime.now().year;
-
-    final window = fenetreDe(wine);
-
-    final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    final vintage = window.vintage;
-    final drinkStart = window.drinkStart;
-    final drinkEnd = window.drinkEnd;
-    final peakStart = window.peakStart;
-    final peakEnd = window.peakEnd;
-    final maxYear = window.maxYear;
-
-    final status = wine.windowStatus;
-    String statusDescription;
-    String badgeText;
+    final cave = fenetreDe(wine, bouteille: bouteille);
+    final appartement = cave.pourAppartement();
+    final status = bouteille?.windowStatus ?? wine.windowStatus;
+    final (badgeText, statusDescription) = _textesDuStatut(status, isFr);
     final Color statusColor = status.color;
-
-    switch (status) {
-      case DrinkWindowStatus.tooYoung:
-        badgeText = trSi(isFr, 'TROP JEUNE', 'TOO YOUNG');
-        statusDescription = trSi(isFr, 'Trop jeune pour être apprécié à son plein potentiel. Laisser reposer en cave.', 'Too young to be enjoyed at its full potential. Let it rest in cellar.');
-        break;
-      case DrinkWindowStatus.aging:
-        badgeText = trSi(isFr, 'EN GARDE', 'AGING');
-        statusDescription = trSi(isFr, 'En période de garde et d\'élevage. Le vin affine ses tanins et sa complexité.', 'In aging and maturation phase. The wine is softening its tannins and developing complexity.');
-        break;
-      case DrinkWindowStatus.inPeak:
-        badgeText = trSi(isFr, 'À L\'APOGÉE ✨', 'AT PEAK ✨');
-        statusDescription = trSi(isFr, 'Actuellement dans sa fenêtre d\'apogée idéale ! Équilibre parfait. 🍷', 'Currently in its ideal drinking peak! Perfect balance. 🍷');
-        break;
-      case DrinkWindowStatus.drinkSoon:
-        badgeText = trSi(isFr, 'À BOIRE ⏰', 'DRINK SOON ⏰');
-        statusDescription = trSi(isFr, 'À consommer prochainement pour profiter de toute sa fraîcheur et de son fruit.', 'Consume soon to enjoy all of its freshness and fruit expression.');
-        break;
-      case DrinkWindowStatus.pastPeak:
-        badgeText = trSi(isFr, 'PASSÉ L\'APOGÉE ⚠️', 'PAST PEAK ⚠️');
-        statusDescription = trSi(isFr, 'Apogée dépassée. À déguster sans tarder pour apprécier les arômes tertiaires.', 'Past peak. Taste without delay to appreciate tertiary aromas.');
-        break;
-    }
+    final ambre = couleurAppartement(isDark);
+    const bordeaux = Color(0xFF8B1E3F);
+    final bordeauxLisible = isDark ? const Color(0xFFE07A95) : bordeaux;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +77,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
             Expanded(
               child: Row(
                 children: [
-                  const Icon(Icons.auto_graph, size: 18, color: Color(0xFF8B1E3F)),
+                  const Icon(Icons.auto_graph, size: 18, color: bordeaux),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -120,31 +104,66 @@ class GaussianDrinkingCurve extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        // Le lecteur d'écran lit ce que la courbe dessine (03/12).
+        // Le lecteur d'écran lit ce que les deux courbes dessinent (03/12, 04/12).
         Semantics(
           image: true,
-          label: tr('Courbe de garde : à boire de {debut} à {fin}, apogée de {pic1} à {pic2} ; nous sommes en {annee}.',
-              'Drinking curve: drink from {debut} to {fin}, peak from {pic1} to {pic2}; it is now {annee}.',
-              {'debut': drinkStart, 'fin': drinkEnd, 'pic1': peakStart, 'pic2': peakEnd, 'annee': currentYear}),
+          label: tr(
+              'Courbe de garde : en cave fraîche, à boire de {debut} à {fin}, apogée de {pic1} à {pic2} ; en appartement, apogée de {apic1} à {apic2}, jusqu\'en {afin} ; nous sommes en {annee}.',
+              'Drinking curve: in a cool cellar, drink from {debut} to {fin}, peak from {pic1} to {pic2}; in an apartment, peak from {apic1} to {apic2}, until {afin}; it is now {annee}.',
+              {
+                'debut': cave.drinkStart,
+                'fin': cave.drinkEnd,
+                'pic1': cave.peakStart,
+                'pic2': cave.peakEnd,
+                'apic1': appartement.peakStart,
+                'apic2': appartement.peakEnd,
+                'afin': appartement.drinkEnd,
+                'annee': currentYear,
+              }),
           child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _GaussianCurvePainter(
-              vintage: vintage,
-              drinkStart: drinkStart,
-              drinkEnd: drinkEnd,
-              peakStart: peakStart,
-              peakEnd: peakEnd,
-              maxYear: maxYear,
-              currentYear: currentYear,
-              primaryColor: const Color(0xFF8B1E3F),
-              goldColor: const Color(0xFFD4AF37),
-              isDark: isDark,
-              isFr: isFr,
+            height: height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _GaussianCurvePainter(
+                cave: cave,
+                appartement: appartement,
+                currentYear: currentYear,
+                primaryColor: bordeaux,
+                goldColor: const Color(0xFFD4AF37),
+                couleurAppartement: ambre,
+                isDark: isDark,
+                isFr: isFr,
+              ),
             ),
           ),
-        )),
+        ),
+        const SizedBox(height: 8),
+        _ligneDeLegende(
+          key: const ValueKey('legende-cave'),
+          echantillon: _Echantillon(couleur: bordeauxLisible, pointille: false),
+          texte: tr('Cave fraîche (12–14 °C) · Apogée {p1}–{p2} (jusqu\'en {fin})',
+              'Cool cellar (12–14 °C) · Peak {p1}–{p2} (until {fin})',
+              {'p1': cave.peakStart, 'p2': cave.peakEnd, 'fin': cave.drinkEnd}),
+          theme: theme,
+        ),
+        const SizedBox(height: 4),
+        _ligneDeLegende(
+          key: const ValueKey('legende-appartement'),
+          echantillon: _Echantillon(couleur: ambre, pointille: true),
+          texte: tr('Appartement (18–20 °C) · Apogée {p1}–{p2} (jusqu\'en {fin})',
+              'Apartment (18–20 °C) · Peak {p1}–{p2} (until {fin})',
+              {'p1': appartement.peakStart, 'p2': appartement.peakEnd, 'fin': appartement.drinkEnd}),
+          theme: theme,
+        ),
+        if (cave.format != null && bouteille != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            tr('Ajusté pour {format}', 'Adjusted for {format}',
+                {'format': isFr ? bouteille!.sizeObject.shortNameFr : bouteille!.sizeObject.shortNameEn}),
+            key: const ValueKey('ajuste-pour-format'),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
+          ),
+        ],
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(10),
@@ -167,14 +186,121 @@ class GaussianDrinkingCurve extends StatelessWidget {
             ],
           ),
         ),
+        _origine(theme, cave),
       ],
     );
   }
+
+  /// D'où vient la fenêtre, la phrase qui la justifie, et la vérification en ligne : discret.
+  Widget _origine(ThemeData theme, WineDrinkingWindowData f) {
+    final style = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                switch (f.source) {
+                  SourceApogee.utilisateur => Icons.edit_outlined,
+                  SourceApogee.sourcesWeb => Icons.verified_outlined,
+                  SourceApogee.iaSommelier => Icons.auto_awesome_outlined,
+                  SourceApogee.estimationStyle => Icons.straighten,
+                },
+                size: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(child: Text(f.source.libelle.texte, key: const ValueKey('source-apogee'), style: style)),
+            ],
+          ),
+          if (f.note != null) ...[
+            const SizedBox(height: 2),
+            Text(f.note!, key: const ValueKey('note-apogee'), style: style?.copyWith(fontStyle: FontStyle.italic)),
+          ],
+          if (onVerifierEnLigne != null && f.source != SourceApogee.utilisateur)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('verifier-apogee-en-ligne'),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                onPressed: verificationEnCours ? null : onVerifierEnLigne,
+                icon: verificationEnCours
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.travel_explore, size: 16),
+                label: Text(tr('Vérifier l\'apogée en ligne', 'Check the drinking window online')),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _ligneDeLegende({required Key key, required _Echantillon echantillon, required String texte, required ThemeData theme}) =>
+      Row(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(width: 22, height: 10, child: CustomPaint(painter: echantillon)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(texte, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+        ],
+      );
+
+  static (String, String) _textesDuStatut(DrinkWindowStatus status, bool isFr) => switch (status) {
+        DrinkWindowStatus.tooYoung => (
+            trSi(isFr, 'TROP JEUNE', 'TOO YOUNG'),
+            trSi(isFr, 'Trop jeune pour être apprécié à son plein potentiel. Laisser reposer en cave.', 'Too young to be enjoyed at its full potential. Let it rest in cellar.'),
+          ),
+        DrinkWindowStatus.aging => (
+            trSi(isFr, 'EN GARDE', 'AGING'),
+            trSi(isFr, 'En période de garde et d\'élevage. Le vin affine ses tanins et sa complexité.', 'In aging and maturation phase. The wine is softening its tannins and developing complexity.'),
+          ),
+        DrinkWindowStatus.inPeak => (
+            trSi(isFr, 'À L\'APOGÉE ✨', 'AT PEAK ✨'),
+            trSi(isFr, 'Actuellement dans sa fenêtre d\'apogée idéale ! Équilibre parfait. 🍷', 'Currently in its ideal drinking peak! Perfect balance. 🍷'),
+          ),
+        DrinkWindowStatus.drinkSoon => (
+            trSi(isFr, 'À BOIRE ⏰', 'DRINK SOON ⏰'),
+            trSi(isFr, 'À consommer prochainement pour profiter de toute sa fraîcheur et de son fruit.', 'Consume soon to enjoy all of its freshness and fruit expression.'),
+          ),
+        DrinkWindowStatus.pastPeak => (
+            trSi(isFr, 'PASSÉ L\'APOGÉE ⚠️', 'PAST PEAK ⚠️'),
+            trSi(isFr, 'Apogée dépassée. À déguster sans tarder pour apprécier les arômes tertiaires.', 'Past peak. Taste without delay to appreciate tertiary aromas.'),
+          ),
+        DrinkWindowStatus.notApplicable => (
+            tr('SANS APOGÉE', 'NO PEAK'),
+            tr('Il se boit quand on l\'ouvre : pas d\'apogée à attendre.', 'Drink it whenever you open it: there is no peak to wait for.'),
+          ),
+      };
+
+  /// Un spiritueux, une liqueur, un muté oxydatif : rien à attendre.
+  Widget _sansApogee(ThemeData theme) => Container(
+        key: const ValueKey('sans-apogee'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withAlpha(60),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          tr('Sans apogée : un spiritueux, une liqueur ou un vin muté oxydatif se boit quand on l\'ouvre.',
+              'No peak: a spirit, a liqueur or an oxidative fortified wine is ready whenever you open it.'),
+          style: theme.textTheme.bodySmall,
+        ),
+      );
 
   Widget _buildNonVintageView(BuildContext context, ThemeData theme, bool isDark) {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     const goldColor = Color(0xFFD4AF37);
     const burgColor = Color(0xFF8B1E3F);
+    // La garde d'un vin sans millésime compte depuis son entrée en cave (04/12) : plus d'années figées.
+    final f = fenetreDe(wine, bouteille: bouteille);
+    final garde = f.drinkEnd - f.drinkStart;
+    final status = bouteille?.windowStatus ?? DrinkWindowStatus.inPeak;
+    final (badge, _) = _textesDuStatut(status, isFr);
+    final couleurDuBadge = status == DrinkWindowStatus.inPeak ? Colors.green : status.color;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,25 +311,16 @@ class GaussianDrinkingCurve extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.green.withValues(alpha: 0.15),
+            color: couleurDuBadge.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.green.withValues(alpha: 0.5)),
+            border: Border.all(color: couleurDuBadge.withValues(alpha: 0.5)),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.check_circle, size: 12, color: Colors.green),
-              const SizedBox(width: 4),
-              Text(
-                trSi(isFr, 'PRÊT À BOIRE ✨', 'READY TO DRINK ✨'),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green),
-              ),
-            ],
+          child: Text(
+            status == DrinkWindowStatus.inPeak ? trSi(isFr, 'PRÊT À BOIRE ✨', 'READY TO DRINK ✨') : badge,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: couleurDuBadge),
           ),
         ),
         const SizedBox(height: 12),
-
-        // Non-vintage Sommelier Guidance Card
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -231,7 +348,8 @@ class GaussianDrinkingCurve extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          trSi(isFr, 'Cuvée Sans Millésime (NM)', 'Non-Vintage Cuvee (NV)'),
+                          tr('Sans millésime · À boire d\'ici {n} ans après achat', 'Non-vintage · Drink within {n} years of purchase', {'n': garde}),
+                          key: const ValueKey('garde-sans-millesime'),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         Text(
@@ -285,7 +403,12 @@ class GaussianDrinkingCurve extends StatelessWidget {
                         children: [
                           Text(trSi(isFr, 'Potentiel de cave', 'Cellar Potential'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: goldColor)),
                           const SizedBox(height: 2),
-                          Text(trSi(isFr, '1 à 3 ans max', '1 to 3 yrs max'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          Text(
+                            bouteille == null
+                                ? tr('{n} ans après l\'achat', '{n} years after purchase', {'n': garde})
+                                : tr('Jusqu\'en {fin}', 'Until {fin}', {'fin': f.drinkEnd}),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                     ),
@@ -295,9 +418,36 @@ class GaussianDrinkingCurve extends StatelessWidget {
             ],
           ),
         ),
+        _origine(theme, f),
       ],
     );
   }
+}
+
+/// Un bout de trait de la légende : plein pour la cave, pointillé pour l'appartement.
+class _Echantillon extends CustomPainter {
+  final Color couleur;
+  final bool pointille;
+  const _Echantillon({required this.couleur, required this.pointille});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = couleur
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    final y = size.height / 2;
+    if (!pointille) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
+      return;
+    }
+    for (var x = 0.0; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 4, size.width), y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Echantillon old) => old.couleur != couleur || old.pointille != pointille;
 }
 
 /// Les bords gauches d'étiquettes centrées sur [centres] et larges de [largeurs], rangées
@@ -366,40 +516,42 @@ List<double>? placerSansChevauchement(
 }
 
 class _GaussianCurvePainter extends CustomPainter {
-  final int vintage;
-  final int drinkStart;
-  final int drinkEnd;
-  final int peakStart;
-  final int peakEnd;
-  final int maxYear;
+  final WineDrinkingWindowData cave;
+  final WineDrinkingWindowData appartement;
   final int currentYear;
   final Color primaryColor;
   final Color goldColor;
+  final Color couleurAppartement;
   final bool isDark;
   final bool isFr;
 
   _GaussianCurvePainter({
-    required this.vintage,
-    required this.drinkStart,
-    required this.drinkEnd,
-    required this.peakStart,
-    required this.peakEnd,
-    required this.maxYear,
+    required this.cave,
+    required this.appartement,
     required this.currentYear,
     required this.primaryColor,
     required this.goldColor,
+    required this.couleurAppartement,
     required this.isDark,
     this.isFr = true,
   });
+
+  /// La cloche d'une fenêtre : centrée sur son apogée, large de sa durée.
+  static double cloche(WineDrinkingWindowData f, double year) {
+    final center = (f.peakStart + f.peakEnd) / 2.0;
+    final span = math.max(1.0, (f.drinkEnd - f.drinkStart) / 2.0);
+    final sigma = span / 2.0;
+    return math.exp(-math.pow(year - center, 2) / (2 * math.pow(sigma, 2)));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
 
+    final vintage = cave.vintage;
     final startYear = math.min(vintage, currentYear - 1);
-    final endYear = math.max(maxYear, currentYear + 2);
+    final endYear = math.max(cave.maxYear, currentYear + 2);
     final totalYears = endYear - startYear;
-
     if (totalYears <= 0) return;
 
     const double paddingLeft = 10;
@@ -409,164 +561,124 @@ class _GaussianCurvePainter extends CustomPainter {
 
     final double graphWidth = size.width - paddingLeft - paddingRight;
     final double graphHeight = size.height - paddingTop - paddingBottom;
-
-    double yearToX(double year) {
-      return paddingLeft + ((year - startYear) / totalYears) * graphWidth;
-    }
-
-    double calcGaussian(double year) {
-      final center = (peakStart + peakEnd) / 2.0;
-      final span = math.max(1.0, (drinkEnd - drinkStart) / 2.0);
-      final sigma = span / 2.0;
-      final exponent = -math.pow(year - center, 2) / (2 * math.pow(sigma, 2));
-      return math.exp(exponent);
-    }
-
     final double baselineY = paddingTop + graphHeight;
 
-    // 1. Draw Peak Drinking Window Zone (Golden shaded background)
-    final double peakStartX = yearToX(peakStart.toDouble()).clamp(paddingLeft, size.width - paddingRight);
-    final double peakEndX = yearToX(peakEnd.toDouble()).clamp(paddingLeft, size.width - paddingRight);
+    double yearToX(double year) => paddingLeft + ((year - startYear) / totalYears) * graphWidth;
+    double hauteur(WineDrinkingWindowData f, double year) => baselineY - (cloche(f, year) * (graphHeight * 0.85));
 
-    final peakZonePaint = Paint()
-      ..color = goldColor.withAlpha(isDark ? 35 : 25)
-      ..style = PaintingStyle.fill;
-
+    // 1. La zone dorée de l'apogée en cave.
+    final double peakStartX = yearToX(cave.peakStart.toDouble()).clamp(paddingLeft, size.width - paddingRight);
+    final double peakEndX = yearToX(cave.peakEnd.toDouble()).clamp(paddingLeft, size.width - paddingRight);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(peakStartX, paddingTop - 10, peakEndX, baselineY),
-        const Radius.circular(6),
-      ),
-      peakZonePaint,
+      RRect.fromRectAndRadius(Rect.fromLTRB(peakStartX, paddingTop - 10, peakEndX, baselineY), const Radius.circular(6)),
+      Paint()
+        ..color = goldColor.withAlpha(isDark ? 35 : 25)
+        ..style = PaintingStyle.fill,
     );
 
-    // 2. Compute Bell Curve Path
-    final path = Path();
-    final fillPath = Path();
-    fillPath.moveTo(paddingLeft, baselineY);
-
-    const int steps = 60;
-    for (int i = 0; i <= steps; i++) {
-      final double year = startYear + (totalYears * (i / steps));
-      final double x = yearToX(year);
-      final double yRatio = calcGaussian(year);
-      final double y = baselineY - (yRatio * (graphHeight * 0.85));
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-      fillPath.lineTo(x, y);
-    }
-
-    fillPath.lineTo(paddingLeft + graphWidth, baselineY);
-    fillPath.close();
-
-    // 3. Fill Curve Gradient
-    final gradient = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        primaryColor.withAlpha(isDark ? 90 : 60),
-        primaryColor.withAlpha(5),
-      ],
-    );
-
-    final fillPaint = Paint()
-      ..shader = gradient.createShader(Rect.fromLTWH(0, paddingTop, size.width, graphHeight))
-      ..style = PaintingStyle.fill;
-
-    canvas.drawPath(fillPath, fillPaint);
-
-    // 4. Stroke Curve Outline
-    final strokePaint = Paint()
-      ..color = primaryColor
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawPath(path, strokePaint);
-
-    // 5. Draw Peak Interval Highlight
-    final peakStrokePaint = Paint()
-      ..color = goldColor
-      ..strokeWidth = 3.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final peakPath = Path();
-    bool peakStarted = false;
-    for (int i = 0; i <= steps; i++) {
-      final double year = startYear + (totalYears * (i / steps));
-      if (year >= peakStart && year <= peakEnd) {
-        final double x = yearToX(year);
-        final double yRatio = calcGaussian(year);
-        final double y = baselineY - (yRatio * (graphHeight * 0.85));
-        if (!peakStarted) {
-          peakPath.moveTo(x, y);
-          peakStarted = true;
+    const int steps = 80;
+    Path trace(WineDrinkingWindowData f) {
+      final path = Path();
+      for (int i = 0; i <= steps; i++) {
+        final double year = startYear + (totalYears * (i / steps));
+        final x = yearToX(year);
+        final y = hauteur(f, year);
+        if (i == 0) {
+          path.moveTo(x, y);
         } else {
-          peakPath.lineTo(x, y);
+          path.lineTo(x, y);
         }
       }
+      return path;
     }
-    canvas.drawPath(peakPath, peakStrokePaint);
 
-    // 6. Draw Current Year Indicator (Vertical Marker with Dot)
+    // 2. La cave fraîche : dégradé et trait plein.
+    final courbeCave = trace(cave);
+    final remplissage = Path.from(courbeCave)
+      ..lineTo(paddingLeft + graphWidth, baselineY)
+      ..lineTo(paddingLeft, baselineY)
+      ..close();
+    canvas.drawPath(
+      remplissage,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [primaryColor.withAlpha(isDark ? 90 : 60), primaryColor.withAlpha(5)],
+        ).createShader(Rect.fromLTWH(0, paddingTop, size.width, graphHeight))
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      courbeCave,
+      Paint()
+        ..color = isDark ? const Color(0xFFE07A95) : primaryColor
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 3. L'apogée en cave, en or.
+    final peakPath = Path();
+    var peakStarted = false;
+    for (int i = 0; i <= steps; i++) {
+      final double year = startYear + (totalYears * (i / steps));
+      if (year < cave.peakStart || year > cave.peakEnd) continue;
+      final x = yearToX(year);
+      final y = hauteur(cave, year);
+      if (!peakStarted) {
+        peakPath.moveTo(x, y);
+        peakStarted = true;
+      } else {
+        peakPath.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(
+      peakPath,
+      Paint()
+        ..color = goldColor
+        ..strokeWidth = 3.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 4. L'appartement : pointillés ambrés, par-dessus.
+    final pointille = Paint()
+      ..color = couleurAppartement
+      ..strokeWidth = 2.2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (final metrique in trace(appartement).computeMetrics()) {
+      for (var d = 0.0; d < metrique.length; d += 9) {
+        canvas.drawPath(metrique.extractPath(d, math.min(d + 5, metrique.length)), pointille);
+      }
+    }
+
+    // 5. Aujourd'hui : un trait vertical et le point sur la courbe de la cave.
     final double curX = yearToX(currentYear.toDouble());
     if (curX >= paddingLeft && curX <= size.width - paddingRight) {
       final linePaint = Paint()
         ..color = isDark ? Colors.white70 : Colors.black87
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke;
-
-      // Dashed vertical line
-      const double dashHeight = 4;
-      const double dashSpace = 3;
-      double startY = paddingTop;
-      while (startY < baselineY) {
-        canvas.drawLine(
-          Offset(curX, startY),
-          Offset(curX, math.min(startY + dashHeight, baselineY)),
-          linePaint,
-        );
-        startY += dashHeight + dashSpace;
+      for (var y = paddingTop; y < baselineY; y += 7) {
+        canvas.drawLine(Offset(curX, y), Offset(curX, math.min(y + 4, baselineY)), linePaint);
       }
-
-      // Point on the curve for current year
-      final curYRatio = calcGaussian(currentYear.toDouble());
-      final curY = baselineY - (curYRatio * (graphHeight * 0.85));
-
-      final dotOuter = Paint()..color = primaryColor;
-      final dotInner = Paint()..color = Colors.white;
-
-      canvas.drawCircle(Offset(curX, curY), 5, dotOuter);
-      canvas.drawCircle(Offset(curX, curY), 2.5, dotInner);
-
-      // Label "Aujourd'hui"
-      final todayPainter = TextPainter(
+      final curY = hauteur(cave, currentYear.toDouble());
+      canvas.drawCircle(Offset(curX, curY), 5, Paint()..color = primaryColor);
+      canvas.drawCircle(Offset(curX, curY), 2.5, Paint()..color = Colors.white);
+      final aujourdhui = TextPainter(
         text: TextSpan(
           text: '$currentYear',
-          style: TextStyle(
-            color: isDark ? Colors.white : Colors.black,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 10, fontWeight: FontWeight.bold),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-
-      todayPainter.paint(
-        canvas,
-        Offset(curX - (todayPainter.width / 2), paddingTop - 16),
-      );
+      aujourdhui.paint(canvas, Offset(curX - (aujourdhui.width / 2), paddingTop - 16));
     }
 
-    // 7. Les années de l'axe — récolte, début, apogée, fin — sans se chevaucher : à un an
-    // d'écart, « 2024 Début » s'écrivait sur « 2025 Apogée ». Trop proches, elles s'écartent
-    // tant que la place le permet ; sinon la moins utile cède, la récolte d'abord (le
-    // millésime est déjà sur la fiche). Une même année ne porte qu'une étiquette.
+    // 6. Les années de l'axe — récolte, début, apogée, fin de l'apogée, fin — sans se chevaucher : trop
+    // proches, elles s'écartent tant que la place le permet ; sinon la moins utile cède, la récolte d'abord
+    // (le millésime est déjà sur la fiche). Une même année ne porte qu'une étiquette.
     final etiquettes = <(int annee, double x, TextPainter tp, int rang)>[];
     void etiquette(int yr, String label, int rang, {bool isGold = false}) {
       final x = yearToX(yr.toDouble());
@@ -576,7 +688,6 @@ class _GaussianCurvePainter extends CustomPainter {
         if (etiquettes[meme].$4 >= rang) return;
         etiquettes.removeAt(meme);
       }
-
       final tp = TextPainter(
         text: TextSpan(
           text: '$yr\n$label',
@@ -594,9 +705,10 @@ class _GaussianCurvePainter extends CustomPainter {
     }
 
     etiquette(vintage, trSi(isFr, 'Récolte', 'Vintage'), 1);
-    if (drinkStart != vintage) etiquette(drinkStart, trSi(isFr, 'Début', 'Start'), 2);
-    etiquette(peakStart, trSi(isFr, 'Apogée ✨', 'Peak ✨'), 3, isGold: true);
-    if (drinkEnd != peakStart && drinkEnd != peakEnd) etiquette(drinkEnd, trSi(isFr, 'Fin', 'End'), 2);
+    if (cave.drinkStart != vintage) etiquette(cave.drinkStart, trSi(isFr, 'Début', 'Start'), 2);
+    etiquette(cave.peakStart, trSi(isFr, 'Apogée ✨', 'Peak ✨'), 4, isGold: true);
+    if (cave.peakEnd != cave.peakStart) etiquette(cave.peakEnd, tr('Fin apogée', 'Peak ends'), 3, isGold: true);
+    if (cave.drinkEnd != cave.peakEnd) etiquette(cave.drinkEnd, trSi(isFr, 'Fin', 'End'), 2);
     etiquettes.sort((a, b) => a.$2.compareTo(b.$2));
 
     while (etiquettes.isNotEmpty) {
@@ -622,14 +734,14 @@ class _GaussianCurvePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GaussianCurvePainter oldDelegate) {
-    return oldDelegate.vintage != vintage ||
-        oldDelegate.drinkStart != drinkStart ||
-        oldDelegate.drinkEnd != drinkEnd ||
-        oldDelegate.peakStart != peakStart ||
-        oldDelegate.peakEnd != peakEnd ||
-        oldDelegate.currentYear != currentYear ||
-        oldDelegate.isDark != isDark ||
-        oldDelegate.isFr != isFr;
-  }
+  bool shouldRepaint(covariant _GaussianCurvePainter old) =>
+      old.cave.drinkStart != cave.drinkStart ||
+      old.cave.drinkEnd != cave.drinkEnd ||
+      old.cave.peakStart != cave.peakStart ||
+      old.cave.peakEnd != cave.peakEnd ||
+      old.cave.vintage != cave.vintage ||
+      old.appartement.drinkEnd != appartement.drinkEnd ||
+      old.currentYear != currentYear ||
+      old.isDark != isDark ||
+      old.isFr != isFr;
 }

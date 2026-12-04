@@ -108,6 +108,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
   bool _isLoading = true;
   bool _isEnriching = false;
 
+  /// « Vérifier l'apogée en ligne » en cours (04/12).
+  bool _verificationApogee = false;
+
   /// La photo part au serveur (03/12) : le bouton « Photo » montre un anneau et ne se retouche pas.
   bool _photoEnCours = false;
   bool _coteEnCours = false;
@@ -593,6 +596,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
         appellation: wine.appellation,
         classification: wine.classification,
         wineType: wine.type,
+        cuveeParcel: wine.cuveeParcel,
+        alcoholPct: wine.alcoholPct,
       );
 
       // Parse grapes
@@ -661,6 +666,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
               idealDrinkingStart: (finalPayload['ideal_drinking_start'] as num?)?.toInt(),
               idealDrinkingEnd: (finalPayload['ideal_drinking_end'] as num?)?.toInt(),
               peakDrinkingStart: (finalPayload['peak_drinking_start'] as num?)?.toInt(),
+              // La fin de l'apogée se perdait ici (04/12).
+              peakDrinkingEnd: (finalPayload['peak_drinking_end'] as num?)?.toInt(),
               estimatedMarketValue: (finalPayload['estimated_market_value'] as num?)?.toDouble(),
               tastingNotes: finalPayload['tasting_notes'] as String?,
               foodPairings: (finalPayload['ai_food_pairings'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
@@ -688,16 +695,21 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
         return;
       }
 
-      // If no conflict on manual overrides, update all non-override fields directly
+      // If no conflict on manual overrides, update all non-override fields directly. La fenêtre ne s'écrit
+      // que validée (rangée, physiquement tenable) et jamais sur une apogée écrite par la personne (04/12).
+      final fenetre = wine.apogeeSaisie
+          ? null
+          : Apogee.fenetreValidee(enriched,
+              vintage: wine.vintage,
+              type: wine.type,
+              appellation: wine.appellation,
+              classification: wine.classification,
+              elevageType: wine.elevageType);
+      final elevage = Apogee.elevageLu(enriched['elevage_type']);
       final updatePayload = <String, dynamic>{
-        if (enriched['ideal_drinking_start'] != null && !overrides.contains('ideal_drinking_start'))
-          'ideal_drinking_start': enriched['ideal_drinking_start'],
-        if (enriched['ideal_drinking_end'] != null && !overrides.contains('ideal_drinking_end'))
-          'ideal_drinking_end': enriched['ideal_drinking_end'],
-        if (enriched['peak_drinking_start'] != null && !overrides.contains('peak_drinking_start'))
-          'peak_drinking_start': enriched['peak_drinking_start'],
-        if (enriched['peak_drinking_end'] != null && !overrides.contains('peak_drinking_end'))
-          'peak_drinking_end': enriched['peak_drinking_end'],
+        ...?fenetre,
+        if (elevage != null && wine.elevageType == null) 'elevage_type': elevage,
+        if (enriched['elevage_months'] is num && wine.elevageMois == null) 'elevage_months': (enriched['elevage_months'] as num).toInt(),
         if (enriched['estimated_market_value'] != null && !overrides.contains('estimated_market_value'))
           'estimated_market_value': enriched['estimated_market_value'],
         if (enriched['alcohol_pct'] != null && !overrides.contains('alcohol_pct'))
@@ -721,6 +733,10 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       };
 
       await supabase.from('wines').update(updatePayload).eq('id', wine.id);
+      if (fenetre != null) {
+        await ref.read(cellarRepositoryProvider).fusionnerLiensExternes(
+            wine.id, Apogee.metadonnees(enriched, source: Apogee.sourceDe(enriched)));
+      }
 
       // Reload bottle details
       await _loadBottleDetails();
@@ -753,6 +769,71 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       }
     } finally {
       if (mounted) setState(() => _isEnriching = false);
+    }
+  }
+
+  /// « Vérifier l'apogée en ligne » (04/12) : le sommelier cherche les sources œnologiques ; la fenêtre
+  /// trouvée remplace celle de la fiche — jamais une fenêtre écrite par la personne —, et le serveur la
+  /// garde pour tous dans le catalogue.
+  Future<void> _verifierApogeeEnLigne(Wine wine, Bottle bouteille) async {
+    if (_verificationApogee || wine.apogeeSaisie) return;
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    setState(() => _verificationApogee = true);
+    try {
+      final r = await ScanService(ref.read(supabaseProvider)).verifierApogee(
+        wineName: wine.name,
+        producer: wine.producer,
+        vintage: wine.vintage,
+        country: wine.country,
+        region: wine.region,
+        subRegion: wine.subRegion,
+        appellation: wine.appellation,
+        classification: wine.classification,
+        wineType: wine.type,
+        cuveeParcel: wine.cuveeParcel,
+        alcoholPct: wine.alcoholPct,
+        purchasePrice: bouteille.purchasePrice,
+      );
+      final fenetre = Apogee.fenetreValidee(r,
+          vintage: wine.vintage,
+          type: wine.type,
+          appellation: wine.appellation,
+          classification: wine.classification,
+          elevageType: wine.elevageType);
+      final cepages = Grape.nomsDepuisJson(r['grapes']) ?? const <String>[];
+      final elevage = Apogee.elevageLu(r['elevage_type']);
+      final ecrire = <String, dynamic>{
+        ...?fenetre,
+        if (wine.grapes.isEmpty && cepages.isNotEmpty && !wine.userOverrides.contains('grapes'))
+          'grapes': [for (final g in (r['grapes'] as List)) Grape.fromJson(g).toJson()],
+        if (elevage != null && wine.elevageType == null) 'elevage_type': elevage,
+        if (r['elevage_months'] is num && wine.elevageMois == null) 'elevage_months': (r['elevage_months'] as num).toInt(),
+      };
+      final repo = ref.read(cellarRepositoryProvider);
+      if (ecrire.isNotEmpty) await ref.read(supabaseProvider).from('wines').update(ecrire).eq('id', wine.id);
+      if (fenetre != null || (wine.vintage == null && Apogee.gardeLue(r['garde_nm_ans']) != null)) {
+        await repo.fusionnerLiensExternes(wine.id, Apogee.metadonnees(r, source: Apogee.sourceDe(r)));
+      }
+      await _loadBottleDetails();
+      notifyCellarChangedIn(conteneur, conteneur.read(currentCellarIdProvider));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(fenetre != null || wine.vintage == null
+              ? tr('Apogée vérifiée en ligne.', 'Drinking window checked online.')
+              : tr('Aucune fenêtre fiable trouvée en ligne : la fiche garde la sienne.',
+                  'No reliable window found online: the record keeps its own.')),
+          backgroundColor: fenetre != null || wine.vintage == null ? const Color(0xFF2E7D32) : null,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Vérification impossible : {e}', 'Check failed: {e}', {'e': messageDErreur(e)})),
+          backgroundColor: Colors.redAccent,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _verificationApogee = false);
     }
   }
 
@@ -1821,7 +1902,14 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              GaussianDrinkingCurve(wine: wine),
+                              GaussianDrinkingCurve(
+                                wine: wine,
+                                bouteille: bottleObj,
+                                verificationEnCours: _verificationApogee,
+                                onVerifierEnLigne: isViewOnly || wine.apogeeSaisie
+                                    ? null
+                                    : () => _verifierApogeeEnLigne(wine, bottleObj),
+                              ),
                               // Le simulateur de garde vit avec la garde (03/12), plus dans le service.
                               const SizedBox(height: 10),
                               Align(
@@ -1836,7 +1924,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   icon: const Icon(Icons.history_toggle_off, color: Color(0xFFD4AF37), size: 18),
                                   label: Text(trSi(isFr, 'Simulateur de garde', 'Ageing simulator'),
                                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37)))),
-                                  onPressed: () => AgingSimulatorSheet.show(context, wine: wine),
+                                  onPressed: () => AgingSimulatorSheet.show(context, wine: wine, fenetre: bottleObj.fenetreEffective),
                                 ),
                               ),
                             ],
@@ -1951,6 +2039,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                           explicitHarvest: wine.harvestMethod,
                           explicitTerroirSoil: wine.terroirSoil,
                           isVerified: wine.isTechnicalDataVerified,
+                          // Le potentiel de garde dit ce que dit la courbe (04/12).
+                          fenetre: bottleObj.fenetreEffective,
                         );
 
                         return Card(

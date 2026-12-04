@@ -50,9 +50,11 @@ class CellarExportService {
         b.purchasePrice ?? '',
         b.currency,
         w?.valeurFiable ?? '',
-        w?.windowStatus.name ?? b.status,
-        w?.drinkStart ?? '',
-        w?.drinkEnd ?? '',
+        // L'état et les années de la même fenêtre (04/12) : celle que la fiche affiche, ajustée au format
+        // de la bouteille ; rien pour un vin sans apogée.
+        w == null ? b.status : b.windowStatus.name,
+        b.fenetreEffective?.drinkStart ?? '',
+        b.fenetreEffective?.drinkEnd ?? '',
         b.rack ?? '',
         b.shelf ?? '',
         w?.tastingNotes ?? '',

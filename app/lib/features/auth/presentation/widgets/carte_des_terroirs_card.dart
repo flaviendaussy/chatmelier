@@ -50,7 +50,7 @@ class CarteDesTerroirsCard extends ConsumerWidget {
       aOuvrir: [
         for (final b in vins)
           if (const {DrinkWindowStatus.inPeak, DrinkWindowStatus.drinkSoon, DrinkWindowStatus.pastPeak}
-              .contains(b.wine!.windowStatus))
+              .contains(b.windowStatus))
             (
               lieu: (pays: b.wine!.country, region: b.wine!.region, appellation: b.wine!.appellation, nom: b.wine!.name),
               nomDuVin: '${b.wine!.name}${b.wine!.vintage != null ? ' ${b.wine!.vintage}' : ''}',

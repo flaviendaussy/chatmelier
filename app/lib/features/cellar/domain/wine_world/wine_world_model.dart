@@ -109,6 +109,11 @@ class ReferenceVin {
   /// dans cette couleur (le rosé de Terrebrune, réputé de garde).
   final Map<String, AgingProfile>? longevitesParCouleur;
 
+  /// Des mots qui désignent un AUTRE vin de la maison (04/12) : « Alión » ou « Valbuena » chez Vega
+  /// Sicilia, « Rosso » chez Biondi-Santi, « Barbera » chez Giacomo Conterno. Présents dans le nom, le
+  /// domaine ou la cuvée, ils écartent la référence : sa longévité est celle du grand vin.
+  final List<String> exclus;
+
   const ReferenceVin({
     required this.nom,
     this.alias = const [],
@@ -118,6 +123,7 @@ class ReferenceVin {
     this.elevage,
     this.couleurs,
     this.longevitesParCouleur,
+    this.exclus = const [],
   });
 
   /// La longévité de ce domaine pour un vin de cette couleur, s'il en a une.

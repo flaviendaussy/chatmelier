@@ -16,8 +16,10 @@ const List<RegionVin> regionsItalie = [
     longevites: {'red': AgingProfile(id: 'barolo', libelle: 'Barolo',
         debut: 5, picDebut: 10, picFin: 20, fin: 25)},
     references: [
+      // Sa barbera et son dolcetto ne sont pas le Monfortino (04/12).
       ReferenceVin(nom: 'Giacomo Conterno', alias: ['conterno monfortino'],
           certitude: Certitude.verifiee,
+          exclus: ['barbera', 'dolcetto', 'freisa'],
           longevite: AgingProfile(id: 'monfortino', libelle: 'Monfortino',
               debut: 10, picDebut: 20, picFin: 45, fin: 60),
           elevage: Elevage(ContenantElevage.foudre, 84)),
@@ -85,8 +87,10 @@ const List<RegionVin> regionsItalie = [
     longevites: {'red': AgingProfile(id: 'brunello', libelle: 'Brunello',
         debut: 5, picDebut: 9, picFin: 18, fin: 25)},
     references: [
+      // Le Rosso di Montalcino de la maison n'est pas son Brunello (04/12).
       ReferenceVin(nom: 'Biondi-Santi', alias: ['biondi santi'],
           certitude: Certitude.verifiee,
+          exclus: ['rosso'],
           longevite: AgingProfile(id: 'biondi_santi', libelle: 'Biondi-Santi',
               debut: 10, picDebut: 20, picFin: 45, fin: 60),
           elevage: Elevage(ContenantElevage.foudre, 36)),

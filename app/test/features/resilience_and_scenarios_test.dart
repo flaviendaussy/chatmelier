@@ -247,7 +247,12 @@ void main() {
         drinkEnd: 2040,
       );
 
-      final f = moillard.fenetreEffective;
+      // 04/12 : la fenêtre de l'enrichissement tient physiquement (dix-huit ans pour un rouge) : elle est
+      // gardée, jusqu'à ce que la vérification en ligne ou le script de la base la reprennent. L'estimation
+      // locale, elle, reste celle d'un Hautes-Côtes.
+      expect(moillard.fenetreEffective.drinkEnd, 2040);
+      final sansFenetre = Wine.fromJson({...moillard.toJson()}..removeWhere((k, _) => k.contains('drinking')));
+      final f = sansFenetre.fenetreEffective;
       expect(f.drinkEnd, lessThanOrEqualTo(2032));
       expect(f.peakStart, lessThanOrEqualTo(2027));
     });

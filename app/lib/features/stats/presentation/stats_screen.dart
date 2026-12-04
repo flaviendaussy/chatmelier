@@ -212,7 +212,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
           final activeBottles = bottles.where((b) => b.isInCellar).toList();
           final drinkSoonBottles = activeBottles
-              .where((b) => b.wine?.windowStatus == DrinkWindowStatus.drinkSoon)
+              .where((b) => b.wine != null && b.windowStatus == DrinkWindowStatus.drinkSoon)
               .toList();
 
 

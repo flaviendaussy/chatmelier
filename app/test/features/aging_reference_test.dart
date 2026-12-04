@@ -46,14 +46,16 @@ void main() {
     );
   }
 
+  // 04/12 : la fenêtre de l'IA n'est plus confrontée à une enveloppe d'appellation — elle est gardée tant
+  // qu'elle tient physiquement (hiérarchie de vérité). Ces cas mesurent donc l'ESTIMATION LOCALE, celle
+  // d'un vin sans fenêtre (import, hors ligne, ajout rapide).
   group('🍷 Le cas signalé', () {
     test('un Margaux ne meurt pas douze ans après la vendange', () {
       final f = fenetre(
         type: 'red', millesime: 1987, region: 'Bordeaux', appellation: 'Margaux',
-        nom: 'Château X', iaDebut: 1989, iaFin: 1999,
+        nom: 'Château X',
       );
-      expect(f.fin, greaterThanOrEqualTo(20),
-          reason: 'L\'IA disait 12 ans. Un Bordeaux du Médoc en tient vingt.');
+      expect(f.fin, greaterThanOrEqualTo(20), reason: 'Un Bordeaux du Médoc en tient vingt.');
       expect(f.picDebut, greaterThanOrEqualTo(6),
           reason: 'Un pic à quatre ans est absurde pour un Margaux.');
     });
@@ -61,12 +63,11 @@ void main() {
     test('le rang du vin change la longévité dans la même appellation', () {
       final simple = fenetre(
         type: 'red', millesime: 1987, region: 'Bordeaux', appellation: 'Margaux',
-        nom: 'Château X', iaDebut: 1989, iaFin: 1999,
+        nom: 'Château X',
       );
       final premier = fenetre(
         type: 'red', millesime: 1987, region: 'Bordeaux', appellation: 'Margaux',
         nom: 'Château Margaux', classification: 'Premier Grand Cru Classé',
-        iaDebut: 1989, iaFin: 1999,
       );
       expect(premier.fin, greaterThan(simple.fin + 10),
           reason: 'Deux Margaux n\'ont pas la même longévité : c\'est la dimension qui '
@@ -78,7 +79,7 @@ void main() {
     test('un Sauternes n\'est pas un Sancerre', () {
       final f = fenetre(
         type: 'Moelleux', millesime: 2022, region: 'Bordeaux',
-        appellation: 'Sauternes', iaDebut: 2023, iaFin: 2030,
+        appellation: 'Sauternes',
       );
       expect(f.fin, greaterThanOrEqualTo(30),
           reason: 'Avant, un Sauternes tombait dans « blancs frais » : sept ans. Un '
@@ -196,23 +197,26 @@ void main() {
       expect(f.fin, equals(8), reason: 'Morgon : 5 à 12 ans. Huit y tient, on garde.');
     });
 
-    test('une fenêtre absurdement courte est ramenée à la catégorie', () {
-      // Trois ans pour un Bordeaux rouge : hors fourchette. (Sept ans ne l'est pas : un
-      // Bordeaux générique se boit justement dans ses sept à neuf ans.)
-      final f = fenetre(
-        type: 'red', millesime: 2019, region: 'Bordeaux',
-        iaDebut: 2020, iaFin: 2022,
-      );
-      expect(f.fin, greaterThanOrEqualTo(8));
+    test('04/12 : une fenêtre courte mais physique est gardée, une fenêtre impossible ne l\'est pas', () {
+      // Trois ans pour un Bordeaux rouge : courte, pas impossible — la vérification en ligne et le script
+      // de la base la reprendront, l'app ne la remplace plus par une moyenne.
+      final courte = fenetre(type: 'red', millesime: 2019, region: 'Bordeaux', iaDebut: 2020, iaFin: 2022);
+      expect(courte.fin, 3);
+      // Finie l'année de la vendange : impossible, l'estimation locale la remplace.
+      final impossible = fenetre(type: 'red', millesime: 2019, region: 'Bordeaux', iaDebut: 2019, iaFin: 2019);
+      expect(impossible.fin, greaterThanOrEqualTo(8));
     });
 
-    test('une fenêtre absurdement longue est ramenée à la catégorie (30/09)', () {
-      // Un Cairanne de coopérative « à boire jusqu'en 2051 ».
-      final f = fenetre(
+    test('04/12 : au-delà de la vie physique d\'un rosé, la fenêtre est rejetée', () {
+      // Un rosé sec non boisé « à boire jusqu'en 2037 » : dix ans au plus.
+      final f = fenetre(type: 'rose', millesime: 2023, appellation: 'Côtes de Provence', iaDebut: 2024, iaFin: 2037);
+      expect(f.fin, lessThanOrEqualTo(5));
+      // Un rouge de coopérative jusqu'en 2051 (trente ans) reste physiquement possible : gardé.
+      final rouge = fenetre(
         type: 'red', millesime: 2021, region: 'Vallée du Rhône', appellation: 'Cairanne',
         nom: 'Réserve des Hospitaliers', iaDebut: 2025, iaFin: 2051,
       );
-      expect(f.fin, lessThanOrEqualTo(15));
+      expect(rouge.fin, 30);
     });
   });
 
@@ -242,8 +246,9 @@ void main() {
 
     test('Crianza est le premier échelon espagnol, pas le haut', () {
       // Joven < Crianza < Reserva < Gran Reserva. Classer Crianza en supérieur donnait
-      // vingt-sept ans à un Ribera del Duero qui en tient cinq à douze.
-      expect(AgingReference.rangDe(nom: 'Tinto Crianza'), WineTier.entree);
+      // vingt-sept ans à un Ribera del Duero qui en tient cinq à douze ; en entrée de gamme (jusqu'au
+      // 04/12), sept. C'est la garde ordinaire de l'appellation.
+      expect(AgingReference.rangDe(nom: 'Tinto Crianza'), WineTier.standard);
       final f = fenetre(
           type: 'red', millesime: 2023, pays: 'Espagne',
           appellation: 'Ribera del Duero', nom: 'Tinto Crianza');
@@ -268,17 +273,20 @@ void main() {
       // tous les Gran Reserva en supérieur.
       expect(AgingReference.rangDe(nom: 'Rioja Gran Reserva'), WineTier.sommet);
       expect(AgingReference.rangDe(nom: 'Rioja Reserva'), WineTier.superieur);
-      // Crianza est le PREMIER échelon de vieillissement espagnol, pas un rang
-      // supérieur — voir la revue de cave plus haut.
-      expect(AgingReference.rangDe(nom: 'Rioja Crianza'), WineTier.entree);
+      // Crianza est le PREMIER échelon de vieillissement espagnol, la garde ordinaire (04/12).
+      expect(AgingReference.rangDe(nom: 'Rioja Crianza'), WineTier.standard);
       expect(AgingReference.rangDe(nom: 'Rioja Joven'), WineTier.entree);
       expect(AgingReference.rangDe(nom: 'Rioja'), WineTier.standard);
     });
 
     test('les mentions italiennes et allemandes sont reconnues', () {
-      expect(AgingReference.rangDe(nom: 'Chianti Classico Riserva'), WineTier.sommet);
-      expect(AgingReference.rangDe(nom: 'Valpolicella Classico'), WineTier.superieur);
-      expect(AgingReference.rangDe(nom: 'Riesling Auslese'), WineTier.sommet);
+      // 04/12 : Riserva et Auslese au rang « premier cru » (× 1,3) ; « Classico » n'est pas un rang.
+      expect(AgingReference.rangDe(nom: 'Chianti Classico Riserva'), WineTier.premierCru);
+      expect(AgingReference.rangDe(nom: 'Valpolicella Classico'), WineTier.standard);
+      expect(AgingReference.rangDe(nom: 'Riesling Auslese'), WineTier.premierCru);
+      expect(AgingReference.rangDe(nom: 'Riesling Trockenbeerenauslese'), WineTier.sommet);
+      expect(AgingReference.rangDe(nom: 'Riesling Kabinett'), WineTier.standard);
+      expect(AgingReference.rangDe(nom: 'Gavi', appellation: 'Gavi DOCG'), WineTier.standard);
     });
   });
 }

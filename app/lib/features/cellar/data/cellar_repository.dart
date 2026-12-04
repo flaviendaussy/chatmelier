@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../domain/bottle.dart';
 import '../domain/cellar.dart';
 import '../domain/cellar_furniture.dart';
+import '../domain/apogee.dart';
 import '../domain/wine.dart';
 import '../../auth/data/compte_complet.dart';
 import '../../offline/data/coupure_reseau.dart';
@@ -554,6 +555,11 @@ class CellarRepository {
     String bottleSize = '75cl',
     String? furnitureId,
     String? furnitureSlot,
+
+    /// D'où vient l'apogée et pourquoi (`Apogee.metadonnees`, 04/12), gardé dans `external_links`.
+    Map<String, dynamic>? apogee,
+    String? elevageType,
+    int? elevageMonths,
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id ?? const Uuid().v4();
@@ -584,7 +590,13 @@ class CellarRepository {
         if (cuveeParcel != null) 'cuvee_parcel': cuveeParcel,
         if (alcoholPct != null) 'alcohol_pct': alcoholPct,
         if (imageUrl != null) 'image_url': imageUrl,
-        if (imageUrl != null) 'external_links': {'image_url': imageUrl},
+        if (imageUrl != null || (apogee?.isNotEmpty ?? false))
+          'external_links': {
+            if (imageUrl != null) 'image_url': imageUrl,
+            ...?apogee,
+          },
+        if (elevageType != null) 'elevage_type': elevageType,
+        if (elevageMonths != null) 'elevage_months': elevageMonths,
         if (tastingNotes != null) 'tasting_notes': tastingNotes,
         if (aiSummary != null) 'ai_summary': aiSummary,
         if (foodPairings != null) 'ai_food_pairings': foodPairings,
@@ -665,6 +677,9 @@ class CellarRepository {
         peakEnd: peakDrinkingEnd,
         estimatedMarketValue: estimatedMarketValue,
         grapes: grapes ?? const [],
+        elevageType: elevageType,
+        elevageMois: elevageMonths,
+        liensExternes: {...?apogee},
       );
 
       final offlineBottle = Bottle(
@@ -900,10 +915,26 @@ class CellarRepository {
               'external_links': {
                 if (userOverrides != null) 'user_overrides': userOverrides,
                 if (imageUrl != null) 'image_url': imageUrl,
+                // L'apogée écrite à la main fait foi, et le dit (04/12).
+                if (userOverrides != null && Apogee.saisieParLaPersonne(userOverrides)) ...{
+                  Apogee.cleSource: SourceApogee.utilisateur.cle,
+                  Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
+                },
               },
           };
 
     try {
+      // `external_links` se complète, il ne se remplace pas (04/12) : la photo, la source de la valeur et
+      // l'apogée y vivent ensemble.
+      if (updates['external_links'] is Map && !wineId.startsWith('temp_')) {
+        try {
+          final ligne = await _client.from('wines').select('external_links').eq('id', wineId).maybeSingle();
+          final avant = ligne?['external_links'];
+          if (avant is Map) {
+            updates['external_links'] = {...Map<String, dynamic>.from(avant), ...Map<String, dynamic>.from(updates['external_links'] as Map)};
+          }
+        } catch (_) {/* hors ligne : la mise à jour part telle quelle */}
+      }
       if (updates.isNotEmpty) {
         try {
           await _client.from('wines').update(updates).eq('id', wineId);
@@ -971,6 +1002,17 @@ class CellarRepository {
   }
 
   /// Add quantity to an existing bottle in cellar
+  /// Fusionne [patch] dans `wines.external_links` sans en perdre une clé (04/12) : la photo, la source de la
+  /// valeur, les champs corrigés à la main, l'apogée. Une écriture directe de la colonne la remplaçait toute.
+  Future<void> fusionnerLiensExternes(String wineId, Map<String, dynamic> patch) async {
+    if (patch.isEmpty || wineId.startsWith('temp_')) return;
+    final ligne = await _client.from('wines').select('external_links').eq('id', wineId).maybeSingle();
+    final avant = ligne?['external_links'];
+    await _client.from('wines').update({
+      'external_links': {if (avant is Map) ...Map<String, dynamic>.from(avant), ...patch},
+    }).eq('id', wineId);
+  }
+
   Future<void> addBottleQuantity({
     required String bottleId,
     required String cellarId,

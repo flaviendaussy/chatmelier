@@ -102,8 +102,15 @@ class SujetDeChat {
       if (w != null) ...[
         if (w.country.isNotEmpty) '- Country: ${w.country}',
         if (w.grapes.isNotEmpty) '- Grapes: ${w.grapes.map((g) => g.name).join(', ')}',
-        '- Drinking window: ${w.fenetreEffective.drinkStart}–${w.fenetreEffective.drinkEnd}, '
-            'peak ${w.fenetreEffective.peakStart}–${w.fenetreEffective.peakEnd}',
+        // La fenêtre de la bouteille quand on l'a (format, achat d'un vin sans millésime), et d'où elle vient
+        // (04/12) ; rien d'inventé pour un spiritueux ou un muté oxydatif.
+        if (w.sansFenetreDeGarde)
+          '- Drinking window: none (spirit, liqueur or oxidative fortified wine: ready whenever opened)'
+        else if ((b?.fenetreEffective ?? w.fenetreEffective) case final f when f.sansMillesime)
+          '- Drinking window: non-vintage, drink within ${f.drinkEnd - f.drinkStart} years of purchase (until ${f.drinkEnd})'
+        else if (b?.fenetreEffective ?? w.fenetreEffective case final f)
+          '- Drinking window: ${f.drinkStart}–${f.drinkEnd}, peak ${f.peakStart}–${f.peakEnd} (source: ${f.source.cle}'
+              '${f.note != null ? '; ${f.note}' : ''})',
         if ((w.tastingNotes ?? '').trim().isNotEmpty) '- Notes on record: ${w.tastingNotes!.trim()}',
         if (w.alcoholPct != null) '- Alcohol: ${w.alcoholPct}%',
       ],

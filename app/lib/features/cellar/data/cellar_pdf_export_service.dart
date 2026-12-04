@@ -29,7 +29,7 @@ class CellarPdfExportService {
       totalBottleCount += b.quantity;
       final est = b.wine?.valeurFiable ?? b.purchasePrice ?? 0.0;
       totalEstValue += est * b.quantity;
-      final status = b.wine?.windowStatus;
+      final status = b.wine == null ? null : b.windowStatus;
       if (status == DrinkWindowStatus.inPeak || status == DrinkWindowStatus.drinkSoon) {
         readyToDrinkCount += b.quantity;
       }
@@ -215,9 +215,13 @@ class CellarPdfExportService {
                       final grapes = (w?.grapes != null && w!.grapes.isNotEmpty)
                           ? w.grapes.map((g) => g.name).take(2).join(', ')
                           : '-';
-                      final apogee = (w?.drinkStart != null && w?.drinkEnd != null)
-                          ? '${w!.drinkStart}-${w.drinkEnd}'
-                          : (w?.windowStatus.labelFr ?? '-');
+                      // Les années de la fenêtre effective, cohérentes avec l'état (04/12).
+                      final f = b.fenetreEffective;
+                      final apogee = w == null
+                          ? '-'
+                          : f != null && !f.sansMillesime
+                              ? '${f.drinkStart}-${f.drinkEnd}'
+                              : b.windowStatus.labelFr;
                       final location = b.rack != null ? '${b.rack}${b.shelf != null ? "-${b.shelf}" : ""}' : '-';
                       final qte = '${b.quantity}';
                       final price = w?.valeurFiable != null

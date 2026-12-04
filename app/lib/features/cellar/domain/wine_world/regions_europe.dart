@@ -222,4 +222,58 @@ const List<RegionVin> regionsEurope = [
           debut: 1, picDebut: 2, picFin: 6, fin: 9),
     },
   ),
+
+  // ═══════════════ MÉDITERRANÉE ORIENTALE & CAUCASE (04/12) ═══════════════
+  // Absents jusqu'ici : un Château Musar 2001 tombait dans le rouge générique (neuf ans), puis l'enveloppe
+  // de 1,5 le bornait à 2002–2010, quand il se boit de 2009 à 2043.
+  RegionVin(
+    id: 'lb_bekaa',
+    pays: 'Liban',
+    nom: 'Vallée de la Bekaa',
+    alias: ['bekaa', 'vallee de la bekaa', 'bekaa valley', 'liban', 'lebanon', 'batroun', 'mont liban'],
+    cepages: ['Cabernet Sauvignon', 'Cinsault', 'Carignan', 'Obaideh', 'Merwah'],
+    longevites: {
+      'red': AgingProfile(id: 'bekaa_rouge', libelle: 'Bekaa rouge',
+          debut: 2, picDebut: 4, picFin: 10, fin: 15),
+      'white': AgingProfile(id: 'bekaa_blanc', libelle: 'Bekaa blanc',
+          debut: 0, picDebut: 1, picFin: 3, fin: 5),
+      'rose': AgingProfile(id: 'bekaa_rose', libelle: 'Bekaa rosé',
+          debut: 0, picDebut: 0, picFin: 1, fin: 3),
+    },
+    references: [
+      // Musar sort ses rouges sept ans après la vendange et ils vivent des décennies ; le blanc (obaideh,
+      // merwah) aussi. « Musar Jeune » et « Hochar Père et Fils » sont les vins de jeunesse de la maison.
+      ReferenceVin(nom: 'Château Musar', alias: ['musar'],
+          certitude: Certitude.verifiee,
+          exclus: ['jeune', 'hochar'],
+          longevite: AgingProfile(id: 'musar', libelle: 'Château Musar',
+              debut: 8, picDebut: 15, picFin: 32, fin: 42),
+          longevitesParCouleur: {
+            'white': AgingProfile(id: 'musar_blanc', libelle: 'Château Musar blanc',
+                debut: 5, picDebut: 10, picFin: 22, fin: 30),
+          },
+          elevage: Elevage(ContenantElevage.barrique, 12)),
+      ReferenceVin(nom: 'Château Ksara', alias: ['ksara'], raison: RaisonDePresence.lesDeux),
+      ReferenceVin(nom: 'Château Kefraya', alias: ['kefraya'], raison: RaisonDePresence.lesDeux),
+    ],
+  ),
+  RegionVin(
+    id: 'ge_kakheti',
+    pays: 'Géorgie',
+    nom: 'Kakhétie',
+    alias: ['kakheti', 'kakhetie', 'kakhetia', 'kindzmarauli', 'mukuzani', 'napareuli', 'tsinandali', 'khvanchkara',
+      'teliani', 'akhasheni', 'saperavi'],
+    cepages: ['Saperavi', 'Rkatsiteli', 'Mtsvane', 'Kisi'],
+    longevites: {
+      // Le saperavi, rouge tinctorial et acide, se garde ; le blanc en qvevri (ambré) se lit comme un orange.
+      'red': AgingProfile(id: 'saperavi', libelle: 'Saperavi',
+          debut: 2, picDebut: 4, picFin: 10, fin: 15),
+      'white': AgingProfile(id: 'kakheti_blanc', libelle: 'Kakhétie blanc',
+          debut: 0, picDebut: 1, picFin: 3, fin: 5),
+      'orange': AgingProfile(id: 'kakheti_qvevri', libelle: 'Ambré en qvevri',
+          debut: 1, picDebut: 3, picFin: 8, fin: 12),
+      'sweet': AgingProfile(id: 'kindzmarauli', libelle: 'Rouge demi-doux',
+          debut: 0, picDebut: 1, picFin: 4, fin: 6),
+    },
+  ),
 ];

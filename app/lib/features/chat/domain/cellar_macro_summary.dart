@@ -31,7 +31,11 @@ class CellarMacroSummary {
           totalEstimatedValue += wine.valeurFiable! * qty;
         }
 
-        switch (wine.windowStatus) {
+        // La bouteille (format, entrée en cave d'un vin sans millésime) ; un spiritueux ou un muté oxydatif
+        // n'a pas de maturité à compter (04/12).
+        switch (b.windowStatus) {
+          case DrinkWindowStatus.notApplicable:
+            break;
           case DrinkWindowStatus.inPeak:
             readyCount += qty;
             break;

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../auth/domain/wine_taste_radar.dart';
-import '../domain/wine.dart';
+import 'aging_reference.dart';
+import 'wine.dart';
+import 'wine_service_advisor.dart';
 import '../../../shared/utils/langue.dart';
 
 class AgingSnapshot {
@@ -31,138 +33,147 @@ class AgingSnapshot {
 }
 
 class AgingSimulatorEngine {
-  /// Simule l'évolution cinétique d'un vin sur un horizon de 0 à 15 ans.
+  /// Simule l'évolution d'un vin sur un horizon de 0 à 15 ans (refait le 04/12).
+  ///
+  /// Tout se lit sur la fenêtre que la fiche affiche ([fenetre], sinon `Wine.fenetreEffective`) et sur
+  /// l'ÂGE RÉEL du vin à l'année simulée, pas sur les années ajoutées : un Pauillac 1982 regardé
+  /// aujourd'hui (+0) est tuilé, tertiaire, aux tanins fondus — il était décrit « robe pourpre, tanins
+  /// mordants ». Les phases sont celles de la courbe : avant l'apogée, l'apogée, la maturité noble, le
+  /// déclin. Robe, arômes et texture distinguent rouge, blanc, rosé, effervescent, liquoreux et muté.
   static AgingSnapshot simulateAging({
     required Wine wine,
     required int additionalYears,
+    WineDrinkingWindowData? fenetre,
+    int? annee,
   }) {
-    final currentYear = DateTime.now().year;
-    final vintage = wine.vintage ?? (currentYear - 3);
-    final currentAge = currentYear - vintage;
-    final totalAgeAtSim = currentAge + additionalYears;
+    final currentYear = annee ?? DateTime.now().year;
+    final f = fenetre ?? (annee == null ? wine.fenetreEffective : wine.fenetreEn(currentYear));
     final targetYear = currentYear + additionalYears;
+    final vintage = f.vintage;
+    final totalAgeAtSim = math.max(0, targetYear - vintage);
 
-    final type = wine.type.toLowerCase();
-    // Tout ce qui n'est pas rouge se lit comme un blanc : pas de tanins, pas de cassis.
-    // Avant, un Champagne (type « sparkling ») ou un rosé recevaient « tanins vifs et
-    // mordants » et « cassis éclatant » (29/09).
-    final isRed = type.contains('red') || type.contains('rouge') || type.contains('fortified');
-    final isWhite = !isRed;
-    final isChampagne = type.contains('champ') || type.contains('efferv') || type.contains('spark');
+    // La maturité : 0 à la vendange, 1 à la fin de l'apogée, au-delà ensuite.
+    final finDuPic = math.max(1, f.peakEnd - vintage);
+    final m = totalAgeAtSim / finDuPic;
+    // Les courbes du radar sont réglées sur une garde type de dix ans à la fin de l'apogée.
+    final x = m * 10;
 
-    // Potentiel de garde estimé (ex: 8 ans pour rouge standard, 20 ans pour Grand Cru Bordeaux)
-    int guardPotential = 10;
-    final regionLower = wine.region.toLowerCase();
-    final nameLower = wine.name.toLowerCase();
-    final appLower = (wine.appellation ?? '').toLowerCase();
+    final famille = switch (AgingReference.couleurDe(wine.type)) {
+      'red' => _Famille.rouge,
+      'rose' => _Famille.rose,
+      'sparkling' => _Famille.bulles,
+      'sweet' => _Famille.liquoreux,
+      'fortified' => _Famille.mute,
+      _ => _Famille.blanc,
+    };
+    final tannique = famille == _Famille.rouge || famille == _Famille.mute;
 
-    if (nameLower.contains('grand cru') || appLower.contains('pauillac') || appLower.contains('margaux') || appLower.contains('barolo') || appLower.contains('hermitage')) {
-      guardPotential = 22;
-    } else if (nameLower.contains('premier cru') || appLower.contains('saint-julien') || appLower.contains('châteauneuf')) {
-      guardPotential = 16;
-    } else if (isWhite && (regionLower.contains('alsace') || appLower.contains('chablis') || appLower.contains('meursault'))) {
-      guardPotential = 14;
-    } else if (isChampagne) {
-      guardPotential = 12;
-    }
-
-    final peakStart = (guardPotential * 0.45).round();
-    final peakEnd = (guardPotential * 0.85).round();
-
-    // 1. Déformation cinétique du radar
-    // Tanins : polymérisent et s'arrondissent (baisse de 30% sur 15 ans pour devenir soyeux)
-    final tanninDecay = math.exp(-0.04 * additionalYears);
-    final simTannin = isWhite ? 0.0 : (7.5 * tanninDecay).clamp(2.0, 10.0);
-
-    // Fruit frais primaire : décline exponentiellement
-    final fruitDecay = math.exp(-0.07 * additionalYears);
-    final simFreshFruit = (8.0 * fruitDecay).clamp(1.5, 10.0);
-
-    // Fruit mûr / confit : monte puis décline
-    final simRipeFruit = (4.0 + 3.5 * math.sin((additionalYears / 15) * math.pi)).clamp(2.0, 8.5);
-
-    // Tertiaire (Sous-bois, cuir, truffe, tabac) : croît de façon logistique
-    final simTertiary = (1.5 + (8.0 / (1.0 + math.exp(-0.35 * (additionalYears - 6))))).clamp(1.5, 9.5);
-
-    // Acidité : s'adoucit légèrement
-    final simAcidity = (6.5 * math.exp(-0.015 * additionalYears)).clamp(3.5, 8.5);
-
-    // Corps : se fond
-    final simBody = (7.0 * math.exp(-0.02 * additionalYears)).clamp(4.0, 9.0);
-
+    // 1. Le radar, déformé selon la maturité.
+    final simTannin = tannique ? (7.5 * math.exp(-0.06 * x)).clamp(2.0, 10.0) : 0.0;
+    final simFreshFruit = (8.0 * math.exp(-0.08 * x)).clamp(1.5, 10.0);
+    final simRipeFruit = (4.0 + 3.5 * math.sin((x / 15).clamp(0.0, 1.0) * math.pi)).clamp(2.0, 8.5);
+    final simTertiary = (1.5 + (8.0 / (1.0 + math.exp(-0.35 * (x - 6))))).clamp(1.5, 9.5);
+    final simAcidity = (6.5 * math.exp(-0.015 * x)).clamp(3.5, 8.5);
+    final simBody = (7.0 * math.exp(-0.02 * x)).clamp(4.0, 9.0);
     final simulatedRadar = WineTasteRadarMetrics(
       tannin: double.parse(simTannin.toStringAsFixed(1)),
       body: double.parse(simBody.toStringAsFixed(1)),
-      oak: double.parse((5.0 * math.exp(-0.03 * additionalYears)).toStringAsFixed(1)),
+      oak: double.parse((5.0 * math.exp(-0.03 * x)).toStringAsFixed(1)),
       ripeFruit: double.parse(simRipeFruit.toStringAsFixed(1)),
       spice: double.parse(simTertiary.toStringAsFixed(1)),
       freshFruit: double.parse(simFreshFruit.toStringAsFixed(1)),
-      minerality: double.parse((5.5 * math.exp(-0.01 * additionalYears)).toStringAsFixed(1)),
+      minerality: double.parse((5.5 * math.exp(-0.01 * x)).toStringAsFixed(1)),
       acidity: double.parse(simAcidity.toStringAsFixed(1)),
     );
 
-    // 2. Détermination de la Phase & Satisfaction
+    // 2. La phase et le plaisir, sur les années de la courbe.
     String phaseName;
     double satisfaction;
-    if (totalAgeAtSim < peakStart) {
-      phaseName = tr('Jeunesse fougueuse (En développement)', 'Lively youth (still developing)');
-      satisfaction = 65.0 + (totalAgeAtSim / peakStart) * 25.0;
-    } else if (totalAgeAtSim <= peakEnd) {
+    if (targetYear < f.peakStart) {
+      final ouverture = math.max(1, f.peakStart - vintage);
+      phaseName = targetYear < f.drinkStart
+          ? tr('Jeunesse fougueuse (En développement)', 'Lively youth (still developing)')
+          : tr('Maturité montante', 'Rising maturity');
+      satisfaction = 65.0 + (totalAgeAtSim / ouverture) * 25.0;
+    } else if (targetYear <= f.peakEnd) {
       phaseName = tr('Pleine Apogée (Plateau idéal)', 'At its peak (ideal plateau)');
-      satisfaction = 95.0 + (5.0 * math.sin(((totalAgeAtSim - peakStart) / (peakEnd - peakStart)) * math.pi));
-    } else if (totalAgeAtSim <= guardPotential * 1.3) {
+      final duree = math.max(1, f.peakEnd - f.peakStart);
+      satisfaction = 95.0 + (5.0 * math.sin(((targetYear - f.peakStart) / duree) * math.pi));
+    } else if (targetYear <= f.drinkEnd) {
       phaseName = tr('Maturité noble & Tertiaire', 'Noble maturity & tertiary notes');
-      satisfaction = 82.0 - ((totalAgeAtSim - peakEnd) / (guardPotential * 0.45)) * 20.0;
+      final duree = math.max(1, f.drinkEnd - f.peakEnd);
+      satisfaction = 88.0 - ((targetYear - f.peakEnd) / duree) * 25.0;
     } else {
       phaseName = tr('Déclin oenologique (Passé d\'apogée)', 'Declining (past its peak)');
       satisfaction = 45.0;
     }
 
-    // 3. Robe & Teinte visuelle
-    Color robeColor;
-    String robeDesc;
-    if (isWhite) {
-      if (additionalYears <= 2) {
-        robeColor = const Color(0xFFE8F5E9); // Or pâle reflets verts
-        robeDesc = tr('Or pâle brillant aux reflets argentés', 'Bright pale gold with silver glints');
-      } else if (additionalYears <= 7) {
-        robeColor = const Color(0xFFFFD54F); // Doré intense
-        robeDesc = tr('Or paille lumineux, belle brillance', 'Luminous straw gold, lovely brilliance');
-      } else {
-        robeColor = const Color(0xFFFFB300); // Ambré / Topaze
-        robeDesc = tr('Or cuivré intense aux nuances de topaze', 'Deep coppery gold with topaz hints');
-      }
-    } else {
-      if (additionalYears <= 2) {
-        robeColor = const Color(0xFF6B0E23); // Pourpre / Rubis jeune
-        robeDesc = tr('Robe pourpre sombre, frange violacée éclatante', 'Dark purple with a bright violet rim');
-      } else if (additionalYears <= 7) {
-        robeColor = const Color(0xFF8B1E3F); // Rubis noble
-        robeDesc = tr('Grenat profond avec un disque rubis chatoyant', 'Deep garnet with a shimmering ruby rim');
-      } else {
-        robeColor = const Color(0xFF793822); // Tuilé / Acajou
-        robeDesc = tr('Teinte tuilée, reflets brique et acajou élégants', 'Brick-tinted, with elegant brick and mahogany glints');
-      }
-    }
+    // 3. La robe, l'âge réel du vin et sa famille.
+    final stade = m < 0.35 ? 0 : (m < 1.0 ? 1 : 2);
+    final (Color robeColor, String robeDesc) = switch ((famille, stade)) {
+      (_Famille.rouge, 0) => (const Color(0xFF6B0E23), tr('Robe pourpre sombre, frange violacée éclatante', 'Dark purple with a bright violet rim')),
+      (_Famille.rouge, 1) => (const Color(0xFF8B1E3F), tr('Grenat profond avec un disque rubis chatoyant', 'Deep garnet with a shimmering ruby rim')),
+      (_Famille.rouge, _) => (const Color(0xFF793822), tr('Teinte tuilée, reflets brique et acajou élégants', 'Brick-tinted, with elegant brick and mahogany glints')),
+      (_Famille.mute, 0) => (const Color(0xFF4A0A1E), tr('Robe noire d\'encre, frange pourpre', 'Inky black with a purple rim')),
+      (_Famille.mute, 1) => (const Color(0xFF7A1530), tr('Rubis profond, disque grenat', 'Deep ruby with a garnet rim')),
+      (_Famille.mute, _) => (const Color(0xFF8A4A2A), tr('Rubis tuilé, frange ambrée', 'Brick-edged ruby with an amber rim')),
+      (_Famille.rose, 0) => (const Color(0xFFF8C8C0), tr('Rose pâle, reflets saumonés', 'Pale pink with salmon glints')),
+      (_Famille.rose, 1) => (const Color(0xFFEFA98A), tr('Pelure d\'oignon lumineuse', 'Bright onion-skin hue')),
+      (_Famille.rose, _) => (const Color(0xFFD9895A), tr('Orangé ambré, reflets cuivrés', 'Amber orange with copper glints')),
+      (_Famille.bulles, 0) => (const Color(0xFFF3EBC0), tr('Or pâle, bulles fines et vives', 'Pale gold, fine lively bubbles')),
+      (_Famille.bulles, 1) => (const Color(0xFFF2D98A), tr('Or soutenu, mousse crémeuse', 'Deeper gold, creamy mousse')),
+      (_Famille.bulles, _) => (const Color(0xFFE0B04A), tr('Or ambré, bulle fondue et discrète', 'Amber gold, soft and discreet bubbles')),
+      (_Famille.liquoreux, 0) => (const Color(0xFFFFD54F), tr('Or jaune lumineux', 'Bright yellow gold')),
+      (_Famille.liquoreux, 1) => (const Color(0xFFFFB300), tr('Or profond aux reflets ambrés', 'Deep gold with amber glints')),
+      (_Famille.liquoreux, _) => (const Color(0xFFB8651B), tr('Ambre cuivré, presque acajou', 'Coppery amber, almost mahogany')),
+      (_Famille.blanc, 0) => (const Color(0xFFE8F5E9), tr('Or pâle brillant aux reflets argentés', 'Bright pale gold with silver glints')),
+      (_Famille.blanc, 1) => (const Color(0xFFFFD54F), tr('Or paille lumineux, belle brillance', 'Luminous straw gold, lovely brilliance')),
+      (_Famille.blanc, _) => (const Color(0xFFFFB300), tr('Or cuivré intense aux nuances de topaze', 'Deep coppery gold with topaz hints')),
+    };
 
-    // 4. Arômes & Texture en bouche
-    String primary;
-    String tertiary;
-    String palate;
-
-    if (additionalYears <= 3) {
-      primary = isWhite ? tr('Citron jaune, pomme croquante, pêche de vigne', 'Lemon, crisp apple, vine peach') : tr('Cassis éclatant, cerise noire fraîche, framboise', 'Bright blackcurrant, fresh black cherry, raspberry');
-      tertiary = tr('Encore très discret, pointe discrète de vanille', 'Still very discreet, a hint of vanilla');
-      palate = isWhite ? tr('Vive, droite, tranchante et désaltérante', 'Lively, straight, sharp and refreshing') : tr('Tanins vifs et mordants, belle tension athlétique', 'Lively, grippy tannins, athletic tension');
-    } else if (additionalYears <= 8) {
-      primary = isWhite ? tr('Poire beurrée, abricot sec, zestes confits', 'Buttery pear, dried apricot, candied zest') : tr('Cerise noire compotée, coulis de mûre, pruneau', 'Stewed black cherry, blackberry coulis, prune');
-      tertiary = isWhite ? tr('Miel d\'acacia, amande grillée, noisette', 'Acacia honey, toasted almond, hazelnut') : tr('Sous-bois naissant, tabac blond, épices douces', 'Early forest floor, blond tobacco, sweet spice');
-      palate = isWhite ? tr('Rondeur onctueuse soutenue par une minéralité patinée', 'Luscious roundness held up by mellow minerality') : tr('Tanins soyeux et fondus, velouté de texture superbe', 'Silky, melted tannins, a superb velvety texture');
-    } else {
-      primary = isWhite ? tr('Coing, pâte de fruits, écorce d\'orange', 'Quince, fruit jellies, orange peel') : tr('Figue sèche, pruneau d\'Agen, cerise à l\'eau-de-vie', 'Dried fig, Agen prune, brandied cherry');
-      tertiary = isWhite ? tr('Cire d\'abeille, truffe blanche, pain d\'épices', 'Beeswax, white truffle, gingerbread') : tr('Truffe noire, cuir noble, boîte à cigares, humus', 'Black truffle, fine leather, cigar box, humus');
-      palate = isWhite ? tr('Matière patinée, finale longue et saline', 'Mellow texture, a long saline finish') : tr('Toucher de velours absolu, tanins dissous dans l\'alcool', 'Pure velvet, tannins melted into the wine');
-    }
+    // 4. Arômes et bouche.
+    final blancOuBulles = famille == _Famille.blanc || famille == _Famille.bulles || famille == _Famille.rose;
+    final (String primary, String tertiary, String palate) = switch (stade) {
+      0 => (
+          famille == _Famille.liquoreux
+              ? tr('Abricot, mangue, fleur d\'acacia', 'Apricot, mango, acacia blossom')
+              : blancOuBulles
+                  ? tr('Citron jaune, pomme croquante, pêche de vigne', 'Lemon, crisp apple, vine peach')
+                  : tr('Cassis éclatant, cerise noire fraîche, framboise', 'Bright blackcurrant, fresh black cherry, raspberry'),
+          tr('Encore très discret, pointe discrète de vanille', 'Still very discreet, a hint of vanilla'),
+          tannique
+              ? tr('Tanins vifs et mordants, belle tension athlétique', 'Lively, grippy tannins, athletic tension')
+              : famille == _Famille.liquoreux
+                  ? tr('Sucre éclatant porté par une belle acidité', 'Bright sweetness carried by lovely acidity')
+                  : tr('Vive, droite, tranchante et désaltérante', 'Lively, straight, sharp and refreshing'),
+        ),
+      1 => (
+          famille == _Famille.liquoreux
+              ? tr('Abricot confit, coing, écorce d\'orange', 'Candied apricot, quince, orange peel')
+              : blancOuBulles
+                  ? tr('Poire beurrée, abricot sec, zestes confits', 'Buttery pear, dried apricot, candied zest')
+                  : tr('Cerise noire compotée, coulis de mûre, pruneau', 'Stewed black cherry, blackberry coulis, prune'),
+          blancOuBulles || famille == _Famille.liquoreux
+              ? tr('Miel d\'acacia, amande grillée, noisette', 'Acacia honey, toasted almond, hazelnut')
+              : tr('Sous-bois naissant, tabac blond, épices douces', 'Early forest floor, blond tobacco, sweet spice'),
+          tannique
+              ? tr('Tanins soyeux et fondus, velouté de texture superbe', 'Silky, melted tannins, a superb velvety texture')
+              : tr('Rondeur onctueuse soutenue par une minéralité patinée', 'Luscious roundness held up by mellow minerality'),
+        ),
+      _ => (
+          famille == _Famille.liquoreux
+              ? tr('Marmelade, figue sèche, safran', 'Marmalade, dried fig, saffron')
+              : blancOuBulles
+                  ? tr('Coing, pâte de fruits, écorce d\'orange', 'Quince, fruit jellies, orange peel')
+                  : tr('Figue sèche, pruneau d\'Agen, cerise à l\'eau-de-vie', 'Dried fig, Agen prune, brandied cherry'),
+          blancOuBulles || famille == _Famille.liquoreux
+              ? tr('Cire d\'abeille, truffe blanche, pain d\'épices', 'Beeswax, white truffle, gingerbread')
+              : tr('Truffe noire, cuir noble, boîte à cigares, humus', 'Black truffle, fine leather, cigar box, humus'),
+          tannique
+              ? tr('Toucher de velours absolu, tanins dissous dans l\'alcool', 'Pure velvet, tannins melted into the wine')
+              : tr('Matière patinée, finale longue et saline', 'Mellow texture, a long saline finish'),
+        ),
+    };
 
     return AgingSnapshot(
       additionalYears: additionalYears,
@@ -178,3 +189,5 @@ class AgingSimulatorEngine {
     );
   }
 }
+
+enum _Famille { rouge, blanc, rose, bulles, liquoreux, mute }

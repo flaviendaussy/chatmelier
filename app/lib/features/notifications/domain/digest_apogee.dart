@@ -10,7 +10,8 @@ import '../../cellar/domain/wine.dart';
 /// c'est précisément ça : « dites-moi quoi boire avant qu'il ne soit trop tard ».
 ///
 /// Une notification par semaine au plus, le dimanche en fin d'après-midi, qui nomme les vins.
-/// Le jugement vient de [Wine.windowStatus], le seul calcul de fenêtre de l'app.
+/// Le jugement vient de [Bottle.windowStatus] (04/12) : la fenêtre du vin, ajustée au format de la
+/// bouteille et, sans millésime, comptée depuis son entrée en cave.
 class DigestApogee {
   /// Les bouteilles à boire maintenant : d'abord celles dont la fenêtre se referme (ou s'est
   /// refermée), puis celles à leur apogée. Les spiritueux et vins mutés, qu'on suit au niveau
@@ -25,8 +26,11 @@ class DigestApogee {
     final retenues = <(Bottle, int)>[];
     for (final b in bouteilles) {
       final w = b.wine;
-      if (b.isConsumed || b.quantity <= 0 || w == null || w.tracksFillLevel) continue;
-      final r = rang(w.windowStatus);
+      if (b.isConsumed || b.quantity <= 0 || w == null) continue;
+      final r = rang(b.windowStatus);
+      // Un vin sans millésime ne s'annonce qu'au bout de sa garde, quand elle approche ou est passée :
+      // « à son apogée » ne lui dit rien, il l'est dès l'achat.
+      if (w.vintage == null && r > 1) continue;
       if (r < 9) retenues.add((b, r));
     }
     retenues.sort((a, b) => a.$2.compareTo(b.$2));
@@ -41,7 +45,7 @@ class DigestApogee {
         [b.wine!.name, if (b.wine!.vintage != null) '${b.wine!.vintage}'].join(' '),
     ];
     final reste = aBoire.length - noms.length;
-    final urgent = aBoire.first.wine!.windowStatus != DrinkWindowStatus.inPeak;
+    final urgent = aBoire.first.windowStatus != DrinkWindowStatus.inPeak;
     final titre = aBoire.length == 1
         ? tr('🍷 Un vin à ouvrir', '🍷 A wine to open')
         : tr('🍷 {aBoire_length} vins à ouvrir', '🍷 {aBoire_length} wines to open', {'aBoire_length': aBoire.length});

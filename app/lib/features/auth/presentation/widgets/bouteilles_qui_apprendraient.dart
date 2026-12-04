@@ -7,18 +7,22 @@ import '../../../cellar/domain/bottle.dart';
 import '../../../cellar/domain/wine.dart';
 import '../../../cellar/presentation/bottle_detail_screen.dart';
 import '../../../sommelier/domain/taste_frontier_engine.dart';
+import '../../../cellar/domain/aging_reference.dart';
 import '../../domain/palais.dart';
 import '../../domain/taste_profile.dart';
 
 /// Les bouteilles de la cave d'où le moteur choisit : prêtes à boire, jamais en garde, et
-/// pas de spiritueux (ils ne disent rien d'un palais de vin).
+/// pas de spiritueux (ils ne disent rien d'un palais de vin). Ni un liquoreux : il se garde pour
+/// son plat, on ne le fait pas ouvrir pour apprendre (règle explicite le 04/12 : elle ne tenait
+/// que parce que l'ancienne enveloppe le croyait encore en garde).
 List<Bottle> bouteillesPourApprendre(List<Bottle> bouteilles) => [
       for (final b in bouteilles)
         if (b.quantity > 0 &&
             b.wine != null &&
             !b.wine!.isSpirit &&
+            AgingReference.couleurDe(b.wine!.type) != 'sweet' &&
             const {DrinkWindowStatus.inPeak, DrinkWindowStatus.drinkSoon, DrinkWindowStatus.pastPeak}
-                .contains(b.wine!.windowStatus))
+                .contains(b.windowStatus))
           b,
     ];
 

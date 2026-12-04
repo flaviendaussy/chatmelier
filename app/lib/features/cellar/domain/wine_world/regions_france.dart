@@ -6,6 +6,19 @@ import 'wine_world_model.dart';
 /// prestige (Bordeaux, Bourgogne, Champagne, Sauternes) et une part énorme du volume
 /// scanné (Côtes du Rhône, Languedoc, Provence, Beaujolais).
 const List<RegionVin> regionsFrance = [
+  // Les crémants en tête (04/12) : « Crémant d'Alsace » était pris pour un blanc tranquille d'Alsace,
+  // « Crémant de Bourgogne » pour un bourgogne. Seul le mot « crémant » les désigne : rien d'autre ne le porte.
+  RegionVin(
+    id: 'fr_cremants',
+    pays: 'France',
+    nom: 'Crémants & mousseux',
+    elevages: {'*': Elevage(ContenantElevage.bouteille, 9, impose: true)},
+    alias: ['cremant', 'cremant de loire', 'cremant de bourgogne',
+      'cremant de limoux', 'blanquette', 'vin mousseux', 'cremant de bordeaux',
+      'cremant d\'alsace', 'cremant du jura', 'cremant de savoie', 'cremant de die'],
+    longevites: {'*': AgingProfile(id: 'cremant', libelle: 'Crémant',
+        debut: 0, picDebut: 1, picFin: 4, fin: 6)},
+  ),
   // ═══════════════ BORDEAUX ═══════════════
   RegionVin(
     id: 'fr_medoc_crus',
@@ -30,12 +43,13 @@ const List<RegionVin> regionsFrance = [
           longevite: AgingProfile(id: 'latour_1er', libelle: 'Premier cru',
               debut: 12, picDebut: 20, picFin: 45, fin: 70),
           elevage: Elevage(ContenantElevage.barrique, 20)),
-      ReferenceVin(nom: 'Château Lafite Rothschild', alias: ['lafite'],
+      ReferenceVin(nom: 'Château Lafite Rothschild', alias: ['lafite', 'lafite rothschild'],
           certitude: Certitude.verifiee,
           longevite: AgingProfile(id: 'lafite_1er', libelle: 'Premier cru',
               debut: 10, picDebut: 20, picFin: 45, fin: 65),
           elevage: Elevage(ContenantElevage.barrique, 20)),
-      ReferenceVin(nom: 'Château Mouton Rothschild', alias: ['mouton'],
+      // Plus d'alias « mouton » seul (04/12) : Mouton Cadet n'est pas Mouton Rothschild.
+      ReferenceVin(nom: 'Château Mouton Rothschild', alias: ['mouton rothschild'],
           certitude: Certitude.verifiee,
           longevite: AgingProfile(id: 'mouton_1er', libelle: 'Premier cru',
               debut: 10, picDebut: 18, picFin: 40, fin: 60),
@@ -162,8 +176,14 @@ const List<RegionVin> regionsFrance = [
           debut: 1, picDebut: 3, picFin: 8, fin: 12),
     },
     references: [
+      // Le blanc a sa propre garde, longue mais pas celle du rouge (04/12).
       ReferenceVin(nom: 'Château Haut-Brion', alias: ['haut brion'],
           certitude: Certitude.verifiee,
+          couleurs: {'red'},
+          longevitesParCouleur: {
+            'white': AgingProfile(id: 'haut_brion_blanc', libelle: 'Haut-Brion blanc',
+                debut: 4, picDebut: 8, picFin: 25, fin: 35),
+          },
           longevite: AgingProfile(id: 'haut_brion', libelle: 'Premier cru',
               debut: 10, picDebut: 18, picFin: 40, fin: 60),
           elevage: Elevage(ContenantElevage.barrique, 22)),
@@ -435,7 +455,9 @@ const List<RegionVin> regionsFrance = [
     },
     references: [
       ReferenceVin(nom: 'E. Guigal', alias: ['guigal'], raison: RaisonDePresence.lesDeux),
+      // La « Sélection » (négoce) et ses cuvées ne sont pas l'Hermitage du domaine (04/12).
       ReferenceVin(nom: 'Jean-Louis Chave', certitude: Certitude.verifiee, alias: ['chave'],
+          exclus: ['selection', 'mon coeur', 'offerus', 'silene', 'circa', 'blanche', 'celeste'],
           longevite: AgingProfile(id: 'chave', libelle: 'Chave Hermitage',
               debut: 8, picDebut: 15, picFin: 35, fin: 50),
           elevage: Elevage(ContenantElevage.foudre, 18)),
@@ -457,6 +479,7 @@ const List<RegionVin> regionsFrance = [
         debut: 3, picDebut: 6, picFin: 13, fin: 18)},
     references: [
       ReferenceVin(nom: 'Château Rayas', alias: ['rayas'],
+          exclus: ['pignan', 'fonsalette', 'pialade'],
           longevite: AgingProfile(id: 'rayas', libelle: 'Rayas',
               debut: 8, picDebut: 15, picFin: 35, fin: 38),
           elevage: Elevage(ContenantElevage.foudre, 24)),
@@ -539,8 +562,9 @@ const List<RegionVin> regionsFrance = [
     alias: ['bandol'],
     cepages: ['Mourvèdre', 'Grenache', 'Cinsault'],
     longevites: {
+      // Un Bandol rouge courant : quatorze à seize ans ; les grands domaines, vingt, par leur fiche (04/12).
       'red': AgingProfile(id: 'bandol_rouge', libelle: 'Bandol rouge',
-          debut: 3, picDebut: 6, picFin: 14, fin: 20),
+          debut: 3, picDebut: 6, picFin: 11, fin: 15),
       // Un rosé de Bandol se boit dans ses trois à cinq ans ; les plus grands tiennent
       // davantage, par leur fiche de domaine. La base en donnait quatorze, et des rosés
       // 2023 s'affichaient « à boire jusqu'en 2037 » (30/09).
@@ -550,8 +574,13 @@ const List<RegionVin> regionsFrance = [
           debut: 0, picDebut: 1, picFin: 4, fin: 7),
     },
     references: [
+      // Les grands domaines de Bandol tiennent vingt ans en rouge (04/12) ; leurs rosés, sept.
       ReferenceVin(nom: 'Domaine Tempier', alias: ['tempier'],
-          certitude: Certitude.verifiee),
+          certitude: Certitude.verifiee,
+          longevite: AgingProfile(id: 'tempier', libelle: 'Tempier', debut: 4, picDebut: 8, picFin: 15, fin: 20),
+          longevitesParCouleur: {'rose': AgingProfile(id: 'tempier_rose', libelle: 'Tempier rosé',
+              debut: 0, picDebut: 1, picFin: 4, fin: 7)},
+          couleurs: {'red'}),
       // La longévité de Terrebrune est celle de son rouge ; son rosé, réputé de garde,
       // tient une dizaine d'années.
       ReferenceVin(nom: 'Domaine de Terrebrune', alias: ['terrebrune'],
@@ -563,8 +592,10 @@ const List<RegionVin> regionsFrance = [
             'rose': AgingProfile(id: 'terrebrune_rose', libelle: 'Terrebrune rosé',
                 debut: 0, picDebut: 2, picFin: 6, fin: 10),
           }),
-      ReferenceVin(nom: 'Château Pradeaux', alias: ['pradeaux']),
-      ReferenceVin(nom: 'Château de Pibarnon', alias: ['pibarnon']),
+      ReferenceVin(nom: 'Château Pradeaux', alias: ['pradeaux'], couleurs: {'red'},
+          longevite: AgingProfile(id: 'pradeaux', libelle: 'Pradeaux', debut: 5, picDebut: 10, picFin: 16, fin: 20)),
+      ReferenceVin(nom: 'Château de Pibarnon', alias: ['pibarnon'], couleurs: {'red'},
+          longevite: AgingProfile(id: 'pibarnon', libelle: 'Pibarnon', debut: 4, picDebut: 8, picFin: 15, fin: 20)),
       ReferenceVin(nom: 'Domaine de La Tour du Bon', alias: ['tour du bon'],
           certitude: Certitude.verifiee,
           elevage: Elevage(ContenantElevage.foudre, 20)),
@@ -611,13 +642,19 @@ const List<RegionVin> regionsFrance = [
     pays: 'France',
     nom: 'Corse',
     // « Porto-Vecchio » avant le Porto du Portugal : la France est déclarée la première.
-    alias: ['patrimonio', 'ajaccio', 'vin de corse', 'figari', 'sartene', 'porto vecchio', 'calvi', 'coteaux du cap corse', 'corse', 'corsica'],
+    alias: ['patrimonio', 'ajaccio', 'vin de corse', 'figari', 'sartene', 'porto vecchio', 'calvi', 'coteaux du cap corse', 'corse', 'corsica',
+      'muscat du cap corse', 'ile de beaute'],
     cepages: ['Nielluccio', 'Sciaccarello', 'Vermentino'],
     longevites: {
       'red': AgingProfile(id: 'corse_rouge', libelle: 'Corse rouge',
           debut: 2, picDebut: 4, picFin: 10, fin: 14),
       'white': AgingProfile(id: 'corse_blanc', libelle: 'Corse blanc',
           debut: 1, picDebut: 2, picFin: 5, fin: 8),
+      // 04/12 : le rosé de Corse se boit dans ses deux ou trois ans ; le muscat du Cap Corse se garde.
+      'rose': AgingProfile(id: 'corse_rose', libelle: 'Corse rosé',
+          debut: 0, picDebut: 0, picFin: 2, fin: 3),
+      'sweet': AgingProfile(id: 'corse_muscat', libelle: 'Muscat du Cap Corse',
+          debut: 1, picDebut: 2, picFin: 8, fin: 12),
     },
   ),
 
@@ -761,7 +798,9 @@ const List<RegionVin> regionsFrance = [
     pays: 'France',
     nom: 'Alsace',
     elevages: {'white': Elevage(ContenantElevage.foudre, 8)},
-    alias: ['alsace', 'alsace grand cru', 'cremant d\'alsace'],
+    // Sans « crémant d'alsace » (04/12) : il est un crémant (déclaré en tête de la France), pas un blanc
+    // tranquille d'Alsace.
+    alias: ['alsace', 'alsace grand cru'],
     cepages: ['Riesling', 'Gewurztraminer', 'Pinot Gris', 'Muscat'],
     longevites: {
       // L'Alsace générique ; un grand cru passe par le rang « sommet » (× 1,9).
@@ -784,7 +823,7 @@ const List<RegionVin> regionsFrance = [
     elevages: {'white': Elevage(ContenantElevage.foudre, 30),
       'red': Elevage(ContenantElevage.foudre, 14)},
     alias: ['arbois', 'chateau-chalon', 'cotes du jura', 'l\'etoile',
-      'cremant du jura', 'jura'],
+      'cremant du jura', 'jura', 'arbois pupillin', 'vin de paille', 'macvin'],
     cepages: ['Savagnin', 'Chardonnay', 'Poulsard', 'Trousseau'],
     longevites: {
       // Le blanc ouillé ; le vin jaune passe par le rang « sommet » (voir rangDe).
@@ -794,6 +833,11 @@ const List<RegionVin> regionsFrance = [
           debut: 2, picDebut: 4, picFin: 10, fin: 15),
       'sparkling': AgingProfile(id: 'cremant_jura', libelle: 'Crémant du Jura',
           debut: 1, picDebut: 2, picFin: 5, fin: 8),
+      // Le vin de paille, liquoreux de raisins passerillés (04/12).
+      'sweet': AgingProfile(id: 'jura_paille', libelle: 'Vin de paille',
+          debut: 3, picDebut: 8, picFin: 30, fin: 50),
+      'rose': AgingProfile(id: 'jura_rose', libelle: 'Jura rosé',
+          debut: 0, picDebut: 1, picFin: 2, fin: 4),
     },
     references: [
       ReferenceVin(nom: 'Domaine Jean Macle', alias: ['macle'],
@@ -811,13 +855,21 @@ const List<RegionVin> regionsFrance = [
     id: 'fr_savoie',
     pays: 'France',
     nom: 'Savoie & Bugey',
-    alias: ['savoie', 'apremont', 'chignin', 'mondeuse', 'bugey', 'seyssel'],
-    cepages: ['Jacquère', 'Mondeuse', 'Altesse'],
+    alias: ['savoie', 'vin de savoie', 'apremont', 'chignin', 'chignin bergeron', 'mondeuse', 'bugey', 'seyssel',
+      'roussette de savoie', 'roussette', 'altesse', 'jongieux', 'marestel', 'chautagne', 'arbin', 'abymes',
+      'crepy', 'cerdon'],
+    cepages: ['Jacquère', 'Mondeuse', 'Altesse', 'Bergeron', 'Persan'],
     longevites: {
       'white': AgingProfile(id: 'savoie_blanc', libelle: 'Savoie blanc',
           debut: 0, picDebut: 1, picFin: 4, fin: 6),
       'red': AgingProfile(id: 'savoie_rouge', libelle: 'Mondeuse',
           debut: 1, picDebut: 3, picFin: 8, fin: 12),
+      // La Roussette et le Chignin-Bergeron se gardent davantage que la Jacquère ; le rang les rattrape
+      // rarement : ils passent par le cépage nommé dans l'appellation (04/12).
+      'rose': AgingProfile(id: 'savoie_rose', libelle: 'Savoie rosé',
+          debut: 0, picDebut: 0, picFin: 1, fin: 2),
+      'sparkling': AgingProfile(id: 'savoie_bulles', libelle: 'Savoie & Bugey effervescent',
+          debut: 0, picDebut: 1, picFin: 2, fin: 4),
     },
   ),
 
@@ -900,15 +952,5 @@ const List<RegionVin> regionsFrance = [
       ReferenceVin(nom: 'Laurent-Perrier', raison: RaisonDePresence.grandVolume),
       ReferenceVin(nom: 'Taittinger', raison: RaisonDePresence.lesDeux),
     ],
-  ),
-  RegionVin(
-    id: 'fr_cremants',
-    pays: 'France',
-    nom: 'Crémants & mousseux',
-    elevages: {'*': Elevage(ContenantElevage.bouteille, 9, impose: true)},
-    alias: ['cremant', 'cremant de loire', 'cremant de bourgogne',
-      'cremant de limoux', 'blanquette', 'vin mousseux', 'cremant de bordeaux'],
-    longevites: {'*': AgingProfile(id: 'cremant', libelle: 'Crémant',
-        debut: 0, picDebut: 1, picFin: 4, fin: 6)},
   ),
 ];

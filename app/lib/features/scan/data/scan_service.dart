@@ -290,6 +290,9 @@ class ScanService {
     String? appellation,
     String? classification,
     String? wineType,
+    String? cuveeParcel,
+    double? alcoholPct,
+    double? purchasePrice,
   }) async {
     final premier = await enrichWineData(
       wineName: wineName,
@@ -298,6 +301,9 @@ class ScanService {
       country: country,
       region: region,
       subRegion: subRegion,
+      cuveeParcel: cuveeParcel,
+      alcoholPct: alcoholPct,
+      purchasePrice: purchasePrice,
       appellation: appellation,
       classification: classification,
       wineType: wineType,
@@ -327,6 +333,7 @@ class ScanService {
       producer: producer,
       vintage: vintage,
       wineType: wineType,
+      cuveeParcel: cuveeParcel,
       // Volontairement sans country/region/subRegion/appellation : la première réponse
       // s'est trompée dessus, les redonner reviendrait à souffler la mauvaise réponse.
       // Cette seconde source cherche sur le web : c'est le seul appel groundé de l'app, et
@@ -344,14 +351,22 @@ class ScanService {
         (second['region']?.toString().trim().isNotEmpty ?? false)) {
       AppLogger.info('SCAN_AI',
           'Seconde source cohérente avec le nom : région corrigée en ${second['region']}');
-      // On garde le premier enrichissement (plus complet car guidé) et on n'en remplace
-      // que ce qui était faux.
+      // On garde le premier enrichissement (plus complet car guidé) et on en remplace ce qui était
+      // faux — l'origine — et ce qui en découlait (04/12) : la fenêtre, les cépages et les notes du
+      // premier décrivaient la mauvaise région. Ceux du second, cherchés en ligne, valent mieux.
       return {
         ...premier,
         'region': second['region'],
         if (second['appellation'] != null) 'appellation': second['appellation'],
         if (second['country'] != null) 'country': second['country'],
         if (second['sub_region'] != null) 'sub_region': second['sub_region'],
+        for (final cle in const [
+          'ideal_drinking_start', 'ideal_drinking_end', 'peak_drinking_start', 'peak_drinking_end',
+          'apogee_note', 'apogee_confidence', 'grapes', 'tasting_notes', 'elevage_type', 'elevage_months',
+        ])
+          if (second[cle] != null && (second[cle] is! List || (second[cle] as List).isNotEmpty)) cle: second[cle],
+        // Vérifiée en ligne seulement si le serveur dit avoir vraiment cherché.
+        if (second['ideal_drinking_start'] != null) 'is_verified_online': second['is_verified_online'] == true,
       };
     }
 
@@ -370,16 +385,21 @@ class ScanService {
     String? appellation,
     String? classification,
     String? wineType,
+    String? cuveeParcel,
+    double? alcoholPct,
+    double? purchasePrice,
     bool avecRecherche = false,
   }) async {
     AppLogger.info('SCAN_AI', 'Enriching wine data: $wineName ($vintage) by $producer');
 
-    // 1. Check Supabase wine catalog cache (0 token cost if already enriched)
+    // 1. Check Supabase wine catalog cache (0 token cost if already enriched). La cuvée compte (04/12) :
+    // « Les Clos » et le village ne se gardent pas pareil.
     try {
       final cachedRows = await _client.rpc('find_cached_wine', params: {
         'p_producer': producer,
         'p_name': wineName,
         'p_vintage': vintage,
+        'p_cuvee': cuveeParcel,
       });
       if (cachedRows is List && cachedRows.isNotEmpty) {
         final row = cachedRows.first as Map<String, dynamic>;
@@ -411,6 +431,14 @@ class ScanService {
             'estimated_value_currency': 'EUR',
             'alcohol_pct': (row['alcohol_pct'] as num?)?.toDouble(),
             'ai_summary': row['ai_summary'],
+            // L'apogée du catalogue et ce qu'on en sait (04/12).
+            'is_verified_online': row['is_verified_online'] == true,
+            if (row['external_links'] is Map) ...{
+              for (final cle in const ['apogee_source', 'apogee_confidence', 'apogee_note', 'apogee_sources', 'garde_nm_ans'])
+                if ((row['external_links'] as Map)[cle] != null) cle: (row['external_links'] as Map)[cle],
+            },
+            'elevage_type': row['elevage_type'],
+            'elevage_months': row['elevage_months'],
           };
         }
       }
@@ -418,19 +446,32 @@ class ScanService {
       AppLogger.debug('SCAN_AI', 'find_cached_wine check skipped: $e');
     }
 
+    // Toute l'identité du vin (04/12) : sans le pays, la classification ou la cuvée, le sommelier estimait
+    // la garde d'un vin générique.
     final r = await _ia.appeler('taches-ia', {
       'tache': 'enrichir_fiche',
-      'nom': wineName,
-      if (producer != null) 'producteur': producer,
-      if (vintage != null) 'millesime': vintage,
-      if (region != null) 'region': region,
-      if (appellation != null) 'appellation': appellation,
-      if (wineType != null) 'type': wineType,
+      ...identiteDuVin(
+        nom: wineName,
+        producteur: producer,
+        millesime: vintage,
+        pays: country,
+        region: region,
+        sousRegion: subRegion,
+        appellation: appellation,
+        classification: classification,
+        type: wineType,
+        cuvee: cuveeParcel,
+        alcool: alcoholPct,
+        prix: purchasePrice,
+      ),
       'recherche': avecRecherche,
       'langue': Langue.code,
     }, delai: Duration(seconds: avecRecherche ? 50 : 35));
     final brut = r.ok ? r.donnees!['resultat'] : null;
-    if (brut is Map) return Map<String, dynamic>.from(brut);
+    if (brut is Map) {
+      // Le serveur dit s'il a vraiment cherché en ligne (04/12) : c'est la seule preuve d'une vérification.
+      return {...Map<String, dynamic>.from(brut), 'is_verified_online': avecRecherche && r.donnees!['recherche'] == true};
+    }
     if (r.aDire != null) throw ErreurDite(r.aDire!);
 
     // Curated local enological knowledge fallback (e.g. Domaine de Terrebrune, Bandol, Bordeaux, Bourgogne)
@@ -448,6 +489,90 @@ class ScanService {
     }
 
     throw ErreurDite(tr('le sommelier n\'a pas répondu. Réessayez dans un instant.', 'the sommelier didn\'t answer. Try again in a moment.'));
+  }
+
+  /// L'identité d'un vin telle que `taches-ia` la lit (04/12) : tout ce qui décide de sa garde.
+  static Map<String, dynamic> identiteDuVin({
+    required String nom,
+    String? producteur,
+    int? millesime,
+    String? pays,
+    String? region,
+    String? sousRegion,
+    String? appellation,
+    String? classification,
+    String? type,
+    String? cuvee,
+    double? alcool,
+    double? prix,
+    int? annee,
+  }) {
+    bool plein(String? t) => t != null && t.trim().isNotEmpty;
+    return {
+      'nom': nom,
+      if (plein(producteur)) 'producteur': producteur!.trim(),
+      if (millesime != null) 'millesime': millesime,
+      if (plein(pays)) 'pays': pays!.trim(),
+      if (plein(region)) 'region': region!.trim(),
+      if (plein(sousRegion)) 'sous_region': sousRegion!.trim(),
+      if (plein(appellation)) 'appellation': appellation!.trim(),
+      if (plein(classification)) 'classification': classification!.trim(),
+      if (plein(type)) 'type': type!.trim(),
+      if (plein(cuvee)) 'cuvee': cuvee!.trim(),
+      if (alcool != null) 'alcool': alcool,
+      if (prix != null && prix > 0) 'prix_achat': prix,
+      'annee_en_cours': annee ?? DateTime.now().year,
+    };
+  }
+
+  /// La vérification en ligne de l'apogée d'un vin (04/12, tâche `verifier_apogee`) : le sommelier cherche
+  /// les sources œnologiques (domaine, CellarTracker, Jancis Robinson, RVF, Decanter, Wine Spectator, Guide
+  /// Hachette) et rend la fenêtre, sa phrase, sa confiance, les sources, les cépages et l'élevage. Le serveur
+  /// met aussi à jour la fiche partagée du catalogue : personne ne repaie pour le même vin.
+  Future<Map<String, dynamic>> verifierApogee({
+    required String wineName,
+    String? producer,
+    int? vintage,
+    String? country,
+    String? region,
+    String? subRegion,
+    String? appellation,
+    String? classification,
+    String? wineType,
+    String? cuveeParcel,
+    double? alcoholPct,
+    double? purchasePrice,
+  }) async {
+    final r = await _ia.appeler('taches-ia', {
+      'tache': 'verifier_apogee',
+      ...identiteDuVin(
+        nom: wineName,
+        producteur: producer,
+        millesime: vintage,
+        pays: country,
+        region: region,
+        sousRegion: subRegion,
+        appellation: appellation,
+        classification: classification,
+        type: wineType,
+        cuvee: cuveeParcel,
+        alcool: alcoholPct,
+        prix: purchasePrice,
+      ),
+      'langue': Langue.code,
+    }, delai: const Duration(seconds: 55));
+    final brut = r.ok ? r.donnees!['resultat'] : null;
+    if (brut is Map) {
+      final sources = r.donnees!['sources'];
+      return {
+        ...Map<String, dynamic>.from(brut),
+        'is_verified_online': r.donnees!['recherche'] == true,
+        if (sources is List && sources.isNotEmpty)
+          'apogee_sources': [for (final s in sources) if (s is Map && s['url'] is String) s['url'] as String],
+      };
+    }
+    if (r.aDire != null) throw ErreurDite(r.aDire!);
+    throw ErreurDite(tr('la vérification n\'a pas abouti. Réessayez dans un instant.', 'the check did not go through. Try again in a moment.'));
   }
 
   static Map<String, dynamic>? extractJsonFromText(String rawText) {

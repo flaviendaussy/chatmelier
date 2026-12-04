@@ -10,9 +10,11 @@ import 'package:chatmelier/features/cellar/domain/wine_world/wine_world.dart';
 /// connaître.
 void main() {
   group('🗺️ Couverture', () {
-    test('quinze pays, et la France reste la plus dense', () {
+    test('dix-sept pays, et la France reste la plus dense', () {
+      // Le Liban (Château Musar) et la Géorgie s'ajoutent le 04/12.
       final c = WineWorld.couverture();
-      expect(c.keys.length, equals(15));
+      expect(c.keys.length, equals(17));
+      expect(c.keys, containsAll(['Liban', 'Géorgie']));
       expect(c['France']!.regions, greaterThan(30),
           reason: 'La France concentre le prestige ET le volume : elle mérite sa densité.');
       for (final pays in ['Italie', 'Espagne', 'Portugal', 'Allemagne', 'Autriche',
@@ -122,8 +124,10 @@ void main() {
         ('Nouvelle-Zélande', 'Marlborough', 'white', 3, 10),
         ('Afrique du Sud', 'Stellenbosch', 'red', 12, 28),
       ];
+      // 2017 : un millésime classique dans toutes les zones de `QualiteMillesime` (04/12), pour mesurer
+      // la catégorie seule.
       for (final (pays, app, type, mini, maxi) in cas) {
-        final r = f(type: type, mil: 2020, pays: pays, app: app);
+        final r = f(type: type, mil: 2017, pays: pays, app: app);
         expect(r.fin, inInclusiveRange(mini, maxi),
             reason: '$pays / $app : ${r.fin} ans hors de [$mini, $maxi]');
       }

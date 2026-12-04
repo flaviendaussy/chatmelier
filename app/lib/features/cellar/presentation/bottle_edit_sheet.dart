@@ -291,8 +291,10 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       final name = _nameCtrl.text.trim();
       final producer = _producerCtrl.text.trim().isEmpty ? null : _producerCtrl.text.trim();
       final vintage = int.tryParse(_vintageCtrl.text.trim());
-      final country = _countryCtrl.text.trim().isEmpty ? 'France' : _countryCtrl.text.trim();
-      final region = _regionCtrl.text.trim().isEmpty ? 'Bordeaux' : _regionCtrl.text.trim();
+      // Ni pays ni région inventés (04/12) : un champ vide restait « France », « Bordeaux », et le vin
+      // recevait la garde d'un bordeaux.
+      final country = _countryCtrl.text.trim();
+      final region = _regionCtrl.text.trim();
       final subRegion = _subRegionCtrl.text.trim().isEmpty ? null : _subRegionCtrl.text.trim();
       final appellation = _appellationCtrl.text.trim().isEmpty ? null : _appellationCtrl.text.trim();
       final classification = _classificationCtrl.text.trim().isEmpty ? null : _classificationCtrl.text.trim();
@@ -303,6 +305,17 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       int? peakEnd = int.tryParse(_peakEndCtrl.text.trim());
       int? drinkEnd = int.tryParse(_drinkEndCtrl.text.trim());
 
+      // Les années que la personne a touchées (04/12) : seules elles deviennent « les siennes ». Une valeur
+      // recalculée ici n'est jamais marquée comme saisie — elle figeait une estimation pour toujours.
+      String initiale(int? v) => v == null ? '' : '$v';
+      final touchees = <String>{
+        if (_drinkStartCtrl.text.trim() != initiale(initialWine.drinkStart)) 'ideal_drinking_start',
+        if (_peakStartCtrl.text.trim() != initiale(initialWine.peakStart)) 'peak_drinking_start',
+        if (_peakEndCtrl.text.trim() != initiale(initialWine.peakEnd)) 'peak_drinking_end',
+        if (_drinkEndCtrl.text.trim() != initiale(initialWine.drinkEnd)) 'ideal_drinking_end',
+      };
+      var apogeeCalculee = false;
+
       // If vintage was modified and existing drink dates are inconsistent with the new vintage:
       if (vintage != null) {
         if (drinkStart != null && drinkStart < vintage) drinkStart = null;
@@ -311,18 +324,26 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
         if (peakEnd != null && peakEnd < vintage) peakEnd = null;
 
         if (drinkStart == null || drinkEnd == null) {
+          // Toute l'identité du vin, celle que la fiche affichera (04/12).
           final computed = WineOenologyAdvisor.computeDrinkingWindow(
             wineType: _wineType,
             vintage: vintage,
+            country: country,
             region: region,
+            subRegion: subRegion,
             appellation: appellation,
             classification: classification,
             wineName: name,
+            producer: producer,
+            cuveeParcel: cuveeParcel,
+            grapes: [for (final g in initialWine.grapes) g.name],
+            elevageType: initialWine.elevageType,
           );
           drinkStart ??= computed.drinkStart;
           peakStart ??= computed.peakStart;
           peakEnd ??= computed.peakEnd;
           drinkEnd ??= computed.drinkEnd;
+          apogeeCalculee = true;
         }
       }
 
@@ -346,11 +367,18 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       if (cuveeParcel != initialWine.cuveeParcel) updatedOverrides.add('cuvee_parcel');
       if (alcoholPct != initialWine.alcoholPct) updatedOverrides.add('alcohol_pct');
 
-      // Crucial: Apogee & Garde overrides protection
-      if (drinkStart != initialWine.drinkStart) updatedOverrides.add('ideal_drinking_start');
-      if (peakStart != initialWine.peakStart) updatedOverrides.add('peak_drinking_start');
-      if (peakEnd != initialWine.peakEnd) updatedOverrides.add('peak_drinking_end');
-      if (drinkEnd != initialWine.drinkEnd) updatedOverrides.add('ideal_drinking_end');
+      // Crucial: Apogee & Garde overrides protection — seulement ce que la personne a écrit, et qui tient
+      // (rien avant la vendange, une fin après le début).
+      final saisieValide = !apogeeCalculee || touchees.isEmpty;
+      for (final champ in touchees) {
+        final valeur = switch (champ) {
+          'ideal_drinking_start' => drinkStart,
+          'peak_drinking_start' => peakStart,
+          'peak_drinking_end' => peakEnd,
+          _ => drinkEnd,
+        };
+        if (valeur != null && saisieValide) updatedOverrides.add(champ);
+      }
 
       if (estimatedVal != initialWine.estimatedMarketValue) updatedOverrides.add('estimated_market_value');
       if (tastingNotes != initialWine.tastingNotes) updatedOverrides.add('tasting_notes');
@@ -365,8 +393,8 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
           'producer': producer,
           'vintage': vintage,
           'wine_type': _wineType,
-          'country': country,
-          'region': region,
+          'country': country.isEmpty ? null : country,
+          'region': region.isEmpty ? null : region,
           'sub_region': subRegion,
           'appellation': appellation,
           'classification': classification,
@@ -382,9 +410,18 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
           'grapes': grapes.map((g) => g.toJson()).toList(),
           'user_overrides': updatedOverrides.toList(),
           if (_imageUrl != null) 'image_url': _imageUrl,
+          // Fusionné par le dépôt avec ce que la colonne porte déjà (photo, source de la valeur, apogée).
           'external_links': {
             'user_overrides': updatedOverrides.toList(),
             if (_imageUrl != null) 'image_url': _imageUrl,
+            if (Apogee.saisieParLaPersonne(updatedOverrides)) ...{
+              Apogee.cleSource: SourceApogee.utilisateur.cle,
+              Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
+            } else if (apogeeCalculee) ...{
+              Apogee.cleSource: SourceApogee.estimationStyle.cle,
+              Apogee.cleConfiance: 'faible',
+              Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
+            },
           },
         },
       );

@@ -224,9 +224,11 @@ enum CellarSortBy {
   /// Sort a list of bottles in-place based on this criterion
   /// Order: drinkSoon (1) -> inPeak (2) -> aging (3) -> tooYoung (4) -> pastPeak (5) -> unknown (6)
   static int _prioriteDeMaturite(Bottle b) {
-    final s = b.wine?.windowStatus;
-    if (s == null) return 6;
-    switch (s) {
+    if (b.wine == null) return 6;
+    switch (b.windowStatus) {
+      // Sans apogée (spiritueux, muté oxydatif) : avec les inconnus, en fin de liste (04/12).
+      case DrinkWindowStatus.notApplicable:
+        return 6;
       case DrinkWindowStatus.drinkSoon:
         return 1;
       case DrinkWindowStatus.inPeak:

@@ -14,10 +14,13 @@ enum WineTier {
   /// Le cas courant, sans mention particulière.
   standard,
 
-  /// Une mention qui engage : Réserve, Vieilles Vignes, Crianza, Superiore.
+  /// Une mention qui engage : Réserve, Vieilles Vignes, Superiore.
   superieur,
 
-  /// Le haut de l'appellation : cru classé, grand cru, Gran Reserva, Riserva.
+  /// Le haut de gamme sans être le sommet : premier cru, Riserva, Reserva espagnole (04/12).
+  premierCru,
+
+  /// Le haut de l'appellation : grand cru, cru classé, Gran Reserva, TBA, Vintage Port.
   sommet,
 }
 
@@ -41,18 +44,25 @@ class AgingProfile {
 
   /// Applique le rang du vin. Les facteurs sont volontairement modestes : le rang
   /// module une longévité, il ne la transforme pas. Un Bourgogne village de haut rang
-  /// ne devient pas un grand cru.
+  /// ne devient pas un grand cru. Modérés le 04/12 (1,35 et 1,9 avant) : un Saint-Émilion
+  /// grand cru recevait vingt-deux ans, un Gavi DOCG huit.
   AgingProfile pourRang(WineTier rang) {
     final f = switch (rang) {
       WineTier.entree => 0.6,
       WineTier.standard => 1.0,
-      WineTier.superieur => 1.35,
-      WineTier.sommet => 1.9,
+      WineTier.superieur => 1.15,
+      WineTier.premierCru => 1.3,
+      WineTier.sommet => 1.55,
     };
+    return fois(f, suffixe: rang.name);
+  }
+
+  /// La même fenêtre, ses durées multipliées par [f] (rang, qualité du millésime).
+  AgingProfile fois(double f, {String? suffixe}) {
     if (f == 1.0) return this;
     int e(int v) => (v * f).round();
     return AgingProfile(
-      id: '$id:${rang.name}',
+      id: '$id:${suffixe ?? f.toStringAsFixed(2)}',
       libelle: libelle,
       debut: e(debut).clamp(0, 30),
       picDebut: e(picDebut).clamp(1, 60),
@@ -84,14 +94,18 @@ class AgingReference {
     String? classification,
     String? appellation,
     String? producteur,
+    String? sousRegion,
+    String? cuvee,
+    String? type,
   }) {
     // Les mots du producteur ne disent rien du rang de la cuvée : « Réserve des
     // Hospitaliers » est une cave coopérative, pas une réserve. Son Cairanne recevait la
     // garde d'une cuvée de réserve (× 1,35), 01/10.
-    var n = _norm(nom);
+    var n = '${_norm(nom)} ${_norm(cuvee)}';
     final p = _norm(producteur).trim();
     if (p.length >= 4 && n.contains(p)) n = n.replaceAll(p, ' ');
-    final t = '$n ${_norm(classification)} ${_norm(appellation)}';
+    final t = '$n ${_norm(classification)} ${_norm(appellation)} ${_norm(sousRegion)}';
+    final couleur = _couleurDe(type);
 
     // « Saint-Émilion grand cru » est une APPELLATION, pas un classement : sans ce cas,
     // tout Saint-Émilion grand cru passait au rang des grands crus classés (× 1,9).
@@ -108,10 +122,12 @@ class AgingReference {
     // Cherché avant le sommet : sa classification dit souvent « Second vin de Grand Cru
     // Classé », et « grand cru classe » le rangeait au sommet — trente-huit ans de garde
     // pour Sarget de Gruaud Larose (01/10).
+    // Sans « la petite », « fleur de », « moulin de » (04/12) : « Château La Fleur de Boüard », « Moulin
+    // de la Lagune », « Château La Petite Église » sont des vins à part entière, pas des seconds vins.
     const secondVin = [
-      'les hauts de', 'le petit', 'la petite', 'esprit de', 'second vin',
+      'les hauts de', 'le petit', 'esprit de', 'second vin',
       'reserve de la', 'pagodes de', 'clarence de', 'carruades',
-      'chapelle de', 'fleur de', 'moulin de', 'alter ego',
+      'chapelle de', 'alter ego',
       // Relevé le 30/09 : « Sarget de Gruaud Larose » recevait la garde d'un grand vin.
       'sarget de', 'pavillon rouge', 'forts de latour', 'dame de montrose',
       'fiefs de lagrange', 'tourelles de longueville', 'croix de beaucaillou',
@@ -122,35 +138,50 @@ class AgingReference {
       if (t.contains(m)) return WineTier.entree;
     }
 
+    // Un porto « Late Bottled Vintage » n'est pas un vintage : prêt à sa sortie, il se garde bien moins (04/12).
+    if (t.contains('late bottled') || RegExp(r'\blbv\b').hasMatch(t)) return WineTier.entree;
+
+    // Un cru classé de Côtes de Provence (1955) en blanc ou en rosé reste un vin de l'année ou presque :
+    // le classement dit le domaine, pas la garde de ses rosés (04/12).
+    final provence = t.contains('cotes de provence') || t.contains('provence');
+    final sommetPermis = !(provence && (couleur == 'rose' || couleur == 'white'));
+
     const sommet = [
       'grand cru', 'gran reserva', 'premier grand cru', '1er grand cru',
-      'grand cru classe', 'cru classe', 'riserva', 'gran seleccion', 'gran selezione',
-      'premier cru', '1er cru', 'vendanges tardives', 'selection de grains',
-      'trockenbeerenauslese', 'beerenauslese', 'auslese', 'vintage port',
+      'grand cru classe', 'cru classe', 'gran seleccion', 'gran selezione',
+      'vendanges tardives', 'selection de grains',
+      'trockenbeerenauslese', 'beerenauslese', 'vintage port',
       'garrafeira', 'vin jaune', 'chateau-chalon', 'chateau chalon',
     ];
     for (final m in sommet) {
-      if (t.contains(m)) return WineTier.sommet;
+      if (t.contains(m)) return sommetPermis ? WineTier.sommet : WineTier.standard;
     }
 
-    // « DOCG » est une mention d'appellation, pas de rang : un Chianti DOCG de base se
-    // boit dans ses cinq ans. Elle était classée au sommet (× 1,9) jusqu'au 30/09.
+    // Le premier cru, la Riserva italienne, l'Auslese : au-dessus du vin courant, sous le sommet (× 1,3,
+    // 04/12). La Reserva espagnole reste « supérieure » : un cran sous la Gran Reserva.
+    const premierCru = ['premier cru', '1er cru', 'riserva', 'auslese'];
+    for (final m in premierCru) {
+      if (t.contains(m)) return WineTier.premierCru;
+    }
+
+    // « DOCG », « Classico », « Kabinett » sont des mentions d'appellation ou de maturité, pas de rang
+    // de garde : un Gavi DOCG ou un Chianti Classico de base se boivent dans leurs cinq ans, un Kabinett
+    // est le plus léger des Prädikat (04/12).
     const superieur = [
       'reserva', 'reserve', 'vieilles vignes', 'old vine', 'superiore',
-      'superior', 'spatlese', 'kabinett', 'classico',
-      'vieille vigne', 'grande cuvee', 'tete de cuvee', 'docg',
+      'superior', 'spatlese',
+      'vieille vigne', 'grande cuvee', 'tete de cuvee',
     ];
 
     for (final m in superieur) {
       if (t.contains(m)) return WineTier.superieur;
     }
 
-    // « Crianza » n'est PAS un rang supérieur : c'est le premier échelon de
-    // vieillissement espagnol, sous Reserva et Gran Reserva. Le classer en supérieur
-    // donnait vingt-sept ans à un Ribera del Duero Crianza, qui en tient cinq à douze.
+    // « Crianza » n'est ni un rang supérieur ni une entrée de gamme : c'est le premier échelon
+    // de vieillissement espagnol, la garde ordinaire de son appellation (04/12 : il réduisait
+    // un Ribera Crianza à sept ans).
     const entree = [
       'joven', 'primeur', 'nouveau', 'novello', 'vin de soif', 'glou',
-      'crianza',
     ];
     for (final m in entree) {
       if (t.contains(m)) return WineTier.entree;
@@ -172,28 +203,27 @@ class AgingReference {
     List<String> cepages = const [],
   }) {
     final couleur = _couleurDe(type);
-
-    // La base de régions est la seule table de longévité.
-    //
-    // Une seconde table vivait ici, franco-centrée, gardée « en second rideau ». Mesuré
-    // ensuite : sur 144 alias, elle ne répondait JAMAIS — la base la masquait
-    // intégralement. Quatre cents lignes de données mortes qui auraient divergé à la
-    // première correction, sans que rien ne le signale. Retirée.
-    //
-    // Le vrai dernier recours n'est pas ici mais dans `computeDrinkingWindow`, qui
-    // estime par couleur quand plus rien ne correspond.
-    final region0 = WineWorld.region(
-      pays: pays,
-      region: '${region ?? ''} ${sousRegion ?? ''}',
-      appellation: appellation,
-      cepages: cepages,
-    );
-    // Pas de profil pour cette couleur dans la région (un rosé du Languedoc), ou aucune
-    // région reconnue : la couleur sert d'enveloppe. Sans elle, la fenêtre donnée par
-    // l'IA passait telle quelle, sans rien à quoi la confronter — un rosé « à garder
-    // quatorze ans » s'affichait sans broncher (30/09).
-    return region0?.longevitePour(couleur) ?? _parCouleur[couleur];
+    return regionDe(pays: pays, region: region, sousRegion: sousRegion, appellation: appellation, cepages: cepages)
+            ?.longevitePour(couleur) ??
+        _parCouleur[couleur];
   }
+
+  /// La région de la base où se range ce vin, sans jamais la deviner par le cépage (04/12) : un IGP du
+  /// Mont-Caume en grenache-syrah n'est pas un Châteauneuf-du-Pape, un Ribera sans pays n'est pas un Médoc.
+  static RegionVin? regionDe({
+    String? pays,
+    String? region,
+    String? sousRegion,
+    String? appellation,
+    List<String> cepages = const [],
+  }) =>
+      WineWorld.region(
+        pays: pays,
+        region: '${region ?? ''} ${sousRegion ?? ''}',
+        appellation: appellation,
+        cepages: cepages,
+        parCepage: false,
+      );
 
   /// La longévité d'un vin ordinaire de chaque couleur, faute de mieux.
   static const Map<String, AgingProfile> _parCouleur = {
@@ -202,10 +232,14 @@ class AgingReference {
     'rose': AgingProfile(id: 'generique_rose', libelle: 'Rosé', debut: 0, picDebut: 1, picFin: 2, fin: 3),
     'sparkling': AgingProfile(id: 'generique_bulles', libelle: 'Effervescent', debut: 0, picDebut: 1, picFin: 3, fin: 5),
     'sweet': AgingProfile(id: 'generique_doux', libelle: 'Vin doux', debut: 1, picDebut: 3, picFin: 10, fin: 15),
+    // 04/12 : un vin orange (macération) se boit de un à sept ans ; un muté millésimé (porto vintage,
+    // banyuls rimage) se garde longtemps. Sans eux, ils tombaient dans l'ancienne chaîne de règles.
+    'orange': AgingProfile(id: 'generique_orange', libelle: 'Vin orange', debut: 1, picDebut: 2, picFin: 5, fin: 7),
+    'fortified': AgingProfile(id: 'generique_mute', libelle: 'Vin muté', debut: 3, picDebut: 8, picFin: 20, fin: 30),
   };
 
   /// La couleur d'un vin telle que la base la décrit : 'red', 'white', 'rose',
-  /// 'sparkling', 'sweet' ou 'fortified'.
+  /// 'sparkling', 'sweet', 'fortified' ou 'orange'.
   static String couleurDe(String? type) => _couleurDe(type);
 
   /// Normalise le type en une couleur connue de la table.
@@ -223,6 +257,7 @@ class AgingReference {
     if (t.contains('bulle') || t.contains('sparkl') || t.contains('effervesc')) {
       return 'sparkling';
     }
+    if (t.contains('orange')) return 'orange';
     if (t.contains('ros')) return 'rose';
     if (t.contains('blanc') || t.contains('white')) return 'white';
     return 'red';

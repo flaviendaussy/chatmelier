@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/cellar/domain/bottle.dart';
 import '../../features/cellar/domain/cellar_furniture.dart';
 import '../../features/cellar/domain/wine.dart';
+import '../../features/cellar/domain/wine_service_advisor.dart';
 import '../../features/cellar/domain/wine_image_service.dart';
 import '../../features/cellar/data/favorite_wines_service.dart';
 import '../utils/currency_helper.dart';
@@ -36,6 +37,8 @@ class BottleCard extends StatelessWidget {
         return trSi(isFr, 'Trop jeune', 'Too Young');
       case DrinkWindowStatus.pastPeak:
         return trSi(isFr, 'Passé', 'Past Peak');
+      case DrinkWindowStatus.notApplicable:
+        return trSi(isFr, 'Sans apogée', 'No peak');
     }
   }
 
@@ -56,7 +59,9 @@ class BottleCard extends StatelessWidget {
       vintageStr = trSi(isFr, 'NM', 'NV');
     }
     final photo = WineImageService.resolveBottleDisplayImage(bottle, wine);
-    final status = wine?.windowStatus ?? DrinkWindowStatus.inPeak;
+    final status = wine == null ? DrinkWindowStatus.inPeak : bottle.windowStatus;
+    // La jauge d'un vin millésimé qui a une garde (04/12) : ni spiritueux, ni muté oxydatif, ni sans millésime.
+    final fenetre = wine != null && wine.vintage != null && status.aUneGarde ? bottle.fenetreEffective : null;
     // Sur la photo assombrie : les couleurs claires du statut, celles de la jauge.
     final maturityColor = status.color;
     final maturityText = _getMaturityLabel(status, isFr);
@@ -327,16 +332,19 @@ class BottleCard extends StatelessWidget {
                     const Spacer(),
 
                     // Maturity Color Bar (wines only - spirits do not age in bottle)
-                    if (wine != null && !wine.isSpirit && !wine.tracksFillLevel && !bottle.tracksFillLevel) ...[
+                    if (wine != null && fenetre != null && !wine.tracksFillLevel && !bottle.tracksFillLevel) ...[
                       // Les années au bout de la ligne de l'état, et la jauge sur toute la
                       // largeur de la tuile (retours du 08/10). Ce sont les années de la
                       // fenêtre effective — celle que dessine la jauge — et non les valeurs
                       // brutes, qui peuvent la contredire.
                       MaturityColorbar(
                         wine: wine,
+                        fenetre: fenetre,
+                        statut: status,
                         width: double.infinity,
                         height: 5,
-                        fin: wine.peakStart != null && wine.peakEnd != null ? _finDeLaJauge(wine) : null,
+                        // Les années de la fenêtre effective, même quand la fiche n'en porte pas (04/12).
+                        fin: _finDeLaJauge(fenetre, status),
                       ),
                       const SizedBox(height: 6),
                     ] else if (bottle.tracksFillLevel || (wine?.tracksFillLevel ?? false)) ...[
@@ -407,9 +415,8 @@ class BottleCard extends StatelessWidget {
 /// Ce qu'on lit au bout de la jauge : les années de l'apogée, sauf pour un vin qui l'a
 /// passée mais se boit encore — « À boire vite · 2018-2023 » se lisait comme une
 /// contradiction en 2026 (revue du 20/10) : on dit jusqu'à quand.
-String _finDeLaJauge(Wine wine) {
-  final f = wine.fenetreEffective;
-  if (wine.windowStatus == DrinkWindowStatus.drinkSoon) {
+String _finDeLaJauge(WineDrinkingWindowData f, DrinkWindowStatus statut) {
+  if (statut == DrinkWindowStatus.drinkSoon) {
     return tr('d\'ici {an}', 'by {an}', {'an': f.drinkEnd});
   }
   return '${f.peakStart}-${f.peakEnd}';

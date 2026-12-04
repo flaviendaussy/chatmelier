@@ -3,7 +3,10 @@ import 'type_de_vin.dart';
 import 'wine_service_advisor.dart';
 import '../../../shared/utils/langue.dart';
 
-enum DrinkWindowStatus { tooYoung, aging, inPeak, drinkSoon, pastPeak }
+/// Où en est un vin dans sa garde. [notApplicable] (04/12) : un spiritueux, une liqueur, un muté oxydatif
+/// (tawny, madère, xérès) n'a pas d'apogée à attendre — il n'entre ni dans les compteurs de maturité, ni
+/// dans les tris, ni dans le rendez-vous d'apogée. Ils étaient tous « à l'apogée ».
+enum DrinkWindowStatus { tooYoung, aging, inPeak, drinkSoon, pastPeak, notApplicable }
 
 extension DrinkWindowStatusX on DrinkWindowStatus {
   /// Le nom du statut, en deux langues côte à côte (les autres dans les catalogues).
@@ -13,7 +16,11 @@ extension DrinkWindowStatusX on DrinkWindowStatus {
         DrinkWindowStatus.inPeak => const Phrase('À l\'apogée', 'At Peak'),
         DrinkWindowStatus.drinkSoon => const Phrase('À boire vite', 'Drink Soon'),
         DrinkWindowStatus.pastPeak => const Phrase('Passé', 'Past Peak'),
+        DrinkWindowStatus.notApplicable => const Phrase('Sans apogée', 'No peak'),
       };
+
+  /// Un statut de garde, qui compte dans la maturité de la cave (tout sauf [DrinkWindowStatus.notApplicable]).
+  bool get aUneGarde => this != DrinkWindowStatus.notApplicable;
 
   String get labelFr => phrase.fr;
 
@@ -31,6 +38,8 @@ extension DrinkWindowStatusX on DrinkWindowStatus {
         return const Color(0xFFFFB74D); // Warm orange
       case DrinkWindowStatus.pastPeak:
         return const Color(0xFFE53935); // Crimson red
+      case DrinkWindowStatus.notApplicable:
+        return const Color(0xFF9E9E9E); // Neutral grey
     }
   }
 }
@@ -195,6 +204,34 @@ class Wine {
   /// sans source ni saisie par la personne n'est plus gardée : elle était inventée.
   final String? valeurSource;
 
+  /// `wines.external_links` tel que lu (04/12) : réécrit en entier, sans perdre une clé qu'une autre
+  /// version de l'app ou le serveur y a mise (photo, source de la valeur, métadonnées d'apogée).
+  final Map<String, dynamic> liensExternes;
+
+  /// D'où vient l'apogée enregistrée : 'utilisateur', 'sources_web', 'ia_sommelier', 'estimation_style'.
+  String? get apogeeSource => liensExternes[Apogee.cleSource] as String?;
+
+  /// 'haute', 'moyenne' ou 'faible'.
+  String? get apogeeConfiance => liensExternes[Apogee.cleConfiance] as String?;
+
+  /// Une phrase qui justifie la fenêtre.
+  String? get apogeeNote {
+    final n = liensExternes[Apogee.cleNote];
+    return n is String && n.trim().isNotEmpty ? n.trim() : null;
+  }
+
+  /// Les sources œnologiques citées par la vérification en ligne.
+  List<String> get apogeeSources =>
+      [for (final x in (liensExternes[Apogee.cleSources] as List?) ?? const []) if (x is String && x.isNotEmpty) x];
+
+  DateTime? get apogeeCalculeeLe => DateTime.tryParse('${liensExternes[Apogee.cleCalculeeLe] ?? ''}');
+
+  /// La garde d'un vin sans millésime, en années après l'achat (1 à 10).
+  int? get gardeNmAns => Apogee.gardeLue(liensExternes[Apogee.cleGardeNm]);
+
+  /// La personne a écrit l'apogée elle-même : rien ne la réécrit.
+  bool get apogeeSaisie => Apogee.saisieParLaPersonne(userOverrides);
+
   /// Une valeur qu'on peut montrer : sourcée, ou saisie par la personne elle-même.
   /// `isVerifiedOnline` n'en fait plus partie : l'app le posait après chaque
   /// enrichissement par l'IA, qui ne vérifiait rien (30/09).
@@ -244,6 +281,7 @@ class Wine {
     this.imageUrl,
     this.userOverrides = const [],
     this.valeurSource,
+    this.liensExternes = const {},
   });
 
   factory Wine.fromJson(Map<String, dynamic> json) {
@@ -327,6 +365,7 @@ class Wine {
               ? ((json['external_links'] as Map)['user_overrides'] as List<dynamic>).map((e) => e.toString()).toList()
               : const []),
       valeurSource: json['external_links'] is Map ? (json['external_links'] as Map)['valeur_source'] as String? : null,
+      liensExternes: json['external_links'] is Map ? Map<String, dynamic>.from(json['external_links'] as Map) : const {},
     );
   }
 
@@ -464,6 +503,13 @@ class Wine {
   /// is tracked instead of an oenological wine drinking window / apogée.
   bool get tracksFillLevel => isSpirit || isFortified;
 
+  /// Un muté oxydatif : tawny, colheita, madère, xérès, marsala, rancio (04/12).
+  bool get estMuteOxydatif => isFortified && Apogee.muteOxydatif('$name ${producer ?? ''} ${appellation ?? ''} ${cuveeParcel ?? ''} $type');
+
+  /// Pas d'apogée à attendre (04/12) : un spiritueux, une liqueur, un muté sans millésime ou oxydatif. Un
+  /// porto vintage ou un banyuls rimage, eux, en ont une.
+  bool get sansFenetreDeGarde => isSpirit || (isFortified && (vintage == null || estMuteOxydatif));
+
   /// La fenêtre de garde effective de ce vin, corrigée.
   ///
   /// **Un seul chemin de calcul.** Il en existait trois : la courbe de la fiche, cette
@@ -483,91 +529,49 @@ class Wine {
     final annee = DateTime.now().year;
     final dejaLa = _fenetres[this];
     if (dejaLa != null && dejaLa.$1 == annee) return dejaLa.$2;
-    final fenetre = WineOenologyAdvisor.computeDrinkingWindow(
-      wineType: type,
-      vintage: vintage,
-      country: country,
-      region: region,
-      appellation: appellation,
-      classification: classification,
-      wineName: name,
-      producer: producer,
-      grapes: grapes.map((g) => g.name).toList(),
-      explicitDrinkStart: drinkStart,
-      explicitDrinkEnd: drinkEnd,
-      explicitPeakStart: peakStart,
-      explicitPeakEnd: peakEnd,
-    );
+    final fenetre = fenetreEn(annee);
     _fenetres[this] = (annee, fenetre);
     return fenetre;
   }
 
+  /// La fenêtre telle qu'elle se calcule en [annee] (les essais la figent).
+  WineDrinkingWindowData fenetreEn(int annee) => WineOenologyAdvisor.computeDrinkingWindow(
+        wineType: type,
+        vintage: vintage,
+        country: country,
+        region: region,
+        subRegion: subRegion,
+        appellation: appellation,
+        classification: classification,
+        wineName: name,
+        producer: producer,
+        cuveeParcel: cuveeParcel,
+        grapes: grapes.map((g) => g.name).toList(),
+        explicitDrinkStart: drinkStart,
+        explicitDrinkEnd: drinkEnd,
+        explicitPeakStart: peakStart,
+        explicitPeakEnd: peakEnd,
+        userOverrides: userOverrides,
+        apogeeSource: apogeeSource,
+        apogeeConfidence: apogeeConfiance,
+        apogeeNote: apogeeNote,
+        gardeNmAns: gardeNmAns,
+        elevageType: elevageType,
+        annee: annee,
+      );
+
   static final Expando<(int, WineDrinkingWindowData)> _fenetres = Expando('fenetreEffective');
 
-  DrinkWindowStatus get windowStatus {
-    final currentYear = DateTime.now().year;
+  /// Où en est le vin cette année. Sans millésime, la fenêtre compte depuis aujourd'hui (la bouteille, elle,
+  /// la recale sur son entrée en cave : `Bottle.windowStatus`).
+  DrinkWindowStatus get windowStatus => statutEn(DateTime.now().year);
 
-    // Les vins dont on suit le niveau plutôt que l'apogée — spiritueux, vins mutés —
-    // n'ont pas de fenêtre de garde au sens où l'entend cet écran.
-    if (tracksFillLevel) return DrinkWindowStatus.inPeak;
-
-    final f = fenetreEffective;
-    final effectiveDrinkStart = f.drinkStart;
-    final effectiveDrinkEnd = f.drinkEnd;
-    final effectivePeakStart = f.peakStart;
-    final effectivePeakEnd = f.peakEnd;
-
-    final start = effectiveDrinkStart;
-    final end = effectiveDrinkEnd;
-    final totalSpan = end - start;
-
-    int pStart = effectivePeakStart;
-    int pEnd = effectivePeakEnd;
-    if (pEnd < pStart) pEnd = pStart;
-
-    // -------------------------------------------------------------------------
-    // ADAPTIVE ENOLOGICAL RULES:
-    // A 2-year wine vs a 30-year wine have fundamentally different tolerances!
-    // -------------------------------------------------------------------------
-
-    if (totalSpan <= 2) {
-      // Very short lifespan (1-2 years, e.g. primeur, light rosé)
-      if (currentYear < start) return DrinkWindowStatus.tooYoung;
-      if (currentYear >= pStart && currentYear <= pEnd) return DrinkWindowStatus.inPeak;
-      if (currentYear <= end) return DrinkWindowStatus.drinkSoon;
-      return DrinkWindowStatus.pastPeak;
-    }
-
-    if (totalSpan <= 5) {
-      // Short lifespan (3-5 years, e.g. fresh whites, standard rosés, light reds)
-      if (currentYear < start) return DrinkWindowStatus.tooYoung;
-      if (currentYear < pStart) return DrinkWindowStatus.aging;
-      if (currentYear >= pStart && currentYear <= pEnd) return DrinkWindowStatus.inPeak;
-      if (currentYear <= end) return DrinkWindowStatus.drinkSoon;
-      return DrinkWindowStatus.pastPeak;
-    }
-
-    // Medium to Long lifespan (6+ years up to 30+ years)
-    if (currentYear < start) {
-      if ((start - currentYear) >= 3) {
-        return DrinkWindowStatus.tooYoung;
-      }
-      return DrinkWindowStatus.aging;
-    }
-
-    if (currentYear < pStart) {
-      return DrinkWindowStatus.aging;
-    }
-
-    if (currentYear >= pStart && currentYear <= pEnd) {
-      return DrinkWindowStatus.inPeak;
-    }
-
-    if (currentYear <= end) {
-      return DrinkWindowStatus.drinkSoon;
-    }
-
-    return DrinkWindowStatus.pastPeak;
+  DrinkWindowStatus statutEn(int annee) {
+    // Les spiritueux, liqueurs et mutés oxydatifs n'ont pas de garde au sens de cet écran (04/12 : ils
+    // étaient tous « à l'apogée », et gonflaient les compteurs).
+    if (sansFenetreDeGarde) return DrinkWindowStatus.notApplicable;
+    final f = annee == DateTime.now().year ? fenetreEffective : fenetreEn(annee);
+    return f.statutEn(annee);
   }
 
   String get fullDisplayName {
@@ -625,8 +629,9 @@ class Wine {
     if (userOverrides.isNotEmpty) 'user_overrides': userOverrides,
     // La source de la valeur voyage même sans champ saisi : sinon une valeur sourcée
     // disparaîtrait du cache hors ligne au premier aller-retour.
-    if (userOverrides.isNotEmpty || valeurSource != null)
+    if (userOverrides.isNotEmpty || valeurSource != null || liensExternes.isNotEmpty)
       'external_links': {
+        ...liensExternes,
         if (userOverrides.isNotEmpty) 'user_overrides': userOverrides,
         if (valeurSource != null) 'valeur_source': valeurSource,
       },
@@ -671,6 +676,7 @@ class Wine {
     String? imageUrl,
     List<String>? userOverrides,
     String? valeurSource,
+    Map<String, dynamic>? liensExternes,
   }) {
     return Wine(
       id: id ?? this.id,
@@ -711,6 +717,7 @@ class Wine {
       imageUrl: imageUrl ?? this.imageUrl,
       userOverrides: userOverrides ?? this.userOverrides,
       valeurSource: valeurSource ?? this.valeurSource,
+      liensExternes: liensExternes ?? this.liensExternes,
     );
   }
 }

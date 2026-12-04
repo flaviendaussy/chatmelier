@@ -1,7 +1,13 @@
 import 'dart:math' as math;
 import 'aging_reference.dart';
+import 'apogee.dart';
+import 'bottle_size.dart';
+import 'qualite_millesime.dart';
+import 'wine.dart';
 import 'wine_world/wine_world.dart';
 import '../../../shared/utils/langue.dart';
+
+export 'apogee.dart' show SourceApogee, Apogee;
 
 class WineServiceAdvice {
   final int minTemp;
@@ -366,6 +372,21 @@ class WineDrinkingWindowData {
   final int maxYear;
   final String agingPotentialText;
 
+  /// D'où vient la fenêtre (04/12) : la personne, une recherche, le sommelier, ou l'estimation locale.
+  final SourceApogee source;
+
+  /// Ce que la source en dit : 'haute', 'moyenne' ou 'faible' ; nulle si elle ne le dit pas.
+  final String? confiance;
+
+  /// Une phrase qui dit pourquoi (millésime, élevage, délai de sortie, garde du domaine).
+  final String? note;
+
+  /// Un vin sans millésime : la fenêtre compte depuis l'entrée en cave, pas depuis une vendange.
+  final bool sansMillesime;
+
+  /// Le format pour lequel la fenêtre a été ajustée (« 1.5L »), nul pour une bouteille de 75 cl.
+  final String? format;
+
   const WineDrinkingWindowData({
     required this.vintage,
     required this.drinkStart,
@@ -374,413 +395,349 @@ class WineDrinkingWindowData {
     required this.peakEnd,
     required this.maxYear,
     required this.agingPotentialText,
+    this.source = SourceApogee.estimationStyle,
+    this.confiance,
+    this.note,
+    this.sansMillesime = false,
+    this.format,
   });
+
+  /// Une fenêtre aux bornes rangées : millésime ≤ début ≤ début du pic ≤ fin du pic ≤ fin (04/12). Une
+  /// apogée qui déborde la fenêtre y est ramenée, un pic à l'envers redressé.
+  factory WineDrinkingWindowData.ordonnee({
+    required int vintage,
+    required int drinkStart,
+    required int drinkEnd,
+    required int peakStart,
+    required int peakEnd,
+    required int annee,
+    required String agingPotentialText,
+    SourceApogee source = SourceApogee.estimationStyle,
+    String? confiance,
+    String? note,
+    bool sansMillesime = false,
+    String? format,
+  }) {
+    final debut = math.max(drinkStart, vintage);
+    final fin = math.max(drinkEnd, debut);
+    final pic1 = peakStart.clamp(debut, fin);
+    final pic2 = math.max(peakEnd, pic1).clamp(pic1, fin);
+    return WineDrinkingWindowData(
+      vintage: vintage,
+      drinkStart: debut,
+      drinkEnd: fin,
+      peakStart: pic1,
+      peakEnd: pic2,
+      maxYear: math.max(fin + 4, annee + 2),
+      agingPotentialText: agingPotentialText,
+      source: source,
+      confiance: confiance,
+      note: note,
+      sansMillesime: sansMillesime,
+      format: format,
+    );
+  }
+
+  WineDrinkingWindowData _avec({
+    required int drinkStart,
+    required int drinkEnd,
+    required int peakStart,
+    required int peakEnd,
+    String? format,
+  }) =>
+      WineDrinkingWindowData(
+        vintage: vintage,
+        drinkStart: drinkStart,
+        drinkEnd: drinkEnd,
+        peakStart: peakStart,
+        peakEnd: peakEnd,
+        maxYear: maxYear,
+        agingPotentialText: agingPotentialText,
+        source: source,
+        confiance: confiance,
+        note: note,
+        sansMillesime: sansMillesime,
+        format: format ?? this.format,
+      );
+
+  /// Où en est le vin en [annee] (04/12) :
+  ///  - avant le début : trop jeune, ou « en garde » s'il s'ouvre dans moins de trois ans (garde longue) ;
+  ///  - avant le pic : en garde ; pendant le pic : à l'apogée ;
+  ///  - après le pic : « à boire vite » seulement dans le dernier tiers qui reste avant la fin (deux ans
+  ///    au moins) — plus quinze ans avant la fin d'un grand vin —, sinon toujours à l'apogée ;
+  ///  - après la fin : passé.
+  DrinkWindowStatus statutEn(int annee) {
+    if (annee < drinkStart) {
+      return drinkEnd - drinkStart > 5 && drinkStart - annee < 3 ? DrinkWindowStatus.aging : DrinkWindowStatus.tooYoung;
+    }
+    if (annee < peakStart) return DrinkWindowStatus.aging;
+    if (annee <= peakEnd) return DrinkWindowStatus.inPeak;
+    if (annee > drinkEnd) return DrinkWindowStatus.pastPeak;
+    final dernierTiers = math.max(2, ((drinkEnd - peakEnd) / 3).round());
+    return drinkEnd - annee <= dernierTiers ? DrinkWindowStatus.drinkSoon : DrinkWindowStatus.inPeak;
+  }
+
+  /// Le facteur de garde d'un format (04/12) : une demi-bouteille vieillit plus vite, un magnum plus
+  /// lentement. 37,5 cl × 0,72 ; 75 cl × 1 ; magnum × 1,35 ; 3 L et plus × 1,55 ; entre deux, au prorata.
+  static double facteurDeFormat(String? bottleSize) {
+    final litres = BottleSize.fromCode(bottleSize ?? BottleSize.defaultCode).volumeLiters;
+    const points = [(0.375, 0.72), (0.75, 1.0), (1.5, 1.35), (3.0, 1.55)];
+    if (litres <= points.first.$1) return points.first.$2;
+    if (litres >= points.last.$1) return points.last.$2;
+    for (var i = 0; i + 1 < points.length; i++) {
+      final (l1, f1) = points[i];
+      final (l2, f2) = points[i + 1];
+      if (litres <= l2) return f1 + (f2 - f1) * (litres - l1) / (l2 - l1);
+    }
+    return 1.0;
+  }
+
+  /// La même fenêtre pour une bouteille de [bottleSize] : ses durées depuis le millésime multipliées par
+  /// [facteurDeFormat]. Une fenêtre écrite par la personne, ou sans millésime, ne bouge pas.
+  WineDrinkingWindowData fenetrePourFormat(String? bottleSize) {
+    final f = facteurDeFormat(bottleSize);
+    if (f == 1.0 || source == SourceApogee.utilisateur || sansMillesime) return this;
+    int e(int annee) => vintage + ((annee - vintage) * f).round();
+    final debut = e(drinkStart);
+    final fin = math.max(e(drinkEnd), debut);
+    final pic1 = e(peakStart).clamp(debut, fin);
+    final pic2 = e(peakEnd).clamp(pic1, fin);
+    return _avec(drinkStart: debut, drinkEnd: fin, peakStart: pic1, peakEnd: pic2, format: bottleSize);
+  }
+
+  /// La courbe du même vin gardé en appartement ou dans un placard, entre 18 et 20 °C (04/12) : il s'ouvre
+  /// plus tôt (× 0,72 sur le délai d'ouverture) et décline plus vite (× 0,65 sur le pic et la fin), toujours
+  /// avant la courbe de la cave fraîche — millésime ≤ début ≤ pic ≤ fin du pic ≤ fin < fin en cave.
+  WineDrinkingWindowData pourAppartement() {
+    int e(int annee, double f) => vintage + ((annee - vintage) * f).round();
+    final cave = drinkEnd - vintage;
+    // La fin recule toujours d'un an au moins, sans précéder le millésime.
+    final fin = cave >= 1 ? math.min(e(drinkEnd, 0.65), drinkEnd - 1).clamp(vintage, drinkEnd) : drinkEnd;
+    final debut = math.min(e(drinkStart, 0.72), fin).clamp(vintage, fin);
+    final pic2 = math.min(e(peakEnd, 0.65), fin).clamp(debut, fin);
+    final pic1 = math.min(e(peakStart, 0.65), pic2).clamp(debut, pic2);
+    return _avec(drinkStart: debut, drinkEnd: fin, peakStart: pic1, peakEnd: pic2);
+  }
 }
 
 class WineOenologyAdvisor {
+  /// La fenêtre de garde d'un vin, selon la hiérarchie de vérité (04/12) :
+  ///
+  ///  1. la fenêtre écrite par la personne ([userOverrides]) est sacrée : seulement vérifié que rien ne
+  ///     commence avant la vendange et que la fin suit le début ;
+  ///  2. la fenêtre en base, vérifiée en ligne ou estimée par le sommelier, est acceptée telle quelle tant
+  ///     qu'elle tient physiquement ([Apogee.plausible]). Plus d'enveloppe d'appellation × 0,65–1,5 : sur
+  ///     37 fenêtres qu'elle réécrivait en production, une trentaine cassaient une bonne estimation (un
+  ///     Château Musar 2001 ramené à 2002–2010, un Gavi DOCG poussé à huit ans) ;
+  ///  3. sinon, l'estimation locale : le domaine nommé, ou l'appellation et son rang, modulés par la
+  ///     qualité du millésime. Une fenêtre déjà écrite par cette estimation est recalculée : la table
+  ///     progresse, une ancienne estimation ne doit pas se figer.
+  ///
+  /// Un vin sans millésime n'a pas d'années à lui : sa fenêtre compte depuis [annee] (l'app la recale sur
+  /// l'entrée en cave, bouteille par bouteille), sur [gardeNmAns] ou la garde de sa catégorie.
   static WineDrinkingWindowData computeDrinkingWindow({
     required String? wineType,
     int? vintage,
     String? country,
     String? region,
+    String? subRegion,
     String? appellation,
     String? classification,
     String? wineName,
     String? producer,
+    String? cuveeParcel,
     List<String> grapes = const [],
     int? explicitDrinkStart,
     int? explicitDrinkEnd,
     int? explicitPeakStart,
     int? explicitPeakEnd,
+    List<String> userOverrides = const [],
+    String? apogeeSource,
+    String? apogeeConfidence,
+    String? apogeeNote,
+    int? gardeNmAns,
+    String? elevageType,
+    int? annee,
   }) {
-    final currentYear = DateTime.now().year;
-    final v = vintage ?? (currentYear - 3);
+    final currentYear = annee ?? DateTime.now().year;
+    final couleur = AgingReference.couleurDe(wineType);
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // Contrôle de plausibilité de la fenêtre fournie par l'enrichissement.
-    //
-    // Constaté sur une cave réelle de 41 bouteilles : 78 % des fenêtres renvoyées par
-    // l'IA sont plus courtes que ce que la catégorie du vin implique, de 4,3 ans en
-    // moyenne. Un Margaux 1987 y recevait une apogée 1989-1991 — deux ans après la
-    // vendange — et un Château Mazetier 2019 sept ans de vie contre vingt-deux.
-    //
-    // Le code acceptait cette fenêtre dès qu'elle était cohérente AVEC ELLE-MÊME
-    // (`debut >= millesime`), sans jamais la confronter à l'appellation. Le savoir
-    // métier n'était consulté que si l'IA ne répondait rien — l'inverse de ce qu'il
-    // faudrait.
-    //
-    // La référence sert donc d'ENVELOPPE : on garde la réponse de l'IA quand elle
-    // tombe dans la fourchette de sa catégorie, parce qu'elle peut connaître le
-    // domaine et le millésime ; on retient la référence quand l'écart est tel que
-    // l'IA se trompe plus probablement qu'elle ne sait quelque chose.
-    // ═══════════════════════════════════════════════════════════════════════
-    // Un vin sans millésime n'a pas de courbe de garde : l'assemblage est fait pour être
-    // bu à sa sortie. Le code invente pourtant un millésime (`annee - 3`) et applique la
-    // fenêtre de la catégorie — d'où un champagne brut sans année crédité de vingt-cinq
-    // ans, alors qu'un brut non millésimé se boit dans les trois à cinq ans.
-    //
-    // On ne peut pas supprimer la courbe ici sans toucher la fiche ; on borne donc la
-    // catégorie à ce qu'un assemblage sans année peut raisonnablement tenir.
-    final sansMillesime = vintage == null;
-
-    // Un domaine nommé prime sur sa catégorie : « Bandol rosé » donne quatorze ans, mais
-    // Terrebrune en tient vingt. C'est le seul niveau qui permette de ne pas se limiter
-    // à des moyennes d'appellation.
-    final refNommee = WineWorld.reference(nom: wineName, producteur: producer, pays: country);
-    final longeviteNommee = refNommee?.longevitePour(AgingReference.couleurDe(wineType));
-
-    // Une fiche sans appellation la porte souvent dans son nom : « Châteauneuf-du-Pape »,
-    // région « Vallée du Rhône ». Sans ce repli, la catégorie retenue était celle de toute
-    // la vallée, et le vin passait pour un côtes-du-rhône à boire dans les sept ans (30/09).
-    final appellationRetenue = (appellation ?? '').trim().isNotEmpty
-        ? appellation
-        : (WineWorld.appellationDansLeNom(wineName, pays: country) ? wineName : null);
-
-    final reference = longeviteNommee ??
-        AgingReference.chercher(
-      pays: country,
-      region: region,
-      appellation: appellationRetenue,
-      type: wineType,
-      cepages: grapes,
-        )?.pourRang(AgingReference.rangDe(
-          nom: wineName,
-          classification: classification,
-          appellation: appellation,
-          producteur: producer,
-        ));
-
-    // Une fenêtre qui commence avant la vendange est impossible, pas discutable.
-    // Constaté en cave : un « Pur Ju 2024 » avec un début en 2023.
-    final debutValide = explicitDrinkStart != null && explicitDrinkStart >= v;
-    var iaUtilisable = debutValide &&
-        explicitDrinkEnd != null &&
-        explicitDrinkEnd >= explicitDrinkStart;
-
-    if (iaUtilisable && reference != null) {
-      final vieIa = explicitDrinkEnd - v;
-      final vieRef = reference.fin;
-      // Tolérance large vers le bas, plus serrée vers le haut : la référence décrit une
-      // catégorie, pas un vin, et un domaine sérieux justifie un écart. Mais une garde
-      // trop longue trompe davantage qu'une garde trop courte — on attend en vain un vin
-      // qui décline. À 1,8, un Chorey-lès-Beaune gardait vingt ans (30/09).
-      final rapport = vieRef == 0 ? 1.0 : vieIa / vieRef;
-      // Vers le bas, 0,65 : un Margaux « mort » à douze ans (0,6 de sa catégorie) reste
-      // hors fourchette maintenant que les catégories décrivent le vin ordinaire.
-      if (rapport < 0.65 || rapport > 1.5) {
-        iaUtilisable = false;
-      }
+    if (vintage == null) {
+      return fenetreSansMillesime(
+        depuis: currentYear,
+        garde: gardeNmAns ??
+            Apogee.gardeSansMillesime(type: wineType, nom: wineName, appellation: appellation, region: region),
+        source: gardeNmAns != null ? (SourceApogee.depuis(apogeeSource) ?? SourceApogee.iaSommelier) : SourceApogee.estimationStyle,
+        annee: currentYear,
+        note: apogeeNote,
+      );
     }
+    final v = vintage;
 
-    if (!iaUtilisable && reference != null) {
-      final borne = sansMillesime
-          ? AgingProfile(
-              id: '${reference.id}:nm',
-              libelle: reference.libelle,
-              debut: 0,
-              picDebut: math.min(reference.picDebut, 1),
-              picFin: math.min(reference.picFin, 3),
-              fin: math.min(reference.fin, 5),
-            )
-          : reference;
-      final start = v + borne.debut;
-      final pStart = v + borne.picDebut;
-      final pEnd = v + borne.picFin;
-      final end = v + borne.fin;
-      return WineDrinkingWindowData(
+    String texte(int debut, int fin, int p1, int p2) => tr(
+        '{minYears} à {maxYears} ans (Apogée optimale : {pStart} - {pEnd})', '{minYears} to {maxYears} years (peak: {pStart} - {pEnd})',
+        {'minYears': math.max(1, debut - v), 'maxYears': math.max(1, fin - v), 'pStart': p1, 'pEnd': p2});
+
+    WineDrinkingWindowData explicite(SourceApogee source) {
+      final debut = explicitDrinkStart!;
+      final fin = explicitDrinkEnd!;
+      final span = (fin - debut).clamp(1, 100);
+      final p1 = explicitPeakStart != null && explicitPeakStart >= v ? explicitPeakStart : debut + (span * 0.35).round();
+      final p2 = explicitPeakEnd != null && explicitPeakEnd >= p1 ? explicitPeakEnd : debut + (span * 0.65).round();
+      return WineDrinkingWindowData.ordonnee(
         vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 4, currentYear + 2),
-        agingPotentialText: sansMillesime
-            ? tr('Sans millésime — à boire dans les {fin} ans', 'No vintage — drink within {fin} years', {'fin': borne.fin})
-            : tr('{debut} à {fin} ans (Apogée optimale : {pStart} - {pEnd})', '{debut} to {fin} years (peak: {pStart} - {pEnd})', {'debut': borne.debut, 'fin': borne.fin, 'pStart': pStart, 'pEnd': pEnd}),
+        drinkStart: debut,
+        drinkEnd: fin,
+        peakStart: p1,
+        peakEnd: p2,
+        annee: currentYear,
+        agingPotentialText: texte(debut, fin, p1, p2),
+        source: source,
+        confiance: source == SourceApogee.utilisateur ? null : apogeeConfidence,
+        note: source == SourceApogee.utilisateur ? null : apogeeNote,
       );
     }
 
-    // If explicit start and end are provided in the wine model and are consistent with vintage
-    if (iaUtilisable &&
+    // 1. La personne.
+    if (Apogee.saisieParLaPersonne(userOverrides) &&
         explicitDrinkStart != null &&
         explicitDrinkEnd != null &&
         explicitDrinkStart >= v &&
         explicitDrinkEnd >= explicitDrinkStart) {
-      final start = explicitDrinkStart;
-      final end = explicitDrinkEnd;
-      final span = (end - start).clamp(1, 60);
-      final pStart = (explicitPeakStart != null && explicitPeakStart >= v)
-          ? explicitPeakStart
-          : (start + (span * 0.35).round());
-      final pEnd = (explicitPeakEnd != null && explicitPeakEnd >= pStart)
-          ? explicitPeakEnd
-          : (start + (span * 0.65).round());
-      final maxY = math.max(end + 4, currentYear + 2);
-      final minYears = math.max(1, start - v);
-      final maxYears = math.max(minYears, end - v);
-
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: maxY,
-        agingPotentialText: tr('{minYears} à {maxYears} ans (Apogée optimale : {pStart} - {pEnd})', '{minYears} to {maxYears} years (peak: {pStart} - {pEnd})', {'minYears': minYears, 'maxYears': maxYears, 'pStart': pStart, 'pEnd': pEnd}),
-      );
+      return explicite(SourceApogee.utilisateur);
     }
 
-    final normName = (wineName ?? '').toLowerCase();
-    final normApp = (appellation ?? '').toLowerCase();
-    final normReg = (region ?? '').toLowerCase();
-    final type = (wineType ?? 'red').toLowerCase();
-
-    // 1. Grands Crus de Bordeaux Rouges
-    if (normApp.contains('margaux') ||
-        normApp.contains('pauillac') ||
-        normApp.contains('saint-julien') ||
-        normApp.contains('saint-estèphe') ||
-        normApp.contains('pessac') ||
-        normApp.contains('pomerol') ||
-        normApp.contains('saint-émilion') ||
-        (normReg.contains('bordeaux') && type.contains('red'))) {
-      final isPremierOrGrandCru = normName.contains('premier') ||
-          normName.contains('grand cru') ||
-          normName.contains('château margaux') ||
-          normName.contains('lafite') ||
-          normName.contains('latour') ||
-          normName.contains('mouton') ||
-          normName.contains('haut-brion');
-
-      if (isPremierOrGrandCru) {
-        final start = v + 10;
-        final pStart = v + 15;
-        final pEnd = v + 25;
-        final end = v + 38;
-        return WineDrinkingWindowData(
+    // 2. La base : une recherche, ou le sommelier — sauf une estimation locale d'autrefois, recalculée.
+    final sourceLue = SourceApogee.depuis(apogeeSource);
+    if (sourceLue != SourceApogee.estimationStyle &&
+        Apogee.plausible(
           vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 5, currentYear + 2),
-          agingPotentialText: tr('20 à 40 ans (Apogée optimale : {pStart} - {pEnd})', '20 to 40 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      } else {
-        final start = v + 5;
-        final pStart = v + 8;
-        final pEnd = v + 14;
-        final end = v + 20;
-        return WineDrinkingWindowData(
-          vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 4, currentYear + 2),
-          agingPotentialText: tr('10 à 20 ans (Apogée optimale : {pStart} - {pEnd})', '10 to 20 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      }
+          debut: explicitDrinkStart,
+          fin: explicitDrinkEnd,
+          picDebut: explicitPeakStart,
+          picFin: explicitPeakEnd,
+          couleur: couleur,
+          appellation: appellation,
+          classification: classification,
+          elevageType: elevageType,
+        )) {
+      return explicite(sourceLue == SourceApogee.sourcesWeb ? SourceApogee.sourcesWeb : SourceApogee.iaSommelier);
     }
 
-    // 2. Grands Blancs de Bourgogne
-    if (normApp.contains('chablis') ||
-        normApp.contains('meursault') ||
-        normApp.contains('montrachet') ||
-        normApp.contains('corton-charlemagne') ||
-        (normReg.contains('bourgogne') && type.contains('white'))) {
-      final isGrandCru = normName.contains('grand cru') || normName.contains('premier cru') || normApp.contains('grand cru');
-      if (isGrandCru) {
-        final start = v + 4;
-        final pStart = v + 7;
-        final pEnd = v + 15;
-        final end = v + 25;
-        return WineDrinkingWindowData(
-          vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 4, currentYear + 2),
-          agingPotentialText: tr('10 à 25 ans (Apogée optimale : {pStart} - {pEnd})', '10 to 25 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      } else {
-        final start = v + 2;
-        final pStart = v + 4;
-        final pEnd = v + 8;
-        final end = v + 12;
-        return WineDrinkingWindowData(
-          vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 3, currentYear + 2),
-          agingPotentialText: tr('5 à 12 ans (Apogée optimale : {pStart} - {pEnd})', '5 to 12 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      }
-    }
+    // 3. L'estimation locale.
+    final profil = estimationLocale(
+      couleur: couleur,
+      vintage: v,
+      country: country,
+      region: region,
+      subRegion: subRegion,
+      appellation: appellation,
+      classification: classification,
+      wineName: wineName,
+      producer: producer,
+      cuveeParcel: cuveeParcel,
+      grapes: grapes,
+      wineType: wineType,
+    );
+    final debut = v + profil.debut;
+    final fin = v + profil.fin;
+    final p1 = v + profil.picDebut;
+    final p2 = v + profil.picFin;
+    return WineDrinkingWindowData.ordonnee(
+      vintage: v,
+      drinkStart: debut,
+      drinkEnd: fin,
+      peakStart: p1,
+      peakEnd: p2,
+      annee: currentYear,
+      agingPotentialText: tr('{debut} à {fin} ans (Apogée optimale : {pStart} - {pEnd})', '{debut} to {fin} years (peak: {pStart} - {pEnd})',
+          {'debut': profil.debut, 'fin': profil.fin, 'pStart': p1, 'pEnd': p2}),
+      source: SourceApogee.estimationStyle,
+      confiance: 'faible',
+    );
+  }
 
-    // 3. Grands Rouges de Bourgogne
-    if ((normReg.contains('bourgogne') && type.contains('red')) ||
-        normApp.contains('gevrey') ||
-        normApp.contains('vosne') ||
-        normApp.contains('chambolle') ||
-        normApp.contains('pommard') ||
-        normApp.contains('volnay') ||
-        normApp.contains('nuits')) {
-      final isGrandCru = normName.contains('grand cru') || normName.contains('premier cru');
-      if (isGrandCru) {
-        final start = v + 6;
-        final pStart = v + 10;
-        final pEnd = v + 20;
-        final end = v + 30;
-        return WineDrinkingWindowData(
-          vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 4, currentYear + 2),
-          agingPotentialText: tr('15 à 30 ans (Apogée optimale : {pStart} - {pEnd})', '15 to 30 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      } else {
-        final start = v + 3;
-        final pStart = v + 5;
-        final pEnd = v + 10;
-        final end = v + 15;
-        return WineDrinkingWindowData(
-          vintage: v,
-          drinkStart: start,
-          drinkEnd: end,
-          peakStart: pStart,
-          peakEnd: pEnd,
-          maxYear: math.max(end + 3, currentYear + 2),
-          agingPotentialText: tr('8 à 15 ans (Apogée optimale : {pStart} - {pEnd})', '8 to 15 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-        );
-      }
-    }
+  /// La longévité estimée localement, en années depuis le millésime : le domaine nommé s'il est connu, sinon
+  /// l'appellation (jamais devinée par le cépage) et son rang, sinon la couleur ; puis la qualité du
+  /// millésime de la région.
+  static AgingProfile estimationLocale({
+    required String couleur,
+    required int vintage,
+    String? country,
+    String? region,
+    String? subRegion,
+    String? appellation,
+    String? classification,
+    String? wineName,
+    String? producer,
+    String? cuveeParcel,
+    List<String> grapes = const [],
+    String? wineType,
+  }) {
+    // Une fiche sans appellation la porte souvent dans son nom : « Châteauneuf-du-Pape », région « Vallée
+    // du Rhône » (30/09).
+    final appellationRetenue = (appellation ?? '').trim().isNotEmpty
+        ? appellation
+        : (WineWorld.appellationDansLeNom(wineName, pays: country) ? wineName : null);
+    final regionVin = AgingReference.regionDe(
+      pays: country,
+      region: region,
+      sousRegion: subRegion,
+      appellation: appellationRetenue,
+      cepages: grapes,
+    );
+    // Un domaine nommé prime sur sa catégorie : « Bandol » donne quinze ans, Pibarnon vingt.
+    final nommee = WineWorld.reference(
+      nom: wineName,
+      producteur: producer,
+      pays: country,
+      region: region,
+      appellation: appellationRetenue,
+      cuvee: cuveeParcel,
+    )?.longevitePour(couleur);
+    final base = nommee ??
+        AgingReference.chercher(
+          pays: country,
+          region: region,
+          sousRegion: subRegion,
+          appellation: appellationRetenue,
+          type: wineType,
+          cepages: grapes,
+        )!
+            .pourRang(AgingReference.rangDe(
+          nom: wineName,
+          classification: classification,
+          appellation: appellation,
+          producteur: producer,
+          sousRegion: subRegion,
+          cuvee: cuveeParcel,
+          type: wineType,
+        ));
+    return base.fois(QualiteMillesime.facteur(regionVin?.id, vintage), suffixe: 'millesime');
+  }
 
-    // 4. Vallée du Rhône
-    if (normReg.contains('rhône') ||
-        normReg.contains('rhone') ||
-        normApp.contains('châteauneuf') ||
-        normApp.contains('côte-rôtie') ||
-        normApp.contains('hermitage') ||
-        normApp.contains('saint-joseph')) {
-      final start = v + 5;
-      final pStart = v + 8;
-      final pEnd = v + 16;
-      final end = v + 25;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 4, currentYear + 2),
-        agingPotentialText: tr('12 à 25 ans (Apogée optimale : {pStart} - {pEnd})', '12 to 25 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    }
-
-    // 5. Blancs Frais & Minéraux (Sancerre, Loire, Alsace)
-    if (normApp.contains('sancerre') ||
-        normApp.contains('pouilly') ||
-        normReg.contains('loire') ||
-        normReg.contains('alsace')) {
-      final start = v + 1;
-      final pStart = v + 2;
-      final pEnd = v + 5;
-      final end = v + 7;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 3, currentYear + 2),
-        agingPotentialText: tr('3 à 7 ans (Apogée optimale : {pStart} - {pEnd})', '3 to 7 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    }
-
-    // 6. Champagne & Effervescents
-    if (type.contains('sparkling') || type.contains('effervescent') || normApp.contains('champagne')) {
-      final start = v + 3;
-      final pStart = v + 5;
-      final pEnd = v + 10;
-      final end = v + 15;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 3, currentYear + 2),
-        agingPotentialText: tr('5 à 15 ans (Apogée optimale : {pStart} - {pEnd})', '5 to 15 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    }
-
-    // 7. Vins Rouges Internationaux & Nouveaux Mondes
-    if (normApp.contains('barolo') || normApp.contains('brunello') || normApp.contains('rioja')) {
-      final start = v + 6;
-      final pStart = v + 10;
-      final pEnd = v + 18;
-      final end = v + 30;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 4, currentYear + 2),
-        agingPotentialText: tr('15 à 30 ans (Apogée optimale : {pStart} - {pEnd})', '15 to 30 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    }
-
-    // 8. Générique selon couleur
-    if (type.contains('red') || type.contains('rouge')) {
-      final start = v + 2;
-      final pStart = v + 4;
-      final pEnd = v + 8;
-      final end = v + 12;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 3, currentYear + 2),
-        agingPotentialText: tr('5 à 12 ans (Apogée optimale : {pStart} - {pEnd})', '5 to 12 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    } else if (type.contains('rose') || type.contains('rosé')) {
-      final start = v;
-      final pStart = v;
-      final pEnd = v + 2;
-      final end = v + 3;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 2, currentYear + 2),
-        agingPotentialText: tr('2 à 3 ans (Fraîcheur optimale : {v} - {v1})', '2 to 3 years (freshest: {v} - {v1})', {'v': v, 'v1': v + 2}),
-      );
-    } else {
-      final start = v + 1;
-      final pStart = v + 2;
-      final pEnd = v + 4;
-      final end = v + 6;
-      return WineDrinkingWindowData(
-        vintage: v,
-        drinkStart: start,
-        drinkEnd: end,
-        peakStart: pStart,
-        peakEnd: pEnd,
-        maxYear: math.max(end + 3, currentYear + 2),
-        agingPotentialText: tr('3 à 6 ans (Apogée optimale : {pStart} - {pEnd})', '3 to 6 years (peak: {pStart} - {pEnd})', {'pStart': pStart, 'pEnd': pEnd}),
-      );
-    }
+  /// La fenêtre d'un vin sans millésime, comptée depuis [depuis] (son entrée en cave) sur [garde] ans :
+  /// prêt à boire tout de suite, à son meilleur pendant les trois cinquièmes de sa garde.
+  static WineDrinkingWindowData fenetreSansMillesime({
+    required int depuis,
+    required int garde,
+    required int annee,
+    SourceApogee source = SourceApogee.estimationStyle,
+    String? note,
+  }) {
+    final g = garde.clamp(1, 10);
+    return WineDrinkingWindowData.ordonnee(
+      vintage: depuis,
+      drinkStart: depuis,
+      drinkEnd: depuis + g,
+      peakStart: depuis,
+      peakEnd: depuis + math.max(1, (g * 0.6).round()),
+      annee: annee,
+      agingPotentialText: tr('Sans millésime — à boire dans les {fin} ans', 'No vintage — drink within {fin} years', {'fin': g}),
+      source: source,
+      note: note,
+      sansMillesime: true,
+    );
   }
 
   static OenologyAdvice computeAdvice({
@@ -810,18 +767,25 @@ class WineOenologyAdvisor {
     String? explicitHarvest,
     String? explicitTerroirSoil,
     bool isVerified = false,
+
+    /// La fenêtre que la fiche affiche déjà (`Bottle.fenetreEffective`, 04/12) : le potentiel de garde dit
+    /// alors exactement ce que dit la courbe, au lieu d'un second calcul sur une identité partielle.
+    WineDrinkingWindowData? fenetre,
   }) {
-    final window = computeDrinkingWindow(
-      wineType: wineType,
-      vintage: vintage,
-      region: region,
-      appellation: appellation,
-      wineName: wineName,
-      explicitDrinkStart: explicitDrinkStart,
-      explicitDrinkEnd: explicitDrinkEnd,
-      explicitPeakStart: explicitPeakStart,
-      explicitPeakEnd: explicitPeakEnd,
-    );
+    final window = fenetre ??
+        computeDrinkingWindow(
+          wineType: wineType,
+          vintage: vintage,
+          region: region,
+          appellation: appellation,
+          wineName: wineName,
+          producer: producer,
+          explicitDrinkStart: explicitDrinkStart,
+          explicitDrinkEnd: explicitDrinkEnd,
+          explicitPeakStart: explicitPeakStart,
+          explicitPeakEnd: explicitPeakEnd,
+          elevageType: elevageType,
+        );
 
     // Le texte libre du domaine prime quand il existe : il est plus précis que la règle
     // d'appellation. Sinon on compose la phrase à partir du contenant et de la durée.

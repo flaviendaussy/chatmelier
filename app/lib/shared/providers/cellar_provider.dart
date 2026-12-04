@@ -11,6 +11,7 @@ import '../../features/offline/data/sync_service.dart';
 import 'auth_provider.dart';
 import 'supabase_provider.dart';
 import 'package:flutter/foundation.dart';
+import '../../features/cellar/domain/apogee.dart';
 import '../../features/cellar/domain/apogee_backfill.dart';
 import '../../features/cellar/domain/elevage_backfill.dart';
 import '../../features/cellar/domain/wine.dart';
@@ -180,9 +181,18 @@ final apogeeBackfillProvider = FutureProvider<int>((ref) async {
 
   final client = ref.watch(supabaseProvider);
   var ecrites = 0;
+  final repo = ref.read(cellarRepositoryProvider);
   for (final c in corrections) {
     try {
       await client.from('wines').update(c.payload).eq('id', c.wineId);
+      // Une estimation locale le dit (04/12) : elle sera recalculée, ou remplacée par une vérification.
+      if (c.source == SourceApogee.estimationStyle) {
+        await repo.fusionnerLiensExternes(c.wineId, {
+          Apogee.cleSource: SourceApogee.estimationStyle.cle,
+          Apogee.cleConfiance: 'faible',
+          Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
+        });
+      }
       ecrites++;
     } catch (e) {
       // Une fiche non corrigée reste affichée juste dans l'app : l'échec n'a pas de

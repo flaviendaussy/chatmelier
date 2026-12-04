@@ -88,16 +88,21 @@ class WineWorld {
   /// L'ordre de déclaration vaut priorité : les fichiers listent les appellations
   /// nommées avant les mentions larges, faute de quoi un Morgon serait capturé par
   /// « Bourgogne » et un Koonunga Hill par « Barossa ».
+  ///
+  /// [parCepage] faux (04/12) : jamais de région devinée par le cépage. C'est ce qu'il faut pour une
+  /// longévité — un IGP du Mont-Caume en grenache-syrah devenait un Châteauneuf-du-Pape (dix-huit ans),
+  /// un vin espagnol sans pays un Médoc.
   static RegionVin? region({
     String? pays,
     String? region,
     String? appellation,
     List<String> cepages = const [],
+    bool parCepage = true,
   }) {
     final app = _norm(appellation);
     final reg = _norm(region);
     final pay = _norm(pays);
-    final ceps = cepages.map(_norm).toList();
+    final ceps = parCepage ? cepages.map(_norm).toList() : const <String>[];
     return _memoise(_memoRegion, '$app|$reg|$pay|${ceps.join('|')}', () => _region(app, reg, pay, ceps));
   }
 
@@ -241,7 +246,19 @@ class WineWorld {
   ///
   /// [pays], s'il est connu, écarte les homonymes d'ailleurs : « Grange » est à Penfolds en Australie,
   /// pas à la Grange des Pères.
-  static ReferenceVin? reference({String? nom, String? producteur, String? pays}) {
+  ///
+  /// 04/12 : la référence doit aussi venir d'où vient le vin. Une appellation connue qui la range dans une
+  /// autre région l'écarte (« Petrus Desbois », Saint-Georges-Saint-Émilion, n'est pas Pétrus) ; une région
+  /// d'un autre pays aussi (« Domaine de Grange Neuve », Bergerac, n'est pas le Grange de Penfolds). Les
+  /// mots d'un autre vin de la maison ([ReferenceVin.exclus]) l'écartent aussi.
+  static ReferenceVin? reference({
+    String? nom,
+    String? producteur,
+    String? pays,
+    String? region,
+    String? appellation,
+    String? cuvee,
+  }) {
     // Le NOM du vin est cherché en premier, et il l'emporte sur le producteur.
     //
     // La spécificité n'est pas la longueur du libellé : « Domaine de La Tour du Bon »
@@ -250,11 +267,53 @@ class WineWorld {
     // faire perdre au profit du nom de domaine donnait une réponse fausse.
     final p = _norm(pays);
     final n = _norm(nom);
+    final tout = _enMots(_norm('${producteur ?? ''} ${nom ?? ''} ${cuvee ?? ''}'));
+    final parAppellation = (appellation ?? '').trim().isEmpty ? null : WineWorld.region(appellation: appellation, pays: pays, parCepage: false);
+    final parRegion = WineWorld.region(appellation: appellation, region: region, pays: pays, parCepage: false);
+    bool coherente(ReferenceVin? ref) {
+      if (ref == null) return false;
+      for (final e in ref.exclus) {
+        if (_contient(tout, _enMots(_norm(e)))) return false;
+      }
+      final sienne = _regionDeLaReference[ref];
+      if (sienne == null) return true;
+      if (parAppellation != null && parAppellation != sienne && !_memeFamille(parAppellation, sienne)) return false;
+      if (parRegion != null && !memePays(parRegion.pays, sienne.pays)) return false;
+      return true;
+    }
+
     final parLeNom = _chercherDans(n, p);
-    if (parLeNom != null) return parLeNom;
+    if (coherente(parLeNom)) return parLeNom;
+    // Le domaine et le vin ensemble : « Grange » de Penfolds, quand le nom seul ne dit que « Grange ».
+    final ensemble = _chercherDans(_norm('${producteur ?? ''} ${nom ?? ''}'), p);
+    if (coherente(ensemble)) return ensemble;
     // Le second vin d'un cru nommé (« Carillon de l'Angélus », Château Angélus) n'est pas le cru.
     if (_estUnSecondVin(n)) return null;
-    return _chercherDans(_norm(producteur), p);
+    final parLeDomaine = _chercherDans(_norm(producteur), p);
+    return coherente(parLeDomaine) ? parLeDomaine : null;
+  }
+
+  /// La région de chaque référence.
+  static final Map<ReferenceVin, RegionVin> _regionDeLaReference = {
+    for (final r in regions)
+      for (final ref in r.references) ref: r,
+  };
+
+  /// La région d'une référence de la base.
+  static RegionVin? regionDe(ReferenceVin ref) => _regionDeLaReference[ref];
+
+  /// Deux régions qui se partagent les mêmes domaines sans contresens de garde : le Rhône nord et ses
+  /// villages, Tavel et le Rhône sud. Bordeaux n'en fait pas partie — Pomerol et ses satellites, Pauillac
+  /// et le Bordeaux générique n'ont pas la même garde.
+  static bool _memeFamille(RegionVin a, RegionVin b) {
+    const familles = [
+      {'fr_rhone_nord_village', 'fr_rhone_nord'},
+      {'fr_chateauneuf', 'fr_gigondas', 'fr_crus_rhone_sud', 'fr_rhone_villages', 'fr_tavel'},
+      {'fr_bandol', 'fr_provence'},
+      {'it_barolo', 'it_barbaresco', 'it_langhe_nebbiolo', 'it_piemonte_autres'},
+      {'it_rosso_montalcino', 'it_brunello'},
+    ];
+    return familles.any((f) => f.contains(a.id) && f.contains(b.id));
   }
 
   static ReferenceVin? _chercherDans(String texte, String pays) {
@@ -274,7 +333,12 @@ class WineWorld {
         // oui, dans « Lotte » non ; « grange » dans « Lagrange » non plus.
         final ou = mots.indexOf(c);
         if (ou < 0 || c.length <= 2) continue;
-        if (_bordeaux.contains(n.region.id) && _autreCruDuNom(mots.substring(0, ou))) continue;
+        // Un cru bordelais suivi d'un autre nom n'est pas le cru : « Petrus Desbois », « Mouton Cadet »
+        // (04/12) ; précédé d'autre chose non plus (« Carruades de Lafite »).
+        if (_bordeaux.contains(n.region.id) &&
+            (_autreCruDuNom(mots.substring(0, ou)) || _autreCruDuNom(mots.substring(ou + c.length)))) {
+          continue;
+        }
         // À champ égal, le libellé le plus long reste le plus précis :
         // « Penfolds Grange » avant « Penfolds ».
         if (c.length > meilleureLongueur) {
@@ -296,6 +360,7 @@ class WineWorld {
     'chateau', 'ch', 'cht', 'domaine', 'grand', 'grands', 'vin', 'vins', 'cru', 'crus', 'classe', 'premier', '1er', 'second', 'superieur',
     'de', 'du', 'des', 'd', 'l', 'le', 'la', 'les', 'a', 'b', 'bordeaux', 'medoc', 'haut', 'pauillac', 'margaux', 'saint', 'st', 'julien',
     'estephe', 'emilion', 'pomerol', 'pessac', 'leognan', 'graves', 'sauternes', 'barsac', 'aoc', 'aop', 'appellation', 'rouge', 'blanc',
+    'controlee', 'protegee', 'red', 'white', 'wine', 'vintage', 'millesime', 'classes', 'en', 'mis', 'bouteille', 'au',
   };
 
   static bool _autreCruDuNom(String avant) => avant.split(' ').any((m) => m.isNotEmpty && !_titres.contains(m) && int.tryParse(m) == null);

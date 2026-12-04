@@ -24,9 +24,11 @@ class GeometrieDeGarde {
   /// Arrêts du dégradé, dans l'ordre des couleurs de [couleurs].
   final List<double> arrets;
 
+  // La jeunesse et l'ouverture dans les bleus des états « trop jeune » et « en garde » (04/12) : le rouge, à
+  // gauche, se lisait comme un danger sur un vin qui a simplement le temps.
   static const couleurs = [
-    Color(0xFFE57373), // Jeunesse
-    Color(0xFFFFD54F), // Ouverture
+    Color(0xFF64B5F6), // Jeunesse (DrinkWindowStatus.tooYoung)
+    Color(0xFF4FC3F7), // Ouverture (DrinkWindowStatus.aging)
     Color(0xFF4CAF50), // Début de l'apogée
     Color(0xFF4CAF50), // Fin de l'apogée
     Color(0xFFFFB74D), // Déclin
@@ -75,6 +77,11 @@ class MaturityColorbar extends StatelessWidget {
   /// carte d'une bouteille. La jauge garde ainsi toute la largeur (retour du 08/10).
   final String? fin;
 
+  /// La fenêtre et l'état de la BOUTEILLE, quand on l'a (`Bottle.fenetreEffective`, 04/12) : son format
+  /// compte. Sinon, ceux du vin.
+  final WineDrinkingWindowData? fenetre;
+  final DrinkWindowStatus? statut;
+
   const MaturityColorbar({
     super.key,
     required this.wine,
@@ -82,17 +89,19 @@ class MaturityColorbar extends StatelessWidget {
     this.height = 8,
     this.showLabel = true,
     this.fin,
+    this.fenetre,
+    this.statut,
   });
 
   @override
   Widget build(BuildContext context) {
-    final geometrie = GeometrieDeGarde.calculer(wine.fenetreEffective, annee: DateTime.now().year);
+    final f = fenetre ?? wine.fenetreEffective;
+    final geometrie = GeometrieDeGarde.calculer(f, annee: DateTime.now().year);
 
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    final status = wine.windowStatus;
+    final status = statut ?? wine.windowStatus;
     final statusText = status.phrase.dans(isFr);
     final statusColor = status.color;
-    final f = wine.fenetreEffective;
 
     // Le lecteur d'écran lit l'état et l'apogée, pas des couleurs (03/12).
     return Semantics(

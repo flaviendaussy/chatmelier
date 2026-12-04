@@ -75,8 +75,10 @@ class StatsRepository {
           }
 
           // Window Status
-          final ws = wine.windowStatus;
-          byWindowStatus[ws] = (byWindowStatus[ws] ?? 0) + b.quantity;
+          // La bouteille (format, entrée en cave d'un vin sans millésime) ; un spiritueux ou un muté
+          // oxydatif n'a pas de maturité : hors des compteurs (04/12).
+          final ws = b.windowStatus;
+          if (ws != DrinkWindowStatus.notApplicable) byWindowStatus[ws] = (byWindowStatus[ws] ?? 0) + b.quantity;
           if (ws == DrinkWindowStatus.drinkSoon) {
             drinkSoonCount += b.quantity;
           } else if (ws == DrinkWindowStatus.inPeak) {

@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../domain/wine.dart';
 import '../domain/aging_simulator_engine.dart';
+import '../domain/wine_service_advisor.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 
 class AgingSimulatorSheet extends StatefulWidget {
   final Wine wine;
 
-  const AgingSimulatorSheet({super.key, required this.wine});
+  /// La fenêtre de la bouteille (format, 04/12) : le simulateur suit la courbe de la fiche.
+  final WineDrinkingWindowData? fenetre;
 
-  static Future<void> show(BuildContext context, {required Wine wine}) {
+  const AgingSimulatorSheet({super.key, required this.wine, this.fenetre});
+
+  static Future<void> show(BuildContext context, {required Wine wine, WineDrinkingWindowData? fenetre}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => AgingSimulatorSheet(wine: wine),
+      builder: (ctx) => AgingSimulatorSheet(wine: wine, fenetre: fenetre),
     );
   }
 
@@ -37,6 +41,7 @@ class _AgingSimulatorSheetState extends State<AgingSimulatorSheet> {
     final snapshot = AgingSimulatorEngine.simulateAging(
       wine: widget.wine,
       additionalYears: _additionalYears,
+      fenetre: widget.fenetre,
     );
 
     return Container(
@@ -249,7 +254,7 @@ class _AgingSimulatorSheetState extends State<AgingSimulatorSheet> {
     // « Aujourd'hui » en fond dès qu'on regarde une autre année : c'est l'écart entre les
     // deux tracés qui raconte le vieillissement (demande de Flavien, 30/09).
     final aujourdhui = _additionalYears > 0
-        ? AgingSimulatorEngine.simulateAging(wine: widget.wine, additionalYears: 0)
+        ? AgingSimulatorEngine.simulateAging(wine: widget.wine, additionalYears: 0, fenetre: widget.fenetre)
         : null;
     const couleurAujourdhui = Color(0xFF9FB4C7);
     const couleurProjection = Color(0xFFD4AF37);

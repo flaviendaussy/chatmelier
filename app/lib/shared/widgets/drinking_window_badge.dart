@@ -32,6 +32,10 @@ class DrinkingWindowBadge extends StatelessWidget {
         color = Colors.red.shade800;
         label = trSi(isFr, 'DÉCLIN / PASSÉ ⚠️', 'PAST PEAK ⚠️');
         break;
+      case DrinkWindowStatus.notApplicable:
+        color = Colors.grey.shade700;
+        label = trSi(isFr, 'SANS APOGÉE', 'NO PEAK');
+        break;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

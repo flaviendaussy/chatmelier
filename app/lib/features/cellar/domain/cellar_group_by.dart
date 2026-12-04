@@ -386,7 +386,7 @@ class CellarGroupEngine {
               if (s.bottles.isEmpty) return 99;
               int best = 99;
               for (final b in s.bottles) {
-                final st = b.wine?.windowStatus;
+                final st = b.wine == null ? null : b.windowStatus;
                 int p = 6;
                 if (st == DrinkWindowStatus.drinkSoon) {
                   p = 1;
@@ -501,9 +501,11 @@ class CellarGroupEngine {
         return _getContinent(wine.country, lang: lang);
 
       case CellarGroupBy.maturity:
-        if (wine.tracksFillLevel) return 'spirit_no_apogee';
-        final status = wine.windowStatus;
+        if (wine.tracksFillLevel && wine.sansFenetreDeGarde) return 'spirit_no_apogee';
+        final status = bottle.windowStatus;
         switch (status) {
+          case DrinkWindowStatus.notApplicable:
+            return 'spirit_no_apogee';
           case DrinkWindowStatus.inPeak:
             return 'peak';
           case DrinkWindowStatus.drinkSoon:

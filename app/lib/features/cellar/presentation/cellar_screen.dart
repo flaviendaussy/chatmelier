@@ -382,7 +382,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
 
       // 6. Maturity status filter
       if (_filter.maturityStatus != null) {
-        final status = wine.windowStatus;
+        final status = b.windowStatus;
         if (_filter.maturityStatus == 'peak' && status != DrinkWindowStatus.inPeak) return false;
         if (_filter.maturityStatus == 'drink_soon' && status != DrinkWindowStatus.drinkSoon) return false;
         if (_filter.maturityStatus == 'aging' && (status != DrinkWindowStatus.aging && status != DrinkWindowStatus.tooYoung)) return false;

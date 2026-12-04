@@ -26,8 +26,11 @@ const List<RegionVin> regionsIberie = [
           debut: 0, picDebut: 1, picFin: 4, fin: 7),
     },
     references: [
+      // Le rosado et le Cubillo (crianza) ne sont pas le Tondonia (04/12).
       ReferenceVin(nom: 'R. López de Heredia', alias: ['lopez de heredia', 'tondonia'],
           certitude: Certitude.verifiee,
+          couleurs: {'red', 'white'},
+          exclus: ['cubillo'],
           longevite: AgingProfile(id: 'tondonia', libelle: 'Tondonia',
               debut: 8, picDebut: 15, picFin: 40, fin: 60),
           elevage: Elevage(ContenantElevage.barrique, 72)),
@@ -53,7 +56,9 @@ const List<RegionVin> regionsIberie = [
           debut: 0, picDebut: 1, picFin: 4, fin: 6),
     },
     references: [
+      // Alión, Pintia, Macán sont d'autres bodegas du groupe ; le Valbuena 5° se garde moins (04/12).
       ReferenceVin(nom: 'Vega Sicilia', certitude: Certitude.verifiee,
+          exclus: ['alion', 'valbuena', 'pintia', 'macan'],
           longevite: AgingProfile(id: 'vega_sicilia', libelle: 'Vega Sicilia Único',
               debut: 10, picDebut: 20, picFin: 45, fin: 60),
           elevage: Elevage(ContenantElevage.barrique, 72)),
@@ -179,8 +184,10 @@ const List<RegionVin> regionsIberie = [
     longevites: {'*': AgingProfile(id: 'porto', libelle: 'Porto',
         debut: 1, picDebut: 5, picFin: 25, fin: 40)},
     references: [
+      // La longévité est celle du Vintage : ni un LBV, ni un tawny, ni un ruby (04/12).
       ReferenceVin(nom: 'Taylor\'s', alias: ['taylors', 'taylor fladgate'],
           certitude: Certitude.verifiee,
+          exclus: ['lbv', 'late bottled', 'tawny', 'ruby', 'select', 'chip dry', 'colheita', 'first estate'],
           longevite: AgingProfile(id: 'taylor_vintage', libelle: 'Taylor Vintage',
               debut: 8, picDebut: 20, picFin: 45, fin: 70),
           elevage: Elevage(ContenantElevage.foudre, 24)),
@@ -246,8 +253,9 @@ const List<RegionVin> regionsIberie = [
     alias: ['alentejo', 'lisboa', 'setubal', 'tejo', 'peninsula de setubal'],
     cepages: ['Aragonez', 'Trincadeira', 'Alicante Bouschet'],
     longevites: {
+      // Un Alentejo courant se boit dans ses huit à dix ans ; la base en donnait seize (04/12).
       'red': AgingProfile(id: 'alentejo', libelle: 'Alentejo',
-          debut: 2, picDebut: 4, picFin: 11, fin: 16),
+          debut: 1, picDebut: 3, picFin: 7, fin: 10),
       'fortified': AgingProfile(id: 'setubal', libelle: 'Moscatel de Setúbal',
           debut: 1, picDebut: 5, picFin: 25, fin: 40),
     },

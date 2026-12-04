@@ -60,13 +60,15 @@ class CellarRagRetriever {
 
       double score = scores[b.id] ?? 0.0;
 
-      // Bonus if wine is at peak drinking maturity
-      if (w.windowStatus == DrinkWindowStatus.inPeak) {
+      // Bonus if wine is at peak drinking maturity — celle de la bouteille ; un spiritueux ou un muté
+      // oxydatif, sans apogée, n'en reçoit aucun (04/12).
+      final statut = b.windowStatus;
+      if (statut == DrinkWindowStatus.inPeak) {
         score += 15.0;
         if (queryNorm.contains('apogée') || queryNorm.contains('prêt') || queryNorm.contains('ready') || queryNorm.contains('ce soir')) {
           score += 25.0;
         }
-      } else if (w.windowStatus == DrinkWindowStatus.drinkSoon || w.windowStatus == DrinkWindowStatus.pastPeak) {
+      } else if (statut == DrinkWindowStatus.drinkSoon || statut == DrinkWindowStatus.pastPeak) {
         if (queryNorm.contains('urgent') || queryNorm.contains('boire vite') || queryNorm.contains('dépass')) {
           score += 40.0;
         }
@@ -114,7 +116,7 @@ class CellarRagRetriever {
     } else {
       // Fallback for generic conversational queries:
       // Pick a balanced, diverse curated set (peaks, top rated, white & red)
-      final peaks = activeBottles.where((b) => b.wine?.windowStatus == DrinkWindowStatus.inPeak).take(3).toList();
+      final peaks = activeBottles.where((b) => b.wine != null && b.windowStatus == DrinkWindowStatus.inPeak).take(3).toList();
       final others = activeBottles.where((b) => !peaks.contains(b)).take(maxBottles - peaks.length).toList();
       chosen = [...peaks, ...others];
     }
@@ -151,7 +153,7 @@ class CellarRagRetriever {
       final locList = [rackPart, shelfPart, posPart].whereType<String>().toList();
       final loc = locList.isNotEmpty ? 'Emplacement: ${locList.join(", ")}' : 'Emplacement: -';
       final notes = (w?.tastingNotes != null && w!.tastingNotes!.isNotEmpty) ? ' • Profil: "${w.tastingNotes}"' : '';
-      final status = w?.windowStatus.name ?? 'unknown';
+      final status = w == null ? 'unknown' : b.windowStatus.name;
 
       buffer.writeln('${i + 1}. [ID: ${b.id}] "${w?.name ?? "Vin"}" (${w?.vintage ?? "NM"}) - ${w?.producer ?? ""} • ${w?.type ?? "red"} - ${w?.appellation ?? w?.region ?? ""}$grapesStr');
       buffer.writeln('   $loc • Statut: $status • Dispo: ${b.quantity} btl$notes');

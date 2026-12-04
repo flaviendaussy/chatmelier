@@ -44,8 +44,11 @@ void main() {
       // Tertiary aromas (sous-bois / spice) increase
       expect(snap10.simulatedRadar.spice, greaterThan(snap0.simulatedRadar.spice));
 
-      // Robe transitions from red/ruby to brick/tuilé
-      expect(snap10.robeDescription, contains('tuilé'));
+      // 04/12 : la robe suit l'âge réel et la courbe du vin. Un premier cru de dix-huit ans n'est plus
+      // pourpre, sans être encore tuilé (il se garde soixante ans).
+      expect(snap0.robeDescription, isNot(contains('tuilée')));
+      expect(snap10.robeDescription, isNot(contains('pourpre')));
+      expect(snap10.robeDescription, contains('Grenat'));
     });
 
     test('Simulating white wine aging evolves color towards golden/amber without tannins', () {

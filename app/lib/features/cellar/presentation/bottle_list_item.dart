@@ -33,6 +33,8 @@ class BottleListItem extends StatelessWidget {
         return const Color(0xFF0288D1); // Cyan jeune
       case DrinkWindowStatus.pastPeak:
         return const Color(0xFF757575); // Gris passé
+      case DrinkWindowStatus.notApplicable:
+        return const Color(0xFF9E9E9E);
     }
   }
 
@@ -48,6 +50,8 @@ class BottleListItem extends StatelessWidget {
         return trSi(isFr, 'Trop jeune', 'Too Young');
       case DrinkWindowStatus.pastPeak:
         return trSi(isFr, 'Passé l\'apogée', 'Past Peak');
+      case DrinkWindowStatus.notApplicable:
+        return trSi(isFr, 'Sans apogée', 'No peak');
     }
   }
 
@@ -59,7 +63,7 @@ class BottleListItem extends StatelessWidget {
     final wine = bottle.wine;
     final vintageStr = wine?.vintage != null ? '${wine!.vintage}' : (trSi(isFr, 'NM', 'NV'));
     final photo = WineImageService.resolveBottleDisplayImage(bottle, wine);
-    final status = wine?.windowStatus ?? DrinkWindowStatus.inPeak;
+    final status = wine == null ? DrinkWindowStatus.inPeak : bottle.windowStatus;
     final maturityColor = _getMaturityColor(status);
     final maturityText = _getMaturityLabel(status, isFr);
 

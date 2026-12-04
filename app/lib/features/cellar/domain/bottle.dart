@@ -1,4 +1,5 @@
 import 'wine.dart';
+import 'wine_service_advisor.dart';
 import 'wine_image_service.dart';
 import 'bottle_size.dart';
 import '../../../shared/utils/langue.dart';
@@ -262,6 +263,39 @@ class Bottle {
   }
 
   String get provenanceDisplay => getProvenanceDisplay(true);
+
+  /// La fenêtre de garde de CETTE bouteille (04/12) : celle du vin, ajustée à son format (une demi-bouteille
+  /// vieillit plus vite, un magnum plus lentement) ; sans millésime, comptée depuis son entrée en cave sur la
+  /// garde du vin. Nulle pour un spiritueux, une liqueur, un muté oxydatif.
+  WineDrinkingWindowData? get fenetreEffective => fenetreEn(DateTime.now().year);
+
+  WineDrinkingWindowData? fenetreEn(int annee) {
+    final w = wine;
+    if (w == null || w.sansFenetreDeGarde) return null;
+    if (w.vintage == null) {
+      return WineOenologyAdvisor.fenetreSansMillesime(
+        depuis: (purchaseDate ?? createdAt).year,
+        garde: w.gardeNmAns ??
+            Apogee.gardeSansMillesime(type: w.type, nom: w.name, appellation: w.appellation, region: w.region),
+        annee: annee,
+        source: w.gardeNmAns != null ? (SourceApogee.depuis(w.apogeeSource) ?? SourceApogee.iaSommelier) : SourceApogee.estimationStyle,
+        note: w.apogeeNote,
+      );
+    }
+    final f = annee == DateTime.now().year ? w.fenetreEffective : w.fenetreEn(annee);
+    return f.fenetrePourFormat(bottleSize);
+  }
+
+  /// Où en est cette bouteille : le seul statut de maturité que la cave, les statistiques, les tris et le
+  /// rendez-vous d'apogée doivent lire (04/12).
+  DrinkWindowStatus get windowStatus => statutEn(DateTime.now().year);
+
+  DrinkWindowStatus statutEn(int annee) {
+    final w = wine;
+    if (w == null) return DrinkWindowStatus.inPeak;
+    if (w.sansFenetreDeGarde) return DrinkWindowStatus.notApplicable;
+    return fenetreEn(annee)!.statutEn(annee);
+  }
 
   BottleSize get sizeObject => BottleSize.fromCode(bottleSize);
   bool get isStandardSize => sizeObject.isStandard75cl;

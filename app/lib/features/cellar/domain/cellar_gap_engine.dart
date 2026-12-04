@@ -99,13 +99,17 @@ class CellarGapEngine {
       // La maturité de [Wine.windowStatus], le seul calcul de fenêtre de l'app : lue sur
       // les dates brutes de la fiche (souvent absentes, ou corrigées depuis), l'analyse
       // annonçait 25 bouteilles prêtes quand les fiches en montraient plusieurs en garde.
-      switch (w.windowStatus) {
+      // La bouteille, pas le vin (04/12) : son format et, sans millésime, sa date d'entrée comptent. Un
+      // spiritueux ou un muté oxydatif n'a pas de maturité : il n'est compté nulle part.
+      switch (b.windowStatus) {
         case DrinkWindowStatus.tooYoung || DrinkWindowStatus.aging:
           agingCount += qty;
         case DrinkWindowStatus.inPeak:
           readyCount += qty;
         case DrinkWindowStatus.drinkSoon || DrinkWindowStatus.pastPeak:
           pastCount += qty;
+        case DrinkWindowStatus.notApplicable:
+          break;
       }
     }
 

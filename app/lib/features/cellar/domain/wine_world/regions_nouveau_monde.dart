@@ -100,7 +100,8 @@ const List<RegionVin> regionsNouveauMonde = [
           debut: 1, picDebut: 2, picFin: 6, fin: 9),
     },
     references: [
-      ReferenceVin(nom: 'Catena Zapata', alias: ['catena'],
+      // « Catena » seul désigne aussi la gamme courante de la maison, qui ne se garde pas vingt-huit ans.
+      ReferenceVin(nom: 'Catena Zapata', alias: ['nicolas catena zapata', 'catena alta'],
           raison: RaisonDePresence.lesDeux, certitude: Certitude.verifiee,
           longevite: AgingProfile(id: 'catena_zapata', libelle: 'Catena Zapata',
               debut: 4, picDebut: 8, picFin: 20, fin: 28)),
@@ -198,7 +199,8 @@ const List<RegionVin> regionsNouveauMonde = [
           debut: 1, picDebut: 3, picFin: 10, fin: 14),
     },
     references: [
-      ReferenceVin(nom: 'Penfolds Grange', alias: ['grange'],
+      // Plus d'alias « grange » seul (04/12) : le Domaine de Grange Neuve à Bergerac recevait soixante ans.
+      ReferenceVin(nom: 'Penfolds Grange', alias: ['penfolds bin 95'],
           certitude: Certitude.verifiee,
           longevite: AgingProfile(id: 'grange', libelle: 'Penfolds Grange',
               debut: 8, picDebut: 15, picFin: 40, fin: 60),
@@ -292,7 +294,10 @@ const List<RegionVin> regionsNouveauMonde = [
           elevage: Elevage(ContenantElevage.inox, 4)),
       ReferenceVin(nom: 'Greywacke'),
       ReferenceVin(nom: 'Seresin Estate'),
-      ReferenceVin(nom: 'Oyster Bay', raison: RaisonDePresence.grandVolume),
+      // Un sauvignon de supermarché, à boire dans ses trois ou quatre ans (04/12).
+      ReferenceVin(nom: 'Oyster Bay', raison: RaisonDePresence.grandVolume,
+          longevite: AgingProfile(id: 'oyster_bay', libelle: 'Oyster Bay',
+              debut: 0, picDebut: 1, picFin: 3, fin: 4)),
       ReferenceVin(nom: 'Villa Maria', raison: RaisonDePresence.grandVolume),
     ],
   ),

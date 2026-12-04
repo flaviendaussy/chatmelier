@@ -3936,6 +3936,96 @@
   "ou": "lib/features/cellar/domain/bottle_size.dart:161"
  },
  {
+  "fr": "Toute votre cave vient de {pays} : un vin d'ailleurs changerait vos repères.",
+  "en": "Your whole cellar comes from {pays}: a wine from elsewhere would shift your bearings.",
+  "es": "Toda tu bodega viene de {pays}: un vino de otro lugar cambiaría tus referencias.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:44"
+ },
+ {
+  "fr": "{region} fait {p} % de votre cave : un goût affirmé, ou une habitude ?",
+  "en": "{region} makes up {p}% of your cellar: a clear taste, or a habit?",
+  "es": "{region} es el {p} % de tu bodega: ¿un gusto claro o una costumbre?",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:49"
+ },
+ {
+  "fr": "Le pinot noir et le chardonnay sur leurs terres d'origine, parcelle par parcelle.",
+  "en": "Pinot noir and chardonnay on their home ground, plot by plot.",
+  "es": "La pinot noir y la chardonnay en su tierra de origen, parcela a parcela.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:58"
+ },
+ {
+  "fr": "Les grands assemblages de cabernet et de merlot, faits pour vieillir.",
+  "en": "The great cabernet and merlot blends, made to age.",
+  "es": "Los grandes ensamblajes de cabernet y merlot, hechos para envejecer.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:61"
+ },
+ {
+  "fr": "La syrah au nord, le grenache au sud : du poivre et du soleil.",
+  "en": "Syrah in the north, grenache in the south: pepper and sunshine.",
+  "es": "La syrah al norte, la garnacha al sur: pimienta y sol.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:64"
+ },
+ {
+  "fr": "Des blancs vifs de chenin et de sauvignon, des rouges légers de cabernet franc.",
+  "en": "Crisp chenin and sauvignon whites, light cabernet franc reds.",
+  "es": "Blancos vivos de chenin y sauvignon, tintos ligeros de cabernet franc.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:67"
+ },
+ {
+  "fr": "Riesling, gewurztraminer, pinot gris : des blancs aromatiques, du très sec au doux.",
+  "en": "Riesling, gewurztraminer, pinot gris: aromatic whites, from bone dry to sweet.",
+  "es": "Riesling, gewürztraminer, pinot gris: blancos aromáticos, de muy secos a dulces.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:70"
+ },
+ {
+  "fr": "Les bulles de référence, de l'apéritif au repas entier.",
+  "en": "The benchmark bubbles, from aperitif to a whole meal.",
+  "es": "Las burbujas de referencia, del aperitivo a la comida entera.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:73"
+ },
+ {
+  "fr": "Le nebbiolo, pâle et tannique, qui sent la rose et le goudron.",
+  "en": "Nebbiolo, pale and tannic, smelling of roses and tar.",
+  "es": "La nebbiolo, pálida y tánica, que huele a rosa y alquitrán.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:75"
+ },
+ {
+  "fr": "Le sangiovese, cerise acidulée et herbes sèches, né pour la table.",
+  "en": "Sangiovese, tart cherry and dried herbs, born for the table.",
+  "es": "La sangiovese, cereza ácida y hierbas secas, nacida para la mesa.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:77"
+ },
+ {
+  "fr": "Le tempranillo élevé en fût : vanille, fruits rouges, longue garde.",
+  "en": "Oak-aged tempranillo: vanilla, red fruit, long ageing.",
+  "es": "El tempranillo criado en barrica: vainilla, frutos rojos, larga guarda.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:80"
+ },
+ {
+  "fr": "Des rouges denses et le porto, sur des terrasses de schiste.",
+  "en": "Dense reds and port, from schist terraces.",
+  "es": "Tintos densos y el oporto, en terrazas de pizarra.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:83"
+ },
+ {
+  "fr": "Le riesling léger et tendu, souvent avec une pointe de sucre.",
+  "en": "Light, taut riesling, often with a touch of sweetness.",
+  "es": "El riesling ligero y tenso, a menudo con un toque de azúcar.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:85"
+ },
+ {
+  "fr": "Le malbec d'altitude : fruit noir, velours, soleil.",
+  "en": "High-altitude malbec: black fruit, velvet, sunshine.",
+  "es": "El malbec de altura: fruta negra, terciopelo, sol.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:87"
+ },
+ {
+  "fr": "Le sauvignon blanc le plus expressif : agrumes et fruit de la passion.",
+  "en": "The most expressive sauvignon blanc: citrus and passion fruit.",
+  "es": "El sauvignon blanc más expresivo: cítricos y maracuyá.",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:89"
+ },
+ {
   "fr": "Placard / Rangement libre",
   "en": "Cupboard / Free storage",
   "es": "Armario / colocación libre",
@@ -10779,109 +10869,127 @@
   "fr": "Votre cave est vide",
   "en": "Your cellar is empty",
   "es": "Tu bodega está vacía",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:111"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:114"
  },
  {
   "fr": "{n} bouteilles · {k} styles sur {total}",
   "en": "{n} bottles · {k} styles out of {total}",
   "es": "{n} botellas · {k} estilos de {total}",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:112"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:115"
  },
  {
   "fr": "À découvrir",
   "en": "To discover",
   "es": "Por descubrir",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:136"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:139"
  },
  {
   "fr": "Des styles très différents de ce que contient votre cave.",
   "en": "Styles very different from what your cellar holds.",
   "es": "Estilos muy distintos de lo que guarda tu bodega.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:137"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:140"
  },
  {
   "fr": "Votre angle mort",
   "en": "Your blind spot",
   "es": "Tu punto ciego",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:143"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:146"
  },
  {
   "fr": "Ce que votre cave ne m'apprend pas de vous.",
   "en": "What your cellar can't teach me about you.",
   "es": "Lo que tu bodega no me enseña de ti.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:144"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:147"
  },
  {
   "fr": "Votre cave en styles",
   "en": "Your cellar by style",
   "es": "Tu bodega por estilos",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:149"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:152"
+ },
+ {
+  "fr": "Vos régions",
+  "en": "Your regions",
+  "es": "Tus regiones",
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:158"
+ },
+ {
+  "fr": "D'où viennent vos bouteilles, et les grandes régions qui manquent.",
+  "en": "Where your bottles come from, and the great regions you're missing.",
+  "es": "De dónde vienen tus botellas, y las grandes regiones que faltan.",
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:159"
  },
  {
   "fr": "Conseils pour la cave",
   "en": "Cellar advice",
   "es": "Consejos para la bodega",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:153"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:164"
  },
  {
   "fr": "Bulles",
   "en": "Sparkling",
   "es": "Espumosos",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:201"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:212"
  },
  {
   "fr": "Rosés",
   "en": "Rosés",
   "es": "Rosados",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:202"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:213"
  },
  {
   "fr": "Prêtes à boire",
   "en": "Ready to drink",
   "es": "Listas para beber",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:258"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:269"
  },
  {
   "fr": "À boire bientôt",
   "en": "Drink soon",
   "es": "Para beber pronto",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:262"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:273"
  },
  {
   "fr": "Angle mort",
   "en": "Blind spot",
   "es": "Punto ciego",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:354"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:365"
  },
  {
   "fr": "Rien de tel dans votre cave.",
   "en": "Nothing like it in your cellar.",
   "es": "Nada parecido en tu bodega.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:365"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:376"
  },
  {
   "fr": "Rien de tel dans votre cave : le plus proche est « {style} ».",
   "en": "Nothing like it in your cellar: the closest is “{style}”.",
   "es": "Nada parecido en tu bodega: lo más cercano es «{style}».",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:366"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:377"
  },
  {
   "fr": "Il m'apprendrait ce que vous pensez {quoi}.",
   "en": "It would tell me how you feel about {quoi}.",
   "es": "Me diría lo que piensas {quoi}.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:373"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:384"
  },
  {
   "fr": "Pour le goûter",
   "en": "To taste it",
   "es": "Para probarlo",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:380"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:391"
  },
  {
   "fr": "C'est « {style} », plus haut.",
   "en": "That's “{style}”, above.",
   "es": "Es «{style}», más arriba.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:429"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:440"
+ },
+ {
+  "fr": "Régions à découvrir",
+  "en": "Regions to discover",
+  "es": "Regiones por descubrir",
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:545"
  },
  {
   "fr": "Toutes ces bouteilles sont bues.",

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../domain/bottle.dart';
 import '../domain/cellar_gap_engine.dart';
+import '../../../shared/utils/pays.dart';
+import '../domain/carte_des_regions.dart';
 import '../domain/opportunites_de_cave.dart';
 import '../domain/styles_de_vin.dart';
 import '../domain/vins_connus/vins_connus.dart';
@@ -60,6 +62,7 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
         .firstOrNull;
     final analyse = CellarGapEngine.analyzeCellar(bottles);
     final carte = OpportunitesDeCave.analyser(bottles, profil: principal);
+    final regions = CarteDesRegions.analyser(bottles);
     // L'ancien « cave harmonieuse » proposait toujours les trois mêmes vins : les
     // opportunités le remplacent.
     final conseils = [
@@ -148,6 +151,14 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
                 if (carte.bouteilles.isNotEmpty) ...[
                   _titre(tr('Votre cave en styles', 'Your cellar by style'), Icons.grid_view_rounded),
                   _CarteDesStylesPresents(carte),
+                  const SizedBox(height: 20),
+                ],
+                // Les régions et les pays (1.20.0) : d'où vient la cave, et les grandes régions qu'elle n'a pas.
+                if (regions.total > 0) ...[
+                  _titre(tr('Vos régions', 'Your regions'), Icons.public,
+                      sous: tr('D\'où viennent vos bouteilles, et les grandes régions qui manquent.',
+                          'Where your bottles come from, and the great regions you\'re missing.')),
+                  _CarteDesRegionsDeLaCave(regions),
                   const SizedBox(height: 20),
                 ],
                 _titre(tr('Conseils pour la cave', 'Cellar advice'), Icons.tips_and_updates_outlined),
@@ -465,6 +476,96 @@ class _CarteDesStylesPresents extends StatelessWidget {
         children: [
           for (final (s, n) in presents)
             CellarGapAnalyzerSheet._pastille('${s.nom} · $n', couleur: CellarGapAnalyzerSheet.couleurDuGroupe(s.groupe)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CarteDesRegionsDeLaCave extends StatelessWidget {
+  final CarteDesRegions carte;
+  const _CarteDesRegionsDeLaCave(this.carte);
+
+  static const _or = Color(0xFFD4AF37);
+
+  @override
+  Widget build(BuildContext context) {
+    Widget barre(PartDeLaCave p) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 120,
+                child: Text(p.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+              ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(value: p.part, minHeight: 6, color: _or, backgroundColor: Colors.white10),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text('${(p.part * 100).round()} %', style: const TextStyle(color: Colors.white60, fontSize: 11.5)),
+            ],
+          ),
+        );
+    final phrase = carte.concentration;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final r in carte.regions.take(5)) barre(r),
+          if (carte.pays.length > 1) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final p in carte.pays.take(6))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: _or.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                    child: Text('${Pays.nom(p.nom)} · ${p.bouteilles}', style: const TextStyle(color: _or, fontSize: 11.5)),
+                  ),
+              ],
+            ),
+          ],
+          if (phrase != null) ...[
+            const SizedBox(height: 10),
+            Text(phrase, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35)),
+          ],
+          if (carte.aDecouvrir.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(tr('Régions à découvrir', 'Regions to discover'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            for (final r in carte.aDecouvrir)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('📍', style: TextStyle(fontSize: 14)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: '${r.nom} (${Pays.nom(r.pays)}) — ', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          TextSpan(text: r.pourquoi.texte),
+                        ]),
+                        style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );

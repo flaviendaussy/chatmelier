@@ -3939,91 +3939,181 @@
   "fr": "Toute votre cave vient de {pays} : un vin d'ailleurs changerait vos repères.",
   "en": "Your whole cellar comes from {pays}: a wine from elsewhere would shift your bearings.",
   "it": "Tutta la tua cantina viene da {pays}: un vino di altrove cambierebbe i tuoi riferimenti.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:44"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:71"
  },
  {
   "fr": "{region} fait {p} % de votre cave : un goût affirmé, ou une habitude ?",
   "en": "{region} makes up {p}% of your cellar: a clear taste, or a habit?",
   "it": "{region} è il {p}% della tua cantina: un gusto deciso o un'abitudine?",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:49"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:76"
  },
  {
   "fr": "Le pinot noir et le chardonnay sur leurs terres d'origine, parcelle par parcelle.",
   "en": "Pinot noir and chardonnay on their home ground, plot by plot.",
   "it": "Il pinot nero e lo chardonnay nella loro terra d'origine, parcella per parcella.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:58"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:85"
  },
  {
   "fr": "Les grands assemblages de cabernet et de merlot, faits pour vieillir.",
   "en": "The great cabernet and merlot blends, made to age.",
   "it": "I grandi assemblaggi di cabernet e merlot, fatti per invecchiare.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:61"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:89"
  },
  {
   "fr": "La syrah au nord, le grenache au sud : du poivre et du soleil.",
   "en": "Syrah in the north, grenache in the south: pepper and sunshine.",
   "it": "Il syrah a nord, il grenache a sud: pepe e sole.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:64"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:93"
  },
  {
   "fr": "Des blancs vifs de chenin et de sauvignon, des rouges légers de cabernet franc.",
   "en": "Crisp chenin and sauvignon whites, light cabernet franc reds.",
   "it": "Bianchi vivaci di chenin e sauvignon, rossi leggeri di cabernet franc.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:67"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:97"
  },
  {
   "fr": "Riesling, gewurztraminer, pinot gris : des blancs aromatiques, du très sec au doux.",
   "en": "Riesling, gewurztraminer, pinot gris: aromatic whites, from bone dry to sweet.",
   "it": "Riesling, gewürztraminer, pinot grigio: bianchi aromatici, dal secchissimo al dolce.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:70"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:101"
  },
  {
   "fr": "Les bulles de référence, de l'apéritif au repas entier.",
   "en": "The benchmark bubbles, from aperitif to a whole meal.",
   "it": "Le bollicine di riferimento, dall'aperitivo all'intero pasto.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:73"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:105"
  },
  {
   "fr": "Le nebbiolo, pâle et tannique, qui sent la rose et le goudron.",
   "en": "Nebbiolo, pale and tannic, smelling of roses and tar.",
   "it": "Il nebbiolo, pallido e tannico, che sa di rosa e catrame.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:75"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:108"
  },
  {
   "fr": "Le sangiovese, cerise acidulée et herbes sèches, né pour la table.",
   "en": "Sangiovese, tart cherry and dried herbs, born for the table.",
   "it": "Il sangiovese, ciliegia aspra ed erbe secche, nato per la tavola.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:77"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:111"
  },
  {
   "fr": "Le tempranillo élevé en fût : vanille, fruits rouges, longue garde.",
   "en": "Oak-aged tempranillo: vanilla, red fruit, long ageing.",
   "it": "Il tempranillo affinato in botte: vaniglia, frutti rossi, lungo invecchiamento.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:80"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:115"
  },
  {
   "fr": "Des rouges denses et le porto, sur des terrasses de schiste.",
   "en": "Dense reds and port, from schist terraces.",
   "it": "Rossi densi e il porto, su terrazze di scisto.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:83"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:119"
  },
  {
   "fr": "Le riesling léger et tendu, souvent avec une pointe de sucre.",
   "en": "Light, taut riesling, often with a touch of sweetness.",
   "it": "Il riesling leggero e teso, spesso con un tocco di zucchero.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:85"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:122"
  },
  {
   "fr": "Le malbec d'altitude : fruit noir, velours, soleil.",
   "en": "High-altitude malbec: black fruit, velvet, sunshine.",
   "it": "Il malbec d'altura: frutto nero, velluto, sole.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:87"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:125"
  },
  {
   "fr": "Le sauvignon blanc le plus expressif : agrumes et fruit de la passion.",
   "en": "The most expressive sauvignon blanc: citrus and passion fruit.",
   "it": "Il sauvignon blanc più espressivo: agrumi e frutto della passione.",
-  "ou": "lib/features/cellar/domain/carte_des_regions.dart:89"
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:128"
+ },
+ {
+  "fr": "Bourgogne",
+  "en": "Burgundy",
+  "it": "Borgogna",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:135"
+ },
+ {
+  "fr": "Bordeaux",
+  "en": "Bordeaux",
+  "it": "Bordeaux",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:136"
+ },
+ {
+  "fr": "Vallée du Rhône",
+  "en": "Rhône Valley",
+  "it": "Valle del Rodano",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:137"
+ },
+ {
+  "fr": "Loire",
+  "en": "Loire",
+  "it": "Loira",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:138"
+ },
+ {
+  "fr": "Alsace",
+  "en": "Alsace",
+  "it": "Alsazia",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:139"
+ },
+ {
+  "fr": "Champagne",
+  "en": "Champagne",
+  "it": "Champagne",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:140"
+ },
+ {
+  "fr": "Piémont",
+  "en": "Piedmont",
+  "it": "Piemonte",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:141"
+ },
+ {
+  "fr": "Toscane",
+  "en": "Tuscany",
+  "it": "Toscana",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:142"
+ },
+ {
+  "fr": "Moselle",
+  "en": "Mosel",
+  "it": "Mosella",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:143"
+ },
+ {
+  "fr": "Provence",
+  "en": "Provence",
+  "it": "Provenza",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:144"
+ },
+ {
+  "fr": "Sicile",
+  "en": "Sicily",
+  "it": "Sicilia",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:145"
+ },
+ {
+  "fr": "Vénétie",
+  "en": "Veneto",
+  "it": "Veneto",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:146"
+ },
+ {
+  "fr": "Catalogne",
+  "en": "Catalonia",
+  "it": "Catalogna",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:147"
+ },
+ {
+  "fr": "Savoie",
+  "en": "Savoy",
+  "it": "Savoia",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:148"
+ },
+ {
+  "fr": "Sud-Ouest",
+  "en": "South West France",
+  "it": "Sud-Ovest della Francia",
+  "ou": "lib/features/cellar/domain/carte_des_regions.dart:149"
  },
  {
   "fr": "Placard / Rangement libre",
@@ -10869,127 +10959,133 @@
   "fr": "Votre cave est vide",
   "en": "Your cellar is empty",
   "it": "La tua cantina è vuota",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:114"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:116"
  },
  {
   "fr": "{n} bouteilles · {k} styles sur {total}",
   "en": "{n} bottles · {k} styles out of {total}",
   "it": "{n} bottiglie · {k} stili su {total}",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:115"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:117"
  },
  {
   "fr": "À découvrir",
   "en": "To discover",
   "it": "Da scoprire",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:139"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:141"
  },
  {
   "fr": "Des styles très différents de ce que contient votre cave.",
   "en": "Styles very different from what your cellar holds.",
   "it": "Stili molto diversi da ciò che contiene la tua cantina.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:140"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:142"
  },
  {
   "fr": "Votre angle mort",
   "en": "Your blind spot",
   "it": "Il tuo punto cieco",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:146"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:148"
  },
  {
   "fr": "Ce que votre cave ne m'apprend pas de vous.",
   "en": "What your cellar can't teach me about you.",
   "it": "Ciò che la tua cantina non mi insegna di te.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:147"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:149"
  },
  {
   "fr": "Votre cave en styles",
   "en": "Your cellar by style",
   "it": "La tua cantina per stili",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:152"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:154"
  },
  {
   "fr": "Vos régions",
   "en": "Your regions",
   "it": "Le tue regioni",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:158"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:160"
  },
  {
   "fr": "D'où viennent vos bouteilles, et les grandes régions qui manquent.",
   "en": "Where your bottles come from, and the great regions you're missing.",
   "it": "Da dove vengono le tue bottiglie, e le grandi regioni che mancano.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:159"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:161"
  },
  {
   "fr": "Conseils pour la cave",
   "en": "Cellar advice",
   "it": "Consigli per la cantina",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:164"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:166"
  },
  {
   "fr": "Bulles",
   "en": "Sparkling",
   "it": "Bollicine",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:212"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:214"
  },
  {
   "fr": "Rosés",
   "en": "Rosés",
   "it": "Rosati",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:213"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:215"
  },
  {
   "fr": "Prêtes à boire",
   "en": "Ready to drink",
   "it": "Pronte da bere",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:269"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:271"
  },
  {
   "fr": "À boire bientôt",
   "en": "Drink soon",
   "it": "Da bere presto",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:273"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:275"
  },
  {
   "fr": "Angle mort",
   "en": "Blind spot",
   "it": "Punto cieco",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:365"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:367"
  },
  {
   "fr": "Rien de tel dans votre cave.",
   "en": "Nothing like it in your cellar.",
   "it": "Niente di simile nella tua cantina.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:376"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:378"
  },
  {
   "fr": "Rien de tel dans votre cave : le plus proche est « {style} ».",
   "en": "Nothing like it in your cellar: the closest is “{style}”.",
   "it": "Niente di simile nella tua cantina: il più vicino è «{style}».",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:377"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:379"
  },
  {
   "fr": "Il m'apprendrait ce que vous pensez {quoi}.",
   "en": "It would tell me how you feel about {quoi}.",
   "it": "Mi direbbe cosa pensi {quoi}.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:384"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:386"
  },
  {
   "fr": "Pour le goûter",
   "en": "To taste it",
   "it": "Per assaggiarlo",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:391"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:393"
  },
  {
   "fr": "C'est « {style} », plus haut.",
   "en": "That's “{style}”, above.",
   "it": "È «{style}», più in alto.",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:440"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:442"
  },
  {
   "fr": "Régions à découvrir",
   "en": "Regions to discover",
   "it": "Regioni da scoprire",
-  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:545"
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:550"
+ },
+ {
+  "fr": "Selon vos goûts",
+  "en": "Matches your palate",
+  "it": "Secondo i suoi gusti",
+  "ou": "lib/features/cellar/presentation/cellar_gap_analyzer_sheet.dart:576"
  },
  {
   "fr": "Toutes ces bouteilles sont bues.",
@@ -12450,12 +12546,6 @@
   "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:870"
  },
  {
-  "fr": "Champagne",
-  "en": "Sparkling",
-  "it": "Champagne",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1077"
- },
- {
   "fr": "🔔 Le vin est parfaitement aéré et prêt pour la dégustation !",
   "en": "🔔 The wine has breathed perfectly and is ready to taste!",
   "it": "🔔 Il vino è perfettamente ossigenato e pronto per la degustazione!",
@@ -13227,91 +13317,91 @@
   "fr": "*Le sommelier est injoignable pour le moment : voici une piste tirée de votre cave, sans lui.*",
   "en": "*The sommelier can't be reached right now: here is a lead from your cellar, without it.*",
   "it": "*Il sommelier non è raggiungibile al momento: ecco uno spunto tratto dalla tua cantina, senza di lui.*",
-  "ou": "lib/features/chat/data/chat_service.dart:240"
+  "ou": "lib/features/chat/data/chat_service.dart:249"
  },
  {
   "fr": "Casier",
   "en": "Rack",
   "it": "Portabottiglie",
-  "ou": "lib/features/chat/data/chat_service.dart:338"
+  "ou": "lib/features/chat/data/chat_service.dart:347"
  },
  {
   "fr": "### 🥩 Accord Idéal pour Viande Rouge / Grillades\n",
   "en": "### 🥩 Ideal Pairing for Red Meat / Steaks\n",
   "it": "### 🥩 Abbinamento ideale per carne rossa / grigliate\n",
-  "ou": "lib/features/chat/data/chat_service.dart:342"
+  "ou": "lib/features/chat/data/chat_service.dart:351"
  },
  {
   "fr": "bouteille",
   "en": "bottle",
   "it": "bottiglia",
-  "ou": "lib/features/chat/data/chat_service.dart:344"
+  "ou": "lib/features/chat/data/chat_service.dart:353"
  },
  {
   "fr": "Dans votre cave, je vous recommande tout particulièrement votre **{vin}** !\n",
   "en": "From your cellar, I especially recommend your **{vin}**!\n",
   "it": "Dalla tua cantina ti consiglio in particolare il tuo **{vin}**!\n",
-  "ou": "lib/features/chat/data/chat_service.dart:345"
+  "ou": "lib/features/chat/data/chat_service.dart:354"
  },
  {
   "fr": "Idéal sur viande rouge",
   "en": "Ideal with red meat",
   "it": "Ideale con la carne rossa",
-  "ou": "lib/features/chat/data/chat_service.dart:346"
+  "ou": "lib/features/chat/data/chat_service.dart:355"
  },
  {
   "fr": "1. **Bordeaux / Médoc ou Rhône Septentrional** : La puissance tannique enrobe parfaitement le jus et le gras de la viande.",
   "en": "1. **Bordeaux / Médoc or Northern Rhône**: Rich tannins and deep dark fruit notes balance the savory richness.",
   "it": "1. **Bordeaux / Médoc o Rodano settentrionale**: la potenza tannica avvolge alla perfezione il succo e il grasso della carne.",
-  "ou": "lib/features/chat/data/chat_service.dart:348"
+  "ou": "lib/features/chat/data/chat_service.dart:357"
  },
  {
   "fr": "2. **Température de service** : **16°C à 17°C** (carafez 1h à l'avance si le millésime a moins de 8 ans).",
   "en": "2. **Service temperature**: **16°C to 17°C** (decant 1 hour ahead if the vintage is less than 8 years old).",
   "it": "2. **Temperatura di servizio**: **da 16 °C a 17 °C** (decanta 1 ora prima se l'annata ha meno di 8 anni).",
-  "ou": "lib/features/chat/data/chat_service.dart:349"
+  "ou": "lib/features/chat/data/chat_service.dart:358"
  },
  {
   "fr": "### 🐟 Accord Idéal pour Poissons & Fruits de Mer\n",
   "en": "### 🐟 Ideal Pairing for Fish & Seafood\n",
   "it": "### 🐟 Abbinamento ideale per pesce e frutti di mare\n",
-  "ou": "lib/features/chat/data/chat_service.dart:355"
+  "ou": "lib/features/chat/data/chat_service.dart:364"
  },
  {
   "fr": "Dans votre cave, je vous conseille d'ouvrir votre **{vin}** !\n",
   "en": "From your cellar, I suggest opening your **{vin}**!\n",
   "it": "Dalla tua cantina ti consiglio di aprire il tuo **{vin}**!\n",
-  "ou": "lib/features/chat/data/chat_service.dart:358"
+  "ou": "lib/features/chat/data/chat_service.dart:367"
  },
  {
   "fr": "Fraîcheur iodée idéale",
   "en": "Ideal briny freshness",
   "it": "Freschezza iodata ideale",
-  "ou": "lib/features/chat/data/chat_service.dart:359"
+  "ou": "lib/features/chat/data/chat_service.dart:368"
  },
  {
   "fr": "1. **Chablis / Sancerre blanc** : Minéralité tranchante et vivacité pour accompagner la chair délicate.",
   "en": "1. **Chablis / white Sancerre**: Sharp minerality and freshness for delicate fish.",
   "it": "1. **Chablis / Sancerre bianco**: mineralità tagliente e vivacità per accompagnare la carne delicata.",
-  "ou": "lib/features/chat/data/chat_service.dart:361"
+  "ou": "lib/features/chat/data/chat_service.dart:370"
  },
  {
   "fr": "2. **Température de service** : **9°C à 11°C**.",
   "en": "2. **Service temperature**: **9°C to 11°C**.",
   "it": "2. **Temperatura di servizio**: **da 9 °C a 11 °C**.",
-  "ou": "lib/features/chat/data/chat_service.dart:362"
+  "ou": "lib/features/chat/data/chat_service.dart:371"
  },
  {
   "fr": "### 🧀 Accord Fromages & Vins\n\nContrairement aux idées reçues, les vins blancs sont souvent les meilleurs compagnons du fromage :\n\n1. **Chèvre** : Sancerre blanc ou Pouilly-Fumé (Sauvignon blanc vif et minéral).\n2. **Pâtes dures (Comté affiné, Beaufort)** : Vin Jaune du Jura ou grand Chardonnay boisé.\n3. **Pâtes persillées (Roquefort, Bleu)** : Vin liquoreux (Sauternes, Monbazillac).",
   "en": "### 🧀 Cheese & Wine Pairing\n\nContrary to popular belief, white wines are often the best partners for cheese:\n\n1. **Goat's cheese**: white Sancerre or Pouilly-Fumé (crisp, mineral Sauvignon Blanc).\n2. **Hard cheeses (aged Comté, Beaufort)**: Vin Jaune from the Jura or a great oaked Chardonnay.\n3. **Blue cheeses (Roquefort, Stilton)**: a sweet wine (Sauternes, Monbazillac).",
   "it": "### 🧀 Abbinamento formaggi e vini\n\nContrariamente a quanto si pensa, i bianchi sono spesso i migliori compagni del formaggio:\n\n1. **Caprini**: Sancerre bianco o Pouilly-Fumé (Sauvignon Blanc vivace e minerale).\n2. **Paste dure (Comté stagionato, Beaufort, Parmigiano)**: Vin Jaune del Jura o un grande Chardonnay passato in legno.\n3. **Erborinati (Roquefort, Gorgonzola)**: un vino dolce (Sauternes, Passito).",
-  "ou": "lib/features/chat/data/chat_service.dart:367"
+  "ou": "lib/features/chat/data/chat_service.dart:376"
  },
  {
   "fr": "### 🍷 Conseils & Suggestions Sommelier\n\n- **Accords mets-vins** : Indiquez-moi votre plat ou vos ingrédients pour trouver la meilleure bouteille dans votre cave.\n- **Apogée & Dégustation** : Demandez-moi si un millésime est prêt à boire ou la température idéale de service.",
   "en": "### 🍷 Sommelier Recommendations\n\n- **Food Pairing**: Tell me what you're cooking and I'll find the best matching bottle in your cellar.\n- **Drinking Windows**: Ask me which bottles are at their peak or how long to decant.",
   "it": "### 🍷 Consigli e suggerimenti del sommelier\n\n- **Abbinamenti cibo-vino**: dimmi il tuo piatto o i tuoi ingredienti e troverò la bottiglia migliore della tua cantina.\n- **Apice e degustazione**: chiedimi se un'annata è pronta da bere o qual è la temperatura di servizio ideale.",
-  "ou": "lib/features/chat/data/chat_service.dart:379"
+  "ou": "lib/features/chat/data/chat_service.dart:388"
  },
  {
   "fr": "Parlons de votre {vin}. Je peux vous dire quand l'ouvrir, comment le servir, avec quoi le boire, ou ce que raconte son terroir.",
@@ -25974,18 +26064,6 @@
   "ou": "lib/shared/utils/valeurs_rangees.dart:39"
  },
  {
-  "fr": "Bourgogne",
-  "en": "Burgundy",
-  "it": "Borgogna",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:43"
- },
- {
-  "fr": "Vallée du Rhône",
-  "en": "Rhône Valley",
-  "it": "Valle del Rodano",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:44"
- },
- {
   "fr": "Rhône",
   "en": "Rhône",
   "it": "Rodano",
@@ -25998,18 +26076,6 @@
   "ou": "lib/shared/utils/valeurs_rangees.dart:46"
  },
  {
-  "fr": "Loire",
-  "en": "Loire",
-  "it": "Loira",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:47"
- },
- {
-  "fr": "Sud-Ouest",
-  "en": "South-West France",
-  "it": "Sud-Ovest della Francia",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:48"
- },
- {
   "fr": "Corse",
   "en": "Corsica",
   "it": "Corsica",
@@ -26020,12 +26086,6 @@
   "en": "Jura & Savoy",
   "it": "Jura e Savoia",
   "ou": "lib/shared/utils/valeurs_rangees.dart:50"
- },
- {
-  "fr": "Savoie",
-  "en": "Savoy",
-  "it": "Savoia",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:51"
  },
  {
   "fr": "Bandol & Provence",
@@ -26074,24 +26134,6 @@
   "en": "Mendoza (Argentina)",
   "it": "Mendoza (Argentina)",
   "ou": "lib/shared/utils/valeurs_rangees.dart:59"
- },
- {
-  "fr": "Toscane",
-  "en": "Tuscany",
-  "it": "Toscana",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:60"
- },
- {
-  "fr": "Piémont",
-  "en": "Piedmont",
-  "it": "Piemonte",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:61"
- },
- {
-  "fr": "Moselle",
-  "en": "Mosel",
-  "it": "Mosella",
-  "ou": "lib/shared/utils/valeurs_rangees.dart:62"
  },
  {
   "fr": "Santorin",

@@ -62,7 +62,9 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
         .firstOrNull;
     final analyse = CellarGapEngine.analyzeCellar(bottles);
     final carte = OpportunitesDeCave.analyser(bottles, profil: principal);
-    final regions = CarteDesRegions.analyser(bottles);
+    // Les régions à découvrir suivent le même palais : jamais celles qui heurtent une aversion, d'abord
+    // celles qui lui ressemblent (04/12).
+    final regions = CarteDesRegions.analyser(bottles, profil: principal);
     // L'ancien « cave harmonieuse » proposait toujours les trois mêmes vins : les
     // opportunités le remplacent.
     final conseils = [
@@ -490,13 +492,13 @@ class _CarteDesRegionsDeLaCave extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget barre(PartDeLaCave p) => Padding(
+    Widget barre(String nom, PartDeLaCave p) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(
             children: [
               SizedBox(
                 width: 120,
-                child: Text(p.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                child: Text(nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
               ),
               Expanded(
                 child: ClipRRect(
@@ -520,8 +522,11 @@ class _CarteDesRegionsDeLaCave extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final r in carte.regions.take(5)) barre(r),
-          if (carte.pays.length > 1) ...[
+          for (final r in carte.regions.take(5)) barre(CarteDesRegions.nomDeRegion(r.nom), r),
+          // Seuls les pays sont renseignés : leurs barres, plutôt qu'un bloc vide (04/12).
+          if (carte.regions.isEmpty)
+            for (final p in carte.pays.take(5)) barre(Pays.nom(p.nom), p)
+          else if (carte.pays.length > 1) ...[
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -554,12 +559,24 @@ class _CarteDesRegionsDeLaCave extends StatelessWidget {
                     const Text('📍', style: TextStyle(fontSize: 14)),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: '${r.nom} (${Pays.nom(r.pays)}) — ', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                          TextSpan(text: r.pourquoi.texte),
-                        ]),
-                        style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: '${r.libelle} (${Pays.nom(r.pays)}) — ', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                              TextSpan(text: r.pourquoi.texte),
+                            ]),
+                            style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                          ),
+                          // Le palais la reconnaît : une mention discrète, pas un badge (04/12).
+                          if (r.procheDuPalais)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(tr('Selon vos goûts', 'Matches your palate'),
+                                  style: const TextStyle(color: _or, fontSize: 11, fontStyle: FontStyle.italic)),
+                            ),
+                        ],
                       ),
                     ),
                   ],

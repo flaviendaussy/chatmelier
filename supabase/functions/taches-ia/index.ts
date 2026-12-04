@@ -214,6 +214,173 @@ async function noterLesCouts(req: Request, reponse: Response): Promise<Response>
 }
 // <<< Garde IA <<<
 
+// >>> Apogée : bloc commun aux fonctions (source : tool/fonctions/bloc_apogee.ts) >>>
+// Recopié dans chaque fonction par `python3 tool/fonctions/synchroniser.py` : le déploiement
+// par le Dashboard demande un fichier unique. Ne pas le modifier ici, mais dans la source.
+//
+// La fenêtre de garde d'un vin (refonte du 04/12). Les mêmes règles que l'app (`apogee.dart`) :
+// - aucune fenêtre pour un vin sans millésime, un spiritueux, une liqueur, un muté oxydatif ;
+// - une fenêtre se valide avant d'être écrite : des années réelles (≥ 1900), rien avant la vendange,
+//   une fin après le début, au moins un an de vie, pas plus que ce que la couleur permet physiquement,
+//   et des bornes rangées (millésime ≤ début ≤ pic ≤ fin du pic ≤ fin) ;
+// - la recherche Google ne part d'elle-même que pour un « vin à enjeu ».
+
+const APOGEE_PREMIERE_ANNEE = 1900
+const APOGEE_TYPES_SPIRITUEUX = new Set([
+  'spirit', 'spiritueux', 'liqueur', 'whisky', 'whiskey', 'bourbon', 'scotch', 'gin', 'rum', 'rhum', 'vodka', 'tequila',
+  'mezcal', 'cognac', 'armagnac', 'calvados', 'grappa', 'eau-de-vie', 'eau de vie', 'pisco', 'brandy', 'aperitif', 'bitter',
+])
+const APOGEE_OXYDATIF = /\b(tawny|colheita|madere|madeira|sercial|verdelho|bual|boal|malmsey|sherry|xeres|jerez|fino|manzanilla|amontillado|oloroso|palo cortado|pedro ximenez|marsala|rancio|hors d'age|ambre|tuile|vermouth|vermut|pineau des charentes|floc de gascogne|macvin|ratafia|\d{2} (ans|year|years|anos|anni)( old)?)\b/
+const APOGEE_VIN_DE_PAYS = /\b(igp|igt|vdp|vin de pays|vin de france|vdf|vino de la tierra|landwein|vin de table|table wine|vino da tavola)\b/
+const APOGEE_GRAND_TERROIR = /\b(cru classe|grand cru|1er cru|premier cru|premier grand cru|barolo|barbaresco|brunello|hermitage|cote rotie|cote-rotie|cornas|chateauneuf du pape|chateauneuf-du-pape|sauternes|barsac|tokaj|tokaji|trockenbeerenauslese|beerenauslese|vintage port|gran reserva|champagne)\b/
+// Les domaines de garde que le nom seul désigne (le reste passe par le classement ou l'appellation).
+const APOGEE_ICONES = /\b(musar|petrus|latour|lafite|mouton rothschild|haut brion|haut-brion|cheval blanc|ausone|yquem|romanee conti|romanee-conti|vega sicilia|pingus|sassicaia|masseto|monfortino|penfolds grange|hill of grace|opus one|screaming eagle|krug|dom perignon|tondonia|rayas|chave|egon muller|scharzhofberger)\b/
+
+function apogeeTexte(v: unknown): string {
+  return String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+function apogeeTexteDuVin(vin: any): string {
+  return apogeeTexte([vin?.name, vin?.producer, vin?.cuvee_parcel, vin?.appellation, vin?.classification, vin?.region,
+    vin?.sub_region, vin?.wine_type].filter(Boolean).join(' '))
+}
+
+// 'red' | 'white' | 'rose' | 'sparkling' | 'sweet' | 'fortified' | 'orange', comme `AgingReference.couleurDe`.
+function apogeeCouleur(type: unknown): string {
+  const t = apogeeTexte(type)
+  if (/fortifi|mute|vdn/.test(t)) return 'fortified'
+  if (/moelleux|liquoreux|sweet|dessert/.test(t)) return 'sweet'
+  if (/bulle|sparkl|effervesc/.test(t)) return 'sparkling'
+  if (t.includes('orange')) return 'orange'
+  if (t.includes('ros')) return 'rose'
+  if (t.includes('blanc') || t.includes('white')) return 'white'
+  return 'red'
+}
+
+function apogeeMillesime(vin: any): number | null {
+  const v = Number(vin?.vintage)
+  return Number.isInteger(v) && v >= APOGEE_PREMIERE_ANNEE ? v : null
+}
+
+// Pas d'apogée à attendre : sans millésime, spiritueux, liqueur, muté oxydatif.
+function apogeeSansFenetre(vin: any): boolean {
+  if (apogeeMillesime(vin) === null) return true
+  const type = apogeeTexte(vin?.wine_type).trim()
+  if (APOGEE_TYPES_SPIRITUEUX.has(type)) return true
+  const couleur = apogeeCouleur(type)
+  return (couleur === 'fortified' || couleur === 'sweet') && APOGEE_OXYDATIF.test(apogeeTexteDuVin(vin))
+}
+
+// La plus longue vie qu'un vin de cette couleur puisse avoir : un garde-fou physique, pas une moyenne.
+function apogeeMaxPhysique(vin: any): number {
+  const couleur = apogeeCouleur(vin?.wine_type)
+  const texte = apogeeTexte(`${vin?.appellation ?? ''} ${vin?.classification ?? ''}`)
+  const boise = vin?.elevage_type === 'barrique' || vin?.elevage_type === 'foudre'
+  if (couleur === 'rose') return boise ? 25 : 10
+  if (couleur === 'white') return APOGEE_VIN_DE_PAYS.test(texte) ? 15 : 60
+  if (couleur === 'sparkling') return 35
+  if (couleur === 'orange') return 30
+  if (couleur === 'sweet' || couleur === 'fortified') return 100
+  return 75
+}
+
+type FenetreApogee = {
+  ideal_drinking_start: number | null
+  ideal_drinking_end: number | null
+  peak_drinking_start: number | null
+  peak_drinking_end: number | null
+}
+
+const APOGEE_VIDE: FenetreApogee = {
+  ideal_drinking_start: null, ideal_drinking_end: null, peak_drinking_start: null, peak_drinking_end: null,
+}
+
+function apogeeAnnee(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : Number.parseInt(String(v ?? ''), 10)
+  return Number.isInteger(n) ? n : null
+}
+
+// La fenêtre de [r] pour le vin [vin], validée et rangée ; quatre nuls si elle n'en est pas une.
+function validerFenetre(vin: any, r: any): FenetreApogee {
+  if (apogeeSansFenetre(vin)) return { ...APOGEE_VIDE }
+  const millesime = apogeeMillesime(vin)!
+  const debut = apogeeAnnee(r?.ideal_drinking_start)
+  const fin = apogeeAnnee(r?.ideal_drinking_end)
+  const p1 = apogeeAnnee(r?.peak_drinking_start)
+  const p2 = apogeeAnnee(r?.peak_drinking_end)
+  if (debut === null || fin === null) return { ...APOGEE_VIDE }
+  for (const a of [debut, fin, p1, p2]) if (a !== null && a < APOGEE_PREMIERE_ANNEE) return { ...APOGEE_VIDE }
+  if (debut < millesime || fin < debut || fin - millesime < 1 || fin - millesime > apogeeMaxPhysique(vin)) return { ...APOGEE_VIDE }
+  if ((p1 !== null && p1 < millesime) || (p2 !== null && p2 < millesime)) return { ...APOGEE_VIDE }
+  const duree = fin - debut
+  const pic1 = Math.min(Math.max(p1 ?? debut + Math.round(duree * 0.35), debut), fin)
+  const pic2 = Math.min(Math.max(p2 ?? debut + Math.round(duree * 0.65), pic1), fin)
+  return { ideal_drinking_start: debut, ideal_drinking_end: fin, peak_drinking_start: pic1, peak_drinking_end: pic2 }
+}
+
+// Une fiche du catalogue dont la fenêtre est absurde (« 4–8 », avant la vendange, ou des années sur un vin
+// sans millésime) : elle ne vaut pas une description, et peut être remplacée.
+function fenetreDeFicheInvalide(f: any): boolean {
+  if (!f) return false
+  const annees = [f.ideal_drinking_start, f.ideal_drinking_end, f.peak_drinking_start, f.peak_drinking_end]
+    .map(apogeeAnnee).filter((a) => a !== null) as number[]
+  if (annees.length === 0) return false
+  if (apogeeSansFenetre(f)) return true
+  const v = validerFenetre(f, f)
+  return v.ideal_drinking_start === null
+}
+
+// Faut-il vérifier cette apogée en ligne sans qu'on le demande ? Un vin millésimé (ni spiritueux, ni muté
+// oxydatif), ni rosé ni vin de pays, qui en vaut la peine : cinq ans d'âge ou plus, un prix connu d'au
+// moins 25 €, ou un grand terroir, un classement, un domaine de garde.
+function estUnVinAEnjeu(vin: any, prix: number | null, annee: number): boolean {
+  const millesime = apogeeMillesime(vin)
+  if (millesime === null || apogeeSansFenetre(vin)) return false
+  const texte = apogeeTexteDuVin(vin)
+  const couleur = apogeeCouleur(vin?.wine_type)
+  if (couleur === 'rose' || APOGEE_VIN_DE_PAYS.test(texte)) return false
+  if (annee - millesime >= 5) return true
+  const valeur = prix ?? (Number(vin?.estimated_market_value) || null)
+  if (valeur !== null && valeur >= 25) return true
+  if (APOGEE_GRAND_TERROIR.test(texte) || APOGEE_ICONES.test(texte)) return true
+  if (couleur === 'red' && /\bbandol\b/.test(texte)) return true
+  return /\bribera del duero\b/.test(texte) && /\breserva\b/.test(texte)
+}
+
+// Les consignes de la fenêtre, communes à toutes les descriptions (anglais : la langue des consignes).
+function rubriqueApogee(annee: number, langue: string): string {
+  return `DRINKING WINDOW — four calendar years (4 digits), strictly defined:
+- "ideal_drinking_start": the first year the wine becomes enjoyable, counting its real release delay (e.g. Château Musar is released about 7 years after harvest, Rioja Gran Reserva about 5, Barolo about 4, vintage Champagne 5 to 8).
+- "peak_drinking_start" and "peak_drinking_end": the plateau of optimal drinking.
+- "ideal_drinking_end": the last year before a marked decline.
+- Mandatory order: vintage <= ideal_drinking_start <= peak_drinking_start <= peak_drinking_end <= ideal_drinking_end.
+- All four are null for a non-vintage wine, a spirit or liqueur, or an oxidative fortified wine (Tawny, Madeira, Sherry, Marsala). For a non-vintage wine, give only "garde_nm_ans": how many years (1 to 10) it keeps after purchase.
+- Judge the real standing of THIS producer and cuvée: a supermarket, négociant, IGP or vin de pays, second wine or fruity entry cuvée is not a wine for long ageing; an iconic estate (such as Château Musar) is not a generic wine of its region. Take the climatic quality of the vintage into account.
+- "apogee_confidence": "haute", "moyenne" or "faible"; "apogee_note": one short sentence ${langue} saying why (vintage, élevage, release delay, the estate's ageing record).
+- Also give "grapes" ([{"name": string, "pct": number | null}]), "elevage_type" (one of inox, beton, barrique, foudre, amphore, oeuf, bouteille, or null) and "elevage_months" (number or null).
+The current year is ${annee}.`
+}
+
+// Ce que `wines.external_links` garde de l'apogée.
+function metadonneesApogee(r: any, source: 'sources_web' | 'ia_sommelier'): Record<string, unknown> {
+  const m: Record<string, unknown> = { apogee_source: source, apogee_calculee_le: new Date().toISOString().slice(0, 10) }
+  if (['haute', 'moyenne', 'faible'].includes(r?.apogee_confidence)) m.apogee_confidence = r.apogee_confidence
+  if (typeof r?.apogee_note === 'string' && r.apogee_note.trim()) m.apogee_note = r.apogee_note.trim().slice(0, 240)
+  const sources = Array.isArray(r?.apogee_sources) ? r.apogee_sources : Array.isArray(r?.sources_verified) ? r.sources_verified : []
+  const propres = sources.filter((s: unknown) => typeof s === 'string' && s.trim()).slice(0, 8)
+  if (source === 'sources_web' && propres.length > 0) m.apogee_sources = propres
+  const garde = Number.parseInt(String(r?.garde_nm_ans ?? ''), 10)
+  if (Number.isInteger(garde) && garde >= 1) m.garde_nm_ans = Math.min(garde, 10)
+  return m
+}
+
+// Un contenant d'élevage reconnu, ou null.
+function elevageLu(v: unknown): string | null {
+  const t = apogeeTexte(v).trim()
+  return ['inox', 'beton', 'barrique', 'foudre', 'amphore', 'oeuf', 'bouteille'].includes(t) ? t : null
+}
+// <<< Apogée <<<
+
 const GEMINI_BASE = Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com'
 
 // Réglage par défaut de chaque tâche, en famille de modèles ; app_config.modeles_ia.<tâche>
@@ -230,6 +397,9 @@ const REGLAGES: Record<string, Reglage> = {
   enrichir_fiche: { modele: 'flash', reflexion: 'low' },
   // Flash, pas Flash-Lite : le 07/10, Flash-Lite a fait d'un vin marocain un Côtes du Rhône (V2.4 · R1).
   vin_depuis_texte: { modele: 'flash', reflexion: 'low' },
+  // La vérification en ligne de l'apogée (04/12) : « medium », comme les cépages — en « low », le modèle
+  // ne cherchait presque jamais.
+  verifier_apogee: { modele: 'flash', reflexion: 'medium' },
   // Traduire une fiche lue dans une autre langue (V2.4 · R6) : une traduction, pas une
   // création, Flash-Lite suffit.
   traduire_fiche: { modele: 'flash-lite', reflexion: 'minimal' },
@@ -250,6 +420,8 @@ const QUOTAS: Record<string, string> = {
   recit_source: 'recit',
   voix: 'voix',
   cepages: 'cepages',
+  // Une recherche Google à chaque fois : le quota des fiches cherchées en ligne (083).
+  verifier_apogee: 'fiche_recherche',
 }
 
 function quotaDe(tache: string, corps: any): string {
@@ -540,6 +712,8 @@ function lireJson(raw: string): any {
 interface Consigne {
   parts: any[]
   enJson: boolean
+  // 0,15 pour les réponses structurées d'enrichissement et d'apogée (04/12).
+  temperature?: number
   // Recherche Google : seulement pour la vérification d'une fiche contradictoire, que l'app
   // borne elle-même (GroundedVerificationBudget : jamais deux fois le même vin, 5 par jour).
   recherche?: boolean
@@ -694,25 +868,40 @@ Pour la seule fenêtre de consommation, quand l'appellation est certaine, sa val
       return {
         enJson: !recherche,
         recherche,
+        temperature: 0.15,
         parts: [{ text: `You are Chatmelier, a sommelier and oenology reference.
 Give reliable sommelier data for:
-- Wine name: ${nom}
-- Producer / domaine: ${texte(e.producteur, 120) || 'Unknown'}
-- Vintage: ${entier(e.millesime) ?? 'not stated'}
-- Region: ${texte(e.region, 80) || 'Unknown'}
-- Appellation: ${texte(e.appellation, 80) || 'Unknown'}
-- Wine type: ${texte(e.type, 30) || 'not stated'}
+${identiteDuVin(e)}
 ${recherche ? 'Search trusted wine references (producer site, Guide Hachette, RVF, Wine Spectator, Decanter) and use what you find.\n' : ''}
+${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}
 Return strictly one JSON object with:
 "grapes": [{"name": "...", "pct": number | null}] — the real blend of this appellation or cuvée;
 "appellation": official appellation (AOC, DOC, AOP); "region": main wine region; "sub_region": sub-region, commune or cru, or null;
 "classification": official classification (Grand Cru Classé, Premier Cru…) or null;
 "tasting_notes": aromas, texture, acidity and structure, ${EN_LANGUE[langue]};
 "food_pairings": 3 to 5 pairings, ${EN_LANGUE[langue]};
-"ideal_drinking_start", "ideal_drinking_end", "peak_drinking_start", "peak_drinking_end": years, or null;
+"ideal_drinking_start", "ideal_drinking_end", "peak_drinking_start", "peak_drinking_end": years as defined above, or null;
+"apogee_confidence", "apogee_note", "garde_nm_ans", "elevage_type", "elevage_months": as defined above;
 "alcohol_pct": number or null;
 "ai_summary": 1 or 2 sentences ${EN_LANGUE[langue]}, naming the grape varieties.
 If you are unsure of a value, give the typical value of the appellation rather than a precise-looking guess. Do not give any price.` }],
+      }
+    }
+    case 'verifier_apogee': {
+      // « Vérifier l'apogée en ligne » (04/12) : toujours avec la recherche, sur les sources œnologiques.
+      const nom = texte(e.nom, 200)
+      if (!nom) return 'nom vide'
+      return {
+        enJson: false,
+        recherche: true,
+        temperature: 0.15,
+        parts: [{ text: `You are Chatmelier, a master sommelier. Check online the drinking window of this exact wine and vintage.
+${identiteDuVin(e)}
+Use Google Search on oenological sources: the estate's own site, CellarTracker, Jancis Robinson, La Revue du vin de France (RVF), Decanter, Wine Spectator, Guide Hachette. Prefer what they say about THIS wine and vintage; if they only speak of the cuvée in general, adapt to the vintage and say so.
+${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}
+Return strictly one JSON object, and nothing else:
+{"ideal_drinking_start": number | null, "ideal_drinking_end": number | null, "peak_drinking_start": number | null, "peak_drinking_end": number | null, "apogee_confidence": "haute" | "moyenne" | "faible", "apogee_note": string, "garde_nm_ans": number | null, "sources_verified": [string], "grapes": [{"name": string, "pct": number | null}], "elevage_type": string | null, "elevage_months": number | null}
+"sources_verified" lists only pages you actually read. Do not give any price.` }],
       }
     }
     case 'recit_source': {
@@ -789,11 +978,90 @@ Spirits, grappas, digestifs and herbal liqueurs (Grappa, Marc, Bénédictine, Ch
 "ideal_drinking_start", "ideal_drinking_end", "peak_drinking_start", "peak_drinking_end": years, or null;
 "ai_summary": 1 or 2 sentences ${EN_LANGUE[langue]}, naming the grape varieties;
 "detected_quantity": 1; "packaging_type": "single".
-Do not give any price.` }],
+Do not give any price.
+${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}` }],
+        temperature: 0.15,
       }
     }
   }
   return 'tâche inconnue'
+}
+
+/** Un appel signé par la clé du service (comparée en temps constant), et non par une session. */
+function appelParLeServeur(req: Request): boolean {
+  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const jeton = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  if (cle.length < 20 || jeton.length !== cle.length) return false
+  let ecart = 0
+  for (let i = 0; i < cle.length; i++) ecart |= cle.charCodeAt(i) ^ jeton.charCodeAt(i)
+  return ecart === 0
+}
+
+/** L'année en cours, celle que l'app envoie si elle est plausible, sinon celle du serveur. */
+function anneeEnCours(e: any): number {
+  const a = entier(e?.annee_en_cours)
+  const ici = new Date().getFullYear()
+  return a !== null && Math.abs(a - ici) <= 1 ? a : ici
+}
+
+/** L'identité d'un vin, telle que l'app l'envoie (04/12) : tout ce qui décide de sa garde. */
+function identiteDuVin(e: any): string {
+  const prix = typeof e?.prix_achat === 'number' && e.prix_achat > 0 && e.prix_achat < 100000 ? Math.round(e.prix_achat) : null
+  const alcool = typeof e?.alcool === 'number' && e.alcool > 0 && e.alcool < 80 ? e.alcool : null
+  return `- Wine name: ${donnee(e?.nom, 200)}
+- Producer / domaine: ${donnee(e?.producteur, 120) || 'Unknown'}
+- Cuvée / parcel: ${donnee(e?.cuvee, 120) || 'not stated'}
+- Vintage: ${entier(e?.millesime) ?? 'not stated (non-vintage?)'}
+- Wine type: ${donnee(e?.type, 30) || 'not stated'}
+- Country: ${donnee(e?.pays, 60) || 'Unknown'}
+- Region: ${donnee(e?.region, 80) || 'Unknown'}
+- Sub-region: ${donnee(e?.sous_region, 80) || 'not stated'}
+- Appellation: ${donnee(e?.appellation, 80) || 'Unknown'}
+- Classification: ${donnee(e?.classification, 80) || 'not stated'}
+- Alcohol: ${alcool !== null ? `${alcool} %` : 'not stated'}${prix !== null ? `\n- Purchase price: about ${prix} EUR` : ''}
+- Current year: ${anneeEnCours(e)}`
+}
+
+/** Le vin tel que la réponse le décrit, pour valider sa fenêtre : ce que l'app a envoyé, complété. */
+function vinDeLaDemande(e: any, r: any): any {
+  return {
+    name: r?.name ?? e?.nom, producer: r?.producer ?? e?.producteur, cuvee_parcel: r?.cuvee_parcel ?? e?.cuvee,
+    vintage: entier(r?.vintage) ?? entier(e?.millesime), wine_type: r?.wine_type ?? e?.type,
+    appellation: r?.appellation ?? e?.appellation, classification: r?.classification ?? e?.classification,
+    region: r?.region ?? e?.region, sub_region: r?.sub_region ?? e?.sous_region, elevage_type: elevageLu(r?.elevage_type),
+  }
+}
+
+/**
+ * La fiche partagée du catalogue garde la vérification (04/12) : personne ne repaie pour le même vin. Seule
+ * une fiche décrite par le serveur se met à jour, jamais une fenêtre écrite par une personne.
+ */
+async function garderLaVerification(e: any, r: any, fenetre: FenetreApogee): Promise<void> {
+  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!cle || fenetre.ideal_drinking_start === null) return
+  try {
+    const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
+    const { data: lignes } = await serveur.rpc('find_cached_wine', {
+      p_producer: texte(e?.producteur, 120) || null,
+      p_name: texte(e?.nom, 200),
+      p_vintage: entier(e?.millesime),
+      p_cuvee: texte(e?.cuvee, 120) || null,
+    })
+    const fiche = Array.isArray(lignes) ? lignes[0] : null
+    if (!fiche || fiche.decrite_par_serveur !== true || fiche.external_links?.apogee_source === 'utilisateur') return
+    const maj: Record<string, unknown> = {
+      ...fenetre,
+      external_links: { ...(fiche.external_links ?? {}), ...metadonneesApogee(r, 'sources_web') },
+    }
+    if ((!Array.isArray(fiche.grapes) || fiche.grapes.length === 0) && Array.isArray(r?.grapes) && r.grapes.length > 0) maj.grapes = r.grapes
+    const elevage = elevageLu(r?.elevage_type)
+    if (!fiche.elevage_type && elevage) maj.elevage_type = elevage
+    if (fiche.elevage_months == null && Number.isInteger(r?.elevage_months)) maj.elevage_months = r.elevage_months
+    const { error } = await serveur.from('wines').update(maj).eq('id', fiche.id)
+    if (error) console.warn('Catalogue : vérification non gardée :', error.message)
+  } catch (err) {
+    console.warn('Catalogue indisponible :', err instanceof Error ? err.message : err)
+  }
 }
 
 // ─── Les cépages d'un vin (080, 23/10) ─────────────────────────────────────────────────
@@ -1113,13 +1381,19 @@ serve(avecLesCouts(async (req) => {
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } },
     )
+    // Le script de la base (tool/recalculer_apogees_base.py, 04/12) appelle avec la clé du service : ni
+    // session ni quota — qui détient cette clé a déjà tous les droits sur la base. Pour l'apogée seulement.
+    const parLeServeur = appelParLeServeur(req)
     // Ces tâches servent des comptes ou des sessions de l'app : pas d'accès sans session.
-    const { refus } = await garderIA(req, supabase, 'taches', true, { compter: false })
-    if (refus) return refus
+    if (!parLeServeur) {
+      const { refus } = await garderIA(req, supabase, 'taches', true, { compter: false })
+      if (refus) return refus
+    }
     const { corps, refus: corpsRefuse } = await lireLeCorps(req, 8_000_000)
     if (corpsRefuse) return corpsRefuse
 
     const tache = texte(corps.tache, 40)
+    if (parLeServeur && tache !== 'enrichir_fiche' && tache !== 'verifier_apogee') return json({ error: 'tâche refusée' }, 403)
     if (tache === 'cepages') return await chercherLesCepages(supabase, corps)
     if (tache === 'voix') {
       const apiKeyVoix = Deno.env.get('GEMINI_API_KEY')
@@ -1130,7 +1404,7 @@ serve(avecLesCouts(async (req) => {
     const c = consigne(tache, corps, langueDe(corps.langue))
     if (typeof c === 'string') return json({ error: c }, 400)
 
-    const quotaAtteint = await compterAuQuota(supabase, quotaDe(tache, corps))
+    const quotaAtteint = parLeServeur ? null : await compterAuQuota(supabase, quotaDe(tache, corps))
     if (quotaAtteint) return quotaAtteint
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')
@@ -1148,6 +1422,7 @@ serve(avecLesCouts(async (req) => {
       appel = await appelerGemini(apiKey, reglage, (niveau) => {
         const generationConfig: Record<string, unknown> = {}
         if (c.enJson) generationConfig.responseMimeType = 'application/json'
+        if (c.temperature !== undefined) generationConfig.temperature = c.temperature
         if (niveau) generationConfig.thinkingConfig = { thinkingLevel: niveau }
         const envoi: Record<string, unknown> = { contents: [{ role: 'user', parts: c.parts }], generationConfig }
         if (c.recherche) envoi.tools = [{ google_search: {} }]
@@ -1160,9 +1435,20 @@ serve(avecLesCouts(async (req) => {
     const brut = texteDeLaReponse(appel.data).trim()
     const usage = appel.data.usageMetadata ?? null
     const n = requetesDeRecherche(appel.data)
+    let resultat = c.enJson || c.recherche ? (tache === 'synthese_table' ? brut : lireJson(brut)) : brut
+    // Une fenêtre ne sort d'ici que validée (04/12) : rangée, physiquement tenable, nulle sur un vin sans
+    // millésime, un spiritueux ou un muté oxydatif. La vérification en ligne se garde au catalogue.
+    if (['enrichir_fiche', 'vin_depuis_texte', 'fiche_texte', 'verifier_apogee'].includes(tache) && resultat && typeof resultat === 'object' && !Array.isArray(resultat)) {
+      const fenetre = validerFenetre(vinDeLaDemande(corps, resultat), resultat)
+      resultat = { ...resultat, ...fenetre, elevage_type: elevageLu((resultat as any).elevage_type) }
+      // `garder: false` : un essai à blanc (le script de la base) n'écrit rien au catalogue.
+      if (tache === 'verifier_apogee' && n > 0 && corps?.garder !== false) await garderLaVerification(corps, resultat, fenetre)
+    }
     return json({
       tache,
-      resultat: c.enJson || c.recherche ? (tache === 'synthese_table' ? brut : lireJson(brut)) : brut,
+      resultat,
+      // La vérification a-t-elle vraiment cherché en ligne (04/12) ?
+      recherche: n > 0,
       // Les pages sur lesquelles la recherche s'est appuyée (R8) : ce qu'on montre comme sources.
       sources: sourcesDeLaRecherche(appel.data),
       modele: appel.modele,

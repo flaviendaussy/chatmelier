@@ -18,6 +18,9 @@ BLOCS = [
      ['chat', 'menu-chat', 'scan-label', 'scan-menu', 'taches-ia', 'update-wine-values']),
     ('bloc_garde_ia.ts', '// >>> Garde IA', '// <<< Garde IA <<<',
      ['chat', 'menu-chat', 'scan-label', 'scan-menu', 'taches-ia', 'update-wine-values']),
+    # La fenêtre de garde (04/12) : validation, vin à enjeu, consignes.
+    ('bloc_apogee.ts', '// >>> Apogée', '// <<< Apogée <<<',
+     ['chat', 'scan-label', 'taches-ia']),
 ]
 
 

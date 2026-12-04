@@ -29,6 +29,10 @@ on:
         description: "Déposer sur le Play Store (sinon : compile et signe, l'AAB en artefact)"
         type: boolean
         default: true
+      apk:
+        description: "Aussi un APK par architecture (environ 30 Mo chacun au lieu de 104), en artefact, pour l'installer sans le Play Store"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -84,6 +88,14 @@ jobs:
         working-directory: app
         run: flutter test --no-pub
 
+      # Les essais des catalogues bloquent déjà une phrase sans espagnol ni italien ; celui-ci bloque une phrase
+      # écrite hors de tr() (« fr ? 'A' : 'B' »), que les catalogues ne verraient jamais (1.20.0).
+      - name: Textes traduisibles
+        run: |
+          python3 tool/langues/convertir.py app/lib --essai | tee "$RUNNER_TEMP/conversions.txt"
+          head -1 "$RUNNER_TEMP/conversions.txt" | grep -q '^0 conversions' || {
+            echo "❌ Des phrases échappent à la traduction : lancer python3 tool/langues/convertir.py app/lib"; exit 1; }
+
       # L'adresse Supabase et la clé publiable, les mêmes que pour le web et l'iPhone (elles sont dans chaque app
       # et sur le site) : lues dans le script du web, pas recopiées ici.
       - name: Valeurs publiques de l'app
@@ -120,6 +132,33 @@ jobs:
             --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
             --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
             --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY"
+
+      # Un APK par architecture (arm64, armv7, x86_64) : le Play Store découpe déjà l'AAB pour chaque téléphone ;
+      # ceux-ci servent à installer à la main, sans les 104 Mo de l'APK universel (1.20.0).
+      - name: APK par architecture
+        if: ${{ inputs.apk }}
+        working-directory: app
+        run: |
+          flutter build apk --release --split-per-abi \
+            --split-debug-info=build/symbols-apk \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=CHATMELIER_VERSION="$CHATMELIER_VERSION" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET" \
+            --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
+            --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY"
+          ls -lh build/app/outputs/flutter-apk/*.apk
+
+      - name: Les APK, en artefact
+        if: ${{ inputs.apk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ env.CHATMELIER_VERSION }}
+          path: app/build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Vérifier la signature, et qu'aucune clé ne part
         env:

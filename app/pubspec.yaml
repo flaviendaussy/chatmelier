@@ -15,7 +15,6 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.8.0
   flutter_riverpod: ^2.6.0
-  riverpod_annotation: ^2.6.0
   go_router: ^14.8.0
   image_picker: ^1.1.0
   image: ^4.5.0
@@ -30,8 +29,6 @@ dependencies:
   # dart2js : le QR de table ne se décodait sur AUCUN navigateur (voir
   # menu_table_session_manager.dart).
   archive: ^4.0.0
-  json_annotation: ^4.9.0
-  freezed_annotation: ^2.4.0
   flutter_animate: ^4.5.0
   google_fonts: ^6.2.0
   share_plus: ^10.1.4
@@ -65,12 +62,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  build_runner: ^2.4.8
-  riverpod_generator: ^2.6.0
   riverpod_lint: ^2.6.0
   custom_lint: ^0.7.0
-  json_serializable: ^6.8.0
-  freezed: ^2.5.0
   flutter_lints: ^5.0.0
 
   # Importés directement par les essais (préférences simulées) et par tool/profil_cpu.dart.

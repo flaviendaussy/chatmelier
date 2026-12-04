@@ -8,10 +8,11 @@ Toutes les modifications notables apportées au projet Chatmelier sont consigné
 
 ### 🍷 Ce qui change pour vous
 - **Équilibre de ma cave → « Vos régions »** : la part de chaque région et de chaque pays, une phrase quand un pays ou une région domine, et trois grandes régions classiques absentes (Bourgogne, Piémont, Rioja, Douro, Mendoza…), choisies d'abord hors du pays qui domine, chacune avec sa raison d'être goûtée.
-- **Sommelier du chat** : le contexte qu'il reçoit est compacté section par section ; une grande cave, beaucoup d'amis ou de longues notes ne font plus tomber les dernières dégustations.
+- **Les régions à découvrir suivent votre palais** : jamais une région dont tous les vins heurtent une aversion dite (tanins, bois, sucre, acidité), d'abord celles qui ressemblent à vos goûts, avec une mention discrète « Selon vos goûts ». « Italy » et « Italie », « Burgundy » et « Bourgogne » ne font plus deux lignes ; une cave sans régions renseignées montre ses pays.
+- **Sommelier du chat** : le contexte qu'il reçoit est compacté section par section et allégé (7 000 caractères au lieu de 12 000, environ 40 % de jetons d'entrée en moins) : 8 dernières dégustations, 6 bouteilles de la cave (4 quand la conversation porte sur un vin), et les fiches des amis seulement quand la question les concerne — un ami nommé, ou un repas, une soirée, un cadeau.
 
 ### 🔧 Sous le capot
-- `CarteDesRegions`, `ContexteDuSommelier` (budget par section, coupe à la ligne, report de ce qui n'est pas dépensé) ; essais.
+- `CarteDesRegions` (styles représentatifs par région, affinité au palais, garde des aversions, pays par code, régions par alias), `ContexteDuSommelier` (budget par section, coupe à la ligne, report de ce qui n'est pas dépensé, `selectionnerAmis`) ; essais.
 - Dépendances de génération de code retirées (aucun code généré) ; verrou sans changement de version.
 - `android.yml` : contrôle « Textes traduisibles » (`convertir.py --essai` = 0) ; option `apk` : un APK par architecture en artefact.
 - Aucune migration, aucune fonction edge modifiée.

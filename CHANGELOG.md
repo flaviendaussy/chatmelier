@@ -2,6 +2,20 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.20.0+95] — 2026-12-04 — Les régions de la cave, le contexte du sommelier
+
+> Les deux sujets gardés par Flavien pour la 1.20.0, et la fin du lot 2 du plan du 02/12.
+
+### 🍷 Ce qui change pour vous
+- **Équilibre de ma cave → « Vos régions »** : la part de chaque région et de chaque pays, une phrase quand un pays ou une région domine, et trois grandes régions classiques absentes (Bourgogne, Piémont, Rioja, Douro, Mendoza…), choisies d'abord hors du pays qui domine, chacune avec sa raison d'être goûtée.
+- **Sommelier du chat** : le contexte qu'il reçoit est compacté section par section ; une grande cave, beaucoup d'amis ou de longues notes ne font plus tomber les dernières dégustations.
+
+### 🔧 Sous le capot
+- `CarteDesRegions`, `ContexteDuSommelier` (budget par section, coupe à la ligne, report de ce qui n'est pas dépensé) ; essais.
+- Dépendances de génération de code retirées (aucun code généré) ; verrou sans changement de version.
+- `android.yml` : contrôle « Textes traduisibles » (`convertir.py --essai` = 0) ; option `apk` : un APK par architecture en artefact.
+- Aucune migration, aucune fonction edge modifiée.
+
 ## [v1.19.2+94] — 2026-12-03 — Micro-lot avant les testeurs externes
 
 > La passe demandée par Flavien après la revue de la `+93` et les tests terrain. Hors périmètre, gardés pour la 1.20.0 : les régions et pays dans l'équilibre de la cave, la compaction du contexte cave du sommelier.

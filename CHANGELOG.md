@@ -2,6 +2,22 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.19.2+94] — 2026-12-03 — Micro-lot avant les testeurs externes
+
+> La passe demandée par Flavien après la revue de la `+93` et les tests terrain. Hors périmètre, gardés pour la 1.20.0 : les régions et pays dans l'équilibre de la cave, la compaction du contexte cave du sommelier.
+
+### 🍷 Ce qui change pour vous
+- **Statistiques (P0, production)** : plus de plantage sur une ligne de cave à zéro bouteille (0 / 0 = NaN) ; un prix NaN ou infini ne s'affiche plus.
+- **Profil** : le numéro de téléphone est retiré (plus enregistré depuis la migration 046, utilisé nulle part).
+- **Comptoir par lien ou QR** : une seule place, sous le bon prénom, et les verres déjà notés restent.
+- **Mots** : plus de « flacon » (bouteille, vin) ni de « moléculaire » dans les textes.
+- **Polis** : anneaux blancs lisibles sur les boutons qui travaillent ; « Rejoindre une table » se referme même en cas d'erreur ; millésime jamais répété au comptoir ; « Pour la garder, créez votre compte ».
+
+### 🔧 Sous le capot
+- Essais ajoutés : statistiques à zéro bouteille (prix, valeur saisie), `formatPrice` NaN/∞, comptoir par lien (prénom vide, un seul `rejoindre()`, verres gardés).
+- `convertir.py --essai` : 0 ; `grep flacon` : plus aucun texte visible.
+- Aucune migration, aucune fonction edge modifiée.
+
 ## [v1.19.1+93] — 2026-12-03 — Finitions avant les testeurs externes
 
 > La passe demandée par Flavien le 03/12 au matin, après la revue de la 1.19.0+92 : deux P0 du comptoir et les bugs P1/P2 repérés.

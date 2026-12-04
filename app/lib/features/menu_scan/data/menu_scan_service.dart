@@ -370,7 +370,7 @@ class MenuScanService {
             : '(This list shows no prices at all — a lounge, a flight or an all-inclusive offer: do not mention prices or value for money.)',
       for (final w in menu.wines)
         '- "${w.name}" (${w.vintage ?? "NM"}), ${w.producer} [${w.wineType}, ${w.region ?? w.appellation ?? ""}]'
-            '${w.aUnPrix ? ' - ${w.prixAffiche(fr)}' : ''}. ${fr ? 'Profil' : 'Profile'}: ${w.tags.join(', ')}. '
+            '${w.aUnPrix ? ' - ${w.prixAffiche(fr)}' : ''}. ${trSi(fr, 'Profil', 'Profile')}: ${w.tags.join(', ')}. '
             'Style: ${w.sommelierComment ?? ""}',
     ].join('\n');
   }

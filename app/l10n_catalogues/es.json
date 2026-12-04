@@ -17934,6 +17934,12 @@
   "ou": "lib/features/menu_scan/data/menu_scan_service.dart:146"
  },
  {
+  "fr": "Profil",
+  "en": "Profile",
+  "es": "Perfil",
+  "ou": "lib/features/menu_scan/data/menu_scan_service.dart:373"
+ },
+ {
   "fr": "aujourd'hui",
   "en": "today",
   "es": "hoy",
@@ -26518,12 +26524,6 @@
   "en": "Stats",
   "es": "Estadísticas",
   "ou": "lib/shared/widgets/onglets.dart:48"
- },
- {
-  "fr": "Profil",
-  "en": "Profile",
-  "es": "Perfil",
-  "ou": "lib/shared/widgets/onglets.dart:50"
  },
  {
   "fr": "Cette page n'existe plus",

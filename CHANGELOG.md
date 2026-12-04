@@ -2,11 +2,18 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
-## [v1.20.0+95] — 2026-12-04 — Les régions de la cave, le contexte du sommelier
+## [v1.20.0+95] — 2026-12-04 — Les apogées refaites, les régions de la cave, le contexte du sommelier
 
-> Les deux sujets gardés par Flavien pour la 1.20.0, et la fin du lot 2 du plan du 02/12.
+> Les deux sujets gardés par Flavien pour la 1.20.0, la fin du lot 2 du plan du 02/12, et la refonte complète des apogées demandée le 04/12 (texte : `DEMANDE_apogees_2026-12-04.md`) après l'audit des 336 fiches de production.
 
 ### 🍷 Ce qui change pour vous
+- **Apogées crédibles** : une seule hiérarchie de vérité — la fenêtre que vous écrivez (jamais réécrite), puis celle vérifiée en ligne, puis celle du sommelier (gardée telle quelle si elle tient physiquement), et seulement en dernier l'estimation de l'app. Fini l'enveloppe qui cassait les bonnes fenêtres : Château Musar 2001 se boit de 2009 à 2043 (et non 2002–2010), un Gavi DOCG ou un Saint-Émilion grand cru gardent la fenêtre du sommelier.
+- **Deux courbes** sur la fiche : la cave fraîche (12–14 °C) en trait plein et l'appartement (18–20 °C) en pointillés ambrés, avec leur légende et leurs années ; la fin de l'apogée sur l'axe ; « Ajusté pour Magnum » quand le format compte ; sous la courbe, d'où vient la fenêtre (« Modifié par vous », « Vérifié en ligne », « Estimé par Chatmelier », « Estimation indicative »), sa justification, et **« Vérifier l'apogée en ligne »**.
+- **Le format compte** (demi-bouteille plus tôt, magnum et jéroboam plus tard) ; **la qualité du millésime** aussi dans l'estimation (Bordeaux 2013 < 2016).
+- **Sans millésime** : plus d'années figées ; la garde compte depuis l'achat (« À boire d'ici 4 ans après achat » pour un champagne brut), et le rendez-vous d'apogée ne le cite qu'en fin de garde.
+- **Spiritueux, liqueurs, mutés oxydatifs** (tawny, madère, xérès) : « Sans apogée », hors des statistiques, tris, résumés du sommelier et rendez-vous d'apogée. Un porto vintage, lui, garde sa courbe.
+- **Statuts justes** : plus de « À boire vite » quinze ans avant la fin ; le simulateur de garde suit l'âge réel du vin (un Pauillac 1982 est tuilé et tertiaire, plus « pourpre, tanins mordants ») ; la jauge des cartes est bleue à gauche, plus rouge.
+- **Après un scan sans millésime**, le millésime saisi relance l'apogée côté serveur avec lui. La feuille de modification n'invente plus « France / Bordeaux » et ne marque plus « saisie » une valeur calculée.
 - **Équilibre de ma cave → « Vos régions »** : la part de chaque région et de chaque pays, une phrase quand un pays ou une région domine, et trois grandes régions classiques absentes (Bourgogne, Piémont, Rioja, Douro, Mendoza…), choisies d'abord hors du pays qui domine, chacune avec sa raison d'être goûtée.
 - **Les régions à découvrir suivent votre palais** : jamais une région dont tous les vins heurtent une aversion dite (tanins, bois, sucre, acidité), d'abord celles qui ressemblent à vos goûts, avec une mention discrète « Selon vos goûts ». « Italy » et « Italie », « Burgundy » et « Bourgogne » ne font plus deux lignes ; une cave sans régions renseignées montre ses pays.
 - **Sommelier du chat** : le contexte qu'il reçoit est compacté section par section et allégé (7 000 caractères au lieu de 12 000, environ 40 % de jetons d'entrée en moins) : 8 dernières dégustations, 6 bouteilles de la cave (4 quand la conversation porte sur un vin), et les fiches des amis seulement quand la question les concerne — un ami nommé, ou un repas, une soirée, un cadeau.
@@ -15,7 +22,11 @@ Toutes les modifications notables apportées au projet Chatmelier sont consigné
 - `CarteDesRegions` (styles représentatifs par région, affinité au palais, garde des aversions, pays par code, régions par alias), `ContexteDuSommelier` (budget par section, coupe à la ligne, report de ce qui n'est pas dépensé, `selectionnerAmis`) ; essais.
 - Dépendances de génération de code retirées (aucun code généré) ; verrou sans changement de version.
 - `android.yml` : contrôle « Textes traduisibles » (`convertir.py --essai` = 0) ; option `apk` : un APK par architecture en artefact.
-- Aucune migration, aucune fonction edge modifiée.
+- **Apogées, l'app** : `apogee.dart` (sources, garde-fou physique, vin à enjeu, garde sans millésime, validation et métadonnées), `WineDrinkingWindowData` (bornes rangées, `statutEn`, `fenetrePourFormat`, `pourAppartement`), `computeDrinkingWindow` réécrit, `QualiteMillesime`, `Bottle.fenetreEffective` / `windowStatus` lus partout (statistiques, résumé, équilibre, RAG, tris, groupes, rendez-vous, exports), `DrinkWindowStatus.notApplicable`, `ApogeeBackfill` (jamais une apogée saisie, décalage à durée égale), `AgingReference` (rangs 1,15 / 1,3 / 1,55, mots revus, orange, muté, LBV), `WineWorld` (plus de région devinée par le cépage, références cohérentes avec le pays et l'appellation, `exclus`, alias risqués retirés, Liban et Château Musar, Géorgie, Jura, Savoie, Corse, crémants en tête, Alentejo, Bandol, Oyster Bay recalibrés), `external_links` fusionné et non plus remplacé.
+- **Apogées, le serveur** : bloc commun `tool/fonctions/bloc_apogee.ts` (validation, vin à enjeu, consignes) recopié dans `chat`, `scan-label`, `taches-ia` ; identité complète et température 0,15 ; cépages et élevage dans la même réponse ; recherche automatique pour un vin à enjeu (`app_config.scan_recherche_vins_a_enjeu = false` la coupe) ; fiches du catalogue à fenêtre absurde redécrites ; nouvelle tâche `verifier_apogee` (recherche, quota `fiche_recherche`, garde le résultat au catalogue partagé).
+- **Base** : migration `20261204120000_nettoyage_apogees.sql` (vide les apogées sans millésime, spiritueux, mutés oxydatifs et absurdes ; jamais une apogée saisie ; idempotente, base jetable et base fidèle au vert) ; script `tool/recalculer_apogees_base.py` (`--estimer`, à blanc par défaut avec rapport et plan hors du dépôt, `--apply --depuis PLAN` ; jamais lancé).
+- **Essais** : banc `apogees_benchmark_test.dart` (49 cas réels et archétypes), courbes cave/appartement en clair et sombre, rattrapage, règles partagées ; essais de l'ancienne enveloppe réécrits pour la nouvelle hiérarchie.
+- **À déployer avec la version** : la migration et les fonctions `chat`, `scan-label`, `taches-ia` (`supabase-deploy.yml`, à blanc d'abord).
 
 ## [v1.19.2+94] — 2026-12-03 — Micro-lot avant les testeurs externes
 

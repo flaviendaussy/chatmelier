@@ -115,7 +115,8 @@ class ChatService {
     final ragResult = CellarRagRetriever.retrieve(
       query: message,
       bottles: cellarBottles,
-      maxBottles: 8,
+      // Une conversation sur un vin précis n'a pas besoin de huit autres bouteilles de la cave (04/12).
+      maxBottles: sujet != null ? 4 : 6,
       languageCode: languageCode,
     );
 
@@ -123,8 +124,10 @@ class ChatService {
     final tasteProfiles = await _tasteProfileService.getProfiles();
     final profilesContext = _tasteProfileService.formatProfilesForSommelier(tasteProfiles);
 
-    final friends = await FriendsRepository(_client).getFriends();
-    final friendsTasteContext = _tasteProfileService.formatFriendsForSommelier(friends);
+    // Les amis seulement quand la question les concerne (04/12) : ceux qu'elle nomme, ou tous pour un repas,
+    // une soirée, un cadeau ; sinon, pas une ligne.
+    final friends = ContexteDuSommelier.selectionnerAmis(message, await FriendsRepository(_client).getFriends());
+    final friendsTasteContext = friends.isEmpty ? '' : _tasteProfileService.formatFriendsForSommelier(friends);
 
     // 6. Fetch recent tasting logs (cellar + external restaurants/friends)
     List<Map<String, dynamic>> recentTastings = [];
@@ -135,7 +138,7 @@ class ChatService {
             .select('rating, rating_scale, occasion, food_paired, tasting_notes, co_tasters, wines(name, producer, vintage, wine_type, region)')
             .eq('user_id', user.id)
             .order('consumed_at', ascending: false)
-            .limit(15);
+            .limit(8); // Les huit dernières suffisent à dire les goûts (04/12 ; quinze avant).
         recentTastings = List<Map<String, dynamic>>.from(tRes);
       } catch (e) {
         // `rating_scale` arrive avec la migration 032. Son absence n'est pas un incident :
@@ -149,7 +152,7 @@ class ChatService {
               .select('rating, occasion, food_paired, tasting_notes, co_tasters, wines(name, producer, vintage, wine_type, region)')
               .eq('user_id', user.id)
               .order('consumed_at', ascending: false)
-              .limit(15);
+              .limit(8);
           recentTastings = List<Map<String, dynamic>>.from(tRes)
               .map((t) => {...t, 'rating_scale': 5})
               .toList();
@@ -181,15 +184,16 @@ class ChatService {
     // n'envoie que des données : la cave résumée, les bouteilles choisies pour la question,
     // les palais, les amis et les dernières dégustations.
     // Compacté section par section (1.20.0) : chacune a son budget, coupé à la ligne, et toutes arrivent —
-    // la coupe nette à 12 000 caractères faisait tomber les dernières dégustations en entier.
+    // la coupe nette à 12 000 caractères faisait tomber les dernières dégustations en entier. Plafond et
+    // budgets abaissés le 04/12 (7 000 en tout) : environ 40 % de jetons d'entrée en moins à chaque tour.
     final contexte = ContexteDuSommelier.compacter([
       // Le vin d'où la conversation est ouverte, en tête : le sommelier en parle d'abord.
-      if (sujet != null) (sujet.contexte(cellarBottles), 1500),
-      (macroSummary, 1800),
-      (ragResult.formattedContext, 3200),
-      ('TASTE PROFILES OF THE USER AND CO-TASTERS:\n$profilesContext', 2000),
-      ('PAST TASTINGS (what they loved or disliked):\n${tastingLogSummary.isNotEmpty ? tastingLogSummary : '(none recorded yet)'}', 2500),
-      ('CONNECTED FRIENDS AND THEIR TASTE CARDS:\n$friendsTasteContext', 1500),
+      if (sujet != null) (sujet.contexte(cellarBottles), 1000),
+      (macroSummary, 900),
+      (ragResult.formattedContext, 2200),
+      ('TASTE PROFILES OF THE USER AND CO-TASTERS:\n$profilesContext', 1100),
+      ('PAST TASTINGS (what they loved or disliked):\n${tastingLogSummary.isNotEmpty ? tastingLogSummary : '(none recorded yet)'}', 1300),
+      if (friendsTasteContext.isNotEmpty) ('CONNECTED FRIENDS AND THEIR TASTE CARDS:\n$friendsTasteContext', 900),
     ]);
 
     return _ChatContext(

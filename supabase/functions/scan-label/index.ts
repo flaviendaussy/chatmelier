@@ -850,8 +850,8 @@ async function enrichirLeCatalogue(ficheTrouvee: any, lue: any, enrichi: any, ve
       if (Object.keys(liens).length > 0 && (liensVides || remplacer || vide(ficheTrouvee.ideal_drinking_start))) {
         complement.external_links = { ...(ficheTrouvee.external_links ?? {}), ...liens }
       }
-      if (Object.keys(complement).length === 0) return
       if (saisie && complement.external_links) delete complement.external_links
+      if (Object.keys(complement).length === 0) return
       const { error } = await serveur.from('wines').update(complement).eq('id', ficheTrouvee.id)
       if (error) console.warn('Catalogue : complément refusé :', error.message)
     } else {
@@ -1131,8 +1131,10 @@ Return strictly a valid JSON object matching this schema:
   // vin sans millésime, un spiritueux ou un muté oxydatif.
   Object.assign(descriptionDuVin, validerFenetre({ ...lue, elevage_type: elevageLu(descriptionDuVin.elevage_type) }, descriptionDuVin))
   descriptionDuVin.elevage_type = elevageLu(descriptionDuVin.elevage_type)
+  descriptionDuVin.elevage_months = elevageMoisLu(descriptionDuVin.elevage_months)
+  if (Array.isArray(descriptionDuVin.grapes)) descriptionDuVin.grapes = apogeeCepages(descriptionDuVin.grapes)
   const apogee = descriptionDuVin.ideal_drinking_start !== null || descriptionDuVin.garde_nm_ans != null
-    ? metadonneesApogee(descriptionDuVin, verifiee ? 'sources_web' : 'ia_sommelier')
+    ? metadonneesApogee(descriptionDuVin, verifiee ? 'sources_web' : 'ia_sommelier', undefined, lue)
     : {}
 
   const valeur = valeurSourcee(enriched, verifiee)

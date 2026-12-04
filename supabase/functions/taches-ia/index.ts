@@ -1127,7 +1127,8 @@ async function garderLaVerification(e: any, r: any, fenetre: FenetreApogee, sour
     if (fiche.external_links?.apogee_source === 'utilisateur') return
     if (fiche.external_links?.apogee_source === 'sources_web' && !parLeServeur) return
     // La fenêtre revalidée contre la fiche elle-même : son millésime et son type font foi.
-    const pourLaFiche = validerFenetre(fiche, fenetre)
+    // L'élevage trouvé compte si la fiche n'en avait pas (un rosé boisé vit plus longtemps).
+    const pourLaFiche = validerFenetre({ ...fiche, elevage_type: fiche.elevage_type ?? elevageLu(r?.elevage_type) }, fenetre)
     if (pourLaFiche.ideal_drinking_start === null) return
     const maj: Record<string, unknown> = {
       ...pourLaFiche,

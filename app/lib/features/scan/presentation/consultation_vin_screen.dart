@@ -120,8 +120,10 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
       _description = false;
       if (r.resultat != null) {
         _lu = r.resultat;
-      } else if (_lu == null) {
-        _echec = LectureDEtiquette.explication(r.issue, r.erreur);
+      } else {
+        // Vidéo coupée ou déclinée : rien de la lecture ne reste (comme l'écran d'ajout).
+        if (r.issue == IssueDeLecture.interrompue || r.issue == IssueDeLecture.declinee) _lu = null;
+        if (_lu == null) _echec = LectureDEtiquette.explication(r.issue, r.erreur);
       }
     });
     if (r.resultat != null) await _retenir(r.resultat!);
@@ -158,7 +160,13 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
         json.remove(k);
       }
     }
-    return ScanResult.fromJson({...json, ...?_apogeeVerifiee, 'vintage': _millesimeCourant});
+    // La vérification en ligne n'efface rien de la fiche : une valeur vide ou nulle ne remplace pas la lecture.
+    final verifiee = {
+      for (final e in (_apogeeVerifiee ?? const <String, dynamic>{}).entries)
+        if (e.value != null && !(e.value is List && (e.value as List).isEmpty) && !(e.value is String && (e.value as String).isEmpty))
+          e.key: e.value,
+    };
+    return ScanResult.fromJson({...json, ...verifiee, 'vintage': _millesimeCourant});
   }
 
   Wine _vinDe(ScanResult l, {Map<String, int>? fenetre, Map<String, dynamic>? liens}) => Wine(
@@ -620,7 +628,8 @@ class _Memoire extends ConsumerWidget {
     } catch (_) {}
     final enStock = CorrespondanceEnCave.enStock(cave, nom: nom, domaine: domaine, millesime: millesime, cuvee: cuvee, type: type);
     final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
-    final goute = CorrespondanceEnCave.dejaGoute(journal, nom: nom, domaine: domaine, millesime: millesime, moi: moi);
+    final goute = CorrespondanceEnCave.dejaGoute(journal,
+        nom: nom, domaine: domaine, millesime: millesime, cuvee: cuvee, type: type, moi: moi);
     if (enStock.isEmpty && goute == null) return const SizedBox.shrink();
     Widget bandeau(Key cle, Color couleur, IconData icone, String texte, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(bottom: 8),

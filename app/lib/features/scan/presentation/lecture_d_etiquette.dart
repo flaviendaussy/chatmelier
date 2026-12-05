@@ -56,12 +56,21 @@ class LectureDEtiquette {
     final langue = Localizations.localeOf(context).languageCode;
     final premium = ref.read(premiumProvider);
     var interrompue = false;
+    // Pendant une vidéo, l'étiquette lue attend qu'elle soit validée : rien ne s'affiche sous une vidéo qu'on
+    // pourrait fermer (le contournement que l'écran d'ajout ferme déjà).
+    var videoValidee = true;
+    ScanResult? luEnAttente;
     Future<ScanResult> lecture() => ScanService(supabase).analyzeBottleImage(
           imagePath: imagePath,
           imageBytes: imageBytes,
           languageCode: langue,
           onLecture: (lu) {
-            if (!interrompue) onLecture?.call(lu);
+            if (interrompue) return;
+            if (videoValidee) {
+              onLecture?.call(lu);
+            } else {
+              luEnAttente = lu;
+            }
           },
         );
 
@@ -89,6 +98,7 @@ class LectureDEtiquette {
       if (!regarder) return (resultat: null, issue: IssueDeLecture.declinee, erreur: null);
 
       // La lecture part pendant la vidéo (jamais après) ; seule une vidéo coupée la rend caduque.
+      videoValidee = false;
       final enCours = lecture();
       final fin = Completer<void>();
       void finir() {
@@ -110,6 +120,8 @@ class LectureDEtiquette {
         unawaited(enCours.then((_) {}, onError: (_) {}));
         return (resultat: null, issue: IssueDeLecture.interrompue, erreur: null);
       }
+      videoValidee = true;
+      if (luEnAttente != null) onLecture?.call(luEnAttente!);
       final r = await enCours;
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));
       return (resultat: r, issue: IssueDeLecture.lue, erreur: null);

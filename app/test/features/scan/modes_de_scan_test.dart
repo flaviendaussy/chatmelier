@@ -9,6 +9,11 @@ import 'package:chatmelier/features/scan/domain/correspondance_en_cave.dart';
 import 'package:chatmelier/features/scan/domain/mode_de_scan.dart';
 import 'package:chatmelier/features/scan/domain/rappel_de_degustation.dart';
 import 'package:chatmelier/features/scan/domain/scan_result.dart';
+import 'package:chatmelier/features/cellar/domain/bottle.dart';
+import 'package:chatmelier/features/cellar/domain/wine.dart';
+import 'package:chatmelier/shared/providers/cellar_provider.dart';
+import 'package:chatmelier/shared/providers/oublier_le_compte.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,6 +81,39 @@ void main() {
           isFalse);
     });
 
+    test('accents repliés, bulles avant le blanc, cuvée respectée, bouteille offerte écartée', () {
+      expect(CorrespondanceEnCave.memeVin(nom1: 'Côte-Rôtie', domaine1: 'Jamet', nom2: 'Cote-Rotie', domaine2: 'Jamet'), isTrue);
+      expect(CorrespondanceEnCave.memeVin(nom1: 'Saint-Émilion', domaine1: 'Château Figeac', nom2: 'Saint-Emilion', domaine2: 'Chateau Figeac'),
+          isTrue);
+      expect(CorrespondanceEnCave.couleur('Champagne Blanc de Blancs'), 'sparkling');
+      expect(CorrespondanceEnCave.couleur('Crémant de Loire blanc'), 'sparkling');
+      expect(CorrespondanceEnCave.couleur('liquoreux'), 'sweet');
+      expect(CorrespondanceEnCave.couleur('blanc'), 'white');
+      Bottle b(String statut) => Bottle(
+            id: statut,
+            cellarId: 'c',
+            wineId: 'w',
+            addedBy: 'moi',
+            ownerId: 'moi',
+            createdAt: DateTime(2026),
+            quantity: 1,
+            status: statut,
+            wine: const Wine(id: 'w', name: 'Cornas', producer: 'Clape', vintage: 2017, type: 'red', country: 'France', region: 'Rhône'),
+          );
+      final cave = [b('in_cellar'), b('gifted'), b('sold')];
+      expect(CorrespondanceEnCave.enStock(cave, nom: 'Cornas', domaine: 'Domaine Clape', millesime: 2017).map((x) => x.id), ['in_cellar']);
+    });
+
+    test('déjà goûté : la cuvée et la couleur départagent', () {
+      final journal = [
+        TastingEntry(id: 'a', wineId: 'w', wineName: 'Côte-Rôtie', producer: 'Jamet', vintage: 2018, cuveeParcel: 'Côte Brune',
+            wineType: 'red', consumedAt: DateTime(2026, 3, 1)),
+      ];
+      expect(CorrespondanceEnCave.dejaGoute(journal, nom: 'Côte-Rôtie', domaine: 'Jamet', millesime: 2018, cuvee: 'Fructus Voluptas'), isNull);
+      expect(CorrespondanceEnCave.dejaGoute(journal, nom: 'Cote-Rotie', domaine: 'Jamet', millesime: 2018, cuvee: 'Côte Brune')?.id, 'a');
+      expect(CorrespondanceEnCave.dejaGoute(journal, nom: 'Côte-Rôtie', domaine: 'Jamet', millesime: 2018, type: 'white'), isNull);
+    });
+
     test('déjà goûté : la dégustation la plus récente, à moi', () {
       TastingEntry e(String id, DateTime quand, {String? user, double? note}) => TastingEntry(
             id: id,
@@ -95,6 +133,20 @@ void main() {
       final goute = CorrespondanceEnCave.dejaGoute(journal, nom: 'Gigondas', domaine: 'Domaine Santa Duc', millesime: 2019, moi: 'moi');
       expect(goute?.id, 'b');
       expect(CorrespondanceEnCave.dejaGoute(journal, nom: 'Vacqueyras', millesime: 2019, moi: 'moi'), isNull);
+    });
+  });
+
+  group('l\'oubli du compte', () {
+    test('« Consultés récemment » se relit pour le compte suivant', () async {
+      SharedPreferences.setMockInitialValues({});
+      final h = HistoriqueConsultations(await SharedPreferences.getInstance());
+      await h.ajouter(vin('Gigondas', millesime: 2019));
+      final c = ProviderContainer(overrides: [currentCellarIdProvider.overrideWith((ref) => _Cave('c1'))]);
+      addTearDown(c.dispose);
+      expect((await c.read(historiqueConsultationsProvider.future)).single.vin.name, 'Gigondas');
+      await h.vider();
+      oublierLeCompte(c);
+      expect(await c.read(historiqueConsultationsProvider.future), isEmpty);
     });
   });
 
@@ -221,4 +273,11 @@ void main() {
       expect((await service.getPending()).length, 1);
     });
   });
+}
+
+class _Cave extends StateNotifier<String?> implements CurrentCellarNotifier {
+  _Cave(super.state);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

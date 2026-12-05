@@ -22,6 +22,7 @@ import '../../cellar/domain/wine.dart';
 import '../../checkout/data/post_tasting_notification_service.dart';
 import '../../journal/data/degustation_rapide.dart';
 import '../../journal/presentation/journal_screen.dart';
+import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/tasting_questionnaire_sheet.dart';
 import '../data/scan_service.dart';
 import '../domain/correspondance_en_cave.dart';
@@ -78,6 +79,9 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
   RappelDeDegustation _rappel = RappelDeDegustation.parDefaut(DateTime.now());
   final Set<String> _convives = {};
   bool _enregistrement = false;
+
+  /// La dégustation est écrite : la description encore en route doit pouvoir l'enrichir après la fermeture.
+  bool _enregistre = false;
   List<String> _lieuxProches = const [];
 
   bool get _aUnePhoto => widget.imagePath.isNotEmpty || (widget.imageBytes?.isNotEmpty ?? false);
@@ -108,8 +112,10 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
     for (final c in [_nom, _domaine, _millesime, _lieu]) {
       c.dispose();
     }
+    // Fermé sans rien retenir : personne n'attend la description. Retenu : la lecture la rendra elle-même
+    // (`_lire` complète toujours), et l'enrichissement silencieux la reçoit.
     final d = _description;
-    if (d != null && !d.isCompleted) d.complete(null);
+    if (!_enregistre && d != null && !d.isCompleted) d.complete(null);
     super.dispose();
   }
 
@@ -156,19 +162,31 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       if (r.resultat != null) {
         _lu = r.resultat;
         if (_nom.text.trim().isEmpty) _remplir(r.resultat!);
-      } else if (_lu == null) {
-        _echec = LectureDEtiquette.explication(r.issue, r.erreur);
+      } else {
+        // Vidéo coupée ou déclinée : rien de la lecture ne reste (comme l'écran d'ajout).
+        if (r.issue == IssueDeLecture.interrompue || r.issue == IssueDeLecture.declinee) {
+          _lu = null;
+          _nom.clear();
+          _domaine.clear();
+          _millesime.clear();
+        }
+        if (_lu == null) _echec = LectureDEtiquette.explication(r.issue, r.erreur);
       }
     });
   }
 
   int? get _annee => int.tryParse(_millesime.text.trim());
 
-  /// Les bouteilles de ce vin, en stock dans la cave active.
-  List<Bottle> _enCave() {
+  /// Les bouteilles de ce vin, en stock dans la cave active. [ecouter] : à l'écran (watch) ; dans un geste,
+  /// une lecture (read).
+  List<Bottle> _enCave({bool ecouter = true}) {
     if (_nom.text.trim().isEmpty) return const [];
     try {
-      final cave = ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull ?? const <Bottle>[];
+      final cave = (ecouter
+                  ? ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider)))
+                  : ref.read(bottlesProvider(ref.read(currentCellarIdProvider))))
+              .valueOrNull ??
+          const <Bottle>[];
       return CorrespondanceEnCave.enStock(cave,
           nom: _nom.text.trim(),
           domaine: _domaine.text.trim(),
@@ -216,6 +234,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       pays: (l?.country ?? '').isEmpty ? null : l!.country,
       couleur: vin.type,
       cepages: [for (final g in l?.grapes ?? const <Grape>[]) g.name],
+      grapes: l?.grapes ?? const [],
       lieu: lieu,
       convives: _convives.toList(),
       appellation: l?.appellation,
@@ -238,7 +257,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
 
   Future<void> _retenir({bool noterTout = false}) async {
     if (_nom.text.trim().isEmpty || _enregistrement) return;
-    final enCave = _enCave();
+    final enCave = _enCave(ecouter: false);
     final origine = _origine ?? (enCave.isNotEmpty ? OrigineDeLaDegustation.sortirDeLaCave : OrigineDeLaDegustation.dehors);
     setState(() => _enregistrement = true);
     final conteneur = ProviderScope.containerOf(context, listen: false);
@@ -262,7 +281,14 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         wineId = b.wineId;
         nouveauVin = false;
         final cave = conteneur.read(currentCellarIdProvider);
-        await conteneur.read(cellarRepositoryProvider).consumeBottle(b.id, cellarId: cave, tastingId: tastingId, locationName: lieu);
+        enLigne = await conteneur.read(cellarRepositoryProvider).consumeBottle(
+              b.id,
+              cellarId: cave,
+              tastingId: tastingId,
+              locationName: lieu,
+              coTasters: _convives.toList(),
+              vin: b.wine,
+            );
         notifyCellarChangedIn(conteneur, cave);
       } else {
         final r = await conteneur.read(degustationRapideProvider).enregistrer(v);
@@ -270,6 +296,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         wineId = r.wineId;
         enLigne = r.enLigne;
       }
+      _enregistre = true;
       Usage.trace('scan_deguster_plus_tard');
 
       // La photo part au stockage en arrière-plan : jamais un chemin du téléphone dans la base.
@@ -279,7 +306,8 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       // La description encore en route enrichit la fiche créée, sans attendre.
       final description = _description;
       if (nouveauVin && enLigne && description != null && !description.isCompleted) {
-        unawaited(_enrichir(conteneur, wineId: wineId, millesime: v.millesime, description: description.future));
+        unawaited(_enrichir(conteneur,
+            tastingId: tastingId, wineId: wineId, millesime: v.millesime, description: description.future));
       }
 
       // Le rappel.
@@ -288,7 +316,8 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(DegustationDiffereeScreen.cleDuRappel, _rappel.code);
       } catch (_) {}
-      if (cible != null) {
+      // « Noter tout de suite » : pas de relance (le questionnaire s'ouvre maintenant).
+      if (cible != null && !noterTout) {
         await conteneur.read(postTastingNotificationProvider).scheduleForTasting(
               tastingId: tastingId,
               wineId: wineId,
@@ -303,7 +332,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
               targetTime: cible,
             );
       }
-      conteneur.invalidate(mesDegustationsProvider);
+      conteneur.invalidate(tastingLogProvider);
       if (!mounted) return;
 
       if (noterTout) {
@@ -320,7 +349,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
           lieu: lieu,
           dejaAuJournal: true,
         );
-        conteneur.invalidate(mesDegustationsProvider);
+        conteneur.invalidate(tastingLogProvider);
         if (mounted && routeur.canPop()) routeur.pop();
         return;
       }
@@ -372,7 +401,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       if (adresse == null || !adresse.startsWith('http')) return;
       await conteneur.read(degustationRapideProvider).completer(tastingId, {'photo_url': adresse});
       if (wineId != null) await supabase.from('wines').update({'image_url': adresse}).eq('id', wineId);
-      conteneur.invalidate(mesDegustationsProvider);
+      conteneur.invalidate(tastingLogProvider);
     } catch (e) {
       AppLogger.warning('DEGUSTER', 'Photo non envoyée : $e');
     }
@@ -380,7 +409,10 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
 
   /// La description arrivée après « Retenir » : la fiche du vin créée prend cépages, notes et garde.
   Future<void> _enrichir(ProviderContainer conteneur,
-      {required String wineId, required int? millesime, required Future<ScanResult?> description}) async {
+      {required String tastingId,
+      required String wineId,
+      required int? millesime,
+      required Future<ScanResult?> description}) async {
     try {
       final l = await description.timeout(const Duration(seconds: 90));
       if (l == null) return;
@@ -417,6 +449,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         elevageType: l.elevageType,
         elevageMois: l.elevageMonths,
       ).colonnesDeLaFiche;
+      // Le nom, le domaine et le millésime retenus restent ceux de la personne : seule la fiche s'enrichit.
       final maj = {
         ...fiche,
         if (l.grapes.isNotEmpty) 'grapes': [for (final g in l.grapes) g.toJson()],
@@ -425,7 +458,16 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       if (garde.apogee != null) {
         await conteneur.read(cellarRepositoryProvider).fusionnerLiensExternes(wineId, garde.apogee!);
       }
-      conteneur.invalidate(mesDegustationsProvider);
+      // Le cache du journal suit (la fiche du vin imbriquée), avant la relecture.
+      try {
+        final stockage = conteneur.read(offlineStorageServiceProvider);
+        final enCache = stockage.getCachedTastings().where((t) => t['id']?.toString() == tastingId).firstOrNull;
+        if (enCache != null && maj.isNotEmpty) {
+          final vinEnCache = enCache['wines'] is Map ? Map<String, dynamic>.from(enCache['wines'] as Map) : <String, dynamic>{};
+          await stockage.mergeCachedTasting(tastingId, {'wines': {...vinEnCache, ...maj}});
+        }
+      } catch (_) {}
+      conteneur.invalidate(tastingLogProvider);
     } catch (e) {
       AppLogger.info('DEGUSTER', 'Fiche non enrichie : $e');
     }

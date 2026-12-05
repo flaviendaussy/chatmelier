@@ -226,6 +226,7 @@ class PostTastingNotificationService {
             wineName: wineName,
             vintage: vintage,
             delay: effectiveDelay,
+            deguste: isExternal,
           );
         }
       } catch (e) {
@@ -360,6 +361,7 @@ class PostTastingNotificationService {
           wineName: old.wineName,
           vintage: old.vintage,
           delay: effectiveDuration,
+          deguste: old.isExternal,
         );
       }
     }
@@ -390,6 +392,25 @@ class PostTastingNotificationService {
     if (localNotifications != null) {
       for (final c in cles) {
         await localNotifications!.cancelReminder(c.hashCode.abs() % 100000);
+      }
+      // Le rappel groupé de la soirée (77777) n'a plus lieu d'être pour une seule relance : il s'éteint, et la
+      // dernière, si elle reste à venir, sonne seule (05/12).
+      if (all.length <= 1) {
+        await localNotifications!.cancelReminder(77777);
+        final reste = all.firstOrNull;
+        if (reste != null && reste.scheduledAt.isAfter(DateTime.now())) {
+          try {
+            await localNotifications!.scheduleTastingReminder(
+              bottleId: reste.cle,
+              wineName: reste.wineName,
+              vintage: reste.vintage,
+              delay: reste.scheduledAt.difference(DateTime.now()),
+              deguste: reste.isExternal,
+            );
+          } catch (e) {
+            AppLogger.warning('NOTIFICATION', 'Relance restante non reprogrammée : $e');
+          }
+        }
       }
     }
   }
@@ -649,7 +670,8 @@ class PostTastingNotificationService {
 }
 
 /// Riverpod provider for the PostTastingNotificationService singleton.
-final postTastingNotificationProvider = Provider<PostTastingNotificationService>((ref) {
+final Provider<PostTastingNotificationService> postTastingNotificationProvider =
+    Provider<PostTastingNotificationService>((ref) {
   final localNotifs = ref.watch(localNotificationServiceProvider);
   final service = PostTastingNotificationService(localNotifications: localNotifs);
   ref.onDispose(() => service.dispose());

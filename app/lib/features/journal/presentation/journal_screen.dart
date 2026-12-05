@@ -1152,7 +1152,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                       ],
                     ),
                   ),
-                  TextButton.icon(
+                  // Le quiz complète SA dégustation : sur celle d'un autre membre de la cave, il n'apparaît pas.
+                  if (entry.estDe(ref.read(monIdentifiantProvider))) TextButton.icon(
                     style: TextButton.styleFrom(
                       foregroundColor: Colors.grey.shade700,
                       visualDensity: VisualDensity.compact,

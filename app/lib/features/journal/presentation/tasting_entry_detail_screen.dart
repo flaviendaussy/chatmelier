@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'bandeau_a_noter.dart';
-import 'journal_screen.dart' show mesDegustationsProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -45,39 +44,44 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
 
   /// La note corrigée, tant que l'écran est ouvert (l'entrée reçue est immuable).
   double? _note;
-  double? get _noteAffichee => _note ?? widget.entry.displayRating;
+  double? get _noteAffichee => _note ?? _entree.displayRating;
 
   /// Notée depuis la carte « Noter cette dégustation », tant que l'écran est ouvert.
   bool _noteeIci = false;
+
+  /// L'entrée relue après la notation (note, défaut, notes, accords) : la fiche se met à jour sur place.
+  TastingEntry? _entreeMaj;
+  TastingEntry get _entree => _entreeMaj ?? widget.entry;
 
   /// Sa dégustation, retenue sans note (« Déguster », 05/12) : la carte pour la noter vient en tête.
   bool get _aNoter =>
       !_noteeIci &&
       _note == null &&
-      widget.entry.rating == null &&
-      widget.entry.fault == null &&
-      widget.entry.estDe(ref.read(monIdentifiantProvider));
+      _entree.rating == null &&
+      _entree.fault == null &&
+      _entree.estDe(ref.read(monIdentifiantProvider));
 
   Future<void> _noterIci() async {
-    await noterLaDegustation(context, ref, widget.entry);
+    await noterLaDegustation(context, ref, _entree);
     if (!mounted) return;
     try {
-      final maj = (await ref.read(mesDegustationsProvider.future)).where((e) => e.id == widget.entry.id).firstOrNull;
-      if (mounted) {
+      final maj = (await ref.read(mesDegustationsProvider.future)).where((e) => e.id == _entree.id).firstOrNull;
+      if (mounted && maj != null) {
         setState(() {
-          _noteeIci = maj?.displayRating != null || maj?.fault != null;
-          _note = maj?.displayRating ?? _note;
+          _entreeMaj = maj;
+          _noteeIci = maj.displayRating != null || maj.fault != null;
+          _note = maj.displayRating ?? _note;
         });
       }
     } catch (_) {}
   }
 
   /// Sa propre dégustation, d'un vin sain : sa note se corrige.
-  bool get _noteModifiable => widget.entry.estDe(ref.read(monIdentifiantProvider)) && widget.entry.fault == null;
+  bool get _noteModifiable => _entree.estDe(ref.read(monIdentifiantProvider)) && _entree.fault == null;
 
   Future<void> _modifierLaNote() async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
-    final entree = widget.entry;
+    final entree = _entree;
     final nom = '${entree.wineName ?? tr('Vin', 'Wine')}${entree.vintage != null && entree.vintage! > 0 ? ' ${entree.vintage}' : ''}';
     final nouvelle = await ModifierMaNoteSheet.demander(context, vin: nom, note: _noteAffichee);
     if (nouvelle == null || nouvelle == _noteAffichee || !mounted) return;
@@ -106,7 +110,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   }
 
   Future<void> _loadFullWineData() async {
-    final wineId = widget.entry.wineId;
+    final wineId = _entree.wineId;
     if (wineId.isEmpty) {
       return;
     }
@@ -132,13 +136,13 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     if (mounted) {
       setState(() {
         _wine = Wine(
-          id: widget.entry.wineId,
-          name: widget.entry.wineName ?? tr('Vin dégusté', 'Tasted wine'),
-          vintage: widget.entry.vintage,
-          region: widget.entry.region ?? '',
-          country: widget.entry.country ?? '',
-          appellation: widget.entry.appellation,
-          type: widget.entry.wineType ?? 'red',
+          id: _entree.wineId,
+          name: _entree.wineName ?? tr('Vin dégusté', 'Tasted wine'),
+          vintage: _entree.vintage,
+          region: _entree.region ?? '',
+          country: _entree.country ?? '',
+          appellation: _entree.appellation,
+          type: _entree.wineType ?? 'red',
         );
       });
     }
@@ -156,7 +160,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   Future<void> _modifierLeLieu({required bool isFr}) async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
     final champ = TextEditingController(
-        text: _lieu ?? widget.entry.locationName ?? '');
+        text: _lieu ?? _entree.locationName ?? '');
     final nouveau = await showDialog<String>(
       context: context,
       builder: (ctx) => LibereALaFermeture(controleurs: [champ], child: AlertDialog(
@@ -190,7 +194,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
       await conteneur.read(supabaseProvider).from('tasting_log').update({
         'location_name': nouveau.isEmpty ? null : nouveau,
         'occasion': nouveau.isEmpty ? null : nouveau,
-      }).eq('id', widget.entry.id);
+      }).eq('id', _entree.id);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -203,7 +207,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     final offline = conteneur.read(offlineStorageServiceProvider);
     final cache = offline.getCachedTastings();
     for (final t in cache) {
-      if (t['id']?.toString() == widget.entry.id) {
+      if (t['id']?.toString() == _entree.id) {
         t['location_name'] = nouveau.isEmpty ? null : nouveau;
         t['occasion'] = nouveau.isEmpty ? null : nouveau;
       }
@@ -214,7 +218,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
 
   Future<void> _confirmerSuppression({required bool isFr}) async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
-    final nom = widget.entry.wineName ?? (trSi(isFr, 'ce vin', 'this wine'));
+    final nom = _entree.wineName ?? (trSi(isFr, 'ce vin', 'this wine'));
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -238,7 +242,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     if (ok != true || !mounted) return;
 
     final resultat =
-        await conteneur.read(tastingDeletionServiceProvider).supprimer(widget.entry.id);
+        await conteneur.read(tastingDeletionServiceProvider).supprimer(_entree.id);
     conteneur.invalidate(tastingLogProvider);
     conteneur.invalidate(tasteProfilesListProvider);
     if (!mounted) return;
@@ -276,7 +280,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   }
 
   void _shareTasting({bool isFr = true}) {
-    final entry = widget.entry;
+    final entry = _entree;
     final wineTitle = '${entry.wineName ?? trSi(isFr, 'Vin', 'Wine')}${entry.vintage != null ? " ${entry.vintage}" : ""}';
     final ratingStr = _formatRatingScore(_noteAffichee);
     final buffer = StringBuffer();
@@ -304,7 +308,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    final entry = widget.entry;
+    final entry = _entree;
     final wine = _wine;
 
     final wineName = entry.wineName ?? wine?.name ?? trSi(isFr, 'Vin dégusté', 'Tasted wine');
@@ -313,7 +317,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
         : (trSi(isFr, 'Non Millésimé (NM)', 'Non-Vintage (NV)'));
     final wineType = entry.wineType ?? wine?.type ?? 'red';
     // Bu ensemble, et pas encore noté par moi : ni la note de l'autre, ni ses mots (`NoteMasquee`).
-    final masquee = ref.watch(noteMasqueeProvider)(widget.entry);
+    final masquee = ref.watch(noteMasqueeProvider)(_entree);
     final ratingStr = masquee ? '🙈' : _formatRatingScore(_noteAffichee);
     final verdict = masquee ? tr('après la vôtre', 'after yours') : _getSommelierVerdict(_noteAffichee, isFr: isFr);
     final dateFormatted = DateFormat(
@@ -349,7 +353,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
               ),
               // La suppression vit dans le menu et non en clair : elle doit être atteignable
               // sans être à portée de pouce distrait. Celle d'un autre membre n'est pas à soi.
-              if (widget.entry.estDe(ref.read(monIdentifiantProvider))) PopupMenuButton<String>(
+              if (_entree.estDe(ref.read(monIdentifiantProvider))) PopupMenuButton<String>(
                 tooltip: trSi(isFr, 'Plus d\'options', 'More options'),
                 onSelected: (v) {
                   if (v == 'note') _modifierLaNote();
@@ -479,14 +483,19 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
-                        child: Row(
+                        // En colonne : le texte garde sa largeur sur un petit écran à texte agrandi.
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Icon(Icons.rate_review_outlined, color: Color(0xFFE65100)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(tr('Vous ne l\'avez pas encore notée.', 'You haven\'t rated it yet.'),
-                                  style: const TextStyle(fontWeight: FontWeight.w600)),
-                            ),
+                            Row(children: [
+                              const Icon(Icons.rate_review_outlined, color: Color(0xFFE65100)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(tr('Vous ne l\'avez pas encore notée.', 'You haven\'t rated it yet.'),
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                            ]),
+                            const SizedBox(height: 10),
                             FilledButton(
                               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE65100)),
                               onPressed: _noterIci,

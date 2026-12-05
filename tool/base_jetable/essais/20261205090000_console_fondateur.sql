@@ -10,11 +10,13 @@ BEGIN
     'public.admin_personnes(integer, boolean)', 'public.admin_erreurs(integer, boolean)',
     'public.admin_erreurs_par_jour(integer, boolean)', 'public.admin_usages(integer, boolean)',
     'public.admin_economie(integer, boolean, boolean)', 'public.admin_economie_detail(integer, boolean, boolean)',
-    'public.admin_revenus_pub(integer, boolean, boolean)', 'public.admin_retours(integer)',
-    'public.admin_occurrences(text, text, integer)', 'public.admin_acquitter_erreur(text, text, text, text, text)',
+    'public.admin_revenus_pub(integer, boolean, boolean)', 'public.admin_retours(integer, boolean)',
+    'public.admin_occurrences(text, text, integer, boolean)', 'public.admin_acquitter_erreur(text, text, text, text, text, text)',
     'public.admin_activation(integer, boolean)', 'public.admin_sante_catalogue(integer, boolean, boolean)'] LOOP
     IF to_regprocedure(f) IS NULL THEN RAISE EXCEPTION 'Console : % absente', f; END IF;
     IF has_function_privilege('public', f, 'EXECUTE') THEN RAISE EXCEPTION 'Console : % ouverte à PUBLIC', f; END IF;
+    IF has_function_privilege('anon', f, 'EXECUTE') THEN RAISE EXCEPTION 'Console : % ouverte à anon', f; END IF;
+    IF NOT has_function_privilege('authenticated', f, 'EXECUTE') THEN RAISE EXCEPTION 'Console : % fermée à authenticated', f; END IF;
     IF NOT (SELECT p.prosecdef FROM pg_proc p WHERE p.oid = to_regprocedure(f)) THEN
       RAISE EXCEPTION 'Console : % sans SECURITY DEFINER', f; END IF;
   END LOOP;

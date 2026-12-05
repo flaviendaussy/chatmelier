@@ -1,3 +1,4 @@
+import '../../checkout/data/post_tasting_notification_service.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -305,13 +306,19 @@ class LocalNotificationService {
     required String wineName,
     int? vintage,
     Duration delay = const Duration(hours: 1, minutes: 30),
+    // Un vin bu hors de la cave (05/12) : « goûté », pas « sorti ».
+    bool deguste = false,
   }) async {
     final vintageStr = vintage != null ? ' $vintage' : '';
     final id = bottleId.hashCode.abs() % 100000;
     await scheduleNotification(
       id: id,
       title: tr('🍷 Alors, cette dégustation ?', '🍷 So, how was it?'),
-      body: tr('Vous avez sorti {wineName}{vintageStr}. Prenez 30s pour noter vos impressions tant que le souvenir est frais !', 'You opened {wineName}{vintageStr}. Take 30 seconds to note your impressions while they\'re fresh!', {'wineName': wineName, 'vintageStr': vintageStr}),
+      body: deguste
+          ? tr('Vous avez goûté {wineName}{vintageStr}. Prenez 30s pour noter vos impressions tant que le souvenir est frais !',
+              'You tasted {wineName}{vintageStr}. Take 30 seconds to note your impressions while they\'re fresh!',
+              {'wineName': wineName, 'vintageStr': vintageStr})
+          : tr('Vous avez sorti {wineName}{vintageStr}. Prenez 30s pour noter vos impressions tant que le souvenir est frais !', 'You opened {wineName}{vintageStr}. Take 30 seconds to note your impressions while they\'re fresh!', {'wineName': wineName, 'vintageStr': vintageStr}),
       delay: delay,
       channelId: NotificationChannels.tastingsId,
       channelName: NotificationChannels.tastingsName,
@@ -431,8 +438,19 @@ class LocalNotificationService {
 }
 
 /// Provider for LocalNotificationService.
-final localNotificationServiceProvider = Provider<LocalNotificationService>((ref) {
+final Provider<LocalNotificationService> localNotificationServiceProvider = Provider<LocalNotificationService>((ref) {
   final service = LocalNotificationService();
-  service.initialize();
+  // Toucher une relance de dégustation l'ouvre tout de suite (05/12), sans attendre la vérification des deux
+  // minutes.
+  service.initialize(onSelectNotification: (reponse) {
+    final charge = reponse.payload ?? '';
+    if (charge.startsWith('tasting_reminder:') || charge == 'batch_tasting_reminder') {
+      Future<void>.delayed(const Duration(milliseconds: 300), () {
+        try {
+          ref.read(postTastingNotificationProvider).checkAndShow();
+        } catch (_) {}
+      });
+    }
+  });
   return service;
 });

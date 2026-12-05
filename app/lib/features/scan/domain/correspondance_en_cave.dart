@@ -1,3 +1,4 @@
+import '../../../shared/utils/sans_accents.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../journal/domain/tasting_entry.dart';
 
@@ -7,25 +8,27 @@ import '../../journal/domain/tasting_entry.dart';
 class CorrespondanceEnCave {
   CorrespondanceEnCave._();
 
-  static String domaine(String? s) => (s ?? '')
-      .toLowerCase()
-      .replaceAll(RegExp(r'\b(domaine|château|chateau|maison|vignoble|vignobles|clos|cave|de|la|les|du|des|le)\b'), '')
+  // Les accents se replient d'abord : Côte-Rôtie et Cote-Rotie, Léoville et Leoville sont le même vin.
+  static String domaine(String? s) => sansAccents((s ?? '').toLowerCase())
+      .replaceAll(RegExp(r'\b(domaine|chateau|maison|vignoble|vignobles|clos|cave|de|la|les|du|des|le)\b'), '')
       .replaceAll(RegExp(r'[^a-z0-9]'), '')
       .trim();
 
-  static String nom(String? s) => (s ?? '')
-      .toLowerCase()
-      .replaceAll(RegExp(r'\b(rouge|blanc|rosé|rose|brut|sec|demi-sec|grand cru|premier cru|cru)\b'), '')
+  static String nom(String? s) => sansAccents((s ?? '').toLowerCase())
+      .replaceAll(RegExp(r'\b(rouge|blanc|rose|brut|sec|demi-sec|grand cru|premier cru|cru)\b'), '')
       .replaceAll(RegExp(r'[^a-z0-9]'), '')
       .trim();
 
+  /// Les bulles avant le blanc (« Champagne Blanc de Blancs »), les doux à part.
   static String couleur(String? type) {
-    final t = (type ?? '').toLowerCase().trim();
-    if (t.startsWith('ros')) return 'rose';
-    if (t.contains('white') || t.contains('blanc')) return 'white';
-    if (t.contains('spark') || t.contains('effervesc') || t.contains('champagne') || t.contains('mousseux')) {
+    final t = sansAccents((type ?? '').toLowerCase().trim());
+    if (t.contains('spark') || t.contains('effervesc') || t.contains('champagne') || t.contains('mousseux') ||
+        t.contains('cremant') || t.contains('prosecco') || t.contains('cava')) {
       return 'sparkling';
     }
+    if (t.contains('sweet') || t.contains('dessert') || t.contains('liquoreux') || t.contains('moelleux')) return 'sweet';
+    if (t.startsWith('ros')) return 'rose';
+    if (t.contains('white') || t.contains('blanc')) return 'white';
     if (t.contains('red') || t.contains('rouge')) return 'red';
     return t;
   }
@@ -69,7 +72,8 @@ class CorrespondanceEnCave {
     final teinte = couleur(type);
     return [
       for (final b in cave)
-        if (!b.isConsumed &&
+        // En cave seulement : ni bue, ni offerte, ni vendue.
+        if (b.isInCellar &&
             b.quantity > 0 &&
             b.wine != null &&
             (teinte.isEmpty || couleur(b.wine!.type).isEmpty || couleur(b.wine!.type) == teinte) &&
@@ -89,14 +93,17 @@ class CorrespondanceEnCave {
 
   /// La dernière fois que ce vin a été goûté (par moi), ou nulle.
   static TastingEntry? dejaGoute(List<TastingEntry> journal,
-      {required String nom, String? domaine, int? millesime, String? moi}) {
+      {required String nom, String? domaine, int? millesime, String? cuvee, String? type, String? moi}) {
+    final teinte = couleur(type);
     final miennes = [
       for (final e in journal)
         if (e.estDe(moi) &&
+            (teinte.isEmpty || couleur(e.wineType).isEmpty || couleur(e.wineType) == teinte) &&
             memeVin(
               nom1: nom,
               domaine1: domaine,
               millesime1: millesime,
+              cuvee1: cuvee,
               nom2: e.wineName ?? '',
               domaine2: e.producer,
               millesime2: e.vintage,

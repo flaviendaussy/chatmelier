@@ -415,7 +415,7 @@ class _CarteDErreur extends ConsumerWidget {
     try {
       await ref
           .read(adminConsoleServiceProvider)
-          .suivreErreur(erreur.tag, erreur.forme, statut, versionCorrigee: version, note: note);
+          .suivreErreur(erreur.tag, erreur.forme, statut, versionCorrigee: version, note: note, niveau: erreur.niveau);
       ref.invalidate(adminErreursProvider);
     } catch (e) {
       if (context.mounted) {
@@ -429,8 +429,8 @@ class _CarteDErreur extends ConsumerWidget {
 
   /// « Corrigée en… » : la version qui porte le correctif (la plus récente vue par défaut), et une note.
   Future<void> _corrigee(BuildContext context, WidgetRef ref) async {
-    final versions = versionsDesErreurs([erreur]);
-    final version = TextEditingController(text: erreur.versionCorrigee ?? (versions.isEmpty ? '' : versions.first));
+    // Vide par défaut : la version vue dans l'erreur est celle qui a le bogue, pas celle du correctif.
+    final version = TextEditingController(text: erreur.versionCorrigee ?? '');
     final note = TextEditingController(text: erreur.noteSuivi ?? '');
     final ok = await showDialog<bool>(
       context: context,

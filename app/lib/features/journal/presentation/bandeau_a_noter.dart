@@ -18,7 +18,12 @@ Future<void> noterLaDegustation(BuildContext context, WidgetRef ref, TastingEntr
     wineGrapes: e.cepages.isEmpty ? null : e.cepages,
     wineId: e.wineId,
     tastingLogId: e.id,
+    // La bouteille de la cave, s'il y en a une : sa relance s'éteint aussi (le questionnaire ne la décompte pas
+    // une seconde fois : la dégustation est déjà au journal).
+    bottleId: e.bottleId,
     lieu: e.locationName,
+    // Les notes déjà écrites restent.
+    notesDeja: e.tastingNotes,
     dejaAuJournal: true,
   );
   ref.invalidate(tastingLogProvider);
@@ -47,7 +52,8 @@ class BandeauANoter extends ConsumerWidget {
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: _ambre)),
         ),
         SizedBox(
-          height: 96,
+          // Un nom sur deux lignes, la date et le bouton, à toute taille de texte (122 px à 1,0, 138 à 1,3).
+          height: 68 + MediaQuery.textScalerOf(context).scale(54),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),

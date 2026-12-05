@@ -170,7 +170,8 @@ class _CarteModeles extends StatelessWidget {
       sousTitre: 'Par tâche : appels avec recherche, et part servie par un relais plutôt que le modèle réglé.',
       enfants: [
         if (modeles.every((m) => m.appels == 0))
-          Text('Aucun appel sur cette période.', style: TextStyle(fontSize: 12.5, color: gris)),
+          Text('Aucun appel sur cette période.', style: TextStyle(fontSize: 12.5, color: gris))
+        else
         for (final m in modeles)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -185,9 +186,11 @@ class _CarteModeles extends StatelessWidget {
                 _barre(context, m.appels == 0 ? 0 : m.groundes / m.appels, const Color(0xFF1565C0), hauteur: 7),
                 const SizedBox(height: 3),
                 Text(
-                  m.tauxRelais == null
-                      ? 'Réglé sur ${m.modelePrincipal ?? 'une famille'} : relais non mesurable.'
-                      : 'Relais : ${_pourcent(m.tauxRelais)} (${m.relais} sur ${m.appels}) · réglé sur ${m.modelePrincipal}',
+                  m.appels == 0
+                      ? 'Aucun appel${m.modelePrincipal == null ? '' : ' · réglé sur ${m.modelePrincipal}'}'
+                      : m.relais == null
+                          ? 'Réglé sur ${m.modelePrincipal ?? 'une famille'} : relais non mesurable.'
+                          : 'Relais : ${_pourcent(m.tauxRelais)} (${m.relais} sur ${m.appels}) · réglé sur ${m.modelePrincipal}',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: (m.tauxRelais ?? 0) >= 0.2 ? orangeConsole : gris,

@@ -741,6 +741,7 @@ class SyncService {
           'photo_url': photoUrl,
           'co_tasters': coTasters,
           'location_name': locationName,
+          if ((data['cellar_id'] ?? action.cellarId) != null) 'cellar_id': data['cellar_id'] ?? action.cellarId,
           if (_isValidUuid((data['bottle_owner_id'] ?? bottleRes['owner_id'])?.toString()))
             'bottle_owner_id': (data['bottle_owner_id'] ?? bottleRes['owner_id'])?.toString(),
           'bottle_owner_name': data['bottle_owner_name'],

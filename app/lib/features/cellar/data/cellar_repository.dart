@@ -761,15 +761,19 @@ class CellarRepository {
   // Check-Out / Consume Bottle (Online & Offline Buffered)
   // ---------------------------------------------------------------------------
 
-  Future<void> consumeBottle(
+  /// Vrai quand la sortie est partie au serveur ; faux quand elle attend dans la file (05/12).
+  Future<bool> consumeBottle(
     String bottleId, {
     String? cellarId,
     int? rating,
     String? notes,
     String? foodPaired,
-    // « Déguster » (05/12) : l'identifiant de la dégustation (pour la noter plus tard et la relancer) et son lieu.
+    // « Déguster » (05/12) : l'identifiant de la dégustation (pour la noter plus tard et la relancer), son lieu,
+    // ses convives, et le vin (pour la file et le journal hors ligne).
     String? tastingId,
     String? locationName,
+    List<String> coTasters = const [],
+    Wine? vin,
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id;
@@ -803,6 +807,7 @@ class CellarRepository {
           'user_id': userId,
           if (targetCellarId != null) 'cellar_id': targetCellarId,
           if (locationName != null) 'location_name': locationName,
+          if (coTasters.isNotEmpty) 'co_tasters': coTasters,
           'is_external': false,
           'rating': rating,
           'tasting_notes': notes,
@@ -810,6 +815,7 @@ class CellarRepository {
           'consumed_at': DateTime.now().toIso8601String(),
         });
       }
+      return true;
     } catch (e) {
       debugPrint('consumeBottle offline buffering: $e');
       await _offlineStorage?.enqueueAction(OfflineAction(
@@ -823,8 +829,43 @@ class CellarRepository {
           'food_paired': foodPaired,
           if (tastingId != null) 'tasting_id': tastingId,
           if (locationName != null) 'location_name': locationName,
+          if (coTasters.isNotEmpty) 'co_tasters': coTasters,
+          if (cellarId != null) 'cellar_id': cellarId,
+          if (vin != null) ...{
+            'wine_id': vin.id,
+            'wine_name': vin.name,
+            'producer': vin.producer,
+            'vintage': vin.vintage,
+            'region': vin.region,
+            'wine_type': vin.type,
+          },
         },
       ));
+      // Le journal la montre tout de suite (« À noter »), marquée en attente, comme un vin bu dehors.
+      if (tastingId != null && vin != null) {
+        await _offlineStorage?.addCachedTasting({
+          OfflineStorageService.pendingSyncKey: true,
+          'id': tastingId,
+          'wine_id': vin.id,
+          'bottle_id': bottleId,
+          'user_id': userId,
+          if (cellarId != null) 'cellar_id': cellarId,
+          'rating': null,
+          'location_name': locationName,
+          'co_tasters': coTasters,
+          'is_external': false,
+          'consumed_at': DateTime.now().toIso8601String(),
+          'wines': {
+            'id': vin.id,
+            'name': vin.name,
+            'producer': vin.producer,
+            'vintage': vin.vintage,
+            'region': vin.region,
+            'type': vin.type,
+          },
+        });
+      }
+      return false;
     }
   }
 

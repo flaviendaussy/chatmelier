@@ -102,9 +102,9 @@ class AdminDashboardScreen extends ConsumerWidget {
     return async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => _Refus(erreur: e.toString()),
-        data: (t) => t.estVide
-            ? const _RienEncore()
-            : RefreshIndicator(
+        // Une période sans geste (24 h, « Hors moi ») garde la barre de 24 h, les chiffres, l'activation et les
+        // versions : seules les courbes cèdent la place au message (05/12).
+        data: (t) => RefreshIndicator(
                 onRefresh: () async => actualiserConsole(ref),
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -116,6 +116,10 @@ class AdminDashboardScreen extends ConsumerWidget {
                     const SizedBox(height: 24),
                     const SectionActivation(),
                     const SizedBox(height: 24),
+                    if (t.estVide) ...[
+                      const _RienEncore(),
+                      const SizedBox(height: 24),
+                    ] else ...[
                     _Section(
                       titre: 'Personnes actives, jour par jour',
                       detail: 'Qui a produit quelque chose : une dégustation, une '
@@ -134,6 +138,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                       detail: 'Comptes créés par jour, anonymes compris.',
                       enfant: _CourbeNouveaux(jours: t.jours),
                     ),
+                    ],
                     const SizedBox(height: 24),
                     const SectionVersions(),
                     const SizedBox(height: 24),
@@ -264,6 +269,10 @@ class _ASurveiller extends ConsumerWidget {
     final nbErreurs =
         etatErreurs.valueOrNull?.where((e) => e.estErreur && e.ouverte).fold<int>(0, (s, e) => s + e.n);
     final economie = etatEconomie.valueOrNull;
+    // L'écart des tendances compte toutes les erreurs : il ne s'affiche que si aucune n'est suivie (acquittée ou
+    // corrigée) et qu'il en reste d'ouvertes — sinon il dirait autre chose que la tuile.
+    final erreursSuivies = etatErreurs.valueOrNull?.any((e) => e.estErreur && !e.ouverte) ?? true;
+    final ecartDesErreurs = erreursSuivies || (nbErreurs ?? 0) == 0 ? null : tendances?.erreurs;
     // « … » pendant le chargement ; « — » quand la lecture a échoué (une migration pas encore
     // appliquée, par exemple) : l'onglet dit pourquoi.
     String valeur(AsyncValue<Object?> etat, String? lue) => lue ?? (etat.hasError ? '—' : '…');
@@ -306,7 +315,7 @@ class _ASurveiller extends ConsumerWidget {
         const SizedBox(width: 8),
         tuile(valeur(etatErreurs, nbErreurs?.toString()), 'erreurs ouvertes', Icons.error_outline,
             const Color(0xFFEF6C00), 3,
-            ecart: tendances?.erreurs),
+            ecart: ecartDesErreurs),
         const SizedBox(width: 8),
         tuile(valeur(etatEconomie, economie == null ? null : euros(economie.coutIaEur)), 'coût de l\'IA',
             Icons.payments_outlined, const Color(0xFF8B1E3F), 4,

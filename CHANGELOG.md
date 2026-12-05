@@ -2,7 +2,7 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
-## [Non publié] — 2026-12-05 — Consulter et Déguster au scan, la console « vue fondateur »
+## [v1.21.0+96] — 2026-12-05 — Consulter et Déguster au scan, la console « vue fondateur »
 
 > Les modes de scan (texte : `DEMANDE_modes_de_scan_2026-12-05.md`, sans migration ni fonction edge) et la console demandée le 04/12 au soir (texte : `DEMANDE_console_fondateur_2026-12-04.md`, réservée au compte administrateur). Ni poussés, ni déployés.
 
@@ -12,6 +12,16 @@ Toutes les modifications notables apportées au projet Chatmelier sont consigné
 - **Déguster** : retenir en quelques secondes un vin bu pour le noter plus tard. « Retenir » est actif dès que l'étiquette est lue ; la description complète la fiche ensuite. Une bouteille de votre cave peut en sortir d'un geste (ou rester : « Bue hors de ma cave ») ; sinon « Dehors » (lieu facultatif, lieux proches) ou « À la maison » ; avec qui ; un rappel (dans 2 h, ce soir 21 h, demain 11 h, sans). Sans photo et hors ligne aussi.
 - **À noter** : en tête du Journal, les vins retenus attendent leur note ; sur Ce soir, « N vins dégustés à noter » ; sur la fiche d'une dégustation, « Noter cette dégustation ». La relance « Alors, cette dégustation ? » dit « goûté » pour un vin bu dehors, ouvre le questionnaire de CETTE dégustation, et se tait une fois le vin noté ou supprimé.
 - **Corrections** : « Donner mon avis » depuis une relance et le « Quiz sommelier » du Journal complétaient une seconde dégustation au lieu de la vôtre ; le questionnaire d'une dégustation déjà au journal ne l'insère plus une seconde fois ; « Je le bois maintenant » n'écrit plus un chemin du téléphone comme photo.
+
+### 🩹 Revue senior (05/12)
+- **Déguster** : la description arrivée après « Retenir » enrichit bien la fiche ; le Journal et Ce soir se relisent ; une bouteille sortie de la cave garde ses convives et apparaît hors ligne dans « À noter » ; « Noter tout de suite » ne programme plus de relance ; vos nom, domaine et millésime ne sont jamais réécrits ; l'élevage et les cépages (avec leur part) sont gardés tels que la base les accepte.
+- **Vidéo** : une lecture n'est montrée qu'une fois la vidéo regardée ; coupée ou déclinée, rien ne reste.
+- **Relances** : toucher la notification ouvre aussitôt le questionnaire ; le rappel groupé s'éteint quand il n'en reste qu'une ; noter ou supprimer éteint aussi la relance de la bouteille ; « Vous avez goûté » pour un vin bu dehors ; textes traduits.
+- **Journal** : le bandeau « À noter » tient avec un nom sur deux lignes et un texte agrandi ; le « Quiz sommelier » n'apparaît que sur vos dégustations et garde vos notes ; la fiche se met à jour sur place après la note.
+- **Cave** : Côte-Rôtie et Cote-Rotie, Champagne Blanc de Blancs (bulles, pas blanc), cuvées distinguées ; une bouteille offerte ou vendue n'est plus « dans votre cave ».
+- **Caméra** : zoom, modes et déclencheur empilés depuis le bas ; « Consultés récemment » sous la barre ; pas de « Manuel » en Consulter ; écran sans caméra défilable.
+- **Console** : réapparitions comptées à l'heure UTC réelle ; erreur et alerte suivies séparément ; « Hors moi » aussi sur les retours, les occurrences et les caves ; fonctions fermées au rôle anonyme ; identifiants masqués dans l'économie hors mode nominatif ; vue d'ensemble jamais vide ; tendance des erreurs cachée quand elle contredirait la tuile ; « Aucun appel » au lieu de « relais non mesurable » ; jamais un homonyme à la place d'une personne précise.
+- Un compte qui succède à un autre sur le téléphone ne voit plus ses « Consultés récemment ».
 
 ### 🔧 Sous le capot (scan)
 - `ModeDeScan`, `/scan?mode=…`, `/scan/consulter`, `/scan/deguster`, `/review` avec une fiche déjà lue ; `LectureDEtiquette` (vidéo selon la politique de pub, lecture en deux temps, comme l'ajout) ; `HistoriqueConsultations`, `CorrespondanceEnCave`, `RappelDeDegustation`, `degustationsANoter` (fonctions pures, essais).

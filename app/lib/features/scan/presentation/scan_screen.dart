@@ -329,7 +329,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           title: Text(trSi(isFr, 'Scanner une bouteille', 'Scan a bottle'), style: const TextStyle(color: Colors.white)),
         ),
         body: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -396,6 +396,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (_mode != ModeDeScan.consulter)
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -582,6 +583,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),
+                    if (_mode != ModeDeScan.consulter) ...[
                     const SizedBox(width: 8),
                     TextButton.icon(
                       onPressed: _manualEntry,
@@ -592,6 +594,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),
+                    ],
                   ],
                 ),
               ],
@@ -625,36 +628,21 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             ),
 
           // Zoom preset chips (1x, 2x)
-          // Cave · Consulter · Déguster (05/12), juste au-dessus du déclencheur.
+          // Le zoom, le mode et le déclencheur s'empilent depuis le bas (05/12) : rien ne se chevauche en grande
+          // police ni sur un petit écran.
           Positioned(
-            bottom: 128,
+            bottom: 0,
             left: 0,
             right: 0,
-            child: Center(child: _selecteurDeMode()),
-          ),
-          if (_mode == ModeDeScan.consulter &&
-              (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
-            Positioned(
-              top: 104,
-              left: 16,
-              child: TextButton.icon(
-                key: const ValueKey('consultes-recemment'),
-                onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
-                icon: const Icon(Icons.history, color: Colors.white, size: 18),
-                label: Text(tr('Consultés récemment', 'Recently looked up'),
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5)),
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                ),
-              ),
-            ),
-          if (_maxZoom > 1.2)
-            Positioned(
-              bottom: 176,
-              left: 0,
-              right: 0,
-              child: Center(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_maxZoom > 1.2) ...[
+                      Center(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -675,14 +663,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   ),
                 ),
               ),
-            ),
-
-          // Bottom control bar
-          Positioned(
-            bottom: 36,
-            left: 0,
-            right: 0,
-            child: Row(
+                      const SizedBox(height: 10),
+                    ],
+                    Center(child: _selecteurDeMode()),
+                    const SizedBox(height: 14),
+                    Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -769,7 +754,28 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                 ),
               ],
             ),
+                  ],
+                ),
+              ),
+            ),
           ),
+          if (_mode == ModeDeScan.consulter &&
+              (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + (ref.watch(isOnlineProvider) ? 60 : 112),
+              left: 16,
+              child: TextButton.icon(
+                key: const ValueKey('consultes-recemment'),
+                onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
+                icon: const Icon(Icons.history, color: Colors.white, size: 18),
+                label: Text(tr('Consultés récemment', 'Recently looked up'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                ),
+              ),
+            ),
           // L'éclair du diaphragme, 120 ms, au déclenchement (03/12).
           IgnorePointer(
             child: AnimatedOpacity(

@@ -23,7 +23,8 @@ class AdminPersonneScreen extends ConsumerWidget {
     try {
       final personnes = await ref.read(adminPersonnesProvider.future);
       trouvee = personnes.where((p) => userId != null && p.userId == userId).firstOrNull;
-      if (trouvee == null) {
+      // Un identifiant précis ne se remplace jamais par un homonyme : le prénom ne sert qu'en mode opacifié.
+      if (trouvee == null && userId == null) {
         final memePrenom = personnes.where((p) => p.prenom == prenom).toList();
         if (memePrenom.length == 1) trouvee = memePrenom.single;
       }

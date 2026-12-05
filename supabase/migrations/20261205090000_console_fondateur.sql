@@ -10,7 +10,7 @@
 -- 5. `admin_sante_catalogue` : le cache du catalogue, les sources d'apogée, la recherche Google et les
 --    relais de modèles, les dernières fiches du serveur.
 -- Toutes vérifient est_admin() et respectent admin_nominatif(). Une signature qui change se supprime puis se
--- recrée, avec les droits de production (REVOKE PUBLIC ; anon, authenticated, service_role). Idempotente.
+-- recrée ; les droits : authenticated et service_role seulement (jamais anon, 05/12). Idempotente.
 
 -- ─── L'exclusion des administrateurs ─────────────────────────────────────────────────────────────
 -- Appelée à chaque ligne de journal : SQL simple (ni SECURITY DEFINER, ni SET), pour que le planificateur la
@@ -54,12 +54,12 @@ BEGIN
     (SELECT count(*)::int FROM auth.users u WHERE u.created_at >= v_depuis AND NOT public.admin_exclu(u.id, p_exclure_admins)),
     (SELECT count(*)::int FROM public.tasting_log t WHERE t.consumed_at >= v_depuis AND NOT public.admin_exclu(t.user_id, p_exclure_admins)),
     (SELECT count(*)::int FROM public.bottles b WHERE NOT public.admin_exclu(b.added_by, p_exclure_admins)),
-    (SELECT count(*)::int FROM public.cellars),
+    (SELECT count(*)::int FROM public.cellars c WHERE NOT public.admin_exclu(c.owner_id, p_exclure_admins)),
     (SELECT count(*)::int FROM public.wines);
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_resume(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_resume(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_resume(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_resume(integer, boolean) TO authenticated, service_role;
 
 -- ─── Les tendances : la période précédente, et les dernières 24 h ──────────────────────────────────
 -- Le coût IA s'y compte comme dans admin_economie (cout_ia_usd × usd_eur, versions de test écartées sauf
@@ -77,17 +77,29 @@ DECLARE
   v_debut  TIMESTAMPTZ := now() - (2 * v_jours || ' days')::interval;
   v_fin    TIMESTAMPTZ := now() - (v_jours || ' days')::interval;
   v_veille TIMESTAMPTZ := now() - interval '24 hours';
-  v_usd_eur NUMERIC := coalesce(
-    ((SELECT c.valeur FROM public.app_config c WHERE c.cle = 'recherche_ia') ->> 'usd_eur')::numeric, 0.92);
+  v_rech   JSONB := coalesce((SELECT c.valeur FROM public.app_config c WHERE c.cle = 'recherche_ia'),
+                             '{"prix_usd": 0.014, "franchise_mensuelle": 5000, "usd_eur": 0.92}'::jsonb);
+  v_usd_eur NUMERIC := coalesce((v_rech ->> 'usd_eur')::numeric, 0.92);
 BEGIN
   IF NOT public.est_admin() THEN
     RAISE EXCEPTION 'reserve_admin' USING HINT = 'Ces chiffres demandent un compte administrateur.';
   END IF;
   RETURN (
-  WITH couts AS (
-    SELECT e.occurred_at AS quand,
-           public.cout_ia_usd(e.model, e.prompt_tokens, e.output_tokens, e.occurred_at) * v_usd_eur AS eur
+  WITH rangs AS (
+    -- Le rang de chaque appel groundé dans son mois, tous comptes confondus (la franchise est celle du projet).
+    SELECT e.id,
+           row_number() OVER (PARTITION BY date_trunc('month', e.occurred_at) ORDER BY e.occurred_at, e.id) AS rang
       FROM public.ai_cost_events e
+     WHERE e.grounded AND e.occurred_at >= date_trunc('month', v_debut)
+  ),
+  couts AS (
+    SELECT e.occurred_at AS quand,
+           ( public.cout_ia_usd(e.model, e.prompt_tokens, e.output_tokens, e.occurred_at)
+             + CASE WHEN e.grounded AND coalesce(r.rang, 0) > coalesce((v_rech ->> 'franchise_mensuelle')::int, 5000)
+                    THEN coalesce((v_rech ->> 'prix_usd')::numeric, 0.014) ELSE 0 END
+           ) * v_usd_eur AS eur
+      FROM public.ai_cost_events e
+      LEFT JOIN rangs r ON r.id = e.id
      WHERE e.occurred_at >= v_debut
        AND (p_inclure_tests OR e.build_mode = 'release')
        AND NOT public.admin_exclu(e.user_id, p_exclure_admins)
@@ -127,8 +139,8 @@ BEGIN
   ));
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_tendances(integer, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_tendances(integer, boolean, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_tendances(integer, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_tendances(integer, boolean, boolean) TO authenticated, service_role;
 
 -- ─── Les métriques quotidiennes ──────────────────────────────────────────────────────────────────
 DROP FUNCTION IF EXISTS public.admin_metriques_quotidiennes(integer);
@@ -168,17 +180,19 @@ BEGIN
     cal.j,
     (SELECT count(DISTINCT g.uid)::int FROM gestes g
       WHERE g.quand::date = cal.j AND g.uid IS NOT NULL),
-    (SELECT count(*)::int FROM auth.users u WHERE u.created_at::date = cal.j AND NOT public.admin_exclu(u.id, p_exclure_admins)),
+    (SELECT count(*)::int FROM auth.users u WHERE u.created_at::date = cal.j AND u.created_at >= v_depuis
+        AND NOT public.admin_exclu(u.id, p_exclure_admins)),
     (SELECT count(*)::int FROM gestes g WHERE g.quand::date = cal.j AND g.quoi = 'degustation'),
     (SELECT count(*)::int FROM gestes g WHERE g.quand::date = cal.j AND g.quoi = 'bouteille'),
     (SELECT count(*)::int FROM gestes g WHERE g.quand::date = cal.j AND g.quoi = 'message'),
-    (SELECT count(*)::int FROM public.wines w WHERE w.created_at::date = cal.j AND NOT public.admin_exclu(w.created_by, p_exclure_admins))
+    (SELECT count(*)::int FROM public.wines w WHERE w.created_at::date = cal.j AND w.created_at >= v_depuis
+        AND NOT public.admin_exclu(w.created_by, p_exclure_admins))
   FROM calendrier cal
   ORDER BY cal.j;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_metriques_quotidiennes(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_metriques_quotidiennes(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_metriques_quotidiennes(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_metriques_quotidiennes(integer, boolean) TO authenticated, service_role;
 
 -- ─── Les répartitions ────────────────────────────────────────────────────────────────────────────
 DROP FUNCTION IF EXISTS public.admin_repartitions(integer);
@@ -235,8 +249,8 @@ BEGIN
      GROUP BY 2;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_repartitions(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_repartitions(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_repartitions(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_repartitions(integer, boolean) TO authenticated, service_role;
 
 -- ─── Les personnes ───────────────────────────────────────────────────────────────────────────────
 DROP FUNCTION IF EXISTS public.admin_personnes(integer);
@@ -301,11 +315,12 @@ BEGIN
   ORDER BY 5 DESC NULLS LAST;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_personnes(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_personnes(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_personnes(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_personnes(integer, boolean) TO authenticated, service_role;
 
 -- ─── Le suivi des erreurs ────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.admin_erreurs_acquittees (
+  niveau           TEXT NOT NULL DEFAULT 'error' CHECK (niveau IN ('error', 'warning')),
   tag              TEXT NOT NULL,
   forme            TEXT NOT NULL,
   statut           TEXT NOT NULL CHECK (statut IN ('acquittee', 'corrigee')),
@@ -313,7 +328,7 @@ CREATE TABLE IF NOT EXISTS public.admin_erreurs_acquittees (
   note             TEXT,
   maj_le           TIMESTAMPTZ NOT NULL DEFAULT now(),
   par              UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  PRIMARY KEY (tag, forme)
+  PRIMARY KEY (niveau, tag, forme)
 );
 ALTER TABLE public.admin_erreurs_acquittees ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_erreurs_acquittees FROM anon, authenticated;
@@ -345,13 +360,14 @@ AS $function$
          WITH ORDINALITY AS t(x, o)
    WHERE x <> '' AND length(x) < 9;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_cle_de_version(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_cle_de_version(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_cle_de_version(text) TO authenticated, service_role;
 
 -- Acquitter (« connue, on n'y touche pas »), dire corrigée (en quelle version), ou rouvrir (NULL ou
 -- « rouvrir » : la ligne disparaît).
+DROP FUNCTION IF EXISTS public.admin_acquitter_erreur(text, text, text, text, text);
 CREATE OR REPLACE FUNCTION public.admin_acquitter_erreur(p_tag text, p_forme text, p_statut text,
-    p_version_corrigee text DEFAULT NULL, p_note text DEFAULT NULL)
+    p_version_corrigee text DEFAULT NULL, p_note text DEFAULT NULL, p_niveau text DEFAULT 'error')
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -364,24 +380,28 @@ BEGIN
   IF p_tag IS NULL OR p_forme IS NULL THEN
     RAISE EXCEPTION 'erreur_inconnue' USING HINT = 'Une erreur se désigne par son tag et sa forme.';
   END IF;
+  IF coalesce(p_niveau, 'error') NOT IN ('error', 'warning') THEN
+    RAISE EXCEPTION 'niveau_inconnu' USING HINT = 'error ou warning.';
+  END IF;
   IF p_statut IS NULL OR p_statut = 'rouvrir' THEN
-    DELETE FROM public.admin_erreurs_acquittees a WHERE a.tag = p_tag AND a.forme = p_forme;
+    DELETE FROM public.admin_erreurs_acquittees a
+     WHERE a.niveau = coalesce(p_niveau, 'error') AND a.tag = p_tag AND a.forme = p_forme;
     RETURN;
   END IF;
   IF p_statut NOT IN ('acquittee', 'corrigee') THEN
     RAISE EXCEPTION 'statut_inconnu' USING HINT = 'acquittee, corrigee ou rouvrir.';
   END IF;
-  INSERT INTO public.admin_erreurs_acquittees AS a (tag, forme, statut, version_corrigee, note, maj_le, par)
-  VALUES (p_tag, p_forme, p_statut,
+  INSERT INTO public.admin_erreurs_acquittees AS a (niveau, tag, forme, statut, version_corrigee, note, maj_le, par)
+  VALUES (coalesce(p_niveau, 'error'), p_tag, p_forme, p_statut,
           CASE WHEN p_statut = 'corrigee' THEN nullif(btrim(p_version_corrigee), '') END,
           nullif(btrim(p_note), ''), now(), auth.uid())
-  ON CONFLICT (tag, forme) DO UPDATE
+  ON CONFLICT (niveau, tag, forme) DO UPDATE
     SET statut = EXCLUDED.statut, version_corrigee = EXCLUDED.version_corrigee, note = EXCLUDED.note,
         maj_le = EXCLUDED.maj_le, par = EXCLUDED.par;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_acquitter_erreur(text, text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_acquitter_erreur(text, text, text, text, text) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_acquitter_erreur(text, text, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_acquitter_erreur(text, text, text, text, text, text) TO authenticated, service_role;
 
 -- Les erreurs groupées par forme, avec leur suivi. `reapparitions` : les occurrences depuis le suivi (pour une
 -- erreur corrigée, seulement celles des versions égales ou postérieures à la version de la correction — les
@@ -404,7 +424,9 @@ BEGIN
 
   RETURN QUERY
   WITH l AS (
-    SELECT l.level, l.tag, public.instant_du_journal(l.created_at, l.metadata) AS created_at, l.created_at AS recu_le,
+    -- `created_at` du journal est l'heure de l'appareil, sans fuseau (`utc_offset_min` dans metadata) :
+    -- instant_du_journal la ramène en UTC, la seule comparable à `maj_le` du suivi.
+    SELECT l.level, l.tag, public.instant_du_journal(l.created_at, l.metadata) AS created_at,
            l.app_version, l.user_id,
            -- Les identifiants et les nombres varient d'une occurrence à l'autre : on les
            -- efface pour regrouper les messages de même forme.
@@ -422,19 +444,19 @@ BEGIN
          max(a.version_corrigee),
          max(a.note),
          (count(*) FILTER (
-            WHERE a.statut IS NOT NULL AND l.recu_le > a.maj_le
+            WHERE a.statut IS NOT NULL AND l.created_at > a.maj_le
               AND (a.statut <> 'corrigee' OR a.version_corrigee IS NULL
                    OR public.admin_cle_de_version(l.app_version) >= public.admin_cle_de_version(a.version_corrigee))))::int
     FROM l
     LEFT JOIN public.profiles p ON p.id = l.user_id
-    LEFT JOIN public.admin_erreurs_acquittees a ON a.tag = l.tag AND a.forme = l.forme
+    LEFT JOIN public.admin_erreurs_acquittees a ON a.niveau = l.level AND a.tag = l.tag AND a.forme = l.forme
    GROUP BY l.level, l.tag, l.forme
    ORDER BY (l.level = 'error') DESC, count(*) DESC
    LIMIT 150;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_erreurs(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_erreurs(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_erreurs(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_erreurs(integer, boolean) TO authenticated, service_role;
 
 DROP FUNCTION IF EXISTS public.admin_erreurs_par_jour(integer);
 CREATE OR REPLACE FUNCTION public.admin_erreurs_par_jour(p_jours integer DEFAULT 30, p_exclure_admins boolean DEFAULT false)
@@ -453,17 +475,17 @@ BEGIN
   RETURN QUERY
   SELECT d::date,
          (SELECT count(*)::int FROM public.app_diagnostic_logs l
-           WHERE l.level = 'error' AND l.created_at >= d AND l.created_at < d + interval '1 day'
+           WHERE l.level = 'error' AND l.created_at >= greatest(d, v_depuis) AND l.created_at < d + interval '1 day'
              AND NOT public.admin_exclu(l.user_id, p_exclure_admins)),
          (SELECT count(*)::int FROM public.app_diagnostic_logs l
-           WHERE l.level = 'warning' AND l.created_at >= d AND l.created_at < d + interval '1 day'
+           WHERE l.level = 'warning' AND l.created_at >= greatest(d, v_depuis) AND l.created_at < d + interval '1 day'
              AND NOT public.admin_exclu(l.user_id, p_exclure_admins))
     FROM generate_series(date_trunc('day', v_depuis), date_trunc('day', now()), interval '1 day') d
    ORDER BY 1;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_erreurs_par_jour(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_erreurs_par_jour(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_erreurs_par_jour(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_erreurs_par_jour(integer, boolean) TO authenticated, service_role;
 
 -- ─── Les usages ──────────────────────────────────────────────────────────────────────────────────
 DROP FUNCTION IF EXISTS public.admin_usages(integer);
@@ -531,8 +553,8 @@ BEGIN
    ORDER BY g.j DESC, 5 DESC;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_usages(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_usages(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_usages(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_usages(integer, boolean) TO authenticated, service_role;
 
 -- ─── L'économie ──────────────────────────────────────────────────────────────────────────────────
 -- Le rang d'un appel groundé dans le mois reste compté sur tous les comptes : la franchise est celle du projet.
@@ -554,6 +576,7 @@ DECLARE
     (SELECT c.valeur FROM public.app_config c WHERE c.cle = 'recherche_ia'),
     '{"prix_usd": 0.014, "franchise_mensuelle": 5000, "usd_eur": 0.92}'::jsonb);
   v_usd_eur NUMERIC := coalesce((v_rech ->> 'usd_eur')::numeric, 0.92);
+  v_nominatif BOOLEAN := public.admin_nominatif();
   v_res    JSONB;
 BEGIN
   IF NOT public.est_admin() THEN
@@ -628,7 +651,7 @@ BEGIN
         ) pl), '[]'::jsonb),
     'par_personne', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
-               'user_id', pe.uid,
+               'user_id', CASE WHEN v_nominatif THEN pe.uid END,
                'prenom', public.admin_nom(pe.uid, pr.display_name),
                'cout_eur', pe.cout_eur, 'appels', pe.appels,
                'revenu_eur', pe.revenu_eur, 'impressions', pe.impressions)
@@ -639,8 +662,8 @@ BEGIN
   RETURN v_res;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_economie(integer, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_economie(integer, boolean, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_economie(integer, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_economie(integer, boolean, boolean) TO authenticated, service_role;
 
 DROP FUNCTION IF EXISTS public.admin_economie_detail(integer, boolean);
 CREATE OR REPLACE FUNCTION public.admin_economie_detail(p_jours integer DEFAULT 30, p_inclure_tests boolean DEFAULT false,
@@ -724,8 +747,8 @@ BEGIN
   );
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_economie_detail(integer, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_economie_detail(integer, boolean, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_economie_detail(integer, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_economie_detail(integer, boolean, boolean) TO authenticated, service_role;
 
 DROP FUNCTION IF EXISTS public.admin_revenus_pub(integer, boolean);
 CREATE OR REPLACE FUNCTION public.admin_revenus_pub(p_jours integer DEFAULT 30, p_inclure_tests boolean DEFAULT false,
@@ -804,12 +827,12 @@ BEGIN
   RETURN v_res;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_revenus_pub(integer, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_revenus_pub(integer, boolean, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_revenus_pub(integer, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_revenus_pub(integer, boolean, boolean) TO authenticated, service_role;
 
 -- ─── Les retours et les occurrences : qui, pour ouvrir sa fiche (nul hors mode nominatif) ──────────────
 DROP FUNCTION IF EXISTS public.admin_retours(integer);
-CREATE OR REPLACE FUNCTION public.admin_retours(p_jours integer DEFAULT 30)
+CREATE OR REPLACE FUNCTION public.admin_retours(p_jours integer DEFAULT 30, p_exclure_admins boolean DEFAULT false)
  RETURNS TABLE(id uuid, quand timestamp with time zone, qui text, plateforme text, version text, commentaire text, capture text, annotations boolean, statut text, note text, maj_le timestamp with time zone, user_id uuid)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -840,15 +863,17 @@ BEGIN
     LEFT JOIN public.retours_suivis s ON s.log_id = l.id
    WHERE l.tag = 'USER_FEEDBACK'
      AND l.created_at >= now() - (greatest(p_jours, 1) || ' days')::interval
+     AND NOT public.admin_exclu(l.user_id, p_exclure_admins)
    ORDER BY l.created_at DESC
    LIMIT 500;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_retours(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_retours(integer) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_retours(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_retours(integer, boolean) TO authenticated, service_role;
 
 DROP FUNCTION IF EXISTS public.admin_occurrences(text, text, integer);
-CREATE OR REPLACE FUNCTION public.admin_occurrences(p_tag text, p_forme text, p_jours integer DEFAULT 30)
+CREATE OR REPLACE FUNCTION public.admin_occurrences(p_tag text, p_forme text, p_jours integer DEFAULT 30,
+    p_exclure_admins boolean DEFAULT false)
  RETURNS TABLE(quand timestamp with time zone, qui text, plateforme text, version text, message text, details text, user_id uuid)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -875,12 +900,13 @@ BEGIN
      AND l.level IN ('warning', 'error')
      AND l.created_at >= now() - (greatest(p_jours, 1) || ' days')::interval
      AND public.forme_du_message(l.message) = p_forme
+     AND NOT public.admin_exclu(l.user_id, p_exclure_admins)
    ORDER BY l.created_at DESC
    LIMIT 100;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_occurrences(text, text, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_occurrences(text, text, integer) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_occurrences(text, text, integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_occurrences(text, text, integer, boolean) TO authenticated, service_role;
 
 -- ─── L'activation : la cohorte arrivée sur la période, et les personnes en difficulté ──────────────
 -- « Revenu à J+7 » : une activité (journal, dégustation, bouteille, message) sept jours ou plus après
@@ -921,37 +947,46 @@ BEGIN
                OR EXISTS (SELECT 1 FROM public.chat_messages m WHERE m.user_id = c.id AND m.created_at >= c.created_at + interval '7 days') AS revenu
         FROM cohorte c
     ),
-    actifs AS (
-      SELECT u.id, coalesce(u.is_anonymous, false) AS anonyme, p.display_name,
-             (SELECT count(*) FROM public.app_diagnostic_logs l
-               WHERE l.user_id = u.id AND l.level = 'error' AND l.created_at >= v_recentes)::int AS erreurs,
-             (SELECT count(*) FROM public.app_diagnostic_logs l
-               WHERE l.user_id = u.id AND l.created_at >= v_depuis
-                 AND l.tag = 'SYSTEM' AND l.message LIKE 'Chatmelier app launched%')::int AS ouvertures,
-             (SELECT count(*) FROM public.bottles b WHERE b.added_by = u.id)::int AS bouteilles,
-             dernier.app_version AS version,
-             greatest(dernier.quand,
-                      (SELECT max(t.consumed_at) FROM public.tasting_log t WHERE t.user_id = u.id),
-                      (SELECT max(b.created_at) FROM public.bottles b WHERE b.added_by = u.id),
-                      (SELECT max(m.created_at) FROM public.chat_messages m WHERE m.user_id = u.id)) AS derniere_activite
-        FROM auth.users u
-        LEFT JOIN public.profiles p ON p.id = u.id
-        LEFT JOIN LATERAL (
-          SELECT l.app_version, public.instant_du_journal(l.created_at, l.metadata) AS quand
-            FROM public.app_diagnostic_logs l
-           WHERE l.user_id = u.id
-           ORDER BY public.instant_du_journal(l.created_at, l.metadata) DESC
-           LIMIT 1
-        ) dernier ON true
-       WHERE NOT public.admin_exclu(u.id, p_exclure_admins)
-         AND EXISTS (SELECT 1 FROM public.app_diagnostic_logs l WHERE l.user_id = u.id AND l.created_at >= v_depuis)
+    -- Les journaux de la période, agrégés une fois par personne (au lieu de trois sous-requêtes par compte).
+    journaux AS (
+      SELECT l.user_id,
+             count(*) FILTER (WHERE l.level = 'error' AND l.created_at >= v_recentes)::int AS erreurs,
+             count(*) FILTER (WHERE l.tag = 'SYSTEM' AND l.message LIKE 'Chatmelier app launched%')::int AS ouvertures,
+             max(l.created_at) AS dernier_journal
+        FROM public.app_diagnostic_logs l
+       WHERE l.created_at >= v_depuis AND l.user_id IS NOT NULL
+       GROUP BY l.user_id
     ),
-    difficiles AS (
+    actifs AS (
+      SELECT u.id, coalesce(u.is_anonymous, false) AS anonyme, p.display_name, j.erreurs, j.ouvertures, j.dernier_journal,
+             (SELECT count(*) FROM public.bottles b WHERE b.added_by = u.id)::int AS bouteilles
+        FROM journaux j
+        JOIN auth.users u ON u.id = j.user_id
+        LEFT JOIN public.profiles p ON p.id = u.id
+       WHERE NOT public.admin_exclu(u.id, p_exclure_admins)
+    ),
+    retenus AS (
       SELECT a.*, CASE WHEN a.erreurs >= 1 THEN 'erreur' ELSE 'sans_bouteille' END AS raison
         FROM actifs a
        WHERE a.erreurs >= 1 OR (NOT a.anonyme AND a.ouvertures >= 2 AND a.bouteilles = 0)
-       ORDER BY a.erreurs DESC, a.derniere_activite DESC NULLS LAST
+       ORDER BY a.erreurs DESC, a.dernier_journal DESC NULLS LAST
        LIMIT 15
+    ),
+    -- La version et la dernière activité, pour ces quinze-là seulement.
+    difficiles AS (
+      SELECT r.*, dernier.app_version AS version,
+             greatest(dernier.quand,
+                      (SELECT max(t.consumed_at) FROM public.tasting_log t WHERE t.user_id = r.id),
+                      (SELECT max(b.created_at) FROM public.bottles b WHERE b.added_by = r.id),
+                      (SELECT max(m.created_at) FROM public.chat_messages m WHERE m.user_id = r.id)) AS derniere_activite
+        FROM retenus r
+        LEFT JOIN LATERAL (
+          SELECT l.app_version, public.instant_du_journal(l.created_at, l.metadata) AS quand
+            FROM public.app_diagnostic_logs l
+           WHERE l.user_id = r.id
+           ORDER BY l.created_at DESC
+           LIMIT 1
+        ) dernier ON true
     )
     SELECT jsonb_build_object(
       'jours', greatest(p_jours, 1),
@@ -976,8 +1011,8 @@ BEGIN
   );
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_activation(integer, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_activation(integer, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_activation(integer, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_activation(integer, boolean) TO authenticated, service_role;
 
 -- ─── La santé du catalogue et de l'IA ────────────────────────────────────────────────────────────
 -- Le cache : une étiquette lue (scan_vision) sans description demandée (scan_enrichment) a trouvé sa fiche au
@@ -1008,6 +1043,7 @@ BEGIN
     ),
     vins AS (
       SELECT w.vintage, w.ideal_drinking_start AS debut, w.ideal_drinking_end AS fin,
+             w.peak_drinking_start AS debut_apogee, w.peak_drinking_end AS fin_apogee,
              nullif(w.external_links ->> 'apogee_source', '') AS source,
              w.vintage IS NULL
                OR lower(btrim(coalesce(w.wine_type, ''))) IN (
@@ -1039,7 +1075,7 @@ BEGIN
              count(e.feature) AS appels,
              count(e.feature) FILTER (WHERE e.grounded) AS groundes,
              count(e.feature) FILTER (WHERE e.model IS NOT NULL AND r.principal IS NOT NULL
-                                      AND lower(e.model) NOT LIKE '%' || lower(r.principal)) AS relais
+                                      AND lower(e.model) NOT LIKE '%' || lower(r.principal) || '%') AS relais
         FROM reglees r
         LEFT JOIN evenements e ON e.feature = r.tache
        GROUP BY r.tache, r.rang, r.principal
@@ -1064,7 +1100,8 @@ BEGIN
                  'sans_apogee', count(*) FILTER (WHERE sans_fenetre),
                  'anomalies', count(*) FILTER (
                    WHERE NOT sans_fenetre AND coalesce(source, '') <> 'utilisateur'
-                     AND (vintage < 1900 OR debut < vintage OR fin < debut)))
+                     AND (vintage < 1900 OR debut < vintage OR fin < debut
+                          OR debut_apogee < 1900 OR debut_apogee < vintage OR fin_apogee < debut_apogee)))
           FROM vins),
       'modeles', coalesce((
         SELECT jsonb_agg(jsonb_build_object(
@@ -1085,5 +1122,5 @@ BEGIN
   );
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.admin_sante_catalogue(integer, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_sante_catalogue(integer, boolean, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_sante_catalogue(integer, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_sante_catalogue(integer, boolean, boolean) TO authenticated, service_role;

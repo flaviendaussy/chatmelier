@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/scan_result.dart';
+import '../../../shared/providers/auth_provider.dart';
 
 /// Une fiche consultée : ce que la lecture a rendu, et quand.
 class FicheConsultee {
@@ -73,5 +74,9 @@ class HistoriqueConsultations {
 }
 
 final historiqueConsultationsProvider = FutureProvider<List<FicheConsultee>>((ref) async {
+  // Un autre compte sur ce téléphone : la liste se relit (la clé a été vidée à la déconnexion).
+  try {
+    ref.watch(currentUserProvider);
+  } catch (_) {}
   return HistoriqueConsultations(await SharedPreferences.getInstance()).lire();
 });

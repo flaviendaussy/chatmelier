@@ -102,6 +102,10 @@ BEGIN
      OR to_regprocedure('public.admin_revenus_pub(integer, boolean)') IS NOT NULL THEN
     RAISE EXCEPTION 'Console : une ancienne signature est restée';
   END IF;
+  IF has_function_privilege('anon', 'public.admin_resume(integer, boolean)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.admin_occurrences(text, text, integer, boolean)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Console : ouverte au rôle anon';
+  END IF;
   IF NOT has_function_privilege('authenticated', 'public.admin_activation(integer, boolean)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.admin_sante_catalogue(integer, boolean, boolean)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.admin_resume(integer, boolean)', 'EXECUTE') THEN
@@ -175,13 +179,20 @@ BEGIN
   INSERT INTO public.app_diagnostic_logs (user_id, tag, level, message, app_version, platform, created_at) VALUES
     (axel, 'ESSAI', 'error', 'Boom 56 at x', '1.19.0+90', 'android', now() + interval '1 minute'),
     (axel, 'ESSAI', 'error', 'Boom 78 at x', '1.20.0+96', 'android', now() + interval '1 minute');
+  -- Une heure de Paris sans fuseau : 1 h de plus au journal, mais 1 h AVANT le suivi en UTC réel (05/12).
+  INSERT INTO public.app_diagnostic_logs (user_id, tag, level, message, app_version, platform, created_at, metadata) VALUES
+    (axel, 'ESSAI', 'error', 'Boom 90 at x', '1.20.0+97', 'android', now() + interval '1 hour', '{"utc_offset_min": 120}');
   PERFORM public.essai_session(chef); SET LOCAL ROLE authenticated;
   SELECT * INTO r FROM public.admin_erreurs(7) e WHERE e.tag = 'ESSAI' AND e.forme = 'Boom # at x';
-  IF r.reapparitions <> 1 THEN RAISE EXCEPTION 'Suivi : réapparitions % (seule la 1.20.0+96 compte)', r.reapparitions; END IF;
-  PERFORM public.admin_acquitter_erreur('ESSAI', 'Lent # s', 'acquittee', '9.9.9');
+  IF r.reapparitions <> 1 THEN
+    RAISE EXCEPTION 'Suivi : réapparitions % (seule la 1.20.0+96 compte ; l''heure de Paris d''avant le suivi, non)', r.reapparitions;
+  END IF;
+  PERFORM public.admin_acquitter_erreur('ESSAI', 'Lent # s', 'acquittee', '9.9.9', NULL, 'warning');
+  IF (SELECT e.statut_suivi FROM public.admin_erreurs(7) e WHERE e.forme = 'Lent # s') IS DISTINCT FROM 'acquittee' THEN
+    RAISE EXCEPTION 'Suivi : l''alerte acquittée ne se lit pas'; END IF;
   IF (SELECT a.version_corrigee FROM public.admin_erreurs_acquittees a WHERE a.forme = 'Lent # s') IS NOT NULL THEN
     RAISE EXCEPTION 'Suivi : une version sur une erreur seulement acquittée'; END IF;
-  BEGIN PERFORM public.admin_acquitter_erreur('ESSAI', 'Lent # s', 'oubliee'); RAISE EXCEPTION 'Suivi : statut inconnu accepté';
+  BEGIN PERFORM public.admin_acquitter_erreur('ESSAI', 'Lent # s', 'oubliee', NULL, NULL, 'warning'); RAISE EXCEPTION 'Suivi : statut inconnu accepté';
   EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'statut_inconnu' THEN RAISE; END IF; END;
   PERFORM public.admin_acquitter_erreur('ESSAI', 'Boom # at x', 'rouvrir');
   SELECT * INTO r FROM public.admin_erreurs(7) e WHERE e.tag = 'ESSAI' AND e.forme = 'Boom # at x';
@@ -202,6 +213,9 @@ BEGIN
     RAISE EXCEPTION 'Retours : user_id absent en mode nominatif'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.admin_occurrences('ESSAI', 'Boom # at x') o WHERE o.user_id = axel) THEN
     RAISE EXCEPTION 'Occurrences : user_id absent en mode nominatif'; END IF;
+  IF (SELECT count(*) FROM public.admin_occurrences('ESSAI', 'Boom # at x', 30, false))
+     - (SELECT count(*) FROM public.admin_occurrences('ESSAI', 'Boom # at x', 30, true)) <> 1 THEN
+    RAISE EXCEPTION 'Occurrences : hors moi'; END IF;
 
   -- L'activation (hors moi) : Axel, Béa et l'invité sont arrivés sur la période.
   FOREACH c IN ARRAY ARRAY['arrives:3', 'comptes_crees:2', 'avec_bouteille:1', 'avec_degustation:1', 'eligibles_j7:1', 'revenus_j7:1'] LOOP

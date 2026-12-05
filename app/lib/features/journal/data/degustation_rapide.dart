@@ -69,6 +69,17 @@ class VinBuDehors {
   /// Les métadonnées de l'apogée (`Apogee.metadonnees`), écrites dans `external_links`.
   final Map<String, dynamic>? metaApogee;
 
+  /// Les cépages avec leur part, quand la lecture la donne : préférés à [cepages] pour la fiche.
+  final List<Grape> grapes;
+
+  /// Les élevages que la base accepte (`wines_elevage_type_check`).
+  static const elevagesConnus = {'inox', 'beton', 'barrique', 'foudre', 'amphore', 'oeuf', 'bouteille'};
+
+  /// Les cépages tels que la colonne `grapes` les garde.
+  List<Map<String, dynamic>> get cepagesDeLaFiche => grapes.isNotEmpty
+      ? [for (final g in grapes) g.toJson()]
+      : [for (final c in cepages) {'name': c, 'pct': null}];
+
   const VinBuDehors({
     required this.nom,
     this.producteur,
@@ -104,6 +115,7 @@ class VinBuDehors {
     this.elevageType,
     this.elevageMois,
     this.metaApogee,
+    this.grapes = const [],
   });
 
   /// Les colonnes de `wines` que la fiche du scan remplit, sans les vides.
@@ -122,8 +134,8 @@ class VinBuDehors {
       if (finGarde != null) 'ideal_drinking_end': finGarde,
       if (debutApogee != null) 'peak_drinking_start': debutApogee,
       if (finApogee != null) 'peak_drinking_end': finApogee,
-      if (texte(elevageType) != null) 'elevage_type': texte(elevageType),
-      if (elevageMois != null) 'elevage_months': elevageMois,
+      if (elevagesConnus.contains(texte(elevageType)?.toLowerCase())) 'elevage_type': texte(elevageType)!.toLowerCase(),
+      if (elevageMois != null && elevageMois! >= 0 && elevageMois! <= 600) 'elevage_months': elevageMois,
       if (metaApogee != null && metaApogee!.isNotEmpty) 'external_links': metaApogee,
     };
   }
@@ -174,7 +186,7 @@ class DegustationRapide {
           'wine_type': v.couleur,
           'region': region.isNotEmpty ? region : 'Autre',
           if (pays.isNotEmpty) 'country': pays,
-          if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
+          if (v.cepages.isNotEmpty || v.grapes.isNotEmpty) 'grapes': v.cepagesDeLaFiche,
           'image_url': v.photoUrl,
           ...fiche,
         });
@@ -255,7 +267,7 @@ class DegustationRapide {
           'is_external': true,
           'rating_scale': 10,
           'is_favorite': v.coupDeCoeur,
-          if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
+          if (v.cepages.isNotEmpty || v.grapes.isNotEmpty) 'grapes': v.cepagesDeLaFiche,
           // La fiche du scan suit la file : la synchronisation l'écrit avec le vin (05/12).
           if (fiche.isNotEmpty) 'fiche': fiche,
         },
@@ -289,7 +301,7 @@ class DegustationRapide {
         'region': region.isNotEmpty ? region : 'Autre',
         if (pays.isNotEmpty) 'country': pays,
         'image_url': v.photoUrl,
-        if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
+        if (v.cepages.isNotEmpty || v.grapes.isNotEmpty) 'grapes': v.cepagesDeLaFiche,
         ...fiche,
       },
     });

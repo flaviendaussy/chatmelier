@@ -676,10 +676,14 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // Lu au besoin : sans bouteille ni session, rien ne touche au stockage local.
     OfflineStorageService stockage() => conteneur.read(offlineStorageServiceProvider);
     final bouteille = (widget.bottleId ?? '').isNotEmpty ? widget.bottleId : null;
+    // La dégustation est déjà au journal (noter plus tard, une relance, un verre de la carte) : elle se
+    // complète en 2 bis, même quand le vin est connu (05/12) — l'insérer de nouveau, sous le même identifiant,
+    // échouait trois fois et laissait un double dans le cache. Sa bouteille, déjà sortie, ne se décompte pas.
+    final aCompleter = widget.dejaAuJournal && widget.tastingLogId != null;
 
     // 1. La bouteille sort de la cave.
     var bouteilleDecomptee = false;
-    if (bouteille != null) {
+    if (bouteille != null && !aCompleter) {
       try {
         final bRes = await supabase.from('bottles').select('quantity, status').eq('id', bouteille).maybeSingle();
         await supabase
@@ -703,11 +707,6 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         }
       }
     }
-
-    // La dégustation est déjà au journal (noter plus tard, une relance, un verre de la carte) : elle se
-    // complète en 2 bis, même quand le vin est connu (05/12) — l'insérer de nouveau, sous le même identifiant,
-    // échouait trois fois et laissait un double dans le cache.
-    final aCompleter = widget.dejaAuJournal && widget.tastingLogId != null;
 
     // 2. Insert primary tasting log into tasting_log table
     if (user != null && widget.wineId != null && !aCompleter) {

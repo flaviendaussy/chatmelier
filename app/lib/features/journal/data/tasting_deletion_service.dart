@@ -55,6 +55,15 @@ class TastingDeletionService {
   TastingDeletionService(this._client, this._offline, this._profils, {this.apresSuppression});
 
   Future<ResultatSuppression> supprimer(String tastingId) async {
+    // La bouteille de la dégustation, lue avant qu'elle disparaisse du cache : sa relance s'éteint aussi.
+    String? bouteilleDeLaDegustation;
+    try {
+      bouteilleDeLaDegustation = _offline
+          .getCachedTastings()
+          .where((t) => t['id']?.toString() == tastingId)
+          .map((t) => t['bottle_id']?.toString())
+          .firstOrNull;
+    } catch (_) {}
     // 1. Ce qui attend dans la file, sinon la prochaine synchronisation la ressusciterait. La
     //    dégustation y porte l'identifiant de son action, ou le cite (`tasting_id`).
     var enCours = false;
@@ -129,6 +138,7 @@ class TastingDeletionService {
 
     try {
       await apresSuppression?.call(tastingId);
+      if ((bouteilleDeLaDegustation ?? '').isNotEmpty) await apresSuppression?.call(bouteilleDeLaDegustation!);
     } catch (e) {
       AppLogger.warning('DELETION', 'Relance non éteinte : $e');
     }

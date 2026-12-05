@@ -3,6 +3,7 @@ import 'package:chatmelier/features/auth/domain/taste_profile.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
+import 'package:chatmelier/features/journal/presentation/bandeau_a_noter.dart';
 import 'package:chatmelier/features/journal/presentation/journal_screen.dart';
 import 'package:chatmelier/features/scan/data/historique_consultations.dart';
 import 'package:chatmelier/features/scan/domain/scan_result.dart';
@@ -106,6 +107,36 @@ void main() {
     ];
     expect(choisis.length, 1);
   });
+
+  for (final echelle in [1.0, 1.3]) {
+    testWidgets('« À noter » : un nom sur deux lignes tient à ×$echelle', (tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(size: const Size(360, 800), textScaler: TextScaler.linear(echelle)),
+            child: Scaffold(
+              body: BandeauANoter(aNoter: [
+                TastingEntry(
+                  id: 't1',
+                  wineId: 'w1',
+                  wineName: 'Château Pichon Longueville Comtesse de Lalande, Réserve de la Comtesse',
+                  vintage: 2016,
+                  locationName: 'Le Vagabond, rue des Martyrs',
+                  consumedAt: DateTime(2026, 12, 4),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'aucun débordement');
+      expect(find.byKey(const ValueKey('noter-t1')), findsOneWidget);
+    });
+  }
 
   testWidgets('Déguster sans photo : la saisie manuelle, « Dehors » par défaut, « Retenir » attend un nom', (tester) async {
     await monter(tester, const DegustationDiffereeScreen());

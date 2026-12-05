@@ -448,7 +448,8 @@ void main() {
       expect(find.textContaining('3 actifs · 7 scans · 1 erreur'), findsOneWidget);
       expect(find.text('+20 %'), findsOneWidget, reason: 'actifs : 12 contre 10');
       expect(find.text('−25 %'), findsOneWidget, reason: 'dégustations : 30 contre 40');
-      expect(find.text('−60 % vs avant'), findsOneWidget, reason: 'erreurs : 4 contre 10, en vert');
+      expect(find.text('−60 % vs avant'), findsNothing,
+          reason: 'une erreur est acquittée : l\'écart brut ne dirait pas la même chose que la tuile des ouvertes');
       expect(find.text('4'), findsWidgets, reason: 'seules les erreurs ouvertes comptent (l\'acquittée non)');
       final liste = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
       await tester.scrollUntilVisible(find.text('Béa'), 300, scrollable: liste);
@@ -457,6 +458,60 @@ void main() {
       await tester.scrollUntilVisible(find.text('Composition des caves'), 300, scrollable: liste);
       expect(find.text('Pays représentés'), findsNothing, reason: 'replié par défaut');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Catalogue & IA à zéro appel : une seule ligne, puis « Aucun appel · réglé sur … »', (tester) async {
+      Future<void> avec(List<Map<String, dynamic>> modeles) async {
+        await tester.pumpWidget(ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            adminSanteCatalogueProvider.overrideWith((ref) async => SanteCatalogue.fromJson({'modeles': modeles})),
+          ],
+          child: const MaterialApp(home: Scaffold(body: OngletCatalogueIa())),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      await avec([
+        {'tache': 'verifier_apogee', 'modele_principal': 'gemini-4-hydrogen', 'appels': 0, 'groundes': 0},
+        {'tache': 'cepages', 'modele_principal': 'flash', 'appels': 0, 'groundes': 0},
+      ]);
+      expect(find.text('Aucun appel sur cette période.'), findsOneWidget);
+      expect(find.textContaining('0/0'), findsNothing);
+      expect(find.textContaining('relais non mesurable'), findsNothing);
+
+      await avec([
+        {'tache': 'verifier_apogee', 'modele_principal': 'gemini-4-hydrogen', 'appels': 0, 'groundes': 0},
+        {'tache': 'cepages', 'modele_principal': 'flash', 'appels': 3, 'groundes': 1},
+      ]);
+      expect(find.text('Aucun appel sur cette période.'), findsNothing);
+      expect(find.text('Aucun appel · réglé sur gemini-4-hydrogen'), findsOneWidget);
+      expect(find.textContaining('relais non mesurable'), findsOneWidget);
+    });
+
+    testWidgets('la fiche d\'une personne : un identifiant précis ne s\'ouvre jamais sur un homonyme', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          adminNominatifProvider.overrideWith((ref) async => true),
+          adminPersonnesProvider.overrideWith((ref) async => const [Personne(userId: 'u-1', prenom: 'Caro', plateforme: 'ios')]),
+          adminFilProvider.overrideWith((ref, id) async => const []),
+          adminConversationsProvider.overrideWith((ref, id) async => const []),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () => AdminPersonneScreen.ouvrirDepuis(context, ref, userId: 'u-2', prenom: 'Caro'),
+                child: const Text('ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminPersonneScreen), findsOneWidget);
+      expect(find.textContaining('ios'), findsNothing, reason: 'la fiche de u-2, pas celle de la Caro sur iPhone');
     });
 
     testWidgets('la jauge de recherche dit le prix réglé', (tester) async {

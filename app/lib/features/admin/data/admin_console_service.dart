@@ -24,8 +24,10 @@ class AdminConsoleService {
   Future<void> regler(String cle, Object? valeur) =>
       _client.rpc('admin_regler', params: {'p_cle': cle, 'p_valeur': valeur});
 
-  Future<List<RetourSuivi>> retours(int jours) async =>
-      _liste(await _client.rpc('admin_retours', params: {'p_jours': jours})).map(RetourSuivi.fromJson).toList();
+  Future<List<RetourSuivi>> retours(int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_retours', params: parametresDeLaConsole(jours, horsMoi: horsMoi)))
+          .map(RetourSuivi.fromJson)
+          .toList();
 
   /// Le contexte d'un retour et les journaux de la même personne juste avant (070).
   Future<ContexteDeRetour?> contexteDuRetour(String id) async {
@@ -69,17 +71,21 @@ class AdminConsoleService {
           params: parametresDeLaConsole(jours, inclureTests: inclureTests, horsMoi: horsMoi))));
 
   /// Acquitter une erreur, la dire corrigée (en quelle version), ou la rouvrir ([statut] nul).
-  Future<void> suivreErreur(String tag, String forme, String? statut, {String? versionCorrigee, String? note}) =>
+  Future<void> suivreErreur(String tag, String forme, String? statut,
+          {String? versionCorrigee, String? note, String niveau = 'error'}) =>
       _client.rpc('admin_acquitter_erreur', params: {
         'p_tag': tag,
         'p_forme': forme,
         'p_statut': statut ?? 'rouvrir',
         'p_version_corrigee': versionCorrigee,
         'p_note': note,
+        // Une erreur et une alerte de même forme se suivent séparément.
+        'p_niveau': niveau == 'warning' ? 'warning' : 'error',
       });
 
-  Future<List<Occurrence>> occurrences(String tag, String forme, int jours) async =>
-      _liste(await _client.rpc('admin_occurrences', params: {'p_tag': tag, 'p_forme': forme, 'p_jours': jours}))
+  Future<List<Occurrence>> occurrences(String tag, String forme, int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_occurrences',
+              params: {'p_tag': tag, 'p_forme': forme, ...parametresDeLaConsole(jours, horsMoi: horsMoi)}))
           .map(Occurrence.fromJson)
           .toList();
 
@@ -118,7 +124,9 @@ final adminReglagesProvider = FutureProvider<ReglagesDeLaConsole>((ref) {
 /// n'est pas résolu parce que la fenêtre a changé.
 final adminRetoursProvider = FutureProvider<List<RetourSuivi>>((ref) {
   final jours = ref.watch(adminPeriodeProvider);
-  return ref.read(adminConsoleServiceProvider).retours(jours < 30 ? 30 : jours);
+  return ref
+      .read(adminConsoleServiceProvider)
+      .retours(jours < 30 ? 30 : jours, horsMoi: ref.watch(adminExclureAdminsProvider));
 });
 
 final adminEconomieDetailProvider = FutureProvider<DetailEconomique>((ref) {
@@ -195,5 +203,7 @@ final adminVersionsProvider = FutureProvider<List<VersionInstallee>>((ref) {
 });
 
 final adminOccurrencesProvider = FutureProvider.family<List<Occurrence>, (String, String)>((ref, cle) {
-  return ref.read(adminConsoleServiceProvider).occurrences(cle.$1, cle.$2, ref.watch(adminPeriodeProvider));
+  return ref
+      .read(adminConsoleServiceProvider)
+      .occurrences(cle.$1, cle.$2, ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });

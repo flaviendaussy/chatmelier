@@ -1,3 +1,5 @@
+import '../../../shared/utils/langue.dart';
+
 /// Domain engine providing anti-spam, quiet hours, and notification batching rules.
 class NotificationAntiSpamPolicy {
   static const int defaultQuietStartHour = 22; // 22:00 (10 PM)
@@ -82,22 +84,27 @@ class NotificationAntiSpamPolicy {
   /// Formats a consolidated notification message when multiple bottles are checked out in the same session.
   static String buildConsolidatedTitle(int bottleCount) {
     if (bottleCount <= 1) {
-      return '🍷 Alors, cette dégustation ?';
+      return tr('🍷 Alors, cette dégustation ?', '🍷 So, how was it?');
     }
-    return '🍷 Dégustation de votre soirée ($bottleCount bouteilles)';
+    return tr('🍷 Dégustation de votre soirée ({n} bouteilles)', '🍷 Your evening\'s tasting ({n} bottles)', {'n': bottleCount});
   }
 
   /// Formats the notification body for single or multiple bottles.
   static String buildConsolidatedBody(List<String> wineNames) {
     if (wineNames.isEmpty) {
-      return 'Prenez 30 secondes pour noter vos impressions et affiner votre profil œnologique.';
+      return tr('Prenez 30 secondes pour noter vos impressions et affiner votre profil œnologique.',
+          'Take 30 seconds to note your impressions and refine your wine profile.');
     }
     if (wineNames.length == 1) {
-      return 'Vous avez sorti ${wineNames.first}. Prenez 30s pour noter vos impressions tant que le souvenir est frais !';
+      return tr('Vous avez sorti {vin}. Prenez 30s pour noter vos impressions tant que le souvenir est frais !',
+          'You opened {vin}. Take 30 seconds to note your impressions while they\'re fresh!', {'vin': wineNames.first});
     }
     final preview = wineNames.take(3).join(', ');
-    final remaining = wineNames.length > 3 ? ' et ${wineNames.length - 3} autre(s)' : '';
-    return 'Vous avez dégusté $preview$remaining. Partagez vos impressions en un clin d\'œil !';
+    final remaining = wineNames.length > 3
+        ? tr(' et {n} autre(s)', ' and {n} more', {'n': wineNames.length - 3})
+        : '';
+    return tr('Vous avez dégusté {vins}{reste}. Partagez vos impressions en un clin d\'œil !',
+        'You tasted {vins}{reste}. Share your impressions in a flash!', {'vins': preview, 'reste': remaining});
   }
 
   /// Le plafond anti-saturation, quand il est coché : une alerte de Chatmelier par jour.

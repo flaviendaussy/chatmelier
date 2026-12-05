@@ -25,6 +25,7 @@ import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
+import '../../chat/domain/sujet_de_chat.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/tasting_entry_detail_screen.dart';
@@ -324,7 +325,18 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
   void _demanderAuSommelier() {
     final f = _ficheCourante;
     final vin = [f.name, if ((f.producer ?? '').isNotEmpty) f.producer!, if (f.vintage != null) '${f.vintage}'].join(', ');
-    context.push('/chat',
+    // Une conversation à ce vin (05/12), comme depuis la fiche d'une bouteille : il n'est pas en base, il reçoit
+    // un identifiant stable.
+    final sujet = SujetDeChat.vin(
+      wineId: SujetDeChat.identifiantDeConsultation(nom: f.name, domaine: f.producer, millesime: f.vintage),
+      nom: f.name,
+      millesime: f.vintage?.toString(),
+      domaine: f.producer,
+      appellation: f.appellation,
+      region: f.region,
+      type: f.wineType,
+    );
+    context.push(sujet == null ? '/chat' : Uri(path: '/chat', queryParameters: sujet.adresse).toString(),
         extra: tr('Je regarde ce vin : {vin}. Qu\'en penses-tu pour moi, et avec quoi le servir ?',
             'I\'m looking at this wine: {vin}. What do you think of it for me, and what should I serve it with?', {'vin': vin}));
   }

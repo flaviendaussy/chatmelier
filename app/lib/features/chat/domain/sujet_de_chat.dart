@@ -64,6 +64,32 @@ class SujetDeChat {
   }
 
   /// Depuis l'adresse `/chat?wineId=…&wineName=…` que pousse la fiche d'une bouteille.
+  /// L'identifiant d'un vin consulté au scan, qui n'est pas en base (05/12) : stable d'une ouverture à l'autre
+  /// (même nom, même domaine, même millésime → même conversation), et de la forme que la fonction `chat`
+  /// accepte (`vin:[A-Za-z0-9_-]{1,100}`).
+  static String identifiantDeConsultation({required String nom, String? domaine, int? millesime}) {
+    final texte = [nom, domaine ?? '', '${millesime ?? ''}'].map((x) => x.trim().toLowerCase()).join('|');
+    // FNV-1a sur 32 bits : la même valeur partout (String.hashCode ne l'est pas d'un lancement à l'autre).
+    var h = 0x811c9dc5;
+    for (final c in texte.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return 'consultation-${h.toRadixString(16).padLeft(8, '0')}';
+  }
+
+  /// Les paramètres de `/chat` qui rouvrent ce sujet.
+  Map<String, String> get adresse => {
+        'wineId': cle.substring(cle.indexOf(':') + 1),
+        'wineName': nom,
+        if (bottleId != null) 'bottleId': bottleId!,
+        if (millesime != null) 'vintage': millesime!,
+        if (domaine != null) 'producer': domaine!,
+        if (appellation != null) 'appellation': appellation!,
+        if (region != null) 'region': region!,
+        if (type != null) 'wineType': type!,
+      };
+
   static SujetDeChat? depuisLAdresse(Map<String, String> p) => vin(
         wineId: p['wineId'],
         nom: p['wineName'],

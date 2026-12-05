@@ -2,6 +2,19 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.21.1+97] — 2026-12-05 — Finitions de la revue senior
+
+> Correctif de la 1.21.0 (aucune migration, aucune fonction edge) : les finitions P2 de la revue et ce qui restait ouvert.
+
+### 🍷 Ce qui change pour vous
+- **Consulter → « Demander au sommelier »** ouvre une conversation propre à ce vin (comme depuis la fiche d'une bouteille), retrouvée à la prochaine consultation du même vin.
+- **Déguster** : une bouteille de n'importe laquelle de vos caves est reconnue, et sort de sa propre cave ; le rappel annonce son heure réelle (« demain à 11h00 ») ; « Noter tout de suite » présélectionne vos convives.
+- **Caméra** : le déclencheur et les boutons prennent la couleur du mode ; « Consultés récemment » aussi sans caméra.
+- **Console** : « Corrigée en… » plus sûr, console relue quand on opacifie les données, jours du fil d'une personne justes.
+
+### 🔧 Sous le capot
+- `SujetDeChat.identifiantDeConsultation` (FNV-1a, stable) et `SujetDeChat.adresse` ; `scheduleForTasting` rend l'heure effective ; essais : Journal (Quiz sommelier sur ses dégustations seulement, « À noter »), fiche gardée (élevage borné, cépages avec leur part), rappel groupé éteint, sujet du sommelier.
+
 ## [v1.21.0+96] — 2026-12-05 — Consulter et Déguster au scan, la console « vue fondateur »
 
 > Les modes de scan (texte : `DEMANDE_modes_de_scan_2026-12-05.md`, sans migration ni fonction edge) et la console demandée le 04/12 au soir (texte : `DEMANDE_console_fondateur_2026-12-04.md`, réservée au compte administrateur). Ni poussés, ni déployés.

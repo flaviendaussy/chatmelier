@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:chatmelier/features/chat/domain/sujet_de_chat.dart';
 import 'package:chatmelier/features/checkout/data/post_tasting_notification_service.dart';
+import 'package:chatmelier/features/notifications/data/local_notification_service.dart';
 import 'package:chatmelier/features/journal/data/degustation_rapide.dart';
 import 'package:chatmelier/features/journal/domain/degustations_a_noter.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
@@ -222,7 +224,65 @@ void main() {
     });
   });
 
+  group('le sommelier depuis Consulter', () {
+    test('un sujet stable, de la forme que la fonction chat accepte, qui se relit de l\'adresse', () {
+      final id = SujetDeChat.identifiantDeConsultation(nom: 'Gigondas', domaine: 'Santa Duc', millesime: 2019);
+      expect(id, SujetDeChat.identifiantDeConsultation(nom: ' gigondas ', domaine: 'SANTA DUC', millesime: 2019));
+      expect(id, isNot(SujetDeChat.identifiantDeConsultation(nom: 'Gigondas', domaine: 'Santa Duc', millesime: 2018)));
+      expect(RegExp(r'^(vin|carte):[A-Za-z0-9_-]{1,100}$').hasMatch('vin:$id'), isTrue);
+      final sujet = SujetDeChat.vin(wineId: id, nom: 'Gigondas', millesime: '2019', domaine: 'Santa Duc', type: 'red')!;
+      final relu = SujetDeChat.depuisLAdresse(sujet.adresse)!;
+      expect(relu.cle, sujet.cle);
+      expect(relu.titre, 'Gigondas 2019');
+      expect(relu.domaine, 'Santa Duc');
+    });
+  });
+
+  group('la fiche gardée respecte la base', () {
+    test('élevage borné (0 à 600 mois, types connus), cépages avec leur part', () {
+      final c = const VinBuDehors(
+        nom: 'Rioja',
+        elevageType: 'Barrique',
+        elevageMois: 900,
+        cepages: ['Tempranillo'],
+        grapes: [Grape(name: 'Tempranillo', pct: 90), Grape(name: 'Graciano', pct: 10)],
+      ).colonnesDeLaFiche;
+      expect(c['elevage_type'], 'barrique');
+      expect(c.containsKey('elevage_months'), isFalse, reason: 'au-delà de 600 mois, la base refuserait la ligne');
+      expect(const VinBuDehors(nom: 'x', elevageType: 'chêne neuf').colonnesDeLaFiche.containsKey('elevage_type'), isFalse);
+      expect(const VinBuDehors(nom: 'x', elevageMois: -1).colonnesDeLaFiche.containsKey('elevage_months'), isFalse);
+      const v = VinBuDehors(nom: 'Rioja', cepages: ['Tempranillo'], grapes: [Grape(name: 'Tempranillo', pct: 90)]);
+      expect(v.cepagesDeLaFiche, [
+        {'name': 'Tempranillo', 'pct': 90}
+      ]);
+      expect(const VinBuDehors(nom: 'x', cepages: ['Syrah']).cepagesDeLaFiche, [
+        {'name': 'Syrah', 'pct': null}
+      ]);
+    });
+  });
+
   group('les relances', () {
+    test('le rappel groupé (77777) s\'éteint quand il n\'en reste qu\'une, qui sonne seule', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notif = _FausseNotif();
+      final service = PostTastingNotificationService(localNotifications: notif);
+      await service.scheduleForTasting(tastingId: 't1', wineName: 'Gigondas', targetTime: DateTime.now().add(const Duration(hours: 3)));
+      await service.scheduleForTasting(tastingId: 't2', wineName: 'Cornas', targetTime: DateTime.now().add(const Duration(hours: 3)));
+      notif.annulees.clear();
+      notif.reprogrammees.clear();
+      await service.dismiss('t1');
+      expect(notif.annulees, contains(77777));
+      expect(notif.reprogrammees, ['t2']);
+    });
+
+    test('l\'heure annoncée est l\'heure effective de la relance', () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = PostTastingNotificationService();
+      final voulue = DateTime.now().add(const Duration(hours: 2));
+      final prevue = await service.scheduleForTasting(tastingId: 't9', wineName: 'Gigondas', targetTime: voulue);
+      expect((await service.getPending()).single.scheduledAt, prevue);
+    });
+
     test('un JSON d\'avant (bouteille seule) se relit ; une relance de dégustation se range sous sa clé', () {
       final ancienne = PendingTastingNotification.fromJson(jsonDecode(jsonEncode({
         'bottleId': 'b1',
@@ -280,4 +340,25 @@ class _Cave extends StateNotifier<String?> implements CurrentCellarNotifier {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FausseNotif extends LocalNotificationService {
+  final annulees = <int>[];
+  final reprogrammees = <String>[];
+
+  @override
+  Future<void> cancelReminder(int id) async => annulees.add(id);
+
+  @override
+  Future<void> scheduleTastingReminder({
+    required String bottleId,
+    required String wineName,
+    int? vintage,
+    Duration delay = const Duration(hours: 1, minutes: 30),
+    bool deguste = false,
+  }) async =>
+      reprogrammees.add(bottleId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }

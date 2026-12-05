@@ -22,6 +22,10 @@ import '../features/cellar/presentation/excel_import_screen.dart';
 import '../features/cellar/domain/bottle.dart';
 import '../features/scan/presentation/scan_screen.dart';
 import '../features/scan/presentation/review_screen.dart';
+import '../features/scan/presentation/consultation_vin_screen.dart';
+import '../features/scan/presentation/degustation_differee_screen.dart';
+import '../features/scan/domain/mode_de_scan.dart';
+import '../features/scan/domain/scan_result.dart';
 import '../features/checkout/presentation/checkout_screen.dart';
 import '../features/checkout/presentation/match_confirm_screen.dart';
 import '../features/checkout/presentation/consumption_review_screen.dart';
@@ -318,7 +322,32 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/scan',
-        builder: (context, state) => const ScanScreen(),
+        // `?mode=consulter|deguster` (05/12) : sans mode, le scan d'avant (ajouter à la cave).
+        builder: (context, state) => ScanScreen(modeInitial: ModeDeScan.depuis(state.uri.queryParameters['mode'])),
+      ),
+      GoRoute(
+        path: '/scan/consulter',
+        builder: (context, state) {
+          final m = state.extra is Map ? Map<String, dynamic>.from(state.extra as Map) : const <String, dynamic>{};
+          return ConsultationVinScreen(
+            imagePath: (m['path'] as String?) ?? '',
+            imageBytes: m['bytes'] as Uint8List?,
+            depuisLeScan: m['depuisLeScan'] == true,
+            initialScanResult: m['scanResult'] is ScanResult ? m['scanResult'] as ScanResult : null,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/scan/deguster',
+        builder: (context, state) {
+          final m = state.extra is Map ? Map<String, dynamic>.from(state.extra as Map) : const <String, dynamic>{};
+          return DegustationDiffereeScreen(
+            imagePath: (m['path'] as String?) ?? '',
+            imageBytes: m['bytes'] as Uint8List?,
+            depuisLeScan: m['depuisLeScan'] == true,
+            initialScanResult: m['scanResult'] is ScanResult ? m['scanResult'] as ScanResult : null,
+          );
+        },
       ),
       GoRoute(
         path: '/review',
@@ -330,6 +359,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               imageBytes: map['bytes'] as Uint8List?,
               prefillBottle: map['prefillBottle'] as Bottle?,
               depuisLeScan: map['depuisLeScan'] == true,
+              // Une fiche déjà lue (« Consulter » → « Ajouter à ma cave », 05/12) : pas de nouvelle lecture.
+              initialScanResult: map['initialScanResult'] is ScanResult ? map['initialScanResult'] as ScanResult : null,
             );
           }
           return ReviewScreen(

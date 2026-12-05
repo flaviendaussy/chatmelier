@@ -49,6 +49,26 @@ class VinBuDehors {
   /// `pas_assez`. Il est à elle : les convives nommés ne le reçoivent pas.
   final Map<String, String> jugements;
 
+  // La fiche du vin telle que le scan l'a lue (05/12, « Déguster ») : la ligne `wines` garde la richesse de
+  // l'étiquette, et la dégustation montre la vraie courbe de garde. Tout est facultatif.
+  final String? appellation;
+  final String? sousRegion;
+  final String? classification;
+  final String? cuvee;
+  final double? alcool;
+  final String? notesDeLaFiche;
+  final String? resume;
+  final List<String> accords;
+  final int? debutGarde;
+  final int? finGarde;
+  final int? debutApogee;
+  final int? finApogee;
+  final String? elevageType;
+  final int? elevageMois;
+
+  /// Les métadonnées de l'apogée (`Apogee.metadonnees`), écrites dans `external_links`.
+  final Map<String, dynamic>? metaApogee;
+
   const VinBuDehors({
     required this.nom,
     this.producteur,
@@ -69,7 +89,44 @@ class VinBuDehors {
     this.fruit,
     this.racheter,
     this.jugements = const {},
+    this.appellation,
+    this.sousRegion,
+    this.classification,
+    this.cuvee,
+    this.alcool,
+    this.notesDeLaFiche,
+    this.resume,
+    this.accords = const [],
+    this.debutGarde,
+    this.finGarde,
+    this.debutApogee,
+    this.finApogee,
+    this.elevageType,
+    this.elevageMois,
+    this.metaApogee,
   });
+
+  /// Les colonnes de `wines` que la fiche du scan remplit, sans les vides.
+  Map<String, dynamic> get colonnesDeLaFiche {
+    String? texte(String? v) => (v ?? '').trim().isEmpty ? null : v!.trim();
+    return {
+      if (texte(appellation) != null) 'appellation': texte(appellation),
+      if (texte(sousRegion) != null) 'sub_region': texte(sousRegion),
+      if (texte(classification) != null) 'classification': texte(classification),
+      if (texte(cuvee) != null) 'cuvee_parcel': texte(cuvee),
+      if (alcool != null) 'alcohol_pct': alcool,
+      if (texte(notesDeLaFiche) != null) 'tasting_notes': texte(notesDeLaFiche),
+      if (texte(resume) != null) 'ai_summary': texte(resume),
+      if (accords.isNotEmpty) 'ai_food_pairings': accords,
+      if (debutGarde != null) 'ideal_drinking_start': debutGarde,
+      if (finGarde != null) 'ideal_drinking_end': finGarde,
+      if (debutApogee != null) 'peak_drinking_start': debutApogee,
+      if (finApogee != null) 'peak_drinking_end': finApogee,
+      if (texte(elevageType) != null) 'elevage_type': texte(elevageType),
+      if (elevageMois != null) 'elevage_months': elevageMois,
+      if (metaApogee != null && metaApogee!.isNotEmpty) 'external_links': metaApogee,
+    };
+  }
 
   bool get aUneGorgee => texture != null || fruit != null || racheter != null || jugements.isNotEmpty;
 }
@@ -87,11 +144,12 @@ class DegustationRapide {
 
   DegustationRapide(this._supabase, this._horsLigne, this._gout);
 
-  /// L'identifiant de la dégustation, et si elle est partie au serveur.
-  Future<({String id, bool enLigne})> enregistrer(VinBuDehors v) async {
+  /// L'identifiant de la dégustation, celui de la fiche du vin, et si elle est partie au serveur.
+  Future<({String id, String wineId, bool enLigne})> enregistrer(VinBuDehors v) async {
     final user = _supabase.auth.currentUser;
     final wineId = const Uuid().v4();
     final tastingId = const Uuid().v4();
+    final fiche = v.colonnesDeLaFiche;
     final lieu = (v.lieu ?? '').trim();
     final plat = (v.plat ?? '').trim();
     final notes = (v.notes ?? '').trim();
@@ -118,6 +176,7 @@ class DegustationRapide {
           if (pays.isNotEmpty) 'country': pays,
           if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
           'image_url': v.photoUrl,
+          ...fiche,
         });
         vinCree = true;
       } catch (e) {
@@ -196,6 +255,9 @@ class DegustationRapide {
           'is_external': true,
           'rating_scale': 10,
           'is_favorite': v.coupDeCoeur,
+          if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
+          // La fiche du scan suit la file : la synchronisation l'écrit avec le vin (05/12).
+          if (fiche.isNotEmpty) 'fiche': fiche,
         },
         createdAt: DateTime.now(),
       ));
@@ -227,11 +289,13 @@ class DegustationRapide {
         'region': region.isNotEmpty ? region : 'Autre',
         if (pays.isNotEmpty) 'country': pays,
         'image_url': v.photoUrl,
+        if (v.cepages.isNotEmpty) 'grapes': [for (final c in v.cepages) {'name': c, 'pct': null}],
+        ...fiche,
       },
     });
 
     await _apprendre(v, wineId: wineId, tastingId: tastingId, region: region, pays: pays, producteur: producteur);
-    return (id: tastingId, enLigne: enLigne);
+    return (id: tastingId, wineId: wineId, enLigne: enLigne);
   }
 
   /// Complète une dégustation déjà écrite : la note, le défaut, les arômes que le

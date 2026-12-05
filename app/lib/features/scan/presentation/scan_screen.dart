@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../../../shared/utils/app_motion.dart';
@@ -12,14 +13,19 @@ import '../../offline/presentation/sync_provider.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../data/historique_consultations.dart';
+import '../domain/mode_de_scan.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
-  const ScanScreen({super.key});
+  /// Le mode choisi en arrivant (`/scan?mode=…`, 05/12) ; il se change sur la caméra.
+  final ModeDeScan modeInitial;
+  const ScanScreen({super.key, this.modeInitial = ModeDeScan.ajouter});
   @override
   ConsumerState<ScanScreen> createState() => _ScanScreenState();
 }
 
 class _ScanScreenState extends ConsumerState<ScanScreen> {
+  late ModeDeScan _mode = widget.modeInitial;
   List<CameraDescription> _cameras = [];
   int _selectedCameraIndex = 0;
   CameraController? _controller;
@@ -177,12 +183,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         final file = await _controller!.takePicture();
         final bytes = await file.readAsBytes();
         if (mounted) {
-          context.push('/review', extra: {
-            'path': file.path,
-            'bytes': bytes,
-            // L'écran du scan reste dessous, caméra ouverte : le mode rafale y revient (03/12).
-            'depuisLeScan': true,
-          });
+          _ouvrir(file.path, bytes);
         }
       } catch (e) {
         AppLogger.error('SCAN_SCREEN', 'Error taking picture: $e');
@@ -210,11 +211,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       if (image != null && mounted) {
         final bytes = await image.readAsBytes();
         if (!mounted) return;
-        context.push('/review', extra: {
-          'path': image.path,
-          'bytes': bytes,
-          'depuisLeScan': true,
-        });
+        _ouvrir(image.path, bytes);
       }
     } catch (e) {
       AppLogger.warning('SCAN_SCREEN', 'Error picking native camera: $e');
@@ -233,20 +230,88 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       if (image != null && mounted) {
         final bytes = await image.readAsBytes();
         if (!mounted) return;
-        context.push('/review', extra: {
-          'path': image.path,
-          'bytes': bytes,
-          'depuisLeScan': true,
-        });
+        _ouvrir(image.path, bytes);
       }
     } catch (e) {
       AppLogger.warning('SCAN_SCREEN', 'Error picking gallery image: $e');
     }
   }
 
+  /// La photo part vers l'écran de son mode ; la caméra reste dessous, prête pour la suivante (03/12).
+  void _ouvrir(String chemin, Uint8List bytes) {
+    context.push(_mode.route, extra: {'path': chemin, 'bytes': bytes, 'depuisLeScan': true});
+  }
+
   void _manualEntry() {
+    // Déguster sans photo : nom, domaine, millésime, hors ligne aussi (05/12).
+    if (_mode == ModeDeScan.deguster) {
+      context.push(_mode.route, extra: {'depuisLeScan': true});
+      return;
+    }
     context.push('/review', extra: '');
   }
+
+  /// Cave · Consulter · Déguster, au-dessus du déclencheur (et sur l'écran sans caméra).
+  Widget _selecteurDeMode() => Container(
+        key: const ValueKey('selecteur-de-mode'),
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: Colors.black.withAlpha(170), borderRadius: BorderRadius.circular(24)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final m in ModeDeScan.values)
+              GestureDetector(
+                key: ValueKey('mode-${m.code}'),
+                onTap: () => setState(() => _mode = m),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _mode == m ? m.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    m.libelle,
+                    style: TextStyle(
+                      color: _mode == m ? Colors.white : Colors.white70,
+                      fontSize: 13,
+                      fontWeight: _mode == m ? FontWeight.bold : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  /// Les vins consultés récemment : une fiche se rouvre sans nouvelle lecture.
+  Future<void> _consultesRecemment(List<FicheConsultee> fiches) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(tr('Consultés récemment', 'Recently looked up'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              for (final f in fiches)
+                ListTile(
+                  leading: const Icon(Icons.wine_bar_outlined),
+                  title: Text([f.vin.name, if (f.vin.vintage != null) '${f.vin.vintage}'].join(' ')),
+                  subtitle: (f.vin.producer ?? '').isEmpty ? null : Text(f.vin.producer!),
+                  onTap: () {
+                    Navigator.pop(c);
+                    context.push(ModeDeScan.consulter.route, extra: {'scanResult': f.vin});
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -269,10 +334,16 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                _selecteurDeMode(),
+                const SizedBox(height: 24),
                 const Icon(Icons.photo_camera_outlined, size: 80, color: Colors.white70),
                 const SizedBox(height: 20),
                 Text(
-                  trSi(isFr, 'Ajouter une bouteille', 'Add a bottle'),
+                  switch (_mode) {
+                    ModeDeScan.ajouter => trSi(isFr, 'Ajouter une bouteille', 'Add a bottle'),
+                    ModeDeScan.consulter => tr('Consulter un vin', 'Look up a wine'),
+                    ModeDeScan.deguster => tr('Déguster, noter plus tard', 'Taste now, rate later'),
+                  },
                   style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -350,6 +421,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              _selecteurDeMode(),
+              const SizedBox(height: 24),
               const CircularProgressIndicator(color: Colors.white),
               const SizedBox(height: 20),
               Text(trSi(isFr, 'Préparation de la caméra...', 'Preparing camera...'), style: const TextStyle(color: Colors.white70)),
@@ -445,8 +518,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                             ),
                           )
                         : Text(
-                            trSi(isFr, 'Cadrez l\'étiquette dans le rectangle', 'Frame label inside rectangle'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            _mode.consigne ?? trSi(isFr, 'Cadrez l\'étiquette dans le rectangle', 'Frame label inside rectangle'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _mode == ModeDeScan.ajouter ? Colors.white70 : Colors.white,
+                              fontSize: 12,
+                              fontWeight: _mode == ModeDeScan.ajouter ? FontWeight.normal : FontWeight.w600,
+                            ),
                           ),
                   ),
                 ],
@@ -547,9 +625,33 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             ),
 
           // Zoom preset chips (1x, 2x)
+          // Cave · Consulter · Déguster (05/12), juste au-dessus du déclencheur.
+          Positioned(
+            bottom: 128,
+            left: 0,
+            right: 0,
+            child: Center(child: _selecteurDeMode()),
+          ),
+          if (_mode == ModeDeScan.consulter &&
+              (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
+            Positioned(
+              top: 104,
+              left: 16,
+              child: TextButton.icon(
+                key: const ValueKey('consultes-recemment'),
+                onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
+                icon: const Icon(Icons.history, color: Colors.white, size: 18),
+                label: Text(tr('Consultés récemment', 'Recently looked up'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                ),
+              ),
+            ),
           if (_maxZoom > 1.2)
             Positioned(
-              bottom: 128,
+              bottom: 176,
               left: 0,
               right: 0,
               child: Center(
@@ -633,7 +735,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white,
-                            border: Border.all(color: const Color(0xFF8B1E3F), width: 4.5),
+                            border: Border.all(color: _mode.accent, width: 4.5),
                             boxShadow: const [
                               BoxShadow(
                                 color: Colors.black45,
@@ -642,8 +744,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                               ),
                             ],
                           ),
-                          child: const Center(
-                            child: Icon(Icons.camera_alt, color: Color(0xFF8B1E3F), size: 38),
+                          child: Center(
+                            child: Icon(Icons.camera_alt, color: _mode.accent, size: 38),
                           ),
                         ),
                       ),

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../checkout/data/post_tasting_notification_service.dart';
 import '../../auth/domain/taste_evidence.dart';
 import '../../auth/domain/taste_undo.dart';
 import '../../offline/data/coupure_reseau.dart';
@@ -47,7 +48,11 @@ class TastingDeletionService {
   final OfflineStorageService _offline;
   final TasteProfileService _profils;
 
-  TastingDeletionService(this._client, this._offline, this._profils);
+  /// Après la suppression : éteindre la relance de cette dégustation (05/12). Facultatif (les essais s'en
+  /// passent) ; un échec n'empêche rien.
+  final Future<void> Function(String tastingId)? apresSuppression;
+
+  TastingDeletionService(this._client, this._offline, this._profils, {this.apresSuppression});
 
   Future<ResultatSuppression> supprimer(String tastingId) async {
     // 1. Ce qui attend dans la file, sinon la prochaine synchronisation la ressusciterait. La
@@ -122,6 +127,11 @@ class TastingDeletionService {
         'Dégustation $tastingId supprimée (en ligne: $enLigne, profils: $touches, '
         'non défait: ${restes.length})');
 
+    try {
+      await apresSuppression?.call(tastingId);
+    } catch (e) {
+      AppLogger.warning('DELETION', 'Relance non éteinte : $e');
+    }
     return ResultatSuppression(
       supprimeeEnLigne: enLigne,
       enAttente: enAttente,
@@ -174,5 +184,6 @@ final tastingDeletionServiceProvider = Provider<TastingDeletionService>((ref) {
     ref.read(supabaseProvider),
     ref.read(offlineStorageServiceProvider),
     ref.read(tasteProfileServiceProvider),
+    apresSuppression: (id) => ref.read(postTastingNotificationProvider).dismiss(id),
   );
 });

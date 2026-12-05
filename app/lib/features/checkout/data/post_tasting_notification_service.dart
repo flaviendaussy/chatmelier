@@ -12,7 +12,12 @@ import '../../notifications/data/notification_preferences_service.dart';
 import '../../notifications/domain/notification_anti_spam_policy.dart';
 
 /// A pending post-tasting notification stored in SharedPreferences.
+///
+/// Depuis le 05/12, une relance peut viser une dégustation déjà écrite au journal (« Déguster », noter plus
+/// tard) plutôt qu'une bouteille sortie : elle porte alors [tastingId] et se range sous cette clé. Le JSON
+/// d'avant (bouteille seule) se relit tel quel.
 class PendingTastingNotification {
+  /// La bouteille sortie ; vide pour une dégustation retenue hors de la cave.
   final String bottleId;
   final String wineName;
   final int? vintage;
@@ -21,6 +26,15 @@ class PendingTastingNotification {
   final String? wineType;
   final DateTime scheduledAt; // When to show the notification
   final DateTime checkedOutAt; // When the bottle was checked out
+
+  /// La dégustation déjà au journal, à compléter (05/12).
+  final String? tastingId;
+  final String? wineId;
+  final List<String> wineGrapes;
+
+  /// Bue hors de la cave : « Vous avez goûté … » plutôt que « Vous avez sorti … ».
+  final bool isExternal;
+  final String? locationName;
 
   PendingTastingNotification({
     required this.bottleId,
@@ -31,7 +45,18 @@ class PendingTastingNotification {
     this.wineType,
     required this.scheduledAt,
     required this.checkedOutAt,
+    this.tastingId,
+    this.wineId,
+    this.wineGrapes = const [],
+    this.isExternal = false,
+    this.locationName,
   });
+
+  /// La clé de la relance : la dégustation quand il y en a une, sinon la bouteille.
+  String get cle => (tastingId ?? '').isNotEmpty ? tastingId! : bottleId;
+
+  /// Cette relance concerne-t-elle [id] (une dégustation ou une bouteille) ?
+  bool vise(String id) => id.isNotEmpty && (cle == id || bottleId == id || tastingId == id);
 
   Map<String, dynamic> toJson() => {
     'bottleId': bottleId,
@@ -42,11 +67,16 @@ class PendingTastingNotification {
     'wineType': wineType,
     'scheduledAt': scheduledAt.toIso8601String(),
     'checkedOutAt': checkedOutAt.toIso8601String(),
+    if (tastingId != null) 'tastingId': tastingId,
+    if (wineId != null) 'wineId': wineId,
+    if (wineGrapes.isNotEmpty) 'wineGrapes': wineGrapes,
+    if (isExternal) 'isExternal': true,
+    if (locationName != null) 'locationName': locationName,
   };
 
   factory PendingTastingNotification.fromJson(Map<String, dynamic> json) =>
       PendingTastingNotification(
-        bottleId: json['bottleId'] as String,
+        bottleId: json['bottleId'] as String? ?? '',
         wineName: json['wineName'] as String,
         vintage: (json['vintage'] as num?)?.toInt() ?? int.tryParse(json['vintage']?.toString() ?? ''),
         producer: json['producer'] as String?,
@@ -54,6 +84,27 @@ class PendingTastingNotification {
         wineType: json['wineType'] as String?,
         scheduledAt: DateTime.parse(json['scheduledAt'] as String),
         checkedOutAt: DateTime.parse(json['checkedOutAt'] as String),
+        tastingId: json['tastingId'] as String?,
+        wineId: json['wineId'] as String?,
+        wineGrapes: [for (final g in (json['wineGrapes'] as List? ?? const [])) '$g'],
+        isExternal: json['isExternal'] == true,
+        locationName: json['locationName'] as String?,
+      );
+
+  PendingTastingNotification reportee(DateTime nouvelle) => PendingTastingNotification(
+        bottleId: bottleId,
+        wineName: wineName,
+        vintage: vintage,
+        producer: producer,
+        region: region,
+        wineType: wineType,
+        scheduledAt: nouvelle,
+        checkedOutAt: checkedOutAt,
+        tastingId: tastingId,
+        wineId: wineId,
+        wineGrapes: wineGrapes,
+        isExternal: isExternal,
+        locationName: locationName,
       );
 
   bool get isDue => DateTime.now().isAfter(scheduledAt);
@@ -94,6 +145,11 @@ class PostTastingNotificationService {
     String? region,
     String? wineType,
     Duration delayAfterCheckout = const Duration(hours: 1),
+    String? tastingId,
+    String? wineId,
+    List<String> wineGrapes = const [],
+    bool isExternal = false,
+    String? locationName,
   }) async {
     final now = DateTime.now();
     final prefs = await SharedPreferences.getInstance();
@@ -116,11 +172,16 @@ class PostTastingNotificationService {
       wineType: wineType,
       scheduledAt: effectiveScheduledAt,
       checkedOutAt: now,
+      tastingId: tastingId,
+      wineId: wineId,
+      wineGrapes: wineGrapes,
+      isExternal: isExternal,
+      locationName: locationName,
     );
 
     final existing = _loadAll(prefs);
-    // Don't duplicate for same bottle
-    existing.removeWhere((n) => n.bottleId == bottleId);
+    // Don't duplicate for same bottle (or the same tasting)
+    existing.removeWhere((n) => n.cle == notification.cle);
     existing.add(notification);
     await _saveAll(prefs, existing);
 
@@ -139,7 +200,7 @@ class PostTastingNotificationService {
         if (userPrefs.batchMultipleTastingsEnabled && recentNotifications.length > 1) {
           // Cancel previous single bottle reminders to avoid repetitive alerts
           for (final prev in recentNotifications) {
-            final prevId = prev.bottleId.hashCode.abs() % 100000;
+            final prevId = prev.cle.hashCode.abs() % 100000;
             await localNotifications!.cancelReminder(prevId);
           }
 
@@ -161,7 +222,7 @@ class PostTastingNotificationService {
         } else {
           // Single bottle reminder
           await localNotifications!.scheduleTastingReminder(
-            bottleId: bottleId,
+            bottleId: notification.cle,
             wineName: wineName,
             vintage: vintage,
             delay: effectiveDelay,
@@ -235,6 +296,39 @@ class PostTastingNotificationService {
     return targetTime;
   }
 
+  /// La relance d'une dégustation déjà au journal, retenue pour être notée plus tard (05/12, « Déguster ») :
+  /// à l'heure choisie, sous la clé de la dégustation.
+  Future<DateTime> scheduleForTasting({
+    required String tastingId,
+    required String wineName,
+    required DateTime targetTime,
+    String? wineId,
+    int? vintage,
+    String? producer,
+    String? region,
+    String? wineType,
+    List<String> wineGrapes = const [],
+    bool isExternal = true,
+    String? locationName,
+  }) async {
+    final delay = targetTime.difference(DateTime.now());
+    await schedulePostCheckout(
+      bottleId: '',
+      tastingId: tastingId,
+      wineId: wineId,
+      wineName: wineName,
+      vintage: vintage,
+      producer: producer,
+      region: region,
+      wineType: wineType,
+      wineGrapes: wineGrapes,
+      isExternal: isExternal,
+      locationName: locationName,
+      delayAfterCheckout: delay > const Duration(minutes: 1) ? delay : const Duration(minutes: 15),
+    );
+    return targetTime;
+  }
+
   /// Snooze a notification by a given duration, respecting quiet hours.
   Future<void> snooze(String bottleId, Duration duration) async {
     final prefs = await SharedPreferences.getInstance();
@@ -242,7 +336,7 @@ class PostTastingNotificationService {
     final userPrefs = notifPrefsService.loadPreferences();
 
     final all = _loadAll(prefs);
-    final idx = all.indexWhere((n) => n.bottleId == bottleId);
+    final idx = all.indexWhere((n) => n.vise(bottleId));
     if (idx >= 0) {
       final old = all[idx];
       final now = DateTime.now();
@@ -252,16 +346,7 @@ class PostTastingNotificationService {
         quietHoursEnabled: userPrefs.quietHoursEnabled,
       );
 
-      all[idx] = PendingTastingNotification(
-        bottleId: old.bottleId,
-        wineName: old.wineName,
-        vintage: old.vintage,
-        producer: old.producer,
-        region: old.region,
-        wineType: old.wineType,
-        scheduledAt: targetDate,
-        checkedOutAt: old.checkedOutAt,
-      );
+      all[idx] = old.reportee(targetDate);
       await _saveAll(prefs, all);
 
       // Reschedule system notification
@@ -271,7 +356,7 @@ class PostTastingNotificationService {
             : const Duration(minutes: 1);
 
         await localNotifications!.scheduleTastingReminder(
-          bottleId: bottleId,
+          bottleId: old.cle,
           wineName: old.wineName,
           vintage: old.vintage,
           delay: effectiveDuration,
@@ -291,17 +376,21 @@ class PostTastingNotificationService {
     await snooze(bottleId, duration);
   }
 
-  /// Dismiss / remove a notification permanently (after user gives feedback).
+  /// Dismiss / remove a notification permanently (after user gives feedback). [bottleId] peut être
+  /// l'identifiant d'une dégustation (05/12) : noter ou supprimer une dégustation éteint sa relance.
   Future<void> dismiss(String bottleId) async {
+    if (bottleId.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
     final all = _loadAll(prefs);
-    all.removeWhere((n) => n.bottleId == bottleId);
+    final cles = {bottleId, for (final n in all) if (n.vise(bottleId)) n.cle};
+    all.removeWhere((n) => n.vise(bottleId));
     await _saveAll(prefs, all);
 
     // Cancel system notification
     if (localNotifications != null) {
-      final id = bottleId.hashCode.abs() % 100000;
-      await localNotifications!.cancelReminder(id);
+      for (final c in cles) {
+        await localNotifications!.cancelReminder(c.hashCode.abs() % 100000);
+      }
     }
   }
 
@@ -376,6 +465,18 @@ class PostTastingNotificationService {
     final producerStr = notification.producer != null && notification.producer!.isNotEmpty
         ? ' — ${notification.producer}'
         : '';
+    final vin = '${notification.wineName}$vintageStr$producerStr';
+    final depuis = _formatTimeSince(notification.checkedOutAt);
+    // Une dégustation retenue hors de la cave : « goûté » ; une bouteille sortie : « sorti » (05/12).
+    final (avant, apres) = notification.isExternal
+        ? (
+            tr('Vous avez goûté ', 'You tasted '),
+            tr(' il y a {d}. ', ' {d} ago. ', {'d': depuis}),
+          )
+        : (
+            tr('Vous avez sorti ', 'You opened '),
+            tr(' il y a {d}. ', ' {d} ago. ', {'d': depuis}),
+          );
 
     try {
       final result = await showDialog<String>(
@@ -395,15 +496,15 @@ class PostTastingNotificationService {
                 child: const Text('🍷', style: TextStyle(fontSize: 24)),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Alors, cette dégustation ?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  tr('Alors, cette dégustation ?', 'So, how was it?'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
                 icon: const Icon(Icons.close, color: Colors.grey, size: 22),
-                tooltip: 'Annuler',
+                tooltip: tr('Annuler', 'Cancel'),
                 onPressed: () => Navigator.of(ctx).pop('dismiss'),
               ),
             ],
@@ -416,16 +517,12 @@ class PostTastingNotificationService {
                 text: TextSpan(
                   style: Theme.of(ctx).textTheme.bodyMedium,
                   children: [
-                    const TextSpan(text: 'Vous avez sorti '),
+                    TextSpan(text: avant),
+                    TextSpan(text: vin, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    TextSpan(text: apres),
                     TextSpan(
-                      text: '${notification.wineName}$vintageStr$producerStr',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    TextSpan(
-                      text: ' il y a ${_formatTimeSince(notification.checkedOutAt)}. ',
-                    ),
-                    const TextSpan(
-                      text: 'Prenez 30 secondes pour noter vos impressions afin d\'affiner votre profil de goût !',
+                      text: tr('Prenez 30 secondes pour noter vos impressions afin d\'affiner votre profil de goût !',
+                          'Take 30 seconds to rate it and refine your taste profile!'),
                     ),
                   ],
                 ),
@@ -437,14 +534,15 @@ class PostTastingNotificationService {
                   color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.auto_awesome, size: 16, color: Color(0xFFD4AF37)),
-                    SizedBox(width: 8),
+                    const Icon(Icons.auto_awesome, size: 16, color: Color(0xFFD4AF37)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Vos réponses permettent à l\'IA de mieux recommander vos prochaines bouteilles.',
-                        style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                        tr('Vos réponses permettent à l\'IA de mieux recommander vos prochaines bouteilles.',
+                            'Your answers help the AI recommend your next bottles better.'),
+                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
                       ),
                     ),
                   ],
@@ -455,50 +553,38 @@ class PostTastingNotificationService {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop('dismiss'),
-              child: const Text(
-                'Ignorer',
-                style: TextStyle(color: Colors.grey),
-              ),
+              child: Text(tr('Ignorer', 'Ignore'), style: const TextStyle(color: Colors.grey)),
             ),
             PopupMenuButton<String>(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Text(
-                  'Plus tard',
-                  style: TextStyle(color: Colors.grey.shade600),
-                ),
+                child: Text(tr('Plus tard', 'Later'), style: TextStyle(color: Colors.grey.shade600)),
               ),
               onSelected: (val) => Navigator.of(ctx).pop(val),
               itemBuilder: (popCtx) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'snooze_1h',
-                  child: Row(
-                    children: [
-                      Icon(Icons.timer_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Text('Dans 1 heure'),
-                    ],
-                  ),
+                  child: Row(children: [
+                    const Icon(Icons.timer_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text(tr('Dans 1 heure', 'In 1 hour')),
+                  ]),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'snooze_2h',
-                  child: Row(
-                    children: [
-                      Icon(Icons.timer_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Text('Dans 2 heures'),
-                    ],
-                  ),
+                  child: Row(children: [
+                    const Icon(Icons.timer_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text(tr('Dans 2 heures', 'In 2 hours')),
+                  ]),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'snooze_tonight',
-                  child: Row(
-                    children: [
-                      Icon(Icons.nightlight_round, size: 18),
-                      SizedBox(width: 8),
-                      Text('Ce soir à 21h'),
-                    ],
-                  ),
+                  child: Row(children: [
+                    const Icon(Icons.nightlight_round, size: 18),
+                    const SizedBox(width: 8),
+                    Text(tr('Ce soir à 21h', 'Tonight at 9 pm')),
+                  ]),
                 ),
               ],
             ),
@@ -510,28 +596,30 @@ class PostTastingNotificationService {
               ),
               onPressed: () => Navigator.of(ctx).pop('feedback'),
               icon: const Icon(Icons.rate_review_outlined, size: 18),
-              label: const Text('Donner mon avis', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(tr('Donner mon avis', 'Give my opinion'), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
       );
 
       if (result == null || result == 'dismiss') {
-        await dismiss(notification.bottleId);
+        await dismiss(notification.cle);
         return;
       }
 
       switch (result) {
         case 'snooze_1h':
-          await snooze(notification.bottleId, const Duration(hours: 1));
+          await snooze(notification.cle, const Duration(hours: 1));
         case 'snooze_2h':
-          await snooze(notification.bottleId, const Duration(hours: 2));
+          await snooze(notification.cle, const Duration(hours: 2));
         case 'snooze_tonight':
-          await snoozeToCeSoir(notification.bottleId);
+          await snoozeToCeSoir(notification.cle);
         case 'feedback':
-          await dismiss(notification.bottleId);
+          await dismiss(notification.cle);
           final targetCtx = rootNavigatorKey.currentContext ?? context;
           if (targetCtx.mounted && Navigator.maybeOf(targetCtx) != null) {
+            // La dégustation déjà au journal se complète (05/12) : sans son identifiant, le questionnaire en
+            // écrivait une seconde.
             TastingQuestionnaireSheet.show(
               targetCtx,
               wineName: notification.wineName,
@@ -539,6 +627,11 @@ class PostTastingNotificationService {
               producer: notification.producer,
               region: notification.region,
               wineType: notification.wineType,
+              wineId: notification.wineId,
+              wineGrapes: notification.wineGrapes.isEmpty ? null : notification.wineGrapes,
+              tastingLogId: notification.tastingId,
+              lieu: notification.locationName,
+              dejaAuJournal: notification.tastingId != null,
             );
           }
       }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'bandeau_a_noter.dart';
+import 'journal_screen.dart' show mesDegustationsProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -44,6 +46,31 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   /// La note corrigée, tant que l'écran est ouvert (l'entrée reçue est immuable).
   double? _note;
   double? get _noteAffichee => _note ?? widget.entry.displayRating;
+
+  /// Notée depuis la carte « Noter cette dégustation », tant que l'écran est ouvert.
+  bool _noteeIci = false;
+
+  /// Sa dégustation, retenue sans note (« Déguster », 05/12) : la carte pour la noter vient en tête.
+  bool get _aNoter =>
+      !_noteeIci &&
+      _note == null &&
+      widget.entry.rating == null &&
+      widget.entry.fault == null &&
+      widget.entry.estDe(ref.read(monIdentifiantProvider));
+
+  Future<void> _noterIci() async {
+    await noterLaDegustation(context, ref, widget.entry);
+    if (!mounted) return;
+    try {
+      final maj = (await ref.read(mesDegustationsProvider.future)).where((e) => e.id == widget.entry.id).firstOrNull;
+      if (mounted) {
+        setState(() {
+          _noteeIci = maj?.displayRating != null || maj?.fault != null;
+          _note = maj?.displayRating ?? _note;
+        });
+      }
+    } catch (_) {}
+  }
 
   /// Sa propre dégustation, d'un vin sain : sa note se corrige.
   bool get _noteModifiable => widget.entry.estDe(ref.read(monIdentifiantProvider)) && widget.entry.fault == null;
@@ -441,6 +468,34 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_aNoter)
+                    Card(
+                      key: const ValueKey('noter-cette-degustation'),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      color: const Color(0xFFE65100).withValues(alpha: 0.08),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: const Color(0xFFE65100).withValues(alpha: 0.4)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.rate_review_outlined, color: Color(0xFFE65100)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(tr('Vous ne l\'avez pas encore notée.', 'You haven\'t rated it yet.'),
+                                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE65100)),
+                              onPressed: _noterIci,
+                              child: Text(tr('Noter cette dégustation', 'Rate this tasting')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   // SECTION 1: FICHE DE DÉGUSTATION (SOUVENIR & CONTEXTE)
                   Container(
                     padding: const EdgeInsets.all(16),

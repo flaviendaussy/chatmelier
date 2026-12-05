@@ -29,6 +29,8 @@ class NettoyageDeSession {
     'chatmelier_corrections_carte_v1',
     'chatmelier_verres_de_la_soiree_v1',
     'chatmelier_recent_menus_v1',
+    // Les vins consultés au scan (05/12) : sur ce téléphone, pour ce compte.
+    'chatmelier_consultations_recentes_v1',
     'chatmelier_friends_cache_v2',
     'chatmelier_dismissed_notification_ids_v1',
     'chatmelier_invitations_notees_v1',

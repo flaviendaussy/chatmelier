@@ -767,6 +767,9 @@ class CellarRepository {
     int? rating,
     String? notes,
     String? foodPaired,
+    // « Déguster » (05/12) : l'identifiant de la dégustation (pour la noter plus tard et la relancer) et son lieu.
+    String? tastingId,
+    String? locationName,
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id;
@@ -794,10 +797,13 @@ class CellarRepository {
             ? cellarId
             : (bottle.cellarId.isNotEmpty ? bottle.cellarId : null);
         await _client.from('tasting_log').insert({
+          if (tastingId != null) 'id': tastingId,
           'wine_id': bottle.wineId,
           'bottle_id': bottle.id,
           'user_id': userId,
           if (targetCellarId != null) 'cellar_id': targetCellarId,
+          if (locationName != null) 'location_name': locationName,
+          'is_external': false,
           'rating': rating,
           'tasting_notes': notes,
           'food_paired': foodPaired,
@@ -807,6 +813,7 @@ class CellarRepository {
     } catch (e) {
       debugPrint('consumeBottle offline buffering: $e');
       await _offlineStorage?.enqueueAction(OfflineAction(
+        id: tastingId,
         type: OfflineActionType.consumeBottle,
         cellarId: cellarId,
         data: {
@@ -814,6 +821,8 @@ class CellarRepository {
           'rating': rating,
           'tasting_notes': notes,
           'food_paired': foodPaired,
+          if (tastingId != null) 'tasting_id': tastingId,
+          if (locationName != null) 'location_name': locationName,
         },
       ));
     }

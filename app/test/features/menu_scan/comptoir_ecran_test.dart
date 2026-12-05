@@ -74,9 +74,9 @@ class _FausseDegustation extends Fake implements DegustationRapide {
   VinBuDehors? recu;
 
   @override
-  Future<({String id, bool enLigne})> enregistrer(VinBuDehors v) async {
+  Future<({String id, String wineId, bool enLigne})> enregistrer(VinBuDehors v) async {
     recu = v;
-    return (id: 'degustation', enLigne: true);
+    return (id: 'degustation', wineId: 'vin', enLigne: true);
   }
 }
 

@@ -17,6 +17,7 @@ import '../../friends/domain/friend.dart';
 import '../../offline/presentation/sync_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/degustation_rapide.dart';
+import '../../checkout/data/post_tasting_notification_service.dart';
 import '../data/format_du_questionnaire.dart';
 import '../../notifications/presentation/notification_pre_permission_dialog.dart';
 import '../data/tasting_ai_assistant_service.dart';
@@ -703,8 +704,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       }
     }
 
+    // La dégustation est déjà au journal (noter plus tard, une relance, un verre de la carte) : elle se
+    // complète en 2 bis, même quand le vin est connu (05/12) — l'insérer de nouveau, sous le même identifiant,
+    // échouait trois fois et laissait un double dans le cache.
+    final aCompleter = widget.dejaAuJournal && widget.tastingLogId != null;
+
     // 2. Insert primary tasting log into tasting_log table
-    if (user != null && widget.wineId != null) {
+    if (user != null && widget.wineId != null && !aCompleter) {
       // La ligne de journal est CELLE DU MAÎTRE DE CAVE, pas celle du premier qui a
       // répondu.
       //
@@ -783,7 +789,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // 2 bis. La dégustation déjà au journal (vin bu dehors, verre de la carte, invitation) :
     // le questionnaire la complète — la note, le défaut, les arômes. Le 22/10, faute de cette
     // étape, vingt et une dégustations sont restées « Non noté ».
-    if (widget.dejaAuJournal && widget.tastingLogId != null && widget.wineId == null) {
+    if (aCompleter) {
       try {
         await conteneur.read(degustationRapideProvider).completer(
               widget.tastingLogId!,
@@ -797,6 +803,15 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       } catch (e) {
         AppLogger.error('QUESTIONNAIRE', 'Dégustation non complétée', e);
       }
+    }
+
+    // Notée : la relance « Alors, cette dégustation ? » de ce vin n'a plus à sonner (05/12).
+    try {
+      final relances = conteneur.read(postTastingNotificationProvider);
+      await relances.dismiss(_tastingId);
+      if ((widget.bottleId ?? '').isNotEmpty) await relances.dismiss(widget.bottleId!);
+    } catch (e) {
+      AppLogger.warning('QUESTIONNAIRE', 'Relance non éteinte : $e');
     }
     final principal = _resultatDuMaitreDeCave();
     widget.onNote?.call(_defaut != null ? null : principal?.noteOutOf10, _defaut);

@@ -46,7 +46,16 @@ class ReviewScreen extends ConsumerStatefulWidget {
   /// Ouvert depuis l'écran du scan, qui reste dessous caméra ouverte : « Enregistrer & scanner la suivante »
   /// y revient, sans fermer une caméra pendant qu'une autre s'ouvre (03/12).
   final bool depuisLeScan;
-  const ReviewScreen({super.key, required this.imagePath, this.imageBytes, this.prefillBottle, this.depuisLeScan = false});
+
+  /// Une fiche déjà lue ailleurs (« Consulter », 05/12) : le formulaire s'en remplit, sans relire l'étiquette.
+  final ScanResult? initialScanResult;
+  const ReviewScreen(
+      {super.key,
+      required this.imagePath,
+      this.imageBytes,
+      this.prefillBottle,
+      this.depuisLeScan = false,
+      this.initialScanResult});
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -134,6 +143,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     AdMobService().assurerUnePubPrete();
     if (widget.prefillBottle != null) {
       _prefillFromExisting(widget.prefillBottle!);
+    } else if (widget.initialScanResult != null) {
+      _remplirDepuis(widget.initialScanResult!);
+      _ignoreUndetected = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkDuplicateInCellar();
+      });
     } else if (widget.imagePath.isNotEmpty || (widget.imageBytes != null && widget.imageBytes!.isNotEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _checkAndTriggerAnalysis();
@@ -407,7 +422,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       appellation: _appellationCtrl.text.trim(),
       country: _countryCtrl.text.trim(),
       wineType: _wineType,
-      photoUrl: widget.imagePath.isNotEmpty ? widget.imagePath : null,
+      // Jamais un chemin du téléphone (/data/…) : il finissait dans tasting_log.photo_url, illisible ailleurs
+      // (05/12). Seule une adresse déjà en ligne passe.
+      photoUrl: widget.imagePath.startsWith('http') ? widget.imagePath : null,
     );
   }
 

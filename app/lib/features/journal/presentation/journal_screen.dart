@@ -15,7 +15,9 @@ import '../../auth/data/taste_profile_service.dart';
 import '../../auth/data/zones_du_palais_sync.dart';
 import 'external_tasting_dialog.dart';
 import 'feuille_des_filtres.dart';
-import 'tasting_questionnaire_sheet.dart';
+import 'package:go_router/go_router.dart';
+import 'bandeau_a_noter.dart';
+import '../domain/degustations_a_noter.dart';
 import 'tasting_entry_detail_screen.dart';
 import '../../cellar/data/favorite_wines_service.dart';
 
@@ -323,6 +325,13 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         title: Text(trSi(isFr, 'Journal de dégustation', 'Tasting journal')),
         actions: [
           const BoutonSommelier(),
+          // Photographier une bouteille dégustée, la noter plus tard (05/12).
+          IconButton(
+            key: const ValueKey('journal-scanner-deguste'),
+            icon: const Icon(Icons.photo_camera_outlined),
+            tooltip: tr('Scanner une bouteille dégustée', 'Scan a bottle you tasted'),
+            onPressed: () => context.push('/scan?mode=deguster'),
+          ),
           IconButton(
             icon: const Icon(Icons.add_circle_outline, color: Color(0xFF8B1E3F)),
             tooltip: trSi(isFr, 'Noter un vin (restaurant, amis)', 'Rate a wine (restaurant, friends)'),
@@ -391,6 +400,16 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
             onRefresh: () async => ref.refresh(tastingLogProvider.future),
             child: CustomScrollView(
               slivers: [
+                // Les vins retenus pour être notés (05/12), tant qu'aucune recherche ne masque la liste.
+                if (_searchQuery.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: BandeauANoter(
+                        aNoter: degustationsANoter(allEntries, moi: ref.watch(monIdentifiantProvider)),
+                      ),
+                    ),
+                  ),
                 // L'« Espace Dégustation » (scanner une carte, rejoindre une table, rouvrir
                 // la dernière carte…) est devenu l'onglet « Ce soir » (V2.3 · E1).
                 // 1. Search Bar & Multi-fields Search Filter Header
@@ -1141,14 +1160,9 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                     icon: const Icon(Icons.quiz_outlined, size: 15),
                     label: Text(trSi(isFr, 'Quiz sommelier', 'Sommelier quiz'),
                         style: const TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      TastingQuestionnaireSheet.show(
-                        context,
-                        wineName: entry.wineName ?? (trSi(isFr, 'Vin dégusté', 'Tasted wine')),
-                        vintage: entry.vintage,
-                        region: entry.region,
-                      );
-                    },
+                    // La dégustation de la carte se complète (05/12) : le quiz en écrivait une seconde, sans
+                    // vin ni cépages.
+                    onPressed: () => noterLaDegustation(context, ref, entry),
                   ),
                 ],
               ),

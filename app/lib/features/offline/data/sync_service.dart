@@ -604,6 +604,10 @@ class SyncService {
         'wine_type': wineType,
         'region': region,
         'image_url': photoUrl,
+        if (data['country'] != null) 'country': data['country'],
+        if (data['grapes'] is List) 'grapes': data['grapes'],
+        // La fiche d'un vin retenu au scan sans réseau (05/12, « Déguster ») : appellation, notes, garde…
+        if (data['fiche'] is Map) ...Map<String, dynamic>.from(data['fiche'] as Map),
       };
 
       if (!_isValidUuid(wineId)) wineId = _identifiantStable(action, 'vin');

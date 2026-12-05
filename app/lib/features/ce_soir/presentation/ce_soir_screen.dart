@@ -15,6 +15,9 @@ import '../../journal/domain/meme_verre.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/external_tasting_dialog.dart';
 import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider;
+import '../../journal/domain/degustations_a_noter.dart';
+import '../../journal/presentation/tasting_questionnaire_sheet.dart';
+import '../../../shared/providers/auth_provider.dart';
 import '../../menu_scan/data/recent_menus_store.dart';
 import '../../menu_scan/domain/carte_du_lieu.dart';
 import '../../menu_scan/domain/menu_wine.dart';
@@ -66,6 +69,7 @@ class CeSoirScreen extends ConsumerWidget {
       cave = null; // sans préférences lisibles (un écran isolé) : comme une cave qu'on ne connaît pas encore
     }
     final caveVide = cave != null && !cave.any((b) => b.quantity > 0);
+    final aNoterMoi = degustationsANoter(journal, moi: ref.watch(monIdentifiantProvider), jours: 14);
     final verifier = caveVide || ref.watch(usageDeLAppProvider) == UsageDeLApp.dehors;
 
     return Scaffold(
@@ -88,6 +92,23 @@ class CeSoirScreen extends ConsumerWidget {
             for (final n in aNoter.take(3)) ...[
               const SizedBox(height: 10),
               _InvitationANoter(notification: n),
+            ],
+            // Les vins retenus pour être notés plus tard (05/12, « Déguster ») : une ligne discrète.
+            if (aNoterMoi.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _Ligne(
+                key: const ValueKey('vins-a-noter'),
+                icone: Icons.rate_review_outlined,
+                couleur: const Color(0xFFE65100),
+                titre: aNoterMoi.length == 1
+                    ? tr('1 vin dégusté à noter', '1 tasted wine to rate')
+                    : tr('{n} vins dégustés à noter', '{n} tasted wines to rate', {'n': aNoterMoi.length}),
+                sousTitre: aNoterMoi.length == 1
+                    ? (aNoterMoi.first.wineName ?? '')
+                    : tr('Dans votre journal', 'In your journal'),
+                fond: isDark ? const Color(0xFF2E2318) : const Color(0xFFFFF3E8),
+                onTap: () => _noterLesVinsRetenus(context, ref, aNoterMoi),
+              ),
             ],
             const SizedBox(height: 16),
             // « À l'extérieur » coiffe les deux tuiles comme la carte (Caro, 24/10 et 29/11) ; ce
@@ -117,6 +138,17 @@ class CeSoirScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            // Photographier la bouteille bue, la noter plus tard (05/12).
+            _Ligne(
+              key: const ValueKey('scanner-une-bouteille-bue'),
+              icone: Icons.photo_camera_outlined,
+              couleur: const Color(0xFFE65100),
+              titre: tr('Scanner une bouteille bue', 'Scan a bottle you drank'),
+              sousTitre: tr('La photo maintenant, la note plus tard', 'The photo now, the rating later'),
+              fond: isDark ? const Color(0xFF2E2318) : const Color(0xFFFFF3E8),
+              onTap: () => context.push('/scan?mode=deguster'),
             ),
             const SizedBox(height: 10),
             _GrandeAction(
@@ -160,7 +192,8 @@ class CeSoirScreen extends ConsumerWidget {
                 sousTitre: tr('Au supermarché, chez le caviste : photographiez l\'étiquette, je vous dis si elle est pour vous',
                     'At the supermarket, at the wine shop: take a photo of the label, I\'ll tell you whether it suits you'),
                 couleur: const Color(0xFF2E7D32),
-                onTap: () => context.push('/scan'),
+                // La fiche à lire, sans rien enregistrer (05/12).
+                onTap: () => context.push('/scan?mode=consulter'),
               ),
             ],
             const SizedBox(height: 8),
@@ -234,6 +267,29 @@ class CeSoirScreen extends ConsumerWidget {
 
   /// Le vin de cette invitation a déjà sa note au journal, par un autre chemin (la dégustation que
   /// l'ami proposait, acceptée) : on ne le redemande pas.
+  /// Un seul vin : son questionnaire ; plusieurs : le journal, où ils attendent en tête.
+  static Future<void> _noterLesVinsRetenus(BuildContext context, WidgetRef ref, List<TastingEntry> vins) async {
+    if (vins.length > 1) {
+      context.go('/journal');
+      return;
+    }
+    final e = vins.single;
+    await TastingQuestionnaireSheet.show(
+      context,
+      wineName: e.wineName ?? '',
+      vintage: e.vintage,
+      producer: e.producer,
+      region: e.region,
+      wineType: e.wineType,
+      wineGrapes: e.cepages.isEmpty ? null : e.cepages,
+      wineId: e.wineId,
+      tastingLogId: e.id,
+      lieu: e.locationName,
+      dejaAuJournal: true,
+    );
+    ref.invalidate(mesDegustationsProvider);
+  }
+
   static bool _dejaNote(UserNotification n, List<TastingEntry> journal) {
     final vin = n.data['vin'] as Map;
     final annee = vin['millesime'];

@@ -61,7 +61,7 @@ class DegustationDiffereeScreen extends ConsumerStatefulWidget {
 
 class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeScreen> {
   static const _ambre = Color(0xFFE65100);
-  static const _lieuMaison = 'À la maison';
+  static String get _lieuMaison => tr('À la maison', 'At home');
 
   final _nom = TextEditingController();
   final _domaine = TextEditingController();
@@ -182,10 +182,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
   List<Bottle> _enCave({bool ecouter = true}) {
     if (_nom.text.trim().isEmpty) return const [];
     try {
-      final cave = (ecouter
-                  ? ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider)))
-                  : ref.read(bottlesProvider(ref.read(currentCellarIdProvider))))
-              .valueOrNull ??
+      final cave = (ecouter ? ref.watch(bouteillesDeMesCavesProvider) : ref.read(bouteillesDeMesCavesProvider)).valueOrNull ??
           const <Bottle>[];
       return CorrespondanceEnCave.enStock(cave,
           nom: _nom.text.trim(),
@@ -280,7 +277,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         tastingId = const Uuid().v4();
         wineId = b.wineId;
         nouveauVin = false;
-        final cave = conteneur.read(currentCellarIdProvider);
+        final cave = b.cellarId.isNotEmpty ? b.cellarId : conteneur.read(currentCellarIdProvider);
         enLigne = await conteneur.read(cellarRepositoryProvider).consumeBottle(
               b.id,
               cellarId: cave,
@@ -297,7 +294,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         enLigne = r.enLigne;
       }
       _enregistre = true;
-      Usage.trace('scan_deguster_plus_tard');
+      if (!noterTout) Usage.trace('scan_deguster_plus_tard');
 
       // La photo part au stockage en arrière-plan : jamais un chemin du téléphone dans la base.
       if (_aUnePhoto && enLigne) {
@@ -317,8 +314,9 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         await prefs.setString(DegustationDiffereeScreen.cleDuRappel, _rappel.code);
       } catch (_) {}
       // « Noter tout de suite » : pas de relance (le questionnaire s'ouvre maintenant).
+      DateTime? prevue;
       if (cible != null && !noterTout) {
-        await conteneur.read(postTastingNotificationProvider).scheduleForTasting(
+        prevue = await conteneur.read(postTastingNotificationProvider).scheduleForTasting(
               tastingId: tastingId,
               wineId: wineId,
               wineName: v.nom,
@@ -347,6 +345,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
           wineId: wineId,
           tastingLogId: tastingId,
           lieu: lieu,
+          preselectedTasters: v.convives.isEmpty ? null : v.convives,
           dejaAuJournal: true,
         );
         conteneur.invalidate(tastingLogProvider);
@@ -355,11 +354,11 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       }
 
       messager.showSnackBar(SnackBar(
-        content: Text(cible == null
+        content: Text(prevue == null
             ? tr('{vin} est retenu : il vous attend au journal, à noter.', '{vin} is saved: it\'s waiting in your journal, to rate.',
                 {'vin': v.nom})
             : tr('{vin} est retenu. Rappel : {quand}.', '{vin} is saved. Reminder: {quand}.',
-                {'vin': v.nom, 'quand': _rappel.libelle.toLowerCase()})),
+                {'vin': v.nom, 'quand': _heureDuRappel(prevue)})),
         backgroundColor: _ambre,
         action: widget.depuisLeScan
             ? null
@@ -385,6 +384,16 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
     } finally {
       if (mounted) setState(() => _enregistrement = false);
     }
+  }
+
+  /// « aujourd'hui à 21h00 », « demain à 11h00 », ou la date : l'heure effective du rappel.
+  static String _heureDuRappel(DateTime d) {
+    final maintenant = DateTime.now();
+    final h = '${d.hour.toString().padLeft(2, '0')}h${d.minute.toString().padLeft(2, '0')}';
+    final jours = DateTime(d.year, d.month, d.day).difference(DateTime(maintenant.year, maintenant.month, maintenant.day)).inDays;
+    if (jours == 0) return tr('aujourd\'hui à {h}', 'today at {h}', {'h': h});
+    if (jours == 1) return tr('demain à {h}', 'tomorrow at {h}', {'h': h});
+    return tr('le {j}/{m} à {h}', 'on {j}/{m} at {h}', {'j': d.day, 'm': d.month, 'h': h});
   }
 
   /// La photo au stockage, puis sa vraie adresse dans la dégustation (et la fiche du vin s'il est nouveau).

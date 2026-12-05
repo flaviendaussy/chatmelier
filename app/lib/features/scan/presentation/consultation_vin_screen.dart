@@ -130,9 +130,11 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
   }
 
   Future<void> _retenir(ScanResult vin) async {
+    // Le conteneur, pris avant d'attendre : l'écran peut être fermé au retour.
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     try {
       await HistoriqueConsultations(await SharedPreferences.getInstance()).ajouter(vin);
-      ref.invalidate(historiqueConsultationsProvider);
+      conteneur.invalidate(historiqueConsultationsProvider);
     } catch (e) {
       AppLogger.warning('CONSULTER', 'Historique non écrit : $e');
     }
@@ -289,6 +291,11 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
       }
     } catch (e) {
       AppLogger.warning('CONSULTER', 'Recherche sur le web interrompue : $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('La recherche sur le web n\'a pas abouti. Réessayez dans un instant.',
+                'The web search did not go through. Try again in a moment.'))));
+      }
     } finally {
       if (mounted) setState(() => _rechercheWeb = false);
     }
@@ -622,9 +629,10 @@ class _Memoire extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final moi = ref.watch(monIdentifiantProvider);
+    // Toutes mes caves, pas seulement celle qui est ouverte.
     var cave = const <Bottle>[];
     try {
-      cave = ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull ?? const [];
+      cave = ref.watch(bouteillesDeMesCavesProvider).valueOrNull ?? const [];
     } catch (_) {}
     final enStock = CorrespondanceEnCave.enStock(cave, nom: nom, domaine: domaine, millesime: millesime, cuvee: cuvee, type: type);
     final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
@@ -673,7 +681,7 @@ class _Memoire extends ConsumerWidget {
   }
 
   static String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-  static String _note(double n) => n % 1 == 0 ? n.toStringAsFixed(0) : n.toStringAsFixed(1).replaceAll('.', ',');
+  static String _note(double n) => n % 1 == 0 ? n.toStringAsFixed(0) : aUneDecimale(n);
 }
 
 /// La température et le carafage.

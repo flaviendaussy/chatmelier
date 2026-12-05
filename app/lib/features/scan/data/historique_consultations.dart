@@ -39,7 +39,9 @@ class HistoriqueConsultations {
   static String _identite(ScanResult v) => [
         v.name,
         v.producer ?? '',
+        v.cuveeParcel ?? '',
         '${v.vintage ?? ''}',
+        v.wineType,
       ].map((s) => s.trim().toLowerCase()).join('|');
 
   List<FicheConsultee> lire() {

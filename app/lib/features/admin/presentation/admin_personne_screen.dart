@@ -173,7 +173,6 @@ class _FilState extends ConsumerState<_Fil> {
                 ],
               ),
             );
-            String? jourPrecedent;
             return ListView.builder(
               padding: const EdgeInsets.only(bottom: 32),
               itemCount: evenements.length + 1,
@@ -192,8 +191,9 @@ class _FilState extends ConsumerState<_Fil> {
                 final i = index - 1;
                 final e = evenements[i];
                 final jour = e.quand == null ? '—' : dateLongue(e.quand!);
-                final nouveauJour = jour != jourPrecedent;
-                jourPrecedent = jour;
+                // Le jour de l'événement d'avant, relu à chaque fois : le constructeur paresseux ne garde rien.
+                String jourDe(EvenementDuFil x) => x.quand == null ? '—' : dateLongue(x.quand!);
+                final nouveauJour = i == 0 || jour != jourDe(evenements[i - 1]);
                 final (icone, couleur) = _icones[e.genre] ?? (Icons.circle_outlined, Colors.grey);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

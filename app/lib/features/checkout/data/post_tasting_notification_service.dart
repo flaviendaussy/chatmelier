@@ -327,7 +327,9 @@ class PostTastingNotificationService {
       locationName: locationName,
       delayAfterCheckout: delay > const Duration(minutes: 1) ? delay : const Duration(minutes: 15),
     );
-    return targetTime;
+    // L'heure effective (les heures calmes peuvent la repousser), pour la dire juste.
+    final prevue = (await getPending()).where((n) => n.tastingId == tastingId).map((n) => n.scheduledAt).firstOrNull;
+    return prevue ?? targetTime;
   }
 
   /// Snooze a notification by a given duration, respecting quiet hours.

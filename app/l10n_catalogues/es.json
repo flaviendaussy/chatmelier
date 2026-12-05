@@ -14001,79 +14001,79 @@
   "fr": "Vous avez goûté ",
   "en": "You tasted ",
   "es": "Ha probado ",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:494"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:496"
  },
  {
   "fr": " il y a {d}. ",
   "en": " {d} ago. ",
   "es": " hace {d}. ",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:495"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:497"
  },
  {
   "fr": "Vous avez sorti ",
   "en": "You opened ",
   "es": "Ha sacado ",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:498"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:500"
  },
  {
   "fr": "Alors, cette dégustation ?",
   "en": "So, how was it?",
   "es": "¿Y bien, esta cata?",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:522"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:524"
  },
  {
   "fr": "Prenez 30 secondes pour noter vos impressions afin d'affiner votre profil de goût !",
   "en": "Take 30 seconds to rate it and refine your taste profile!",
   "es": "Tómese 30 segundos para valorar sus impresiones y afinar su perfil de gusto.",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:545"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:547"
  },
  {
   "fr": "Vos réponses permettent à l'IA de mieux recommander vos prochaines bouteilles.",
   "en": "Your answers help the AI recommend your next bottles better.",
   "es": "Sus respuestas ayudan a la IA a recomendar mejor sus próximas botellas.",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:564"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:566"
  },
  {
   "fr": "Ignorer",
   "en": "Ignore",
   "es": "Ignorar",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:577"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:579"
  },
  {
   "fr": "Dans 1 heure",
   "en": "In 1 hour",
   "es": "Dentro de 1 hora",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:591"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:593"
  },
  {
   "fr": "Dans 2 heures",
   "en": "In 2 hours",
   "es": "Dentro de 2 horas",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:599"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:601"
  },
  {
   "fr": "Ce soir à 21h",
   "en": "Tonight at 9 pm",
   "es": "Esta noche a las 21 h",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:607"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:609"
  },
  {
   "fr": "Donner mon avis",
   "en": "Give my opinion",
   "es": "Dar mi opinión",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:620"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:622"
  },
  {
   "fr": "{n} jours",
   "en": "{n} days",
   "es": "{n} días",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:668"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:670"
  },
  {
   "fr": "{n} jour",
   "en": "{n} day",
   "es": "{n} día",
-  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:668"
+  "ou": "lib/features/checkout/data/post_tasting_notification_service.dart:670"
  },
  {
   "fr": "Ajouter un convive",
@@ -24291,241 +24291,265 @@
   "fr": "2019",
   "en": "2019",
   "es": "2019",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:219"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:221"
  },
  {
   "fr": "Rien de plus sur le web pour ce vin.",
   "en": "Nothing more on the web for this wine.",
   "es": "Nada más en la web sobre este vino.",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:285"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:287"
+ },
+ {
+  "fr": "La recherche sur le web n'a pas abouti. Réessayez dans un instant.",
+  "en": "The web search did not go through. Try again in a moment.",
+  "es": "La búsqueda en la web no ha dado resultado. Inténtelo de nuevo en un momento.",
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:296"
  },
  {
   "fr": "Je regarde ce vin : {vin}. Qu'en penses-tu pour moi, et avec quoi le servir ?",
   "en": "I'm looking at this wine: {vin}. What do you think of it for me, and what should I serve it with?",
   "es": "Estoy mirando este vino: {vin}. ¿Qué te parece para mí, y con qué servirlo?",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:321"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:328"
  },
  {
   "fr": "Lecture de l'étiquette…",
   "en": "Reading the label…",
   "es": "Leyendo la etiqueta…",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:344"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:351"
  },
  {
   "fr": "Aucune étiquette à lire.",
   "en": "No label to read.",
   "es": "Ninguna etiqueta que leer.",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:348"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:355"
  },
  {
   "fr": "Scanner une autre",
   "en": "Scan another",
   "es": "Escanear otra",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:356"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:363"
  },
  {
   "fr": "Sans millésime",
   "en": "No vintage",
   "es": "Sin añada",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:404"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:411"
  },
  {
   "fr": "Corriger",
   "en": "Fix",
   "es": "Corregir",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:410"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:417"
  },
  {
   "fr": "≈ {p} {c}",
   "en": "≈ {p} {c}",
   "es": "≈ {p} {c}",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:431"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:438"
  },
  {
   "fr": "La description arrive…",
   "en": "The description is on its way…",
   "es": "La descripción está llegando…",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:446"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:453"
  },
  {
   "fr": "Avec",
   "en": "With",
   "es": "Con",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:468"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:475"
  },
  {
   "fr": "Compléter avec le web",
   "en": "Complete from the web",
   "es": "Completar con la web",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:485"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:492"
  },
  {
   "fr": "Je le déguste",
   "en": "I'm tasting it",
   "es": "Lo estoy catando",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:520"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:527"
  },
  {
   "fr": "Ajouter à ma cave",
   "en": "Add to my cellar",
   "es": "Añadir a mi bodega",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:521"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:528"
  },
  {
   "fr": "Effervescent",
   "en": "Sparkling",
   "es": "Espumoso",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:541"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:548"
  },
  {
   "fr": "Pour votre palais…",
   "en": "For your palate…",
   "es": "Para tu paladar…",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:580"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:587"
  },
  {
   "fr": "Pour votre palais : pas encore",
   "en": "For your palate: not yet",
   "es": "Para tu paladar: todavía no",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:580"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:587"
  },
  {
   "fr": "Dessiner mon palais",
   "en": "Sketch my palate",
   "es": "Dibujar mi paladar",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:587"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:594"
  },
  {
   "fr": "Pour votre palais : ",
   "en": "For your palate: ",
   "es": "Para tu paladar: ",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:594"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:601"
  },
  {
   "fr": "{p} %",
   "en": "{p}%",
   "es": "{p} %",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:596"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:603"
  },
  {
   "fr": "Déjà dans votre cave (×{n})",
   "en": "Already in your cellar (×{n})",
   "es": "Ya en su bodega (×{n})",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:659"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:667"
  },
  {
   "fr": "Déjà goûté le {d}",
   "en": "Already tasted on {d}",
   "es": "Ya probado el {d}",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:667"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:675"
  },
  {
   "fr": "Déjà goûté le {d} — {n}/10",
   "en": "Already tasted on {d} — {n}/10",
   "es": "Ya probado el {d}: {n}/10",
-  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:668"
+  "ou": "lib/features/scan/presentation/consultation_vin_screen.dart:676"
  },
  {
   "fr": "{vin} est retenu : il vous attend au journal, à noter.",
   "en": "{vin} is saved: it's waiting in your journal, to rate.",
   "es": "{vin} guardado: le espera en el diario, por valorar.",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:359"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:358"
  },
  {
   "fr": "{vin} est retenu. Rappel : {quand}.",
   "en": "{vin} is saved. Reminder: {quand}.",
   "es": "{vin} guardado. Recordatorio: {quand}.",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:361"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:360"
  },
  {
   "fr": "+ Une autre",
   "en": "+ Another",
   "es": "+ Otra",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:367"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:366"
  },
  {
   "fr": "Dégustation non retenue : {e}",
   "en": "Tasting not saved: {e}",
   "es": "Cata no guardada: {e}",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:381"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:380"
+ },
+ {
+  "fr": "aujourd'hui à {h}",
+  "en": "today at {h}",
+  "es": "hoy a las {h}",
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:394"
+ },
+ {
+  "fr": "demain à {h}",
+  "en": "tomorrow at {h}",
+  "es": "mañana a las {h}",
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:395"
+ },
+ {
+  "fr": "le {j}/{m} à {h}",
+  "en": "on {j}/{m} at {h}",
+  "es": "el {j}/{m} a las {h}",
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:396"
  },
  {
   "fr": "Saisissez le nom, il suffit.",
   "en": "Type the name, that's enough.",
   "es": "Escriba el nombre, basta con eso.",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:508"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:517"
  },
  {
   "fr": "Ce vin est dans votre cave",
   "en": "This wine is in your cellar",
   "es": "Este vino está en su bodega",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:513"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:522"
  },
  {
   "fr": "Sortir 1 bouteille de ma cave",
   "en": "Take 1 bottle out of my cellar",
   "es": "Sacar 1 botella de mi bodega",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:520"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:529"
  },
  {
   "fr": "Il en reste {n} ; elle sera bue à la maison.",
   "en": "{n} left; drunk at home.",
   "es": "Quedan {n}; se beberá en casa.",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:521"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:530"
  },
  {
   "fr": "Bue hors de ma cave",
   "en": "Drunk outside my cellar",
   "es": "Bebida fuera de mi bodega",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:529"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:538"
  },
  {
   "fr": "Votre stock ne bouge pas.",
   "en": "Your stock stays as it is.",
   "es": "Su stock no cambia.",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:530"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:539"
  },
  {
   "fr": "Où ?",
   "en": "Where?",
   "es": "¿Dónde?",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:534"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:543"
  },
  {
   "fr": "Dehors (resto, amis)",
   "en": "Out (restaurant, friends)",
   "es": "Fuera (restaurante, amigos)",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:539"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:548"
  },
  {
   "fr": "Lieu (facultatif)",
   "en": "Place (optional)",
   "es": "Lugar (opcional)",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:557"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:566"
  },
  {
   "fr": "Lieux autour de moi",
   "en": "Places around me",
   "es": "Lugares cerca de mí",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:560"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:569"
  },
  {
   "fr": "Me le rappeler",
   "en": "Remind me",
   "es": "Recordármelo",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:586"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:595"
  },
  {
   "fr": "Retenir pour noter plus tard",
   "en": "Save to rate later",
   "es": "Guardar para valorar más tarde",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:614"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:623"
  },
  {
   "fr": "Noter tout de suite",
   "en": "Rate it now",
   "es": "Valorar ahora mismo",
-  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:621"
+  "ou": "lib/features/scan/presentation/degustation_differee_screen.dart:630"
  },
  {
   "fr": "Pour votre palais : {p} %",
@@ -25071,145 +25095,145 @@
   "fr": "La photo n'a pas pu être prise : {e}",
   "en": "Couldn't take the photo: {e}",
   "es": "No se pudo hacer la foto: {e}",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:192"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:199"
  },
  {
   "fr": "Consultés récemment",
   "en": "Recently looked up",
   "es": "Consultados recientemente",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:298"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:305"
  },
  {
   "fr": "Consulter un vin",
   "en": "Look up a wine",
   "es": "Consultar un vino",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:344"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:358"
  },
  {
   "fr": "Déguster, noter plus tard",
   "en": "Taste now, rate later",
   "es": "Catar, valorar más tarde",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:345"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:359"
  },
  {
   "fr": "Scanner une bouteille",
   "en": "Scan a bottle",
   "es": "Escanear una botella",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:329"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:336"
  },
  {
   "fr": "Prenez une photo de votre étiquette ou choisissez une image depuis votre galerie pour l'analyse automatique.",
   "en": "Take a photo of your wine label or choose an image from your gallery for automatic analysis.",
   "es": "Haz una foto de tu etiqueta o elige una imagen de tu galería para el análisis automático.",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:351"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:365"
  },
  {
   "fr": "Choisir dans la galerie",
   "en": "Choose from gallery",
   "es": "Elegir de la galería",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:377"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:391"
  },
  {
   "fr": "Scanner une carte des vins (Restaurant)",
   "en": "Scan wine list (Restaurant)",
   "es": "Escanear una carta de vinos (restaurante)",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:391"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:405"
  },
  {
   "fr": "Saisie manuelle sans photo",
   "en": "Manual entry without photo",
   "es": "Introducir a mano, sin foto",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:406"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:420"
  },
  {
   "fr": "Préparation de la caméra...",
   "en": "Preparing camera...",
   "es": "Preparando la cámara...",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:429"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:443"
  },
  {
   "fr": "Ouvrir l'appareil photo",
   "en": "Open camera",
   "es": "Abrir la cámara",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:434"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:448"
  },
  {
   "fr": "Passer à la saisie manuelle",
   "en": "Switch to manual entry",
   "es": "Pasar a introducción manual",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:451"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:465"
  },
  {
   "fr": "🍾 Rapprochez la bouteille",
   "en": "🍾 Move closer to bottle",
   "es": "🍾 Acerca la botella",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:501"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:515"
  },
  {
   "fr": "⚠️ Caméra avant active",
   "en": "⚠️ Front camera active",
   "es": "⚠️ Cámara frontal activa",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:517"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:531"
  },
  {
   "fr": "Cadrez l'étiquette dans le rectangle",
   "en": "Frame label inside rectangle",
   "es": "Encuadra la etiqueta en el rectángulo",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:522"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:536"
  },
  {
   "fr": "Changer d'objectif (Dorsale / Frontale)",
   "en": "Switch camera (Rear / Front)",
   "es": "Cambiar de cámara (trasera / frontal)",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:558"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:572"
  },
  {
   "fr": "Torche / Éclairage cave",
   "en": "Flashlight / Cellar light",
   "es": "Linterna / luz de bodega",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:572"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:586"
  },
  {
   "fr": "Carte Menu",
   "en": "Wine List",
   "es": "Carta",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:580"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:594"
  },
  {
   "fr": "Manuel",
   "en": "Manual",
   "es": "Manual",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:591"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:605"
  },
  {
   "fr": "Hors-ligne : l'analyse photo IA nécessite du réseau. La saisie manuelle reste disponible.",
   "en": "Offline: AI photo analysis requires an internet connection. Manual entry remains available.",
   "es": "Sin conexión: el análisis de fotos con IA necesita red. La introducción manual sigue disponible.",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:621"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:635"
  },
  {
   "fr": "2x (Recommandé)",
   "en": "2x (Recommended)",
   "es": "2x (recomendado)",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:657"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:671"
  },
  {
   "fr": "Galerie photos",
   "en": "Photo gallery",
   "es": "Galería de fotos",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:683"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:697"
  },
  {
   "fr": "Appareil photo haute résolution",
   "en": "High resolution camera",
   "es": "Cámara de alta resolución",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:747"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:761"
  },
  {
   "fr": "Natif",
   "en": "Native",
   "es": "Nativa",
-  "ou": "lib/features/scan/presentation/scan_screen.dart:752"
+  "ou": "lib/features/scan/presentation/scan_screen.dart:766"
  },
  {
   "fr": "un blanc boisé",

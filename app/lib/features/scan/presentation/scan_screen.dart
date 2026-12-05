@@ -163,6 +163,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ScanScreen ancien) {
+    super.didUpdateWidget(ancien);
+    // `/scan?mode=…` rouvert sur un écran déjà monté : le mode suit l'adresse.
+    if (ancien.modeInitial != widget.modeInitial) _mode = widget.modeInitial;
+  }
+
+  @override
   void dispose() {
     _attente?.cancel();
     _controller?.dispose();
@@ -335,6 +342,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _selecteurDeMode(),
+                if (_mode == ModeDeScan.consulter &&
+                    (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
+                    icon: const Icon(Icons.history, color: Colors.white70, size: 18),
+                    label: Text(tr('Consultés récemment', 'Recently looked up'), style: const TextStyle(color: Colors.white70)),
+                  ),
                 const SizedBox(height: 24),
                 const Icon(Icons.photo_camera_outlined, size: 80, color: Colors.white70),
                 const SizedBox(height: 20),
@@ -361,7 +375,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     icon: const Icon(Icons.camera_alt),
                     label: Text(trSi(isFr, 'Prendre une photo', 'Take a photo'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B1E3F),
+                      backgroundColor: _mode.accent,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -433,7 +447,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                 icon: const Icon(Icons.camera_alt),
                 label: Text(trSi(isFr, 'Ouvrir l\'appareil photo', 'Open camera')),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B1E3F),
+                  backgroundColor: _mode.accent,
                   foregroundColor: Colors.white,
                 ),
               ),
@@ -702,7 +716,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                               width: 66,
                               height: 66,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.85)),
-                              child: const Icon(Icons.camera_alt, color: Color(0xFF8B1E3F), size: 30),
+                              child: Icon(Icons.camera_alt, color: _mode.accent, size: 30),
                             ),
                             const SizedBox(
                               width: 78,

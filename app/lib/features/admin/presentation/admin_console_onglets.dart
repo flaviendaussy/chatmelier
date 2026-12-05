@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/admin_console_service.dart';
-import '../data/admin_personnes_service.dart';
 import '../domain/admin_console.dart';
 import '../domain/capture_de_retour.dart';
 import '../domain/contexte_de_retour.dart';
@@ -240,7 +239,10 @@ class _CarteDeRetour extends ConsumerWidget {
                 // Le prénom ouvre la fiche de la personne (05/12).
                 Flexible(
                   child: InkWell(
-                    onTap: () => AdminPersonneScreen.ouvrirDepuis(context, ref, userId: r.userId, prenom: r.qui),
+                    // « Anonyme » sans identifiant : aucune fiche à ouvrir.
+                    onTap: r.userId == null && r.qui == 'Anonyme'
+                        ? null
+                        : () => AdminPersonneScreen.ouvrirDepuis(context, ref, userId: r.userId, prenom: r.qui),
                     child: Text(
                       r.qui,
                       overflow: TextOverflow.ellipsis,
@@ -350,7 +352,8 @@ class OngletReglages extends ConsumerWidget {
     try {
       await ref.read(adminConsoleServiceProvider).regler(cle, apres);
       ref.invalidate(adminReglagesProvider);
-      if (cle == 'admin_detail_nominatif') ref.invalidate(adminNominatifProvider);
+      // Opacifier ou non : toute la console se relit, aucun prénom ni identifiant ne reste en mémoire.
+      if (cle == 'admin_detail_nominatif') actualiserConsole(ref);
       if (context.mounted) _dire(context, 'Enregistré : ${DescriptionDeReglage.libelle(cle)}.');
     } catch (e) {
       if (context.mounted) _dire(context, _raison(e), erreur: true);

@@ -59,6 +59,7 @@ void main() {
         supabaseProvider.overrideWithValue(client),
         tasteProfilesListProvider.overrideWith((ref) async => <TasteProfile>[]),
         bottlesProvider.overrideWith((ref, id) async => enCave == 0 ? const <Bottle>[] : [bouteille(enCave)]),
+        bouteillesDeMesCavesProvider.overrideWith((ref) async => enCave == 0 ? const <Bottle>[] : [bouteille(enCave)]),
         mesDegustationsProvider.overrideWith((ref) async => journal),
         currentCellarIdProvider.overrideWith((ref) => _Cave('c1')),
       ],

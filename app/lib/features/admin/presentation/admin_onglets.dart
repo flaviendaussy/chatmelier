@@ -412,11 +412,13 @@ class _CarteDErreur extends ConsumerWidget {
   const _CarteDErreur({required this.erreur});
 
   Future<void> _suivre(BuildContext context, WidgetRef ref, String? statut, {String? version, String? note}) async {
+    // Le conteneur, pris avant d'attendre : la carte peut avoir disparu (filtre « Ouvertes ») au retour.
+    final conteneur = ProviderScope.containerOf(context, listen: false);
     try {
-      await ref
+      await conteneur
           .read(adminConsoleServiceProvider)
           .suivreErreur(erreur.tag, erreur.forme, statut, versionCorrigee: version, note: note, niveau: erreur.niveau);
-      ref.invalidate(adminErreursProvider);
+      conteneur.invalidate(adminErreursProvider);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -432,7 +434,7 @@ class _CarteDErreur extends ConsumerWidget {
     // Vide par défaut : la version vue dans l'erreur est celle qui a le bogue, pas celle du correctif.
     final version = TextEditingController(text: erreur.versionCorrigee ?? '');
     final note = TextEditingController(text: erreur.noteSuivi ?? '');
-    final ok = await showDialog<bool>(
+    final saisie = await showDialog<(String, String)>(
       context: context,
       builder: (c) => LibereALaFermeture(
         controleurs: [version, note],
@@ -461,14 +463,15 @@ class _CarteDErreur extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Enregistrer')),
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(c, (version.text, note.text)), child: const Text('Enregistrer')),
           ],
         ),
       ),
     );
-    if (ok == true && context.mounted) {
-      await _suivre(context, ref, 'corrigee', version: version.text, note: note.text);
+    // Les textes reviennent avec la fermeture : les contrôleurs, libérés avec le dialogue, ne se relisent pas.
+    if (saisie != null && context.mounted) {
+      await _suivre(context, ref, 'corrigee', version: saisie.$1, note: saisie.$2);
     }
   }
 

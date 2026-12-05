@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [Non publié] — 2026-12-05 — La console « vue fondateur »
+
+> Demandée le 04/12 au soir (texte : `DEMANDE_console_fondateur_2026-12-04.md`). Réservée au compte administrateur : rien ne change pour les personnes qui utilisent l'app. Ni poussée, ni déployée.
+
+### 🔧 Sous le capot (console d'administration)
+- **Hors moi** : une puce près des périodes écarte les comptes administrateurs de tous les chiffres (résumé, métriques, répartitions, personnes, erreurs, usages, économie, revenus pub, activation, catalogue) ; la période « 24 h » rejoint 7 j, 30 j, 90 j et 1 an.
+- **Vue d'ensemble** : bandeau « Dernières 24 h » (actifs, scans, erreurs, coût IA ; masqué quand tout est à zéro), écarts avec la période précédente sur les grands nombres et « À surveiller » (une baisse d'erreurs ou de coût en vert), section « Activation & rétention » (entonnoir arrivés → compte créé → une bouteille → une dégustation → revenu à J+7, et les personnes en difficulté), « Composition des caves » repliée ; tirer pour actualiser relit toute la console.
+- **Badges** sur les onglets Retours (à traiter) et Erreurs (ouvertes) ; huitième onglet **Catalogue & IA** : taux de cache du catalogue, santé des apogées par source (avec les anomalies), recherche Google et part des relais de modèles par tâche, dix dernières fiches écrites par le serveur.
+- **Erreurs suivies** : Acquitter, « Corrigée en… » (version et note), Rouvrir ; une erreur corrigée qui revient dans la version du correctif ou une plus récente se rouvre d'elle-même ; puces Ouvertes / Acquittées / Toutes, « Erreurs seules », choix de la version.
+- **Copier pour debug** (Markdown) : un retour avec son contexte, une erreur avec ses dix dernières occurrences.
+- **Navigation croisée** : la fiche d'une personne s'ouvre depuis un retour, une occurrence, une ligne d'économie ou l'activation ; son fil se filtre (Tout, Erreurs & alertes, Scans, Questions & retours).
+- La jauge de recherche lit le prix réglé (`app_config.recherche_ia`) au lieu de « 0,014 $ » écrit en dur.
+- **Base** : migration `20261205090000_console_fondateur.sql` (`p_exclure_admins` sur dix fonctions, `admin_tendances`, `admin_activation`, `admin_sante_catalogue`, table `admin_erreurs_acquittees` et `admin_acquitter_erreur`, `user_id` des retours et des occurrences masqué hors mode nominatif) ; base jetable, base fidèle (`a_venir`) et contrôle des droits au vert ; une ligne au contrôle de la CI. Une app à jour reste lisible par un serveur d'avant la migration tant que « Hors moi » n'est pas demandé ; une app 1.20.0 lit le nouveau serveur sans changement.
+- **À déployer avec la version suivante** : la migration `20261205090000` (`supabase-deploy.yml`, à blanc d'abord).
+
 ## [v1.20.0+95] — 2026-12-04 — Les apogées refaites, les régions de la cave, le contexte du sommelier
 
 > Les deux sujets gardés par Flavien pour la 1.20.0, la fin du lot 2 du plan du 02/12, et la refonte complète des apogées demandée le 04/12 (texte : `DEMANDE_apogees_2026-12-04.md`) après l'audit des 336 fiches de production.

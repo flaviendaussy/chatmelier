@@ -2,11 +2,23 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
-## [Non publié] — 2026-12-05 — La console « vue fondateur »
+## [Non publié] — 2026-12-05 — Consulter et Déguster au scan, la console « vue fondateur »
 
-> Demandée le 04/12 au soir (texte : `DEMANDE_console_fondateur_2026-12-04.md`). Réservée au compte administrateur : rien ne change pour les personnes qui utilisent l'app. Ni poussée, ni déployée.
+> Les modes de scan (texte : `DEMANDE_modes_de_scan_2026-12-05.md`, sans migration ni fonction edge) et la console demandée le 04/12 au soir (texte : `DEMANDE_console_fondateur_2026-12-04.md`, réservée au compte administrateur). Ni poussés, ni déployés.
 
-### 🔧 Sous le capot (console d'administration)
+### 🍷 Ce qui change pour vous
+- **Trois modes au scan** : Cave (comme avant), **Consulter** et **Déguster**, au-dessus du déclencheur ; la consigne et la couleur suivent le mode. « Vérifier une bouteille » (Ce soir, en magasin) ouvre Consulter ; « Scanner une bouteille bue » (Ce soir) et l'appareil photo du Journal ouvrent Déguster.
+- **Consulter** : la fiche d'un vin vu chez le caviste ou au rayon, sans formulaire ni enregistrement — pour votre palais (ou l'invitation à le dessiner), « Déjà dans votre cave (×N) » et « Déjà goûté le … — X/10 », la courbe de garde (millésime corrigeable, vérification en ligne), cépages, notes, accords et service. D'un geste et sans nouvelle lecture : « Je le déguste », « Ajouter à ma cave », « Scanner une autre », « Demander au sommelier ». Les quinze dernières fiches se rouvrent depuis la caméra (« Consultés récemment », sur le téléphone seulement, effacées à la déconnexion).
+- **Déguster** : retenir en quelques secondes un vin bu pour le noter plus tard. « Retenir » est actif dès que l'étiquette est lue ; la description complète la fiche ensuite. Une bouteille de votre cave peut en sortir d'un geste (ou rester : « Bue hors de ma cave ») ; sinon « Dehors » (lieu facultatif, lieux proches) ou « À la maison » ; avec qui ; un rappel (dans 2 h, ce soir 21 h, demain 11 h, sans). Sans photo et hors ligne aussi.
+- **À noter** : en tête du Journal, les vins retenus attendent leur note ; sur Ce soir, « N vins dégustés à noter » ; sur la fiche d'une dégustation, « Noter cette dégustation ». La relance « Alors, cette dégustation ? » dit « goûté » pour un vin bu dehors, ouvre le questionnaire de CETTE dégustation, et se tait une fois le vin noté ou supprimé.
+- **Corrections** : « Donner mon avis » depuis une relance et le « Quiz sommelier » du Journal complétaient une seconde dégustation au lieu de la vôtre ; le questionnaire d'une dégustation déjà au journal ne l'insère plus une seconde fois ; « Je le bois maintenant » n'écrit plus un chemin du téléphone comme photo.
+
+### 🔧 Sous le capot (scan)
+- `ModeDeScan`, `/scan?mode=…`, `/scan/consulter`, `/scan/deguster`, `/review` avec une fiche déjà lue ; `LectureDEtiquette` (vidéo selon la politique de pub, lecture en deux temps, comme l'ajout) ; `HistoriqueConsultations`, `CorrespondanceEnCave`, `RappelDeDegustation`, `degustationsANoter` (fonctions pures, essais).
+- `VinBuDehors` garde la fiche du scan (appellation, garde, élevage, métadonnées d'apogée…) en ligne et dans la file hors ligne ; photo envoyée au stockage en arrière-plan ; `consumeBottle` accepte l'identifiant et le lieu de la dégustation ; relances par dégustation (`scheduleForTasting`, JSON d'avant relu tel quel), textes de la relance traduits.
+- Essais : modes, historique, correspondance, rappel, « À noter », fiche gardée, relances ; écrans Consulter et Déguster.
+
+### 🔧 Sous le capot (console d'administration, demande du 04/12)
 - **Hors moi** : une puce près des périodes écarte les comptes administrateurs de tous les chiffres (résumé, métriques, répartitions, personnes, erreurs, usages, économie, revenus pub, activation, catalogue) ; la période « 24 h » rejoint 7 j, 30 j, 90 j et 1 an.
 - **Vue d'ensemble** : bandeau « Dernières 24 h » (actifs, scans, erreurs, coût IA ; masqué quand tout est à zéro), écarts avec la période précédente sur les grands nombres et « À surveiller » (une baisse d'erreurs ou de coût en vert), section « Activation & rétention » (entonnoir arrivés → compte créé → une bouteille → une dégustation → revenu à J+7, et les personnes en difficulté), « Composition des caves » repliée ; tirer pour actualiser relit toute la console.
 - **Badges** sur les onglets Retours (à traiter) et Erreurs (ouvertes) ; huitième onglet **Catalogue & IA** : taux de cache du catalogue, santé des apogées par source (avec les anomalies), recherche Google et part des relais de modèles par tâche, dix dernières fiches écrites par le serveur.

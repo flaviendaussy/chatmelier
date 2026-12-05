@@ -1,0 +1,55 @@
+# Le recalcul des apogées du catalogue de production (05/12), lancé à la main.
+#
+# Le dépôt et ses journaux sont publics : la clé du service est lue dans le runner par l'API Management
+# (`SUPABASE_ACCESS_TOKEN`), masquée aussitôt, jamais imprimée ni passée en argument ; les rapports restent dans
+# $RUNNER_TEMP (aucun artefact) ; le résumé ne porte que des compteurs. Voir tool/ci/recalcul_apogees.py.
+#
+#   gh workflow run recalcul-apogees.yml -f apply=false -f limite=3          # fumée, à blanc
+#   gh workflow run recalcul-apogees.yml -f apply=true -f limite=0           # tout, en production
+name: Recalcul des apogées
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Écrire en production (sinon : à blanc)"
+        type: boolean
+        default: false
+      limite:
+        description: "Nombre de vins uniques (0 : tous)"
+        type: number
+        default: 0
+      seulement_sans_source:
+        description: "Sauter les vins déjà vérifiés (sources_web, ia_sommelier)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: recalcul-apogees
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  recalcul:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Les règles de l'apogée
+        run: python3 tool/recalculer_apogees_base.py --essais
+
+      - name: Le recalcul
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          APPLY: ${{ inputs.apply }}
+          LIMITE: ${{ inputs.limite }}
+          SANS_SOURCE: ${{ inputs.seulement_sans_source }}
+        run: |
+          options=(--concurrence 4)
+          [ "$APPLY" = "true" ] && options+=(--apply)
+          [ "$SANS_SOURCE" = "true" ] && options+=(--seulement-sans-source)
+          case "$LIMITE" in ''|*[!0-9]*) ;; 0) ;; *) options+=(--limite "$LIMITE") ;; esac
+          python3 tool/ci/recalcul_apogees.py "${options[@]}"

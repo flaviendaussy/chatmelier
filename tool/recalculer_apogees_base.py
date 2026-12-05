@@ -38,9 +38,11 @@ import os
 import re
 import sys
 import time
+import threading
 import unicodedata
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ANNEE = dt.date.today().year
@@ -372,6 +374,9 @@ def main():
     p.add_argument('--sortie', default=str(Path.home() / 'Documents' / 'Chatmelier' / 'recalcul_apogees'),
                    help='dossier du rapport (hors du dépôt : il contient des données de production)')
     p.add_argument('--essais', action='store_true', help='vérifier les règles sur des cas connus, puis sortir')
+    p.add_argument('--seulement-sans-source', action='store_true',
+                   help='sauter les vins déjà vérifiés en ligne ou par le sommelier (reprise d\'un lot interrompu)')
+    p.add_argument('--concurrence', type=int, default=1, help='appels à taches-ia en parallèle (1 à 6)')
     a = p.parse_args()
     if a.essais:
         return essais()
@@ -394,6 +399,14 @@ def main():
         print(f'Prix d\'achat non lus ({e}).', file=sys.stderr)
         prix_lus = {}
     groupes, gardes = groupes_a_traiter(vins)
+    deja = 0
+    if a.seulement_sans_source:
+        # Une reprise idempotente : un vin dont toutes les lignes ont déjà une source du serveur est laissé.
+        for k in list(groupes):
+            if all(((x.get('external_links') or {}).get('apogee_source') in ('sources_web', 'ia_sommelier')) for x in groupes[k]):
+                del groupes[k]
+                deja += 1
+        print(f'{deja} vins déjà vérifiés (sources_web ou ia_sommelier) laissés de côté.')
 
     def prix_du_groupe(k):
         p = [prix_lus[x['id']] for x in groupes[k] if x['id'] in prix_lus]
@@ -413,17 +426,20 @@ def main():
         print(f'Coût estimé : ~{total:.2f} $ (prix indicatifs en tête du script).')
         return 0
 
-    plan, lignes_rapport, total = [], [], 0.0
-    for i, k in enumerate(cles, 1):
+    plan, lignes_rapport, total, echecs_eval = [], [], 0.0, 0
+    verrou = threading.Lock()
+
+    def evaluer(i, k):
+        """Un vin unique : l'appel (avec ses nouveaux essais), puis sa ligne de plan et de rapport."""
         lignes = groupes[k]
         v = representant(lignes)
         tache = taches[k]
         try:
             rep = appeler(url, cle, tache, v, prix_du_groupe(k), garder=False)
         except Exception as e:  # noqa: BLE001 — un vin en échec n'arrête pas le lot
-            print(f'[{i}/{len(cles)}] {v.get("name")} {millesime(v)} : échec ({e})', file=sys.stderr)
-            continue
-        total += cout(rep, tache)
+            with verrou:
+                print(f'[{i}/{len(cles)}] {v.get("name")} {millesime(v)} : échec ({str(e)[:160]})', file=sys.stderr, flush=True)
+            return None
         r = (rep or {}).get('resultat') or {}
         nouvelle = valider_fenetre(v, r)
         source = 'sources_web' if tache == 'verifier_apogee' and rep.get('recherche') is True else 'ia_sommelier'
@@ -431,17 +447,30 @@ def main():
         lues = [s.get('titre') or s.get('url') for s in rep.get('sources') or [] if isinstance(s, dict)]
         meta = metadonnees({**r, 'apogee_sources': [x for x in lues if x]}, source)
         ancienne = {c: v.get(c) for c in CHAMPS}
-        plan.append({
+        entree = ({
             'ids': [x['id'] for x in lignes], 'nom': v.get('name'), 'producteur': v.get('producer'), 'millesime': millesime(v),
             'tache': tache, 'ancienne': ancienne, 'nouvelle': nouvelle, 'meta': meta,
             'grapes': cepages_propres(r.get('grapes')) or None,
             'elevage_type': elevage_lu(r.get('elevage_type')),
             'elevage_months': mois_d_elevage(r.get('elevage_months')),
         })
-        lignes_rapport.append([v.get('producer') or '', v.get('name') or '', v.get('cuvee_parcel') or '', millesime(v),
-                               v.get('wine_type') or '', len(lignes), tache, fenetre_txt(ancienne), fenetre_txt(nouvelle),
-                               source if nouvelle else 'rejetée', meta.get('apogee_confidence', ''), meta.get('apogee_note', '')])
-        print(f'[{i}/{len(cles)}] {v.get("name")} {millesime(v)} : {fenetre_txt(ancienne)} → {fenetre_txt(nouvelle)}')
+        ligne = [v.get('producer') or '', v.get('name') or '', v.get('cuvee_parcel') or '', millesime(v),
+                 v.get('wine_type') or '', len(lignes), tache, fenetre_txt(ancienne), fenetre_txt(nouvelle),
+                 source if nouvelle else 'rejetée', meta.get('apogee_confidence', ''), meta.get('apogee_note', '')]
+        with verrou:
+            print(f'[{i}/{len(cles)}] {v.get("name")} {millesime(v)} : {fenetre_txt(ancienne)} → {fenetre_txt(nouvelle)}', flush=True)
+        return entree, ligne, cout(rep, tache)
+
+    # En parallèle (05/12) : ~225 vins en quelques minutes ; l'ordre du plan reste celui des vins.
+    with ThreadPoolExecutor(max_workers=max(1, min(a.concurrence, 6))) as pool:
+        resultats = list(pool.map(lambda ik: evaluer(*ik), enumerate(cles, 1)))
+    for res in resultats:
+        if res is None:
+            echecs_eval += 1
+            continue
+        plan.append(res[0])
+        lignes_rapport.append(res[1])
+        total += res[2]
 
     dossier = Path(a.sortie).expanduser()
     dossier.mkdir(parents=True, exist_ok=True)
@@ -461,9 +490,16 @@ def main():
     (dossier / f'rapport_{horodatage}.md').write_text('\n'.join(md) + '\n')
     print(f'\nRapport : {dossier / f"rapport_{horodatage}.md"}\nPlan    : {dossier / f"plan_{horodatage}.json"}\n'
           f'Coût mesuré : ~{total:.2f} $.' + ('' if a.apply else ' Rien n\'a été écrit.'))
+    resume = {'vins_lus': len(vins), 'deja_verifies': deja, 'evalues': len(plan), 'echecs_evaluation': echecs_eval,
+              'fenetres_changees': changees, 'rejetees': sum(1 for x in plan if not x['nouvelle']),
+              'verifies_en_ligne': sum(1 for x in plan if (x.get('meta') or {}).get('apogee_source') == 'sources_web'),
+              'cout_usd': round(total, 2), 'applique': bool(a.apply)}
+    code = 0
     if a.apply:
-        return appliquer(url, cle, plan, dossier)
-    return 0
+        code, ecriture = appliquer(url, cle, plan, dossier, resume=True)
+        resume.update(ecriture)
+    (dossier / 'resume.json').write_text(json.dumps(resume, ensure_ascii=False))
+    return 1 if echecs_eval or code else 0
 
 
 def cellule(x):
@@ -494,7 +530,7 @@ def mois_d_elevage(m):
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
 
-def appliquer(url, cle, plan, dossier=None):
+def appliquer(url, cle, plan, dossier=None, resume=False):
     """Écrit le plan : toutes les lignes de chaque vin, `external_links` fusionné, jamais une apogée saisie.
     Une écriture qui échoue est notée et le lot continue ; un récapitulatif de reprise est écrit à la fin."""
     ecrites, echecs, ignorees = 0, [], 0
@@ -537,7 +573,10 @@ def appliquer(url, cle, plan, dossier=None):
         recap = Path(dossier or '.') / f'echecs_{dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")}.json'
         recap.write_text(json.dumps(echecs, ensure_ascii=False, indent=1))
         print(f'Reprise : relancer --apply sur un plan restreint à ces lignes ({recap}).')
-    return 1 if echecs else 0
+    code = 1 if echecs else 0
+    if resume:
+        return code, {'lignes_mises_a_jour': ecrites, 'lignes_laissees': ignorees, 'echecs_ecriture': len(echecs)}
+    return code
 
 
 def essais():

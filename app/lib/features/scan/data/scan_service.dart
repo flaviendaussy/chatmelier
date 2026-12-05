@@ -10,6 +10,8 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../auth/data/ai_cost_tracker_service.dart';
 import '../domain/scan_result.dart';
+import '../../cellar/domain/apogee.dart';
+import '../../cellar/domain/type_de_vin.dart';
 import 'label_image_optimizer.dart';
 import 'scan_cache_service.dart';
 import '../domain/region_contradiction.dart';
@@ -362,9 +364,14 @@ class ScanService {
         if (second['sub_region'] != null) 'sub_region': second['sub_region'],
         for (final cle in const [
           'ideal_drinking_start', 'ideal_drinking_end', 'peak_drinking_start', 'peak_drinking_end',
-          'apogee_note', 'apogee_confidence', 'grapes', 'tasting_notes', 'elevage_type', 'elevage_months',
+          'apogee_note', 'apogee_confidence', 'apogee_source', 'apogee_sources', 'garde_nm_ans',
+          'grapes', 'tasting_notes', 'elevage_type', 'elevage_months',
         ])
           if (second[cle] != null && (second[cle] is! List || (second[cle] as List).isNotEmpty)) cle: second[cle],
+        // Un sans-millésime du second : ses années vides effacent celles du premier (05/12).
+        if (second['garde_nm_ans'] != null) ...{
+          for (final cle in const ['ideal_drinking_start', 'ideal_drinking_end', 'peak_drinking_start', 'peak_drinking_end']) cle: null,
+        },
         // Vérifiée en ligne seulement si le serveur dit avoir vraiment cherché.
         if (second['ideal_drinking_start'] != null) 'is_verified_online': second['is_verified_online'] == true,
       };
@@ -393,7 +400,9 @@ class ScanService {
     AppLogger.info('SCAN_AI', 'Enriching wine data: $wineName ($vintage) by $producer');
 
     // 1. Check Supabase wine catalog cache (0 token cost if already enriched). La cuvée compte (04/12) :
-    // « Les Clos » et le village ne se gardent pas pareil.
+    // « Les Clos » et le village ne se gardent pas pareil. Pas de catalogue pour une recherche demandée
+    // (05/12) : la seconde source d'une contradiction retombait sur la ligne fautive.
+    if (!avecRecherche) {
     try {
       final cachedRows = await _client.rpc('find_cached_wine', params: {
         'p_producer': producer,
@@ -404,7 +413,12 @@ class ScanService {
       if (cachedRows is List && cachedRows.isNotEmpty) {
         final row = cachedRows.first as Map<String, dynamic>;
         final tastingNotes = row['tasting_notes'] as String?;
-        if (tastingNotes != null && tastingNotes.isNotEmpty) {
+        // Une ligne sans fenêtre pour un vin millésimé qui doit en avoir une ne vaut pas une description.
+        final sansFenetreAAvoir = vintage == null ||
+            !TypeDeVin.estUnVin(wineType ?? 'red') ||
+            Apogee.muteOxydatif('$wineName ${producer ?? ''} ${appellation ?? ''} ${wineType ?? ''}');
+        final fenetreUtile = sansFenetreAAvoir || row['ideal_drinking_start'] != null;
+        if (tastingNotes != null && tastingNotes.isNotEmpty && fenetreUtile) {
           AppLogger.info('SCAN_AI', 'Enrichment resolved from Supabase catalog cache for $wineName (0 API tokens consumed!)');
           return {
             'grapes': row['grapes'],
@@ -445,6 +459,7 @@ class ScanService {
     } catch (e) {
       AppLogger.debug('SCAN_AI', 'find_cached_wine check skipped: $e');
     }
+    }
 
     // Toute l'identité du vin (04/12) : sans le pays, la classification ou la cuvée, le sommelier estimait
     // la garde d'un vin générique.
@@ -470,7 +485,13 @@ class ScanService {
     final brut = r.ok ? r.donnees!['resultat'] : null;
     if (brut is Map) {
       // Le serveur dit s'il a vraiment cherché en ligne (04/12) : c'est la seule preuve d'une vérification.
-      return {...Map<String, dynamic>.from(brut), 'is_verified_online': avecRecherche && r.donnees!['recherche'] == true};
+      final cherche = avecRecherche && r.donnees!['recherche'] == true;
+      return {
+        ...Map<String, dynamic>.from(brut),
+        'is_verified_online': cherche,
+        if (cherche) 'apogee_source': 'sources_web',
+        if (cherche) 'apogee_sources': _titresDesSources(r.donnees!['sources']),
+      };
     }
     if (r.aDire != null) throw ErreurDite(r.aDire!);
 
@@ -563,17 +584,28 @@ class ScanService {
     }, delai: const Duration(seconds: 55));
     final brut = r.ok ? r.donnees!['resultat'] : null;
     if (brut is Map) {
-      final sources = r.donnees!['sources'];
+      final verifiee = r.donnees!['recherche'] == true;
       return {
         ...Map<String, dynamic>.from(brut),
-        'is_verified_online': r.donnees!['recherche'] == true,
-        if (sources is List && sources.isNotEmpty)
-          'apogee_sources': [for (final s in sources) if (s is Map && s['url'] is String) s['url'] as String],
+        'is_verified_online': verifiee,
+        'apogee_source': verifiee ? 'sources_web' : 'ia_sommelier',
+        if (verifiee) 'apogee_sources': _titresDesSources(r.donnees!['sources']),
       };
     }
     if (r.aDire != null) throw ErreurDite(r.aDire!);
     throw ErreurDite(tr('la vérification n\'a pas abouti. Réessayez dans un instant.', 'the check did not go through. Try again in a moment.'));
   }
+
+  /// Les sources lues par la recherche, par leur titre (le domaine) plutôt que par leur adresse : celles de
+  /// Google sont des redirections éphémères (05/12, comme `chercherSurLeWeb`).
+  static List<String> _titresDesSources(Object? sources) => [
+        if (sources is List)
+          for (final s in sources)
+            if (s is Map)
+              if ((s['titre'] is String && (s['titre'] as String).trim().isNotEmpty ? s['titre'] : s['url']) case final String t
+                  when t.trim().isNotEmpty)
+                t.trim(),
+      ];
 
   static Map<String, dynamic>? extractJsonFromText(String rawText) {
     String clean = rawText.trim();

@@ -438,6 +438,16 @@ class WineDrinkingWindowData {
     );
   }
 
+  /// Le texte d'une garde : « 8 à 42 ans (Apogée optimale : 2016 - 2033) », depuis les années mêmes de la
+  /// fenêtre — jamais des pics hors d'elle, toujours ceux du format.
+  static String texteDeGarde(int vintage, int debut, int fin, int p1, int p2) => tr(
+      '{minYears} à {maxYears} ans (Apogée optimale : {pStart} - {pEnd})', '{minYears} to {maxYears} years (peak: {pStart} - {pEnd})',
+      {'minYears': math.max(1, debut - vintage), 'maxYears': math.max(1, fin - vintage), 'pStart': p1, 'pEnd': p2});
+
+  /// La même fenêtre, son texte recomposé sur ses propres années.
+  WineDrinkingWindowData avecSonTexte() =>
+      _avec(drinkStart: drinkStart, drinkEnd: drinkEnd, peakStart: peakStart, peakEnd: peakEnd);
+
   WineDrinkingWindowData _avec({
     required int drinkStart,
     required int drinkEnd,
@@ -451,8 +461,9 @@ class WineDrinkingWindowData {
         drinkEnd: drinkEnd,
         peakStart: peakStart,
         peakEnd: peakEnd,
-        maxYear: maxYear,
-        agingPotentialText: agingPotentialText,
+        // Un magnum ou un jéroboam ne coupe plus sa courbe à droite (05/12).
+        maxYear: math.max(drinkEnd + 4, maxYear),
+        agingPotentialText: sansMillesime ? agingPotentialText : texteDeGarde(vintage, drinkStart, drinkEnd, peakStart, peakEnd),
         source: source,
         confiance: confiance,
         note: note,
@@ -574,16 +585,13 @@ class WineOenologyAdvisor {
     }
     final v = vintage;
 
-    String texte(int debut, int fin, int p1, int p2) => tr(
-        '{minYears} à {maxYears} ans (Apogée optimale : {pStart} - {pEnd})', '{minYears} to {maxYears} years (peak: {pStart} - {pEnd})',
-        {'minYears': math.max(1, debut - v), 'maxYears': math.max(1, fin - v), 'pStart': p1, 'pEnd': p2});
-
     WineDrinkingWindowData explicite(SourceApogee source) {
       final debut = explicitDrinkStart!;
       final fin = explicitDrinkEnd!;
       final span = (fin - debut).clamp(1, 100);
       final p1 = explicitPeakStart != null && explicitPeakStart >= v ? explicitPeakStart : debut + (span * 0.35).round();
       final p2 = explicitPeakEnd != null && explicitPeakEnd >= p1 ? explicitPeakEnd : debut + (span * 0.65).round();
+      // Le texte après le rangement des bornes : jamais un pic hors de la fenêtre (05/12).
       return WineDrinkingWindowData.ordonnee(
         vintage: v,
         drinkStart: debut,
@@ -591,11 +599,11 @@ class WineOenologyAdvisor {
         peakStart: p1,
         peakEnd: p2,
         annee: currentYear,
-        agingPotentialText: texte(debut, fin, p1, p2),
+        agingPotentialText: '',
         source: source,
         confiance: source == SourceApogee.utilisateur ? null : apogeeConfidence,
         note: source == SourceApogee.utilisateur ? null : apogeeNote,
-      );
+      ).avecSonTexte();
     }
 
     // 1. La personne.
@@ -650,11 +658,10 @@ class WineOenologyAdvisor {
       peakStart: p1,
       peakEnd: p2,
       annee: currentYear,
-      agingPotentialText: tr('{debut} à {fin} ans (Apogée optimale : {pStart} - {pEnd})', '{debut} to {fin} years (peak: {pStart} - {pEnd})',
-          {'debut': profil.debut, 'fin': profil.fin, 'pStart': p1, 'pEnd': p2}),
+      agingPotentialText: '',
       source: SourceApogee.estimationStyle,
       confiance: 'faible',
-    );
+    ).avecSonTexte();
   }
 
   /// La longévité estimée localement, en années depuis le millésime : le domaine nommé s'il est connu, sinon
@@ -713,7 +720,7 @@ class WineOenologyAdvisor {
           cuvee: cuveeParcel,
           type: wineType,
         ));
-    return base.fois(QualiteMillesime.facteur(regionVin?.id, vintage), suffixe: 'millesime');
+    return base.fois(QualiteMillesime.facteur(regionVin?.id, vintage, couleur: couleur), suffixe: 'millesime');
   }
 
   /// La fenêtre d'un vin sans millésime, comptée depuis [depuis] (son entrée en cave) sur [garde] ans :

@@ -361,6 +361,8 @@ class WineWorld {
     'de', 'du', 'des', 'd', 'l', 'le', 'la', 'les', 'a', 'b', 'bordeaux', 'medoc', 'haut', 'pauillac', 'margaux', 'saint', 'st', 'julien',
     'estephe', 'emilion', 'pomerol', 'pessac', 'leognan', 'graves', 'sauternes', 'barsac', 'aoc', 'aop', 'appellation', 'rouge', 'blanc',
     'controlee', 'protegee', 'red', 'white', 'wine', 'vintage', 'millesime', 'classes', 'en', 'mis', 'bouteille', 'au',
+    // Les rangs du classement de 1855 (05/12) : « Château Lynch-Bages 5e cru classé » reste Lynch-Bages.
+    '2e', '2eme', '3e', '3eme', '4e', '4eme', '5e', '5eme', 'deuxieme', 'troisieme', 'quatrieme', 'cinquieme', 'gcc', 'cc',
   };
 
   static bool _autreCruDuNom(String avant) => avant.split(' ').any((m) => m.isNotEmpty && !_titres.contains(m) && int.tryParse(m) == null);
@@ -392,13 +394,16 @@ class WineWorld {
     String? nom,
     String? producteur,
     String? type,
+    String? cuvee,
     List<String> cepages = const [],
   }) {
-    final duDomaine = reference(nom: nom, producteur: producteur, pays: pays)?.elevage;
+    // La même référence que la longévité (05/12) : cohérente avec la région et l'appellation, sans cuvée exclue.
+    final duDomaine =
+        reference(nom: nom, producteur: producteur, pays: pays, region: region, appellation: appellation, cuvee: cuvee)?.elevage;
     if (duDomaine != null) return duDomaine;
 
     final r = WineWorld.region(
-      pays: pays, region: region, appellation: appellation, cepages: cepages);
+      pays: pays, region: region, appellation: appellation, cepages: cepages, parCepage: false);
     return r?.elevagePour(_couleur(type));
   }
 
@@ -414,6 +419,7 @@ class WineWorld {
     if (t.contains('bulle') || t.contains('sparkl') || t.contains('effervesc')) {
       return 'sparkling';
     }
+    if (t.contains('orange')) return 'orange';
     if (t.contains('ros')) return 'rose';
     if (t.contains('blanc') || t.contains('white')) return 'white';
     return 'red';

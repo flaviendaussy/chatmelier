@@ -64,12 +64,19 @@ class AgingSimulatorEngine {
       'sparkling' => _Famille.bulles,
       'sweet' => _Famille.liquoreux,
       'fortified' => _Famille.mute,
+      'orange' => _Famille.orange,
       _ => _Famille.blanc,
     };
     final tannique = famille == _Famille.rouge || famille == _Famille.mute;
+    // Un vin orange a des tanins de macération, légers (05/12).
+    final tanninsLegers = famille == _Famille.orange;
 
     // 1. Le radar, déformé selon la maturité.
-    final simTannin = tannique ? (7.5 * math.exp(-0.06 * x)).clamp(2.0, 10.0) : 0.0;
+    final simTannin = tannique
+        ? (7.5 * math.exp(-0.06 * x)).clamp(2.0, 10.0)
+        : tanninsLegers
+            ? (3.5 * math.exp(-0.06 * x)).clamp(1.0, 5.0)
+            : 0.0;
     final simFreshFruit = (8.0 * math.exp(-0.08 * x)).clamp(1.5, 10.0);
     final simRipeFruit = (4.0 + 3.5 * math.sin((x / 15).clamp(0.0, 1.0) * math.pi)).clamp(2.0, 8.5);
     final simTertiary = (1.5 + (8.0 / (1.0 + math.exp(-0.35 * (x - 6))))).clamp(1.5, 9.5);
@@ -126,6 +133,9 @@ class AgingSimulatorEngine {
       (_Famille.liquoreux, 0) => (const Color(0xFFFFD54F), tr('Or jaune lumineux', 'Bright yellow gold')),
       (_Famille.liquoreux, 1) => (const Color(0xFFFFB300), tr('Or profond aux reflets ambrés', 'Deep gold with amber glints')),
       (_Famille.liquoreux, _) => (const Color(0xFFB8651B), tr('Ambre cuivré, presque acajou', 'Coppery amber, almost mahogany')),
+      (_Famille.orange, 0) => (const Color(0xFFE8A85C), tr('Orange ambré, reflets dorés', 'Amber orange with golden glints')),
+      (_Famille.orange, 1) => (const Color(0xFFD9893A), tr('Ambre cuivré, reflets orangés', 'Coppery amber with orange glints')),
+      (_Famille.orange, _) => (const Color(0xFFB8651B), tr('Ambre profond, presque thé', 'Deep amber, almost tea-coloured')),
       (_Famille.blanc, 0) => (const Color(0xFFE8F5E9), tr('Or pâle brillant aux reflets argentés', 'Bright pale gold with silver glints')),
       (_Famille.blanc, 1) => (const Color(0xFFFFD54F), tr('Or paille lumineux, belle brillance', 'Luminous straw gold, lovely brilliance')),
       (_Famille.blanc, _) => (const Color(0xFFFFB300), tr('Or cuivré intense aux nuances de topaze', 'Deep coppery gold with topaz hints')),
@@ -133,7 +143,25 @@ class AgingSimulatorEngine {
 
     // 4. Arômes et bouche.
     final blancOuBulles = famille == _Famille.blanc || famille == _Famille.bulles || famille == _Famille.rose;
-    final (String primary, String tertiary, String palate) = switch (stade) {
+    final (String primary, String tertiary, String palate) = famille == _Famille.orange
+        ? switch (stade) {
+            0 => (
+                tr('Écorce d\'orange, abricot sec, fleurs séchées', 'Orange peel, dried apricot, dried flowers'),
+                tr('Thé noir naissant, épices douces', 'Early black tea, sweet spice'),
+                tr('Tanins fins de macération, belle tension', 'Fine skin-contact tannins, lovely tension'),
+              ),
+            1 => (
+                tr('Orange confite, coing, noix', 'Candied orange, quince, walnut'),
+                tr('Thé fumé, cannelle, cire', 'Smoked tea, cinnamon, beeswax'),
+                tr('Texture ample, tanins fondus et salivants', 'Broad texture, melted, mouth-watering tannins'),
+              ),
+            _ => (
+                tr('Fruits secs, écorce confite', 'Dried fruit, candied peel'),
+                tr('Thé, épices, notes oxydatives', 'Tea, spice, oxidative notes'),
+                tr('Matière patinée, finale longue et sèche', 'Mellow texture, a long dry finish'),
+              ),
+          }
+        : switch (stade) {
       0 => (
           famille == _Famille.liquoreux
               ? tr('Abricot, mangue, fleur d\'acacia', 'Apricot, mango, acacia blossom')
@@ -190,4 +218,4 @@ class AgingSimulatorEngine {
   }
 }
 
-enum _Famille { rouge, blanc, rose, bulles, liquoreux, mute }
+enum _Famille { rouge, blanc, rose, bulles, liquoreux, mute, orange }

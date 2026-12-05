@@ -745,6 +745,11 @@ class CellarRepository {
           if (peakDrinkingStart != null) 'peak_drinking_start': peakDrinkingStart,
           if (peakDrinkingEnd != null) 'peak_drinking_end': peakDrinkingEnd,
           if (estimatedMarketValue != null) 'estimated_market_value': estimatedMarketValue,
+          // D'où vient l'apogée, et l'élevage (05/12) : sans eux, une estimation hors ligne devenait, à la
+          // synchronisation, une fenêtre du sommelier.
+          if (apogee != null && apogee.isNotEmpty) 'apogee': apogee,
+          if (elevageType != null) 'elevage_type': elevageType,
+          if (elevageMonths != null) 'elevage_months': elevageMonths,
         },
       ));
 
@@ -1008,9 +1013,9 @@ class CellarRepository {
     if (patch.isEmpty || wineId.startsWith('temp_')) return;
     final ligne = await _client.from('wines').select('external_links').eq('id', wineId).maybeSingle();
     final avant = ligne?['external_links'];
-    await _client.from('wines').update({
-      'external_links': {if (avant is Map) ...Map<String, dynamic>.from(avant), ...patch},
-    }).eq('id', wineId);
+    // Une clé à nul dans [patch] est retirée (une note ou des sources qui ne valent plus).
+    final fusion = {if (avant is Map) ...Map<String, dynamic>.from(avant), ...patch}..removeWhere((_, v) => v == null);
+    await _client.from('wines').update({'external_links': fusion}).eq('id', wineId);
   }
 
   Future<void> addBottleQuantity({

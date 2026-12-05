@@ -30,6 +30,17 @@ class QualiteMillesime {
       {1990, 1999, 2001, 2005, 2009, 2010, 2015, 2016, 2019},
       {1992, 1993, 2002, 2008, 2013, 2014, 2021, 2024},
     ),
+    // Le Sauternes suit son botrytis, pas le millésime des rouges : 2007 et 2011 grands, 2000 et 2012
+    // pluvieux (05/12).
+    'sauternes': (
+      {1990, 1997, 2001, 2005, 2007, 2009, 2010, 2011, 2015},
+      {1991, 1992, 1993, 2000, 2012},
+    ),
+    // Les blancs de Bourgogne et de Chablis : 2014 et 2017 grands, quand les rouges étaient légers (05/12).
+    'bourgogne_blanc': (
+      {1996, 2002, 2008, 2010, 2014, 2017, 2020},
+      {2003, 2021, 2024},
+    ),
     'champagne': (
       {1990, 1995, 1996, 2002, 2004, 2008, 2012, 2019},
       {1991, 1993, 1994, 1997, 2001, 2003, 2011, 2017, 2021},
@@ -86,9 +97,14 @@ class QualiteMillesime {
         _ => null,
       };
 
-  /// Le facteur de garde du [millesime] dans la région [regionId] : 0,85, 1 ou 1,15.
-  static double facteur(String? regionId, int? millesime) {
-    final zone = zoneDe(regionId);
+  /// Le facteur de garde du [millesime] dans la région [regionId] : 0,85, 1 ou 1,15. [couleur] ('red',
+  /// 'white', 'sweet'…) départage les zones où rouges, blancs et liquoreux n'ont pas les mêmes années.
+  static double facteur(String? regionId, int? millesime, {String? couleur}) {
+    var zone = zoneDe(regionId);
+    if (regionId == 'fr_sauternes' || (zone == 'bordeaux' && couleur == 'sweet')) zone = 'sauternes';
+    if (regionId == 'fr_chablis' || (zone == 'bourgogne' && (couleur == 'white' || couleur == 'sparkling'))) {
+      zone = 'bourgogne_blanc';
+    }
     if (zone == null || millesime == null) return classique;
     final (grandes, precoces) = _table[zone]!;
     if (grandes.contains(millesime)) return grandeGarde;

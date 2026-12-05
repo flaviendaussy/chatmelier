@@ -18,6 +18,7 @@ import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/bottle_size.dart';
 import '../../cellar/domain/wine.dart';
+import '../../cellar/domain/type_de_vin.dart';
 import 'est_ce_pour_moi.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../data/scan_service.dart';
@@ -1017,18 +1018,33 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         nom: _nameCtrl.text.trim(),
       );
       final alcool = double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.')) ?? scan?.alcoholPct;
+      // Un spiritueux, une liqueur, un muté oxydatif n'ont pas d'apogée : rien d'estimé, rien de redemandé (05/12).
+      final sansFenetre = Wine(
+        id: '',
+        name: identite.nom,
+        producer: identite.producteur,
+        type: _wineType,
+        country: identite.pays ?? '',
+        region: identite.region ?? '',
+        appellation: identite.appellation,
+        cuveeParcel: scan?.cuveeParcel,
+        vintage: vintage,
+      ).sansFenetreDeGarde;
       Map<String, int>? fenetre;
       Map<String, dynamic>? apogee;
-      if (scan != null && scan.vintage == vintage) {
+      if (scan != null && scan.vintage == vintage && !sansFenetre) {
         final lu = scan.toJson();
         fenetre = Apogee.fenetreValidee(lu,
             vintage: vintage, type: _wineType, appellation: identite.appellation, classification: scan.classification, elevageType: scan.elevageType);
         if (fenetre != null || (vintage == null && scan.gardeNmAns != null)) {
-          apogee = Apogee.metadonnees(lu, source: scan.isVerifiedOnline ? SourceApogee.sourcesWeb : SourceApogee.iaSommelier);
+          // La vraie source du scan (05/12) : une estimation reste une estimation, une vérification le reste.
+          final source = SourceApogee.depuis(scan.apogeeSource) ??
+              (scan.isVerifiedOnline ? SourceApogee.sourcesWeb : SourceApogee.iaSommelier);
+          apogee = Apogee.metadonnees(lu, source: source == SourceApogee.utilisateur ? SourceApogee.iaSommelier : source);
         }
       }
-      final millesimeSaisi = scan != null && vintage != null && scan.vintage != vintage;
-      if (fenetre == null && vintage != null) {
+      final millesimeSaisi = scan != null && vintage != null && scan.vintage != vintage && !sansFenetre;
+      if (fenetre == null && vintage != null && !sansFenetre) {
         final estimee = WineOenologyAdvisor.computeDrinkingWindow(
           wineType: _wineType,
           vintage: vintage,
@@ -1065,6 +1081,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         country: _countryCtrl.text.trim().isEmpty ? null : _countryCtrl.text.trim(),
         region: _regionCtrl.text.trim().isEmpty ? null : _regionCtrl.text.trim(),
         appellation: _appellationCtrl.text.trim().isEmpty ? null : _appellationCtrl.text.trim(),
+        subRegion: scan?.subRegion,
         classification: _scanResult?.classification,
         cuveeParcel: _scanResult?.cuveeParcel,
         alcoholPct: alcool,
@@ -1095,23 +1112,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // Sans réseau, ou si le serveur refuse : la bouteille attend sur le téléphone, avec sa photo.
       final enAttente = bottle.id.startsWith('temp_');
 
-      // Le millésime a été saisi ou changé après le scan : le serveur reprend l'apogée avec lui, en
-      // arrière-plan — vérifiée en ligne pour un vin à enjeu, sinon par le sommelier (04/12).
-      if (millesimeSaisi && !enAttente && bottle.wine != null) {
-        unawaited(_reprendreLApogee(
-          conteneur,
-          cellarId: cellarId,
-          wineId: bottle.wine!.id,
-          vintage: vintage,
-          pays: identite.pays,
-          region: identite.region,
-          appellation: identite.appellation,
-          producteur: identite.producteur,
-          nom: identite.nom,
-          alcool: alcool,
-          prix: price,
-        ));
-      }
 
       // Upload photo to Supabase storage in background if present
       if (!enAttente && (widget.imagePath.isNotEmpty || widget.imageBytes != null)) {
@@ -1128,6 +1128,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         } catch (photoErr) {
           AppLogger.warning('REVIEW_SCREEN', 'Photo upload failed but bottle was created: $photoErr');
         }
+      }
+
+      // Le millésime a été saisi ou changé après le scan : le serveur reprend l'apogée avec lui, en
+      // arrière-plan — vérifiée en ligne pour un vin à enjeu, sinon par le sommelier (04/12). Après la photo
+      // (05/12) : les deux écrivent `external_links`, l'une après l'autre.
+      if (millesimeSaisi && !enAttente && bottle.wine != null) {
+        unawaited(_reprendreLApogee(
+          conteneur,
+          cellarId: cellarId,
+          wineId: bottle.wine!.id,
+          vintage: vintage,
+          pays: identite.pays,
+          region: identite.region,
+          appellation: identite.appellation,
+          producteur: identite.producteur,
+          nom: identite.nom,
+          alcool: alcool,
+          prix: price,
+        ));
       }
 
       // Invalidate bottles and cellars cache immediately.
@@ -1197,6 +1216,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       final enjeu = Apogee.estUnVinAEnjeu(
         vintage: vintage,
         type: _wineType,
+        spiritueux: TypeDeVin.estUnVin(_wineType) == false,
         nom: nom,
         producteur: producteur,
         cuvee: scan?.cuveeParcel,
@@ -1235,16 +1255,32 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               alcoholPct: alcool,
               purchasePrice: prix,
             );
-      final fenetre = Apogee.fenetreValidee(r, vintage: vintage, type: _wineType, appellation: appellation, classification: scan?.classification);
+      final elevage = Apogee.elevageLu(r['elevage_type']);
+      final fenetre = Apogee.fenetreValidee(r,
+          vintage: vintage,
+          type: _wineType,
+          appellation: appellation,
+          classification: scan?.classification,
+          elevageType: elevage ?? scan?.elevageType);
       if (fenetre == null) return;
       final supabase = conteneur.read(supabaseProvider);
-      final elevage = Apogee.elevageLu(r['elevage_type']);
+      // Entre-temps, la personne a pu écrire son apogée : elle reste sacrée (05/12).
+      final actuelle = await supabase.from('wines').select('user_overrides, external_links').eq('id', wineId).maybeSingle();
+      final liens = actuelle?['external_links'];
+      final saisies = [
+        if (actuelle?['user_overrides'] is List) ...(actuelle!['user_overrides'] as List).map((e) => '$e'),
+        if (liens is Map && liens['user_overrides'] is List) ...(liens['user_overrides'] as List).map((e) => '$e'),
+      ];
+      if (Apogee.saisieParLaPersonne(saisies) || (liens is Map && liens['apogee_source'] == 'utilisateur')) return;
+      final mois = r['elevage_months'] is int && (r['elevage_months'] as int) >= 0 && (r['elevage_months'] as int) <= 600
+          ? r['elevage_months'] as int
+          : null;
       await supabase.from('wines').update({
         ...fenetre,
-        if ((scan?.grapes.isEmpty ?? true) && r['grapes'] is List && (r['grapes'] as List).isNotEmpty)
-          'grapes': [for (final g in (r['grapes'] as List)) Grape.fromJson(g).toJson()],
+        if ((scan?.grapes.isEmpty ?? true) && r['grapes'] is List && (r['grapes'] as List).any((g) => g != null))
+          'grapes': [for (final g in (r['grapes'] as List)) if (g != null) Grape.fromJson(g).toJson()],
         if (elevage != null && scan?.elevageType == null) 'elevage_type': elevage,
-        if (r['elevage_months'] is num && scan?.elevageMonths == null) 'elevage_months': (r['elevage_months'] as num).toInt(),
+        if (mois != null && scan?.elevageMonths == null) 'elevage_months': mois,
       }).eq('id', wineId);
       await conteneur.read(cellarRepositoryProvider).fusionnerLiensExternes(wineId, Apogee.metadonnees(r, source: Apogee.sourceDe(r)));
       notifyCellarChangedIn(conteneur, cellarId);

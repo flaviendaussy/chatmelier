@@ -328,7 +328,9 @@ class Wine {
       vintage: (json['vintage'] as num?)?.toInt() ?? int.tryParse(json['vintage']?.toString() ?? ''),
       alcoholPct: alcohol,
       grapes: (json['grapes'] as List<dynamic>?)
-          ?.map((g) => Grape.fromJson(g as Map<String, dynamic>))
+          ?.where((g) => g != null)
+          // Un cépage rangé en chaîne (« Merlot ») ne fait plus planter la fiche (05/12).
+          .map((g) => Grape.fromJson(g))
           .toList() ?? const [],
       tastingNotes: json['tasting_notes'] as String?,
       drinkStart: (json['ideal_drinking_start'] as num?)?.toInt(),

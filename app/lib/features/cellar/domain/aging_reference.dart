@@ -150,7 +150,7 @@ class AgingReference {
       'grand cru', 'gran reserva', 'premier grand cru', '1er grand cru',
       'grand cru classe', 'cru classe', 'gran seleccion', 'gran selezione',
       'vendanges tardives', 'selection de grains',
-      'trockenbeerenauslese', 'beerenauslese', 'vintage port',
+      'trockenbeerenauslese', 'beerenauslese', 'vintage port', 'porto vintage',
       'garrafeira', 'vin jaune', 'chateau-chalon', 'chateau chalon',
     ];
     for (final m in sommet) {
@@ -245,7 +245,7 @@ class AgingReference {
   /// Normalise le type en une couleur connue de la table.
   static String _couleurDe(String? type) {
     final t = _norm(type);
-    if (t.contains('fortifi') || t.contains('mute') || t.contains('vdn')) {
+    if (t.contains('fortifi') || t.contains('mute') || t.contains('vdn') || t.contains('porto') || t.contains('sherry')) {
       return 'fortified';
     }
     if (t.contains('moelleux') ||

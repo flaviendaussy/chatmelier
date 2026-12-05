@@ -246,6 +246,8 @@ const List<RegionVin> regionsEurope = [
       ReferenceVin(nom: 'Château Musar', alias: ['musar'],
           certitude: Certitude.verifiee,
           exclus: ['jeune', 'hochar'],
+          // Le rouge, et le blanc par sa propre garde : un Musar rosé n'a pas quarante ans (05/12).
+          couleurs: {'red'},
           longevite: AgingProfile(id: 'musar', libelle: 'Château Musar',
               debut: 8, picDebut: 15, picFin: 32, fin: 42),
           longevitesParCouleur: {
@@ -262,7 +264,7 @@ const List<RegionVin> regionsEurope = [
     pays: 'Géorgie',
     nom: 'Kakhétie',
     alias: ['kakheti', 'kakhetie', 'kakhetia', 'kindzmarauli', 'mukuzani', 'napareuli', 'tsinandali', 'khvanchkara',
-      'teliani', 'akhasheni', 'saperavi'],
+      'teliani', 'akhasheni', 'saperavi', 'georgie', 'georgia'],
     cepages: ['Saperavi', 'Rkatsiteli', 'Mtsvane', 'Kisi'],
     longevites: {
       // Le saperavi, rouge tinctorial et acide, se garde ; le blanc en qvevri (ambré) se lit comme un orange.

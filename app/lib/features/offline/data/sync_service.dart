@@ -382,6 +382,12 @@ class SyncService {
         if (peakDrinkingEnd != null) 'peak_drinking_end': peakDrinkingEnd,
         if (estimatedMarketValue != null) 'estimated_market_value': estimatedMarketValue,
         if (grapes != null && grapes.isNotEmpty) 'grapes': grapes,
+        // L'apogée garde sa source, l'élevage le sien (05/12).
+        if (data['apogee'] is Map && (data['apogee'] as Map).isNotEmpty)
+          'external_links': Map<String, dynamic>.from(data['apogee'] as Map),
+        if (data['elevage_type'] is String) 'elevage_type': data['elevage_type'],
+        if (data['elevage_months'] is int && (data['elevage_months'] as int) >= 0 && (data['elevage_months'] as int) <= 600)
+          'elevage_months': data['elevage_months'],
       });
     }
 

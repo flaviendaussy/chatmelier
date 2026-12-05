@@ -106,7 +106,9 @@ class Apogee {
   static final _oxydatif = RegExp(
     r"\b(tawny|colheita|madere|madeira|sercial|verdelho|bual|boal|malmsey|malvasia de madeira|sherry|xeres|jerez|fino|"
     r"manzanilla|amontillado|oloroso|palo cortado|pedro ximenez|marsala|rancio|hors d'age|ambre|tuile|vermouth|vermut|"
-    r"pineau des charentes|floc de gascogne|macvin|ratafia|\d{2} (ans|year|years|anos|anni)( old)?)\b",
+    r"pineau des charentes|floc de gascogne|macvin|ratafia)\b"
+    // Une durée d'âge, avec ou sans tiret : « 10 ans », « 20-year-old » (05/12).
+    r"|\b\d{2}[\s-]*(ans|years?|anos|años|anni)([\s-]*old)?\b",
   );
 
   /// La garde d'un vin sans millésime, en années après son entrée en cave (04/12) : quatre pour un
@@ -144,30 +146,48 @@ class Apogee {
   }) {
     if (vintage == null || spiritueux) return false;
     final couleur = AgingReference.couleurDe(type);
+    final typeNorme = sansAccents(type ?? '').trim();
+    if (const {'vermouth', 'vermut', 'liqueur', 'spirit', 'spiritueux'}.contains(typeNorme)) return false;
     final texte = sansAccents('${nom ?? ''} ${producteur ?? ''} ${cuvee ?? ''} ${appellation ?? ''} '
-        '${classification ?? ''} ${region ?? ''}');
+        '${classification ?? ''} ${region ?? ''} ${type ?? ''}');
     if ((couleur == 'fortified' || couleur == 'sweet') && muteOxydatif(texte)) return false;
+    // Les icônes et le prix d'abord (05/12) : Sassicaia, Masseto, Tignanello (IGT), la Grange des Pères ou
+    // Trévallon (IGP), un Bandol rosé à 25 € en valent la peine. Même ordre que bloc_apogee.ts.
+    if (_icones.hasMatch(texte)) return true;
+    final ref = WineWorld.reference(nom: nom, producteur: producteur, pays: pays, region: region, appellation: appellation, cuvee: cuvee);
+    final longevite = ref?.longevitePour(couleur);
+    if (longevite != null && longevite.fin >= 25) return true;
+    if (prix != null && prix >= 25) return true;
     if (couleur == 'rose' || _vinDePays(texte)) return false;
     final an = annee ?? DateTime.now().year;
     if (an - vintage >= 5) return true;
-    if (prix != null && prix >= 25) return true;
     if (_grandTerroir(texte, couleur)) return true;
-    final ref = WineWorld.reference(nom: nom, producteur: producteur, pays: pays, region: region, appellation: appellation, cuvee: cuvee);
-    final longevite = ref?.longevitePour(couleur);
-    return longevite != null && longevite.fin >= 25;
+    if (couleur == 'red' && RegExp(r'\bbandol\b').hasMatch(texte)) return true;
+    return RegExp(r'\bribera del duero\b').hasMatch(texte) && RegExp(r'\breserva\b').hasMatch(texte);
   }
 
+  /// Les domaines de garde que le nom seul désigne (la même liste que bloc_apogee.ts).
+  static final _icones = RegExp(r'\b(musar|petrus|latour|lafite|mouton rothschild|haut brion|haut-brion|cheval blanc|ausone|yquem|'
+      r'romanee conti|romanee-conti|vega sicilia|pingus|sassicaia|masseto|monfortino|penfolds grange|hill of grace|'
+      r'opus one|screaming eagle|krug|dom perignon|tondonia|rayas|chave|egon muller|scharzhofberger)\b');
+
+  /// Un grand terroir, un classement, une mention de garde — sans les faux amis : Crozes-Hermitage, l'AOC
+  /// Saint-Émilion grand cru (sans classement), les crus classés de Provence en blanc et rosé (05/12).
   static bool _grandTerroir(String t, String couleur) {
-    if (RegExp(r"\b(cru classe|grand cru|1er cru|premier cru|premier grand cru|barolo|barbaresco|brunello|hermitage|"
-            r"cote rotie|cote-rotie|cornas|chateauneuf du pape|chateauneuf-du-pape|sauternes|barsac|tokaj|tokaji|"
-            r"trockenbeerenauslese|beerenauslese|vintage port|gran reserva|champagne)\b")
+    if (RegExp(r'\b(1er cru|premier cru|premier grand cru|grand cru classe|barolo|barbaresco|brunello|cote rotie|cote-rotie|'
+            r'cornas|chateauneuf du pape|chateauneuf-du-pape|sauternes|barsac|tokaj|tokaji|trockenbeerenauslese|beerenauslese|'
+            r'vintage port|porto vintage|gran reserva|champagne)\b')
         .hasMatch(t)) {
       return true;
     }
-    if (couleur == 'red' && RegExp(r'\bbandol\b').hasMatch(t)) return true;
-    if (RegExp(r'\bribera del duero\b').hasMatch(t) && RegExp(r'\breserva\b').hasMatch(t)) return true;
-    return false;
+    if (RegExp(r'\bhermitage\b').hasMatch(t.replaceAll(RegExp(r'crozes[\s-]+hermitage'), ' '))) return true;
+    if (RegExp(r'\bgrand cru\b').hasMatch(t.replaceAll(RegExp(r'saint[\s-]+emilion[\s-]+grand[\s-]+cru(?![\s-]+classe)'), ' '))) {
+      return true;
+    }
+    final provence = t.contains('provence') && (couleur == 'white' || couleur == 'rose');
+    return !provence && RegExp(r'\bcru classe\b').hasMatch(t);
   }
+
 
   /// Les contenants d'élevage reconnus.
   static const contenants = {'inox', 'beton', 'barrique', 'foudre', 'amphore', 'oeuf', 'bouteille'};

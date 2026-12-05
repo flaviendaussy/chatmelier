@@ -8,6 +8,42 @@ import 'wine_world_model.dart';
 const List<RegionVin> regionsFrance = [
   // Les crémants en tête (04/12) : « Crémant d'Alsace » était pris pour un blanc tranquille d'Alsace,
   // « Crémant de Bourgogne » pour un bourgogne. Seul le mot « crémant » les désigne : rien d'autre ne le porte.
+  // Le Jura avant les crémants (05/12) : son crémant a sa propre garde, que le mot « crémant » masquait.
+  RegionVin(
+    id: 'fr_jura',
+    pays: 'France',
+    nom: 'Jura',
+    elevages: {'white': Elevage(ContenantElevage.foudre, 30),
+      'red': Elevage(ContenantElevage.foudre, 14)},
+    alias: ['arbois', 'chateau-chalon', 'cotes du jura', 'l\'etoile',
+      'cremant du jura', 'jura', 'arbois pupillin', 'vin de paille', 'macvin'],
+    cepages: ['Savagnin', 'Chardonnay', 'Poulsard', 'Trousseau'],
+    longevites: {
+      // Le blanc ouillé ; le vin jaune passe par le rang « sommet » (voir rangDe).
+      'white': AgingProfile(id: 'jura_blanc', libelle: 'Jura blanc',
+          debut: 1, picDebut: 3, picFin: 8, fin: 12),
+      'red': AgingProfile(id: 'jura_rouge', libelle: 'Jura rouge',
+          debut: 2, picDebut: 4, picFin: 10, fin: 15),
+      'sparkling': AgingProfile(id: 'cremant_jura', libelle: 'Crémant du Jura',
+          debut: 1, picDebut: 2, picFin: 5, fin: 8),
+      // Le vin de paille, liquoreux de raisins passerillés (04/12).
+      'sweet': AgingProfile(id: 'jura_paille', libelle: 'Vin de paille',
+          debut: 3, picDebut: 8, picFin: 30, fin: 50),
+      'rose': AgingProfile(id: 'jura_rose', libelle: 'Jura rosé',
+          debut: 0, picDebut: 1, picFin: 2, fin: 4),
+    },
+    references: [
+      ReferenceVin(nom: 'Domaine Jean Macle', alias: ['macle'],
+          // Le vin jaune est réputé quasi immortel, mais je n'ai pas de source sous la
+          // main : la fenêtre reste bien au-dessus de sa catégorie sans affirmer le
+          // siècle qu'on lui prête couramment.
+          longevite: AgingProfile(id: 'macle', libelle: 'Château-Chalon',
+              debut: 5, picDebut: 15, picFin: 30, fin: 38),
+          elevage: Elevage(ContenantElevage.foudre, 75, impose: true)),
+      ReferenceVin(nom: 'Domaine Ganevat', alias: ['ganevat']),
+      ReferenceVin(nom: 'Domaine Tissot', alias: ['stephane tissot']),
+    ],
+  ),
   RegionVin(
     id: 'fr_cremants',
     pays: 'France',
@@ -15,7 +51,7 @@ const List<RegionVin> regionsFrance = [
     elevages: {'*': Elevage(ContenantElevage.bouteille, 9, impose: true)},
     alias: ['cremant', 'cremant de loire', 'cremant de bourgogne',
       'cremant de limoux', 'blanquette', 'vin mousseux', 'cremant de bordeaux',
-      'cremant d\'alsace', 'cremant du jura', 'cremant de savoie', 'cremant de die'],
+      'cremant d\'alsace', 'cremant de savoie', 'cremant de die'],
     longevites: {'*': AgingProfile(id: 'cremant', libelle: 'Crémant',
         debut: 0, picDebut: 1, picFin: 4, fin: 6)},
   ),
@@ -457,7 +493,9 @@ const List<RegionVin> regionsFrance = [
       ReferenceVin(nom: 'E. Guigal', alias: ['guigal'], raison: RaisonDePresence.lesDeux),
       // La « Sélection » (négoce) et ses cuvées ne sont pas l'Hermitage du domaine (04/12).
       ReferenceVin(nom: 'Jean-Louis Chave', certitude: Certitude.verifiee, alias: ['chave'],
-          exclus: ['selection', 'mon coeur', 'offerus', 'silene', 'circa', 'blanche', 'celeste'],
+          // Son Saint-Joseph se garde moins que l'Hermitage ; la longévité est celle du rouge (05/12).
+          exclus: ['selection', 'mon coeur', 'offerus', 'silene', 'circa', 'blanche', 'celeste', 'saint-joseph', 'saint joseph'],
+          couleurs: {'red'},
           longevite: AgingProfile(id: 'chave', libelle: 'Chave Hermitage',
               debut: 8, picDebut: 15, picFin: 35, fin: 50),
           elevage: Elevage(ContenantElevage.foudre, 18)),
@@ -814,41 +852,6 @@ const List<RegionVin> regionsFrance = [
       ReferenceVin(nom: 'Domaine Weinbach'),
       ReferenceVin(nom: 'Trimbach', raison: RaisonDePresence.lesDeux),
       ReferenceVin(nom: 'Hugel', raison: RaisonDePresence.lesDeux),
-    ],
-  ),
-  RegionVin(
-    id: 'fr_jura',
-    pays: 'France',
-    nom: 'Jura',
-    elevages: {'white': Elevage(ContenantElevage.foudre, 30),
-      'red': Elevage(ContenantElevage.foudre, 14)},
-    alias: ['arbois', 'chateau-chalon', 'cotes du jura', 'l\'etoile',
-      'cremant du jura', 'jura', 'arbois pupillin', 'vin de paille', 'macvin'],
-    cepages: ['Savagnin', 'Chardonnay', 'Poulsard', 'Trousseau'],
-    longevites: {
-      // Le blanc ouillé ; le vin jaune passe par le rang « sommet » (voir rangDe).
-      'white': AgingProfile(id: 'jura_blanc', libelle: 'Jura blanc',
-          debut: 1, picDebut: 3, picFin: 8, fin: 12),
-      'red': AgingProfile(id: 'jura_rouge', libelle: 'Jura rouge',
-          debut: 2, picDebut: 4, picFin: 10, fin: 15),
-      'sparkling': AgingProfile(id: 'cremant_jura', libelle: 'Crémant du Jura',
-          debut: 1, picDebut: 2, picFin: 5, fin: 8),
-      // Le vin de paille, liquoreux de raisins passerillés (04/12).
-      'sweet': AgingProfile(id: 'jura_paille', libelle: 'Vin de paille',
-          debut: 3, picDebut: 8, picFin: 30, fin: 50),
-      'rose': AgingProfile(id: 'jura_rose', libelle: 'Jura rosé',
-          debut: 0, picDebut: 1, picFin: 2, fin: 4),
-    },
-    references: [
-      ReferenceVin(nom: 'Domaine Jean Macle', alias: ['macle'],
-          // Le vin jaune est réputé quasi immortel, mais je n'ai pas de source sous la
-          // main : la fenêtre reste bien au-dessus de sa catégorie sans affirmer le
-          // siècle qu'on lui prête couramment.
-          longevite: AgingProfile(id: 'macle', libelle: 'Château-Chalon',
-              debut: 5, picDebut: 15, picFin: 30, fin: 38),
-          elevage: Elevage(ContenantElevage.foudre, 75, impose: true)),
-      ReferenceVin(nom: 'Domaine Ganevat', alias: ['ganevat']),
-      ReferenceVin(nom: 'Domaine Tissot', alias: ['stephane tissot']),
     ],
   ),
   RegionVin(

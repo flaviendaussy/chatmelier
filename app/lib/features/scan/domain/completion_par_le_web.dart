@@ -86,6 +86,11 @@ class CompletionParLeWeb {
     final fenetreWeb = web.idealDrinkingStart != null || web.peakDrinkingStart != null;
     final fenetreLue = lu.idealDrinkingStart != null || lu.peakDrinkingStart != null;
     final fenetre = prendre(!fenetreLue, fenetreWeb) ? web : lu;
+    final fenetreDuWeb = identical(fenetre, web) && fenetreWeb;
+    // La fenêtre et ce qui la qualifie voyagent ensemble (05/12) : venue du web avec des sources, elle est
+    // vérifiée en ligne ; restée celle de la lecture, elle garde sa source.
+    final sourcesDeLaFenetre = fenetreDuWeb ? {...web.apogeeSources, ...sources}.toList() : lu.apogeeSources;
+    final verifieeEnLigne = fenetreDuWeb ? (web.isVerifiedOnline || sources.isNotEmpty) : lu.isVerifiedOnline;
     return ScanResult(
       name: lu.name,
       producer: texte(domaineLu, web.producer) ?? lu.producer,
@@ -113,6 +118,14 @@ class CompletionParLeWeb {
       fromCache: lu.fromCache,
       detectedQuantity: lu.detectedQuantity,
       packagingType: lu.packagingType,
+      isVerifiedOnline: verifieeEnLigne,
+      apogeeSource: fenetreDuWeb ? (verifieeEnLigne ? 'sources_web' : (web.apogeeSource ?? 'ia_sommelier')) : lu.apogeeSource,
+      apogeeSources: sourcesDeLaFenetre,
+      apogeeNote: fenetreDuWeb ? (web.apogeeNote ?? lu.apogeeNote) : (lu.apogeeNote ?? web.apogeeNote),
+      apogeeConfidence: fenetreDuWeb ? (web.apogeeConfidence ?? lu.apogeeConfidence) : (lu.apogeeConfidence ?? web.apogeeConfidence),
+      gardeNmAns: lu.gardeNmAns ?? web.gardeNmAns,
+      elevageType: lu.elevageType ?? web.elevageType,
+      elevageMonths: lu.elevageMonths ?? web.elevageMonths,
     );
   }
 

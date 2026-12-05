@@ -172,7 +172,8 @@ final apogeeBackfillProvider = FutureProvider<int>((ref) async {
   final vins = <String, Wine>{};
   for (final b in bottles) {
     final w = b.wine;
-    if (w != null && w.id.isNotEmpty) vins[w.id] = w;
+    // Pas un vin encore sur le téléphone (temp_) : il n'existe pas en base (05/12).
+    if (w != null && w.id.isNotEmpty && !w.id.startsWith('temp_')) vins[w.id] = w;
   }
   if (vins.isEmpty) return 0;
 
@@ -191,6 +192,9 @@ final apogeeBackfillProvider = FutureProvider<int>((ref) async {
           Apogee.cleSource: SourceApogee.estimationStyle.cle,
           Apogee.cleConfiance: 'faible',
           Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
+          // La phrase et les sources d'une fenêtre qui n'est plus la sienne (05/12).
+          Apogee.cleNote: null,
+          Apogee.cleSources: null,
         });
       }
       ecrites++;

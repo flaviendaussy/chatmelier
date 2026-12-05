@@ -33,6 +33,11 @@ class ScanResult {
   /// La description vient d'une vraie recherche en ligne (04/12) : la fenêtre est alors « vérifiée en ligne ».
   final bool isVerifiedOnline;
 
+  /// D'où vient la fenêtre, telle que le serveur ou le catalogue la dit (05/12) : 'sources_web',
+  /// 'ia_sommelier', 'estimation_style' ; et les sources œnologiques citées.
+  final String? apogeeSource;
+  final List<String> apogeeSources;
+
   /// Ce que le sommelier dit de la fenêtre : une phrase, et sa confiance ('haute', 'moyenne', 'faible').
   final String? apogeeNote;
   final String? apogeeConfidence;
@@ -72,6 +77,8 @@ class ScanResult {
     this.detectedQuantity = 1,
     this.packagingType,
     this.isVerifiedOnline = false,
+    this.apogeeSource,
+    this.apogeeSources = const [],
     this.apogeeNote,
     this.apogeeConfidence,
     this.gardeNmAns,
@@ -125,7 +132,10 @@ class ScanResult {
       fromCache: json['from_cache'] as bool? ?? false,
       detectedQuantity: (json['detected_quantity'] as num?)?.toInt() ?? 1,
       packagingType: json['packaging_type'] as String?,
-      isVerifiedOnline: json['is_verified_online'] == true,
+      // Une fiche vérifiée par « Vérifier l'apogée en ligne » l'est aussi (05/12).
+      isVerifiedOnline: json['is_verified_online'] == true || json['apogee_source'] == 'sources_web',
+      apogeeSource: json['apogee_source'] is String ? json['apogee_source'] as String : null,
+      apogeeSources: [for (final x in (json['apogee_sources'] as List?) ?? const []) if (x is String && x.trim().isNotEmpty) x.trim()],
       apogeeNote: json['apogee_note'] is String ? json['apogee_note'] as String : null,
       apogeeConfidence: json['apogee_confidence'] is String ? json['apogee_confidence'] as String : null,
       gardeNmAns: (json['garde_nm_ans'] as num?)?.toInt(),
@@ -162,6 +172,8 @@ class ScanResult {
         'detected_quantity': detectedQuantity,
         'packaging_type': packagingType,
         'is_verified_online': isVerifiedOnline,
+        'apogee_source': apogeeSource,
+        'apogee_sources': apogeeSources,
         'apogee_note': apogeeNote,
         'apogee_confidence': apogeeConfidence,
         'garde_nm_ans': gardeNmAns,
@@ -197,6 +209,8 @@ class ScanResult {
     int? detectedQuantity,
     String? packagingType,
     bool? isVerifiedOnline,
+    String? apogeeSource,
+    List<String>? apogeeSources,
     String? apogeeNote,
     String? apogeeConfidence,
     int? gardeNmAns,
@@ -231,6 +245,8 @@ class ScanResult {
       detectedQuantity: detectedQuantity ?? this.detectedQuantity,
       packagingType: packagingType ?? this.packagingType,
       isVerifiedOnline: isVerifiedOnline ?? this.isVerifiedOnline,
+      apogeeSource: apogeeSource ?? this.apogeeSource,
+      apogeeSources: apogeeSources ?? this.apogeeSources,
       apogeeNote: apogeeNote ?? this.apogeeNote,
       apogeeConfidence: apogeeConfidence ?? this.apogeeConfidence,
       gardeNmAns: gardeNmAns ?? this.gardeNmAns,

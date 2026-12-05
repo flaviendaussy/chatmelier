@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/admin_personnes_service.dart';
 import '../domain/admin_personnes.dart';
+import '../domain/console_fondateur.dart';
 import 'admin_onglets.dart';
 
 /// Une personne : ce qu'elle a fait, jour après jour, et ce qu'elle a demandé au
@@ -13,6 +14,31 @@ class AdminPersonneScreen extends ConsumerWidget {
 
   static Future<void> ouvrir(BuildContext context, Personne p) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminPersonneScreen(personne: p)));
+
+  /// Ouvre la fiche d'une personne vue ailleurs (un retour, une occurrence, une ligne d'économie, l'activation,
+  /// 05/12) : cherchée dans la liste des personnes par identifiant, sinon par prénom (opacifié compris, il est
+  /// propre à chacun) ; à défaut, une fiche minimale par l'identifiant.
+  static Future<void> ouvrirDepuis(BuildContext context, WidgetRef ref, {String? userId, required String prenom}) async {
+    Personne? trouvee;
+    try {
+      final personnes = await ref.read(adminPersonnesProvider.future);
+      trouvee = personnes.where((p) => userId != null && p.userId == userId).firstOrNull;
+      if (trouvee == null) {
+        final memePrenom = personnes.where((p) => p.prenom == prenom).toList();
+        if (memePrenom.length == 1) trouvee = memePrenom.single;
+      }
+    } catch (_) {
+      // La liste n'a pas pu se lire : l'identifiant suffit pour ouvrir la fiche.
+    }
+    trouvee ??= userId == null ? null : Personne(userId: userId, prenom: prenom);
+    if (!context.mounted) return;
+    if (trouvee == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fiche de « $prenom » introuvable sur cette période.')));
+      return;
+    }
+    await ouvrir(context, trouvee);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,9 +114,16 @@ class _EnTete extends StatelessWidget {
   }
 }
 
-class _Fil extends ConsumerWidget {
+class _Fil extends ConsumerStatefulWidget {
   final String userId;
   const _Fil({required this.userId});
+
+  @override
+  ConsumerState<_Fil> createState() => _FilState();
+}
+
+class _FilState extends ConsumerState<_Fil> {
+  FiltreDuFil _filtre = FiltreDuFil.tout;
 
   static const _icones = {
     'degustation': (Icons.wine_bar, Color(0xFF8B1E3F)),
@@ -114,19 +147,48 @@ class _Fil extends ConsumerWidget {
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(adminFilProvider(userId)).when(
+  Widget build(BuildContext context) {
+    return ref.watch(adminFilProvider(widget.userId)).when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => MessageDEchec(erreur: '$e'),
-          data: (evenements) {
-            if (evenements.isEmpty) {
+          data: (tous) {
+            if (tous.isEmpty) {
               return const Center(child: Text('Rien sur cette période.', style: TextStyle(color: Colors.grey)));
             }
+            final evenements = tous.where(_filtre.garde).toList();
+            final puces = SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  for (final f in FiltreDuFil.values) ...[
+                    ChoiceChip(
+                      label: Text('${f.libelle} (${tous.where(f.garde).length})'),
+                      selected: _filtre == f,
+                      onSelected: (_) => setState(() => _filtre = f),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            );
             String? jourPrecedent;
             return ListView.builder(
               padding: const EdgeInsets.only(bottom: 32),
-              itemCount: evenements.length,
-              itemBuilder: (context, i) {
+              itemCount: evenements.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return evenements.isEmpty
+                      ? Column(children: [
+                          puces,
+                          const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Text('Rien de ce genre sur cette période.', style: TextStyle(color: Colors.grey)),
+                          ),
+                        ])
+                      : puces;
+                }
+                final i = index - 1;
                 final e = evenements[i];
                 final jour = e.quand == null ? '—' : dateLongue(e.quand!);
                 final nouveauJour = jour != jourPrecedent;

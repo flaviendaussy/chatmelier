@@ -116,6 +116,15 @@ class ErreurGroupee {
   final DateTime? derniere;
   final String versions;
 
+  /// Le suivi (05/12) : nul, « acquittee » (connue, on n'y touche pas) ou « corrigee » (en [versionCorrigee]).
+  final String? statutSuivi;
+  final String? versionCorrigee;
+  final String? noteSuivi;
+
+  /// Les occurrences depuis le suivi ; pour une erreur corrigée, celles des versions égales ou postérieures à la
+  /// correction seulement (les anciennes installations en envoient encore).
+  final int reapparitions;
+
   const ErreurGroupee({
     required this.niveau,
     required this.tag,
@@ -124,9 +133,25 @@ class ErreurGroupee {
     this.qui = '',
     this.derniere,
     this.versions = '',
+    this.statutSuivi,
+    this.versionCorrigee,
+    this.noteSuivi,
+    this.reapparitions = 0,
   });
 
   bool get estErreur => niveau == 'error';
+  bool get acquittee => statutSuivi == 'acquittee';
+  bool get corrigee => statutSuivi == 'corrigee';
+
+  /// Une erreur reste à regarder tant qu'elle n'est pas suivie, ou qu'elle revient après sa correction.
+  bool get ouverte => statutSuivi == null || (corrigee && reapparitions > 0);
+
+  String get libelleDuSuivi => switch (statutSuivi) {
+        'acquittee' => 'Acquittée',
+        'corrigee' when reapparitions > 0 => 'Revenue ×$reapparitions après ${versionCorrigee ?? 'la correction'}',
+        'corrigee' => 'Corrigée${versionCorrigee == null ? '' : ' en $versionCorrigee'}',
+        _ => 'Ouverte',
+      };
 
   factory ErreurGroupee.fromJson(Map<String, dynamic> j) => ErreurGroupee(
         niveau: _texte(j['niveau']),
@@ -136,6 +161,10 @@ class ErreurGroupee {
         qui: _texte(j['qui']),
         derniere: _date(j['derniere']),
         versions: _texte(j['versions']),
+        statutSuivi: j['statut_suivi'] as String?,
+        versionCorrigee: j['version_corrigee'] as String?,
+        noteSuivi: j['note_suivi'] as String?,
+        reapparitions: _entier(j['reapparitions']),
       );
 }
 

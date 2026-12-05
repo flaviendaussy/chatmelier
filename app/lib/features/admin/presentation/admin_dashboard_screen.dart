@@ -7,8 +7,11 @@ import '../data/admin_metrics_service.dart';
 import '../data/admin_personnes_service.dart';
 import '../domain/admin_economie.dart';
 import '../domain/admin_metrics.dart';
+import '../domain/console_fondateur.dart';
+import 'admin_catalogue_onglet.dart';
 import 'admin_console_onglets.dart';
 import 'admin_onglets.dart';
+import 'admin_personne_screen.dart';
 
 /// La console d'administration : qui utilise l'app, et pour quoi faire.
 ///
@@ -20,7 +23,7 @@ import 'admin_onglets.dart';
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
-  static const _periodes = {7: '7 j', 30: '30 j', 90: '90 j', 365: '1 an'};
+  static const _periodes = {1: '24 h', 7: '7 j', 30: '30 j', 90: '90 j', 365: '1 an'};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,7 +31,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     final async = ref.watch(adminTableauProvider);
 
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Scaffold(
       appBar: AppBar(
         title: const Text('Console'),
@@ -36,28 +39,16 @@ class AdminDashboardScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Actualiser',
-            onPressed: () {
-              ref.invalidate(adminTableauProvider);
-              ref.invalidate(adminPersonnesProvider);
-              ref.invalidate(adminUsagesProvider);
-              ref.invalidate(adminErreursProvider);
-              ref.invalidate(adminNominatifProvider);
-              ref.invalidate(adminEconomieProvider);
-              ref.invalidate(adminCroissanceProvider);
-              ref.invalidate(adminRetoursProvider);
-              ref.invalidate(adminReglagesProvider);
-              ref.invalidate(adminEconomieDetailProvider);
-              ref.invalidate(adminRevenusPubProvider);
-              ref.invalidate(adminErreursParJourProvider);
-              ref.invalidate(adminVersionsProvider);
-            },
+            onPressed: () => actualiserConsole(ref),
           ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(100),
           child: Column(
             children: [
-              Padding(
+              // Cinq périodes et « Hors moi » ne tiennent pas sur un téléphone : la rangée défile.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                 child: Row(
                   children: [
@@ -70,23 +61,16 @@ class AdminDashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
+                    FilterChip(
+                      label: const Text('Hors moi'),
+                      tooltip: 'Sans les comptes administrateurs',
+                      selected: ref.watch(adminExclureAdminsProvider),
+                      onSelected: (v) => ref.read(adminExclureAdminsProvider.notifier).state = v,
+                    ),
                   ],
                 ),
               ),
-              const TabBar(
-                isScrollable: true,
-                // Sept onglets : le premier commence au bord, sans le retrait par défaut.
-                tabAlignment: TabAlignment.start,
-                tabs: [
-                  Tab(text: 'Vue d\'ensemble'),
-                  Tab(text: 'Retours'),
-                  Tab(text: 'Personnes'),
-                  Tab(text: 'Erreurs'),
-                  Tab(text: 'Économie'),
-                  Tab(text: 'Fonctionnalités'),
-                  Tab(text: 'Réglages'),
-                ],
-              ),
+              const _Onglets(),
             ],
           ),
         ),
@@ -103,6 +87,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                 const OngletErreurs(),
                 const OngletEconomie(),
                 const OngletFonctionnalites(),
+                const OngletCatalogueIa(),
                 const OngletReglages(),
               ],
             ),
@@ -120,13 +105,16 @@ class AdminDashboardScreen extends ConsumerWidget {
         data: (t) => t.estVide
             ? const _RienEncore()
             : RefreshIndicator(
-                onRefresh: () async => ref.invalidate(adminTableauProvider),
+                onRefresh: () async => actualiserConsole(ref),
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                   children: [
-                    _Resume(resume: t.resume, jours: jours),
+                    const _DernieresVingtQuatreHeures(),
+                    _Resume(resume: t.resume, jours: jours, tendances: ref.watch(adminTendancesProvider).valueOrNull),
                     const SizedBox(height: 16),
                     const _ASurveiller(),
+                    const SizedBox(height: 24),
+                    const SectionActivation(),
                     const SizedBox(height: 24),
                     _Section(
                       titre: 'Personnes actives, jour par jour',
@@ -152,10 +140,19 @@ class AdminDashboardScreen extends ConsumerWidget {
                     _Camembert(titre: 'Répartition des gestes', parts: t.famille('geste')),
                     const SizedBox(height: 20),
                     _Camembert(titre: 'Plateformes', parts: t.famille('plateforme')),
-                    const SizedBox(height: 20),
-                    _Camembert(titre: 'Couleurs en cave', parts: t.famille('couleur')),
-                    const SizedBox(height: 20),
-                    _Barres(titre: 'Pays représentés', parts: t.famille('pays')),
+                    const SizedBox(height: 12),
+                    // Ce que contiennent les caves change lentement : replié, pour laisser la place à ce qui
+                    // demande un geste.
+                    ExpansionTile(
+                      title: const Text('Composition des caves', style: TextStyle(fontWeight: FontWeight.bold)),
+                      tilePadding: EdgeInsets.zero,
+                      childrenPadding: const EdgeInsets.only(bottom: 8),
+                      children: [
+                        _Camembert(titre: 'Couleurs en cave', parts: t.famille('couleur')),
+                        const SizedBox(height: 20),
+                        _Barres(titre: 'Pays représentés', parts: t.famille('pays')),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -169,17 +166,24 @@ class AdminDashboardScreen extends ConsumerWidget {
 class _Resume extends StatelessWidget {
   final ResumeDUsage resume;
   final int jours;
-  const _Resume({required this.resume, required this.jours});
+  final Tendances? tendances;
+  const _Resume({required this.resume, required this.jours, this.tendances});
 
   @override
   Widget build(BuildContext context) {
     final r = resume;
+    final t = tendances;
     return Wrap(
       spacing: 10,
       runSpacing: 10,
       children: [
-        _Chiffre(valeur: '${r.actifsPeriode}', libelle: 'actifs sur $jours j', accent: true),
-        _Chiffre(valeur: '${r.nouveauxPeriode}', libelle: 'arrivées'),
+        _Chiffre(
+          valeur: '${r.actifsPeriode}',
+          libelle: jours == 1 ? 'actifs sur 24 h' : 'actifs sur $jours j',
+          accent: true,
+          ecart: t?.actifs(r.actifsPeriode),
+        ),
+        _Chiffre(valeur: '${r.nouveauxPeriode}', libelle: 'arrivées', ecart: t?.nouveaux(r.nouveauxPeriode)),
         _Chiffre(valeur: '${r.utilisateursTotal}', libelle: 'comptes en tout'),
         // Les comptes anonymes comptent dans la facture Supabase et ne rapportent rien
         // tant qu'ils ne sont pas convertis : c'est un chiffre à surveiller, pas à cacher.
@@ -187,7 +191,8 @@ class _Resume extends StatelessWidget {
           valeur: '${r.anonymes}',
           libelle: 'dont anonymes (${(r.partAnonymes * 100).round()} %)',
         ),
-        _Chiffre(valeur: '${r.degustationsPeriode}', libelle: 'dégustations'),
+        _Chiffre(
+            valeur: '${r.degustationsPeriode}', libelle: 'dégustations', ecart: t?.degustations(r.degustationsPeriode)),
         _Chiffre(valeur: '${r.bouteillesTotal}', libelle: 'bouteilles en cave'),
         _Chiffre(valeur: '${r.cavesTotal}', libelle: 'caves'),
         _Chiffre(valeur: '${r.vinsTotal}', libelle: 'vins connus'),
@@ -200,7 +205,10 @@ class _Chiffre extends StatelessWidget {
   final String valeur;
   final String libelle;
   final bool accent;
-  const _Chiffre({required this.valeur, required this.libelle, this.accent = false});
+
+  /// L'écart avec la période précédente (05/12) ; nul : rien à comparer.
+  final Ecart? ecart;
+  const _Chiffre({required this.valeur, required this.libelle, this.accent = false, this.ecart});
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +238,9 @@ class _Chiffre extends StatelessWidget {
           const SizedBox(height: 2),
           Text(libelle,
               style: t.textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.grey)),
+          if (ecart != null)
+            Text(ecart!.texte,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: ecart!.couleur)),
         ],
       ),
     );
@@ -247,14 +258,17 @@ class _ASurveiller extends ConsumerWidget {
     final etatRetours = ref.watch(adminRetoursProvider);
     final etatErreurs = ref.watch(adminErreursProvider);
     final etatEconomie = ref.watch(adminEconomieProvider);
+    final tendances = ref.watch(adminTendancesProvider).valueOrNull;
     final aTraiter = etatRetours.valueOrNull?.where((r) => r.statut.ouvert).length;
-    final nbErreurs = etatErreurs.valueOrNull?.where((e) => e.estErreur).fold<int>(0, (s, e) => s + e.n);
+    // Une erreur acquittée ou corrigée n'est plus « à surveiller » (05/12).
+    final nbErreurs =
+        etatErreurs.valueOrNull?.where((e) => e.estErreur && e.ouverte).fold<int>(0, (s, e) => s + e.n);
     final economie = etatEconomie.valueOrNull;
     // « … » pendant le chargement ; « — » quand la lecture a échoué (une migration pas encore
     // appliquée, par exemple) : l'onglet dit pourquoi.
     String valeur(AsyncValue<Object?> etat, String? lue) => lue ?? (etat.hasError ? '—' : '…');
     void aller(int onglet) => DefaultTabController.of(context).animateTo(onglet);
-    Widget tuile(String valeur, String libelle, IconData icone, Color couleur, int onglet) => Expanded(
+    Widget tuile(String valeur, String libelle, IconData icone, Color couleur, int onglet, {Ecart? ecart}) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => aller(onglet),
@@ -277,6 +291,9 @@ class _ASurveiller extends ConsumerWidget {
                           color: couleur,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                   Text(libelle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  if (ecart != null)
+                    Text('${ecart.texte} vs avant',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: ecart.couleur)),
                 ],
               ),
             ),
@@ -287,10 +304,211 @@ class _ASurveiller extends ConsumerWidget {
         tuile(valeur(etatRetours, aTraiter?.toString()), 'retours à traiter', Icons.campaign_outlined,
             const Color(0xFFC62828), 1),
         const SizedBox(width: 8),
-        tuile(valeur(etatErreurs, nbErreurs?.toString()), 'erreurs', Icons.error_outline, const Color(0xFFEF6C00), 3),
+        tuile(valeur(etatErreurs, nbErreurs?.toString()), 'erreurs ouvertes', Icons.error_outline,
+            const Color(0xFFEF6C00), 3,
+            ecart: tendances?.erreurs),
         const SizedBox(width: 8),
         tuile(valeur(etatEconomie, economie == null ? null : euros(economie.coutIaEur)), 'coût de l\'IA',
-            Icons.payments_outlined, const Color(0xFF8B1E3F), 4),
+            Icons.payments_outlined, const Color(0xFF8B1E3F), 4,
+            ecart: tendances?.coutIa),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// Les onglets, avec ce qui attend (05/12)
+// =============================================================================
+class _Onglets extends ConsumerWidget {
+  const _Onglets();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final retours = ref.watch(adminRetoursProvider).valueOrNull?.where((r) => r.statut.ouvert).length ?? 0;
+    final erreurs = ref.watch(adminErreursProvider).valueOrNull?.where((e) => e.estErreur && e.ouverte).length ?? 0;
+    Widget avecPastille(String texte, int n) => Badge(
+          isLabelVisible: n > 0,
+          label: Text('$n'),
+          offset: const Offset(14, -6),
+          child: Text(texte),
+        );
+    return TabBar(
+      isScrollable: true,
+      // Huit onglets : le premier commence au bord, sans le retrait par défaut.
+      tabAlignment: TabAlignment.start,
+      tabs: [
+        const Tab(text: 'Vue d\'ensemble'),
+        Tab(child: avecPastille('Retours', retours)),
+        const Tab(text: 'Personnes'),
+        Tab(child: avecPastille('Erreurs', erreurs)),
+        const Tab(text: 'Économie'),
+        const Tab(text: 'Fonctionnalités'),
+        const Tab(text: 'Catalogue & IA'),
+        const Tab(text: 'Réglages'),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// Les dernières 24 h, en une ligne (masquée quand rien ne s'est passé)
+// =============================================================================
+class _DernieresVingtQuatreHeures extends ConsumerWidget {
+  const _DernieresVingtQuatreHeures();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = ref.watch(adminTendancesProvider).valueOrNull?.aujourdHui;
+    if (a == null || a.vide) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1565C0).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF1565C0).withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.schedule, size: 18, color: Color(0xFF1565C0)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                const TextSpan(text: 'Dernières 24 h : ', style: TextStyle(fontWeight: FontWeight.bold)),
+                TextSpan(
+                  text: [
+                    '${a.actifs} actif${a.actifs > 1 ? 's' : ''}',
+                    '${a.scans} scan${a.scans > 1 ? 's' : ''}',
+                    '${a.erreurs} erreur${a.erreurs > 1 ? 's' : ''}',
+                    '${euros(a.coutIaEur)} IA',
+                  ].join(' · '),
+                ),
+              ]),
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// Activation & rétention
+// =============================================================================
+class SectionActivation extends ConsumerWidget {
+  const SectionActivation({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gris = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Activation & rétention', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Text('Les personnes arrivées sur la période, marche après marche.', style: TextStyle(fontSize: 12, color: gris)),
+        const SizedBox(height: 12),
+        ref.watch(adminActivationProvider).when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(12),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => Text(MessageDEchec.texteDe('$e', migration: '20261205090000'),
+                  style: TextStyle(fontSize: 12, color: gris)),
+              data: (b) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EntonnoirDActivation(bilan: b),
+                  const SizedBox(height: 16),
+                  const Text('Personnes en difficulté', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  if (b.enDifficulte.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('Personne, sur cette période.', style: TextStyle(fontSize: 12.5, color: gris)),
+                    ),
+                  for (final p in b.enDifficulte)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        p.raison == 'erreur' ? Icons.error_outline : Icons.inventory_2_outlined,
+                        color: p.raison == 'erreur' ? rougeConsole : orangeConsole,
+                      ),
+                      title: Text(p.prenom),
+                      subtitle: Text(
+                        [p.pourquoi, if (p.version != null) p.version!, ilYA(p.derniereActivite)].join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => AdminPersonneScreen.ouvrirDepuis(context, ref, userId: p.userId, prenom: p.prenom),
+                    ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// L'entonnoir en barres horizontales : effectif et part de la base, marche par marche.
+class EntonnoirDActivation extends StatelessWidget {
+  final BilanActivation bilan;
+  const EntonnoirDActivation({super.key, required this.bilan});
+
+  @override
+  Widget build(BuildContext context) {
+    final gris = Theme.of(context).colorScheme.onSurfaceVariant;
+    final fond = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
+    return Column(
+      children: [
+        for (final m in bilan.marches)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 112,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(m.libelle, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                      if (m.precision != null)
+                        Text(m.precision!,
+                            maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: gris)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, c) => Stack(
+                      children: [
+                        Container(height: 18, decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(5))),
+                        Container(
+                          height: 18,
+                          width: c.maxWidth * m.part,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF8B1E3F).withValues(alpha: 0.35 + 0.65 * m.part),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 74,
+                  child: Text(
+                    '${m.effectif} · ${m.pourcent}',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

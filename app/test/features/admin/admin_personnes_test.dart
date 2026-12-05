@@ -13,7 +13,7 @@ class _FauxService extends Fake implements AdminPersonnesService {
   Future<bool> nominatif() async => modeNominatif;
 
   @override
-  Future<List<Personne>> personnes(int jours) async => [
+  Future<List<Personne>> personnes(int jours, {bool horsMoi = false}) async => [
         Personne.fromJson({
           'user_id': 'a',
           'prenom': 'Caro',
@@ -43,7 +43,7 @@ class _FauxService extends Fake implements AdminPersonnesService {
       ];
 
   @override
-  Future<List<Usage>> usages(int jours) async => [
+  Future<List<Usage>> usages(int jours, {bool horsMoi = false}) async => [
         Usage(jour: DateTime(2026, 9, 26), fonctionnalite: 'Scan de carte', userId: 'a', prenom: 'Caro', usages: 1),
         Usage(jour: DateTime(2026, 9, 25), fonctionnalite: 'Scan de carte', userId: 'f', prenom: 'Flavien', usages: 4),
         Usage(jour: DateTime(2026, 9, 26), fonctionnalite: 'Matchmaker', userId: 'a', prenom: 'Caro', usages: 1),

@@ -5,6 +5,7 @@ import '../../../shared/providers/supabase_provider.dart';
 import '../domain/contexte_de_retour.dart';
 import '../domain/admin_console.dart';
 import '../domain/capture_de_retour.dart';
+import '../domain/console_fondateur.dart';
 import 'admin_metrics_service.dart';
 import 'admin_personnes_service.dart';
 import '../domain/revenus_pub.dart';
@@ -38,17 +39,44 @@ class AdminConsoleService {
         params: {'p_id': id, 'p_statut': statut.code, 'p_note': note},
       );
 
-  Future<DetailEconomique> economie(int jours, {bool inclureTests = false}) async => DetailEconomique.fromJson(
-      _objet(await _client.rpc('admin_economie_detail', params: {'p_jours': jours, 'p_inclure_tests': inclureTests})));
+  Future<DetailEconomique> economie(int jours, {bool inclureTests = false, bool horsMoi = false}) async =>
+      DetailEconomique.fromJson(_objet(await _client.rpc('admin_economie_detail',
+          params: parametresDeLaConsole(jours, inclureTests: inclureTests, horsMoi: horsMoi))));
 
   /// Le revenu réel des pubs (migration 065).
-  Future<RevenusPub> revenusPub(int jours, {bool inclureTests = false}) async => RevenusPub.fromJson(
-      _objet(await _client.rpc('admin_revenus_pub', params: {'p_jours': jours, 'p_inclure_tests': inclureTests})));
+  Future<RevenusPub> revenusPub(int jours, {bool inclureTests = false, bool horsMoi = false}) async =>
+      RevenusPub.fromJson(_objet(await _client.rpc('admin_revenus_pub',
+          params: parametresDeLaConsole(jours, inclureTests: inclureTests, horsMoi: horsMoi))));
 
-  Future<List<JourDErreurs>> erreursParJour(int jours) async =>
-      _liste(await _client.rpc('admin_erreurs_par_jour', params: {'p_jours': jours}))
+  Future<List<JourDErreurs>> erreursParJour(int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_erreurs_par_jour', params: parametresDeLaConsole(jours, horsMoi: horsMoi)))
           .map(JourDErreurs.fromJson)
           .toList();
+
+  /// La période précédente et les dernières 24 h (05/12). Le coût s'y compte comme dans l'économie : les
+  /// essais sur émulateur suivent le même interrupteur.
+  Future<Tendances> tendances(int jours, {bool horsMoi = false, bool inclureTests = false}) async =>
+      Tendances.fromJson(_objet(await _client.rpc('admin_tendances',
+          params: parametresDeLaConsole(jours, horsMoi: horsMoi, inclureTests: inclureTests ? true : null))));
+
+  /// L'entonnoir d'activation et les personnes en difficulté (05/12).
+  Future<BilanActivation> activation(int jours, {bool horsMoi = false}) async => BilanActivation.fromJson(
+      _objet(await _client.rpc('admin_activation', params: parametresDeLaConsole(jours, horsMoi: horsMoi))));
+
+  /// Le cache du catalogue, les sources d'apogée, la recherche et les relais de modèles (05/12).
+  Future<SanteCatalogue> santeCatalogue(int jours, {bool inclureTests = false, bool horsMoi = false}) async =>
+      SanteCatalogue.fromJson(_objet(await _client.rpc('admin_sante_catalogue',
+          params: parametresDeLaConsole(jours, inclureTests: inclureTests, horsMoi: horsMoi))));
+
+  /// Acquitter une erreur, la dire corrigée (en quelle version), ou la rouvrir ([statut] nul).
+  Future<void> suivreErreur(String tag, String forme, String? statut, {String? versionCorrigee, String? note}) =>
+      _client.rpc('admin_acquitter_erreur', params: {
+        'p_tag': tag,
+        'p_forme': forme,
+        'p_statut': statut ?? 'rouvrir',
+        'p_version_corrigee': versionCorrigee,
+        'p_note': note,
+      });
 
   Future<List<Occurrence>> occurrences(String tag, String forme, int jours) async =>
       _liste(await _client.rpc('admin_occurrences', params: {'p_tag': tag, 'p_forme': forme, 'p_jours': jours}))
@@ -97,6 +125,7 @@ final adminEconomieDetailProvider = FutureProvider<DetailEconomique>((ref) {
   return ref.read(adminConsoleServiceProvider).economie(
         ref.watch(adminPeriodeProvider),
         inclureTests: ref.watch(adminInclureTestsProvider),
+        horsMoi: ref.watch(adminExclureAdminsProvider),
       );
 });
 
@@ -104,12 +133,62 @@ final adminRevenusPubProvider = FutureProvider<RevenusPub>((ref) {
   return ref.read(adminConsoleServiceProvider).revenusPub(
         ref.watch(adminPeriodeProvider),
         inclureTests: ref.watch(adminInclureTestsProvider),
+        horsMoi: ref.watch(adminExclureAdminsProvider),
       );
 });
 
 final adminErreursParJourProvider = FutureProvider<List<JourDErreurs>>((ref) {
-  return ref.read(adminConsoleServiceProvider).erreursParJour(ref.watch(adminPeriodeProvider));
+  return ref
+      .read(adminConsoleServiceProvider)
+      .erreursParJour(ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });
+
+final adminTendancesProvider = FutureProvider<Tendances>((ref) {
+  return ref.read(adminConsoleServiceProvider).tendances(
+        ref.watch(adminPeriodeProvider),
+        horsMoi: ref.watch(adminExclureAdminsProvider),
+        inclureTests: ref.watch(adminInclureTestsProvider),
+      );
+});
+
+final adminActivationProvider = FutureProvider<BilanActivation>((ref) {
+  return ref
+      .read(adminConsoleServiceProvider)
+      .activation(ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
+});
+
+final adminSanteCatalogueProvider = FutureProvider<SanteCatalogue>((ref) {
+  return ref.read(adminConsoleServiceProvider).santeCatalogue(
+        ref.watch(adminPeriodeProvider),
+        inclureTests: ref.watch(adminInclureTestsProvider),
+        horsMoi: ref.watch(adminExclureAdminsProvider),
+      );
+});
+
+/// Tout relire : le bouton de la barre et le geste « tirer pour actualiser » de la vue d'ensemble.
+void actualiserConsole(WidgetRef ref) {
+  for (final p in <ProviderOrFamily>[
+    adminTableauProvider,
+    adminPersonnesProvider,
+    adminUsagesProvider,
+    adminErreursProvider,
+    adminNominatifProvider,
+    adminEconomieProvider,
+    adminCroissanceProvider,
+    adminRetoursProvider,
+    adminReglagesProvider,
+    adminEconomieDetailProvider,
+    adminRevenusPubProvider,
+    adminErreursParJourProvider,
+    adminVersionsProvider,
+    adminTendancesProvider,
+    adminActivationProvider,
+    adminSanteCatalogueProvider,
+    adminOccurrencesProvider,
+  ]) {
+    ref.invalidate(p);
+  }
+}
 
 final adminVersionsProvider = FutureProvider<List<VersionInstallee>>((ref) {
   return ref.read(adminConsoleServiceProvider).versions(ref.watch(adminPeriodeProvider));

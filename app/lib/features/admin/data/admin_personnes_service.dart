@@ -17,8 +17,10 @@ class AdminPersonnesService {
 
   Future<bool> nominatif() async => (await _client.rpc('admin_nominatif')) == true;
 
-  Future<List<Personne>> personnes(int jours) async =>
-      _liste(await _client.rpc('admin_personnes', params: {'p_jours': jours})).map(Personne.fromJson).toList();
+  Future<List<Personne>> personnes(int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_personnes', params: parametresDeLaConsole(jours, horsMoi: horsMoi)))
+          .map(Personne.fromJson)
+          .toList();
 
   Future<List<EvenementDuFil>> fil(String userId, int jours) async => _liste(
           await _client.rpc('admin_fil_personne', params: {'p_user_id': userId, 'p_jours': jours}))
@@ -30,15 +32,20 @@ class AdminPersonnesService {
       .map(MessageDeConversation.fromJson)
       .toList();
 
-  Future<List<ErreurGroupee>> erreurs(int jours) async =>
-      _liste(await _client.rpc('admin_erreurs', params: {'p_jours': jours})).map(ErreurGroupee.fromJson).toList();
+  Future<List<ErreurGroupee>> erreurs(int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_erreurs', params: parametresDeLaConsole(jours, horsMoi: horsMoi)))
+          .map(ErreurGroupee.fromJson)
+          .toList();
 
-  Future<List<Usage>> usages(int jours) async =>
-      _liste(await _client.rpc('admin_usages', params: {'p_jours': jours})).map(Usage.fromJson).toList();
+  Future<List<Usage>> usages(int jours, {bool horsMoi = false}) async =>
+      _liste(await _client.rpc('admin_usages', params: parametresDeLaConsole(jours, horsMoi: horsMoi)))
+          .map(Usage.fromJson)
+          .toList();
 
   /// Coûts IA, revenu pub estimé et ratio (migration 047).
-  Future<BilanEconomique> economie(int jours, {bool inclureTests = false}) async {
-    final r = await _client.rpc('admin_economie', params: {'p_jours': jours, 'p_inclure_tests': inclureTests});
+  Future<BilanEconomique> economie(int jours, {bool inclureTests = false, bool horsMoi = false}) async {
+    final r = await _client.rpc('admin_economie',
+        params: parametresDeLaConsole(jours, inclureTests: inclureTests, horsMoi: horsMoi));
     return BilanEconomique.fromJson(r is Map ? Map<String, dynamic>.from(r) : const {});
   }
 
@@ -62,15 +69,21 @@ final adminNominatifProvider = FutureProvider<bool>((ref) {
 });
 
 final adminPersonnesProvider = FutureProvider<List<Personne>>((ref) {
-  return ref.read(adminPersonnesServiceProvider).personnes(ref.watch(adminPeriodeProvider));
+  return ref
+      .read(adminPersonnesServiceProvider)
+      .personnes(ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });
 
 final adminErreursProvider = FutureProvider<List<ErreurGroupee>>((ref) {
-  return ref.read(adminPersonnesServiceProvider).erreurs(ref.watch(adminPeriodeProvider));
+  return ref
+      .read(adminPersonnesServiceProvider)
+      .erreurs(ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });
 
 final adminUsagesProvider = FutureProvider<List<Usage>>((ref) {
-  return ref.read(adminPersonnesServiceProvider).usages(ref.watch(adminPeriodeProvider));
+  return ref
+      .read(adminPersonnesServiceProvider)
+      .usages(ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });
 
 final adminFilProvider = FutureProvider.family<List<EvenementDuFil>, String>((ref, userId) {
@@ -91,6 +104,7 @@ final adminEconomieProvider = FutureProvider<BilanEconomique>((ref) {
   return ref.read(adminPersonnesServiceProvider).economie(
         ref.watch(adminPeriodeProvider),
         inclureTests: ref.watch(adminInclureTestsProvider),
+        horsMoi: ref.watch(adminExclureAdminsProvider),
       );
 });
 

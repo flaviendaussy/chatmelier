@@ -10,7 +10,9 @@ import '../domain/admin_console.dart';
 import '../domain/capture_de_retour.dart';
 import '../domain/contexte_de_retour.dart';
 import '../domain/admin_personnes.dart';
+import '../domain/console_fondateur.dart';
 import 'admin_onglets.dart';
+import 'admin_personne_screen.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 /// Les onglets de la console ajoutés en V2.4 (R9, migration 060) : les retours suivis, les
@@ -32,6 +34,12 @@ void _dire(BuildContext context, String texte, {bool erreur = false}) {
     content: Text(texte),
     backgroundColor: erreur ? const Color(0xFFC62828) : null,
   ));
+}
+
+/// « Copier pour debug » (05/12) : le Markdown d'un retour ou d'une erreur, prêt à coller dans une session.
+Future<void> copierPourDebug(BuildContext context, String texte) async {
+  await Clipboard.setData(ClipboardData(text: texte));
+  if (context.mounted) _dire(context, 'Copié pour debug.');
 }
 
 Future<bool> _confirmer(BuildContext context, {required String titre, required String detail}) async =>
@@ -189,9 +197,24 @@ class _CarteDeRetour extends ConsumerWidget {
       context: context,
       builder: (c) => Dialog(
         insetPadding: const EdgeInsets.all(12),
-        child: _FenetreDeContexte(charger: () => service.contexteDuRetour(retour.id).timeout(const Duration(seconds: 20))),
+        child: _FenetreDeContexte(
+          retour: retour,
+          charger: () => service.contexteDuRetour(retour.id).timeout(const Duration(seconds: 20)),
+        ),
       ),
     );
+  }
+
+  /// Le retour et, s'il se lit en quelques secondes, son contexte : sans réseau, le retour seul.
+  Future<void> _copier(BuildContext context, WidgetRef ref) async {
+    ContexteDeRetour? contexte;
+    try {
+      contexte =
+          await ref.read(adminConsoleServiceProvider).contexteDuRetour(retour.id).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      contexte = null;
+    }
+    if (context.mounted) await copierPourDebug(context, formaterRetourPourDebug(retour, contexte: contexte));
   }
 
   @override
@@ -214,10 +237,26 @@ class _CarteDeRetour extends ConsumerWidget {
                       style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(width: 8),
+                // Le prénom ouvre la fiche de la personne (05/12).
+                Flexible(
+                  child: InkWell(
+                    onTap: () => AdminPersonneScreen.ouvrirDepuis(context, ref, userId: r.userId, prenom: r.qui),
+                    child: Text(
+                      r.qui,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        color: Theme.of(context).colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: Text(
                     [
-                      r.qui,
+                      '',
                       if (r.plateforme != null) r.plateforme!,
                       if (r.version != null) r.version!,
                     ].join(' · '),
@@ -257,6 +296,11 @@ class _CarteDeRetour extends ConsumerWidget {
                   onPressed: () => _noter(context, ref),
                   icon: const Icon(Icons.edit_note, size: 18),
                   label: const Text('Note'),
+                ),
+                IconButton(
+                  tooltip: 'Copier pour debug',
+                  onPressed: () => _copier(context, ref),
+                  icon: const Icon(Icons.copy_all_outlined, size: 20),
                 ),
                 PopupMenuButton<StatutDeRetour>(
                   tooltip: 'Changer le statut',
@@ -1049,7 +1093,18 @@ class FeuilleDOccurrences extends ConsumerWidget {
                 controller: defilement,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  Text(erreur.tag, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(erreur.tag, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => copierPourDebug(context, formaterErreurPourDebug(erreur, occurrences)),
+                        icon: const Icon(Icons.copy_all_outlined, size: 18),
+                        label: const Text('Copier pour debug'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text(erreur.forme, style: const TextStyle(fontSize: 12.5)),
                   const SizedBox(height: 12),
@@ -1070,6 +1125,16 @@ class FeuilleDOccurrences extends ConsumerWidget {
                             maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
                         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         children: [
+                          if (o.qui != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () =>
+                                    AdminPersonneScreen.ouvrirDepuis(context, ref, userId: o.userId, prenom: o.qui!),
+                                icon: const Icon(Icons.person_outline, size: 18),
+                                label: Text('Fiche de ${o.qui}'),
+                              ),
+                            ),
                           SelectableText(o.message, style: const TextStyle(fontSize: 12)),
                           if ((o.details ?? '').isNotEmpty) ...[
                             const SizedBox(height: 8),
@@ -1093,8 +1158,9 @@ class FeuilleDOccurrences extends ConsumerWidget {
 /// fenêtre vide pendant dix minutes).
 /// Le contexte d'un retour : où, après quoi, avec quel réseau, et les journaux d'avant.
 class _FenetreDeContexte extends StatelessWidget {
+  final RetourSuivi retour;
   final Future<ContexteDeRetour?> Function() charger;
-  const _FenetreDeContexte({required this.charger});
+  const _FenetreDeContexte({required this.retour, required this.charger});
 
   @override
   Widget build(BuildContext context) {
@@ -1174,9 +1240,16 @@ class _FenetreDeContexte extends StatelessWidget {
                             ? const Color(0xFFB26A00)
                             : null),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => copierPourDebug(context, formaterRetourPourDebug(retour, contexte: c)),
+                    icon: const Icon(Icons.copy_all_outlined, size: 18),
+                    label: const Text('Copier'),
+                  ),
+                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+                ],
               ),
             ],
           );

@@ -246,11 +246,23 @@ class CoutsParModele extends StatelessWidget {
   }
 }
 
+/// « 0,014 », « 0,035 » : le prix d'une recherche, à la virgule française, sans zéros de trop.
+String _prix(double usd) {
+  var t = usd.toStringAsFixed(4);
+  while (t.contains('.') && (t.endsWith('0') || t.endsWith('.'))) {
+    t = t.substring(0, t.length - 1);
+  }
+  return t.replaceAll('.', ',');
+}
+
 /// La franchise de recherche Google du mois : au-delà, chaque recherche se paie.
 class JaugeDeRecherche extends StatelessWidget {
   final int utilisees;
   final int franchise;
-  const JaugeDeRecherche({super.key, required this.utilisees, required this.franchise});
+
+  /// Le prix d'une recherche au-delà de la franchise, lu dans app_config.recherche_ia (05/12).
+  final double prixUsd;
+  const JaugeDeRecherche({super.key, required this.utilisees, required this.franchise, this.prixUsd = 0.014});
 
   @override
   Widget build(BuildContext context) {
@@ -263,7 +275,7 @@ class JaugeDeRecherche extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Recherches Google ce mois-ci', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          Text('$utilisees sur $franchise offertes ; au-delà, 0,014 \$ chacune.',
+          Text('$utilisees sur $franchise offertes ; au-delà, ${_prix(prixUsd)} \$ chacune.',
               style: TextStyle(fontSize: 12, color: gris)),
           const SizedBox(height: 8),
           ClipRRect(

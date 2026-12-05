@@ -15,13 +15,14 @@ class AdminMetricsService {
   final SupabaseClient _client;
   AdminMetricsService(this._client);
 
-  Future<TableauDeBord> tableauDeBord(int jours) async {
+  Future<TableauDeBord> tableauDeBord(int jours, {bool horsMoi = false}) async {
     // Trois appels plutôt qu'un : chacun agrège des tables différentes, et les faire
     // ensemble obligerait à une requête que personne ne saurait relire dans six mois.
+    final p = parametresDeLaConsole(jours, horsMoi: horsMoi);
     final res = await Future.wait([
-      _client.rpc('admin_resume', params: {'p_jours': jours}),
-      _client.rpc('admin_metriques_quotidiennes', params: {'p_jours': jours}),
-      _client.rpc('admin_repartitions', params: {'p_jours': jours}),
+      _client.rpc('admin_resume', params: p),
+      _client.rpc('admin_metriques_quotidiennes', params: p),
+      _client.rpc('admin_repartitions', params: p),
     ]);
 
     final resume = _premiere(res[0]);
@@ -50,10 +51,22 @@ final adminMetricsServiceProvider = Provider<AdminMetricsService>((ref) {
 /// La période regardée, en jours.
 final adminPeriodeProvider = StateProvider<int>((ref) => 30);
 
+/// « Hors moi » (05/12) : les chiffres sans les comptes administrateurs — mes essais ne gonflent plus rien.
+final adminExclureAdminsProvider = StateProvider<bool>((ref) => false);
+
+/// Les paramètres communs des fonctions de la console. `p_exclure_admins` ne part que s'il est vrai : une app
+/// à jour reste lisible par un serveur d'avant la migration du 05/12, tant que le filtre n'est pas demandé.
+Map<String, dynamic> parametresDeLaConsole(int jours, {bool horsMoi = false, bool? inclureTests}) => {
+      'p_jours': jours,
+      if (inclureTests != null) 'p_inclure_tests': inclureTests,
+      if (horsMoi) 'p_exclure_admins': true,
+    };
+
 final adminTableauProvider = FutureProvider<TableauDeBord>((ref) async {
   final jours = ref.watch(adminPeriodeProvider);
+  final horsMoi = ref.watch(adminExclureAdminsProvider);
   try {
-    return await ref.read(adminMetricsServiceProvider).tableauDeBord(jours);
+    return await ref.read(adminMetricsServiceProvider).tableauDeBord(jours, horsMoi: horsMoi);
   } catch (e) {
     // `reserve_admin` est le refus attendu pour un compte ordinaire ; le reste est du
     // réseau. Les deux se disent différemment à l'écran.

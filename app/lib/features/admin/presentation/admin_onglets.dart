@@ -5,6 +5,8 @@ import '../data/admin_console_service.dart';
 import '../data/admin_personnes_service.dart';
 import '../domain/admin_economie.dart';
 import '../domain/admin_personnes.dart';
+import '../domain/console_fondateur.dart';
+import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import 'admin_console_onglets.dart';
 import 'admin_graphes.dart';
 import 'admin_personne_screen.dart';
@@ -85,15 +87,17 @@ class MessageDEchec extends StatelessWidget {
   final String migration;
   const MessageDEchec({super.key, required this.erreur, this.migration = '044'});
 
+  static String texteDe(String erreur, {String migration = '044'}) => erreur.contains('reserve_admin')
+      ? 'Réservé au compte administrateur.'
+      : erreur.contains('detail_masque')
+          ? 'Masqué : la console est en mode opacifié.'
+          : erreur.contains('PGRST202') || erreur.contains('Could not find the function')
+              ? 'Fonction absente : la migration $migration n\'est pas encore appliquée.'
+              : 'Chargement impossible. Vérifiez la connexion, puis actualisez.';
+
   @override
   Widget build(BuildContext context) {
-    final texte = erreur.contains('reserve_admin')
-        ? 'Réservé au compte administrateur.'
-        : erreur.contains('detail_masque')
-            ? 'Masqué : la console est en mode opacifié.'
-            : erreur.contains('PGRST202') || erreur.contains('Could not find the function')
-                ? 'Fonction absente : la migration $migration n\'est pas encore appliquée.'
-                : 'Chargement impossible. Vérifiez la connexion, puis actualisez.';
+    final texte = texteDe(erreur, migration: migration);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -306,13 +310,20 @@ class OngletFonctionnalites extends ConsumerWidget {
 }
 
 // =============================================================================
-// Erreurs : WARNING et ERROR, groupés
+// Erreurs : WARNING et ERROR, groupés, et leur suivi (05/12)
 // =============================================================================
-class OngletErreurs extends ConsumerWidget {
+class OngletErreurs extends ConsumerStatefulWidget {
   const OngletErreurs({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OngletErreurs> createState() => _OngletErreursState();
+}
+
+class _OngletErreursState extends ConsumerState<OngletErreurs> {
+  FiltreDesErreurs _filtre = const FiltreDesErreurs();
+
+  @override
+  Widget build(BuildContext context) {
     return ref.watch(adminErreursProvider).when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => MessageDEchec(erreur: '$e'),
@@ -321,9 +332,16 @@ class OngletErreurs extends ConsumerWidget {
               return const Center(
                   child: Text('Aucune erreur sur cette période. 🎉', style: TextStyle(color: Colors.grey)));
             }
-            final nbErreurs = erreurs.where((e) => e.estErreur).fold(0, (a, e) => a + e.n);
-            final nbAlertes = erreurs.where((e) => !e.estErreur).fold(0, (a, e) => a + e.n);
+            final versions = versionsDesErreurs(erreurs);
+            // Une version choisie qui n'existe plus sur la nouvelle période ne filtre plus rien en silence.
+            final filtre = _filtre.version != null && !versions.contains(_filtre.version)
+                ? _filtre.avec(sansVersion: true)
+                : _filtre;
+            final liste = erreurs.where(filtre.garde).toList();
+            final nbErreurs = liste.where((e) => e.estErreur).fold(0, (a, e) => a + e.n);
+            final nbAlertes = liste.where((e) => !e.estErreur).fold(0, (a, e) => a + e.n);
             final parJour = ref.watch(adminErreursParJourProvider).valueOrNull ?? const [];
+            int combien(SuiviDesErreurs s) => erreurs.where(FiltreDesErreurs(suivi: s).garde).length;
             return RefreshIndicator(
               onRefresh: () async {
                 ref.invalidate(adminErreursProvider);
@@ -336,60 +354,206 @@ class OngletErreurs extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
                     child: BarresDErreurs(jours: parJour),
                   ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final (s, libelle) in const [
+                        (SuiviDesErreurs.ouvertes, 'Ouvertes'),
+                        (SuiviDesErreurs.acquittees, 'Acquittées'),
+                        (SuiviDesErreurs.toutes, 'Toutes'),
+                      ])
+                        ChoiceChip(
+                          label: Text('$libelle (${combien(s)})'),
+                          selected: filtre.suivi == s,
+                          onSelected: (_) => setState(() => _filtre = filtre.avec(suivi: s)),
+                        ),
+                      FilterChip(
+                        label: const Text('Erreurs seules'),
+                        selected: filtre.erreursSeules,
+                        onSelected: (v) => setState(() => _filtre = filtre.avec(erreursSeules: v)),
+                      ),
+                      if (versions.isNotEmpty)
+                        DropdownButton<String?>(
+                          value: filtre.version,
+                          hint: const Text('Toutes versions', style: TextStyle(fontSize: 13)),
+                          underline: const SizedBox.shrink(),
+                          items: [
+                            const DropdownMenuItem<String?>(value: null, child: Text('Toutes versions')),
+                            for (final v in versions) DropdownMenuItem<String?>(value: v, child: Text(v)),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _filtre = v == null ? filtre.avec(sansVersion: true) : filtre.avec(version: v)),
+                        ),
+                    ],
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
                     child: Text('$nbErreurs erreurs, $nbAlertes avertissements · touchez-en une pour ses occurrences',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
-                  for (final e in erreurs)
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => FeuilleDOccurrences.ouvrir(context, e),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: e.estErreur ? const Color(0xFFC62828) : const Color(0xFFEF6C00),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(e.estErreur ? 'ERREUR' : 'ALERTE',
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(e.tag, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                                  const Spacer(),
-                                  Text('×${e.n}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(e.forme, style: const TextStyle(fontSize: 12.5)),
-                              const SizedBox(height: 6),
-                              Text(
-                                [
-                                  if (e.qui.isNotEmpty) e.qui,
-                                  if (e.derniere != null) 'dernière : ${dateCourte(e.derniere!)} ${heure(e.derniere!)}',
-                                  if (e.versions.isNotEmpty) e.versions,
-                                ].join(' · '),
-                                style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  if (liste.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Rien avec ces filtres.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
                     ),
+                  for (final e in liste) _CarteDErreur(erreur: e),
                 ],
               ),
             );
           },
         );
+  }
+}
+
+class _CarteDErreur extends ConsumerWidget {
+  final ErreurGroupee erreur;
+  const _CarteDErreur({required this.erreur});
+
+  Future<void> _suivre(BuildContext context, WidgetRef ref, String? statut, {String? version, String? note}) async {
+    try {
+      await ref
+          .read(adminConsoleServiceProvider)
+          .suivreErreur(erreur.tag, erreur.forme, statut, versionCorrigee: version, note: note);
+      ref.invalidate(adminErreursProvider);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(MessageDEchec.texteDe('$e', migration: '20261205090000')),
+          backgroundColor: const Color(0xFFC62828),
+        ));
+      }
+    }
+  }
+
+  /// « Corrigée en… » : la version qui porte le correctif (la plus récente vue par défaut), et une note.
+  Future<void> _corrigee(BuildContext context, WidgetRef ref) async {
+    final versions = versionsDesErreurs([erreur]);
+    final version = TextEditingController(text: erreur.versionCorrigee ?? (versions.isEmpty ? '' : versions.first));
+    final note = TextEditingController(text: erreur.noteSuivi ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => LibereALaFermeture(
+        controleurs: [version, note],
+        child: AlertDialog(
+          title: const Text('Corrigée en…'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: version,
+                autofocus: true,
+                decoration: const InputDecoration(
+                    labelText: 'Version du correctif', hintText: '1.21.0', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: note,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Note', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Si elle revient dans cette version ou une plus récente, elle se rouvre d\'elle-même.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await _suivre(context, ref, 'corrigee', version: version.text, note: note.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = erreur;
+    final gris = Theme.of(context).colorScheme.onSurfaceVariant;
+    final couleurDuSuivi = e.ouverte && e.statutSuivi != null
+        ? const Color(0xFFC62828)
+        : e.corrigee
+            ? const Color(0xFF2E7D32)
+            : Colors.grey;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => FeuilleDOccurrences.ouvrir(context, e),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: e.estErreur ? const Color(0xFFC62828) : const Color(0xFFEF6C00),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(e.estErreur ? 'ERREUR' : 'ALERTE',
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(e.tag,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                  ),
+                  const Spacer(),
+                  Text('×${e.n}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Suivi de l\'erreur',
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    onSelected: (choix) => switch (choix) {
+                      'acquittee' => _suivre(context, ref, 'acquittee', note: e.noteSuivi),
+                      'corrigee' => _corrigee(context, ref),
+                      _ => _suivre(context, ref, null),
+                    },
+                    itemBuilder: (_) => [
+                      if (!e.acquittee) const PopupMenuItem(value: 'acquittee', child: Text('Acquitter')),
+                      const PopupMenuItem(value: 'corrigee', child: Text('Corrigée en…')),
+                      if (e.statutSuivi != null) const PopupMenuItem(value: 'rouvrir', child: Text('Rouvrir')),
+                    ],
+                  ),
+                ],
+              ),
+              if (e.statutSuivi != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    [e.libelleDuSuivi, if ((e.noteSuivi ?? '').isNotEmpty) e.noteSuivi!].join(' · '),
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: couleurDuSuivi),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(e.forme, style: const TextStyle(fontSize: 12.5)),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(
+                  [
+                    if (e.qui.isNotEmpty) e.qui,
+                    if (e.derniere != null) 'dernière : ${dateCourte(e.derniere!)} ${heure(e.derniere!)}',
+                    if (e.versions.isNotEmpty) e.versions,
+                  ].join(' · '),
+                  style: TextStyle(fontSize: 11.5, color: gris),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -440,7 +604,8 @@ class OngletEconomie extends ConsumerWidget {
                       data: (d) => [
                         CourbeCoutEtRevenu(jours: d.parJour),
                         CourbeCoutDesScans(jours: d.parJour),
-                        JaugeDeRecherche(utilisees: d.recherchesDuMois, franchise: d.franchiseMensuelle),
+                        JaugeDeRecherche(
+                            utilisees: d.recherchesDuMois, franchise: d.franchiseMensuelle, prixUsd: d.prixRechercheUsd),
                         CoutsParModele(modeles: d.parModele),
                       ],
                       orElse: () => const <Widget>[],
@@ -482,6 +647,8 @@ class OngletEconomie extends ConsumerWidget {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    onTap: () => AdminPersonneScreen.ouvrirDepuis(context, ref,
+                        userId: l.userId.isEmpty ? null : l.userId, prenom: l.prenom),
                     title: Text(l.prenom),
                     subtitle: Text('${l.appels} appels IA · ${l.impressions} pubs'),
                     trailing: Text('${euros(l.coutEur)} / ${euros(l.revenuEur)}',

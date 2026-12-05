@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 double? _nombre(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 int _entier(Object? v) => _nombre(v)?.round() ?? 0;
 DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
+String? _identifiant(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 
 // =============================================================================
 // Les réglages
@@ -246,6 +247,9 @@ class RetourSuivi {
   final String? note;
   final DateTime? majLe;
 
+  /// Pour ouvrir la fiche de la personne (05/12) ; nul quand la console est opacifiée.
+  final String? userId;
+
   const RetourSuivi({
     required this.id,
     this.quand,
@@ -258,6 +262,7 @@ class RetourSuivi {
     this.statut = StatutDeRetour.aTraiter,
     this.note,
     this.majLe,
+    this.userId,
   });
 
   factory RetourSuivi.fromJson(Map<String, dynamic> j) => RetourSuivi(
@@ -272,6 +277,7 @@ class RetourSuivi {
         statut: StatutDeRetour.depuis(j['statut']),
         note: j['note'] as String?,
         majLe: _date(j['maj_le']),
+        userId: _identifiant(j['user_id']),
       );
 
   RetourSuivi avec({StatutDeRetour? statut, String? note}) => RetourSuivi(
@@ -286,6 +292,7 @@ class RetourSuivi {
         statut: statut ?? this.statut,
         note: note ?? this.note,
         majLe: DateTime.now(),
+        userId: userId,
       );
 }
 
@@ -355,11 +362,15 @@ class DetailEconomique {
   final int recherchesDuMois;
   final int franchiseMensuelle;
 
+  /// Le prix d'une recherche au-delà de la franchise (app_config.recherche_ia, 05/12) : 0,014 $ par défaut.
+  final double prixRechercheUsd;
+
   const DetailEconomique({
     required this.parJour,
     required this.parModele,
     required this.recherchesDuMois,
     required this.franchiseMensuelle,
+    this.prixRechercheUsd = 0.014,
   });
 
   factory DetailEconomique.fromJson(Map<String, dynamic> j) => DetailEconomique(
@@ -373,6 +384,7 @@ class DetailEconomique {
         ],
         recherchesDuMois: _entier(j['recherches_du_mois']),
         franchiseMensuelle: _entier(j['franchise_mensuelle']) == 0 ? 5000 : _entier(j['franchise_mensuelle']),
+        prixRechercheUsd: (_nombre(j['prix_recherche_usd']) ?? 0) > 0 ? _nombre(j['prix_recherche_usd'])! : 0.014,
       );
 
   /// L'objectif fixé en V2.3 : moins de 0,8 c€ par page de carte.
@@ -400,7 +412,11 @@ class Occurrence {
   final String message;
   final String? details;
 
-  const Occurrence({this.quand, this.qui, this.plateforme, this.version, required this.message, this.details});
+  /// Pour ouvrir la fiche de la personne (05/12) ; nul quand la console est opacifiée.
+  final String? userId;
+
+  const Occurrence(
+      {this.quand, this.qui, this.plateforme, this.version, required this.message, this.details, this.userId});
 
   factory Occurrence.fromJson(Map<String, dynamic> j) => Occurrence(
         quand: _date(j['quand']),
@@ -409,6 +425,7 @@ class Occurrence {
         version: j['version'] as String?,
         message: '${j['message'] ?? ''}',
         details: j['details'] as String?,
+        userId: _identifiant(j['user_id']),
       );
 }
 

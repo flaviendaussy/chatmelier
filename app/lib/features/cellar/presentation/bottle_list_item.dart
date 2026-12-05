@@ -205,7 +205,8 @@ class BottleListItem extends StatelessWidget {
                     // Row 3: Statut d'apogée (wines) or Fill Level (spirits & fortified) & Emplacement
                     Row(
                       children: [
-                        if (bottle.tracksFillLevel) ...[
+                        // Le niveau pour ce qui se boit à son rythme ; un porto vintage montre sa garde (05/12).
+                        if (bottle.tracksFillLevel && (wine?.sansFenetreDeGarde ?? true)) ...[
                           SpiritFillBar(
                             fillLevel: bottle.fillLevel,
                             spiritType: wine?.type,

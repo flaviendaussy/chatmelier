@@ -53,8 +53,9 @@ class CellarExportService {
         // L'état et les années de la même fenêtre (04/12) : celle que la fiche affiche, ajustée au format
         // de la bouteille ; rien pour un vin sans apogée.
         w == null ? b.status : b.windowStatus.name,
-        b.fenetreEffective?.drinkStart ?? '',
-        b.fenetreEffective?.drinkEnd ?? '',
+        // Sans millésime : pas d'années, comme le PDF (05/12).
+        (b.fenetreEffective?.sansMillesime ?? true) ? '' : b.fenetreEffective!.drinkStart,
+        (b.fenetreEffective?.sansMillesime ?? true) ? '' : b.fenetreEffective!.drinkEnd,
         b.rack ?? '',
         b.shelf ?? '',
         w?.tastingNotes ?? '',

@@ -134,7 +134,8 @@ class BottleCard extends StatelessWidget {
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: (bottle.tracksFillLevel || (wine?.tracksFillLevel ?? false))
+                          // Le niveau pour ce qui se boit à son rythme ; un porto vintage montre sa garde (05/12).
+                          child: ((bottle.tracksFillLevel || (wine?.tracksFillLevel ?? false)) && (wine?.sansFenetreDeGarde ?? true))
                               ? Builder(
                                   builder: (context) {
                                     final fillLevel = bottle.fillLevel;
@@ -332,7 +333,7 @@ class BottleCard extends StatelessWidget {
                     const Spacer(),
 
                     // Maturity Color Bar (wines only - spirits do not age in bottle)
-                    if (wine != null && fenetre != null && !wine.tracksFillLevel && !bottle.tracksFillLevel) ...[
+                    if (wine != null && fenetre != null) ...[
                       // Les années au bout de la ligne de l'état, et la jauge sur toute la
                       // largeur de la tuile (retours du 08/10). Ce sont les années de la
                       // fenêtre effective — celle que dessine la jauge — et non les valeurs

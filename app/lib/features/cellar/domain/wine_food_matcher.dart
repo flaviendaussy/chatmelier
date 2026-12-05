@@ -914,7 +914,9 @@ class WineFoodMatcher {
     final region = _normalize(wine.region);
     final appellation = _normalize(wine.appellation ?? '');
     final grapes = wine.grapes.map((g) => _normalize(g.name)).toList();
-    final isMature = wine.windowStatus == DrinkWindowStatus.inPeak || wine.windowStatus == DrinkWindowStatus.drinkSoon;
+    // La bouteille, pas le vin (05/12).
+    final statut = bottle.windowStatus;
+    final isMature = statut == DrinkWindowStatus.inPeak || statut == DrinkWindowStatus.drinkSoon;
 
     int score = 0;
     String comment = '';
@@ -1520,7 +1522,7 @@ class WineFoodMatcher {
         // Vintage & maturity peak adjustment
         if (isMature) {
           score += 3;
-        } else if (wine.windowStatus == DrinkWindowStatus.tooYoung || wine.windowStatus == DrinkWindowStatus.aging) {
+        } else if (statut == DrinkWindowStatus.tooYoung || statut == DrinkWindowStatus.aging) {
           score -= 1;
         }
 

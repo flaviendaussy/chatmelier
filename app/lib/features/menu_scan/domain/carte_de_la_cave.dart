@@ -4,6 +4,7 @@ import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/douceur_du_vin.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
+import '../../cellar/domain/wine_service_advisor.dart';
 import '../../sommelier/domain/profil_du_vin_de_cave.dart';
 import 'menu_wine.dart';
 
@@ -49,11 +50,14 @@ class CarteDeLaCave {
 
   /// Une bouteille de cave, telle que la table la lit. Son identifiant est celui de la
   /// bouteille : l'hôte la retrouve pour l'ouvrir.
-  static MenuWine versLaTable(Bottle b, {int? annee}) => depuisLeVin(b.wine!, id: b.id, annee: annee);
+  // La maturité de la bouteille servie (format, achat d'un vin sans millésime, 05/12).
+  static MenuWine versLaTable(Bottle b, {int? annee}) =>
+      depuisLeVin(b.wine!, id: b.id, annee: annee, maturiteDeLaBouteille: b.windowStatus, fenetre: b.fenetreEffective);
 
   /// Un vin, tel qu'une carte le présenterait, avec le profil que la cave lui estime : une étiquette
   /// qu'on vient de lire se juge alors comme un vin de la carte (« Est-ce pour moi ? », 03/12).
-  static MenuWine depuisLeVin(Wine w, {required String id, int? annee}) {
+  static MenuWine depuisLeVin(Wine w,
+      {required String id, int? annee, DrinkWindowStatus? maturiteDeLaBouteille, WineDrinkingWindowData? fenetre}) {
     final r = ProfilDuVinDeCave.estimer(w, annee: annee);
     final cepages = [for (final g in w.grapes) g.name];
     // La douceur que la cave calcule, classification comprise : une carte ne la connaît pas,
@@ -68,7 +72,7 @@ class CarteDeLaCave {
       cepages: cepages,
     );
     final rouge = TasteProfile.familleDe(w.type) == FamillesDeVins.rouge;
-    final maturite = w.windowStatus;
+    final maturite = maturiteDeLaBouteille ?? w.windowStatus;
     return MenuWine(
       id: id,
       name: w.name,
@@ -89,7 +93,7 @@ class CarteDeLaCave {
         sweetness: douceur.valeur * 10,
       ),
       maturite: maturite.name,
-      aBoireDes: maturite == DrinkWindowStatus.tooYoung ? w.fenetreEffective.drinkStart : null,
+      aBoireDes: maturite == DrinkWindowStatus.tooYoung ? (fenetre ?? w.fenetreEffective).drinkStart : null,
     );
   }
 }

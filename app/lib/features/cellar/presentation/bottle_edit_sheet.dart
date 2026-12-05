@@ -6,6 +6,7 @@ import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/widgets/bottle_image_view.dart';
 import '../domain/bottle.dart';
 import '../domain/bottle_size.dart';
+import '../domain/apogee_saisie.dart';
 import '../domain/wine.dart';
 import '../domain/wine_image_service.dart';
 import '../domain/wine_service_advisor.dart';
@@ -98,8 +99,9 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
   @override
   void initState() {
     super.initState();
-    final tracksFillLevel = widget.wine.tracksFillLevel;
-    _tabController = TabController(length: tracksFillLevel ? 3 : 4, vsync: this);
+    // L'onglet Apogée pour tout vin qui en a une, porto vintage compris (05/12).
+    final sansApogee = widget.wine.sansFenetreDeGarde;
+    _tabController = TabController(length: sansApogee ? 3 : 4, vsync: this);
     _fillLevel = widget.bottle.fillLevel;
     _bottleSize = widget.bottle.bottleSize;
 
@@ -300,52 +302,34 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       final classification = _classificationCtrl.text.trim().isEmpty ? null : _classificationCtrl.text.trim();
       final cuveeParcel = _cuveeParcelCtrl.text.trim().isEmpty ? null : _cuveeParcelCtrl.text.trim();
       final alcoholPct = double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.'));
-      int? drinkStart = int.tryParse(_drinkStartCtrl.text.trim());
-      int? peakStart = int.tryParse(_peakStartCtrl.text.trim());
-      int? peakEnd = int.tryParse(_peakEndCtrl.text.trim());
-      int? drinkEnd = int.tryParse(_drinkEndCtrl.text.trim());
-
-      // Les années que la personne a touchées (04/12) : seules elles deviennent « les siennes ». Une valeur
-      // recalculée ici n'est jamais marquée comme saisie — elle figeait une estimation pour toujours.
-      String initiale(int? v) => v == null ? '' : '$v';
-      final touchees = <String>{
-        if (_drinkStartCtrl.text.trim() != initiale(initialWine.drinkStart)) 'ideal_drinking_start',
-        if (_peakStartCtrl.text.trim() != initiale(initialWine.peakStart)) 'peak_drinking_start',
-        if (_peakEndCtrl.text.trim() != initiale(initialWine.peakEnd)) 'peak_drinking_end',
-        if (_drinkEndCtrl.text.trim() != initiale(initialWine.drinkEnd)) 'ideal_drinking_end',
-      };
-      var apogeeCalculee = false;
-
-      // If vintage was modified and existing drink dates are inconsistent with the new vintage:
-      if (vintage != null) {
-        if (drinkStart != null && drinkStart < vintage) drinkStart = null;
-        if (drinkEnd != null && (drinkEnd < vintage || (drinkStart != null && drinkEnd < drinkStart))) drinkEnd = null;
-        if (peakStart != null && peakStart < vintage) peakStart = null;
-        if (peakEnd != null && peakEnd < vintage) peakEnd = null;
-
-        if (drinkStart == null || drinkEnd == null) {
-          // Toute l'identité du vin, celle que la fiche affichera (04/12).
-          final computed = WineOenologyAdvisor.computeDrinkingWindow(
-            wineType: _wineType,
-            vintage: vintage,
-            country: country,
-            region: region,
-            subRegion: subRegion,
-            appellation: appellation,
-            classification: classification,
-            wineName: name,
-            producer: producer,
-            cuveeParcel: cuveeParcel,
-            grapes: [for (final g in initialWine.grapes) g.name],
-            elevageType: initialWine.elevageType,
-          );
-          drinkStart ??= computed.drinkStart;
-          peakStart ??= computed.peakStart;
-          peakEnd ??= computed.peakEnd;
-          drinkEnd ??= computed.drinkEnd;
-          apogeeCalculee = true;
-        }
-      }
+      // L'apogée à enregistrer, en fonction pure et testée (ApogeeSaisie, 05/12).
+      final apogeeSaisie = ApogeeSaisie.calculer(
+        avant: initialWine,
+        apres: initialWine.copyWith(
+          name: name,
+          producer: producer,
+          type: _wineType,
+          country: country,
+          region: region,
+          subRegion: subRegion,
+          appellation: appellation,
+          classification: classification,
+          cuveeParcel: cuveeParcel,
+          vintage: vintage,
+        ),
+        textes: {
+          'ideal_drinking_start': _drinkStartCtrl.text,
+          'peak_drinking_start': _peakStartCtrl.text,
+          'peak_drinking_end': _peakEndCtrl.text,
+          'ideal_drinking_end': _drinkEndCtrl.text,
+        },
+      );
+      final drinkStart = apogeeSaisie.drinkStart;
+      final peakStart = apogeeSaisie.peakStart;
+      final peakEnd = apogeeSaisie.peakEnd;
+      final drinkEnd = apogeeSaisie.drinkEnd;
+      final apogeeCalculee = apogeeSaisie.calculee;
+      final sansFenetre = apogeeSaisie.sansFenetre;
 
       final estimatedVal = double.tryParse(_estimatedValueCtrl.text.trim().replaceAll(',', '.'));
       final tastingNotes = _tastingNotesCtrl.text.trim().isEmpty ? null : _tastingNotesCtrl.text.trim();
@@ -367,18 +351,10 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
       if (cuveeParcel != initialWine.cuveeParcel) updatedOverrides.add('cuvee_parcel');
       if (alcoholPct != initialWine.alcoholPct) updatedOverrides.add('alcohol_pct');
 
-      // Crucial: Apogee & Garde overrides protection — seulement ce que la personne a écrit, et qui tient
-      // (rien avant la vendange, une fin après le début).
-      final saisieValide = !apogeeCalculee || touchees.isEmpty;
-      for (final champ in touchees) {
-        final valeur = switch (champ) {
-          'ideal_drinking_start' => drinkStart,
-          'peak_drinking_start' => peakStart,
-          'peak_drinking_end' => peakEnd,
-          _ => drinkEnd,
-        };
-        if (valeur != null && saisieValide) updatedOverrides.add(champ);
-      }
+      // Crucial: Apogee & Garde overrides protection — calculées par ApogeeSaisie (05/12).
+      updatedOverrides
+        ..removeAll(Apogee.champs)
+        ..addAll(apogeeSaisie.overrides.where(Apogee.champs.contains));
 
       if (estimatedVal != initialWine.estimatedMarketValue) updatedOverrides.add('estimated_market_value');
       if (tastingNotes != initialWine.tastingNotes) updatedOverrides.add('tasting_notes');
@@ -417,7 +393,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
             if (Apogee.saisieParLaPersonne(updatedOverrides)) ...{
               Apogee.cleSource: SourceApogee.utilisateur.cle,
               Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
-            } else if (apogeeCalculee) ...{
+            } else if (apogeeCalculee && !sansFenetre) ...{
               Apogee.cleSource: SourceApogee.estimationStyle.cle,
               Apogee.cleConfiance: 'faible',
               Apogee.cleCalculeeLe: DateTime.now().toIso8601String().substring(0, 10),
@@ -544,10 +520,10 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
             indicatorColor: const Color(0xFF8B1E3F),
             tabs: [
               Tab(icon: const Icon(Icons.wine_bar, size: 18), text: tr('1. Identité', '1. Identity')),
-              if (!widget.wine.tracksFillLevel)
+              if (!widget.wine.sansFenetreDeGarde)
                 Tab(icon: const Icon(Icons.auto_awesome, size: 18), text: tr('2. Apogée & Garde', '2. Peak & ageing')),
-              Tab(icon: const Icon(Icons.menu_book, size: 18), text: widget.wine.tracksFillLevel ? tr('2. Profil Sommelier (IA)', '2. Sommelier profile (AI)') : tr('3. Profil Sommelier (IA)', '3. Sommelier profile (AI)')),
-              Tab(icon: const Icon(Icons.inventory_2, size: 18), text: widget.wine.tracksFillLevel ? tr('3. Mon Exemplaire & Notes', '3. My bottle & notes') : tr('4. Mon Exemplaire & Notes', '4. My bottle & notes')),
+              Tab(icon: const Icon(Icons.menu_book, size: 18), text: widget.wine.sansFenetreDeGarde ? tr('2. Profil Sommelier (IA)', '2. Sommelier profile (AI)') : tr('3. Profil Sommelier (IA)', '3. Sommelier profile (AI)')),
+              Tab(icon: const Icon(Icons.inventory_2, size: 18), text: widget.wine.sansFenetreDeGarde ? tr('3. Mon Exemplaire & Notes', '3. My bottle & notes') : tr('4. Mon Exemplaire & Notes', '4. My bottle & notes')),
             ],
           ),
 
@@ -559,7 +535,7 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
                 controller: _tabController,
                 children: [
                   _buildIdentityTab(theme),
-                  if (!widget.wine.tracksFillLevel)
+                  if (!widget.wine.sansFenetreDeGarde)
                     _buildApogeeTab(theme),
                   _buildSommelierTab(theme),
                   _buildInventoryTab(theme),

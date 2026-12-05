@@ -17,6 +17,7 @@ import '../../../shared/services/cellar_location_service.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/bottle_size.dart';
+import '../../cellar/domain/apogee_saisie.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import 'est_ce_pour_moi.dart';
@@ -1018,55 +1019,29 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         nom: _nameCtrl.text.trim(),
       );
       final alcool = double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.')) ?? scan?.alcoholPct;
-      // Un spiritueux, une liqueur, un muté oxydatif n'ont pas d'apogée : rien d'estimé, rien de redemandé (05/12).
-      final sansFenetre = Wine(
-        id: '',
-        name: identite.nom,
-        producer: identite.producteur,
-        type: _wineType,
-        country: identite.pays ?? '',
-        region: identite.region ?? '',
-        appellation: identite.appellation,
-        cuveeParcel: scan?.cuveeParcel,
-        vintage: vintage,
-      ).sansFenetreDeGarde;
-      Map<String, int>? fenetre;
-      Map<String, dynamic>? apogee;
-      if (scan != null && scan.vintage == vintage && !sansFenetre) {
-        final lu = scan.toJson();
-        fenetre = Apogee.fenetreValidee(lu,
-            vintage: vintage, type: _wineType, appellation: identite.appellation, classification: scan.classification, elevageType: scan.elevageType);
-        if (fenetre != null || (vintage == null && scan.gardeNmAns != null)) {
-          // La vraie source du scan (05/12) : une estimation reste une estimation, une vérification le reste.
-          final source = SourceApogee.depuis(scan.apogeeSource) ??
-              (scan.isVerifiedOnline ? SourceApogee.sourcesWeb : SourceApogee.iaSommelier);
-          apogee = Apogee.metadonnees(lu, source: source == SourceApogee.utilisateur ? SourceApogee.iaSommelier : source);
-        }
-      }
-      final millesimeSaisi = scan != null && vintage != null && scan.vintage != vintage && !sansFenetre;
-      if (fenetre == null && vintage != null && !sansFenetre) {
-        final estimee = WineOenologyAdvisor.computeDrinkingWindow(
-          wineType: _wineType,
-          vintage: vintage,
-          country: identite.pays,
-          region: identite.region,
+      // La fenêtre et sa source, en fonction pure et testée (ApogeeDuScan, 05/12) : rien pour un spiritueux
+      // ou un muté oxydatif, la vraie source du scan, l'estimation locale sinon.
+      final duScan = ApogeeDuScan.calculer(
+        scan: scan,
+        vin: Wine(
+          id: '',
+          name: identite.nom,
+          producer: identite.producteur,
+          type: _wineType,
+          country: identite.pays ?? '',
+          region: identite.region ?? '',
           subRegion: scan?.subRegion,
           appellation: identite.appellation,
           classification: scan?.classification,
-          wineName: identite.nom,
-          producer: identite.producteur,
           cuveeParcel: scan?.cuveeParcel,
-          grapes: [for (final g in scan?.grapes ?? const <Grape>[]) g.name],
+          vintage: vintage,
+          grapes: scan?.grapes ?? const [],
           elevageType: scan?.elevageType,
-        );
-        fenetre = {
-          'ideal_drinking_start': estimee.drinkStart,
-          'ideal_drinking_end': estimee.drinkEnd,
-          'peak_drinking_start': estimee.peakStart,
-          'peak_drinking_end': estimee.peakEnd,
-        };
-        apogee = Apogee.metadonnees(const {'apogee_confidence': 'faible'}, source: SourceApogee.estimationStyle);
-      }
+        ),
+      );
+      final fenetre = duScan.fenetre;
+      final apogee = duScan.apogee;
+      final millesimeSaisi = duScan.millesimeSaisi;
       final drinkStart = fenetre?['ideal_drinking_start'];
       final drinkEnd = fenetre?['ideal_drinking_end'];
       final peakStart = fenetre?['peak_drinking_start'];
@@ -1133,7 +1108,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // Le millésime a été saisi ou changé après le scan : le serveur reprend l'apogée avec lui, en
       // arrière-plan — vérifiée en ligne pour un vin à enjeu, sinon par le sommelier (04/12). Après la photo
       // (05/12) : les deux écrivent `external_links`, l'une après l'autre.
-      if (millesimeSaisi && !enAttente && bottle.wine != null) {
+      if (millesimeSaisi && vintage != null && !enAttente && bottle.wine != null) {
         unawaited(_reprendreLApogee(
           conteneur,
           cellarId: cellarId,

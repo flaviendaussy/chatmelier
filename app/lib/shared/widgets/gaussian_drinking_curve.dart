@@ -81,7 +81,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      trSi(isFr, 'Courbe de Maturité & Apogée', 'Maturity & Drinking Window Curve'),
+                      tr('Courbe de Maturité & Apogée', 'Maturity & Drinking Window Curve'),
                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -250,24 +250,24 @@ class GaussianDrinkingCurve extends StatelessWidget {
 
   static (String, String) _textesDuStatut(DrinkWindowStatus status, bool isFr) => switch (status) {
         DrinkWindowStatus.tooYoung => (
-            trSi(isFr, 'TROP JEUNE', 'TOO YOUNG'),
-            trSi(isFr, 'Trop jeune pour être apprécié à son plein potentiel. Laisser reposer en cave.', 'Too young to be enjoyed at its full potential. Let it rest in cellar.'),
+            tr('TROP JEUNE', 'TOO YOUNG'),
+            tr('Trop jeune pour être apprécié à son plein potentiel. Laisser reposer en cave.', 'Too young to be enjoyed at its full potential. Let it rest in cellar.'),
           ),
         DrinkWindowStatus.aging => (
-            trSi(isFr, 'EN GARDE', 'AGING'),
-            trSi(isFr, 'En période de garde et d\'élevage. Le vin affine ses tanins et sa complexité.', 'In aging and maturation phase. The wine is softening its tannins and developing complexity.'),
+            tr('EN GARDE', 'AGING'),
+            tr('En période de garde et d\'élevage. Le vin affine ses tanins et sa complexité.', 'In aging and maturation phase. The wine is softening its tannins and developing complexity.'),
           ),
         DrinkWindowStatus.inPeak => (
-            trSi(isFr, 'À L\'APOGÉE ✨', 'AT PEAK ✨'),
-            trSi(isFr, 'Actuellement dans sa fenêtre d\'apogée idéale ! Équilibre parfait. 🍷', 'Currently in its ideal drinking peak! Perfect balance. 🍷'),
+            tr('À L\'APOGÉE ✨', 'AT PEAK ✨'),
+            tr('Actuellement dans sa fenêtre d\'apogée idéale ! Équilibre parfait. 🍷', 'Currently in its ideal drinking peak! Perfect balance. 🍷'),
           ),
         DrinkWindowStatus.drinkSoon => (
-            trSi(isFr, 'À BOIRE ⏰', 'DRINK SOON ⏰'),
-            trSi(isFr, 'À consommer prochainement pour profiter de toute sa fraîcheur et de son fruit.', 'Consume soon to enjoy all of its freshness and fruit expression.'),
+            tr('À BOIRE ⏰', 'DRINK SOON ⏰'),
+            tr('À consommer prochainement pour profiter de toute sa fraîcheur et de son fruit.', 'Consume soon to enjoy all of its freshness and fruit expression.'),
           ),
         DrinkWindowStatus.pastPeak => (
-            trSi(isFr, 'PASSÉ L\'APOGÉE ⚠️', 'PAST PEAK ⚠️'),
-            trSi(isFr, 'Apogée dépassée. À déguster sans tarder pour apprécier les arômes tertiaires.', 'Past peak. Taste without delay to appreciate tertiary aromas.'),
+            tr('PASSÉ L\'APOGÉE ⚠️', 'PAST PEAK ⚠️'),
+            tr('Apogée dépassée. À déguster sans tarder pour apprécier les arômes tertiaires.', 'Past peak. Taste without delay to appreciate tertiary aromas.'),
           ),
         DrinkWindowStatus.notApplicable => (
             tr('SANS APOGÉE', 'NO PEAK'),
@@ -295,6 +295,8 @@ class GaussianDrinkingCurve extends StatelessWidget {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     const goldColor = Color(0xFFD4AF37);
     const burgColor = Color(0xFF8B1E3F);
+    // Lisible en thème sombre (05/12).
+    final bordeauxLisible = isDark ? const Color(0xFFE07A95) : burgColor;
     // La garde d'un vin sans millésime compte depuis son entrée en cave (04/12) : plus d'années figées.
     final f = fenetreDe(wine, bouteille: bouteille);
     final garde = f.drinkEnd - f.drinkStart;
@@ -316,7 +318,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
             border: Border.all(color: couleurDuBadge.withValues(alpha: 0.5)),
           ),
           child: Text(
-            status == DrinkWindowStatus.inPeak ? trSi(isFr, 'PRÊT À BOIRE ✨', 'READY TO DRINK ✨') : badge,
+            status == DrinkWindowStatus.inPeak ? tr('PRÊT À BOIRE ✨', 'READY TO DRINK ✨') : badge,
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: couleurDuBadge),
           ),
         ),
@@ -348,12 +350,14 @@ class GaussianDrinkingCurve extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tr('Sans millésime · À boire d\'ici {n} ans après achat', 'Non-vintage · Drink within {n} years of purchase', {'n': garde}),
+                          garde == 1
+                              ? tr('Sans millésime · À boire d\'ici 1 an après achat', 'Non-vintage · Drink within 1 year of purchase')
+                              : tr('Sans millésime · À boire d\'ici {n} ans après achat', 'Non-vintage · Drink within {n} years of purchase', {'n': garde}),
                           key: const ValueKey('garde-sans-millesime'),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         Text(
-                          trSi(isFr, 'Assemblage équilibré multi-années', 'Balanced multi-vintage blend'),
+                          tr('Assemblage équilibré multi-années', 'Balanced multi-vintage blend'),
                           style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
                         ),
                       ],
@@ -363,7 +367,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                trSi(isFr, 'Par définition, les champagnes et vins non millésimés sont commercialisés à leur parfait équilibre par le chef de cave. Ils sont prêts à être savourés dès aujourd\'hui sans nécessiter de garde prolongée.', 'By definition, non-vintage champagnes and wines are released at their perfect balance by the cellar master. They are ready to be enjoyed today without requiring extended cellar aging.'),
+                tr('Par définition, les champagnes et vins non millésimés sont commercialisés à leur parfait équilibre par le chef de cave. Ils sont prêts à être savourés dès aujourd\'hui sans nécessiter de garde prolongée.', 'By definition, non-vintage champagnes and wines are released at their perfect balance by the cellar master. They are ready to be enjoyed today without requiring extended cellar aging.'),
                 style: TextStyle(fontSize: 12, height: 1.4, color: isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black87),
               ),
               const SizedBox(height: 14),
@@ -382,9 +386,16 @@ class GaussianDrinkingCurve extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(trSi(isFr, 'Dégustation Idéale', 'Ideal Tasting'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: burgColor)),
+                          Text(tr('Dégustation Idéale', 'Ideal Tasting'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: bordeauxLisible)),
                           const SizedBox(height: 2),
-                          Text(trSi(isFr, 'Dès à présent', 'Ready now'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          // Passée sa garde, il ne se dit plus « dès à présent » (05/12).
+                          Text(
+                              status == DrinkWindowStatus.pastPeak
+                                  ? tr('Sans attendre', 'Without delay')
+                                  : status == DrinkWindowStatus.drinkSoon
+                                      ? tr('Bientôt', 'Soon')
+                                      : tr('Dès à présent', 'Ready now'),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -401,11 +412,11 @@ class GaussianDrinkingCurve extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(trSi(isFr, 'Potentiel de cave', 'Cellar Potential'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: goldColor)),
+                          Text(tr('Potentiel de cave', 'Cellar Potential'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: goldColor)),
                           const SizedBox(height: 2),
                           Text(
                             bouteille == null
-                                ? tr('{n} ans après l\'achat', '{n} years after purchase', {'n': garde})
+                                ? (garde == 1 ? tr('1 an après l\'achat', '1 year after purchase') : tr('{n} ans après l\'achat', '{n} years after purchase', {'n': garde}))
                                 : tr('Jusqu\'en {fin}', 'Until {fin}', {'fin': f.drinkEnd}),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
@@ -550,7 +561,8 @@ class _GaussianCurvePainter extends CustomPainter {
 
     final vintage = cave.vintage;
     final startYear = math.min(vintage, currentYear - 1);
-    final endYear = math.max(cave.maxYear, currentYear + 2);
+    // Filet de sécurité (05/12) : la courbe ne se coupe jamais avant la fin de la garde.
+    final endYear = math.max(cave.drinkEnd + 4, math.max(cave.maxYear, currentYear + 2));
     final totalYears = endYear - startYear;
     if (totalYears <= 0) return;
 
@@ -567,8 +579,14 @@ class _GaussianCurvePainter extends CustomPainter {
     double hauteur(WineDrinkingWindowData f, double year) => baselineY - (cloche(f, year) * (graphHeight * 0.85));
 
     // 1. La zone dorée de l'apogée en cave.
-    final double peakStartX = yearToX(cave.peakStart.toDouble()).clamp(paddingLeft, size.width - paddingRight);
-    final double peakEndX = yearToX(cave.peakEnd.toDouble()).clamp(paddingLeft, size.width - paddingRight);
+    var peakStartX = yearToX(cave.peakStart.toDouble()).clamp(paddingLeft, size.width - paddingRight).toDouble();
+    var peakEndX = yearToX(cave.peakEnd.toDouble()).clamp(paddingLeft, size.width - paddingRight).toDouble();
+    // Un pic d'un an garde une bande visible (05/12).
+    if (peakEndX - peakStartX < 4) {
+      final milieu = (peakStartX + peakEndX) / 2;
+      peakStartX = milieu - 2;
+      peakEndX = milieu + 2;
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTRB(peakStartX, paddingTop - 10, peakEndX, baselineY), const Radius.circular(6)),
       Paint()
@@ -640,6 +658,11 @@ class _GaussianCurvePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
     );
+    // Un pic d'un an : un repère doré au sommet, que le tracé seul ne montrerait pas.
+    if (cave.peakStart == cave.peakEnd) {
+      final x = yearToX(cave.peakStart.toDouble());
+      canvas.drawCircle(Offset(x, hauteur(cave, cave.peakStart.toDouble())), 4, Paint()..color = goldColor);
+    }
 
     // 4. L'appartement : pointillés ambrés, par-dessus.
     final pointille = Paint()
@@ -673,7 +696,9 @@ class _GaussianCurvePainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      aujourdhui.paint(canvas, Offset(curX - (aujourdhui.width / 2), paddingTop - 16));
+      // Dans le cadre, même tout au bord (05/12).
+      final gauche = (curX - aujourdhui.width / 2).clamp(0.0, math.max(0.0, size.width - aujourdhui.width)).toDouble();
+      aujourdhui.paint(canvas, Offset(gauche, paddingTop - 16));
     }
 
     // 6. Les années de l'axe — récolte, début, apogée, fin de l'apogée, fin — sans se chevaucher : trop
@@ -704,11 +729,12 @@ class _GaussianCurvePainter extends CustomPainter {
       etiquettes.add((yr, x, tp, rang));
     }
 
-    etiquette(vintage, trSi(isFr, 'Récolte', 'Vintage'), 1);
-    if (cave.drinkStart != vintage) etiquette(cave.drinkStart, trSi(isFr, 'Début', 'Start'), 2);
-    etiquette(cave.peakStart, trSi(isFr, 'Apogée ✨', 'Peak ✨'), 4, isGold: true);
+    etiquette(vintage, tr('Récolte', 'Vintage'), 1);
+    if (cave.drinkStart != vintage) etiquette(cave.drinkStart, tr('Début', 'Start'), 2);
+    etiquette(cave.peakStart, tr('Apogée ✨', 'Peak ✨'), 4, isGold: true);
     if (cave.peakEnd != cave.peakStart) etiquette(cave.peakEnd, tr('Fin apogée', 'Peak ends'), 3, isGold: true);
-    if (cave.drinkEnd != cave.peakEnd) etiquette(cave.drinkEnd, trSi(isFr, 'Fin', 'End'), 2);
+    // La fin compte plus que le début (05/12) : à l'étroit, le début cède d'abord.
+    if (cave.drinkEnd != cave.peakEnd) etiquette(cave.drinkEnd, tr('Fin', 'End'), 3);
     etiquettes.sort((a, b) => a.$2.compareTo(b.$2));
 
     while (etiquettes.isNotEmpty) {
@@ -724,10 +750,10 @@ class _GaussianCurvePainter extends CustomPainter {
         }
         break;
       }
-      // La moins utile cède : le rang le plus bas, et à rang égal la plus tardive.
+      // La moins utile cède : le rang le plus bas, et à rang égal la plus précoce.
       var faible = 0;
       for (var i = 1; i < etiquettes.length; i++) {
-        if (etiquettes[i].$4 <= etiquettes[faible].$4) faible = i;
+        if (etiquettes[i].$4 < etiquettes[faible].$4) faible = i;
       }
       etiquettes.removeAt(faible);
     }

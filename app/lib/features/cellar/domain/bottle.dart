@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'wine.dart';
 import 'wine_service_advisor.dart';
 import 'wine_image_service.dart';
@@ -273,6 +275,15 @@ class Bottle {
     final w = wine;
     if (w == null || w.sansFenetreDeGarde) return null;
     if (w.vintage == null) {
+      // Des années écrites par la personne sur un vin sans millésime : les siennes, telles quelles (05/12).
+      if (w.apogeeSaisie && w.drinkStart != null && w.drinkEnd != null && w.drinkEnd! >= w.drinkStart!) {
+        return WineOenologyAdvisor.fenetreSansMillesime(
+          depuis: w.drinkStart!,
+          garde: math.max(1, w.drinkEnd! - w.drinkStart!),
+          annee: annee,
+          source: SourceApogee.utilisateur,
+        );
+      }
       return WineOenologyAdvisor.fenetreSansMillesime(
         depuis: (purchaseDate ?? createdAt).year,
         garde: w.gardeNmAns ??

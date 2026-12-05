@@ -42,6 +42,7 @@ import '../../feedback/data/shake_feedback_service.dart';
 import '../../feedback/data/feedback_history_service.dart';
 import '../../feedback/presentation/mes_retours_sheet.dart';
 import 'taste_evidence_sheet.dart';
+import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/wine.dart';
 import '../../sommelier/domain/taste_frontier_engine.dart';
 import 'partage_empreinte_sheet.dart';
@@ -183,7 +184,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final bouteilles = ref.watch(bottlesProvider(ref.watch(currentCellarIdProvider))).valueOrNull ?? const [];
     final pretes = [
       for (final b in bouteilles)
-        if (b.quantity > 0 && b.wine != null && !b.wine!.isSpirit && _pretABoire(b.wine!)) b,
+        if (b.quantity > 0 && b.wine != null && !b.wine!.isSpirit && _pretABoire(b)) b,
     ];
     final frontiere = TasteFrontierEngine.choisir(
       pretes,
@@ -261,11 +262,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   /// Prête à boire : à son apogée, à boire bientôt, ou sur le déclin (raison de plus).
-  static bool _pretABoire(Wine w) => const {
+  /// La bouteille, pas le vin (05/12) : son format et, sans millésime, son achat comptent.
+  static bool _pretABoire(Bottle b) => const {
         DrinkWindowStatus.inPeak,
         DrinkWindowStatus.drinkSoon,
         DrinkWindowStatus.pastPeak,
-      }.contains(w.windowStatus);
+      }.contains(b.windowStatus);
 
   String _tasteProfileSummary([dynamic lang]) {
     final langCode = (lang is String && lang.isNotEmpty)

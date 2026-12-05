@@ -321,7 +321,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                             contentPadding: EdgeInsets.zero,
                                             title: Text(wine?.name ?? (trSi(isFr, 'Vin', 'Wine')), style: const TextStyle(fontWeight: FontWeight.bold)),
                                             subtitle: Text('${wine?.producer ?? ""} • ${trSi(isFr, "Qté", "Qty")}: ${b.quantity}'),
-                                            trailing: wine != null ? DrinkingWindowBadge(status: wine.windowStatus) : null,
+                                            trailing: wine != null ? DrinkingWindowBadge(status: b.windowStatus) : null,
                                             onTap: () => context.push('/cellar/bottle/${b.id}'),
                                           );
                                         }),
@@ -404,7 +404,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           child: ListTile(
                             title: Text(wine?.name ?? (trSi(isFr, 'Vin', 'Wine')), style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('${wine?.producer ?? ""} • ${trSi(isFr, "Qté", "Qty")}: ${b.quantity}'),
-                            trailing: wine != null ? DrinkingWindowBadge(status: wine.windowStatus) : null,
+                            trailing: wine != null ? DrinkingWindowBadge(status: b.windowStatus) : null,
                             onTap: () => context.push('/cellar/bottle/${b.id}'),
                           ),
                         );

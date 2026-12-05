@@ -556,7 +556,7 @@ class GuestMatcherEngine {
       // La maturité de la bouteille servie (format, entrée en cave d'un vin sans millésime, 04/12).
       final maturite = bottle.windowStatus;
       final rationale = _generateSommelierRationale(guests, guestScores, aversionAlerts, idLecteur);
-      final quand = _phraseDeMaturite(wine, maturite);
+      final quand = _phraseDeMaturite(wine, maturite, bottle);
 
       results.add(GuestMatchResult(
         bottle: bottle,
@@ -594,13 +594,14 @@ class GuestMatcherEngine {
       };
 
   /// La phrase qui dit pourquoi elle passe devant, ou derrière, ce soir.
-  static String? _phraseDeMaturite(Wine wine, DrinkWindowStatus m) {
-    if (wine.tracksFillLevel) return null;
+  static String? _phraseDeMaturite(Wine wine, DrinkWindowStatus m, [Bottle? bouteille]) {
+    // Un porto vintage a sa phrase ; un tawny ou un spiritueux, non (05/12).
+    if (wine.sansFenetreDeGarde) return null;
     return switch (m) {
       DrinkWindowStatus.inPeak => tr('À son apogée.', 'At its peak.'),
       DrinkWindowStatus.drinkSoon => tr('À boire sans trop attendre.', 'Best drunk soon.'),
       DrinkWindowStatus.tooYoung => tr('Encore jeune : il gagnerait à attendre {annee}.', 'Still young: worth waiting until {annee}.',
-          {'annee': wine.fenetreEffective.drinkStart}),
+          {'annee': bouteille?.fenetreEffective?.drinkStart ?? wine.fenetreEffective.drinkStart}),
       DrinkWindowStatus.pastPeak => tr('Passé son apogée : à ouvrir sans trop en attendre.', 'Past its peak: open it without expecting too much.'),
       DrinkWindowStatus.aging || DrinkWindowStatus.notApplicable => null,
     };

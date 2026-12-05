@@ -221,7 +221,7 @@ class CellarPdfExportService {
                           ? '-'
                           : f != null && !f.sansMillesime
                               ? '${f.drinkStart}-${f.drinkEnd}'
-                              : b.windowStatus.labelFr;
+                              : b.windowStatus.phrase.texte;
                       final location = b.rack != null ? '${b.rack}${b.shelf != null ? "-${b.shelf}" : ""}' : '-';
                       final qte = '${b.quantity}';
                       final price = w?.valeurFiable != null

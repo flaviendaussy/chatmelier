@@ -10806,6 +10806,12 @@
   "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1409"
  },
  {
+  "fr": "fr",
+  "en": "en",
+  "es": "es",
+  "ou": "lib/features/cellar/presentation/bottle_detail_screen.dart:1535"
+ },
+ {
   "fr": "NM • Achat {v1}",
   "en": "NV • Cellared {v1}",
   "es": "S/A • Compra {v1}",
@@ -12424,12 +12430,6 @@
   "en": "Rum",
   "es": "Ron",
   "ou": "lib/features/cellar/presentation/cellar_screen.dart:1428"
- },
- {
-  "fr": "fr",
-  "en": "en",
-  "es": "es",
-  "ou": "lib/features/cellar/presentation/cellar_screen.dart:1681"
  },
  {
   "fr": "Aucune bouteille dans cette catégorie",

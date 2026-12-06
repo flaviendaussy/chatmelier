@@ -1532,7 +1532,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              DateFormat('MMM yyyy', isFr ? 'fr' : 'en').format(e.consumedAt),
+                                              DateFormat('MMM yyyy', trSi(isFr, 'fr', 'en')).format(e.consumedAt),
                                               style: theme.textTheme.bodySmall?.copyWith(
                                                 fontWeight: FontWeight.w600,
                                                 color: theme.colorScheme.onSurfaceVariant,

@@ -29,7 +29,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND t.value ->> 'modele' ~ '^(gemini-3\.[5-8]-flash|flash)$')
                                           -- Le tableau lu tel quel : le contrôle, en lecture seule, n'a pas le droit d'appeler cout_ia_usd.
                                           AND EXISTS (SELECT 1 FROM tarifs_ia WHERE motif = '%hydrogen%' AND entree_usd = 1.50 AND sortie_usd = 7.50)),
-  ('favoris et corrections',            to_regclass('public.vins_favoris') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'palais_utilisateur' AND column_name = 'corrections')),
+  ('favoris et corrections',            to_regclass('public.vins_favoris') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.palais_utilisateur') AND attname = 'corrections' AND NOT attisdropped)),
   ('console fondateur, réservée',       to_regclass('public.admin_erreurs_acquittees') IS NOT NULL
                                           AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.admin_erreurs_acquittees'))
                                           AND NOT has_table_privilege('anon', 'public.admin_erreurs_acquittees', 'SELECT')
@@ -38,7 +38,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
   ('apogée vérifiée protégée',          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'wines_apogee_protegee' AND tgrelid = 'public.wines'::regclass AND NOT tgisinternal)),
   ('signaux dégustation & cadeau',      (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tasting_log'
                                           AND column_name IN ('sensory_signals', 'predicted_match_score', 'wine_vector_snapshot', 'surprise_reason')) = 4
-                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bottles' AND column_name = 'gifted_quantity')),
+                                          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.bottles') AND attname = 'gifted_quantity' AND NOT attisdropped)),
   ('palais v3',                         to_regclass('public.tasting_comparisons') IS NOT NULL
                                           AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.tasting_comparisons'))
                                           AND NOT has_table_privilege('anon', 'public.tasting_comparisons', 'SELECT')
@@ -55,6 +55,6 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'UPDATE')
                                           AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'DELETE')
                                           AND NOT has_function_privilege('anon', 'public.prix_communautaire_vin(uuid,text,text,integer)', 'EXECUTE')
-                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cellars' AND column_name = 'storage_condition')
-                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bottles' AND column_name = 'opened_at'))
+                                          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.cellars') AND attname = 'storage_condition' AND NOT attisdropped)
+                                          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.bottles') AND attname = 'opened_at' AND NOT attisdropped))
 ) AS v(point, fait);

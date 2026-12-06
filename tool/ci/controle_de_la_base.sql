@@ -34,5 +34,6 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.admin_erreurs_acquittees'))
                                           AND NOT has_table_privilege('anon', 'public.admin_erreurs_acquittees', 'SELECT')
                                           AND to_regprocedure('public.admin_resume(integer)') IS NULL
-                                          AND to_regprocedure('public.admin_sante_catalogue(integer,boolean,boolean)') IS NOT NULL)
+                                          AND to_regprocedure('public.admin_sante_catalogue(integer,boolean,boolean)') IS NOT NULL),
+  ('apogée vérifiée protégée',          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'wines_apogee_protegee' AND tgrelid = 'public.wines'::regclass AND NOT tgisinternal))
 ) AS v(point, fait);

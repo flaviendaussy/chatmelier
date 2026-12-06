@@ -148,8 +148,12 @@ class OfflineStorageService {
         'latitude': c.latitude,
         'longitude': c.longitude,
         'description': c.description,
+        'wifi_ssid': c.wifiSsid,
+        'radius_meters': c.radiusMeters,
         'owner_id': c.ownerId,
         'created_at': c.createdAt.toIso8601String(),
+        'storage_condition': c.storageCondition,
+        if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
       }).toList(),
     );
     await _ecrireSiChange(_kCellarsCacheKey, raw);
@@ -190,9 +194,15 @@ class OfflineStorageService {
     if (index != -1) {
       final current = bottles[index];
       if (current.quantity > 1) {
-        bottles[index] = current.copyWith(quantity: current.quantity - 1);
+        bottles[index] = current.copyWith(
+          quantity: current.quantity - 1,
+          effacerOuverture: true,
+        );
       } else {
-        bottles[index] = current.copyWith(status: 'consumed');
+        bottles[index] = current.copyWith(
+          status: 'consumed',
+          effacerOuverture: true,
+        );
       }
       await saveCachedBottles(cellarId, bottles);
     }
@@ -258,6 +268,13 @@ class OfflineStorageService {
               : current.fillLevel,
           furnitureId: updates.containsKey('furniture_id') ? updates['furniture_id'] as String? : current.furnitureId,
           furnitureSlot: updates.containsKey('furniture_slot') ? updates['furniture_slot'] as String? : current.furnitureSlot,
+          effacerOuverture: updates.containsKey('opened_at') && updates['opened_at'] == null,
+          openedAt: updates.containsKey('opened_at')
+              ? (updates['opened_at'] != null ? DateTime.tryParse(updates['opened_at'].toString()) : null)
+              : current.openedAt,
+          preservationMode: updates.containsKey('preservation_mode')
+              ? updates['preservation_mode']?.toString()
+              : current.preservationMode,
         );
         await saveCachedBottles(c.id, bottles);
         break;

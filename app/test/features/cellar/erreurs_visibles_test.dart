@@ -24,8 +24,18 @@ class _Caves extends CellarRepository {
       message: 'insert or update on table "cellars" violates foreign key constraint "cellars_owner_id_fkey"', code: '23503');
 
   @override
-  Future<Cellar> createCellar({required String name, String? nickname, String? locationName, String? description, double? latitude,
-      double? longitude, String? wifiSsid, int radiusMeters = 300}) async {
+  Future<Cellar> createCellar({
+    required String name,
+    String? nickname,
+    String? locationName,
+    String? description,
+    double? latitude,
+    double? longitude,
+    String? wifiSsid,
+    int radiusMeters = 300,
+    String storageCondition = 'cellar_cool',
+    double? storageTempC,
+  }) async {
     if (panne != null) throw panne!;
     return Cellar(id: 'c1', name: name, ownerId: 'u', createdAt: DateTime(2026, 11, 29));
   }

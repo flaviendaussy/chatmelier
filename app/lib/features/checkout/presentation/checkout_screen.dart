@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import 'package:uuid/uuid.dart';
 import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/bouteille_ouverte.dart';
+import '../../cellar/domain/horizon_de_garde.dart';
+import '../../cellar/data/favorite_wines_service.dart';
+import '../../journal/domain/tasting_entry.dart';
 import 'gift_exit_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,11 +24,14 @@ import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../domain/convives_de_la_table.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../../notifications/data/local_notification_service.dart';
 import '../../journal/data/tasting_ai_assistant_service.dart';
+import '../../journal/domain/signaux_de_degustation.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
 import '../../../config/router.dart';
 import '../data/post_tasting_notification_service.dart';
 import '../../offline/data/offline_storage_service.dart';
@@ -405,6 +412,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // identité commune, supprimer une dégustation ne pourrait pas défaire ce qu'elle a fait.
       final tastingId = const Uuid().v4();
 
+      // Prédiction et vecteur du vin figés AVANT l'apprentissage (Cycle 1 · W3).
+      final wineObj = wineMap != null ? Wine.fromJson(wineMap) : null;
+      final wineVectorSnapshot = wineObj != null ? SignauxDeDegustation.snapshotVin(wineObj) : null;
+      double? predictedMatchScore;
+      TasteProfile? primaryProfileForLearning;
+      try {
+        final tasteService = conteneur.read(tasteProfileServiceProvider);
+        primaryProfileForLearning = await tasteService.getPrimaryProfile();
+        final modeleV3 = conteneur.read(modelePalaisV3Provider);
+        if (wineObj != null) {
+          predictedMatchScore = ExplicationDuScore.scorePreditAvecModele(
+            wineObj,
+            primaryProfileForLearning,
+            modeleV3,
+          );
+        }
+      } catch (_) {}
+
       final localTastingEntry = <String, dynamic>{
         OfflineStorageService.pendingSyncKey: true,
         'id': tastingId,
@@ -413,12 +438,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         'user_id': user?.id,
         if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
         'rating': _noteSaisie,
+        'rating_scale': 10,
         'food_paired': _foodController.text.trim(),
         'tasting_notes': _notesController.text.trim(),
         'co_tasters': _selectedCoTasters.toList(),
         if (ownerId != null) 'bottle_owner_id': ownerId,
         'bottle_owner_name': ownerName,
         'is_external': false,
+        if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+        if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
         'consumed_at': DateTime.now().toIso8601String(),
         'wines': wineMap ?? {
           'name': wineName,
@@ -439,74 +467,61 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           'user_id': user.id,
           if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
           'rating': _noteSaisie,
+          'rating_scale': 10,
           'food_paired': _foodController.text.trim(),
           'tasting_notes': _notesController.text.trim(),
           'co_tasters': _selectedCoTasters.toList(),
           if (ownerId != null) 'bottle_owner_id': ownerId,
           'bottle_owner_name': ownerName,
           'is_external': false,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
           'consumed_at': DateTime.now().toIso8601String(),
         };
 
-        try {
-          final inserted = await supabase
-              .from('tasting_log')
-              .insert(payload)
-              .select('*, wines(*)')
-              .maybeSingle();
-          if (inserted != null) {
-            await offlineStorage.addCachedTasting(inserted);
-          } else {
-            await offlineStorage.addCachedTasting(localTastingEntry);
-          }
-          tastingSavedOnline = true;
-        } catch (insertErr) {
-          debugPrint('Tasting log primary insert notice ($insertErr), retrying with core schema...');
-          final corePayload = <String, dynamic>{
-            'id': tastingId,
-            'wine_id': wineId,
-            if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
-            'user_id': user.id,
-            if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-            'rating': _noteSaisie,
-            'food_paired': _foodController.text.trim(),
-            'tasting_notes': _notesController.text.trim(),
-            'consumed_at': payload['consumed_at'],
-          };
+        final corePayload = <String, dynamic>{
+          'id': tastingId,
+          'wine_id': wineId,
+          if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
+          'user_id': user.id,
+          if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
+          'rating': _noteSaisie,
+          'food_paired': _foodController.text.trim(),
+          'tasting_notes': _notesController.text.trim(),
+          'consumed_at': payload['consumed_at'],
+        };
+        final sansSignaux = SignauxDeDegustation.sansColonnesRecentes(payload);
+        final essais = <Map<String, dynamic>>[
+          payload,
+          if (sansSignaux.length < payload.length) sansSignaux,
+          corePayload,
+          {
+            ...corePayload,
+            if (_noteSaisie != null) 'rating': (_noteSaisie! / 2.0).clamp(0.0, 5.0),
+          },
+        ];
+        for (var i = 0; i < essais.length && !tastingSavedOnline; i++) {
           try {
             final inserted = await supabase
                 .from('tasting_log')
-                .insert(corePayload)
+                .insert(essais[i])
                 .select('*, wines(*)')
                 .maybeSingle();
             if (inserted != null) {
+              if (i == essais.length - 1 && _noteSaisie != null) {
+                inserted['rating'] = _noteSaisie;
+              }
               await offlineStorage.addCachedTasting(inserted);
             } else {
               await offlineStorage.addCachedTasting(localTastingEntry);
             }
             tastingSavedOnline = true;
-          } catch (coreErr) {
-            debugPrint('Tasting log core insert notice ($coreErr), retrying with normalized rating...');
-            try {
-              if (_noteSaisie != null) corePayload['rating'] = (_noteSaisie! / 2.0).clamp(0.0, 5.0);
-              final inserted = await supabase
-                  .from('tasting_log')
-                  .insert(corePayload)
-                  .select('*, wines(*)')
-                  .maybeSingle();
-              if (inserted != null) {
-                inserted['rating'] = _noteSaisie;
-                await offlineStorage.addCachedTasting(inserted);
-              } else {
-                await offlineStorage.addCachedTasting(localTastingEntry);
-              }
-              tastingSavedOnline = true;
-            } catch (retryErr) {
-              debugPrint('Tasting log retry insert notice: $retryErr');
-              await offlineStorage.addCachedTasting(localTastingEntry);
-              tastingSavedOnline = false;
-            }
+          } catch (err) {
+            debugPrint('Tasting log insert attempt ${i + 1} notice: $err');
           }
+        }
+        if (!tastingSavedOnline) {
+          await offlineStorage.addCachedTasting(localTastingEntry);
         }
       } else {
         await offlineStorage.addCachedTasting(localTastingEntry);
@@ -515,19 +530,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // 2. Decrement bottle quantity or mark as consumed
       try {
         if (currentQty > _consumeCount) {
-          await supabase
-              .from('bottles')
-              .update({'quantity': currentQty - _consumeCount})
-              .eq('id', bottleId);
+          await supabase.from('bottles').update({
+            'quantity': currentQty - _consumeCount,
+            'opened_at': null,
+            'preservation_mode': null,
+          }).eq('id', bottleId);
         } else {
-          await supabase
-              .from('bottles')
-              .update({
-                'quantity': 0,
-                'status': 'consumed',
-                'consumed_at': DateTime.now().toIso8601String(),
-              })
-              .eq('id', bottleId);
+          await supabase.from('bottles').update({
+            'quantity': 0,
+            'status': 'consumed',
+            'consumed_at': DateTime.now().toIso8601String(),
+            'opened_at': null,
+            'preservation_mode': null,
+          }).eq('id', bottleId);
         }
         bottleSavedOnline = true;
       } catch (e) {
@@ -561,12 +576,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             'country': wineMap?['country'] as String?,
             'appellation': wineMap?['appellation'] as String?,
             'rating': _noteSaisie,
+            'rating_scale': 10,
             'food_paired': _foodController.text.trim(),
             'tasting_notes': _notesController.text.trim(),
             'co_tasters': _selectedCoTasters.toList(),
             if (ownerId != null) 'bottle_owner_id': ownerId,
             'bottle_owner_name': ownerName,
             'is_external': false,
+            if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+            if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
             'quantity': _consumeCount,
           },
           createdAt: DateTime.now(),
@@ -577,28 +595,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       notifyCellarChangedIn(conteneur, cellarId);
       conteneur.invalidate(tastingLogProvider);
 
-      // Reinforce taste profiles for primary user and all participants.
+      // Reinforce taste profile for primary user only (never copy own rating into co-tasters' profiles).
       // Sans note, rien à apprendre : une sortie sans noter ne touche pas au profil.
       final note = _noteSaisie;
       try {
-        if (wineMap != null && note != null) {
-          final wineObj = Wine.fromJson(wineMap);
+        if (wineObj != null && note != null) {
           final tasteService = conteneur.read(tasteProfileServiceProvider);
-          final primaryProfile = await tasteService.getPrimaryProfile();
+          final primaryProfile = primaryProfileForLearning ?? await tasteService.getPrimaryProfile();
           await tasteService.recordTastingExperience(
             nameOrId: primaryProfile.id,
             wine: wineObj,
             rating: note,
             tastingId: tastingId,
           );
-          for (final coTaster in _selectedCoTasters) {
-            await tasteService.recordTastingExperience(
-              nameOrId: coTaster,
-              wine: wineObj,
-              rating: note,
-              tastingId: tastingId,
-            );
-          }
           conteneur.invalidate(tasteProfilesListProvider);
         }
       } catch (e) {
@@ -861,19 +870,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // 2. Decrement bottle quantity or mark as consumed
       try {
         if (currentQty > _consumeCount) {
-          await supabase
-              .from('bottles')
-              .update({'quantity': currentQty - _consumeCount})
-              .eq('id', bottleId);
+          await supabase.from('bottles').update({
+            'quantity': currentQty - _consumeCount,
+            'opened_at': null,
+            'preservation_mode': null,
+          }).eq('id', bottleId);
         } else {
-          await supabase
-              .from('bottles')
-              .update({
-                'quantity': 0,
-                'status': 'consumed',
-                'consumed_at': DateTime.now().toIso8601String(),
-              })
-              .eq('id', bottleId);
+          await supabase.from('bottles').update({
+            'quantity': 0,
+            'status': 'consumed',
+            'consumed_at': DateTime.now().toIso8601String(),
+            'opened_at': null,
+            'preservation_mode': null,
+          }).eq('id', bottleId);
         }
         bottleSavedOnline = true;
       } catch (e) {
@@ -1244,12 +1253,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     try {
       if (currentQty > _consumeCount) {
-        await supabase.from('bottles').update({'quantity': currentQty - _consumeCount}).eq('id', bottleId);
+        await supabase.from('bottles').update({
+          'quantity': currentQty - _consumeCount,
+          'opened_at': null,
+          'preservation_mode': null,
+        }).eq('id', bottleId);
       } else {
         await supabase.from('bottles').update({
           'quantity': 0,
           'status': 'consumed',
           'consumed_at': DateTime.now().toIso8601String(),
+          'opened_at': null,
+          'preservation_mode': null,
         }).eq('id', bottleId);
       }
 
@@ -1355,6 +1370,88 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       content: Text(trSi(isFr, 'Bouteille offerte 🎁', 'Bottle given 🎁')),
     ));
     if (mounted) Navigator.of(context).maybePop();
+  }
+
+  /// Marque la bouteille comme « Entamée (à finir) » avec choix du mode de conservation (Cycle 3).
+  Future<void> _marquerCommeEntamee() async {
+    final brute = _selectedBottle;
+    if (brute == null) return;
+    final bObj = Bottle.fromJson(brute);
+    final modes = BouteilleOuverte.estEffervescent(bObj.wine)
+        ? const [BouteilleOuverte.modeBouchon]
+        : const [
+            BouteilleOuverte.modeBouchon,
+            BouteilleOuverte.modeVacuVin,
+            BouteilleOuverte.modeCoravin,
+          ];
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(
+                tr('Comment conservez-vous cette bouteille entamée ?', 'How are you preserving this opened bottle?'),
+                style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final m in modes)
+              ListTile(
+                leading: Icon(Icons.wine_bar_outlined, color: accentLisible(c, const Color(0xFF8B1E3F))),
+                title: Text(BouteilleOuverte.libelleMode(m)),
+                subtitle: Text(
+                  tr(
+                    'À savourer sous {j} jours',
+                    'Best enjoyed within {j} days',
+                    {'j': BouteilleOuverte.dureeConseilleeJours(bObj.wine, preservationMode: m)},
+                  ),
+                ),
+                onTap: () => Navigator.pop(c, m),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    try {
+      final enLigne = await conteneur.read(cellarRepositoryProvider).marquerBouteilleEntamee(
+            bObj.id,
+            cellarId: bObj.cellarId,
+            openedAt: DateTime.now().toUtc(),
+            preservationMode: mode,
+          );
+      notifyCellarChangedIn(conteneur, bObj.cellarId);
+      conteneur.invalidate(bottleDetailProvider(bObj.id));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            enLigne
+                ? tr(
+                    'Bouteille marquée comme entamée ({mode}).',
+                    'Bottle marked as opened ({mode}).',
+                    {'mode': BouteilleOuverte.libelleMode(mode)},
+                  )
+                : tr(
+                    'Enregistrée hors ligne comme entamée ({mode}).',
+                    'Saved offline as opened ({mode}).',
+                    {'mode': BouteilleOuverte.libelleMode(mode)},
+                  ),
+          ),
+        ),
+      );
+      if (context.canPop()) context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(messageDErreur(e)), backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override
@@ -1572,18 +1669,94 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             // goûté, et cette note partait nourrir le profil de goût. Un lien discret
             // plutôt qu'un second bouton — l'immense majorité des sorties sont des
             // dégustations, et cet écran ne doit pas se dédoubler pour l'exception.
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                onPressed: _offrirCetteBouteille,
-                icon: const Icon(Icons.card_giftcard, size: 16),
-                label: Text(
-                  trSi(isFr, 'Vous l\'offrez plutôt ? →', 'Giving it away instead? →'),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: _offrirCetteBouteille,
+                  icon: const Icon(Icons.card_giftcard, size: 16),
+                  label: Text(
+                    trSi(isFr, 'Vous l\'offrez plutôt ? →', 'Giving it away instead? →'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ),
+                TextButton.icon(
+                  key: const ValueKey('marquer-entamee'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: _marquerCommeEntamee,
+                  icon: const Icon(Icons.wine_bar_outlined, size: 16),
+                  label: Text(
+                    trSi(isFr, 'Entamée (à finir) →', 'Opened (to finish) →'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
+            // Rappel d'évolution sur une même cuvée (≥ 90 j) & garde-fou dernière bouteille (Cycle 3).
+            Builder(builder: (context) {
+              final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
+              final favoris = ref.watch(favoriteWineIdsProvider);
+              final bObj = Bottle.fromJson(_selectedBottle!);
+              final evolution = EvolutionDeCaisse.dernierEssaiAncien(bObj.wineId, journal);
+              final derniere = EvolutionDeCaisse.estDerniereBouteillePrecieuse(
+                bObj,
+                journal: journal,
+                favorisIds: favoris,
+              );
+              if (evolution == null && !derniere) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (evolution != null)
+                    Container(
+                      key: const ValueKey('rappel-evolution-caisse'),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.history_rounded, size: 18, color: Color(0xFFD4AF37)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(evolution.phrase, style: theme.textTheme.bodySmall?.copyWith(height: 1.35))),
+                        ],
+                      ),
+                    ),
+                  if (derniere)
+                    Container(
+                      key: const ValueKey('alerte-derniere-bouteille'),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B1E3F).withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF8B1E3F).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_awesome, size: 18, color: accentLisible(context, const Color(0xFF8B1E3F))),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tr(
+                                'C\'est votre dernière bouteille de ce vin que vous adorez.',
+                                'This is your last bottle of a wine you love.',
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            }),
             const SizedBox(height: 8),
 
             // =========================================================================

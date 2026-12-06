@@ -151,6 +151,7 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
           appellation: appellation,
           wineType: wineType,
           rating: rating,
+          ratingScale: (data['rating_scale'] as num?)?.toInt() ?? 10,
           foodPaired: paired,
           tastingNotes: notes,
           photoUrl: photoUrl,
@@ -159,6 +160,17 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
           bottleOwnerName: bottleOwnerName,
           locationName: locationName,
           isExternal: isExternal,
+          isFavorite: data['is_favorite'] == true,
+          isBlind: data['is_blind'] == true,
+          fault: data['fault'] as String?,
+          sensorySignals: data['sensory_signals'] is Map
+              ? Map<String, dynamic>.from(data['sensory_signals'] as Map)
+              : null,
+          predictedMatchScore: (data['predicted_match_score'] as num?)?.toDouble(),
+          wineVectorSnapshot: data['wine_vector_snapshot'] is Map
+              ? Map<String, dynamic>.from(data['wine_vector_snapshot'] as Map)
+              : null,
+          surpriseReason: data['surprise_reason'] as String?,
           consumedAt: action.createdAt,
         ));
       }

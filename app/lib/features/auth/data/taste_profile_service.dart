@@ -141,6 +141,7 @@ class TasteProfileService {
         id: existing.id,
         name: existing.name,
         isPrimary: existing.isPrimary,
+        friendUserId: existing.friendUserId,
         favoriteTypes: const [],
         favoriteRegions: const [],
         favoriteGrapes: const [],
@@ -152,14 +153,26 @@ class TasteProfileService {
         avgAcidityPreference: null,
         avgTanninPreference: null,
         avgBodyPreference: null,
+        avgOakPreference: null,
+        avgRipeFruitPreference: null,
+        avgSpicePreference: null,
+        avgFreshFruitPreference: null,
+        avgMineralityPreference: null,
+        wishlistGrapes: const {},
+        cellarGrapes: const {},
         idealMoments: const {},
         questionnairesCompleted: 0,
+        axisObservations: const {},
+        palaisDeDepart: const {},
+        concentrationsConnues: const [],
         palais: const {},
         observationsPalais: const {},
+        zonesPalais: const {},
       );
-      await saveProfiles(profiles);
+      await (await TasteEvidenceLedger.ouvrir()).retirerPourProfil(profileId);
       // Ses places données à la main sur la carte des goûts partent avec.
       if (existing.isPrimary) await CorrectionsDeLaCarte.vider();
+      await saveProfiles(profiles);
     }
   }
 
@@ -808,12 +821,16 @@ class TasteProfileService {
       if (p.dislikedCharacteristics.isNotEmpty) buffer.writeln('  * N\'aime pas / À éviter: ${p.dislikedCharacteristics.join(", ")}');
       if (p.notes.isNotEmpty) buffer.writeln('  * Remarques & Style: ${p.notes}');
 
-      // Learned palate profile
-      if (p.questionnairesCompleted > 0) {
-        buffer.writeln('  * Profil palais (basé sur ${p.questionnairesCompleted} dégustation${p.questionnairesCompleted > 1 ? "s" : ""}):');
-        // Le palais par famille, en mots, avec ce qu'on en sait (V2.6).
-        for (final l in DescriptionDuPalais.lignes(p)) {
-          buffer.writeln(l);
+      // Learned or declared palate profile (V2.7 · W4 : ne plus cacher un palais déclaré sans questionnaire)
+      if (p.isWellProvided) {
+        final lignesPalais = DescriptionDuPalais.lignes(p);
+        if (lignesPalais.isNotEmpty || p.questionnairesCompleted > 0) {
+          buffer.writeln(p.questionnairesCompleted > 0
+              ? '  * Profil palais (basé sur ${p.questionnairesCompleted} dégustation${p.questionnairesCompleted > 1 ? "s" : ""}):'
+              : '  * Profil palais:');
+          for (final l in lignesPalais) {
+            buffer.writeln(l);
+          }
         }
 
         // Top aromas
@@ -857,10 +874,17 @@ class TasteProfileService {
       if (p.dislikedCharacteristics.isNotEmpty) buffer.writeln('  * N\'aime pas / À éviter: ${p.dislikedCharacteristics.join(", ")}');
       if (p.notes.isNotEmpty) buffer.writeln('  * Remarques & Style: ${p.notes}');
 
-      if (p.questionnairesCompleted > 0) {
-        buffer.writeln('  * Palais appris:');
-        for (final l in DescriptionDuPalais.lignes(p)) {
-          buffer.writeln(l);
+      if (p.isWellProvided) {
+        final lignesPalais = DescriptionDuPalais.lignes(p);
+        final zonesPalais = DescriptionDuPalais.zones(p);
+        if (lignesPalais.isNotEmpty || zonesPalais.isNotEmpty) {
+          buffer.writeln(p.questionnairesCompleted > 0 ? '  * Palais appris:' : '  * Palais de départ:');
+          for (final l in lignesPalais) {
+            buffer.writeln(l);
+          }
+          for (final z in zonesPalais) {
+            buffer.writeln(z);
+          }
         }
         if (p.aromaPreferences.isNotEmpty) {
           final sorted = p.aromaPreferences.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
@@ -949,7 +973,9 @@ class TasteProfileService {
   }
 
   /// La bouche que la personne a décrite elle-même (une dictée, les micro-touches d'avant
-  /// la V2.6 qu'une dégustation porte encore) : une mesure par axe, moyenne de ce qui la dit.
+  /// la V2.6 qu'une dégustation porte encore) : moyennées par axe pour qu'une bouteille ne
+  /// compte toujours qu'un pas (Q5), sans double-compter les puces express qui ne polluent
+  /// plus `decrits`.
   static Map<String, double> _mesuresDe(TastingQuestionnaireResult r, String famille) {
     final rouge = famille == FamillesDeVins.rouge;
     final parAxe = <String, List<double>>{};

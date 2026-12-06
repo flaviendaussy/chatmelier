@@ -10,6 +10,7 @@ import 'offline_storage_service.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../auth/data/compte_complet.dart';
+import '../../journal/domain/signaux_de_degustation.dart';
 import '../../../config/constants.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/app_logger.dart';
@@ -403,6 +404,9 @@ class SyncService {
       'currency': currency,
       // Le lieu d'achat, le format et la place dans le meuble se perdaient en route (01/12).
       if (data['purchase_location'] != null) 'purchase_location': data['purchase_location'],
+      if (data['purchase_date'] != null) 'purchase_date': data['purchase_date'],
+      if (data['source_type'] != null) 'source_type': data['source_type'],
+      if (data['source_details'] != null) 'source_details': data['source_details'],
       if (data['bottle_size'] != null) 'bottle_size': data['bottle_size'],
       if (data['furniture_id'] != null) 'furniture_id': data['furniture_id'],
       if (data['furniture_slot'] != null) 'furniture_slot': data['furniture_slot'],
@@ -548,12 +552,17 @@ class SyncService {
     }
   }
 
-  /// Ce que le questionnaire guidé ajoute à une sortie de cave : la cave, le défaut de la
-  /// bouteille (qui l'exclut du modèle de goût) et la dégustation à l'aveugle.
+  /// Ce que le questionnaire guidé et les signaux Cycle 1 ajoutent à une sortie de cave :
+  /// la cave, l'échelle, le défaut, l'aveugle, les signaux sensoriels et la prédiction.
   Map<String, dynamic> _signauxDeDegustation(Map<String, dynamic> data) => {
         if (_isValidUuid(data['cellar_id']?.toString())) 'cellar_id': data['cellar_id'],
+        if (data['rating_scale'] != null) 'rating_scale': data['rating_scale'],
         if (data['fault'] != null) 'fault': data['fault'],
         if (data['is_blind'] == true) 'is_blind': true,
+        if (data['sensory_signals'] != null) 'sensory_signals': data['sensory_signals'],
+        if (data['predicted_match_score'] != null) 'predicted_match_score': data['predicted_match_score'],
+        if (data['wine_vector_snapshot'] != null) 'wine_vector_snapshot': data['wine_vector_snapshot'],
+        if (data['surprise_reason'] != null) 'surprise_reason': data['surprise_reason'],
       };
 
   Future<void> _syncConsumeBottle(OfflineAction action) async {
@@ -634,6 +643,10 @@ class SyncService {
           if (data['rating_scale'] != null) 'rating_scale': data['rating_scale'],
           if (data['fault'] != null) 'fault': data['fault'],
           if (data['is_blind'] == true) 'is_blind': true,
+          if (data['sensory_signals'] != null) 'sensory_signals': data['sensory_signals'],
+          if (data['predicted_match_score'] != null) 'predicted_match_score': data['predicted_match_score'],
+          if (data['wine_vector_snapshot'] != null) 'wine_vector_snapshot': data['wine_vector_snapshot'],
+          if (data['surprise_reason'] != null) 'surprise_reason': data['surprise_reason'],
           'consumed_at': action.createdAt.toIso8601String(),
         };
         final fallback = <String, dynamic>{
@@ -711,12 +724,16 @@ class SyncService {
         if (currentQuantity > consumeCount) {
           await _supabase.from('bottles').update({
             'quantity': currentQuantity - consumeCount,
+            'opened_at': null,
+            'preservation_mode': null,
           }).eq('id', bottleId);
         } else {
           await _supabase.from('bottles').update({
             'quantity': 0,
             'status': 'consumed',
             'consumed_at': DateTime.now().toIso8601String(),
+            'opened_at': null,
+            'preservation_mode': null,
           }).eq('id', bottleId);
         }
         final enFile = _offlineStorage.actionEnFile(action.id) ?? action;
@@ -856,11 +873,11 @@ class SyncService {
             .eq('id', payload['id'].toString())
             .maybeSingle();
       } else {
-        inserted = await _insertCoreTastingLog(corePayload, e);
+        inserted = await _insertCoreTastingLog(payload, corePayload, e);
         if (inserted == null) lastError = e;
       }
     } catch (e) {
-      inserted = await _insertCoreTastingLog(corePayload, e);
+      inserted = await _insertCoreTastingLog(payload, corePayload, e);
       if (inserted == null) lastError = e;
     }
 
@@ -882,13 +899,25 @@ class SyncService {
   static bool _estDoublonDeCle(PostgrestException e) =>
       e.code == '23505' || (e.code == '409' && e.message.contains('"23505"'));
 
-  /// Replis de schéma de [_resilientInsertTastingLog] : colonnes de base, puis note
-  /// ramenée sur 5 pour une base dont la contrainte n'a pas été migrée.
+  /// Replis de schéma de [_resilientInsertTastingLog] : sans les 4 colonnes Cycle 1, puis
+  /// colonnes de base, puis note ramenée sur 5 pour une base non migrée.
   Future<Map<String, dynamic>?> _insertCoreTastingLog(
+    Map<String, dynamic> fullPayload,
     Map<String, dynamic> corePayload,
     Object firstError,
   ) async {
-    AppLogger.warning('SYNC_SERVICE', 'Full tasting_log insert failed ($firstError), falling back to core schema...');
+    AppLogger.warning('SYNC_SERVICE', 'Full tasting_log insert failed ($firstError), falling back...');
+    final sansRecents = SignauxDeDegustation.sansColonnesRecentes(fullPayload);
+    if (SignauxDeDegustation.estErreurColonneAbsente(firstError) &&
+        sansRecents.length < fullPayload.length) {
+      try {
+        return await _supabase
+            .from('tasting_log')
+            .insert(sansRecents)
+            .select('*, wines(*)')
+            .maybeSingle();
+      } catch (_) {}
+    }
     try {
       // Attempt 2: core columns only
       return await _supabase
@@ -920,6 +949,10 @@ class SyncService {
     final data = action.data;
     if (data['action'] == 'move') {
       await _syncMoveBottle(action);
+      return;
+    }
+    if (data['action'] == 'gift') {
+      await _syncGiftBottle(action);
       return;
     }
     final bottleId = data['bottle_id']?.toString();
@@ -986,6 +1019,41 @@ class SyncService {
         'status': 'in_cellar',
         'notes': bottleRes['notes'],
       });
+    }
+  }
+
+  Future<void> _syncGiftBottle(OfflineAction action) async {
+    final data = action.data;
+    final bottleId = data['bottle_id']?.toString();
+    _attendreLaBouteille(bottleId);
+    if (bottleId == null || bottleId.startsWith('temp_')) return;
+
+    if (data['mere_deja_maj'] != true && data['maj_mere'] is Map) {
+      final majMere = Map<String, dynamic>.from(data['maj_mere'] as Map);
+      await _executeResilientUpdate('bottles', bottleId, majMere);
+      final enFile = _offlineStorage.actionEnFile(action.id) ?? action;
+      await _offlineStorage.updateAction(enFile.copyWith(
+        data: {...enFile.data, 'mere_deja_maj': true},
+      ));
+    }
+
+    if (data['ligne_cadeau'] is Map) {
+      final ligne = Map<String, dynamic>.from(data['ligne_cadeau'] as Map);
+      try {
+        await _supabase.from('bottles').insert(ligne);
+      } on PostgrestException catch (e) {
+        if (_estDoublonDeCle(e)) return;
+        if (ligne.containsKey('gifted_quantity')) {
+          final sansQte = Map<String, dynamic>.from(ligne)..remove('gifted_quantity');
+          try {
+            await _supabase.from('bottles').insert(sansQte);
+          } on PostgrestException catch (e2) {
+            if (!_estDoublonDeCle(e2)) rethrow;
+          }
+        } else {
+          rethrow;
+        }
+      }
     }
   }
 
@@ -1112,6 +1180,8 @@ class SyncService {
       if (data['longitude'] != null) 'longitude': data['longitude'],
       if (data['wifi_ssid'] != null) 'wifi_ssid': data['wifi_ssid'],
       if (data['radius_meters'] != null) 'radius_meters': data['radius_meters'],
+      if (data['storage_condition'] != null) 'storage_condition': data['storage_condition'],
+      if (data['storage_temp_c'] != null) 'storage_temp_c': data['storage_temp_c'],
       'owner_id': userId,
     });
     Map<String, dynamic> res;

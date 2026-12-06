@@ -4,6 +4,7 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/services/cellar_location_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/cellar.dart';
+import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/messages_devant.dart';
 
@@ -35,6 +36,7 @@ class _EditCellarDialogState extends ConsumerState<EditCellarDialog> {
   late TextEditingController _lonController;
 
   late int _radiusMeters;
+  late String _storageCondition;
   bool _isSaving = false;
   bool _isLocatingGps = false;
   bool _isDetectingWifi = false;
@@ -51,6 +53,7 @@ class _EditCellarDialogState extends ConsumerState<EditCellarDialog> {
     _latController = TextEditingController(text: c.latitude != null ? c.latitude!.toStringAsFixed(6) : '');
     _lonController = TextEditingController(text: c.longitude != null ? c.longitude!.toStringAsFixed(6) : '');
     _radiusMeters = c.radiusMeters > 0 ? c.radiusMeters : 300;
+    _storageCondition = c.storageCondition;
   }
 
   @override
@@ -156,6 +159,7 @@ class _EditCellarDialogState extends ConsumerState<EditCellarDialog> {
         longitude: lon,
         wifiSsid: wifi,
         radiusMeters: _radiusMeters,
+        storageCondition: _storageCondition,
       );
 
       conteneur.invalidate(userCellarsProvider);
@@ -259,6 +263,49 @@ class _EditCellarDialogState extends ConsumerState<EditCellarDialog> {
                     prefixIcon: const Icon(Icons.notes_outlined),
                     border: const OutlineInputBorder(),
                   ),
+                ),
+
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.thermostat_outlined, color: Color(0xFF8B1E3F), size: 19),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('Conditions de stockage', 'Storage conditions'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF8B1E3F),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Ajuste automatiquement vos fenêtres de garde et la température initiale de service.',
+                    'Automatically adjusts drinking windows and initial serving temperature.',
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in [
+                      ('cellar_cool', tr('Cave fraîche (12 °C)', 'Cool cellar (12°C)')),
+                      ('wine_fridge', tr('Cave à vin (13 °C)', 'Wine fridge (13°C)')),
+                      ('apartment', tr('Appartement (~20 °C)', 'Apartment (~20°C)')),
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('stockage-${entry.$1}'),
+                        label: Text(entry.$2),
+                        selected: _storageCondition == entry.$1,
+                        onSelected: (_) => setState(() => _storageCondition = entry.$1),
+                      ),
+                  ],
                 ),
 
                 const SizedBox(height: 20),

@@ -239,11 +239,21 @@ class LeChoixDeLaTable extends StatelessWidget {
   final ChoixAffiche heros;
   final bool isFr;
   final bool cave;
+  final String? budget;
   final Widget? action;
   final String? pied;
   final Widget? autres;
 
-  const LeChoixDeLaTable({super.key, required this.heros, required this.isFr, this.cave = false, this.action, this.pied, this.autres});
+  const LeChoixDeLaTable({
+    super.key,
+    required this.heros,
+    required this.isFr,
+    this.cave = false,
+    this.budget,
+    this.action,
+    this.pied,
+    this.autres,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -251,8 +261,22 @@ class LeChoixDeLaTable extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(cave ? trSi(isFr, 'La bouteille de la table', 'The table\'s bottle') : trSi(isFr, 'Le choix de la table', 'The table\'s choice'),
-            style: const TextStyle(color: orDeLaTable, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                cave
+                    ? trSi(isFr, 'La bouteille de la table', 'The table\'s bottle')
+                    : trSi(isFr, 'Le choix de la table', 'The table\'s choice'),
+                style: const TextStyle(color: orDeLaTable, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+              ),
+            ),
+            if (budget != null && budget!.trim().isNotEmpty) ...[
+              const SizedBox(width: 8),
+              PastilleDeTable(budget!),
+            ],
+          ],
+        ),
         const SizedBox(height: 8),
         AnimatedSwitcher(
           duration: animer ? const Duration(milliseconds: 450) : Duration.zero,

@@ -208,6 +208,12 @@ class Wine {
   /// version de l'app ou le serveur y a mise (photo, source de la valeur, métadonnées d'apogée).
   final Map<String, dynamic> liensExternes;
 
+  /// Vecteur sensoriel exact sur les 6 axes (0–10) quand renseigné en base (Palais V3).
+  final Map<String, double>? sensoryVector;
+
+  /// Signatures stylistiques clivantes issues du catalogue (`herbace_vegetal`, `salin_mineral`, etc.).
+  final List<String> styleTags;
+
   /// D'où vient l'apogée enregistrée : 'utilisateur', 'sources_web', 'ia_sommelier', 'estimation_style'.
   String? get apogeeSource => liensExternes[Apogee.cleSource] as String?;
 
@@ -282,6 +288,8 @@ class Wine {
     this.userOverrides = const [],
     this.valeurSource,
     this.liensExternes = const {},
+    this.sensoryVector,
+    this.styleTags = const [],
   });
 
   factory Wine.fromJson(Map<String, dynamic> json) {
@@ -368,7 +376,19 @@ class Wine {
               : const []),
       valeurSource: json['external_links'] is Map ? (json['external_links'] as Map)['valeur_source'] as String? : null,
       liensExternes: json['external_links'] is Map ? Map<String, dynamic>.from(json['external_links'] as Map) : const {},
+      sensoryVector: _parseSensoryVector(json['sensory_vector']),
+      styleTags: (json['style_tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
     );
+  }
+
+  static Map<String, double>? _parseSensoryVector(Object? raw) {
+    if (raw is! Map) return null;
+    final out = <String, double>{};
+    for (final entry in raw.entries) {
+      final v = entry.value;
+      if (v is num && v.isFinite) out[entry.key.toString()] = v.toDouble();
+    }
+    return out.isEmpty ? null : out;
   }
 
   /// Gardés par vin (20/10) : la cave les redemande à chaque carte affichée, à chaque
@@ -637,6 +657,8 @@ class Wine {
         if (userOverrides.isNotEmpty) 'user_overrides': userOverrides,
         if (valeurSource != null) 'valeur_source': valeurSource,
       },
+    if (sensoryVector != null && sensoryVector!.isNotEmpty) 'sensory_vector': sensoryVector,
+    if (styleTags.isNotEmpty) 'style_tags': styleTags,
   };
 
   Wine copyWith({
@@ -679,6 +701,8 @@ class Wine {
     List<String>? userOverrides,
     String? valeurSource,
     Map<String, dynamic>? liensExternes,
+    Map<String, double>? sensoryVector,
+    List<String>? styleTags,
   }) {
     return Wine(
       id: id ?? this.id,
@@ -720,6 +744,8 @@ class Wine {
       userOverrides: userOverrides ?? this.userOverrides,
       valeurSource: valeurSource ?? this.valeurSource,
       liensExternes: liensExternes ?? this.liensExternes,
+      sensoryVector: sensoryVector ?? this.sensoryVector,
+      styleTags: styleTags ?? this.styleTags,
     );
   }
 }

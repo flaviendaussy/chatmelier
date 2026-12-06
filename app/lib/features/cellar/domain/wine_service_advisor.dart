@@ -529,6 +529,15 @@ class WineDrinkingWindowData {
     final pic1 = math.min(e(peakStart, 0.65), pic2).clamp(debut, pic2);
     return _avec(drinkStart: debut, drinkEnd: fin, peakStart: pic1, peakEnd: pic2);
   }
+
+  /// Ajuste la fenêtre à la condition de stockage de la cave (`cellar_cool`, `wine_fridge`,
+  /// `apartment`). Une fenêtre écrite manuellement par la personne ou sans millésime reste intacte.
+  WineDrinkingWindowData fenetrePourStockage(String? storageCondition) {
+    if (storageCondition != 'apartment' || source == SourceApogee.utilisateur || sansMillesime) {
+      return this;
+    }
+    return pourAppartement();
+  }
 }
 
 class WineOenologyAdvisor {

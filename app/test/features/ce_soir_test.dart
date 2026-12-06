@@ -96,6 +96,53 @@ void main() {
     expect(ouvert, '/scan/menu');
   });
 
+  testWidgets('cave garnie : « Vérifier une bouteille en magasin » reste accessible en ligne compacte (Cycle 1 · W7)',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    String? ouvert;
+    final routeur = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
+      GoRoute(path: '/scan', builder: (_, etat) {
+        ouvert = etat.uri.toString();
+        return const Scaffold(body: Text('Consulter'));
+      }),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentCellarIdProvider.overrideWith((ref) => _Cave('cave')),
+        bottlesProvider.overrideWith((ref, id) async => [
+              Bottle(
+                id: 'b1',
+                cellarId: 'cave',
+                wineId: 'w1',
+                addedBy: 'u1',
+                ownerId: 'u1',
+                quantity: 2,
+                createdAt: DateTime(2026, 1, 1),
+              ),
+            ]),
+      ],
+      child: MaterialApp.router(
+        locale: const Locale('fr'),
+        localizationsDelegates: kAppLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: routeur,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('verifier-une-bouteille')), findsOneWidget);
+    expect(find.text('Vérifier une bouteille en magasin'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Vérifier une bouteille en magasin')).dy,
+        lessThan(tester.getTopLeft(find.text('À LA MAISON')).dy));
+    await tester.tap(find.byKey(const ValueKey('verifier-une-bouteille')));
+    await tester.pumpAndSettle();
+    expect(ouvert, '/scan?mode=consulter');
+  });
+
   testWidgets('cave vide : « À la maison » se replie, « Vérifier une bouteille » ouvre le scan (03/12)', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;

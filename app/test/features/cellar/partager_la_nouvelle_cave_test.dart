@@ -25,6 +25,8 @@ class _DepotFactice extends CellarRepository {
     double? longitude,
     String? wifiSsid,
     int radiusMeters = 300,
+    String storageCondition = 'cellar_cool',
+    double? storageTempC,
   }) async =>
       Cellar(id: 'cave-1', name: name, ownerId: 'moi', createdAt: DateTime(2026, 10, 17));
 }

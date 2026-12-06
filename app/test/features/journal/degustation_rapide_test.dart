@@ -15,10 +15,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// dégustation doit partir dans la file, s'afficher tout de suite, et apprendre au palais.
 class _Palais extends Fake implements TasteProfileService {
   final appris = <String>[];
+  final vinsAppris = <Wine>[];
   final parQuestionnaire = <String>[];
+  final vinsQuestionnaire = <Wine?>[];
+  final cepagesQuestionnaire = <List<String>?>[];
+  TasteProfile profilPrincipal = const TasteProfile(id: 'moi', name: 'Moi', isPrimary: true);
 
   @override
-  Future<TasteProfile> getPrimaryProfile() async => const TasteProfile(id: 'moi', name: 'Moi');
+  Future<TasteProfile> getPrimaryProfile() async => profilPrincipal;
 
   @override
   Future<TasteProfile> addOrGetProfileByName(String name) async => TasteProfile(id: name.toLowerCase(), name: name);
@@ -32,8 +36,10 @@ class _Palais extends Fake implements TasteProfileService {
     String? tastingId,
     bool correction = false,
     Set<String> sansCibles = const {},
-  }) async =>
-      appris.add('$nameOrId:${wine.name}:$rating');
+  }) async {
+    appris.add('$nameOrId:${wine.name}:$rating');
+    vinsAppris.add(wine);
+  }
 
   @override
   Future<void> applyQuestionnaireResult({
@@ -45,8 +51,11 @@ class _Palais extends Fake implements TasteProfileService {
     String? wineName,
     Wine? vin,
     DateTime? le,
-  }) async =>
-      parQuestionnaire.add('${result.profileId}:${result.mouthfeelTexture}');
+  }) async {
+    parQuestionnaire.add('${result.profileId}:${result.mouthfeelTexture}');
+    vinsQuestionnaire.add(vin);
+    cepagesQuestionnaire.add(wineGrapes);
+  }
 }
 
 void main() {
@@ -83,7 +92,55 @@ void main() {
     expect(cache[OfflineStorageService.pendingSyncKey], isTrue);
     expect((cache['wines'] as Map)['name'], 'Morgon');
 
-    expect(palais.appris, ['moi:Morgon:8.0', 'caro:Morgon:8.0']);
+    expect(palais.appris, ['moi:Morgon:8.0'],
+        reason: 'un convive qui n\'a pas répondu lui-même ne doit jamais être contaminé par la note de l\'hôte');
+  });
+
+  test('la fiche complète (cépages, appellation, élevage, alcool, garde) est transmise à _apprendre et snapshotée', () async {
+    palais.profilPrincipal = const TasteProfile(
+      id: 'moi',
+      name: 'Moi',
+      isPrimary: true,
+      favoriteTypes: ['Rouge'],
+      favoriteRegions: ['Bourgogne'],
+      favoriteGrapes: ['Pinot Noir'],
+    );
+    await service.enregistrer(const VinBuDehors(
+      nom: 'Gevrey-Chambertin',
+      producteur: 'Domaine Armand Rousseau',
+      millesime: 2020,
+      region: 'Bourgogne',
+      pays: 'France',
+      couleur: 'red',
+      appellation: 'Gevrey-Chambertin',
+      elevageType: 'barrique',
+      elevageMois: 18,
+      alcool: 13.5,
+      debutGarde: 2025,
+      finGarde: 2038,
+      grapes: [Grape(name: 'Pinot Noir', pct: 100)],
+      note: 9.0,
+      texture: 'silky_lacy',
+      convives: ['Caro', 'Dimitri'],
+    ));
+
+    expect(palais.parQuestionnaire, ['moi:silky_lacy']);
+    expect(palais.cepagesQuestionnaire.single, ['Pinot Noir']);
+    final vin = palais.vinsQuestionnaire.single!;
+    expect(vin.appellation, 'Gevrey-Chambertin');
+    expect(vin.elevageType, 'barrique');
+    expect(vin.elevageMois, 18);
+    expect(vin.alcoholPct, 13.5);
+    expect(vin.drinkStart, 2025);
+    expect(vin.drinkEnd, 2038);
+    expect(vin.grapes.single.name, 'Pinot Noir');
+
+    final action = horsLigne.getQueue().single;
+    expect(action.data['sensory_signals'], isA<Map>());
+    expect((action.data['sensory_signals'] as Map)['texture'], 'silky_lacy');
+    expect(action.data['predicted_match_score'], isA<num>());
+    expect(action.data['wine_vector_snapshot'], isA<Map>());
+    expect((action.data['wine_vector_snapshot'] as Map)['famille'], 'rouge');
   });
 
   test('avec une gorgée, le palais apprend par le chemin du questionnaire', () async {

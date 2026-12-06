@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/modele_palais_v3.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
@@ -31,16 +33,22 @@ class EstCePourMoi extends ConsumerWidget {
   /// Le pourcentage et ses raisons pour [vin], nul si le palais ne suffit pas pour juger.
   /// Un spiritueux (whisky, gin, rhum, cognac…) n'a pas de pourcentage (03/12) : le palais du vin ne dit
   /// rien de lui, et « 70 % » serait inventé.
-  static ExplicationDuScore? juger(Wine vin, TasteProfile? palais) => palais == null || !TypeDeVin.estUnVin(vin.type)
-      ? null
-      : ExplicationDuScore.expliquer(CarteDeLaCave.depuisLeVin(vin, id: 'etiquette'), palais);
+  static ExplicationDuScore? juger(Wine vin, TasteProfile? palais, {ModelePalaisV3? modeleV3}) {
+    if (modeleV3 != null && modeleV3.aDesSignauxV3) {
+      final v3 = ExplicationDuScore.pourUnVinAvecModele(vin, palais, modeleV3);
+      if (v3 != null) return v3;
+    }
+    if (!TypeDeVin.estUnVin(vin.type)) return null;
+    return palais == null ? null : ExplicationDuScore.expliquer(CarteDeLaCave.depuisLeVin(vin, id: 'etiquette'), palais);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final profils = ref.watch(tasteProfilesListProvider);
     final palais = profils.valueOrNull?.where((p) => p.isPrimary).firstOrNull;
-    final e = juger(vin, palais);
+    final modeleV3 = ref.watch(modelePalaisV3Provider);
+    final e = juger(vin, palais, modeleV3: modeleV3);
     final couleur = e == null
         ? theme.colorScheme.onSurfaceVariant
         : accentLisible(context, e.score >= ExplicationDuScore.seuilTaillePourVous ? const Color(0xFF2E7D32) : e.score >= 65 ? _or : const Color(0xFFE65100));

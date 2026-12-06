@@ -1,9 +1,10 @@
-import 'dart:math' as math;
 import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/consensus_nash.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
+import 'explication_du_score.dart';
 import 'menu_wine.dart';
 import 'food_pairing_engine.dart';
 import 'table_matchmaker.dart';
@@ -45,13 +46,58 @@ class MenuTableMatcherEngine {
   /// Ce que pèse le plat annoncé d'un convive dans son score d'un vin.
   static const double poidsDuPlat = 0.3;
 
+  /// Retient les vins dont le prix (bouteille si la carte porte des prix bouteille, sinon verre)
+  /// ne dépasse pas [prixMax]. Sans plafond, renvoie toute la carte.
+  static List<MenuWine> filtrerParBudget(List<MenuWine> vins, double? prixMax) {
+    if (prixMax == null) return vins;
+    final carteEnBouteille = vins.any((w) => (w.bottlePrice ?? 0) > 0);
+    return [
+      for (final w in vins)
+        if ((carteEnBouteille ? w.bottlePrice : w.primaryGlassPrice) case final p? when p > 0 && p <= prixMax) w,
+    ];
+  }
+
+  /// Deux ou trois paliers lisibles (arrondis aux 5 unités supérieures) pour une carte tarifée.
+  /// Sépare strictement les prix bouteille des prix au verre afin de ne pas fausser les quantiles.
+  static List<double> paliersDeBudget(List<MenuWine> vins) {
+    final carteEnBouteille = vins.any((w) => (w.bottlePrice ?? 0) > 0);
+    final prix = [
+      for (final w in vins)
+        if ((carteEnBouteille ? w.bottlePrice : w.primaryGlassPrice) case final p? when p > 0) p,
+    ]..sort();
+    if (prix.length < 2 || prix.first >= prix.last) return const [];
+    double arrondir5(double v) => ((v / 5.0).ceil() * 5.0).toDouble();
+    final minP = prix.first;
+    final maxP = prix.last;
+    final bruts = [
+      arrondir5(prix[(prix.length * 0.35).floor().clamp(0, prix.length - 1)]),
+      arrondir5(prix[(prix.length * 0.65).floor().clamp(0, prix.length - 1)]),
+      arrondir5(prix[(prix.length * 0.85).floor().clamp(0, prix.length - 1)]),
+    ];
+    final paliers = <double>[];
+    for (final p in bruts) {
+      if (p >= minP && p < maxP && !paliers.contains(p)) {
+        paliers.add(p);
+      }
+    }
+    if (paliers.isEmpty) {
+      final milieu = arrondir5((minP + maxP) / 2);
+      if (milieu >= minP && milieu < maxP) paliers.add(milieu);
+    }
+    return paliers;
+  }
+
   /// Toute la carte, classée pour la table (sans les raisons, rédigées pour le podium).
+  /// À partir de 2 convives, utilise le consensus Nash normalisé par convive ([ConsensusNash.classerAvecNash])
+  /// afin qu'un noteur sévère ou généreux ne capture pas le vote de la table.
   static List<MenuTableMatchResult> classerLaCarte({
     required List<MenuWine> menuWines,
     required List<GuestProfile> guests,
     bool isFr = true,
+    double? prixMax,
   }) {
-    if (menuWines.isEmpty || guests.isEmpty) return [];
+    final eligibles = filtrerParBudget(menuWines, prixMax);
+    if (eligibles.isEmpty || guests.isEmpty) return [];
 
     // Qui ne boit pas ce soir est à table, sans vin à choisir : il ne vote pas (E3).
     final buveurs = [for (final g in guests) if (!g.neBoitPas) g];
@@ -64,9 +110,13 @@ class MenuTableMatcherEngine {
     ];
     final jury = votants.isNotEmpty ? votants : (buveurs.isNotEmpty ? buveurs : guests);
 
+    final scoresBrutsParVin = <String, Map<String, double>>{};
+    final malusAversionParVin = <String, double>{};
+    final alertesParVin = <String, List<String>>{};
+    final aversionsFortes = <(String, String)>{};
     final results = <MenuTableMatchResult>[];
 
-    for (final wine in menuWines) {
+    for (final wine in eligibles) {
       final guestScores = <String, double>{};
       final alerts = <String>[];
       final scoresList = <double>[];
@@ -78,7 +128,13 @@ class MenuTableMatcherEngine {
         // Sans goûts dits, seul son plat le départage : un palais neutre, le même pour tous
         // les vins, plutôt qu'un palais moyen prêté.
         final seulementLePlat = plat != null && guest.sansPreferences && guest.avis.isEmpty;
+        final debutReveils = reveils.length;
         var score = seulementLePlat ? 70.0 : _calculateGuestWineHarmony(wine, guest, alerts, isFr, reveils);
+        for (var k = debutReveils; k < reveils.length; k++) {
+          if (reveils[k] >= 0.65) {
+            aversionsFortes.add((wine.id, guest.id));
+          }
+        }
         // Son plat pèse sur son vote : un tiers environ, son palais reste l'essentiel (R4,
         // « the user inputs also what they're eating », 04/10).
         if (plat != null) score = score * (1 - poidsDuPlat) + FoodPairingEngine.scoreDeLAccord(wine, plat) * poidsDuPlat;
@@ -86,40 +142,33 @@ class MenuTableMatcherEngine {
         scoresList.add(score);
       }
 
-      // Moyenne arithmétique
-      final mean = scoresList.reduce((a, b) => a + b) / scoresList.length;
-
-      // Variance / écart-type pour pénaliser les profils trop clivants
-      double varianceSum = 0.0;
-      for (final s in scoresList) {
-        varianceSum += math.pow(s - mean, 2);
-      }
-      final variance = varianceSum / scoresList.length;
-      final stdDev = math.sqrt(variance);
-
-      // Une aversion bien réveillée pèse aussi sur la table entière (un seul convive peut ne pas boire du
-      // tout ce vin-là). Continu depuis le 03/12 : 18 × part², rien pour un soupçon, 18 au plein — avant,
-      // 18 points d'un coup dès 0,75, et rien juste en dessous. Les alertes ne font plus que prévenir.
       final aversionPenalty = reveils.fold<double>(0, (s, p) => s + 18.0 * p * p);
+      scoresBrutsParVin[wine.id] = guestScores;
+      malusAversionParVin[wine.id] = aversionPenalty;
+      alertesParVin[wine.id] = alerts;
 
-      // Score final d'harmonie collective (0 à 100)
-      final consensusScore = (mean - (stdDev * 0.45) - aversionPenalty).clamp(10.0, 100.0);
-
-      results.add(MenuTableMatchResult(
-        menuWine: wine,
-        harmonyScore: double.parse(consensusScore.toStringAsFixed(1)),
-        // Rédigée plus bas, une fois les finalistes connus : une raison dit aussi ce qui
-        // distingue un vin des autres, ce qui ne se sait qu'après le classement.
-        consensusRationale: '',
-        guestScores: guestScores,
-        aversionAlerts: alerts,
-      ));
+      if (jury.length < 2) {
+        final consensusScore = (scoresList.first - aversionPenalty).clamp(10.0, 100.0);
+        results.add(MenuTableMatchResult(
+          menuWine: wine,
+          harmonyScore: double.parse(consensusScore.toStringAsFixed(1)),
+          consensusRationale: '',
+          guestScores: guestScores,
+          aversionAlerts: alerts,
+        ));
+      }
     }
 
-    // Tri décroissant par harmonie collective. Dans une cave, une bouteille à son apogée
-    // passe devant une bouteille trop jeune au même accord : la maturité départage, sans
-    // changer le pourcentage affiché, qui ne parle que des goûts. Un vin de carte n'a pas de
-    // maturité : rien ne change pour lui.
+    if (jury.length >= 2) {
+      return ConsensusNash.classerAvecNash(
+        vins: eligibles,
+        scoresBrutsParVin: scoresBrutsParVin,
+        malusAversionParVin: malusAversionParVin,
+        alertesParVin: alertesParVin,
+        aversionsFortes: aversionsFortes,
+      );
+    }
+
     results.sort((a, b) =>
         (b.harmonyScore + bonusDeMaturite(b.menuWine)).compareTo(a.harmonyScore + bonusDeMaturite(a.menuWine)));
     return results;
@@ -156,8 +205,9 @@ class MenuTableMatcherEngine {
     required List<GuestProfile> guests,
     bool isFr = true,
     String? idLecteur,
+    double? prixMax,
   }) {
-    final finalistes = classerLaCarte(menuWines: menuWines, guests: guests, isFr: isFr).take(3).toList();
+    final finalistes = classerLaCarte(menuWines: menuWines, guests: guests, isFr: isFr, prixMax: prixMax).take(3).toList();
     final raisons = RedactionDesRaisons.rediger(finalistes, guests, isFr: isFr, idLecteur: idLecteur);
     return [
       for (var i = 0; i < finalistes.length; i++)
@@ -184,43 +234,14 @@ class MenuTableMatcherEngine {
   static int couverture(MenuTableMatchResult r) =>
       r.guestScores.values.where((s) => s >= seuilDeCouverture).length;
 
-  /// Deux bouteilles quand une seule laisse trop de monde de côté (V2.3 · E4).
+  /// Deux bouteilles quand une seule laisse trop de monde de côté (V2.3 · E4, étendu Pareto V3).
   ///
   /// Le meilleur vin seul doit satisfaire moins de 70 % des buveurs, et la paire au moins
-  /// deux buveurs de plus : sinon une bouteille suffit, et la paire est nulle. Parmi les
-  /// [candidats] premiers du classement, la paire qui satisfait le plus de buveurs, puis
-  /// la plus haute somme des meilleurs scores de chacun.
-  static PaireDeBouteilles? meilleurePaire(List<MenuTableMatchResult> classement, {int candidats = 12}) {
-    if (classement.length < 2) return null;
-    final premier = classement.first;
-    final buveurs = premier.guestScores.keys.toList();
-    final seul = couverture(premier);
-    if (buveurs.length < 3 || seul >= 0.7 * buveurs.length) return null;
-
-    final lot = classement.take(candidats).toList();
-    PaireDeBouteilles? meilleure;
-    var meilleureSomme = -1.0;
-    for (var i = 0; i < lot.length; i++) {
-      for (var j = i + 1; j < lot.length; j++) {
-        var couverts = 0;
-        var somme = 0.0;
-        for (final id in buveurs) {
-          final s = math.max(lot[i].guestScores[id] ?? 0, lot[j].guestScores[id] ?? 0);
-          somme += s;
-          if (s >= seuilDeCouverture) couverts++;
-        }
-        if (meilleure == null ||
-            couverts > meilleure.couverts ||
-            (couverts == meilleure.couverts && somme > meilleureSomme)) {
-          meilleure = PaireDeBouteilles(lot[i], lot[j],
-              couverts: couverts, couvertsParLePremier: seul, buveurs: buveurs.length);
-          meilleureSomme = somme;
-        }
-      }
-    }
-    if (meilleure == null || meilleure.couverts < seul + 2) return null;
-    return meilleure;
-  }
+  /// deux buveurs de plus : sinon une bouteille suffit, et la paire est nulle. Le pool candidat
+  /// réunit le top 5 individuel de chaque convive + le top 3 par couleur + les [candidats]
+  /// premiers mono-bouteille (plafonné à 25 vins) afin de ne pas manquer les paires polarisées.
+  static PaireDeBouteilles? meilleurePaire(List<MenuTableMatchResult> classement, {int candidats = 12}) =>
+      ConsensusNash.meilleurePairePareto(classement, candidats: candidats);
 
   /// Ce que pèse chaque axe à table : les quatre qui partagent le plus une tablée en plein,
   /// l'élevage et l'âge moins.
@@ -285,6 +306,19 @@ class MenuTableMatcherEngine {
       alerts.add(trSi(isFr, '{guest_name} n\'aime pas les vins sucrés : celui-ci est tendre ou doux.',
           '{guest_name} dislikes sweet wines: this one is off-dry or sweet.', {'guest_name': guest.name}));
     }
+    if (aversions.contains(Aversion.alcool) && wine.alcoholPct != null) {
+      final alcool = Aversion.partPourAlcool(wine.alcoholPct);
+      if (alcool > 0) reveils?.add(alcool);
+      score -= 18.0 * alcool;
+      if (alcool >= 0.75) {
+        alerts.add(trSi(
+          isFr,
+          '{guest_name} évite les vins trop alcoolisés ({v1} %).',
+          '{guest_name} avoids high-alcohol wines ({v1}%).',
+          {'guest_name': guest.name, 'v1': wine.alcoholPct!.toStringAsFixed(1)},
+        ));
+      }
+    }
 
     // 3. Proximité du palais de la famille du vin (V2.6) : un rouge face au palais des rouges
     // du convive, un blanc face à celui des blancs — douceur, fraîcheur, corps, tanins,
@@ -301,14 +335,12 @@ class MenuTableMatcherEngine {
       }
     }
 
-    // Bonus si le cépage est dans les favoris du convive
-    if (wine.grapes.isNotEmpty && guest.favoriteGrapes.isNotEmpty) {
-      for (final fg in guest.favoriteGrapes) {
-        if (wine.grapes.any((g) => g.toLowerCase().contains(fg.toLowerCase()))) {
-          score += 10.0;
-          break;
-        }
-      }
+    // Bonus si la région ou le cépage est dans les favoris du convive (helpers partagés avec ExplicationDuScore).
+    if (ExplicationDuScore.correspondRegion(wine, guest.favoriteRegions) != null) {
+      score += 6.0;
+    }
+    if (ExplicationDuScore.correspondCepage(wine, guest.favoriteGrapes) != null) {
+      score += 10.0;
     }
 
     // Son avis au matchmaker de table pèse plus que ce que le moteur devine.

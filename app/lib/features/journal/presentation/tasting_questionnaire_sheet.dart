@@ -9,11 +9,13 @@ import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_evidence.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
+import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/degustation_rapide.dart';
@@ -23,8 +25,10 @@ import '../../notifications/presentation/notification_pre_permission_dialog.dart
 import '../data/tasting_ai_assistant_service.dart';
 import '../domain/question_pour_vous.dart';
 import '../domain/questionnaire_de_degustation.dart';
+import '../domain/signaux_de_degustation.dart';
 import '../domain/tasting_questionnaire_result.dart';
 import '../../cellar/domain/wine.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'widgets/ce_que_ce_verre_a_appris.dart';
 import 'widgets/pour_vous.dart';
@@ -38,7 +42,9 @@ import '../../../shared/utils/usage.dart';
 import '../../auth/data/corrections_de_la_carte.dart';
 import '../../auth/domain/carte_des_gouts.dart';
 import '../../auth/domain/palais.dart';
+import '../../envies/data/envies_repository.dart';
 import '../../sommelier/domain/profil_du_vin_de_cave.dart';
+import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 /// A 4-step paginated bottom sheet for structured post-tasting feedback.
@@ -279,6 +285,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
 
   // Conclave Consensus 🍷
   String? _conclaveSummary;
+
+  // Prédiction et vecteur du vin figés AVANT l'apprentissage (Cycle 1 · W3 / Palais V3)
+  double? _predictedMatchScore;
+  Map<String, dynamic>? _wineVectorSnapshot;
+  String? _surpriseReason;
+  bool _envieAjoutee = false;
+  bool _ajoutEnvieEnCours = false;
 
   bool _isSaving = false;
 
@@ -580,6 +593,17 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
 
     setState(() => _isSaving = true);
     final cepages = await _cepagesPourApprendre();
+    final vinPourApprendre = _vinAvecLesCepages(cepages);
+    // Invariant anti-fuite de cible (Cycle 1 · W3) : figer le score prédit et le vecteur
+    // du vin STRICTEMENT AVANT que cette dégustation ne modifie le palais du principal.
+    if (profile.isPrimary) {
+      _wineVectorSnapshot ??= SignauxDeDegustation.snapshotVin(vinPourApprendre);
+      _predictedMatchScore ??= ExplicationDuScore.scorePreditAvecModele(
+        vinPourApprendre,
+        profile,
+        conteneur.read(modelePalaisV3Provider),
+      );
+    }
     try {
       if (_defaut != null) {
         // Bouteille défectueuse : la dégustation est enregistrée dans le journal — elle a
@@ -598,7 +622,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           wineType: widget.wineType,
           tastingId: _tastingId,
           wineName: widget.wineName,
-          vin: _vinAvecLesCepages(cepages),
+          vin: vinPourApprendre,
         );
         AppLogger.info('QUESTIONNAIRE', 'Saved answers for ${profile.name}');
         // Le bois senti par la personne place ce vin sur sa carte des goûts (28/10) : la
@@ -733,6 +757,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         aLAveugle: _isBlindTasting,
         defaut: _defaut,
         quand: DateTime.now(),
+        predictedMatchScore: _predictedMatchScore,
+        wineVectorSnapshot: _wineVectorSnapshot,
       );
       final localPayload = <String, dynamic>{
         OfflineStorageService.pendingSyncKey: true,
@@ -743,11 +769,11 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         },
       };
 
-      // La ligne entière, puis le noyau (colonnes récentes absentes), puis l'ancienne
-      // échelle sur 5 : chaque base restée en retard garde au moins la dégustation. La
+      // La ligne entière, puis sans les 4 colonnes Cycle 1 (base en retard), puis le noyau,
+      // puis l'ancienne échelle sur 5 : chaque base garde au moins la dégustation. La
       // ligne relue du serveur va au cache ; sans elle, la ligne locale, marquée en attente.
       Map<String, dynamic>? inseree;
-      final essais = [ligne.complete(), ligne.essentielle(), ligne.ancienneEchelle()];
+      final essais = [ligne.complete(), ligne.sansSignauxRecents(), ligne.essentielle(), ligne.ancienneEchelle()];
       for (var i = 0; i < essais.length && inseree == null; i++) {
         try {
           inseree = await supabase.from('tasting_log').insert(essais[i]).select('*, wines(*)').maybeSingle() ??
@@ -797,6 +823,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 defaut: _defaut,
                 notesDeja: widget.notesDeja,
                 aLAveugle: _isBlindTasting,
+                predictedMatchScore: _predictedMatchScore,
+                wineVectorSnapshot: _wineVectorSnapshot,
               ),
             );
       } catch (e) {
@@ -2067,6 +2095,93 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
   // Completion & Transition Views
   // ===========================================================================
 
+  Widget? _carteSurprise(ThemeData theme) {
+    if (_defaut != null || _predictedMatchScore == null) return null;
+    final principal = _resultatDuMaitreDeCave();
+    if (principal == null) return null;
+    final ecart = ((_predictedMatchScore! / 10.0) - principal.noteOutOf10).abs();
+    if (ecart < 2.2) return null;
+
+    final plusHautQuePredit = principal.noteOutOf10 > (_predictedMatchScore! / 10.0);
+    final choix = [
+      ('accord_plat', tr('Le plat', 'The food pairing')),
+      ('contexte_prix', tr('Le moment / le prix', 'Context / price')),
+      ('age_evolution', tr('L\'âge / l\'évolution', 'Age / evolution')),
+      ('autre', tr('Autre', 'Other')),
+    ];
+
+    return Container(
+      key: const Key('carte_surprise_degustation'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD4AF37).withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            plusHautQuePredit
+                ? tr('Belle surprise par rapport à vos habitudes !', 'Pleasant surprise compared to your usual taste!')
+                : tr('Ce vin vous a surpris par rapport à nos prévisions.', 'This wine surprised you compared to our prediction.'),
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'En un geste (facultatif), qu\'est-ce qui a joué ?',
+              'In one tap (optional), what made the difference?',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final (cle, libelle) in choix)
+                ChoiceChip(
+                  label: Text(libelle, style: const TextStyle(fontSize: 12)),
+                  selected: _surpriseReason == cle,
+                  onSelected: (sel) => _enregistrerRaisonSurprise(sel ? cle : null),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _enregistrerRaisonSurprise(String? raison) async {
+    setState(() => _surpriseReason = raison);
+    final cibleId = (widget.tastingLogId ?? '').isNotEmpty ? widget.tastingLogId! : _tastingId;
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final stockage = conteneur.read(offlineStorageServiceProvider);
+    var synchronise = false;
+    try {
+      final supabase = conteneur.read(supabaseProvider);
+      if (supabase.auth.currentUser != null) {
+        await supabase.from('tasting_log').update({'surprise_reason': raison}).eq('id', cibleId);
+        synchronise = true;
+      }
+    } catch (e) {
+      AppLogger.warning('QUESTIONNAIRE', 'surprise_reason différée hors-ligne : $e');
+    }
+    if (!synchronise) {
+      try {
+        await stockage.queueAction(OfflineAction(
+          id: const Uuid().v4(),
+          type: OfflineActionType.updateTasting,
+          data: {'tasting_id': cibleId, 'surprise_reason': raison},
+          createdAt: DateTime.now(),
+        ));
+      } catch (_) {}
+    }
+    conteneur.invalidate(mesDegustationsProvider);
+    conteneur.invalidate(tastingLogProvider);
+  }
+
   Widget _buildCompletionView() {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -2188,6 +2303,57 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         // Table Conclave Consensus Card
         if (_selectedProfiles.length > 1 && _conclaveSummary != null) ...[
           _buildConclaveSummaryCard(l10n),
+          const SizedBox(height: 16),
+        ],
+
+        // Capture optionnelle en 1 tap d'une surprise (écart >= 2,2 pts entre prédit et vécu · Palais V3).
+        if (_carteSurprise(theme) case final surpriseCard?) ...[
+          surpriseCard,
+          const SizedBox(height: 16),
+        ],
+
+        // Coup de cœur (>= 8/10, sans défaut) : 1 tap pour garder ce vin dans sa liste d'envies (Cycle 3).
+        if (_defaut == null && (_resultatDuMaitreDeCave()?.noteOutOf10 ?? 0) >= 8.0) ...[
+          OutlinedButton.icon(
+            key: const ValueKey('questionnaire-garder-envie'),
+            onPressed: (_envieAjoutee || _ajoutEnvieEnCours)
+                ? null
+                : () async {
+                    final conteneur = ProviderScope.containerOf(context, listen: false);
+                    final messager = ScaffoldMessenger.maybeOf(context);
+                    setState(() => _ajoutEnvieEnCours = true);
+                    try {
+                      await conteneur.read(enviesRepositoryProvider).ajouter(
+                            wineId: widget.wineId,
+                            nomLibre: widget.wineName,
+                            producteur: widget.producer,
+                            millesime: widget.vintage,
+                            couleur: widget.wineType,
+                            region: widget.region,
+                            source: widget.dejaAuJournal ? 'resto' : 'manuel',
+                          );
+                      conteneur.invalidate(enviesProvider);
+                      if (mounted) setState(() => _envieAjoutee = true);
+                      messager?.showSnackBar(
+                        SnackBar(content: Text(tr('Ajouté à votre liste d\'envies.', 'Added to your wishlist.'))),
+                      );
+                    } catch (e) {
+                      messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+                    } finally {
+                      if (mounted) setState(() => _ajoutEnvieEnCours = false);
+                    }
+                  },
+            icon: Icon(
+              _envieAjoutee ? Icons.bookmark_added : Icons.bookmark_add_outlined,
+              size: 18,
+              color: _envieAjoutee ? const Color(0xFFD4AF37) : accentLisible(context, const Color(0xFF8B1E3F)),
+            ),
+            label: Text(
+              _envieAjoutee
+                  ? tr('Dans votre liste d\'envies', 'Saved to your wishlist')
+                  : tr('Garder ce coup de cœur en envie', 'Save this favorite to my wishlist'),
+            ),
+          ),
           const SizedBox(height: 16),
         ],
 

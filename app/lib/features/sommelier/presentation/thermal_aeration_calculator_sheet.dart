@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/bottle.dart';
 import '../domain/wine_thermal_engine.dart';
@@ -8,14 +9,16 @@ import '../../../shared/utils/langue.dart';
 class ThermalAerationCalculatorSheet extends StatefulWidget {
   final Wine? wine;
   final Bottle? bottle;
+  final Cellar? cellar;
 
   const ThermalAerationCalculatorSheet({
     super.key,
     this.wine,
     this.bottle,
+    this.cellar,
   });
 
-  static Future<void> show(BuildContext context, {Wine? wine, Bottle? bottle}) {
+  static Future<void> show(BuildContext context, {Wine? wine, Bottle? bottle, Cellar? cellar}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -23,6 +26,7 @@ class ThermalAerationCalculatorSheet extends StatefulWidget {
       builder: (ctx) => ThermalAerationCalculatorSheet(
         wine: wine ?? bottle?.wine,
         bottle: bottle,
+        cellar: cellar,
       ),
     );
   }
@@ -48,8 +52,8 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
   @override
   void initState() {
     super.initState();
-    // Par défaut, bouteille venant de la cave (12°C)
-    _bottleTemp = WineThermalEngine.defaultCellarTemp;
+    // Température initiale réaliste selon la condition de stockage de la cave (12 / 13 / 20 °C).
+    _bottleTemp = WineThermalEngine.temperatureInitialePourCave(widget.cellar);
   }
 
   @override
@@ -509,15 +513,16 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
   }
 
   Widget _buildBottleSourceSelector() {
+    final tempCave = widget.cellar?.temperatureStockageEffective ?? 12.0;
     return Row(
       children: [
         Expanded(
           child: _buildQuickChoiceChip(
-            label: tr('Cave à vin', 'Wine cellar'),
-            sublabel: '12°C',
+            label: widget.cellar != null ? widget.cellar!.storageConditionLabel : tr('Cave à vin', 'Wine cellar'),
+            sublabel: '${tempCave.toStringAsFixed(0)}°C',
             icon: Icons.inventory_2_outlined,
-            selected: (_bottleTemp - 12.0).abs() < 0.5,
-            onTap: () => setState(() => _bottleTemp = 12.0),
+            selected: (_bottleTemp - tempCave).abs() < 0.5,
+            onTap: () => setState(() => _bottleTemp = tempCave),
           ),
         ),
         const SizedBox(width: 8),

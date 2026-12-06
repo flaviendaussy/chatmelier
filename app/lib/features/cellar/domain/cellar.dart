@@ -1,3 +1,5 @@
+import '../../../shared/utils/langue.dart';
+
 class Cellar {
   final String id;
   final String name;
@@ -11,6 +13,13 @@ class Cellar {
   final String ownerId;
   final DateTime createdAt;
 
+  /// Condition de stockage de la cave (Cycle 3) : `'cellar_cool'` (cave fraîche ~12 °C),
+  /// `'wine_fridge'` (cave à vin ~13 °C) ou `'apartment'` (appartement / placard ~20 °C).
+  final String storageCondition;
+
+  /// Température mesurée optionnelle (°C) quand la personne la précise.
+  final double? storageTempC;
+
   const Cellar({
     required this.id,
     required this.name,
@@ -23,7 +32,15 @@ class Cellar {
     this.radiusMeters = 300,
     required this.ownerId,
     required this.createdAt,
+    this.storageCondition = 'cellar_cool',
+    this.storageTempC,
   });
+
+  static String normaliserStockage(Object? brut) {
+    final v = brut?.toString().trim().toLowerCase();
+    if (v == 'wine_fridge' || v == 'apartment' || v == 'cellar_cool') return v!;
+    return 'cellar_cool';
+  }
 
   factory Cellar.fromJson(Map<String, dynamic> json) => Cellar(
     id: json['id'] as String? ?? '',
@@ -37,6 +54,8 @@ class Cellar {
     radiusMeters: (json['radius_meters'] as num?)?.toInt() ?? 300,
     ownerId: json['owner_id'] as String? ?? '',
     createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+    storageCondition: normaliserStockage(json['storage_condition'] ?? json['storageCondition']),
+    storageTempC: ((json['storage_temp_c'] ?? json['storageTempC']) as num?)?.toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -51,6 +70,8 @@ class Cellar {
     'radius_meters': radiusMeters,
     'owner_id': ownerId,
     'created_at': createdAt.toIso8601String(),
+    'storage_condition': storageCondition,
+    if (storageTempC != null) 'storage_temp_c': storageTempC,
   };
 
   Cellar copyWith({
@@ -65,6 +86,9 @@ class Cellar {
     int? radiusMeters,
     String? ownerId,
     DateTime? createdAt,
+    String? storageCondition,
+    double? storageTempC,
+    bool clearStorageTempC = false,
   }) {
     return Cellar(
       id: id ?? this.id,
@@ -78,8 +102,26 @@ class Cellar {
       radiusMeters: radiusMeters ?? this.radiusMeters,
       ownerId: ownerId ?? this.ownerId,
       createdAt: createdAt ?? this.createdAt,
+      storageCondition: storageCondition ?? this.storageCondition,
+      storageTempC: clearStorageTempC ? null : (storageTempC ?? this.storageTempC),
     );
   }
+
+  /// Température initiale réaliste d'une bouteille sortant de cette cave (°C).
+  double get temperatureStockageEffective =>
+      storageTempC ??
+      switch (storageCondition) {
+        'wine_fridge' => 13.0,
+        'apartment' => 20.0,
+        _ => 12.0,
+      };
+
+  /// Libellé localisé de la condition de stockage.
+  String get storageConditionLabel => switch (storageCondition) {
+        'wine_fridge' => tr('Cave à vin électrique', 'Wine fridge'),
+        'apartment' => tr('Appartement / placard', 'Apartment / closet'),
+        _ => tr('Cave fraîche', 'Cool cellar'),
+      };
 
   String get displayName => nickname ?? name;
   bool get hasLocation => locationName != null && locationName!.isNotEmpty;

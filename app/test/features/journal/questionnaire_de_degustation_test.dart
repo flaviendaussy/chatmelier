@@ -56,13 +56,13 @@ void main() {
       expect((r.acidite, r.mineralite), (0.80, 0.75));
     });
 
-    test('l\'éclat du fruit ajoute l\'arôme qu\'il nomme', () {
+    test('l\'éclat du fruit ajoute l\'arôme qu\'il nomme et nettoie le précédent au changement', () {
       final r = ReponsesDuConvive()..basculerLeFruit('deep_ripe');
       expect(r.aromes, {'fruits_noirs'});
       expect(r.corps, 0.70);
       r.basculerLeFruit('spicy_herbal');
       expect(r.fruit, 'spicy_herbal');
-      expect(r.aromes, {'fruits_noirs', 'epices_vives'});
+      expect(r.aromes, {'epices_vives'});
     });
 
     test('une dictée ne donne ni tanins à un blanc ni minéralité à un rouge', () {
@@ -285,9 +285,18 @@ void main() {
 
   test('la bouteille : la quantité baisse, ou elle sort de la cave avec la dernière', () {
     final quand = DateTime.utc(2026, 10, 2);
-    expect(bouteilleApresDegustation(quantite: 3, bues: 1, quand: quand), {'quantity': 2});
-    expect(bouteilleApresDegustation(quantite: 1, bues: 1, quand: quand),
-        {'quantity': 0, 'status': 'consumed', 'consumed_at': '2026-10-02T00:00:00.000Z'});
+    expect(bouteilleApresDegustation(quantite: 3, bues: 1, quand: quand), {
+      'quantity': 2,
+      'opened_at': null,
+      'preservation_mode': null,
+    });
+    expect(bouteilleApresDegustation(quantite: 1, bues: 1, quand: quand), {
+      'quantity': 0,
+      'status': 'consumed',
+      'consumed_at': '2026-10-02T00:00:00.000Z',
+      'opened_at': null,
+      'preservation_mode': null,
+    });
     expect(bouteilleApresDegustation(quantite: 1, bues: 2, quand: quand)['status'], 'consumed');
   });
 

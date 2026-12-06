@@ -1193,9 +1193,13 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
 
   /// Ce que la table propose : le podium publié par l'hôte (le même chiffre pour tous), sinon le calcul
   /// local, le temps que l'hôte publie (ou s'il a une version qui ne publie pas).
+  ///
+  /// Si l'hôte a explicitement publié une liste vide (ex. aucun vin sous son plafond de budget),
+  /// on renvoie une liste vide plutôt que `null` afin de ne pas ignorer son filtre budget.
   List<ChoixAffiche>? _podiumPublie(bool isFr) {
     final podium = _resultatPublie?['podium'];
-    if (podium is! List || podium.isEmpty) return null;
+    if (podium is! List) return null;
+    if (podium.isEmpty) return const <ChoixAffiche>[];
     final langue = Localizations.localeOf(context).languageCode;
     final lus = [
       for (final p in podium)
@@ -1223,12 +1227,21 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     final publie = _podiumPublie(isFr);
     final choix = _choixAffiches(isFr);
     if (choix.isEmpty) {
+      final budgetPublie = _resultatPublie?['budget']?.toString();
+      final msgVide = (budgetPublie != null && budgetPublie.trim().isNotEmpty)
+          ? trSi(
+              isFr,
+              'Aucun vin ne correspond au budget fixé par l\'hôte ({budget}).',
+              'No wine matches the host\'s budget ({budget}).',
+              {'budget': budgetPublie},
+            )
+          : _cave
+              ? trSi(isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
+              : trSi(isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.');
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          _cave
-              ? trSi(isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
-              : trSi(isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
+          msgVide,
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white54),
         ),
@@ -1261,6 +1274,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
       heros: choix.first,
       isFr: isFr,
       cave: _cave,
+      budget: _resultatPublie?['budget']?.toString(),
       // Seul l'hôte prend la bouteille ; l'invité le sait, et sait qu'il la notera ensuite.
       pied: _cave
           ? trSi(isFr, 'L\'hôte choisit la bouteille à ouvrir ; vous la noterez ensuite.', 'The host picks the bottle to open; you\'ll rate it afterwards.')

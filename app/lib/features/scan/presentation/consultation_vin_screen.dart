@@ -18,6 +18,7 @@ import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
 import '../../../shared/widgets/grape_chart.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
 import '../../cellar/domain/apogee_saisie.dart';
@@ -26,6 +27,8 @@ import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../../chat/domain/sujet_de_chat.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/tasting_entry_detail_screen.dart';
@@ -468,6 +471,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
         const SizedBox(height: 16),
         if (unVin) _Verdict(vin: vin),
         _Memoire(nom: l.name, domaine: l.producer, millesime: l.vintage, cuvee: l.cuveeParcel, type: l.wineType),
+        if (unVin) _BandeauEnvie(vin: vin, onAjouterEnCave: _lAjouter),
         const SizedBox(height: 8),
         // La garde.
         GaussianDrinkingCurve(
@@ -574,7 +578,8 @@ class _Verdict extends ConsumerWidget {
     final theme = Theme.of(context);
     final profils = ref.watch(tasteProfilesListProvider);
     final palais = profils.valueOrNull?.where((p) => p.isPrimary).firstOrNull;
-    final e = EstCePourMoi.juger(vin, palais);
+    final modeleV3 = ref.watch(modelePalaisV3Provider);
+    final e = EstCePourMoi.juger(vin, palais, modeleV3: modeleV3);
     final couleur = e == null
         ? theme.colorScheme.onSurfaceVariant
         : accentLisible(
@@ -625,6 +630,125 @@ class _Verdict extends ConsumerWidget {
                   child: Text('• ${r.phrase}', style: theme.textTheme.bodySmall),
                 ),
             ]),
+    );
+  }
+}
+
+/// Bandeau doré « Dans votre liste d'envies » ou ajout en 1 tap (Cycle 3 · Compagnon d'achat).
+class _BandeauEnvie extends ConsumerStatefulWidget {
+  final Wine vin;
+  final VoidCallback? onAjouterEnCave;
+  const _BandeauEnvie({required this.vin, this.onAjouterEnCave});
+
+  @override
+  ConsumerState<_BandeauEnvie> createState() => _BandeauEnvieState();
+}
+
+class _BandeauEnvieState extends ConsumerState<_BandeauEnvie> {
+  bool _enCours = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vin = widget.vin;
+    final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
+    final correspondance = CorrespondanceEnvie.pourVin(vin, envies);
+    final theme = Theme.of(context);
+    if (correspondance != null) {
+      return Container(
+        key: const ValueKey('consulter-bandeau-envie'),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD4AF37)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.bookmark_added, color: Color(0xFFD4AF37), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Dans votre liste d\'envies', 'On your wishlist'),
+                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    (correspondance.note ?? '').isNotEmpty ? correspondance.note! : correspondance.libelleSource,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _enCours
+                  ? null
+                  : () async {
+                      final conteneur = ProviderScope.containerOf(context, listen: false);
+                      final messager = ScaffoldMessenger.maybeOf(context);
+                      setState(() => _enCours = true);
+                      try {
+                        await conteneur.read(enviesRepositoryProvider).marquerAchete(correspondance.id, achete: true);
+                        conteneur.invalidate(enviesProvider);
+                        messager?.showSnackBar(
+                          SnackBar(
+                            content: Text(tr('Marqué comme acheté.', 'Marked as bought.')),
+                            action: widget.onAjouterEnCave == null
+                                ? null
+                                : SnackBarAction(
+                                    label: tr('Mettre en cave', 'Add to cellar'),
+                                    onPressed: widget.onAjouterEnCave!,
+                                  ),
+                          ),
+                        );
+                      } catch (e) {
+                        messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+                      } finally {
+                        if (mounted) setState(() => _enCours = false);
+                      }
+                    },
+              child: Text(tr('Acheté', 'Bought')),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const ValueKey('consulter-ajouter-envie'),
+        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+        label: Text(tr('Ajouter à ma liste d\'envies', 'Add to my wishlist')),
+        onPressed: _enCours
+            ? null
+            : () async {
+                final conteneur = ProviderScope.containerOf(context, listen: false);
+                final messager = ScaffoldMessenger.maybeOf(context);
+                setState(() => _enCours = true);
+                try {
+                  await conteneur.read(enviesRepositoryProvider).ajouter(
+                        wineId: vin.id == 'consultation' ? null : vin.id,
+                        nomLibre: vin.name,
+                        producteur: vin.producer,
+                        millesime: vin.vintage,
+                        couleur: vin.type,
+                        region: vin.appellation ?? vin.region,
+                        source: 'consulter',
+                      );
+                  conteneur.invalidate(enviesProvider);
+                  messager?.showSnackBar(
+                    SnackBar(content: Text(tr('Ajouté à votre liste d\'envies.', 'Added to your wishlist.'))),
+                  );
+                } catch (e) {
+                  messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+                } finally {
+                  if (mounted) setState(() => _enCours = false);
+                }
+              },
+      ),
     );
   }
 }

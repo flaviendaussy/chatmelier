@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../domain/bottle.dart';
 import '../domain/wine_food_matcher.dart';
 import '../../../shared/utils/langue.dart';
@@ -13,20 +16,31 @@ import '../../../shared/utils/usage.dart';
 class CellarFoodPairingSheet extends StatefulWidget {
   final List<Bottle> bottles;
   final String cellarName;
+  final TasteProfile? profile;
 
   const CellarFoodPairingSheet({
     super.key,
     required this.bottles,
     required this.cellarName,
+    this.profile,
   });
 
-  static Future<void> show(BuildContext context, {required List<Bottle> bottles, required String cellarName}) {
+  static Future<void> show(
+    BuildContext context, {
+    required List<Bottle> bottles,
+    required String cellarName,
+    TasteProfile? profile,
+  }) {
     HapticFeedback.mediumImpact();
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => CellarFoodPairingSheet(bottles: bottles, cellarName: cellarName),
+      builder: (ctx) => CellarFoodPairingSheet(
+        bottles: bottles,
+        cellarName: cellarName,
+        profile: profile,
+      ),
     );
   }
 
@@ -35,9 +49,12 @@ class CellarFoodPairingSheet extends StatefulWidget {
 }
 
 class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
+  TasteProfile? _profile;
+
   @override
   void initState() {
     super.initState();
+    _profile = widget.profile;
     Usage.trace('accord_plat_cave');
   }
 
@@ -48,12 +65,41 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
 
   String get _langCode => Localizations.maybeLocaleOf(context)?.languageCode ?? 'fr';
 
+  void _chargerProfil() {
+    if (_profile != null) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final cached = container.read(tasteProfilesListProvider).value;
+      if (cached != null && cached.isNotEmpty) {
+        _profile = cached.where((p) => p.isPrimary).firstOrNull ?? cached.first;
+        return;
+      }
+      container.read(tasteProfilesListProvider.future).then((profiles) {
+        if (!mounted || profiles.isEmpty) return;
+        final principal = profiles.where((p) => p.isPrimary).firstOrNull ?? profiles.first;
+        setState(() {
+          _profile = principal;
+          if (_searchController.text.trim().isNotEmpty) {
+            _matches = WineFoodMatcher.findMatches(
+              bottles: widget.bottles,
+              dishQuery: _searchController.text,
+              lang: _langCode,
+              profile: _profile,
+            );
+          }
+        });
+      }).catchError((_) {});
+    } catch (_) {
+      // Hors ProviderScope (ex. test widget isolé) : fonctionne sans profil.
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
+      _chargerProfil();
       _selectCategory(WineFoodMatcher.categories.first);
     }
   }
@@ -74,6 +120,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
         bottles: widget.bottles,
         dishQuery: firstDish,
         lang: _langCode,
+        profile: _profile,
       );
     });
   }
@@ -86,6 +133,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
         bottles: widget.bottles,
         dishQuery: dish,
         lang: _langCode,
+        profile: _profile,
       );
     });
   }
@@ -97,6 +145,7 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
         bottles: widget.bottles,
         dishQuery: query,
         lang: _langCode,
+        profile: _profile,
       );
     });
   }
@@ -516,7 +565,9 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        trDonnee(match.sommelierComment, accordsEnAnglais),
+                                        match.palateScore != null
+                                            ? '${trDonnee(match.sommelierComment, accordsEnAnglais)} ${tr('Et dans vos goûts ({p} %).', 'And right in your taste ({p}%).', {'p': match.palateScore})}'
+                                            : trDonnee(match.sommelierComment, accordsEnAnglais),
                                         style: TextStyle(
                                           fontSize: 12,
                                           height: 1.35,

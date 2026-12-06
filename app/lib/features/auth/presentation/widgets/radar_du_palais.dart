@@ -4,6 +4,7 @@ import '../../../../shared/utils/langue.dart';
 import '../../domain/carte_des_gouts.dart';
 import '../../domain/palais.dart';
 import '../../domain/taste_profile.dart';
+import '../../domain/v3/familles_v3.dart';
 import 'wine_taste_radar_chart.dart';
 
 /// Le palais d'une famille sur le radar (V2.6 · P2) : cinq axes, et ce qu'on sait de chacun.
@@ -80,6 +81,23 @@ class RadarDuPalais {
     );
   }
 
+  /// Jeu de données issu directement d'un [PalaisDeFamille] calculé par le Palais V3
+  /// (utile notamment pour les familles dédiées `bulles` et `doux`).
+  static RadarChartDataset depuisPalais(
+    PalaisDeFamille palais, {
+    required String label,
+    required Color color,
+    bool avecConfiance = true,
+  }) {
+    final axes = AxesDuPalais.duRadar(palais.famille);
+    return RadarChartDataset(
+      label: label,
+      color: color,
+      customValues: [for (final a in axes) palais.valeur(a)],
+      confidences: avecConfiance ? [for (final a in axes) palais.confianceDe(a)] : null,
+    );
+  }
+
   /// Ce qu'un vin goûté a laissé, au seuil de la personne : plu (point vert), tiède (anneau
   /// ambre), déplu (croix rouge).
   static AvisDuVin avisDeLaNote(double note, double seuil) {
@@ -118,25 +136,41 @@ class ChoixDeLaVue extends StatelessWidget {
   }
 }
 
-/// Rouges ou blancs : la famille dont on regarde le palais.
+/// Rouges, blancs — et dynamiquement Bulles / Doux dès ≥ 2 dégustations (Palais V3).
 class ChoixDeFamille extends StatelessWidget {
   final String famille;
   final ValueChanged<String> onChanged;
 
-  const ChoixDeFamille({super.key, required this.famille, required this.onChanged});
+  /// Familles V3 supplémentaires débloquées (ex. `bulles`, `doux`). Vide : 2 onglets classiques.
+  final List<FamilleV3>? famillesV3;
+
+  const ChoixDeFamille({
+    super.key,
+    required this.famille,
+    required this.onChanged,
+    this.famillesV3,
+  });
 
   @override
   Widget build(BuildContext context) {
     Widget libelle(String texte) =>
         FittedBox(fit: BoxFit.scaleDown, child: Text(texte, maxLines: 1, softWrap: false));
+    final extras = famillesV3?.where((f) => f == FamilleV3.bulles || f == FamilleV3.doux).toList() ?? const [];
+    final aExtras = extras.isNotEmpty;
+    final segments = <ButtonSegment<String>>[
+      ButtonSegment(value: FamillesDeVins.rouge, label: libelle(tr('Rouges', 'Reds'))),
+      ButtonSegment(
+        value: FamillesDeVins.blanc,
+        label: libelle(aExtras ? FamilleV3.blancSec.nomCourt : FamillesDeVins.nom(FamillesDeVins.blanc)),
+      ),
+      for (final f in extras) ButtonSegment(value: f.cleSql, label: libelle(f.nomCourt)),
+    ];
+    final selection = segments.any((s) => s.value == famille) ? famille : FamillesDeVins.rouge;
     return SegmentedButton<String>(
       showSelectedIcon: false,
       style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        ButtonSegment(value: FamillesDeVins.rouge, label: libelle(tr('Rouges', 'Reds'))),
-        ButtonSegment(value: FamillesDeVins.blanc, label: libelle(FamillesDeVins.nom(FamillesDeVins.blanc))),
-      ],
-      selected: {famille},
+      segments: segments,
+      selected: {selection},
       onSelectionChanged: (s) => onChanged(s.first),
     );
   }

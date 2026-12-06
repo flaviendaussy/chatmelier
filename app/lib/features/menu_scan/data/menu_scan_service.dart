@@ -385,6 +385,7 @@ class MenuScanService {
     TasteProfile? userProfile,
     String languageCode = 'fr',
     String habitudes = '',
+    String table = '',
     List<({String role, String texte})> historique = const [],
   }) async {
     if (!await AccordIa.obtenir()) return AccordIa.refus;
@@ -392,11 +393,26 @@ class MenuScanService {
 
     String profileContext = '';
     if (userProfile != null) {
-      profileContext = '''\nProfil de l'utilisateur :
-- Aime : ${userProfile.favoriteTypes.join(', ')} / Régions : ${userProfile.favoriteRegions.join(', ')} / Cépages : ${userProfile.favoriteGrapes.join(', ')}
-- N'aime pas : ${userProfile.dislikedCharacteristics.join(', ')}
-${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
-- Notes : ${userProfile.notes.isNotEmpty ? userProfile.notes : 'Non précisé'}''';
+      final lignes = DescriptionDuPalais.lignes(userProfile, retrait: '');
+      final zones = DescriptionDuPalais.zones(userProfile, retrait: '');
+      final topAromes = (userProfile.aromaPreferences.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value)))
+          .take(4)
+          .map((e) => e.key.replaceAll('_', ' '))
+          .toList();
+      final garde = userProfile.questionnairesCompleted <= 1 && !userProfile.isWellProvided
+          ? DescriptionDuPalais.garde(userProfile.name, userProfile.questionnairesCompleted)
+          : '';
+      profileContext = [
+        'Profil de l\'utilisateur :',
+        '- Aime : ${userProfile.favoriteTypes.join(', ')} / Régions : ${userProfile.favoriteRegions.join(', ')} / Cépages : ${userProfile.favoriteGrapes.join(', ')}',
+        '- N\'aime pas : ${userProfile.dislikedCharacteristics.join(', ')}',
+        ...lignes,
+        ...zones,
+        if (topAromes.isNotEmpty) '- Arômes préférés : ${topAromes.join(', ')}',
+        if (garde.isNotEmpty) '- $garde',
+        '- Notes : ${userProfile.notes.isNotEmpty ? userProfile.notes : 'Non précisé'}',
+      ].join('\n');
     }
 
 
@@ -413,10 +429,198 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
           carte: wineListText,
           profil: profileContext,
           habitudes: habitudes,
+          table: table,
           historique: historique,
           languageCode: languageCode,
         ) ??
         injoignable;
+  }
+
+  /// Version streaming SSE mot-à-mot de [askMenuSommelier] (P1-5 / P1-12).
+  ///
+  /// Émet la réponse cumulée à chaque fragment reçu depuis `menu-chat` (`stream: true`),
+  /// et se replie silencieusement sur [_demanderAuSommelierDistant] en JSON si le flux SSE
+  /// n'est pas disponible.
+  Stream<String> askMenuSommelierStream({
+    required ScannedMenu menu,
+    required String userQuestion,
+    TasteProfile? userProfile,
+    String languageCode = 'fr',
+    String habitudes = '',
+    String table = '',
+    List<({String role, String texte})> historique = const [],
+  }) async* {
+    if (!await AccordIa.obtenir()) {
+      yield AccordIa.refus;
+      return;
+    }
+    final wineListText = carteLueParLeSommelier(menu, languageCode);
+    var profileContext = '';
+    if (userProfile != null) {
+      final lignes = DescriptionDuPalais.lignes(userProfile, retrait: '');
+      final zones = DescriptionDuPalais.zones(userProfile, retrait: '');
+      final topAromes = (userProfile.aromaPreferences.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value)))
+          .take(4)
+          .map((e) => e.key.replaceAll('_', ' '))
+          .toList();
+      final garde = userProfile.questionnairesCompleted <= 1 && !userProfile.isWellProvided
+          ? DescriptionDuPalais.garde(userProfile.name, userProfile.questionnairesCompleted)
+          : '';
+      profileContext = [
+        'Profil de l\'utilisateur :',
+        '- Aime : ${userProfile.favoriteTypes.join(', ')} / Régions : ${userProfile.favoriteRegions.join(', ')} / Cépages : ${userProfile.favoriteGrapes.join(', ')}',
+        '- N\'aime pas : ${userProfile.dislikedCharacteristics.join(', ')}',
+        ...lignes,
+        ...zones,
+        if (topAromes.isNotEmpty) '- Arômes préférés : ${topAromes.join(', ')}',
+        if (garde.isNotEmpty) '- $garde',
+        '- Notes : ${userProfile.notes.isNotEmpty ? userProfile.notes : 'Non précisé'}',
+      ].join('\n');
+    }
+
+    final client = _supabaseClient ?? (Supabase.instance.isInitialized ? Supabase.instance.client : null);
+    final isEn = languageCode.toLowerCase().startsWith('en');
+    final injoignable = isEn
+        ? 'Sorry, the sommelier cannot be reached right now. Please check your connection and try again.'
+        : 'Désolé, impossible de joindre le sommelier IA pour le moment. Vérifiez votre connexion et réessayez.';
+
+    if (client != null) {
+      final corps = <String, dynamic>{
+        'question': userQuestion,
+        'carte': wineListText,
+        'profil': profileContext,
+        if (habitudes.isNotEmpty) 'habitudes': habitudes,
+        if (table.isNotEmpty) 'table': table,
+        if (historique.isNotEmpty)
+          'historique': [
+            for (final m in historique.length > 10 ? historique.sublist(historique.length - 10) : historique)
+              {'role': m.role, 'texte': m.texte},
+          ],
+        'restaurantName': menu.restaurantName,
+        'languageCode': languageCode,
+        'stream': true,
+      };
+      var sseTermine = false;
+      var texteCumule = '';
+      var repliNecessaire = false;
+      final transport = _nouveauTransport();
+      try {
+        var session = client.auth.currentSession;
+        if (session != null && session.isExpired) {
+          try {
+            session = (await client.auth.refreshSession()).session;
+          } catch (_) {}
+        }
+        var jeton = session?.accessToken;
+        if (jeton == null) {
+          try {
+            jeton = (await client.auth.signInAnonymously()).session?.accessToken;
+          } catch (_) {}
+        }
+        final req = http.Request('POST', Uri.parse('${AppConstants.supabaseUrl}/functions/v1/menu-chat'));
+        req.headers.addAll({
+          'apikey': AppConstants.supabaseAnonKey,
+          'Authorization': 'Bearer ${jeton ?? AppConstants.supabaseAnonKey}',
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream, application/json',
+          ...EnvoiParLots.enteteDuClient,
+        });
+        req.body = jsonEncode(corps);
+        final res = await transport.send(req).timeout(const Duration(seconds: 60));
+        if (res.statusCode == 429) {
+          final bodyBytes = await res.stream.toBytes();
+          final err = jsonDecode(utf8.decode(bodyBytes));
+          if (err is Map && err['error'] == 'limite_du_jour') {
+            throw LimiteIaAtteinte(
+              limite: (err['limite'] as num?)?.toInt(),
+              anonyme: err['anonyme'] == true,
+            );
+          }
+          repliNecessaire = true;
+        } else if (res.statusCode == 200) {
+          final ct = (res.headers['content-type'] ?? '').toLowerCase();
+          if (ct.contains('text/event-stream')) {
+            final lignes = res.stream.transform(utf8.decoder).transform(const LineSplitter());
+            await for (final ligne in lignes.timeout(const Duration(seconds: 30))) {
+              if (!ligne.startsWith('data:')) continue;
+              final payload = ligne.substring(5).trim();
+              if (payload.isEmpty || payload == '[DONE]') continue;
+              try {
+                final map = jsonDecode(payload);
+                if (map is! Map) continue;
+                if (map['error'] != null) {
+                  repliNecessaire = true;
+                  break;
+                }
+                final delta = map['delta'];
+                if (delta is String && delta.isNotEmpty) {
+                  texteCumule += delta;
+                  yield texteCumule;
+                }
+                if (map['done'] == true) {
+                  sseTermine = true;
+                  final finalRep = (map['reponse'] is String && (map['reponse'] as String).trim().isNotEmpty)
+                      ? (map['reponse'] as String).trim()
+                      : texteCumule.trim();
+                  if (finalRep.isNotEmpty) {
+                    texteCumule = finalRep;
+                    yield finalRep;
+                  }
+                  unawaited(noterLesCoutsDeLaQuestion(
+                    Map<String, dynamic>.from(map),
+                    client.auth.currentUser?.id,
+                  ));
+                  break;
+                }
+              } catch (_) {}
+            }
+          } else {
+            final bodyStr = await res.stream.bytesToString();
+            final data = jsonDecode(bodyStr);
+            if (data is Map && data['reponse'] is String && (data['reponse'] as String).trim().isNotEmpty) {
+              sseTermine = true;
+              final rep = (data['reponse'] as String).trim();
+              unawaited(noterLesCoutsDeLaQuestion(Map<String, dynamic>.from(data), client.auth.currentUser?.id));
+              yield rep;
+              return;
+            }
+            repliNecessaire = true;
+          }
+        } else {
+          repliNecessaire = true;
+        }
+      } on LimiteIaAtteinte {
+        rethrow;
+      } catch (e) {
+        AppLogger.warning('SOMMELIER_CARTE', 'menu-chat SSE repli JSON : $e');
+        repliNecessaire = true;
+      } finally {
+        transport.close();
+      }
+
+      if (sseTermine && texteCumule.trim().isNotEmpty) return;
+      if (!repliNecessaire && texteCumule.trim().isNotEmpty) {
+        // Flux interrompu sans `done`: tenter un repli JSON propre si rien n'a été livré.
+        repliNecessaire = true;
+      }
+      if (repliNecessaire) {
+        final rep = await _demanderAuSommelierDistant(
+          menu: menu,
+          question: userQuestion,
+          carte: wineListText,
+          profil: profileContext,
+          habitudes: habitudes,
+          table: table,
+          historique: historique,
+          languageCode: languageCode,
+        );
+        yield rep ?? (texteCumule.trim().isNotEmpty ? texteCumule.trim() : injoignable);
+        return;
+      }
+    }
+
+    yield injoignable;
   }
 
   /// Pose la question à la fonction edge `menu-chat`, qui détient la clé Gemini.
@@ -429,6 +633,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
     required String carte,
     required String profil,
     String habitudes = '',
+    String table = '',
     List<({String role, String texte})> historique = const [],
     required String languageCode,
   }) async {
@@ -444,6 +649,7 @@ ${DescriptionDuPalais.lignes(userProfile, retrait: '').join('\n')}
         'carte': carte,
         'profil': profil,
         if (habitudes.isNotEmpty) 'habitudes': habitudes,
+        if (table.isNotEmpty) 'table': table,
         // L'échange en cours sur cette carte (V2.5 · F4) : le sommelier s'en souvient.
         if (historique.isNotEmpty)
           'historique': [

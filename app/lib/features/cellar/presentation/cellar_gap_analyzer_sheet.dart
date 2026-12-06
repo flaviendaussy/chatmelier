@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../domain/bottle.dart';
 import '../domain/cellar_gap_engine.dart';
+import '../domain/horizon_de_garde.dart';
 import '../../../shared/utils/pays.dart';
 import '../domain/carte_des_regions.dart';
 import '../domain/opportunites_de_cave.dart';
@@ -11,8 +12,12 @@ import '../domain/vins_connus/vins_connus.dart';
 import '../../../shared/utils/langue.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../journal/domain/tasting_entry.dart';
+import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider;
 import '../../sommelier/domain/angle_mort_de_la_cave.dart';
 import '../../sommelier/domain/taste_frontier_engine.dart';
+import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/usage.dart';
 
 /// Les opportunités de la cave (23/10) : ce qu'elle n'a pas, ce qu'elle ne m'apprend pas
@@ -60,8 +65,27 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
     final principal = (ref.watch(tasteProfilesListProvider).value ?? const <TasteProfile>[])
         .where((p) => p.isPrimary)
         .firstOrNull;
-    final analyse = CellarGapEngine.analyzeCellar(bottles);
+    final caves = ref.watch(userCellarsProvider).valueOrNull ?? const <Map<String, dynamic>>[];
+    String? storageCondition;
+    for (final c in caves) {
+      final map = c['cellars'] is Map ? c['cellars'] as Map : c;
+      if (map['id']?.toString() == currentCellarId) {
+        storageCondition = map['storage_condition']?.toString();
+        break;
+      }
+    }
+    final analyse = CellarGapEngine.analyzeCellar(
+      bottles,
+      profil: principal,
+      storageCondition: storageCondition,
+    );
     final carte = OpportunitesDeCave.analyser(bottles, profil: principal);
+    final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
+    final horizon = HorizonDeGarde.analyser(
+      bouteilles: bottles,
+      journal: journal,
+      storageCondition: storageCondition,
+    );
     // Les régions à découvrir suivent le même palais : jamais celles qui heurtent une aversion, d'abord
     // celles qui lui ressemblent (04/12).
     final regions = CarteDesRegions.analyser(bottles, profil: principal);
@@ -168,6 +192,10 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
                   _barreDesCouleurs(analyse),
                   const SizedBox(height: 10),
                   _maturite(analyse),
+                  if (horizon.totalSuivies > 0) ...[
+                    const SizedBox(height: 12),
+                    _carteHorizonDeGarde(horizon),
+                  ],
                   const SizedBox(height: 12),
                 ],
                 ...conseils.map(_carteConseil),
@@ -200,6 +228,99 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(left: 26),
               child: Text(sous, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _carteHorizonDeGarde(AnalyseHorizonDeGarde h) {
+    final maxB = h.tranches.fold<int>(1, (m, t) => t.bouteilles > m ? t.bouteilles : m);
+    return Container(
+      key: const Key('carte_horizon_de_garde'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _fond,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: h.alerteFalaise ? const Color(0xFFE65100).withValues(alpha: 0.7) : Colors.white10,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.timeline_rounded, color: _or, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Horizon de garde', 'Drinking horizon'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ),
+              if (h.vitesseAnnuelle != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Text(
+                    tr('Rythme ~{n}/an', 'Pace ~{n}/yr', {'n': h.vitesseAnnuelle!.round()}),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final t in h.tranches)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${t.bouteilles}',
+                          style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          height: ((t.bouteilles / maxB) * 44).clamp(4.0, 44.0),
+                          decoration: BoxDecoration(
+                            color: t.estDepassee ? const Color(0xFFE65100) : _or,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          t.etiquette,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (h.alerteFalaise) ...[
+            const SizedBox(height: 10),
+            Text(
+              tr(
+                '{n} bouteilles arrivent à échéance d\'ici 24 mois, soit au-dessus de votre rythme habituel : pensez à les ouvrir en priorité.',
+                '{n} bottles reach the end of their window within 24 months, faster than your usual pace: consider opening them first.',
+                {'n': h.echeances24Mois},
+              ),
+              style: const TextStyle(color: Color(0xFFFFB74D), fontSize: 12, height: 1.35),
             ),
           ],
         ],
@@ -390,17 +511,72 @@ class _CarteOpportunite extends StatelessWidget {
           ],
           if (o.exemples.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(tr('Pour le goûter', 'To taste it'), style: const TextStyle(color: Colors.white38, fontSize: 11)),
+            Text(
+              tr('Pour le goûter (appuyez pour garder en envie)', 'To taste it (tap to save to wishlist)'),
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final v in o.exemples) CellarGapAnalyzerSheet._pastille(_libelle(v), couleur: couleur)],
+              children: [
+                for (final v in o.exemples)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _garderEnEnvie(context, v, o.style.groupe),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B1A2C),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: couleur.withValues(alpha: 0.8), width: 0.8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.bookmark_add_outlined, size: 12, color: couleur),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              _libelle(v),
+                              style: TextStyle(color: couleur, fontSize: 11),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ],
       ),
     );
+  }
+
+  static Future<void> _garderEnEnvie(BuildContext context, VinTrouve v, String groupe) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final messager = ScaffoldMessenger.maybeOf(context);
+    try {
+      await conteneur.read(enviesRepositoryProvider).ajouter(
+            nomLibre: v.vin.nom,
+            producteur: v.vin.de,
+            couleur: groupe,
+            region: v.appellation.nom,
+            source: 'angle_mort',
+          );
+      conteneur.invalidate(enviesProvider);
+      messager?.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('« {nom} » ajouté à votre liste d\'envies.', '“{nom}” added to your wishlist.', {'nom': v.vin.nom}),
+          ),
+        ),
+      );
+    } catch (e) {
+      messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+    }
   }
 
   /// « Domaine Huet · Vouvray », « Lytton Springs (Ridge) · Santa Cruz Mountains ».

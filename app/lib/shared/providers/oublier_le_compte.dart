@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/prise_en_main/domain/usage_de_l_app.dart';
 
 import '../../features/auth/data/corrections_de_la_carte.dart';
+import '../../features/auth/data/palais_v3_provider.dart';
 import '../../features/auth/data/taste_profile_service.dart';
+import '../../features/auth/data/tasting_comparisons_repository.dart';
 import '../../features/auth/presentation/porte_du_nom.dart';
 import '../../features/cellar/data/favorite_wines_service.dart';
+import '../../features/envies/data/envies_repository.dart';
 import '../../features/friends/data/friends_repository.dart';
 import '../../features/journal/presentation/journal_screen.dart';
+import '../../features/menu_scan/data/prix_communautaire_service.dart';
 import '../../features/menu_scan/data/recent_menus_store.dart';
 import '../../features/menu_scan/presentation/menu_table_consensus_sheet.dart';
 import '../../features/menu_scan/data/verres_de_la_soiree_store.dart';
@@ -35,6 +39,14 @@ void oublierLeCompte(ProviderContainer c) {
     mesDegustationsProvider,
     tasteProfilesListProvider,
     correctionsDeLaCarteProvider,
+    tastingComparisonsRepositoryProvider,
+    tastingComparisonsProvider,
+    reperesBoissonsProvider,
+    modelePalaisV3Provider,
+    critiquesJumeauxProvider,
+    enviesRepositoryProvider,
+    enviesProvider,
+    prixCommunautaireServiceProvider,
     favoriteWineIdsProvider,
     friendsListProvider,
     palaisDesAmisProvider,

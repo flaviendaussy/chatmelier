@@ -94,6 +94,8 @@ class CarteDeLaCave {
       ),
       maturite: maturite.name,
       aBoireDes: maturite == DrinkWindowStatus.tooYoung ? (fenetre ?? w.fenetreEffective).drinkStart : null,
+      alcoholPct: w.alcoholPct,
+      styleTags: w.styleTags,
     );
   }
 }

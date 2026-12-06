@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../shared/utils/currency_helper.dart';
+import '../../auth/domain/taste_profile.dart';
+import '../domain/explication_du_score.dart';
 import '../domain/menu_table_matcher_engine.dart';
 import '../domain/menu_wine.dart';
 import 'menu_wine_compare_sheet.dart';
@@ -10,16 +12,20 @@ import '../../../shared/utils/langue.dart';
 class MenuMatchmakerSheet extends StatefulWidget {
   final List<MenuWine> allWines;
 
-  const MenuMatchmakerSheet({super.key, required this.allWines});
+  /// Palais principal optionnel pour départager le podium final (Cycle 1 · W5).
+  /// Reste optionnel pour conserver le widget testable sans `ProviderScope`.
+  final TasteProfile? profile;
 
-  static Future<void> show(BuildContext context, List<MenuWine> wines) {
+  const MenuMatchmakerSheet({super.key, required this.allWines, this.profile});
+
+  static Future<void> show(BuildContext context, List<MenuWine> wines, {TasteProfile? profile}) {
     // Trace d'usage : la console d'administration compte ce qui ne laisse rien en base.
     AppLogger.info('USAGE', 'matchmaker');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => MenuMatchmakerSheet(allWines: wines),
+      builder: (_) => MenuMatchmakerSheet(allWines: wines, profile: profile),
     );
   }
 
@@ -1027,7 +1033,14 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
   }
 
   Widget _buildPodiumView(ThemeData theme, bool isDark, bool isFr) {
-    final winners = _currentPool.take(3).toList();
+    final classe = List<MenuWine>.from(_currentPool);
+    // Priorité au score déjà calculé par Palais V3 sur la carte (`userMatchScore`), repli V2 sinon.
+    double scorePourPodium(MenuWine w) =>
+        w.userMatchScore ?? ExplicationDuScore.expliquer(w, widget.profile)?.score ?? 0.0;
+    if (widget.profile != null || classe.any((w) => w.userMatchScore != null)) {
+      classe.sort((a, b) => scorePourPodium(b).compareTo(scorePourPodium(a)));
+    }
+    final winners = classe.take(3).toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),

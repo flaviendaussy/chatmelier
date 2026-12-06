@@ -18,6 +18,7 @@ class GuestProfile {
   final String? avatarUrl;
   final TasteProfile? tasteProfile;
   final List<String> favoriteTypes;
+  final List<String> favoriteRegions;
   final List<String> favoriteGrapes;
   final List<String> dislikedCharacteristics;
   final String archetype;
@@ -70,6 +71,7 @@ class GuestProfile {
     this.avatarUrl,
     this.tasteProfile,
     this.favoriteTypes = const [],
+    this.favoriteRegions = const [],
     this.favoriteGrapes = const [],
     this.dislikedCharacteristics = const [],
     this.archetype = 'Curieux & Éclectique',
@@ -201,6 +203,7 @@ class GuestProfile {
         avatarUrl: avatarUrl,
         tasteProfile: tasteProfile,
         favoriteTypes: favoriteTypes,
+        favoriteRegions: favoriteRegions,
         favoriteGrapes: favoriteGrapes,
         dislikedCharacteristics: dislikedCharacteristics,
         archetype: archetype,
@@ -224,6 +227,7 @@ class GuestProfile {
         'name': name,
         'archetype': archetype,
         'favorite_types': favoriteTypes,
+        if (favoriteRegions.isNotEmpty) 'favorite_regions': favoriteRegions,
         'favorite_grapes': favoriteGrapes,
         'disliked': dislikedCharacteristics,
         if (sansPreferences) 'sans_preferences': true,
@@ -262,6 +266,7 @@ class GuestProfile {
       name: (json['name'] ?? 'Convive').toString(),
       archetype: (json['archetype'] ?? 'Curieux & Éclectique').toString(),
       favoriteTypes: liste('favorite_types'),
+      favoriteRegions: liste('favorite_regions'),
       favoriteGrapes: liste('favorite_grapes'),
       dislikedCharacteristics: liste('disliked'),
       sansPreferences: json['sans_preferences'] == true,
@@ -312,6 +317,7 @@ class GuestProfile {
       avatarUrl: avatarUrl,
       tasteProfile: tp,
       favoriteTypes: tp.favoriteTypes,
+      favoriteRegions: tp.favoriteRegions,
       favoriteGrapes: tp.favoriteGrapes,
       dislikedCharacteristics: tp.dislikedCharacteristics,
       archetype: _detectArchetype(tp),
@@ -479,6 +485,7 @@ class GuestMatchResult {
 
 class GuestMatcherEngine {
   /// Calcule et classe les bouteilles de la cave pour maximiser le plaisir de l'ensemble des convives.
+  @Deprecated('Utiliser MenuTableMatcherEngine via CarteDeLaCave')
   static List<GuestMatchResult> rankBottlesForGuests({
     required List<Bottle> bottles,
     required List<GuestProfile> guests,

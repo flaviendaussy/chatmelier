@@ -78,6 +78,23 @@ class TastingEntry {
   final String? servedTemp;
   final bool? wasDecanted;
 
+  /// Signaux sensoriels structurés du questionnaire ou de la gorgée (Cycle 1 · W3, JSONB versionné).
+  final Map<String, dynamic>? sensorySignals;
+
+  /// Score « pour vous » prédit avant l'apprentissage de cette dégustation (calibration V3).
+  final double? predictedMatchScore;
+
+  /// Profil estimé du vin figé au jour de la dégustation (famille + axes 0..10 + sûrs).
+  final Map<String, dynamic>? wineVectorSnapshot;
+
+  /// Cause éventuelle d'une surprise (écart fort entre prédit et vécu).
+  final String? surpriseReason;
+
+  /// Données V3 et notes critiques issues de la fiche vin jointe (`wines(*)`).
+  final Map<String, double>? wineSensoryVector;
+  final List<String> wineStyleTags;
+  final List<CriticScore> criticScores;
+
   const TastingEntry({
     required this.id,
     this.userId,
@@ -117,6 +134,13 @@ class TastingEntry {
     this.fault,
     this.servedTemp,
     this.wasDecanted,
+    this.sensorySignals,
+    this.predictedMatchScore,
+    this.wineVectorSnapshot,
+    this.surpriseReason,
+    this.wineSensoryVector,
+    this.wineStyleTags = const [],
+    this.criticScores = const [],
   });
 
   /// Le vin tel que la dégustation le connaît, avec tout ce que sa fiche en dit. Le même partout : la
@@ -137,9 +161,12 @@ class TastingEntry {
         alcoholPct: alcoholPct,
         grapes: grapes.isNotEmpty ? grapes : [for (final c in cepages) Grape(name: c)],
         tastingNotes: notesDeLaFiche,
+        criticScores: criticScores,
         barrelAging: barrelAging,
         elevageType: elevageType,
         elevageMois: elevageMois,
+        sensoryVector: wineSensoryVector,
+        styleTags: wineStyleTags,
       );
 
   static final Expando<Wine> _vins = Expando('TastingEntry.enVin');
@@ -251,6 +278,29 @@ class TastingEntry {
       fault: json['fault'] as String?,
       servedTemp: json['served_temp'] as String?,
       wasDecanted: json['was_decanted'] as bool?,
+      sensorySignals: json['sensory_signals'] is Map
+          ? Map<String, dynamic>.from(json['sensory_signals'] as Map)
+          : null,
+      predictedMatchScore: _nombre(json['predicted_match_score']),
+      wineVectorSnapshot: json['wine_vector_snapshot'] is Map
+          ? Map<String, dynamic>.from(json['wine_vector_snapshot'] as Map)
+          : null,
+      surpriseReason: _texte(json['surprise_reason']),
+      wineSensoryVector: wineMap?['sensory_vector'] is Map
+          ? {
+              for (final e in (wineMap!['sensory_vector'] as Map).entries)
+                if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+            }
+          : null,
+      wineStyleTags: wineMap?['style_tags'] is List
+          ? [for (final s in wineMap!['style_tags'] as List) s.toString()]
+          : const [],
+      criticScores: wineMap?['critic_scores'] is List
+          ? [
+              for (final c in wineMap!['critic_scores'] as List)
+                if (c is Map) CriticScore.fromJson(Map<String, dynamic>.from(c)),
+            ]
+          : const [],
     );
   }
 
@@ -275,6 +325,10 @@ class TastingEntry {
         if (fault != null) 'fault': fault,
         if (servedTemp != null) 'served_temp': servedTemp,
         if (wasDecanted != null) 'was_decanted': wasDecanted,
+        if (sensorySignals != null) 'sensory_signals': sensorySignals,
+        if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+        if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
+        if (surpriseReason != null) 'surprise_reason': surpriseReason,
         'consumed_at': consumedAt.toIso8601String(),
         'wines': {
           'id': wineId,

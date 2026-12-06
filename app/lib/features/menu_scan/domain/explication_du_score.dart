@@ -1,9 +1,13 @@
 import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/modele_palais_v3.dart';
+import '../../cellar/domain/type_de_vin.dart';
+import '../../cellar/domain/wine.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/sans_accents.dart';
+import 'carte_de_la_cave.dart';
 import 'menu_wine.dart';
 
 /// Une raison du pourcentage « pour vous » : ce qu'elle dit, et ce qu'elle a pesé.
@@ -50,6 +54,84 @@ class ExplicationDuScore {
     return tr('Loin de vos goûts', 'Far from your taste');
   }
 
+  /// Le calcul pour un [Wine] de cave ou du journal : point d'entrée unique partagé entre
+  /// Solo, Consulter, RAG, accords mets-vins et prédiction enregistrée au journal.
+  /// Retourne `null` pour un spiritueux/non-vin ou un palais trop peu renseigné.
+  static ExplicationDuScore? pourUnVin(Wine vin, TasteProfile? profil, {int? annee}) {
+    if (profil == null || !profil.isWellProvided) return null;
+    if (!TypeDeVin.estUnVin(vin.type)) return null;
+    return expliquer(CarteDeLaCave.depuisLeVin(vin, id: vin.id, annee: annee), profil);
+  }
+
+  /// Score prédit (35..99) pour [vin] avant apprentissage de la dégustation, ou `null`.
+  static double? scorePreditPourVin(Wine vin, TasteProfile? profil, {int? annee}) =>
+      pourUnVin(vin, profil, annee: annee)?.score;
+
+  /// Évaluation unifiée Palais V3 sur un [MenuWine] dès que [modeleV3] dispose de signaux V3
+  /// (journal, duels, repères boissons ou prior cave), avec repli transparent sur [expliquer] sinon.
+  static ExplicationDuScore? expliquerAvecModele(
+    MenuWine wine,
+    TasteProfile? profile,
+    ModelePalaisV3? modeleV3,
+  ) {
+    if (modeleV3 != null && modeleV3.aDesSignauxV3) {
+      final res = modeleV3.evaluerMenuWine(wine);
+      if (res != null) return res.versExplicationDuScore();
+    }
+    return expliquer(wine, profile);
+  }
+
+  /// Évaluation unifiée Palais V3 sur un [Wine] (y compris vins mutés : Porto, Sherry, VDN),
+  /// avec repli transparent sur [pourUnVin].
+  static ExplicationDuScore? pourUnVinAvecModele(
+    Wine vin,
+    TasteProfile? profil,
+    ModelePalaisV3? modeleV3, {
+    int? annee,
+  }) {
+    if (modeleV3 != null && modeleV3.aDesSignauxV3) {
+      final res = modeleV3.evaluerWine(vin, le: annee != null ? DateTime(annee, 6, 1) : null);
+      if (res != null) return res.versExplicationDuScore();
+    }
+    if (!TypeDeVin.estUnVin(vin.type)) return null;
+    return pourUnVin(vin, profil, annee: annee);
+  }
+
+  /// Score prédit (35..99) par Palais V3 (repli V2) pour [vin] avant apprentissage.
+  static double? scorePreditAvecModele(
+    Wine vin,
+    TasteProfile? profil,
+    ModelePalaisV3? modeleV3, {
+    int? annee,
+  }) =>
+      pourUnVinAvecModele(vin, profil, modeleV3, annee: annee)?.score;
+
+  /// Première région favorite reconnue dans la région ou l'appellation du vin ; nulle sinon.
+  static String? correspondRegion(MenuWine wine, List<String> favoriteRegions) {
+    final region = (wine.region ?? '').toLowerCase();
+    final appellation = (wine.appellation ?? '').toLowerCase();
+    if (region.isEmpty && appellation.isEmpty) return null;
+    for (final r in favoriteRegions) {
+      final propre = r.trim();
+      if (propre.isEmpty) continue;
+      final cle = propre.toLowerCase();
+      if (region.contains(cle) || appellation.contains(cle)) return propre;
+    }
+    return null;
+  }
+
+  /// Premier cépage favori reconnu dans ceux du vin ; nul sinon.
+  static String? correspondCepage(MenuWine wine, List<String> favoriteGrapes) {
+    if (wine.grapes.isEmpty) return null;
+    for (final g in favoriteGrapes) {
+      final propre = g.trim();
+      if (propre.isEmpty) continue;
+      final cle = propre.toLowerCase();
+      if (wine.grapes.any((wg) => wg.toLowerCase().contains(cle))) return propre;
+    }
+    return null;
+  }
+
   /// Le calcul de `MenuWineMatchCalculator`, raison par raison. Nul quand le palais n'est
   /// pas assez renseigné pour juger : on ne devine pas un accord.
   static ExplicationDuScore? expliquer(MenuWine wine, TasteProfile? profile) {
@@ -78,26 +160,17 @@ class ExplicationDuScore {
     }
 
     // 2. La région ou l'appellation.
-    final regions = remplies(profile.favoriteRegions);
-    final region = (wine.region ?? '').toLowerCase();
-    final appellation = (wine.appellation ?? '').toLowerCase();
-    for (final r in regions) {
-      final cle = r.toLowerCase();
-      if (region.contains(cle) || appellation.contains(cle)) {
-        compter(4.0, tr('{region}, l\'une de vos régions préférées', '{region}, one of your favourite regions',
-            {'region': r.trim()}));
-        break;
-      }
+    final regionAimee = correspondRegion(wine, profile.favoriteRegions);
+    if (regionAimee != null) {
+      compter(4.0, tr('{region}, l\'une de vos régions préférées', '{region}, one of your favourite regions',
+          {'region': regionAimee}));
     }
 
     // 3. Le cépage.
-    for (final g in remplies(profile.favoriteGrapes)) {
-      final cle = g.toLowerCase();
-      if (wine.grapes.any((wg) => wg.toLowerCase().contains(cle))) {
-        compter(4.0, tr('{cepage}, l\'un de vos cépages préférés', '{cepage}, one of your favourite grapes',
-            {'cepage': g.trim()}));
-        break;
-      }
+    final cepageAime = correspondCepage(wine, profile.favoriteGrapes);
+    if (cepageAime != null) {
+      compter(4.0, tr('{cepage}, l\'un de vos cépages préférés', '{cepage}, one of your favourite grapes',
+          {'cepage': cepageAime}));
     }
 
     // 4. Ce que vous n'aimez pas.
@@ -117,6 +190,20 @@ class ExplicationDuScore {
         tr('Une certaine fraîcheur, que vous n\'aimez pas trop', 'Some freshness, which you don\'t much like'));
     malus(Aversion.douceur, ProfilDuVin.douceurDeLaCarte(wine), 20, tr('Du sucre, que vous n\'aimez pas', 'Sweetness, which you don\'t like'),
         tr('Une pointe de sucre, que vous n\'aimez pas', 'A hint of sweetness, which you don\'t like'));
+    if (aversions.contains(Aversion.alcool) && wine.alcoholPct != null) {
+      final part = Aversion.partPourAlcool(wine.alcoholPct);
+      final points = ((-15 * part) * 2).round() / 2;
+      if (points <= -0.5) {
+        compter(
+          points,
+          Aversion.nuance(part)
+              ? tr('Un titre alcoolique un peu élevé, que vous n\'aimez pas trop',
+                  'A slightly high alcohol level, which you don\'t much like')
+              : tr('Un vin généreux en alcool, que vous n\'aimez pas',
+                  'High alcohol, which you don\'t like'),
+        );
+      }
+    }
 
     // 5. Le palais de la famille du vin, axe par axe (V2.6 · P5) : un rouge se compare au
     // palais des rouges, un blanc à celui des blancs — douceur, fraîcheur, corps, tanins,

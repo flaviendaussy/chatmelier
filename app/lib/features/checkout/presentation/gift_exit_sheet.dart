@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/bottle.dart';
-import '../../offline/domain/offline_action.dart';
-import '../../offline/presentation/sync_provider.dart';
+import '../../friends/data/friends_repository.dart';
 import '../data/post_tasting_notification_service.dart';
 import '../domain/gift_exit.dart';
 import '../../../shared/utils/langue.dart';
@@ -89,37 +88,12 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
     if (!sortie.valide) return;
     setState(() => _enCours = true);
 
-    final supabase = conteneur.read(supabaseProvider);
-    final offline = conteneur.read(offlineStorageServiceProvider);
-    final restant = widget.bottle.quantity - sortie.quantite;
-
-    // Une quantité restante garde la ligne en cave ; le dernier exemplaire la fait passer
-    // au statut « offerte ». `gifted_at` et non `consumed_at` : elle n'a pas été bue.
-    final maj = restant > 0
-        ? <String, dynamic>{'quantity': restant}
-        : <String, dynamic>{
-            'quantity': 0,
-            'status': 'gifted',
-            'gifted_to': sortie.destinataire,
-            'gifted_at': DateTime.now().toIso8601String(),
-          };
-
-    var enLigne = false;
-    try {
-      await supabase.from('bottles').update(maj).eq('id', widget.bottle.id);
-      enLigne = true;
-    } catch (e) {
-      AppLogger.warning('CADEAU', 'Écriture distante impossible: $e');
-    }
-    if (!enLigne) {
-      await offline.queueAction(OfflineAction(
-        type: OfflineActionType.updateBottle,
-        cellarId: widget.bottle.cellarId,
-        status: OfflineActionStatus.pending,
-        data: {'bottle_id': widget.bottle.id, ...maj},
-        createdAt: DateTime.now(),
-      ));
-    }
+    final enLigne = await conteneur.read(cellarRepositoryProvider).giftBottle(
+          bottle: widget.bottle,
+          quantity: sortie.quantite,
+          recipient: sortie.destinataire,
+        );
+    notifyCellarChangedIn(conteneur, widget.bottle.cellarId);
 
     // Aucun appel au profil de goût, ici ni ailleurs : offrir n'apprend rien sur son
     // propre palais. C'est le pendant exact de l'exclusion des bouteilles REÇUES en
@@ -155,12 +129,19 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
     final theme = Theme.of(context);
     final maxQte = widget.bottle.quantity;
 
-    // Les convives déjà connus font des destinataires plausibles : on offre le plus
-    // souvent à des gens dont le nom est déjà dans l'app.
-    final connus = (ref.watch(tasteProfilesListProvider).valueOrNull ?? [])
+    // Amis connectés + convives déjà connus : on offre le plus souvent à des proches déjà
+    // dans l'app, sans doublons et sans « Moi » (Cycle 1 · W7).
+    final amis = (ref.watch(friendsListProvider).valueOrNull ?? [])
+        .where((f) => f.isAccepted && f.displayName.trim().isNotEmpty)
+        .map((f) => f.displayName.trim());
+    final profils = (ref.watch(tasteProfilesListProvider).valueOrNull ?? [])
         .where((p) => !p.isPrimary && p.name.trim().isNotEmpty)
-        .map((p) => p.name)
-        .toList();
+        .map((p) => p.name.trim());
+    final vus = <String>{};
+    final connus = <String>[
+      for (final nom in [...amis, ...profils])
+        if (nom.toLowerCase() != 'moi' && nom.toLowerCase() != 'me' && vus.add(nom.toLowerCase())) nom,
+    ];
 
     return SafeArea(
       child: Padding(

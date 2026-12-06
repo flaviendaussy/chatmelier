@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../cellar/presentation/cellar_gap_analyzer_sheet.dart';
+import '../../cellar/presentation/import_facture_sheet.dart';
+import '../../envies/presentation/liste_envies_sheet.dart';
 import '../../../shared/widgets/chatmelier_shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../friends/presentation/personnes_bloquees_sheet.dart';
@@ -17,6 +19,7 @@ import '../../cellar/presentation/cellar_export_dialog.dart';
 import '../data/export_des_donnees.dart';
 import 'taste_profile_edit_sheet.dart';
 import 'taste_profile_radar_screen.dart';
+import 'palais_de_depart_sheet.dart';
 import 'widgets/radar_du_palais.dart';
 import 'widgets/radar_legende.dart';
 import 'widgets/wine_taste_radar_chart.dart';
@@ -1545,6 +1548,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           subtitle: Text(tr('Vos vins préférés, goûtés et en cave', 'Your favourite wines, tasted and in the cellar'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => MesFavorisScreen.ouvrir(context),
+        ),
+        const Divider(height: 12),
+
+        ListTile(
+          key: const ValueKey('outil-affiner-palais'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.tune_rounded, color: Color(0xFFD4AF37)),
+          title: Text(tr('Affiner mon palais (duels & repères)', 'Refine my palate (duels & benchmarks)'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Duels de styles et repères café / thé pour calibrer vos scores', 'Style duels and coffee/tea cues to calibrate your scores'), style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => PalaisDeDepartSheet.montrer(context),
+        ),
+        const Divider(height: 12),
+
+        ListTile(
+          key: const ValueKey('outil-liste-envies'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.bookmark_added_outlined, color: Color(0xFFC59D5F)),
+          title: Text(tr('Ma liste d\'envies', 'My wishlist'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Vins à trouver, repérés automatiquement au scan', 'Wines to find, spotted automatically on scan'), style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => ListeEnviesSheet.show(context),
+        ),
+        const Divider(height: 12),
+
+        ListTile(
+          key: const ValueKey('outil-import-facture'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B1E3F)),
+          title: Text(tr('Importer une facture ou commande', 'Import an invoice or order'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Ajoutez un lot entier en photo ou depuis un mail de caviste', 'Add an entire batch from a photo or merchant email'), style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => ImportFactureSheet.show(context),
         ),
         const Divider(height: 12),
 

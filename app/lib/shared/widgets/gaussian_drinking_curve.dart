@@ -20,6 +20,10 @@ class GaussianDrinkingCurve extends StatelessWidget {
   /// La bouteille, quand on l'a : son format ajuste la fenêtre, et un vin sans millésime compte depuis son
   /// entrée en cave.
   final Bottle? bouteille;
+
+  /// Condition de stockage de la cave (`'cellar_cool'`, `'wine_fridge'`, `'apartment'`) pour
+  /// aligner le badge d'apogée sur la conservation réelle.
+  final String? storageCondition;
   final double height;
 
   /// « Vérifier l'apogée en ligne » : nul, pas de bouton.
@@ -32,6 +36,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
     super.key,
     required this.wine,
     this.bouteille,
+    this.storageCondition,
     this.height = 200,
     this.onVerifierEnLigne,
     this.verificationEnCours = false,
@@ -60,7 +65,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
     final currentYear = DateTime.now().year;
     final cave = fenetreDe(wine, bouteille: bouteille);
     final appartement = cave.pourAppartement();
-    final status = bouteille?.windowStatus ?? wine.windowStatus;
+    final status = bouteille?.statutEn(currentYear, storageCondition: storageCondition) ?? wine.windowStatus;
     final (badgeText, statusDescription) = _textesDuStatut(status, isFr);
     final Color statusColor = status.color;
     final ambre = couleurAppartement(isDark);

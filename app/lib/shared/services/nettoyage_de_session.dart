@@ -19,7 +19,14 @@ class NettoyageDeSession {
   NettoyageDeSession._();
 
   /// Les copies de ce que le serveur garde : effacées, elles se relisent.
-  static const prefixesDeCopies = ['chatmelier_cached_'];
+  static const prefixesDeCopies = [
+    'chatmelier_cached_',
+    'chatmelier_envies_vins_v1_',
+    'chatmelier_envies_vins_pending_v1_',
+    'chatmelier_tasting_comparisons_v3_',
+    'chatmelier_tasting_comparisons_pending_v3_',
+    'chatmelier_reperes_boissons_v3_',
+  ];
 
   /// Ce qui appartient au compte, sous une clé commune.
   static const clesDuCompte = <String>[

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:chatmelier/features/checkout/data/post_tasting_notification_service.dart';
 import 'package:chatmelier/features/checkout/domain/gift_exit.dart';
+import 'package:chatmelier/features/cellar/data/cellar_repository.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 
 /// Sortir une bouteille pour l'offrir.
@@ -42,11 +43,17 @@ void main() {
   });
 
   group('🧠 Un cadeau n\'apprend rien sur son propre palais', () {
-    final source =
+    final sheetSource =
         File('lib/features/checkout/presentation/gift_exit_sheet.dart')
             .readAsStringSync();
+    final repoSource =
+        File('lib/features/cellar/data/cellar_repository.dart')
+            .readAsStringSync();
+    final debutCadeau = repoSource.indexOf('preparerDon(');
+    final finCadeau = repoSource.indexOf('// Update & Delete', debutCadeau);
+    final cadeauRepoSource = repoSource.substring(debutCadeau, finCadeau);
 
-    test('la feuille cadeau ne touche jamais au profil de goût', () {
+    test('la feuille cadeau et CellarRepository.giftBottle ne touchent jamais au profil de goût', () {
       // C'est le pendant exact de l'exclusion des bouteilles REÇUES en cadeau
       // (`_originesExclues`), que le modèle comptait jusqu'ici comme des préférences.
       for (final interdit in const [
@@ -54,20 +61,82 @@ void main() {
         'applyQuestionnaireResult',
         'updateProfile',
       ]) {
-        expect(source.contains(interdit), isFalse,
+        expect(sheetSource.contains(interdit), isFalse,
             reason: 'offrir ne dit rien de ce qu\'on aime : $interdit');
+        expect(cadeauRepoSource.contains(interdit), isFalse,
+            reason: 'giftBottle ne doit jamais toucher le palais : $interdit');
       }
     });
 
-    test('elle n\'écrit aucune ligne de dégustation', () {
-      expect(source.contains("'tasting_log'"), isFalse,
+    test('ils n\'écrivent aucune ligne de dégustation', () {
+      expect(sheetSource.contains("'tasting_log'"), isFalse,
           reason: 'une bouteille offerte n\'a pas été goûtée');
+      expect(cadeauRepoSource.contains("'tasting_log'"), isFalse,
+          reason: 'giftBottle n\'écrit aucune ligne de dégustation');
     });
 
-    test('elle marque la date du cadeau, pas celle d\'une consommation', () {
-      expect(source.contains("'gifted_at'"), isTrue);
-      expect(source.contains("'consumed_at'"), isFalse,
+    test('ils marquent la date et la quantité du cadeau, pas une consommation', () {
+      expect(cadeauRepoSource.contains("'gifted_at'"), isTrue);
+      expect(cadeauRepoSource.contains("'gifted_quantity'"), isTrue);
+      expect(sheetSource.contains("'consumed_at'"), isFalse,
           reason: 'consumed_at affirmerait qu\'elle a été bue');
+      expect(cadeauRepoSource.contains("'consumed_at'"), isFalse,
+          reason: 'consumed_at affirmerait qu\'elle a été bue');
+    });
+  });
+
+  group('📦 Don complet vs don partiel (zéro perte, zéro faux push)', () {
+    final mere = Bottle(
+      id: 'b-mere',
+      cellarId: 'c1',
+      wineId: 'w1',
+      addedBy: 'u1',
+      ownerId: 'u1',
+      quantity: 3,
+      purchasePrice: 45,
+      currency: 'EUR',
+      purchaseLocation: 'Caviste',
+      bottleSize: '75cl',
+      createdAt: DateTime(2026, 1, 1),
+    );
+    final quand = DateTime(2026, 12, 7, 19, 0);
+
+    test('don partiel (1 sur 3) : décrémente la mère à 2 et insère une ligne cadeau à quantity = 0', () {
+      final res = CellarRepository.preparerDon(
+        bottle: mere,
+        quantity: 1,
+        recipient: 'Caro',
+        giftedAt: quand,
+        splitId: 'b-split',
+      );
+      expect(res.majMere, {'quantity': 2});
+      expect(res.ligneCadeau, isNotNull);
+      final cadeau = res.ligneCadeau!;
+      expect(cadeau['id'], 'b-split');
+      expect(cadeau['quantity'], 0,
+          reason: 'quantity=0 impératif pour ne pas déclencher le trigger push activite_cave_ajout ni réapparaître en stock');
+      expect(cadeau['status'], 'gifted');
+      expect(cadeau['gifted_to'], 'Caro');
+      expect(cadeau['gifted_at'], quand.toIso8601String());
+      expect(cadeau['gifted_quantity'], 1);
+      expect(cadeau['cellar_id'], 'c1');
+      expect(cadeau['wine_id'], 'w1');
+      expect(cadeau['purchase_price'], 45);
+    });
+
+    test('don total (3 sur 3) : passe la ligne mère en gifted sans split inutile', () {
+      final res = CellarRepository.preparerDon(
+        bottle: mere,
+        quantity: 3,
+        recipient: 'Dimitri',
+        giftedAt: quand,
+      );
+      expect(res.ligneCadeau, isNull);
+      expect(res.majMere['quantity'], 0);
+      expect(res.majMere['status'], 'gifted');
+      expect(res.majMere['gifted_to'], 'Dimitri');
+      expect(res.majMere['gifted_at'], quand.toIso8601String());
+      expect(res.majMere['gifted_quantity'], 3);
     });
   });
 
@@ -101,10 +170,12 @@ void main() {
         'status': 'gifted',
         'gifted_to': 'mes parents',
         'gifted_at': '2026-09-16T19:00:00.000Z',
+        'gifted_quantity': 2,
       });
       final relu = Bottle.fromJson(b.toJson());
       expect(relu.giftedTo, equals('mes parents'));
       expect(relu.giftedAt, isNotNull);
+      expect(relu.giftedQuantity, 2);
     });
   });
 

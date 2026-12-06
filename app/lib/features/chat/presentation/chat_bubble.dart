@@ -1,6 +1,20 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
+import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/cellar.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
+import '../../menu_scan/domain/carte_de_la_cave.dart';
+import '../../menu_scan/presentation/menu_table_consensus_sheet.dart';
+import '../../sommelier/presentation/thermal_aeration_calculator_sheet.dart';
+import '../domain/actions_du_sommelier.dart';
 import 'chat_wine_card.dart';
 
 class ChatBubble extends StatelessWidget {
@@ -143,12 +157,121 @@ class ChatBubble extends StatelessWidget {
                 if (parsed.wineCards.isNotEmpty)
                   ...parsed.wineCards.map((card) => ChatWineCard(data: card)),
 
+                // Render 1-tap write action chips proposed by Sommelier IA 2.0 ([ACTION: {...}]).
+                if (parsed.actions.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final act in parsed.actions)
+                        ActionChip(
+                          avatar: Icon(_iconeAction(act.type), size: 16, color: accentLisible(context, const Color(0xFF8B1E3F))),
+                          label: Text(act.label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          onPressed: () => _executerAction(context, act),
+                        ),
+                    ],
+                  ),
+                ],
+
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  static IconData _iconeAction(String type) => switch (type) {
+        'ajouter_envie' => Icons.bookmark_add_outlined,
+        'preparer_service' => Icons.thermostat_outlined,
+        'ouvrir_table' => Icons.groups_outlined,
+        _ => Icons.auto_awesome_outlined,
+      };
+
+  static int? _lireEntier(Object? v) {
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v.trim());
+    return null;
+  }
+
+  static Future<void> _executerAction(BuildContext context, ActionDuSommelier act) async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final messager = ScaffoldMessenger.maybeOf(context);
+    if (act.type == 'ajouter_envie') {
+      final nom = (act.payload['name'] ?? act.payload['nom'] ?? act.label).toString().trim();
+      if (nom.isEmpty) return;
+      final producteur = (act.payload['producer'] ?? act.payload['producteur'])?.toString().trim();
+      final millesime = _lireEntier(act.payload['vintage'] ?? act.payload['millesime']);
+      try {
+        final existantes = await conteneur.read(enviesProvider.future).catchError((_) => const <EnvieVin>[]);
+        final deja = existantes.any((e) =>
+            !e.estAchete &&
+            e.nomLibre.trim().toLowerCase() == nom.toLowerCase() &&
+            (millesime == null || e.millesime == null || e.millesime == millesime));
+        if (deja) {
+          messager?.showSnackBar(
+            SnackBar(content: Text(tr('Déjà dans votre liste d\'envies.', 'Already in your wishlist.'))),
+          );
+          return;
+        }
+        await conteneur.read(enviesRepositoryProvider).ajouter(
+              nomLibre: nom,
+              producteur: (producteur == null || producteur.isEmpty) ? null : producteur,
+              millesime: millesime,
+              note: act.payload['note']?.toString(),
+              source: 'chat',
+            );
+        conteneur.invalidate(enviesProvider);
+        messager?.showSnackBar(
+          SnackBar(content: Text(tr('Ajouté à votre liste d\'envies.', 'Added to your wishlist.'))),
+        );
+      } catch (e) {
+        messager?.showSnackBar(
+          SnackBar(content: Text(messageDErreur(e))),
+        );
+      }
+    } else if (act.type == 'preparer_service') {
+      Bottle? bouteille;
+      Cellar? cave;
+      try {
+        final bottleId = (act.payload['bottle_id'] ?? act.payload['bottleId'])?.toString().trim();
+        final nomCible = (act.payload['wine_name'] ?? act.payload['name'] ?? act.payload['nom'])?.toString().trim().toLowerCase();
+        final bouteilles = await conteneur.read(bouteillesDeMesCavesProvider.future).catchError((_) => const <Bottle>[]);
+        if (bottleId != null && bottleId.isNotEmpty) {
+          bouteille = bouteilles.where((b) => b.id == bottleId).firstOrNull;
+        }
+        if (bouteille == null && nomCible != null && nomCible.isNotEmpty) {
+          bouteille = bouteilles.where((b) => b.wine?.name.toLowerCase().contains(nomCible) == true).firstOrNull;
+        }
+        if (bouteille != null) {
+          final caves = await conteneur.read(userCellarsProvider.future).catchError((_) => const <Map<String, dynamic>>[]);
+          for (final item in caves) {
+            final cMap = item['cellars'];
+            if (cMap is Map && (cMap['id']?.toString() ?? item['cellar_id']?.toString()) == bouteille.cellarId) {
+              cave = Cellar.fromJson(Map<String, dynamic>.from(cMap));
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+      if (!context.mounted) return;
+      await ThermalAerationCalculatorSheet.show(context, bottle: bouteille, cellar: cave);
+    } else if (act.type == 'ouvrir_table') {
+      try {
+        final bouteilles = await conteneur.read(bouteillesDeMesCavesProvider.future).catchError((_) => const <Bottle>[]);
+        final enStock = bouteilles.where((b) => b.status == 'in_stock').toList();
+        if (!context.mounted) return;
+        if (enStock.isNotEmpty) {
+          final carte = CarteDeLaCave.depuis(enStock, nom: tr('Ma cave', 'My cellar'));
+          if (carte.wines.isNotEmpty) {
+            await MenuTableConsensusSheet.show(context, menu: carte);
+            return;
+          }
+        }
+      } catch (_) {}
+      if (context.mounted) context.push('/scan/menu');
+    }
   }
 
   /// Les cartes de vin d'un message, telles que la bulle les affiche.
@@ -212,9 +335,13 @@ class ChatBubble extends StatelessWidget {
     cleaned = cleaned.replaceAll(RegExp(r'\[WINE_CARD:[^\]]*\]?', dotAll: true), '');
     cleaned = cleaned.replaceAll(RegExp(r'\[COCKTAIL_CARD:[^\]]*\]?', dotAll: true), '');
 
+    // 4. Extraire les puces d'action 1-tap ([ACTION: {...}], Cycle 3).
+    final avecActions = ActionsDuSommelier.extraire(cleaned);
+
     return _ParsedContent(
-      cleanedText: cleaned,
+      cleanedText: avecActions.textePropre,
       wineCards: wineCards,
+      actions: avecActions.actions,
     );
   }
 }
@@ -222,8 +349,10 @@ class ChatBubble extends StatelessWidget {
 class _ParsedContent {
   final String cleanedText;
   final List<ChatWineCardData> wineCards;
+  final List<ActionDuSommelier> actions;
   _ParsedContent({
     required this.cleanedText,
     required this.wineCards,
+    this.actions = const [],
   });
 }

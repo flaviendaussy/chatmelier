@@ -10,9 +10,13 @@ import 'taste_profile.dart';
 class MotsDuPalais {
   MotsDuPalais._();
 
-  /// Les rouges, les blancs — au pluriel, pour une phrase.
-  static String familleAuPluriel(String famille) =>
-      famille == FamillesDeVins.rouge ? tr('rouges', 'reds') : tr('blancs', 'whites');
+  /// Les rouges, les blancs, les bulles, les vins doux — au pluriel, pour une phrase.
+  static String familleAuPluriel(String famille) => switch (famille) {
+        FamillesDeVins.rouge => tr('rouges', 'reds'),
+        'bulles' => tr('bulles', 'sparkling wines'),
+        'doux' => tr('vins doux', 'sweet wines'),
+        _ => tr('blancs', 'whites'),
+      };
 
   /// L'axe nommé dans une phrase : « la douceur », « les tanins ».
   static String nomDe(String axe) => switch (axe) {

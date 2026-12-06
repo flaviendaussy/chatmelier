@@ -18,6 +18,7 @@ import '../../monetization/domain/credits_ia.dart';
 import '../../monetization/passer_par_une_video.dart';
 import '../../../shared/services/fonctions_ia.dart';
 import '../data/cote_a_la_demande.dart';
+import '../data/favorite_wines_service.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
@@ -28,7 +29,11 @@ import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/widgets/bottle_image_view.dart';
 import '../domain/verdict_qualite_prix.dart';
 import '../domain/bottle.dart';
+import '../domain/bouteille_ouverte.dart';
+import '../domain/cellar.dart';
+import '../domain/horizon_de_garde.dart';
 import '../domain/wine.dart';
+import '../../journal/presentation/journal_screen.dart';
 import '../domain/wine_image_service.dart';
 import '../domain/wine_service_advisor.dart';
 import '../../../l10n/app_localizations.dart';
@@ -1090,7 +1095,21 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       purchaseDate: DateTime.tryParse((_bottleData!['purchase_date'] ?? _bottleData!['purchaseDate'])?.toString() ?? ''),
       photoUrl: _labelPhotoUrl,
       ownerName: (_bottleData!['profiles'] as Map<String, dynamic>?)?['display_name'] as String?,
+      openedAt: (_bottleData!['opened_at'] ?? _bottleData!['openedAt']) != null
+          ? DateTime.tryParse((_bottleData!['opened_at'] ?? _bottleData!['openedAt']).toString())
+          : null,
+      preservationMode: (_bottleData!['preservation_mode'] ?? _bottleData!['preservationMode'])?.toString(),
     );
+
+    final cavesPourStockage = ref.watch(userCellarsProvider).valueOrNull ?? const <Map<String, dynamic>>[];
+    String? storageCondition;
+    for (final c in cavesPourStockage) {
+      final cMap = c['cellars'];
+      if (cMap is Map && (cMap['id']?.toString() ?? c['cellar_id']?.toString()) == bottleObj.cellarId) {
+        storageCondition = cMap['storage_condition']?.toString();
+        break;
+      }
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -1287,6 +1306,79 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 ),
                               ),
                             ],
+                            if (BouteilleOuverte.evaluer(bottleObj) case final etatOuverte?)
+                              Builder(builder: (context) {
+                                final couleurOuverte = accentLisible(
+                                  context,
+                                  etatOuverte.estUrgente ? const Color(0xFFC62828) : const Color(0xFF8B1E3F),
+                                );
+                                return Container(
+                                  key: const ValueKey('pilule-bouteille-entamee'),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: couleurOuverte.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: couleurOuverte),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        etatOuverte.libelleCourt,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: couleurOuverte,
+                                        ),
+                                      ),
+                                      if (!isViewOnly) ...[
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          key: const ValueKey('reinitialiser-bouteille-entamee'),
+                                          borderRadius: BorderRadius.circular(10),
+                                          onTap: () async {
+                                            final conteneur = ProviderScope.containerOf(context, listen: false);
+                                            final messager = ScaffoldMessenger.maybeOf(context);
+                                            try {
+                                              await conteneur.read(cellarRepositoryProvider).marquerBouteilleEntamee(
+                                                    bottleObj.id,
+                                                    cellarId: bottleObj.cellarId,
+                                                    openedAt: null,
+                                                    preservationMode: null,
+                                                  );
+                                              notifyCellarChangedIn(conteneur, bottleObj.cellarId);
+                                              if (mounted) {
+                                                setState(() {
+                                                  _bottleData = {
+                                                    ..._bottleData!,
+                                                    'opened_at': null,
+                                                    'preservation_mode': null,
+                                                  };
+                                                });
+                                              }
+                                              messager?.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    tr('Statut « entamée » retiré.', 'Opened status cleared.'),
+                                                  ),
+                                                ),
+                                              );
+                                            } catch (e) {
+                                              messager?.showSnackBar(
+                                                SnackBar(content: Text(messageDErreur(e)), backgroundColor: Colors.red),
+                                              );
+                                            }
+                                          },
+                                          child: Tooltip(
+                                            message: tr('Terminée / réinitialiser', 'Finished / clear'),
+                                            child: Icon(Icons.close_rounded, size: 14, color: couleurOuverte),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              }),
                             if (wine.sansFenetreDeGarde) ...[
                               Builder(
                                 builder: (context) {
@@ -1327,8 +1419,10 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 },
                               ),
                             ] else ...[
-                              // L'état de la bouteille : son format, son entrée en cave (05/12).
-                              DrinkingWindowBadge(status: bottleObj.windowStatus),
+                              // L'état de la bouteille : son format, son entrée en cave et son stockage (05/12 + Cycle 3).
+                              DrinkingWindowBadge(
+                                status: bottleObj.statutEn(DateTime.now().year, storageCondition: storageCondition),
+                              ),
                             ],
                           ],
                         ),
@@ -1356,6 +1450,126 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
+
+                  // Rappel d'évolution de caisse, verticale & alerte dernière bouteille précieuse (Cycle 3)
+                  Builder(
+                    builder: (context) {
+                      final journal = ref.watch(mesDegustationsProvider).value ?? const [];
+                      final favoris = ref.watch(favoriteWineIdsProvider);
+                      final rappel = EvolutionDeCaisse.dernierEssaiAncien(wine.id, journal);
+                      final verticale = EvolutionDeCaisse.verticalePour(wine.id, journal);
+                      final dernierePrecieuse = EvolutionDeCaisse.estDerniereBouteillePrecieuse(
+                        bottleObj,
+                        journal: journal,
+                        favorisIds: favoris,
+                      );
+                      if (rappel == null && !dernierePrecieuse && verticale.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Container(
+                          key: const ValueKey('carte-evolution-caisse'),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: (dernierePrecieuse ? Colors.amber : theme.colorScheme.primary)
+                                .withValues(alpha: isDark ? 0.14 : 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (dernierePrecieuse ? Colors.amber.shade700 : theme.colorScheme.primary)
+                                  .withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (dernierePrecieuse)
+                                Row(
+                                  children: [
+                                    Icon(Icons.auto_awesome, size: 15, color: Colors.amber.shade700),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        tr(
+                                          'Dernière bouteille précieuse de cette cuvée',
+                                          'Last treasured bottle of this wine',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? Colors.amber.shade300 : Colors.amber.shade900,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (dernierePrecieuse && rappel != null) const SizedBox(height: 4),
+                              if (rappel != null)
+                                Text(
+                                  rappel.phrase,
+                                  style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+                                ),
+                              if (verticale.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  childrenPadding: const EdgeInsets.only(top: 4),
+                                  dense: true,
+                                  visualDensity: VisualDensity.compact,
+                                  title: Text(
+                                    tr(
+                                      'Évolution dans le temps ({n} dégustations)',
+                                      'Evolution over time ({n} tastings)',
+                                      {'n': verticale.length},
+                                    ),
+                                    style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  children: [
+                                    for (final e in verticale)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 4),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              DateFormat('MMM yyyy', isFr ? 'fr' : 'en').format(e.consumedAt),
+                                              style: theme.textTheme.bodySmall?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: theme.colorScheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            if (e.displayRating != null)
+                                              Text(
+                                                '${e.displayRating! % 1 == 0 ? e.displayRating!.toInt() : e.displayRating!.toStringAsFixed(1)}/10',
+                                                style: theme.textTheme.bodySmall?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: accentLisible(context, const Color(0xFF8B1E3F)),
+                                                ),
+                                              ),
+                                            if ((e.tastingNotes ?? '').trim().isNotEmpty) ...[
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  e.tastingNotes!.trim(),
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: theme.textTheme.bodySmall,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
 
                   // Title & Cuvée / Parcel
                   if (wine.producer != null && wine.producer!.isNotEmpty)
@@ -1718,7 +1932,20 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         onPressed: () {
-                                          ThermalAerationCalculatorSheet.show(context, bottle: bottleObj);
+                                          Cellar? cave;
+                                          final caves = ref.read(userCellarsProvider).value ?? const [];
+                                          for (final item in caves) {
+                                            final cMap = item['cellars'];
+                                            if (cMap is Map && cMap['id']?.toString() == bottleObj.cellarId) {
+                                              cave = Cellar.fromJson(Map<String, dynamic>.from(cMap));
+                                              break;
+                                            }
+                                          }
+                                          ThermalAerationCalculatorSheet.show(
+                                            context,
+                                            bottle: bottleObj,
+                                            cellar: cave,
+                                          );
                                         },
                                       ),
                                     ),
@@ -1930,6 +2157,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               GaussianDrinkingCurve(
                                 wine: wine,
                                 bouteille: bottleObj,
+                                storageCondition: storageCondition,
                                 verificationEnCours: _verificationApogee,
                                 onVerifierEnLigne: isViewOnly || wine.apogeeSaisie
                                     ? null
@@ -1949,7 +2177,11 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                   icon: const Icon(Icons.history_toggle_off, color: Color(0xFFD4AF37), size: 18),
                                   label: Text(trSi(isFr, 'Simulateur de garde', 'Ageing simulator'),
                                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37)))),
-                                  onPressed: () => AgingSimulatorSheet.show(context, wine: wine, fenetre: bottleObj.fenetreEffective),
+                                  onPressed: () => AgingSimulatorSheet.show(
+                                    context,
+                                    wine: wine,
+                                    fenetre: bottleObj.fenetreEffectivePour(storageCondition),
+                                  ),
                                 ),
                               ),
                             ],
@@ -2064,8 +2296,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                           explicitHarvest: wine.harvestMethod,
                           explicitTerroirSoil: wine.terroirSoil,
                           isVerified: wine.isTechnicalDataVerified,
-                          // Le potentiel de garde dit ce que dit la courbe (04/12).
-                          fenetre: bottleObj.fenetreEffective,
+                          // Le potentiel de garde dit ce que dit la courbe (04/12 + stockage Cycle 3).
+                          fenetre: bottleObj.fenetreEffectivePour(storageCondition),
                         );
 
                         return Card(

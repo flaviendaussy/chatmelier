@@ -1,3 +1,5 @@
+import '../../auth/domain/taste_profile.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
 import 'bottle.dart';
 import 'wine.dart';
 
@@ -358,6 +360,7 @@ class FoodPairingMatch {
   final FoodMatchLevel matchLevel;
   final String sommelierComment;
   final String servingAdvice;
+  final int? palateScore;
 
   const FoodPairingMatch({
     required this.bottle,
@@ -365,6 +368,7 @@ class FoodPairingMatch {
     required this.matchLevel,
     required this.sommelierComment,
     required this.servingAdvice,
+    this.palateScore,
   });
 }
 
@@ -887,19 +891,47 @@ class WineFoodMatcher {
     required String dishQuery,
     int minScore = minQualityScore,
     dynamic lang,
+    TasteProfile? profile,
   }) {
     if (bottles.isEmpty) return [];
     final query = _normalize(dishQuery);
     if (query.isEmpty) return [];
 
+    final aPalais = profile != null && profile.isWellProvided;
     final List<FoodPairingMatch> matches = [];
 
     for (final bottle in bottles) {
+      if (!bottle.isInCellar || bottle.quantity <= 0) continue;
       final wine = bottle.wine;
       if (wine == null) continue;
 
       final match = _evaluatePairing(bottle, wine, query, minScore: minScore);
-      if (match != null && match.score >= minScore) {
+      if (match == null) continue;
+
+      if (aPalais) {
+        final e = ExplicationDuScore.pourUnVin(wine, profile);
+        if (e != null) {
+          var blended = (match.score * 0.78 + e.score * 0.22).round().clamp(1, 99);
+          // Une aversion forte ou un vin très loin du palais (< 50 %) ne peut jamais
+          // afficher « Accord idéal » ni « Accord harmonieux ».
+          if (e.score < 50 && blended > 69) blended = 69;
+          if (blended < minScore) continue;
+          final level = blended >= 85
+              ? FoodMatchLevel.ideal
+              : (blended >= 72 ? FoodMatchLevel.harmonious : FoodMatchLevel.gourmet);
+          matches.add(FoodPairingMatch(
+            bottle: match.bottle,
+            score: blended,
+            matchLevel: level,
+            sommelierComment: match.sommelierComment,
+            servingAdvice: match.servingAdvice,
+            palateScore: e.score >= ExplicationDuScore.seuilTaillePourVous ? e.score.round() : null,
+          ));
+          continue;
+        }
+      }
+
+      if (match.score >= minScore) {
         matches.add(match);
       }
     }

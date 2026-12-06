@@ -8,10 +8,15 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/description_du_palais.dart';
+import '../../auth/domain/palais.dart';
 import '../../journal/domain/habitudes_du_palais.dart';
 import '../../journal/presentation/journal_screen.dart';
+import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../data/menu_scan_service.dart';
+import '../data/table_session_service.dart';
 import '../domain/menu_wine.dart';
+import 'menu_table_consensus_sheet.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/providers/premium_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
@@ -158,6 +163,34 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
     _scrollToBottom();
   }
 
+  /// Résume les convives actifs assis à la table ouverte (prénom, plat, aversions, palais)
+  /// pour que le sommelier de la carte réponde pour toute la tablée.
+  static String _resumerLaTable(List<GuestProfile> convives) {
+    final actifs = [for (final g in convives) if (!g.neBoitPas) g];
+    if (actifs.isEmpty) return '';
+    final lignes = <String>[];
+    for (final g in actifs) {
+      final details = <String>[];
+      if (g.plat != null && g.plat!.isNotEmpty) details.add('plat : ${g.plat}');
+      if (g.favoriteTypes.isNotEmpty) details.add('aime : ${g.favoriteTypes.join(', ')}');
+      if (g.dislikedCharacteristics.isNotEmpty) details.add('évite : ${g.dislikedCharacteristics.join(', ')}');
+      if (!g.sansPreferences) {
+        final mots = <String>[];
+        for (final f in FamillesDeVins.toutes) {
+          final p = g.palaisPour(f);
+          final axes = [
+            for (final axe in AxesDuPalais.de(f))
+              if (p.connait(axe)) DescriptionDuPalais.motPourLAxe(axe, p.valeur(axe)),
+          ];
+          if (axes.isNotEmpty) mots.add('${f == FamillesDeVins.rouge ? 'rouges' : 'blancs'} (${axes.take(3).join(', ')})');
+        }
+        if (mots.isNotEmpty) details.add('palais : ${mots.join(' ; ')}');
+      }
+      lignes.add('- ${g.name}${details.isEmpty ? '' : ' — ${details.join(' · ')}'}');
+    }
+    return lignes.join('\n');
+  }
+
   Future<void> _effacer() async {
     await ConversationsDeCarte.effacer(widget.menu.id);
     if (!mounted) return;
@@ -194,7 +227,8 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
 
     try {
       final profiles = await conteneur.read(tasteProfilesListProvider.future);
-      final activeProfile = profiles.isNotEmpty ? profiles.first : null;
+      final activeProfile =
+          profiles.where((p) => p.isPrimary).firstOrNull ?? (profiles.isNotEmpty ? profiles.first : null);
 
       final scanService = conteneur.read(menuScanServiceProvider);
       if (!mounted) return;
@@ -205,29 +239,62 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
         final journal = await conteneur.read(mesDegustationsProvider.future).timeout(const Duration(seconds: 3));
         habitudes = HabitudesDuPalais.resumer(journal, fr: languageCode == 'fr');
       } catch (_) {}
+
+      // Si une table de consensus est ouverte pour cette carte, transmettre les convives et plats.
+      var tableContext = '';
+      try {
+        final table = MenuTableConsensusSheet.tableOuvertePour(widget.menu.id, uid);
+        if (table != null) {
+          final convives = await conteneur
+              .read(tableSessionServiceProvider)
+              .lireConvives(table.code)
+              .timeout(const Duration(milliseconds: 1500));
+          if (convives != null && convives.isNotEmpty) {
+            tableContext = _resumerLaTable(convives);
+          }
+        }
+      } catch (_) {}
       if (!mounted) return;
       // Ce qui a déjà été dit sur cette carte, sans la question en cours : elle part à part.
       final echange = [for (final m in _messages) if (!m.horsEchange) m];
       final historique = [
         for (final m in echange.take(echange.length - 1)) (role: m.isUser ? 'user' : 'assistant', texte: m.text),
       ];
-      final answer = await scanService.askMenuSommelier(
+      final flux = scanService.askMenuSommelierStream(
         menu: widget.menu,
         userQuestion: clean,
         userProfile: activeProfile,
         languageCode: languageCode,
         habitudes: habitudes,
+        table: tableContext,
         historique: historique,
       );
 
-      unawaited(CreditsIa.compterUnGeste(uid, GesteIa.questionCarte));
-      if (mounted) {
+      var reponseFinale = '';
+      var indexReponse = -1;
+      await for (final partiel in flux) {
+        reponseFinale = partiel;
+        if (!mounted) break;
         setState(() {
-          _messages.add(MenuChatMessage(text: answer, isUser: false, time: DateTime.now()));
-          _isLoading = false;
+          if (indexReponse == -1) {
+            _messages.add(MenuChatMessage(text: partiel, isUser: false, time: DateTime.now()));
+            indexReponse = _messages.length - 1;
+            _isLoading = false;
+          } else {
+            _messages[indexReponse] = MenuChatMessage(text: partiel, isUser: false, time: _messages[indexReponse].time);
+          }
         });
         _scrollToBottom();
-        await ConversationsDeCarte.ecrire(widget.menu.id, _messages);
+      }
+
+      if (reponseFinale.trim().isNotEmpty) {
+        unawaited(CreditsIa.compterUnGeste(uid, GesteIa.questionCarte));
+        if (mounted) {
+          setState(() => _isLoading = false);
+          await ConversationsDeCarte.ecrire(widget.menu.id, _messages);
+        }
+      } else if (mounted) {
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       if (mounted) {

@@ -190,5 +190,15 @@ class TasteEvidenceLedger {
     PalaisDistant.planifierEnvoi();
   }
 
+  Future<void> retirerPourProfil(String profilId) async {
+    final restantes = lire().where((e) => !e.estDe(profilId)).toList();
+    if (restantes.isEmpty) {
+      await _prefs.remove(_cle);
+    } else {
+      await _prefs.setString(_cle, jsonEncode([for (final e in restantes) e.toJson()]));
+    }
+    PalaisDistant.planifierEnvoi();
+  }
+
   Future<void> vider() => _prefs.remove(_cle);
 }

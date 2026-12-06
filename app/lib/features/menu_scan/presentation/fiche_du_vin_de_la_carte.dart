@@ -5,17 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/mots_du_palais.dart';
 
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/message_derreur.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/presentation/taste_profiles_dialog.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
 import '../../journal/domain/filtres_du_journal.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
+import '../data/prix_communautaire_service.dart';
 import '../data/verres_de_la_soiree_store.dart';
 import '../domain/explication_du_score.dart';
+import '../domain/indice_prix_marge.dart';
 import '../domain/menu_wine.dart';
 
 /// La fiche d'un vin de la carte (V2.5 · F1) : pourquoi il vous va ou non, son profil face
@@ -61,6 +68,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
   static const _or = Color(0xFFD4AF37);
 
   late bool _selectionne = widget.selectionne;
+  bool _ajoutEnvieEnCours = false;
 
   MenuWine get _vin => widget.vin;
 
@@ -228,6 +236,110 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
             child: Text(prix.join('   ·   '),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _bordeaux)),
           ),
+        // Indice de prix communautaire / marge (0 € d'IA, >= 5 membres) + Liste d'envies (Cycle 3).
+        Builder(builder: (context) {
+          final prixComm = ref
+              .watch(prixCommunautaireProvider((
+                nom: v.name,
+                producteur: v.producer,
+                millesime: v.vintage,
+                wineId: null,
+              )))
+              .valueOrNull;
+          final marge = IndicePrixMarge.evaluer(
+            prixCarte: v.bottlePrice,
+            deviseCarte: v.devise,
+            contenanceMl: v.contenanceMl,
+            prixCaviste: prixComm,
+          );
+          final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
+          final envie = CorrespondanceEnvie.pourVinDeCarte(v, envies);
+          return Padding(
+            padding: const EdgeInsets.only(top: 6, left: 19),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (marge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (marge.alerteForte
+                              ? const Color(0xFFC62828)
+                              : switch (marge.verdict) {
+                                  VerdictMarge.honnete => const Color(0xFF2E7D32),
+                                  VerdictMarge.eleve => const Color(0xFFE65100),
+                                  VerdictMarge.normal => Colors.blueGrey,
+                                })
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      marge.resume,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: marge.alerteForte
+                            ? (isDark ? const Color(0xFFEF9A9A) : const Color(0xFFC62828))
+                            : switch (marge.verdict) {
+                                VerdictMarge.honnete => isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
+                                VerdictMarge.eleve => isDark ? const Color(0xFFFFB74D) : const Color(0xFFE65100),
+                                VerdictMarge.normal => isDark ? Colors.white70 : Colors.black87,
+                              },
+                      ),
+                    ),
+                  ),
+                if (envie != null)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.bookmark_added, size: 16, color: Color(0xFFD4AF37)),
+                    backgroundColor: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                    label: Text(
+                      tr('Dans votre liste d\'envies', 'On your wishlist'),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  )
+                else
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(Icons.bookmark_add_outlined, size: 16, color: accentLisible(context, _bordeaux)),
+                    label: Text(
+                      tr('Garder en envie', 'Save to wishlist'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: _ajoutEnvieEnCours
+                        ? null
+                        : () async {
+                            final conteneur = ProviderScope.containerOf(context, listen: false);
+                            final messager = ScaffoldMessenger.maybeOf(context);
+                            setState(() => _ajoutEnvieEnCours = true);
+                            try {
+                              await conteneur.read(enviesRepositoryProvider).ajouter(
+                                    nomLibre: v.name,
+                                    producteur: v.producer,
+                                    millesime: v.vintage,
+                                    couleur: v.wineType,
+                                    region: v.appellation ?? v.region,
+                                    source: 'resto',
+                                    prixCible: v.bottlePrice,
+                                    devise: v.devise ?? 'EUR',
+                                  );
+                              conteneur.invalidate(enviesProvider);
+                              messager?.showSnackBar(
+                                SnackBar(content: Text(tr('Ajouté à votre liste d\'envies.', 'Added to your wishlist.'))),
+                              );
+                            } catch (e) {
+                              messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+                            } finally {
+                              if (mounted) setState(() => _ajoutEnvieEnCours = false);
+                            }
+                          },
+                  ),
+              ],
+            ),
+          );
+        }),
         if (v.flag case final drapeau?)
           Padding(
             padding: const EdgeInsets.only(top: 10, left: 19),
@@ -257,7 +369,8 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
 
   /// Pourquoi il vous va, ou non : le calcul du pourcentage, raison par raison.
   Widget _pourVous(ThemeData theme, bool isDark, TasteProfile? palais, {required bool enCours}) {
-    final e = ExplicationDuScore.expliquer(_vin, palais);
+    final modeleV3 = ref.watch(modelePalaisV3Provider);
+    final e = ExplicationDuScore.expliquerAvecModele(_vin, palais, modeleV3);
     final gris = isDark ? Colors.white60 : Colors.black54;
     if (e == null) {
       return Column(

@@ -70,10 +70,24 @@ class ServiceDuRecit {
 
   ServiceDuRecit({FonctionsIa? ia}) : _iaInjecte = ia;
 
+  static Future<User?> _rafraichirSiExpire() async {
+    final client = Supabase.instance.client;
+    final session = client.auth.currentSession;
+    if (session != null && session.isExpired) {
+      try {
+        return (await client.auth.refreshSession()).user;
+      } catch (_) {}
+    }
+    return client.auth.currentUser ?? (await client.auth.signInAnonymously()).user;
+  }
+
   FonctionsIa? get _ia {
     if (_iaInjecte != null) return _iaInjecte;
     try {
-      return FonctionsIa(Supabase.instance.client);
+      return FonctionsIa(
+        Supabase.instance.client,
+        assurerUneSession: ServiceDuRecit._rafraichirSiExpire,
+      );
     } catch (_) {
       return null;
     }
@@ -99,6 +113,8 @@ class ServiceDuRecit {
       {
         'tache': 'recit_source',
         'langue': Langue.code,
+        if (vin.id.isNotEmpty) 'wine_id': vin.id,
+        if (forcer) 'forcer': true,
         'nom': vin.name,
         'producteur': vin.producer,
         if (vin.vintage != null) 'millesime': vin.vintage,
@@ -136,7 +152,10 @@ class VoixDuRecit {
   FonctionsIa? get _ia {
     if (_iaInjecte != null) return _iaInjecte;
     try {
-      return FonctionsIa(Supabase.instance.client);
+      return FonctionsIa(
+        Supabase.instance.client,
+        assurerUneSession: ServiceDuRecit._rafraichirSiExpire,
+      );
     } catch (_) {
       return null;
     }

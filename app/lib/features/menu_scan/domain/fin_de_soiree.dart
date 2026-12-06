@@ -105,12 +105,14 @@ class ResultatDeTable {
     // Clé du vin → langue → raison.
     Map<String, Map<String, String>> raisonsTraduites = const {},
     Map<String, String> phrasesDeLaPaire = const {},
+    String? budget,
   }) {
     final nomParId = {for (final g in convives) g.id: g.name};
     return {
       'version': 1,
       'restaurant': restaurant,
       'langue': langue,
+      if (budget != null && budget.trim().isNotEmpty) 'budget': budget.trim(),
       'convives': [
         for (final g in convives)
           {

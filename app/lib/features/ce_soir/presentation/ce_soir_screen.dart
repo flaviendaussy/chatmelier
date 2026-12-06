@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/bouteille_ouverte.dart';
 import '../../cellar/presentation/choisir_ensemble.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../../../shared/widgets/onglets.dart';
@@ -69,6 +71,7 @@ class CeSoirScreen extends ConsumerWidget {
       cave = null; // sans préférences lisibles (un écran isolé) : comme une cave qu'on ne connaît pas encore
     }
     final caveVide = cave != null && !cave.any((b) => b.quantity > 0);
+    final entamees = cave == null ? const <EtatBouteilleOuverte>[] : BouteilleOuverte.listerEntamees(cave);
     final aNoterMoi = degustationsANoter(journal, moi: ref.watch(monIdentifiantProvider), jours: 14);
     final verifier = caveVide || ref.watch(usageDeLAppProvider) == UsageDeLApp.dehors;
 
@@ -92,6 +95,24 @@ class CeSoirScreen extends ConsumerWidget {
             for (final n in aNoter.take(3)) ...[
               const SizedBox(height: 10),
               _InvitationANoter(notification: n),
+            ],
+            // Pilule discrète si une bouteille est déjà entamée en cave (Cycle 3 · Cave proactive).
+            if (entamees.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _Ligne(
+                key: const ValueKey('bouteille-entamee'),
+                icone: Icons.wine_bar_outlined,
+                couleur: accentLisible(
+                  context,
+                  entamees.first.estUrgente ? const Color(0xFFC62828) : const Color(0xFF8B1E3F),
+                ),
+                titre: entamees.first.bouteille.wine?.name ?? tr('Bouteille entamée', 'Opened bottle'),
+                sousTitre: entamees.length > 1
+                    ? '${entamees.first.libelleCourt} · ${entamees.length == 2 ? tr('+1 autre', '+1 more') : tr('+{n} autres', '+{n} more', {'n': entamees.length - 1})}'
+                    : entamees.first.libelleCourt,
+                fond: isDark ? const Color(0xFF2B1C24) : const Color(0xFFFCEEF2),
+                onTap: () => context.push('/bottle/${entamees.first.bouteille.id}'),
+              ),
             ],
             // Les vins retenus pour être notés plus tard (05/12, « Déguster ») : une ligne discrète.
             if (aNoterMoi.isNotEmpty) ...[
@@ -193,6 +214,19 @@ class CeSoirScreen extends ConsumerWidget {
                     'At the supermarket, at the wine shop: take a photo of the label, I\'ll tell you whether it suits you'),
                 couleur: const Color(0xFF2E7D32),
                 // La fiche à lire, sans rien enregistrer (05/12).
+                onTap: () => context.push('/scan?mode=consulter'),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              // Accessible aussi aux propriétaires de cave (Cycle 1 · W7) : vérifier une bouteille chez le caviste.
+              _Ligne(
+                key: const ValueKey('verifier-une-bouteille'),
+                icone: Icons.fact_check_outlined,
+                couleur: const Color(0xFF2E7D32),
+                titre: tr('Vérifier une bouteille en magasin', 'Check a bottle in a shop'),
+                sousTitre: tr('Est-elle pour votre palais ? Déjà en cave ?',
+                    'Does it suit your palate? Already in your cellar?'),
+                fond: isDark ? const Color(0xFF1A2920) : const Color(0xFFEAF5EE),
                 onTap: () => context.push('/scan?mode=consulter'),
               ),
             ],

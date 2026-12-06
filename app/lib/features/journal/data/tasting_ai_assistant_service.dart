@@ -14,11 +14,11 @@ class TastingParsedProfile {
   final double noteOutOf10;
   final int emojiImpression;
   final Set<String> perceivedAromas;
-  final double acidity;
+  final double? acidity;
   final double? tannins;
   final double? mineralite;
-  final double body;
-  final double length;
+  final double? body;
+  final double? length;
   final String? rawComment;
 
   const TastingParsedProfile({
@@ -26,11 +26,11 @@ class TastingParsedProfile {
     required this.noteOutOf10,
     required this.emojiImpression,
     required this.perceivedAromas,
-    required this.acidity,
+    this.acidity,
     this.tannins,
     this.mineralite,
-    required this.body,
-    required this.length,
+    this.body,
+    this.length,
     this.rawComment,
   });
 }
@@ -180,11 +180,11 @@ class TastingAiAssistantService {
               noteOutOf10: note,
               emojiImpression: emoji,
               perceivedAromas: aromas,
-              acidity: (item['acidity'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 0.5,
+              acidity: (item['acidity'] as num?)?.toDouble().clamp(0.0, 1.0),
               tannins: isRed ? (item['tannins'] as num?)?.toDouble().clamp(0.0, 1.0) : null,
               mineralite: !isRed ? (item['mineralite'] as num?)?.toDouble().clamp(0.0, 1.0) : null,
-              body: (item['body'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 0.5,
-              length: (item['length'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 0.5,
+              body: (item['body'] as num?)?.toDouble().clamp(0.0, 1.0),
+              length: (item['length'] as num?)?.toDouble().clamp(0.0, 1.0),
               rawComment: item['raw_comment']?.toString(),
             );
           }
@@ -426,11 +426,21 @@ class TastingAiAssistantService {
       // Voir plus haut : une seule correspondance note → émoji dans toute l'app.
       emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
       perceivedAromas: detectedAromas,
-      acidity: lower.contains('acide') || lower.contains('vif') ? 0.75 : 0.5,
-      tannins: isRed ? (lower.contains('tannique') || lower.contains('râpeux') ? 0.8 : 0.5) : null,
-      mineralite: !isRed ? (lower.contains('minéral') || lower.contains('frais') ? 0.8 : 0.5) : null,
-      body: lower.contains('puissant') || lower.contains('lourd') ? 0.8 : 0.5,
-      length: lower.contains('long') ? 0.8 : 0.5,
+      acidity: lower.contains('acide') || lower.contains('vif')
+          ? 0.75
+          : (lower.contains('mou') || lower.contains('rond') ? 0.30 : null),
+      tannins: isRed
+          ? (lower.contains('tannique') || lower.contains('râpeux')
+              ? 0.80
+              : (lower.contains('souple') || lower.contains('soyeux') ? 0.30 : null))
+          : null,
+      mineralite: !isRed && (lower.contains('minéral') || lower.contains('salin') || lower.contains('craie')) ? 0.80 : null,
+      body: lower.contains('puissant') || lower.contains('lourd') || lower.contains('corsé')
+          ? 0.80
+          : (lower.contains('léger') ? 0.30 : null),
+      length: lower.contains('long') || lower.contains('persistant')
+          ? 0.80
+          : (lower.contains('court') ? 0.30 : null),
       rawComment: text,
     );
 

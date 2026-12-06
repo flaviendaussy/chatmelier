@@ -39,21 +39,37 @@ class MenuTableConsensusSheet extends ConsumerStatefulWidget {
   /// Tout oublier : changement de compte (`oublierLeCompte`), essais.
   static void oublierLesTablesOuvertes() => _tablesOuvertes.clear();
 
+  /// Accesseur en lecture seule sur une table déjà ouverte et encore valide pour [menuId]
+  /// et le compte courant (permet à `MenuChatAssistantSheet` de connaître les convives et plats).
+  static TableOuverte? tableOuvertePour(String menuId, String? compte) {
+    final t = _tablesOuvertes['${compte ?? '-'}|$menuId'];
+    if (t == null || !t.expireLe.isAfter(DateTime.now())) return null;
+    return t;
+  }
+
   final ScannedMenu menu;
 
   /// Ouvre d'emblée le choix en glissant (oui, non, peut-être), la table derrière.
   final bool enGlissant;
 
-  const MenuTableConsensusSheet({super.key, required this.menu, this.enGlissant = false});
+  /// Plafond de budget initial hérité des filtres de la carte (Cycle 1 · W6).
+  final double? budgetMax;
 
-  static Future<void> show(BuildContext context, {required ScannedMenu menu, bool enGlissant = false}) {
+  const MenuTableConsensusSheet({super.key, required this.menu, this.enGlissant = false, this.budgetMax});
+
+  static Future<void> show(
+    BuildContext context, {
+    required ScannedMenu menu,
+    bool enGlissant = false,
+    double? budgetMax,
+  }) {
     // Trace d'usage : la console d'administration compte ce qui ne laisse rien en base.
     AppLogger.info('USAGE', menu.cave ? 'choisir_ensemble_cave' : 'consensus_de_table');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => MenuTableConsensusSheet(menu: menu, enGlissant: enGlissant),
+      builder: (ctx) => MenuTableConsensusSheet(menu: menu, enGlissant: enGlissant, budgetMax: budgetMax),
     );
   }
 
@@ -71,6 +87,13 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   /// Deux bouteilles, quand une seule laisse trop de convives de côté (E4).
   PaireDeBouteilles? _paire;
+
+  /// Plafond de budget choisi par l'hôte (null = tous les prix, Cycle 1 · W6).
+  double? _budgetMax;
+
+  List<MenuWine> get _vinsEligibles => MenuTableMatcherEngine.filtrerParBudget(widget.menu.wines, _budgetMax);
+
+  String _libelleBudget(double prix) => '≤ ${widget.menu.formaterPrix(prix)}';
 
   /// Ce que la table a commandé (E2), et les notes données ce soir sur ce téléphone.
   final List<VinChoisi> _choix = [];
@@ -122,6 +145,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   @override
   void initState() {
     super.initState();
+    _budgetMax = widget.budgetMax;
     _tableSessionId = 'TABLE-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}';
     MenuTableSessionManager.registerSession(_tableSessionId, widget.menu);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -232,7 +256,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (hote == null) return;
     final avis = await TableMatchmakerSheet.show(
       context,
-      candidats: TableMatchmaker.candidats(widget.menu.wines, _tableGuests),
+      candidats: TableMatchmaker.candidats(_vinsEligibles, _tableGuests),
       moi: hote,
       isFr: isFr,
       avisDeja: _avisHote,
@@ -495,23 +519,25 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   }
 
   void _calculateConsensus() {
-    if (_tableGuests.isEmpty || widget.menu.wines.isEmpty) {
+    final eligibles = _vinsEligibles;
+    final fr = Localizations.localeOf(context).languageCode == 'fr';
+    if (_tableGuests.isEmpty || eligibles.isEmpty) {
       setState(() {
         _top3 = [];
         _paire = null;
       });
+      if (_tableGuests.isNotEmpty) _publierLeResultat(fr);
       return;
     }
 
-    final fr = Localizations.localeOf(context).languageCode == 'fr';
     final top3 = MenuTableMatcherEngine.rankTop3WinesForTable(
-      menuWines: widget.menu.wines,
+      menuWines: eligibles,
       guests: _tableGuests,
       isFr: fr,
       idLecteur: _idHote,
     );
     final paire = MenuTableMatcherEngine.meilleurePaire(
-      MenuTableMatcherEngine.classerLaCarte(menuWines: widget.menu.wines, guests: _tableGuests, isFr: fr),
+      MenuTableMatcherEngine.classerLaCarte(menuWines: eligibles, guests: _tableGuests, isFr: fr),
     );
 
     setState(() {
@@ -527,34 +553,38 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   /// l'hôte. L'hôte y figure sous le prénom qu'il a donné à la table.
   void _publierLeResultat(bool fr) {
     final code = _codeServeur;
+    final eligibles = _vinsEligibles;
     if (code == null || _tableGuests.isEmpty) return;
     final convives = [
       for (final g in _tableGuests)
         g.id == _idHote && _nomHoteInscrit != null ? g.copie(name: _nomHoteInscrit) : g,
     ];
-    final podium = MenuTableMatcherEngine.rankTop3WinesForTable(
-      menuWines: widget.menu.wines,
-      guests: convives,
-      isFr: fr,
-    );
-    if (podium.isEmpty) return;
-    final paire = _paire;
+    final podium = eligibles.isEmpty
+        ? const <MenuTableMatchResult>[]
+        : MenuTableMatcherEngine.rankTop3WinesForTable(
+            menuWines: eligibles,
+            guests: convives,
+            isFr: fr,
+          );
+    final paire = eligibles.isEmpty ? null : _paire;
     // Les convives lisent la page dans leur langue, pas forcément celle de l'hôte : les
     // raisons sont rédigées dans chaque langue de l'app.
     final raisonsTraduites = <String, Map<String, String>>{};
     final phrasesDeLaPaire = <String, String>{};
-    for (final langue in Langue.supportees) {
-      dansLaLangue(langue, () {
-        final enFrancais = langue == 'fr';
-        for (final r in MenuTableMatcherEngine.rankTop3WinesForTable(
-          menuWines: widget.menu.wines,
-          guests: convives,
-          isFr: enFrancais,
-        )) {
-          (raisonsTraduites[r.menuWine.cacheKey] ??= {})[langue] = r.consensusRationale;
-        }
-        if (paire != null) phrasesDeLaPaire[langue] = RedactionDesRaisons.phraseDeLaPaire(paire, isFr: enFrancais);
-      });
+    if (podium.isNotEmpty) {
+      for (final langue in Langue.supportees) {
+        dansLaLangue(langue, () {
+          final enFrancais = langue == 'fr';
+          for (final r in MenuTableMatcherEngine.rankTop3WinesForTable(
+            menuWines: eligibles,
+            guests: convives,
+            isFr: enFrancais,
+          )) {
+            (raisonsTraduites[r.menuWine.cacheKey] ??= {})[langue] = r.consensusRationale;
+          }
+          if (paire != null) phrasesDeLaPaire[langue] = RedactionDesRaisons.phraseDeLaPaire(paire, isFr: enFrancais);
+        });
+      }
     }
     final resultat = ResultatDeTable.publier(
       restaurant: widget.menu.restaurantName,
@@ -565,6 +595,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       phraseDeLaPaire: paire == null ? null : RedactionDesRaisons.phraseDeLaPaire(paire, isFr: fr),
       raisonsTraduites: raisonsTraduites,
       phrasesDeLaPaire: phrasesDeLaPaire,
+      budget: _budgetMax == null ? null : _libelleBudget(_budgetMax!),
     );
     final empreinte = jsonEncode(resultat);
     if (empreinte == _dernierResultatPublie) return;
@@ -621,8 +652,15 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
               side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
               avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
               label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              onPressed: () {
-                _asseoir(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName).copie(id: 'guest_ami_${f.friendUserId}'));
+              onPressed: () async {
+                // Hydrater le vrai palais partagé de l'ami avant de l'asseoir à table (évite un profil nu neutre).
+                var profilAmi = f.tasteProfile;
+                try {
+                  final hydrates = await ref.read(friendsRepositoryProvider).hydraterPalais([f]);
+                  if (hydrates.isNotEmpty) profilAmi = hydrates.first.tasteProfile;
+                } catch (_) {}
+                if (!mounted) return;
+                _asseoir(GuestProfile.fromTasteProfile(profilAmi, nom: f.displayName).copie(id: 'guest_ami_${f.friendUserId}'));
                 apres?.call();
               },
             ),
@@ -920,38 +958,140 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
         ),
       );
 
+  void _definirBudget(double? nouveau) {
+    if (_budgetMax == nouveau) return;
+    setState(() => _budgetMax = nouveau);
+    _calculateConsensus();
+  }
+
+  Widget _barreDeBudget() {
+    if (_cave || widget.menu.sansPrix || _choix.isNotEmpty) return const SizedBox.shrink();
+    final paliers = MenuTableMatcherEngine.paliersDeBudget(widget.menu.wines);
+    if (paliers.isEmpty && _budgetMax == null) return const SizedBox.shrink();
+    final options = <double>[
+      ...paliers,
+      if (_budgetMax != null && !paliers.contains(_budgetMax)) _budgetMax!,
+    ]..sort();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            FilterChip(
+              key: const ValueKey('budget-tous'),
+              selected: _budgetMax == null,
+              onSelected: (_) => _definirBudget(null),
+              label: Text(
+                trSi(_isFr, 'Tous les prix', 'All prices'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _budgetMax == null ? const Color(0xFF1A1020) : Colors.white70,
+                  fontWeight: _budgetMax == null ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+              selectedColor: _or,
+              backgroundColor: const Color(0xFF1F1626),
+              side: BorderSide(color: _budgetMax == null ? _or : Colors.white24),
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+            ),
+            for (final p in options) ...[
+              const SizedBox(width: 6),
+              FilterChip(
+                key: ValueKey('budget-${p.round()}'),
+                selected: _budgetMax == p,
+                onSelected: (_) => _definirBudget(_budgetMax == p ? null : p),
+                label: Text(
+                  _libelleBudget(p),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _budgetMax == p ? const Color(0xFF1A1020) : Colors.white70,
+                    fontWeight: _budgetMax == p ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                selectedColor: _or,
+                backgroundColor: const Color(0xFF1F1626),
+                side: BorderSide(color: _budgetMax == p ? _or : Colors.white24),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Le choix de la table : une bouteille mise en avant, les autres repliées.
   Widget _leChoix() {
+    final barreBudget = _barreDeBudget();
     if (_top3.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          _cave
-              ? trSi(_isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
-              : trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white54),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          barreBudget,
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(
+                  _budgetMax != null
+                      ? trSi(
+                          _isFr,
+                          'Aucune bouteille sous {budget} sur cette carte.',
+                          'No bottle under {budget} on this list.',
+                          {'budget': _libelleBudget(_budgetMax!)},
+                        )
+                      : (_cave
+                          ? trSi(_isFr, 'Aucun vin en stock dans cette cave.', 'No wine in stock in this cellar.')
+                          : trSi(_isFr, 'Aucune correspondance trouvée sur cette carte.', 'No match found on this list.')),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white54),
+                ),
+                if (_budgetMax != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    key: const ValueKey('retirer-limite-budget'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _or,
+                      side: const BorderSide(color: _or),
+                    ),
+                    onPressed: () => _definirBudget(null),
+                    child: Text(trSi(_isFr, 'Retirer la limite', 'Remove limit')),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       );
     }
     final heros = _top3.first;
-    return LeChoixDeLaTable(
-      heros: _affiche(heros),
-      isFr: _isFr,
-      cave: _cave,
-      action: FilledButton(
-        key: const ValueKey('prendre-le-choix'),
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF8B1E3F),
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        barreBudget,
+        LeChoixDeLaTable(
+          heros: _affiche(heros),
+          isFr: _isFr,
+          cave: _cave,
+          budget: _budgetMax == null ? null : _libelleBudget(_budgetMax!),
+          action: FilledButton(
+            key: const ValueKey('prendre-le-choix'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF8B1E3F),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () => _prendre(heros.menuWine),
+            child: Text(_cave ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one') : trSi(_isFr, 'On prend celle-ci', 'We\'ll take this one'),
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          autres: _top3.length > 1 || _paire != null ? _autresChoix() : null,
         ),
-        onPressed: () => _prendre(heros.menuWine),
-        child: Text(_cave ? trSi(_isFr, 'On ouvre celle-ci', 'We\'ll open this one') : trSi(_isFr, 'On prend celle-ci', 'We\'ll take this one'),
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-      ),
-      autres: _top3.length > 1 || _paire != null ? _autresChoix() : null,
+      ],
     );
   }
 

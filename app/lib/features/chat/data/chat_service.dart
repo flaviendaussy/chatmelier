@@ -1,11 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../config/constants.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/services/accord_ia.dart';
+import '../../../shared/services/envoi_par_lots.dart';
 import '../../../shared/services/fonctions_ia.dart';
+import '../../auth/data/ai_cost_tracker_service.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../cellar/data/cellar_repository.dart';
@@ -14,6 +21,7 @@ import '../../offline/data/offline_storage_service.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../friends/data/friends_repository.dart';
+import '../../friends/domain/friend.dart';
 import '../domain/bouteilles_citees.dart';
 import '../domain/chat_message.dart';
 import '../domain/sujet_de_chat.dart';
@@ -40,13 +48,23 @@ class ChatService {
   ChatService(this._client, this._repo, this._offlineStorage, this._tasteProfileService, {FonctionsIa? ia})
       : _ia = ia ?? FonctionsIa(_client);
 
-  /// Strips any raw UUIDs or technical identifier fragments from user-facing text
+  /// Strips any raw UUIDs or technical identifier fragments from user-facing text,
+  /// while preserving structured `[WINE_CARD: {...}]` and `[ACTION: {...}]` tags so
+  /// bottle IDs inside interactive cards and 1-tap action chips remain intact.
   static String sanitizeCustomerFacingText(String text) {
-    // 1. Strip raw standard UUIDs (e.g. 489c72e6-81a1-43fd-a144-ec8587d55bfb)
+    final balisesProtegees = <String>[];
+    final baliseRegex = RegExp(r'\[(?:WINE_CARD|ACTION):[\s\S]*?\}\s*\]');
+    var protege = text.replaceAllMapped(baliseRegex, (m) {
+      final idx = balisesProtegees.length;
+      balisesProtegees.add(m.group(0)!);
+      return '\u0000CHATMELIER_TAG_$idx\u0000';
+    });
+
+    // 1. Strip raw standard UUIDs (e.g. 489c72e6-81a1-43fd-a144-ec8587d55bfb) from prose only
     final uuidRegex = RegExp(
       r'\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b',
     );
-    var cleaned = text.replaceAll(uuidRegex, '');
+    var cleaned = protege.replaceAll(uuidRegex, '');
 
     // 2. Strip leftover id labels like "(id: )", "(ID: )", "(identifiant: )"
     cleaned = cleaned.replaceAll(
@@ -58,9 +76,16 @@ class ChatService {
       '',
     );
 
-    // 3. Strip non-JSON card tags or malformed tags (e.g. [WINE_CARD: uuid] or [WINE_CARD: ])
+    // 3. Restore protected structured tags verbatim
+    for (var i = 0; i < balisesProtegees.length; i++) {
+      cleaned = cleaned.replaceFirst('\u0000CHATMELIER_TAG_$i\u0000', balisesProtegees[i]);
+    }
+
+    // 4. Strip non-JSON card tags or malformed tags (e.g. [WINE_CARD: uuid] or [WINE_CARD: ])
+    //    Put `\s*` INSIDE the negative lookahead `(?!\s*\{)` so regex backtracking cannot
+    //    match valid `[WINE_CARD: {...}]` tags!
     cleaned = cleaned.replaceAll(
-      RegExp(r'\[(?:WINE_CARD|COCKTAIL_CARD):\s*(?!\{)[^\]]*\]', caseSensitive: false),
+      RegExp(r'\[(?:WINE_CARD|COCKTAIL_CARD):(?!\s*\{)[^\]]*\]', caseSensitive: false),
       '',
     );
 
@@ -110,7 +135,13 @@ class ChatService {
     // la fonction `chat`, sujet par sujet.
     if (user != null) await _enregistrer(resolvedCellarId, user.id, 'user', message, sujet);
 
-    // 4. Generate high-density Macro Summary (Metadata on proportions) + RAG candidate retrieval
+    // 4. Fetch taste profiles first so RAG candidate retrieval respects the user's palate (Cycle 1 · W5)
+    final tasteProfiles = await _tasteProfileService.getProfiles();
+    final primaryProfile =
+        tasteProfiles.where((p) => p.isPrimary).firstOrNull ?? (tasteProfiles.isNotEmpty ? tasteProfiles.first : null);
+    final profilesContext = _tasteProfileService.formatProfilesForSommelier(tasteProfiles);
+
+    // 5. Generate high-density Macro Summary (Metadata on proportions) + palate-aware RAG candidate retrieval
     final macroSummary = CellarMacroSummary.generate(cellarBottles, languageCode: languageCode);
     final ragResult = CellarRagRetriever.retrieve(
       query: message,
@@ -118,15 +149,15 @@ class ChatService {
       // Une conversation sur un vin précis n'a pas besoin de huit autres bouteilles de la cave (04/12).
       maxBottles: sujet != null ? 4 : 6,
       languageCode: languageCode,
+      profile: primaryProfile,
     );
 
-    // 5. Fetch taste profiles and connected friends taste cards
-    final tasteProfiles = await _tasteProfileService.getProfiles();
-    final profilesContext = _tasteProfileService.formatProfilesForSommelier(tasteProfiles);
-
     // Les amis seulement quand la question les concerne (04/12) : ceux qu'elle nomme, ou tous pour un repas,
-    // une soirée, un cadeau ; sinon, pas une ligne.
-    final friends = ContexteDuSommelier.selectionnerAmis(message, await FriendsRepository(_client).getFriends());
+    // une soirée, un cadeau ; sinon, pas une ligne. On n'hydrate le palais (RPC `palais_d_un_ami`) que sur
+    // les amis retenus (1 à 3 appels parallèles, repli silencieux hors-ligne — Cycle 1 · W4).
+    final friendsRepo = FriendsRepository(_client);
+    final selectedFriends = ContexteDuSommelier.selectionnerAmis(message, await friendsRepo.getFriends());
+    final friends = selectedFriends.isEmpty ? const <Friend>[] : await friendsRepo.hydraterPalais(selectedFriends);
     final friendsTasteContext = friends.isEmpty ? '' : _tasteProfileService.formatFriendsForSommelier(friends);
 
     // 6. Fetch recent tasting logs (cellar + external restaurants/friends)
@@ -285,8 +316,9 @@ class ChatService {
     return reply;
   }
 
-  /// La réponse arrive d'un bloc du serveur ; on la déroule mot à mot pour garder l'écriture
-  /// progressive de l'écran.
+  /// Flux SSE réel (`chat` avec `stream: true`, premier jeton < 1 s · Cycle 3), avec repli
+  /// transparent sur l'appel JSON classique `_demander` uniquement si le flux n'a pas démarré
+  /// et que le quota n'a pas été atteint.
   Stream<String> sendMessageStream(
     String message,
     String? cellarId, {
@@ -301,6 +333,60 @@ class ChatService {
     final debut = DateTime.now();
     AppLogger.info('CHAT_AI', 'Question au sommelier (${message.length} caractères)');
     final ctx = await _preparePromptContext(message, cellarId, languageCode, sujet: sujet);
+
+    final tamponSse = StringBuffer();
+    var sseTermineProprement = false;
+    var sseErreurServeur = false;
+    String? messageLimite;
+    try {
+      await for (final evt in _fluxSse(message, ctx, languageCode, historique)) {
+        if (evt.limiteMessage != null) {
+          messageLimite = evt.limiteMessage;
+          break;
+        }
+        if (evt.erreur) {
+          sseErreurServeur = true;
+          break;
+        }
+        if (evt.delta != null && evt.delta!.isNotEmpty) {
+          tamponSse.write(evt.delta!);
+          yield evt.delta!;
+        }
+        if (evt.termine) {
+          sseTermineProprement = true;
+        }
+      }
+    } catch (e) {
+      AppLogger.info('CHAT_AI', 'SSE interrompu : $e');
+    }
+
+    if (messageLimite != null) {
+      yield messageLimite;
+      return;
+    }
+
+    if (sseTermineProprement && tamponSse.isNotEmpty) {
+      final brut = tamponSse.toString();
+      final finale = _reponseFinale(brut, ctx);
+      // Si `_reponseFinale` a ajouté des cartes `[WINE_CARD: ...]` absentes du flux brut,
+      // les pousser immédiatement dans le flux live pour qu'elles apparaissent sans rouvrir le chat.
+      final cartesAjoutees = _extraireCartesAjoutees(brut, finale);
+      if (cartesAjoutees.isNotEmpty) {
+        yield '\n\n$cartesAjoutees';
+      }
+      AppLogger.info('CHAT_AI', 'Réponse SSE en ${DateTime.now().difference(debut).inMilliseconds} ms');
+      await _enregistrerLaReponse(ctx, finale);
+      return;
+    }
+
+    // Ne pas sauvegarder une réponse tronquée ni double-débiter sur erreur serveur déjà consommée.
+    if (tamponSse.isNotEmpty || sseErreurServeur) {
+      if (tamponSse.isEmpty) {
+        yield _generateLocalSommelierAdvice(message, ctx.cellarBottles, languageCode);
+      }
+      return;
+    }
+
     final reply = _reponseFinale(await _demander(message, ctx, languageCode, historique), ctx);
     AppLogger.info('CHAT_AI', 'Réponse en ${DateTime.now().difference(debut).inMilliseconds} ms');
     final mots = reply.split(' ');
@@ -309,6 +395,120 @@ class ChatService {
       await Future<void>.delayed(const Duration(milliseconds: 12));
     }
     await _enregistrerLaReponse(ctx, reply);
+  }
+
+  static String _extraireCartesAjoutees(String brut, String finale) {
+    final reg = RegExp(r'\[WINE_CARD:[\s\S]*?\}\s*\]');
+    final deja = {for (final m in reg.allMatches(brut)) m.group(0)!};
+    final nouvelles = [
+      for (final m in reg.allMatches(finale))
+        if (!deja.contains(m.group(0)!)) m.group(0)!,
+    ];
+    return nouvelles.join('\n');
+  }
+
+  Stream<({String? delta, bool termine, bool erreur, String? limiteMessage})> _fluxSse(
+    String message,
+    _ChatContext ctx,
+    String languageCode,
+    List<ChatMessage> historique,
+  ) async* {
+    // Rafraîchir une session expirée avant l'envoi direct HTTP.
+    var session = _client.auth.currentSession;
+    if (session != null && session.isExpired) {
+      try {
+        session = (await _client.auth.refreshSession()).session;
+      } catch (_) {}
+    }
+    final token = session?.accessToken;
+    const apiKey = AppConstants.supabaseAnonKey;
+    if (token == null || token.isEmpty || apiKey.isEmpty || AppConstants.supabaseUrl.isEmpty) return;
+
+    final uri = Uri.parse('${AppConstants.supabaseUrl}/functions/v1/chat');
+    final req = http.Request('POST', uri)
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        'Authorization': 'Bearer $token',
+        'apikey': apiKey,
+        ...EnvoiParLots.enteteDuClient,
+      })
+      ..body = jsonEncode({
+        'message': message,
+        'cellarId': _caveDuServeur(ctx.resolvedCellarId) ?? '',
+        if (historique.isNotEmpty) 'historique': _derniersMessages(historique),
+        'contexte': ctx.contexte,
+        'langue': languageCode,
+        if (ctx.sujet != null) 'sujet': ctx.sujet!.cle,
+        'stream': true,
+      });
+
+    final client = http.Client();
+    try {
+      final res = await client.send(req).timeout(const Duration(seconds: 25));
+      if (res.statusCode == 429) {
+        final bodyStr = await res.stream.bytesToString().timeout(const Duration(seconds: 5));
+        int? limite;
+        var anonyme = false;
+        try {
+          final d = jsonDecode(bodyStr);
+          if (d is Map) {
+            limite = (d['limite'] as num?)?.toInt();
+            anonyme = d['anonyme'] == true;
+          }
+        } catch (_) {}
+        yield (
+          delta: null,
+          termine: false,
+          erreur: false,
+          limiteMessage: LimiteIaAtteinte(limite: limite, anonyme: anonyme).message(),
+        );
+        return;
+      }
+      if (res.statusCode >= 500) {
+        yield (delta: null, termine: false, erreur: true, limiteMessage: null);
+        return;
+      }
+      final ct = res.headers['content-type'] ?? '';
+      if (res.statusCode != 200 || !ct.contains('text/event-stream')) return;
+
+      final lignes = res.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .timeout(const Duration(seconds: 30));
+
+      await for (final ligne in lignes) {
+        if (!ligne.startsWith('data:')) continue;
+        final payload = ligne.substring(5).trim();
+        if (payload.isEmpty || payload == '[DONE]') continue;
+        try {
+          final parsed = jsonDecode(payload);
+          if (parsed is Map) {
+            if (parsed['error'] != null) {
+              yield (delta: null, termine: false, erreur: true, limiteMessage: null);
+              return;
+            }
+            final delta = parsed['delta'];
+            if (delta is String && delta.isNotEmpty) {
+              yield (delta: delta, termine: false, erreur: false, limiteMessage: null);
+            }
+            if (parsed['done'] == true) {
+              // Comptabilité client de secours si `couts` n'a pas déjà été inscrit côté serveur (`id == null`).
+              unawaited(Future.wait(
+                AiCostTrackerService().enregistrerCoutsServeur(
+                  Map<String, dynamic>.from(parsed),
+                  _client.auth.currentUser?.id,
+                ),
+              ));
+              yield (delta: null, termine: true, erreur: false, limiteMessage: null);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+    } finally {
+      client.close();
+    }
   }
 
   String _generateLocalSommelierAdvice(String query, List<Bottle> bottles, String langCode) {

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/providers/cellar_provider.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../../cellar/domain/cellar_gap_engine.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../domain/cellar_bridge.dart';
@@ -17,13 +19,19 @@ import '../domain/cellar_bridge.dart';
 final cellarContextProvider = FutureProvider<ContexteDeCave>((ref) async {
   final cellarId = ref.watch(currentCellarIdProvider);
 
+  TasteProfile? principal;
+  try {
+    final profils = await ref.watch(tasteProfilesListProvider.future);
+    principal = profils.where((p) => p.isPrimary).firstOrNull ?? profils.firstOrNull;
+  } catch (_) {}
+
   var cave = <VinDeMaCave>[];
   CellarGapAnalysis? lacunes;
   try {
     final bouteilles = await ref.watch(bottlesProvider(cellarId).future);
     cave = [
       for (final b in bouteilles)
-        if (b.quantity > 0 && (b.wine?.name ?? '').isNotEmpty)
+        if (b.isInCellar && b.quantity > 0 && (b.wine?.name ?? '').isNotEmpty)
           VinDeMaCave(
             nom: b.wine!.name,
             producteur: b.wine?.producer,
@@ -34,7 +42,7 @@ final cellarContextProvider = FutureProvider<ContexteDeCave>((ref) async {
           ),
     ];
     if (bouteilles.isNotEmpty) {
-      lacunes = CellarGapEngine.analyzeCellar(bouteilles);
+      lacunes = CellarGapEngine.analyzeCellar(bouteilles, profil: principal);
     }
   } catch (_) {
     // Cave illisible (hors ligne, cave non choisie) : on continue sans elle.

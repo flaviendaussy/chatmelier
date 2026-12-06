@@ -23,7 +23,12 @@ import 'menu_wine_compare_sheet.dart';
 import 'menu_table_consensus_sheet.dart';
 import 'menu_flight_sheet.dart';
 import '../domain/menu_flight_engine.dart';
+import '../domain/explication_du_score.dart';
+import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/v3/bradley_terry.dart';
+import '../../journal/domain/tasting_entry.dart';
+import '../../journal/presentation/journal_screen.dart';
 import '../../sommelier/domain/taste_frontier_engine.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../../../shared/utils/langue.dart';
@@ -223,13 +228,22 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     try {
       final profils = await ref.read(tasteProfilesListProvider.future);
       if (profils.isEmpty || !mounted) return;
+      // Attendre les sources Palais V3 sans bloquer hors-ligne afin que la liste et la fiche
+      // détail affichent exactement le même score (évite la race V2 → V3).
+      await Future.wait([
+        ref.read(mesDegustationsProvider.future).catchError((_) => const <TastingEntry>[]),
+        ref.read(tastingComparisonsProvider.future).catchError((_) => const <ComparaisonV3>[]),
+        ref.read(reperesBoissonsProvider.future).catchError((_) => null),
+      ]);
+      if (!mounted) return;
       final principal = profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first);
+      final modeleV3 = ref.read(modelePalaisV3Provider);
       // Redessiner tout de suite : le « ≈ » d'un palais deviné ne dépend pas de la suggestion.
       // Les pourcentages d'une carte rouverte dataient de son scan : ils suivent le palais
-      // d'aujourd'hui (20/10). Un palais qui n'en sait pas assez n'en donne aucun.
+      // d'aujourd'hui (Palais V3 quand renseigné, repli V2 sinon).
       final rescores = [
         for (final w in _menu.wines)
-          if (MenuWineMatchCalculator.computeMatchScore(w, principal) case final score?)
+          if (ExplicationDuScore.expliquerAvecModele(w, principal, modeleV3)?.score case final score?)
             w.copyWith(userMatchScore: score)
           else
             w.copyWith(sansScore: true),
@@ -536,9 +550,9 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     if (choix == null || !mounted) return;
     switch (choix) {
       case OptionDuComptoir.avecNosPalais:
-        await MenuTableConsensusSheet.show(context, menu: _menu);
+        await MenuTableConsensusSheet.show(context, menu: _menu, budgetMax: _maxPrice);
       case OptionDuComptoir.enGlissant:
-        await MenuTableConsensusSheet.show(context, menu: _menu, enGlissant: true);
+        await MenuTableConsensusSheet.show(context, menu: _menu, enGlissant: true, budgetMax: _maxPrice);
       case OptionDuComptoir.noterNosVerres:
         // Les amis qui rejoignent par le QR voient le comptoir (des verres à noter), pas la table.
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComptoirScreen(ardoise: _menu.copie(ardoise: true))));
@@ -1048,7 +1062,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 ),
                 onPressed: () {
                   final pool = filteredWines.isNotEmpty ? filteredWines : _menu.wines;
-                  MenuMatchmakerSheet.show(context, pool);
+                  MenuMatchmakerSheet.show(context, pool, profile: _palais);
                 },
                 icon: const Icon(Icons.style_outlined, size: 16, color: Color(0xFFD4AF37)),
                 label: Text(

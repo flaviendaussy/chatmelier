@@ -35,5 +35,26 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND NOT has_table_privilege('anon', 'public.admin_erreurs_acquittees', 'SELECT')
                                           AND to_regprocedure('public.admin_resume(integer)') IS NULL
                                           AND to_regprocedure('public.admin_sante_catalogue(integer,boolean,boolean)') IS NOT NULL),
-  ('apogée vérifiée protégée',          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'wines_apogee_protegee' AND tgrelid = 'public.wines'::regclass AND NOT tgisinternal))
+  ('apogée vérifiée protégée',          EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'wines_apogee_protegee' AND tgrelid = 'public.wines'::regclass AND NOT tgisinternal)),
+  ('signaux dégustation & cadeau',      (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tasting_log'
+                                          AND column_name IN ('sensory_signals', 'predicted_match_score', 'wine_vector_snapshot', 'surprise_reason')) = 4
+                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bottles' AND column_name = 'gifted_quantity')),
+  ('palais v3',                         to_regclass('public.tasting_comparisons') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.tasting_comparisons'))
+                                          AND NOT has_table_privilege('anon', 'public.tasting_comparisons', 'SELECT')
+                                          AND (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'wines'
+                                                AND column_name IN ('sensory_vector', 'style_tags')) = 2),
+  ('cycle 3 achat & cave proactive',    to_regclass('public.envies_vins') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.envies_vins'))
+                                          AND to_regclass('public.recits_des_vins') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.recits_des_vins'))
+                                          AND to_regprocedure('public.prix_communautaire_vin(uuid,text,text,integer)') IS NOT NULL
+                                          AND NOT has_table_privilege('anon', 'public.envies_vins', 'SELECT')
+                                          AND NOT has_table_privilege('anon', 'public.recits_des_vins', 'SELECT')
+                                          AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'INSERT')
+                                          AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'UPDATE')
+                                          AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'DELETE')
+                                          AND NOT has_function_privilege('anon', 'public.prix_communautaire_vin(uuid,text,text,integer)', 'EXECUTE')
+                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cellars' AND column_name = 'storage_condition')
+                                          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bottles' AND column_name = 'opened_at'))
 ) AS v(point, fait);

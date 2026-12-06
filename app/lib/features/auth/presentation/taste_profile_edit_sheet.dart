@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/palais_v3_provider.dart';
 import '../data/taste_profile_service.dart';
+import '../data/tasting_comparisons_repository.dart';
 import '../domain/palais.dart';
 import '../domain/taste_profile.dart';
 import '../../menu_scan/presentation/palais_express.dart';
@@ -182,6 +184,8 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
     Navigator.pop(context);
   }
 
+  bool _demandeReinitialisation = false;
+
   void _resetProfile() {
     showDialog(
       context: context,
@@ -195,6 +199,7 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
           FilledButton(
             onPressed: () {
               setState(() {
+                _demandeReinitialisation = true;
                 _favoriteTypes.clear();
                 _favoriteRegions.clear();
                 _favoriteGrapes.clear();
@@ -218,23 +223,38 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
 
   Future<void> _save() async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
-    final updated = widget.profile.copyWith(
+    final service = conteneur.read(tasteProfileServiceProvider);
+    var base = widget.profile;
+    if (_demandeReinitialisation) {
+      await service.resetProfile(widget.profile.id);
+      if (widget.profile.isPrimary) {
+        await conteneur.read(tastingComparisonsRepositoryProvider).effacerTout();
+        conteneur.invalidate(tastingComparisonsProvider);
+        conteneur.invalidate(reperesBoissonsProvider);
+      }
+      final frais = await service.getProfiles();
+      base = frais.firstWhere((p) => p.id == widget.profile.id, orElse: () => base);
+    }
+    final departFusionne = <String, double>{
+      if (!_demandeReinitialisation)
+        for (final e in base.palaisDeDepart.entries)
+          if (!PalaisSaisi.departs.containsKey(e.key)) e.key: e.value,
+      if (_hasCustomSliders) ..._declares,
+    };
+    final updated = base.copyWith(
       name: _name,
       favoriteTypes: _favoriteTypes,
       favoriteRegions: _favoriteRegions,
       favoriteGrapes: _favoriteGrapes,
       dislikedCharacteristics: _dislikedCharacteristics,
       notes: _notesController.text.trim(),
-      palaisDeDepart: {
-        for (final e in widget.profile.palaisDeDepart.entries)
-          if (!AxesDuPalais.demandables.contains(e.key)) e.key: e.value,
-        if (_hasCustomSliders) ..._declares,
-      },
+      palaisDeDepart: departFusionne,
+      clearReperesBoissons: _demandeReinitialisation,
     );
 
-    final service = conteneur.read(tasteProfileServiceProvider);
     await service.updateProfile(updated);
     conteneur.invalidate(tasteProfilesListProvider);
+    conteneur.invalidate(modelePalaisV3Provider);
 
     widget.onSaved?.call(updated);
 

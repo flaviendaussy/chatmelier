@@ -28,12 +28,13 @@ class Bottle {
   final String status;
   final DateTime? consumedAt;
 
-  /// À qui la bouteille a été offerte, et quand.
+  /// À qui la bouteille a été offerte, quand, et combien d'exemplaires.
   ///
   /// Distincts de `consumedAt` : une bouteille offerte n'a pas été bue, et l'écrire comme
   /// si elle l'avait été ferait entrer un vin jamais goûté dans l'histoire du palais.
   final String? giftedTo;
   final DateTime? giftedAt;
+  final int? giftedQuantity;
   final DateTime createdAt;
   final Wine? wine;
   final String? ownerName;
@@ -42,6 +43,12 @@ class Bottle {
   final String bottleSize; // '75cl', '1.5L', '37.5cl', etc.
   final String? furnitureId; // Meuble ID
   final String? furnitureSlot; // Coordonnée e.g. 'A7'
+
+  /// Date d'ouverture d'une bouteille entamée encore en cave (Cycle 3).
+  final DateTime? openedAt;
+
+  /// Mode de conservation d'une bouteille entamée : `'cork'`, `'vacuvin'` ou `'coravin'`.
+  final String? preservationMode;
 
   const Bottle({
     required this.id,
@@ -64,6 +71,7 @@ class Bottle {
     this.consumedAt,
     this.giftedTo,
     this.giftedAt,
+    this.giftedQuantity,
     required this.createdAt,
     this.wine,
     this.ownerName,
@@ -72,6 +80,8 @@ class Bottle {
     this.bottleSize = '75cl',
     this.furnitureId,
     this.furnitureSlot,
+    this.openedAt,
+    this.preservationMode,
   });
 
   factory Bottle.fromJson(Map<String, dynamic> json) {
@@ -145,6 +155,7 @@ class Bottle {
       giftedAt: (json['gifted_at'] ?? json['giftedAt']) != null
           ? DateTime.tryParse((json['gifted_at'] ?? json['giftedAt']).toString())
           : null,
+      giftedQuantity: ((json['gifted_quantity'] ?? json['giftedQuantity']) as num?)?.toInt(),
       createdAt: (json['created_at'] ?? json['createdAt']) != null
           ? (DateTime.tryParse((json['created_at'] ?? json['createdAt']).toString()) ?? DateTime.now())
           : DateTime.now(),
@@ -155,6 +166,10 @@ class Bottle {
       bottleSize: (json['bottle_size'] ?? json['bottleSize'])?.toString() ?? '75cl',
       furnitureId: (json['furniture_id'] ?? json['furnitureId'])?.toString(),
       furnitureSlot: (json['furniture_slot'] ?? json['furnitureSlot'])?.toString(),
+      openedAt: (json['opened_at'] ?? json['openedAt']) != null
+          ? DateTime.tryParse((json['opened_at'] ?? json['openedAt']).toString())
+          : null,
+      preservationMode: (json['preservation_mode'] ?? json['preservationMode'])?.toString(),
     );
   }
 
@@ -179,6 +194,7 @@ class Bottle {
         if (consumedAt != null) 'consumed_at': consumedAt!.toIso8601String(),
         if (giftedTo != null) 'gifted_to': giftedTo,
         if (giftedAt != null) 'gifted_at': giftedAt!.toIso8601String(),
+        if (giftedQuantity != null) 'gifted_quantity': giftedQuantity,
         'created_at': createdAt.toIso8601String(),
         if (wine != null) 'wines': wine!.toJson(),
         if (ownerName != null) 'profiles': {'display_name': ownerName},
@@ -187,11 +203,16 @@ class Bottle {
         'bottle_size': bottleSize,
         if (furnitureId != null) 'furniture_id': furnitureId,
         if (furnitureSlot != null) 'furniture_slot': furnitureSlot,
+        if (openedAt != null) 'opened_at': openedAt!.toIso8601String(),
+        if (preservationMode != null) 'preservation_mode': preservationMode,
       };
 
   bool get isInCellar => status == 'in_cellar';
   bool get isConsumed => status == 'consumed';
   bool get isGifted => status == 'gifted';
+
+  /// Vrai lorsqu'une bouteille en cave a été entamée (à finir avant oxydation).
+  bool get estEntamee => isInCellar && quantity > 0 && openedAt != null;
   double get fillFraction => (fillLevel.clamp(0, 100)) / 100.0;
   bool get isSpiritBottle => wine?.isSpirit ?? false;
   bool get tracksFillLevel => (wine?.tracksFillLevel ?? false) || isSpiritBottle;
@@ -266,12 +287,14 @@ class Bottle {
 
   String get provenanceDisplay => getProvenanceDisplay(true);
 
-  /// La fenêtre de garde de CETTE bouteille (04/12) : celle du vin, ajustée à son format (une demi-bouteille
-  /// vieillit plus vite, un magnum plus lentement) ; sans millésime, comptée depuis son entrée en cave sur la
-  /// garde du vin. Nulle pour un spiritueux, une liqueur, un muté oxydatif.
+  /// La fenêtre de garde de CETTE bouteille (04/12, étendue stockage Cycle 3) : celle du vin,
+  /// ajustée à son format et, le cas échéant, aux conditions de stockage de la cave.
   WineDrinkingWindowData? get fenetreEffective => fenetreEn(DateTime.now().year);
 
-  WineDrinkingWindowData? fenetreEn(int annee) {
+  WineDrinkingWindowData? fenetreEffectivePour(String? storageCondition) =>
+      fenetreEn(DateTime.now().year, storageCondition: storageCondition);
+
+  WineDrinkingWindowData? fenetreEn(int annee, {String? storageCondition}) {
     final w = wine;
     if (w == null || w.sansFenetreDeGarde) return null;
     if (w.vintage == null) {
@@ -294,18 +317,18 @@ class Bottle {
       );
     }
     final f = annee == DateTime.now().year ? w.fenetreEffective : w.fenetreEn(annee);
-    return f.fenetrePourFormat(bottleSize);
+    return f.fenetrePourFormat(bottleSize).fenetrePourStockage(storageCondition);
   }
 
   /// Où en est cette bouteille : le seul statut de maturité que la cave, les statistiques, les tris et le
   /// rendez-vous d'apogée doivent lire (04/12).
   DrinkWindowStatus get windowStatus => statutEn(DateTime.now().year);
 
-  DrinkWindowStatus statutEn(int annee) {
+  DrinkWindowStatus statutEn(int annee, {String? storageCondition}) {
     final w = wine;
     if (w == null) return DrinkWindowStatus.inPeak;
     if (w.sansFenetreDeGarde) return DrinkWindowStatus.notApplicable;
-    return fenetreEn(annee)!.statutEn(annee);
+    return fenetreEn(annee, storageCondition: storageCondition)!.statutEn(annee);
   }
 
   BottleSize get sizeObject => BottleSize.fromCode(bottleSize);
@@ -333,6 +356,7 @@ class Bottle {
     DateTime? consumedAt,
     String? giftedTo,
     DateTime? giftedAt,
+    int? giftedQuantity,
     DateTime? createdAt,
     Wine? wine,
     String? ownerName,
@@ -341,6 +365,9 @@ class Bottle {
     String? bottleSize,
     String? furnitureId,
     String? furnitureSlot,
+    DateTime? openedAt,
+    bool effacerOuverture = false,
+    String? preservationMode,
   }) {
     return Bottle(
       id: id ?? this.id,
@@ -363,6 +390,7 @@ class Bottle {
       consumedAt: consumedAt ?? this.consumedAt,
       giftedTo: giftedTo ?? this.giftedTo,
       giftedAt: giftedAt ?? this.giftedAt,
+      giftedQuantity: giftedQuantity ?? this.giftedQuantity,
       createdAt: createdAt ?? this.createdAt,
       wine: wine ?? this.wine,
       ownerName: ownerName ?? this.ownerName,
@@ -371,6 +399,8 @@ class Bottle {
       bottleSize: bottleSize ?? this.bottleSize,
       furnitureId: furnitureId ?? this.furnitureId,
       furnitureSlot: furnitureSlot ?? this.furnitureSlot,
+      openedAt: effacerOuverture ? null : (openedAt ?? this.openedAt),
+      preservationMode: effacerOuverture ? null : (preservationMode ?? this.preservationMode),
     );
   }
 }

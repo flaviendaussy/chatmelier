@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/wine.dart';
 import '../../../shared/utils/langue.dart';
 
@@ -46,6 +47,11 @@ class WineThermalEngine {
   static const double defaultFridgeTemp = 4.0;
   static const double defaultRoomTemp = 20.0;
   static const double defaultCellarTemp = 12.0;
+
+  /// Température initiale réaliste d'une bouteille issue de [cellar] selon sa condition
+  /// de stockage (`cellar_cool` 12 °C, `wine_fridge` 13 °C, `apartment` 20 °C, ou mesure directe).
+  static double temperatureInitialePourCave(Cellar? cellar) =>
+      cellar?.temperatureStockageEffective ?? defaultCellarTemp;
 
   /// Détermine la température de service optimale selon le profil du vin.
   static double getIdealServiceTemp(Wine? wine) {

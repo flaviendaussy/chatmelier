@@ -264,17 +264,9 @@ class FriendsRepository {
             final friendId = friendProfile['id']?.toString() ?? (isSender ? map['friend_id'] : map['user_id'])?.toString() ?? '';
             final role = friendCellarRoles[friendId] ?? 'none';
             final extracted = _extractProfileData(friendProfile);
-
-            final tasteData = friendProfile['taste_profile'] as Map<String, dynamic>?;
-            final taste = tasteData != null
-                ? TasteProfile.fromJson(tasteData)
-                : TasteProfile(
-                    id: friendId,
-                    name: extracted.displayName,
-                    favoriteTypes: (friendProfile['favorite_types'] as List<dynamic>?)?.cast<String>() ?? const [],
-                    favoriteRegions: (friendProfile['favorite_regions'] as List<dynamic>?)?.cast<String>() ?? const [],
-                    favoriteGrapes: (friendProfile['favorite_grapes'] as List<dynamic>?)?.cast<String>() ?? const [],
-                  );
+            // Le palais complet vit dans la table `taste_profiles` et se lit via la RPC
+            // `palais_d_un_ami` (hydratation ciblée via `hydraterPalais`).
+            final taste = TasteProfile(id: friendId, name: extracted.displayName);
 
             friendsList.add(
               Friend(
@@ -332,7 +324,6 @@ class FriendsRepository {
         if (profile != null) {
           final extracted = _extractProfileData(profile);
           final friendId = profile['id']?.toString() ?? map['user_id']?.toString() ?? '';
-          final tasteData = profile['taste_profile'] as Map<String, dynamic>?;
           list.add(
             Friend(
               id: map['id']?.toString() ?? '',
@@ -342,9 +333,7 @@ class FriendsRepository {
               avatarUrl: extracted.avatarUrl,
               phoneNumber: extracted.phone,
               email: extracted.email,
-              tasteProfile: tasteData != null
-                  ? TasteProfile.fromJson(tasteData)
-                  : TasteProfile(id: friendId, name: extracted.displayName),
+              tasteProfile: TasteProfile(id: friendId, name: extracted.displayName),
               status: 'pending',
               isOutgoing: false,
               createdAt: map['created_at'] != null ? DateTime.tryParse(map['created_at'].toString()) : DateTime.now(),
@@ -384,7 +373,6 @@ class FriendsRepository {
         if (profile != null) {
           final extracted = _extractProfileData(profile);
           final friendId = profile['id']?.toString() ?? map['friend_id']?.toString() ?? '';
-          final tasteData = profile['taste_profile'] as Map<String, dynamic>?;
           list.add(
             Friend(
               id: map['id']?.toString() ?? '',
@@ -394,9 +382,7 @@ class FriendsRepository {
               avatarUrl: extracted.avatarUrl,
               phoneNumber: extracted.phone,
               email: extracted.email,
-              tasteProfile: tasteData != null
-                  ? TasteProfile.fromJson(tasteData)
-                  : TasteProfile(id: friendId, name: extracted.displayName),
+              tasteProfile: TasteProfile(id: friendId, name: extracted.displayName),
               status: 'pending',
               isOutgoing: true,
               createdAt: map['created_at'] != null ? DateTime.tryParse(map['created_at'].toString()) : DateTime.now(),
@@ -784,6 +770,22 @@ class FriendsRepository {
       AppLogger.debug('FRIENDS', 'Palais de ${ami.displayName} illisible : $e');
       return null;
     }
+  }
+
+  /// Hydrate en parallèle le palais réel (RPC `palais_d_un_ami`) d'une liste courte
+  /// d'amis acceptés (ex. ceux retenus par `ContexteDuSommelier.selectionnerAmis`).
+  /// En cas d'échec réseau ou hors-ligne, conserve silencieusement l'ami tel quel.
+  Future<List<Friend>> hydraterPalais(List<Friend> amis) async {
+    if (amis.isEmpty) return const [];
+    return Future.wait([
+      for (final a in amis)
+        if (!a.isAccepted)
+          Future.value(a)
+        else
+          palaisDUnAmi(a)
+              .then((p) => p == null ? a : a.copyWith(tasteProfile: p))
+              .catchError((_) => a),
+    ]);
   }
 
   /// Les vins goûtés d'un ami (migration 20261202050000) : ses dégustations notées, sans rien de personnel

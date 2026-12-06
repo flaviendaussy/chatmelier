@@ -6,9 +6,11 @@ import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/wine.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
+import '../domain/signaux_de_degustation.dart';
 import '../domain/tasting_questionnaire_result.dart';
 
 /// Un vin bu hors de sa cave, tel qu'on le retient.
@@ -94,7 +96,7 @@ class VinBuDehors {
     this.notes,
     this.photoUrl,
     this.convives = const [],
-    this.convivesApprennent = true,
+    this.convivesApprennent = false,
     this.coupDeCoeur = false,
     this.texture,
     this.fruit,
@@ -170,6 +172,19 @@ class DegustationRapide {
     final pays = (v.pays ?? '').trim();
     final occasion = lieu.isNotEmpty ? lieu : 'Dégustation hors cave';
     final maintenant = DateTime.now().toIso8601String();
+    final vinComplet = _vinDe(v, wineId: wineId, region: region, pays: pays, producteur: producteur);
+    final sensorySignals = SignauxDeDegustation.depuisGorgee(
+      texture: v.texture,
+      fruit: v.fruit,
+      racheter: v.racheter,
+      jugements: v.jugements,
+    );
+    final wineVectorSnapshot = SignauxDeDegustation.snapshotVin(vinComplet);
+    double? predictedMatchScore;
+    try {
+      final principal = await _gout.getPrimaryProfile();
+      predictedMatchScore = ExplicationDuScore.scorePreditPourVin(vinComplet, principal);
+    } catch (_) {}
 
     var enLigne = false;
     if (user != null) {
@@ -212,13 +227,17 @@ class DegustationRapide {
           'is_external': true,
           'rating_scale': 10,
           'is_favorite': v.coupDeCoeur,
+          if (sensorySignals != null) 'sensory_signals': sensorySignals,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
           'consumed_at': maintenant,
         };
-        // Les replis suivent l'histoire du schéma : sans les colonnes récentes, puis
-        // l'ancienne échelle sur 5 (migration 027 jamais appliquée), en divisant sans
-        // marquer l'échelle — la relecture la déduit de son absence.
+        // Les replis suivent l'histoire du schéma : sans les 4 colonnes Cycle 1, puis sans
+        // les colonnes récentes, puis l'ancienne échelle sur 5 (migration 027 jamais
+        // appliquée), en divisant sans marquer l'échelle — la relecture la déduit de son absence.
         final essais = <Map<String, dynamic>>[
           complet,
+          SignauxDeDegustation.sansColonnesRecentes(complet),
           {
             for (final k in ['id', 'wine_id', 'user_id', 'rating', 'occasion', 'food_paired', 'tasting_notes',
                 'photo_url', 'rating_scale', 'consumed_at'])
@@ -267,6 +286,9 @@ class DegustationRapide {
           'is_external': true,
           'rating_scale': 10,
           'is_favorite': v.coupDeCoeur,
+          if (sensorySignals != null) 'sensory_signals': sensorySignals,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
           if (v.cepages.isNotEmpty || v.grapes.isNotEmpty) 'grapes': v.cepagesDeLaFiche,
           // La fiche du scan suit la file : la synchronisation l'écrit avec le vin (05/12).
           if (fiche.isNotEmpty) 'fiche': fiche,
@@ -291,6 +313,9 @@ class DegustationRapide {
       'is_external': true,
       'rating_scale': 10,
       'is_favorite': v.coupDeCoeur,
+      if (sensorySignals != null) 'sensory_signals': sensorySignals,
+      if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+      if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
       'consumed_at': maintenant,
       'wines': {
         'id': wineId,
@@ -306,7 +331,7 @@ class DegustationRapide {
       },
     });
 
-    await _apprendre(v, wineId: wineId, tastingId: tastingId, region: region, pays: pays, producteur: producteur);
+    await _apprendre(v, vin: vinComplet, tastingId: tastingId, region: region);
     return (id: tastingId, wineId: wineId, enLigne: enLigne);
   }
 
@@ -347,6 +372,16 @@ class DegustationRapide {
       await _supabase.from('tasting_log').update(complement).eq('id', tastingId);
       AppLogger.info('EXTERNAL_TASTING', 'Dégustation complétée (note ${complement['rating'] ?? '—'})');
     } catch (e) {
+      final repli = SignauxDeDegustation.sansColonnesRecentes(complement);
+      if (SignauxDeDegustation.estErreurColonneAbsente(e) &&
+          repli.length < complement.length &&
+          repli.isNotEmpty) {
+        try {
+          await _supabase.from('tasting_log').update(repli).eq('id', tastingId);
+          AppLogger.info('EXTERNAL_TASTING', 'Dégustation complétée sans colonnes récentes');
+          return;
+        } catch (_) {}
+      }
       AppLogger.warning('EXTERNAL_TASTING', 'Note mise en file : $e');
       await _horsLigne.queueAction(OfflineAction(
         type: OfflineActionType.updateTasting,
@@ -357,34 +392,61 @@ class DegustationRapide {
     }
   }
 
-  /// Le palais du principal et de chaque convive nommé. Sans note, rien à apprendre.
-  Future<void> _apprendre(
+  static Wine _vinDe(
     VinBuDehors v, {
     required String wineId,
-    required String tastingId,
     required String region,
     required String pays,
     required String producteur,
+  }) {
+    final cepagesObjets = v.grapes.isNotEmpty
+        ? v.grapes
+        : [for (final c in v.cepages) if (c.trim().isNotEmpty) Grape(name: c.trim())];
+    return Wine(
+      id: wineId,
+      name: v.nom,
+      producer: producteur,
+      vintage: v.millesime,
+      region: region,
+      // Le pays lu ou saisi, sinon aucun : « France » écrit d'office comptait le vin
+      // marocain de Camille (07/10) parmi les vins français de son palais.
+      country: pays,
+      type: v.couleur,
+      imageUrl: v.photoUrl,
+      grapes: cepagesObjets,
+      appellation: v.appellation,
+      subRegion: v.sousRegion,
+      classification: v.classification,
+      cuveeParcel: v.cuvee,
+      alcoholPct: v.alcool,
+      tastingNotes: v.notesDeLaFiche,
+      summary: v.resume,
+      foodPairings: v.accords,
+      drinkStart: v.debutGarde,
+      drinkEnd: v.finGarde,
+      peakStart: v.debutApogee,
+      peakEnd: v.finApogee,
+      elevageType: v.elevageType,
+      elevageMois: v.elevageMois,
+    );
+  }
+
+  /// Le palais du principal seul (sans jamais contaminer les profils des convives qui n'ont
+  /// pas répondu eux-mêmes). Sans note, rien à apprendre.
+  Future<void> _apprendre(
+    VinBuDehors v, {
+    required Wine vin,
+    required String tastingId,
+    required String region,
   }) async {
     final note = v.note;
     if (note == null) return;
     try {
-      final vin = Wine(
-        id: wineId,
-        name: v.nom,
-        producer: producteur,
-        vintage: v.millesime,
-        region: region,
-        // Le pays lu ou saisi, sinon aucun : « France » écrit d'office comptait le vin
-        // marocain de Camille (07/10) parmi les vins français de son palais.
-        country: pays,
-        type: v.couleur,
-        imageUrl: v.photoUrl,
-      );
+      final cepagesNoms = [for (final g in vin.grapes) if (g.name.trim().isNotEmpty) g.name.trim()];
       // Avec une gorgée, le même chemin que le questionnaire complet : les micro-touches
       // sont câblées sur les axes du profil. Sans elle, le chemin court, qui n'apprend que
       // la région et le cépage. Les deux incrémentent le compteur : jamais les deux.
-      Future<void> apprendre(String profileId, String profileName, {bool principal = false}) async {
+      Future<void> apprendre(String profileId, String profileName) async {
         if (!v.aUneGorgee) {
           return _gout.recordTastingExperience(nameOrId: profileId, wine: vin, rating: note, tastingId: tastingId);
         }
@@ -406,28 +468,23 @@ class DegustationRapide {
             whatDislikedMost: const {},
             mouthfeelTexture: v.texture,
             fruitProfile: v.fruit,
-            jugements: principal ? v.jugements : const {},
+            jugements: v.jugements,
             isExpressMode: true,
             profileId: profileId,
             profileName: profileName,
           ),
           wineRegion: region.isNotEmpty && region != 'Autre' ? region : null,
-          wineGrapes: null,
+          wineGrapes: cepagesNoms.isEmpty ? null : cepagesNoms,
           wineType: v.couleur,
           tastingId: tastingId,
           wineName: v.nom,
-          // Le vin entier : son millésime dit son âge, son nom sa douceur.
+          // Le vin entier : cépages, appellation, élevage, degré, apogée et millésime.
           vin: vin,
         );
       }
 
       final principal = await _gout.getPrimaryProfile();
-      await apprendre(principal.id, principal.name, principal: true);
-      for (final convive in v.convivesApprennent ? v.convives : const <String>[]) {
-        // Les convives sont désignés par leur nom : on résout d'abord leur profil.
-        final p = await _gout.addOrGetProfileByName(convive);
-        await apprendre(p.id, p.name);
-      }
+      await apprendre(principal.id, principal.name);
     } catch (e) {
       AppLogger.warning('EXTERNAL_TASTING', 'Palais non mis à jour : $e');
     }

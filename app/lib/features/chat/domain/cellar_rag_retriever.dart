@@ -1,6 +1,9 @@
+import '../../auth/domain/taste_profile.dart';
 import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_food_matcher.dart';
+import '../../menu_scan/domain/explication_du_score.dart';
 
 class RagSearchResult {
   final List<Bottle> selectedBottles;
@@ -24,8 +27,9 @@ class CellarRagRetriever {
     required List<Bottle> bottles,
     int maxBottles = defaultMaxBottles,
     String languageCode = 'fr',
+    TasteProfile? profile,
   }) {
-    final activeBottles = bottles.where((b) => !b.isConsumed).toList();
+    final activeBottles = bottles.where((b) => b.isInCellar && b.quantity > 0).toList();
     if (activeBottles.isEmpty) {
       return const RagSearchResult(
         selectedBottles: [],
@@ -35,8 +39,19 @@ class CellarRagRetriever {
 
     final queryNorm = query.toLowerCase().trim();
     final isEn = languageCode.toLowerCase().startsWith('en');
+    final aPalais = profile != null && profile.isWellProvided;
+    final scoresPalais = <String, double>{};
+    if (aPalais) {
+      for (final b in activeBottles) {
+        final w = b.wine;
+        if (w != null && TypeDeVin.estUnVin(w.type)) {
+          final e = ExplicationDuScore.pourUnVin(w, profile);
+          if (e != null) scoresPalais[b.id] = e.score;
+        }
+      }
+    }
 
-    // 1. Try food pairing engine first
+    // 1. Try food pairing engine first (palais appliqué une seule fois ci-dessous)
     final foodMatches = WineFoodMatcher.findMatches(
       bottles: activeBottles,
       dishQuery: query,
@@ -101,6 +116,12 @@ class CellarRagRetriever {
       }
 
       if (score > 0) {
+        // Ajustement doux selon le palais (ex. 90 % -> +12, 40 % -> -18) : départage sans
+        // écraser une recherche explicite par nom ou cépage (+20/+50).
+        final scorePalais = scoresPalais[b.id];
+        if (scorePalais != null) {
+          score = (score + (scorePalais - 70.0) * 0.6).clamp(1.0, 999.0);
+        }
         scores[b.id] = score;
       }
     }
@@ -115,9 +136,15 @@ class CellarRagRetriever {
       chosen.sort((a, b) => (scores[b.id] ?? 0).compareTo(scores[a.id] ?? 0));
     } else {
       // Fallback for generic conversational queries:
-      // Pick a balanced, diverse curated set (peaks, top rated, white & red)
-      final peaks = activeBottles.where((b) => b.wine != null && b.windowStatus == DrinkWindowStatus.inPeak).take(3).toList();
-      final others = activeBottles.where((b) => !peaks.contains(b)).take(maxBottles - peaks.length).toList();
+      // Pick a balanced, diverse curated set (peaks first, sorted by palate when known).
+      int parPalais(Bottle a, Bottle b) =>
+          (scoresPalais[b.id] ?? 70.0).compareTo(scoresPalais[a.id] ?? 70.0);
+      final peaksPool = activeBottles.where((b) => b.wine != null && b.windowStatus == DrinkWindowStatus.inPeak).toList();
+      if (aPalais) peaksPool.sort(parPalais);
+      final peaks = peaksPool.take(3).toList();
+      final othersPool = activeBottles.where((b) => !peaks.contains(b)).toList();
+      if (aPalais) othersPool.sort(parPalais);
+      final others = othersPool.take(maxBottles - peaks.length).toList();
       chosen = [...peaks, ...others];
     }
 
@@ -171,12 +198,14 @@ class CellarRagRetriever {
     required List<Bottle> bottles,
     int maxBottles = defaultMaxBottles,
     String languageCode = 'fr',
+    TasteProfile? profile,
   }) {
     return retrieve(
       query: userMessage,
       bottles: bottles,
       maxBottles: maxBottles,
       languageCode: languageCode,
+      profile: profile,
     );
   }
 }

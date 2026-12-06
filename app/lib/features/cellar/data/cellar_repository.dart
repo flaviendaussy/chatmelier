@@ -7,6 +7,7 @@ import '../domain/cellar_furniture.dart';
 import '../domain/apogee.dart';
 import '../domain/wine.dart';
 import '../../auth/data/compte_complet.dart';
+import '../../journal/domain/signaux_de_degustation.dart';
 import '../../offline/data/coupure_reseau.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../offline/domain/offline_action.dart';
@@ -41,6 +42,8 @@ class CellarRepository {
           'radius_meters': c.radiusMeters,
           'owner_id': c.ownerId,
           'created_at': c.createdAt.toIso8601String(),
+          'storage_condition': c.storageCondition,
+          if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
         },
       }).toList();
     }
@@ -96,6 +99,8 @@ class CellarRepository {
               'radius_meters': c.radiusMeters,
               'owner_id': c.ownerId,
               'created_at': c.createdAt.toIso8601String(),
+              'storage_condition': c.storageCondition,
+              if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
             },
           },
       ];
@@ -117,6 +122,8 @@ class CellarRepository {
           'radius_meters': c.radiusMeters,
           'owner_id': c.ownerId,
           'created_at': c.createdAt.toIso8601String(),
+          'storage_condition': c.storageCondition,
+          if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
         },
       }).toList();
     }
@@ -131,11 +138,14 @@ class CellarRepository {
     double? longitude,
     String? wifiSsid,
     int radiusMeters = 300,
+    String storageCondition = 'cellar_cool',
+    double? storageTempC,
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id ?? const Uuid().v4();
     // Choisi avant d'écrire : une réponse perdue ne fait pas deux caves (voir `addBottle`).
     final id = const Uuid().v4();
+    final stockageNormalise = Cellar.normaliserStockage(storageCondition);
 
     Future<Map<String, dynamic>> inserer() => _client.from('cellars').insert({
         'id': id,
@@ -147,6 +157,8 @@ class CellarRepository {
         if (longitude != null) 'longitude': longitude,
         if (wifiSsid != null) 'wifi_ssid': wifiSsid,
         'radius_meters': radiusMeters,
+        'storage_condition': stockageNormalise,
+        if (storageTempC != null) 'storage_temp_c': storageTempC,
         'owner_id': userId,
       }).select().single();
 
@@ -198,6 +210,8 @@ class CellarRepository {
         longitude: longitude,
         wifiSsid: wifiSsid,
         radiusMeters: radiusMeters,
+        storageCondition: stockageNormalise,
+        storageTempC: storageTempC,
       );
     }
   }
@@ -216,9 +230,12 @@ class CellarRepository {
     double? longitude,
     String? wifiSsid,
     int radiusMeters = 300,
+    String storageCondition = 'cellar_cool',
+    double? storageTempC,
     bool siAucune = false,
   }) async {
     final tempId = 'temp_${id ?? const Uuid().v4()}';
+    final stockageNormalise = Cellar.normaliserStockage(storageCondition);
     final tempCellar = Cellar(
       id: tempId,
       name: name,
@@ -231,6 +248,8 @@ class CellarRepository {
       radiusMeters: radiusMeters,
       ownerId: userId,
       createdAt: DateTime.now(),
+      storageCondition: stockageNormalise,
+      storageTempC: storageTempC,
     );
 
     final cached = _offlineStorage?.getCachedCellars() ?? [];
@@ -249,6 +268,8 @@ class CellarRepository {
         'longitude': longitude,
         'wifi_ssid': wifiSsid,
         'radius_meters': radiusMeters,
+        'storage_condition': stockageNormalise,
+        if (storageTempC != null) 'storage_temp_c': storageTempC,
         if (siAucune) OfflineAction.siAucuneCaveKey: true,
       },
     ));
@@ -296,6 +317,8 @@ class CellarRepository {
     double? longitude,
     String? wifiSsid,
     int? radiusMeters,
+    String? storageCondition,
+    double? storageTempC,
     Map<String, dynamic>? rawUpdates,
   }) async {
     final cleanName = name.trim().isEmpty ? 'Cave' : name.trim();
@@ -310,6 +333,8 @@ class CellarRepository {
             if (longitude != null) 'longitude': longitude,
             if (wifiSsid != null) 'wifi_ssid': wifiSsid,
             if (radiusMeters != null) 'radius_meters': radiusMeters,
+            if (storageCondition != null) 'storage_condition': Cellar.normaliserStockage(storageCondition),
+            if (storageTempC != null) 'storage_temp_c': storageTempC,
           };
 
     bool updatedRemote = false;
@@ -330,6 +355,8 @@ class CellarRepository {
           if (description != null) 'description': description,
           if (latitude != null) 'latitude': latitude,
           if (longitude != null) 'longitude': longitude,
+          if (storageCondition != null) 'storage_condition': Cellar.normaliserStockage(storageCondition),
+          if (storageTempC != null) 'storage_temp_c': storageTempC,
         };
         await _client.from('cellars').update(safeUpdates).eq('id', cellarId);
         updatedRemote = true;
@@ -374,6 +401,8 @@ class CellarRepository {
           longitude: longitude,
           wifiSsid: wifiSsid,
           radiusMeters: radiusMeters,
+          storageCondition: storageCondition != null ? Cellar.normaliserStockage(storageCondition) : null,
+          storageTempC: storageTempC,
         );
       }
       return c;
@@ -392,6 +421,8 @@ class CellarRepository {
         radiusMeters: radiusMeters ?? 300,
         ownerId: _client.auth.currentUser?.id ?? '',
         createdAt: DateTime.now(),
+        storageCondition: Cellar.normaliserStockage(storageCondition),
+        storageTempC: storageTempC,
       ));
     }
     await _offlineStorage?.saveCachedCellars(updated);
@@ -537,6 +568,9 @@ class CellarRepository {
     double? purchasePrice,
     String currency = 'EUR',
     String? purchaseLocation,
+    String? purchaseDate,
+    String? sourceType,
+    String? sourceDetails,
     String? imageUrl,
     String? rack,
     String? shelf,
@@ -632,6 +666,9 @@ class CellarRepository {
         'purchase_price': purchasePrice,
         'currency': currency,
         if (purchaseLocation != null) 'purchase_location': purchaseLocation,
+        if (purchaseDate != null) 'purchase_date': purchaseDate,
+        if (sourceType != null) 'source_type': sourceType,
+        if (sourceDetails != null) 'source_details': sourceDetails,
         'rack': rack,
         'shelf': shelf,
         'position': position,
@@ -692,6 +729,9 @@ class CellarRepository {
         purchasePrice: purchasePrice,
         currency: currency,
         purchaseLocation: purchaseLocation,
+        purchaseDate: purchaseDate != null ? DateTime.tryParse(purchaseDate) : null,
+        sourceType: sourceType,
+        sourceDetails: sourceDetails,
         rack: rack,
         shelf: shelf,
         position: position,
@@ -732,6 +772,9 @@ class CellarRepository {
           'purchase_price': purchasePrice,
           'currency': currency,
           if (purchaseLocation != null) 'purchase_location': purchaseLocation,
+          if (purchaseDate != null) 'purchase_date': purchaseDate,
+          if (sourceType != null) 'source_type': sourceType,
+          if (sourceDetails != null) 'source_details': sourceDetails,
           if (grapes != null && grapes.isNotEmpty) 'grapes': grapes.map((g) => g.toJson()).toList(),
           'rack': rack,
           'shelf': shelf,
@@ -774,6 +817,8 @@ class CellarRepository {
     String? locationName,
     List<String> coTasters = const [],
     Wine? vin,
+    double? predictedMatchScore,
+    Map<String, dynamic>? wineVectorSnapshot,
   }) async {
     final user = _client.auth.currentUser;
     final userId = user?.id;
@@ -784,15 +829,21 @@ class CellarRepository {
 
     try {
       final bottle = await getBottleById(bottleId);
+      final snapshot = wineVectorSnapshot ??
+          ((vin ?? bottle.wine) != null ? SignauxDeDegustation.snapshotVin(vin ?? bottle.wine!) : null);
 
       if (bottle.quantity > 1) {
         await _client.from('bottles').update({
           'quantity': bottle.quantity - 1,
+          'opened_at': null,
+          'preservation_mode': null,
         }).eq('id', bottleId);
       } else {
         await _client.from('bottles').update({
           'status': 'consumed',
           'consumed_at': DateTime.now().toIso8601String(),
+          'opened_at': null,
+          'preservation_mode': null,
         }).eq('id', bottleId);
       }
 
@@ -800,7 +851,7 @@ class CellarRepository {
         final targetCellarId = (cellarId != null && cellarId.isNotEmpty)
             ? cellarId
             : (bottle.cellarId.isNotEmpty ? bottle.cellarId : null);
-        await _client.from('tasting_log').insert({
+        final payload = <String, dynamic>{
           if (tastingId != null) 'id': tastingId,
           'wine_id': bottle.wineId,
           'bottle_id': bottle.id,
@@ -810,14 +861,29 @@ class CellarRepository {
           if (coTasters.isNotEmpty) 'co_tasters': coTasters,
           'is_external': false,
           'rating': rating,
+          'rating_scale': 10,
           'tasting_notes': notes,
           'food_paired': foodPaired,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (snapshot != null) 'wine_vector_snapshot': snapshot,
           'consumed_at': DateTime.now().toIso8601String(),
-        });
+        };
+        try {
+          await _client.from('tasting_log').insert(payload);
+        } catch (insertErr) {
+          final sansSignaux = SignauxDeDegustation.sansColonnesRecentes(payload);
+          if (SignauxDeDegustation.estErreurColonneAbsente(insertErr) &&
+              sansSignaux.length < payload.length) {
+            await _client.from('tasting_log').insert(sansSignaux);
+          } else {
+            rethrow;
+          }
+        }
       }
       return true;
     } catch (e) {
       debugPrint('consumeBottle offline buffering: $e');
+      final snapshot = wineVectorSnapshot ?? (vin != null ? SignauxDeDegustation.snapshotVin(vin) : null);
       await _offlineStorage?.enqueueAction(OfflineAction(
         id: tastingId,
         type: OfflineActionType.consumeBottle,
@@ -825,12 +891,15 @@ class CellarRepository {
         data: {
           'bottle_id': bottleId,
           'rating': rating,
+          'rating_scale': 10,
           'tasting_notes': notes,
           'food_paired': foodPaired,
           if (tastingId != null) 'tasting_id': tastingId,
           if (locationName != null) 'location_name': locationName,
           if (coTasters.isNotEmpty) 'co_tasters': coTasters,
           if (cellarId != null) 'cellar_id': cellarId,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (snapshot != null) 'wine_vector_snapshot': snapshot,
           if (vin != null) ...{
             'wine_id': vin.id,
             'wine_name': vin.name,
@@ -850,7 +919,10 @@ class CellarRepository {
           'bottle_id': bottleId,
           'user_id': userId,
           if (cellarId != null) 'cellar_id': cellarId,
-          'rating': null,
+          'rating': rating,
+          'rating_scale': 10,
+          if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+          if (snapshot != null) 'wine_vector_snapshot': snapshot,
           'location_name': locationName,
           'co_tasters': coTasters,
           'is_external': false,
@@ -865,6 +937,190 @@ class CellarRepository {
           },
         });
       }
+      return false;
+    }
+  }
+
+  /// Marque une bouteille comme entamée (`openedAt != null`) ou efface cet état (`openedAt == null`).
+  ///
+  /// Met immédiatement à jour le cache hors-ligne ; si le réseau est coupé, empile une action
+  /// `updateBottle` rejouée automatiquement au retour en ligne (retourne `true` si synchronisé
+  /// sur Supabase, `false` si mis en file hors-ligne).
+  Future<bool> marquerBouteilleEntamee(
+    String bottleId, {
+    required String cellarId,
+    required DateTime? openedAt,
+    required String? preservationMode,
+  }) async {
+    final updates = <String, dynamic>{
+      'opened_at': openedAt?.toUtc().toIso8601String(),
+      'preservation_mode': openedAt == null ? null : preservationMode,
+    };
+    await _offlineStorage?.applyOfflineUpdateBottle(bottleId, updates);
+    try {
+      await _client.from('bottles').update(updates).eq('id', bottleId);
+      return true;
+    } catch (e) {
+      if (!estUneCoupureReseau(e)) rethrow;
+      await _offlineStorage?.enqueueAction(OfflineAction(
+        type: OfflineActionType.updateBottle,
+        cellarId: cellarId,
+        data: {'bottle_id': bottleId, ...updates},
+      ));
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Gift Bottle (Full & Partial Split, zero taste learning, zero false push)
+  // ---------------------------------------------------------------------------
+
+  /// Prépare les écritures d'un don (complet ou partiel).
+  ///
+  /// Règle d'or (Cycle 1 · W7) : toute ligne `status: 'gifted'` insérée lors d'un don
+  /// partiel **DOIT** avoir `quantity: 0` (pour ne jamais déclencher `activite_cave_ajout`
+  /// ni réapparaître dans les écrans filtrant `quantity > 0`) et porter le nombre de
+  /// bouteilles offertes dans `gifted_quantity`.
+  static ({Map<String, dynamic> majMere, Map<String, dynamic>? ligneCadeau}) preparerDon({
+    required Bottle bottle,
+    required int quantity,
+    required String recipient,
+    required DateTime giftedAt,
+    String? currentUserId,
+    String? splitId,
+  }) {
+    final quand = giftedAt.toIso8601String();
+    final restant = bottle.quantity - quantity;
+    if (restant <= 0) {
+      return (
+        majMere: {
+          'quantity': 0,
+          'status': 'gifted',
+          'gifted_to': recipient,
+          'gifted_at': quand,
+          'gifted_quantity': quantity,
+        },
+        ligneCadeau: null,
+      );
+    }
+    final acteur = bottle.addedBy.isNotEmpty ? bottle.addedBy : currentUserId;
+    final proprio = bottle.ownerId.isNotEmpty ? bottle.ownerId : currentUserId;
+    return (
+      majMere: {'quantity': restant},
+      ligneCadeau: {
+        'id': splitId ?? const Uuid().v4(),
+        'cellar_id': bottle.cellarId,
+        'wine_id': bottle.wineId,
+        if (acteur != null && acteur.isNotEmpty) 'added_by': acteur,
+        if (proprio != null && proprio.isNotEmpty) 'owner_id': proprio,
+        'quantity': 0,
+        'status': 'gifted',
+        'gifted_to': recipient,
+        'gifted_at': quand,
+        'gifted_quantity': quantity,
+        if (bottle.purchasePrice != null) 'purchase_price': bottle.purchasePrice,
+        'currency': bottle.currency,
+        if (bottle.purchaseDate != null) 'purchase_date': bottle.purchaseDate!.toIso8601String(),
+        if (bottle.purchaseLocation != null) 'purchase_location': bottle.purchaseLocation,
+        if (bottle.sourceType != null) 'source_type': bottle.sourceType,
+        if (bottle.sourceDetails != null) 'source_details': bottle.sourceDetails,
+        'bottle_size': bottle.bottleSize,
+        if (bottle.notes != null) 'notes': bottle.notes,
+      },
+    );
+  }
+
+  /// Offre [quantity] exemplaire(s) de [bottle] à [recipient], sans jamais écrire de
+  /// dégustation ni modifier le palais. Retourne `true` si enregistré en ligne, `false`
+  /// si mis en file hors ligne.
+  Future<bool> giftBottle({
+    required Bottle bottle,
+    required int quantity,
+    required String recipient,
+    DateTime? giftedAt,
+  }) async {
+    final quand = giftedAt ?? DateTime.now();
+    final userId = _client.auth.currentUser?.id;
+    final splitId = const Uuid().v4();
+    final (:majMere, :ligneCadeau) = preparerDon(
+      bottle: bottle,
+      quantity: quantity,
+      recipient: recipient,
+      giftedAt: quand,
+      currentUserId: userId,
+      splitId: splitId,
+    );
+
+    // Mise à jour immédiate du cache local de la cave.
+    if (_offlineStorage != null && bottle.cellarId.isNotEmpty) {
+      final cached = _offlineStorage.getCachedBottles(bottle.cellarId);
+      final idx = cached.indexWhere((b) => b.id == bottle.id);
+      if (idx != -1) {
+        if (ligneCadeau == null) {
+          cached[idx] = cached[idx].copyWith(
+            quantity: 0,
+            status: 'gifted',
+            giftedTo: recipient,
+            giftedAt: quand,
+            giftedQuantity: quantity,
+          );
+        } else {
+          cached[idx] = cached[idx].copyWith(quantity: majMere['quantity'] as int);
+          cached.add(bottle.copyWith(
+            id: splitId,
+            quantity: 0,
+            status: 'gifted',
+            giftedTo: recipient,
+            giftedAt: quand,
+            giftedQuantity: quantity,
+          ));
+        }
+        await _offlineStorage.saveCachedBottles(bottle.cellarId, cached);
+      }
+    }
+
+    var mereMiseAJour = false;
+    try {
+      try {
+        await _client.from('bottles').update(majMere).eq('id', bottle.id);
+      } catch (e) {
+        if (majMere.containsKey('gifted_quantity')) {
+          final sansQte = Map<String, dynamic>.from(majMere)..remove('gifted_quantity');
+          await _client.from('bottles').update(sansQte).eq('id', bottle.id);
+        } else {
+          rethrow;
+        }
+      }
+      mereMiseAJour = true;
+
+      if (ligneCadeau != null) {
+        try {
+          await _client.from('bottles').insert(ligneCadeau);
+        } catch (e) {
+          if (ligneCadeau.containsKey('gifted_quantity')) {
+            final sansQte = Map<String, dynamic>.from(ligneCadeau)..remove('gifted_quantity');
+            await _client.from('bottles').insert(sansQte);
+          } else {
+            rethrow;
+          }
+        }
+      }
+      return true;
+    } catch (e) {
+      AppLogger.warning('CADEAU', 'Écriture distante impossible, mise en file : $e');
+      await _offlineStorage?.queueAction(OfflineAction(
+        type: OfflineActionType.updateBottle,
+        cellarId: bottle.cellarId,
+        status: OfflineActionStatus.pending,
+        data: {
+          'action': 'gift',
+          'bottle_id': bottle.id,
+          'maj_mere': majMere,
+          if (mereMiseAJour) 'mere_deja_maj': true,
+          if (ligneCadeau != null) 'ligne_cadeau': ligneCadeau,
+        },
+        createdAt: quand,
+      ));
       return false;
     }
   }

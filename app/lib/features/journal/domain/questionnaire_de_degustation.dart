@@ -2,6 +2,7 @@ import '../../../shared/utils/langue.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../friends/domain/friend.dart';
 import '../../offline/domain/offline_action.dart';
+import 'signaux_de_degustation.dart';
 import 'tasting_questionnaire_result.dart';
 import 'meme_verre.dart';
 
@@ -88,6 +89,10 @@ class ReponsesDuConvive {
   /// 0,5 se lisaient comme « moyen », et le palais l'apprenait.
   final Set<String> decrits = {};
 
+  /// Arôme ajouté uniquement par la dernière puce de fruit, pour pouvoir le retirer si la
+  /// personne déclique cette même puce.
+  String? _aromeParFruit;
+
   /// Le « pour vous » (V2.6 · P6) : axe du palais → `trop`, `juste` ou `pas_assez`.
   final Map<String, String> jugements = {};
 
@@ -165,7 +170,9 @@ class ReponsesDuConvive {
 
   /// Le toucher de bouche dit aussi quelque chose de la structure : un vin soyeux a des
   /// tanins fondus, un vin qui fait saliver une acidité vive, un vin dense du corps.
-  /// Toucher de nouveau le même retire le choix, sans défaire les curseurs.
+  /// Les valeurs servent de position initiale aux curseurs sans polluer [decrits] : la puce
+  /// est transmise telle quelle dans `mouthfeelTexture` (évite le double-comptage et toute
+  /// mesure fantôme au déclic).
   void basculerLaTexture(String id) {
     if (texture == id) {
       texture = null;
@@ -174,57 +181,71 @@ class ReponsesDuConvive {
     texture = id;
     switch (id) {
       case 'silky_lacy':
-        decrire('tannin', 0.40);
-        decrire('acidity', 0.55);
+        tanins = 0.40;
+        acidite = 0.55;
       case 'crisp_salivating':
-        decrire('acidity', 0.80);
-        decrire('minerality', 0.75);
+        acidite = 0.80;
+        mineralite = 0.75;
       case 'dense_structured':
-        decrire('body', 0.80);
-        decrire('tannin', 0.80);
+        corps = 0.80;
+        tanins = 0.80;
     }
   }
 
-  /// L'éclat du fruit ajoute l'arôme qu'il nomme, et ce qu'il suppose de la bouche.
+  /// L'éclat du fruit ajoute l'arôme qu'il nomme, et prépositionne les curseurs sans polluer
+  /// [decrits] (transmis via `fruitProfile`, évite le double-comptage).
   void basculerLeFruit(String id) {
     if (fruit == id) {
       fruit = null;
+      if (_aromeParFruit != null) {
+        aromes.remove(_aromeParFruit);
+        _aromeParFruit = null;
+      }
       return;
     }
+    if (_aromeParFruit != null) {
+      aromes.remove(_aromeParFruit);
+      _aromeParFruit = null;
+    }
     fruit = id;
+    void poserArome(String a) {
+      if (aromes.add(a)) _aromeParFruit = a;
+    }
+
     switch (id) {
       case 'crunchy_tart':
-        aromes.add('fruits_rouges');
-        decrire('acidity', 0.70);
+        poserArome('fruits_rouges');
+        acidite = 0.70;
       case 'deep_ripe':
-        aromes.add('fruits_noirs');
-        decrire('body', 0.70);
+        poserArome('fruits_noirs');
+        corps = 0.70;
       case 'spicy_herbal':
-        aromes.add('epices_vives');
+        poserArome('epices_vives');
     }
   }
 
-  /// Une dégustation dictée, lue par le sommelier : elle remplit ce qu'elle dit, sans
-  /// donner de tanins à un vin qui n'en a pas à juger, ni de minéralité à un rouge.
+  /// Une dégustation dictée, lue par le sommelier : elle ne remplit que les axes réellement
+  /// mentionnés (jamais de 0,5 par défaut), sans donner de tanins à un vin qui n'en a pas
+  /// ni de minéralité à un vin qui ne la demande pas.
   void appliquerLaDictee({
     required QuestionnaireDuVin vin,
     required double note,
     required int visage,
     required Set<String> aromes,
-    required double acidite,
+    double? acidite,
     double? tanins,
     double? mineralite,
-    required double corps,
-    required double longueur,
+    double? corps,
+    double? longueur,
   }) {
     this.note = note;
     this.visage = visage;
     this.aromes = aromes;
-    decrire('acidity', acidite);
+    if (acidite != null) decrire('acidity', acidite);
     if (tanins != null && vin.demandeLesTanins) decrire('tannin', tanins);
-    if (mineralite != null && !vin.demandeLesTanins) decrire('minerality', mineralite);
-    decrire('body', corps);
-    decrire('length', longueur);
+    if (mineralite != null && vin.demandeLaMineralite) decrire('minerality', mineralite);
+    if (corps != null) decrire('body', corps);
+    if (longueur != null) decrire('length', longueur);
   }
 
   /// Ce que le palais apprendra de ce tour.
@@ -334,6 +355,15 @@ class LigneDuQuestionnaire {
   final String? defaut;
   final DateTime quand;
 
+  /// Score « pour vous » prédit avant apprentissage, figé au moment de la dégustation.
+  final double? predictedMatchScore;
+
+  /// Vecteur estimé du vin figé au jour de la dégustation.
+  final Map<String, dynamic>? wineVectorSnapshot;
+
+  /// Cause éventuelle d'une surprise (écart fort prédit/vécu).
+  final String? surpriseReason;
+
   const LigneDuQuestionnaire({
     required this.id,
     required this.wineId,
@@ -349,6 +379,9 @@ class LigneDuQuestionnaire {
     this.aLAveugle = false,
     this.defaut,
     required this.quand,
+    this.predictedMatchScore,
+    this.wineVectorSnapshot,
+    this.surpriseReason,
   });
 
   /// La note du maître de cave. Sans réponse, pas de note : on n'en invente pas. Une
@@ -396,7 +429,15 @@ class LigneDuQuestionnaire {
         'is_blind': aLAveugle,
         if (defaut != null) 'fault': defaut,
         if (resultat?.platAccorde != null) 'food_paired': resultat!.platAccorde,
+        if (resultat != null) 'sensory_signals': SignauxDeDegustation.depuisQuestionnaire(resultat!),
+        if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+        if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
+        if (surpriseReason != null) 'surprise_reason': surpriseReason,
       };
+
+  /// Repli pour une base qui n'a pas encore les 4 colonnes Cycle 1 (`PGRST204`), en
+  /// conservant toutes les colonnes précédentes (`rating_scale`, `fault`, `is_blind`…).
+  Map<String, dynamic> sansSignauxRecents() => SignauxDeDegustation.sansColonnesRecentes(complete());
 
   /// Dernier recours, pour une base restée sur l'ancienne contrainte « note ≤ 5 ».
   ///
@@ -421,6 +462,9 @@ Map<String, dynamic> complementDuJournal({
   String? defaut,
   String? notesDeja,
   bool aLAveugle = false,
+  double? predictedMatchScore,
+  Map<String, dynamic>? wineVectorSnapshot,
+  String? surpriseReason,
 }) {
   final aromes = libellesDesAromes(resultat?.perceivedAromas ?? const <String>{});
   final notes = [
@@ -434,6 +478,10 @@ Map<String, dynamic> complementDuJournal({
     if (notes.isNotEmpty) 'tasting_notes': notes,
     if (resultat?.platAccorde != null) 'food_paired': resultat!.platAccorde,
     if (aLAveugle) 'is_blind': true,
+    if (resultat != null) 'sensory_signals': SignauxDeDegustation.depuisQuestionnaire(resultat),
+    if (predictedMatchScore != null) 'predicted_match_score': predictedMatchScore,
+    if (wineVectorSnapshot != null) 'wine_vector_snapshot': wineVectorSnapshot,
+    if (surpriseReason != null) 'surprise_reason': surpriseReason,
   };
 }
 
@@ -476,8 +524,14 @@ Map<String, dynamic> bouteilleApresDegustation({
   required DateTime quand,
 }) =>
     quantite > bues
-        ? {'quantity': quantite - bues}
-        : {'quantity': 0, 'status': 'consumed', 'consumed_at': quand.toIso8601String()};
+        ? {'quantity': quantite - bues, 'opened_at': null, 'preservation_mode': null}
+        : {
+            'quantity': 0,
+            'status': 'consumed',
+            'consumed_at': quand.toIso8601String(),
+            'opened_at': null,
+            'preservation_mode': null,
+          };
 
 /// La dégustation faite pour un ami qui a l'app, proposée à son journal (V2.4 · R4,
 /// migration 066 `proposer_degustation`) : elle n'y entre que s'il l'accepte. Le vin voyage

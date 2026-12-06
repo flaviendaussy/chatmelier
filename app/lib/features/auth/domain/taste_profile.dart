@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'aversion.dart';
 import '../../journal/domain/questionnaire_de_degustation.dart';
 import 'palais.dart';
+import 'v3/cold_start_v3.dart';
 import 'wine_taste_radar.dart';
 
 class TasteProfile {
@@ -95,6 +96,9 @@ class TasteProfile {
   /// pour que les accords en tiennent compte partout, et chez les amis à table.
   final Map<String, Map<String, List<Plage>>> zonesPalais;
   final String? friendUserId; // Set if this profile corresponds to a connected friend who has the app
+
+  /// 3 repères boissons débutant (Palais V3), persistés dans `palais_utilisateur.profils` via `PalaisDistant`.
+  final ReperesBoissons? reperesBoissons;
 
   bool get hasApp => friendUserId != null && friendUserId!.isNotEmpty;
 
@@ -279,8 +283,19 @@ class TasteProfile {
       FamillesDeVins.toutes.map((f) => palaisPour(f).connaissance).reduce(math.max);
 
   /// L'axe le moins établi : c'est là qu'une dégustation apprendrait le plus.
-  /// Entrée du moteur de frontière (S4).
+  /// Lit en priorité le palais V2.6 (`observationsPalais`) ; repli sur les anciens
+  /// compteurs V1 (`axisObservations`) pour les profils hérités.
   String get leastKnownAxis {
+    final aV26 = observationsPalais.values.any((m) => m.values.any((n) => n > 0));
+    if (aV26) {
+      final f = familleDominante;
+      final axes = AxesDuPalais.duRadar(f);
+      var worst = axes.first;
+      for (final a in axes) {
+        if (confianceSur(f, a) < confianceSur(f, worst)) worst = a;
+      }
+      return worst;
+    }
     var worst = axisKeys.first;
     for (final k in axisKeys) {
       if (axisConfidence(k) < axisConfidence(worst)) worst = k;
@@ -319,6 +334,7 @@ class TasteProfile {
     this.observationsPalais = const {},
     this.zonesPalais = const {},
     this.friendUserId,
+    this.reperesBoissons,
   });
 
   TasteProfile copyWith({
@@ -353,6 +369,8 @@ class TasteProfile {
     Map<String, Map<String, List<Plage>>>? zonesPalais,
     String? friendUserId,
     bool clearFriendUserId = false,
+    ReperesBoissons? reperesBoissons,
+    bool clearReperesBoissons = false,
     // Les axes à vider (clés de [axisKeys]) : un `null` passé ci-dessus garde la valeur, et
     // défaire la dégustation qui a renseigné un axe doit le rendre vide.
     Set<String> clearAxes = const {},
@@ -388,6 +406,7 @@ class TasteProfile {
       observationsPalais: observationsPalais ?? this.observationsPalais,
       zonesPalais: zonesPalais ?? this.zonesPalais,
       friendUserId: clearFriendUserId ? null : (friendUserId ?? this.friendUserId),
+      reperesBoissons: clearReperesBoissons ? null : (reperesBoissons ?? this.reperesBoissons),
     );
   }
 
@@ -423,6 +442,8 @@ class TasteProfile {
         if (zonesPalais.isNotEmpty)
           'zones_palais': {for (final e in zonesPalais.entries) e.key: PalaisDeFamille.plagesVersJson(e.value)},
         if (friendUserId != null) 'friend_user_id': friendUserId,
+        if (reperesBoissons != null && reperesBoissons!.estRenseigne)
+          'reperes_boissons': reperesBoissons!.toJson(),
       };
 
   factory TasteProfile.fromJson(Map<String, dynamic> json) {
@@ -473,6 +494,9 @@ class TasteProfile {
             }
           : const {},
       friendUserId: json['friend_user_id']?.toString(),
+      reperesBoissons: json['reperes_boissons'] is Map
+          ? ReperesBoissons.fromJson(Map<String, dynamic>.from(json['reperes_boissons'] as Map))
+          : null,
     );
   }
 

@@ -76,6 +76,11 @@ enum Aversion {
   /// ou un rosé mal lu à « 6 de tanins » ne doit rien coûter à qui ne les aime pas).
   double partDansLeVin(double v, {required bool rouge}) => this == tanins && !rouge ? 0.0 : partReveillee(v);
 
+  /// Part éveillée par le titre alcoométrique réel (% vol), quand la fiche le connaît.
+  /// Rampe douce : 0 jusqu'à 13,8 %, plein à 15,2 % (un Châteauneuf ou Amarone à 15 % réveille l'aversion).
+  static double partPourAlcool(double? alcoolPct) =>
+      alcoolPct == null || !alcoolPct.isFinite ? 0.0 : _rampe(alcoolPct, 13.8, 15.2);
+
   /// Ce qu'on en dit à quelqu'un : franc quand le vin en a beaucoup, nuancé quand il en a un peu (part < 0,5).
   static bool nuance(double part) => part < 0.5;
 

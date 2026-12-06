@@ -8,12 +8,17 @@ import 'widgets/detail_de_l_axe_sheet.dart';
 import '../data/carte_des_gouts_providers.dart';
 import '../data/corrections_de_la_carte.dart';
 import '../domain/exploration_de_la_carte.dart';
+import '../data/palais_v3_provider.dart';
 import '../data/zones_du_palais_sync.dart';
 import '../data/taste_profile_service.dart';
 import '../domain/affinite_des_palais.dart';
+import '../domain/aversion.dart';
 import '../domain/mots_du_palais.dart';
 import '../domain/palais.dart';
 import '../domain/taste_profile.dart';
+import '../domain/v3/critique_jumeau.dart';
+import '../domain/v3/familles_v3.dart';
+import '../domain/v3/modele_palais_v3.dart';
 import 'widgets/bouteilles_qui_apprendraient.dart';
 import 'widgets/radar_du_palais.dart';
 import 'widgets/radar_legende.dart';
@@ -82,10 +87,16 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   String? _famille;
   String _familleDe(TasteProfile p) => _famille ?? p.familleDominante;
 
-  Widget _choixDeFamille(String famille) => Padding(
+  String _familleV2De(TasteProfile p) {
+    final f = _familleDe(p);
+    return f == FamillesDeVins.rouge ? FamillesDeVins.rouge : FamillesDeVins.blanc;
+  }
+
+  Widget _choixDeFamille(String famille, {List<FamilleV3>? famillesV3}) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ChoixDeFamille(
           famille: famille,
+          famillesV3: famillesV3,
           onChanged: (f) {
             HapticFeedback.selectionClick();
             setState(() => _famille = f);
@@ -320,10 +331,33 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
       (p) => p.id == _selectedProfileId,
       orElse: () => profiles.first,
     );
-    final famille = _familleDe(currentProfile);
-    final palais = currentProfile.palaisPour(famille);
+    final modeleV3 = currentProfile.isPrimary ? ref.watch(modelePalaisV3Provider) : null;
+    final critiques = currentProfile.isPrimary ? ref.watch(critiquesJumeauxProvider) : const <AffiniteCritique>[];
+    final ongletsV3 = modeleV3?.ongletsRadarVisibles;
+
+    var famille = _familleDe(currentProfile);
+    if ((famille == 'bulles' || famille == 'doux') &&
+        (!currentProfile.isPrimary ||
+            modeleV3 == null ||
+            !(ongletsV3?.any((f) => f.cleSql == famille) ?? false))) {
+      famille = FamillesDeVins.blanc;
+    }
+    // Calculé APRÈS l'éventuel repli sur `FamillesDeVins.blanc` (évite d'afficher un écran vide sur un profil ami).
+    final estFamilleV3Dediee = famille == 'bulles' || famille == 'doux';
+    final familleV2 = famille == FamillesDeVins.rouge ? FamillesDeVins.rouge : FamillesDeVins.blanc;
+    final familleV3Enum = FamilleV3.depuisCleSql(famille);
+    final blancsSeparesV3 = !estFamilleV3Dediee &&
+        famille == FamillesDeVins.blanc &&
+        currentProfile.isPrimary &&
+        modeleV3 != null &&
+        (ongletsV3?.length ?? 2) > 2;
+    final palais = (estFamilleV3Dediee && modeleV3 != null && familleV3Enum != null)
+        ? modeleV3.palaisDeFamillePour(familleV3Enum)
+        : (blancsSeparesV3
+            ? modeleV3.palaisDeFamillePour(FamilleV3.blancSec)
+            : currentProfile.palaisPour(familleV2));
     final couleur = kRadarPalette[profiles.indexOf(currentProfile) % kRadarPalette.length];
-    final carte = _carteDe(currentProfile, famille);
+    final carte = estFamilleV3Dediee ? null : _carteDe(currentProfile, familleV2);
 
     return Column(
       children: [
@@ -378,7 +412,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           spacing: 10,
           runSpacing: 8,
           children: [
-            _choixDeFamille(famille),
+            _choixDeFamille(famille, famillesV3: ongletsV3),
             // La même bascule que le radar de la table (03/12) : la forme d'abord, le détail sur demande.
             ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
           ],
@@ -402,15 +436,17 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         Center(
           child: WineTasteRadarChart(
             size: 270,
-            customAxisLabels: RadarDuPalais.libelles(famille),
+            customAxisLabels: RadarDuPalais.libelles(familleV2),
             datasets: [
-              _detaillee
-                  ? RadarDuPalais.jeu(currentProfile, famille, label: currentProfile.name, color: couleur, carte: carte)
-                  : RadarDuPalais.forme(currentProfile, famille, label: currentProfile.name, color: couleur),
+              estFamilleV3Dediee
+                  ? RadarDuPalais.depuisPalais(palais, label: currentProfile.name, color: couleur, avecConfiance: _detaillee)
+                  : (_detaillee
+                      ? RadarDuPalais.jeu(currentProfile, familleV2, label: currentProfile.name, color: couleur, carte: carte)
+                      : RadarDuPalais.forme(currentProfile, familleV2, label: currentProfile.name, color: couleur)),
             ],
             // Toucher un axe ouvre son détail, comme sa tuile plus bas (audit 1.3).
             surAxe: (i) {
-              final axes = AxesDuPalais.duRadar(famille);
+              final axes = AxesDuPalais.duRadar(familleV2);
               if (i >= axes.length) return;
               final deLaCarte = carte?[axes[i]];
               if (deLaCarte == null || deLaCarte.vins.isEmpty) return;
@@ -420,20 +456,27 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           ),
         ),
         const SizedBox(height: 6),
-        if (_detaillee)
+        if (_detaillee && !estFamilleV3Dediee)
           LegendeDuRadar(
             color: couleur,
-            plages: RadarDuPalais.aDesPlages(currentProfile, famille),
+            plages: RadarDuPalais.aDesPlages(currentProfile, familleV2),
             densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
           ),
         const SizedBox(height: 20),
 
+        // Proposition d'assouplissement d'une aversion contredite par ≥ 3 vins appréciés (Palais V3).
+        if (currentProfile.isPrimary && modeleV3 != null && modeleV3.aversionsAAssouplir.isNotEmpty) ...[
+          _bandeauAssouplirAversion(theme, isDark, currentProfile, modeleV3.aversionsAAssouplir.first),
+          const SizedBox(height: 16),
+        ],
+
         // Les bouteilles de la cave qui trancheraient ce que le radar devine (V2.5 · F3).
-        BouteillesQuiApprendraient(
-          profil: currentProfile,
-          couleur: couleur,
-          famille: famille,
-        ),
+        if (!estFamilleV3Dediee)
+          BouteillesQuiApprendraient(
+            profil: currentProfile,
+            couleur: couleur,
+            famille: familleV2,
+          ),
 
         // Le détail des axes de la famille (V2.6 : cinq par famille, et non huit). Avec la
         // carte des goûts, chaque tuile dit ce qui plaît (« 1–4 · 7–9 »), et s'ouvre sur ce
@@ -452,7 +495,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
             LayoutBuilder(builder: (context, contraintes) {
               final largeur = (contraintes.maxWidth - 10) / 2;
               final tuiles = <Widget>[
-                for (final axe in AxesDuPalais.duRadar(famille))
+                for (final axe in AxesDuPalais.duRadar(familleV2))
                   if (carte?[axe] case final deLaCarte? when deLaCarte.vins.isNotEmpty)
                     _buildMetricTile(
                       AxesDuPalais.nom(axe),
@@ -472,7 +515,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                       palais.valeur(axe),
                       _iconeDe(axe),
                       _couleurDe(axe),
-                      observations: currentProfile.observationsSur(famille, axe),
+                      observations: estFamilleV3Dediee
+                          ? (modeleV3?.comptesParFamille[familleV3Enum] ?? 0)
+                          : currentProfile.observationsSur(familleV2, axe),
                       bout: _boutDe(axe, palais.valeur(axe)),
                     ),
               ];
@@ -482,9 +527,15 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         ),
         const SizedBox(height: 20),
 
+        // Critique jumeau (corrélation Spearman sur ≥ 5 vins communs, Palais V3).
+        if (currentProfile.isPrimary && critiques.any((c) => c.estJumeau)) ...[
+          _carteCritiqueJumeau(theme, isDark, critiques.where((c) => c.estJumeau).take(2).toList()),
+          const SizedBox(height: 20),
+        ],
+
         // Ce que la carte propose de goûter (28/10) : là où elle ne sait pas encore.
         // « À goûter pour préciser votre carte » : pour la sienne seulement (03/12), pas sur le radar d'un ami.
-        if (carte != null && currentProfile.isPrimary) _aExplorer(theme, famille, couleur),
+        if (carte != null && currentProfile.isPrimary) _aExplorer(theme, familleV2, couleur),
 
         // Les arômes : des étiquettes, plus des axes (V2.6). La minéralité en est une.
         if (MotsDuPalais.aromesPreferes(currentProfile) case final aromes when aromes.isNotEmpty) ...[
@@ -540,6 +591,123 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           const SizedBox(height: 20),
         ],
       ],
+    );
+  }
+
+  /// Bandeau discret proposant d'assouplir en 1 tap une aversion contredite par ≥ 3 vins appréciés.
+  Widget _bandeauAssouplirAversion(
+    ThemeData theme,
+    bool isDark,
+    TasteProfile profil,
+    AversionAttenuee att,
+  ) {
+    final nVins = (att.nbVinsContradictoires > 0 ? att.nbVinsContradictoires : att.contradictions.round()).clamp(1, 99);
+    final nomAxe = MotsDuPalais.nomDe(att.aversion.axe);
+    return Container(
+      key: const Key('bandeau_assouplir_aversion'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF282032) : const Color(0xFFFFF8E8),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD4AF37).withAlpha(140)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Icon(Icons.auto_awesome_outlined, color: Color(0xFFD4AF37), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tr(
+                'Vous avez aimé {n} vins marqués sur {axe} — assouplir cette aversion ?',
+                'You enjoyed {n} wines notable for {axe} — soften this aversion?',
+                {'n': nVins, 'axe': nomAxe},
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.3),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () async {
+              final conteneur = ProviderScope.containerOf(context, listen: false);
+              final restantes = [
+                for (final phrase in profil.dislikedCharacteristics)
+                  if (!Aversion.dans(phrase).contains(att.aversion)) phrase,
+              ];
+              await conteneur
+                  .read(tasteProfileServiceProvider)
+                  .updateProfile(profil.copyWith(dislikedCharacteristics: restantes));
+              conteneur.invalidate(tasteProfilesListProvider);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(tr('Aversion assouplie.', 'Aversion softened.')),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+            child: Text(tr('Assouplir', 'Soften')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Carte « Votre critique jumeau » quand ≥ 5 vins communs donnent une corrélation Spearman ≥ 0,45.
+  Widget _carteCritiqueJumeau(ThemeData theme, bool isDark, List<AffiniteCritique> jumeaux) {
+    return Container(
+      key: const Key('carte_critique_jumeau'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF221D2C) : const Color(0xFFFBF8F5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD4AF37).withAlpha(110)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium_outlined, color: Color(0xFFD4AF37), size: 18),
+              const SizedBox(width: 8),
+              Text(
+                tr('Votre critique jumeau', 'Your critic twin'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr(
+              'Basé sur vos notes communes avec les guides œnologiques :',
+              'Based on your shared ratings with wine critics:',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          for (final j in jumeaux)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(j.critique, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  ),
+                  Text(
+                    tr(
+                      'Accord {pct} % · {n} vins',
+                      '{pct}% match · {n} wines',
+                      {'pct': (((j.spearmanRho + 1.0) / 2.0) * 100).round(), 'n': j.vinsCommuns},
+                    ),
+                    style: TextStyle(fontSize: 12, color: theme.colorScheme.primary, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -726,7 +894,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   // MODE 2: OVERLAY (TOUS LES CONVIVES SUPERPOSÉS)
   // =========================================================================
   Widget _buildOverlayView(ThemeData theme, bool isDark, List<TasteProfile> profiles) {
-    final famille = _familleDe(profiles.firstWhere((p) => p.isPrimary, orElse: () => profiles.first));
+    final famille = _familleV2De(profiles.firstWhere((p) => p.isPrimary, orElse: () => profiles.first));
     final datasets = <RadarChartDataset>[];
     for (int i = 0; i < profiles.length; i++) {
       final p = profiles[i];
@@ -892,7 +1060,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     final color1 = kRadarPalette[profiles.indexOf(p1) % kRadarPalette.length];
     final color2 = kRadarPalette[profiles.indexOf(p2) % kRadarPalette.length];
 
-    final famille = _familleDe(p1);
+    final famille = _familleV2De(p1);
     final affinite = AffiniteDesPalais.comparer(p1, p2, famille);
     final pourcentage = affinite.pourcentage;
 

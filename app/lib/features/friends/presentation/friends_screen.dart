@@ -343,7 +343,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
       itemBuilder: (context, index) {
         if (index == friends.length) return _proches();
         final friend = friends[index];
-        final taste = friend.tasteProfile;
+        final taste = ref.watch(palaisDUnAmiProvider(friend.friendUserId)).valueOrNull ?? friend.tasteProfile;
 
         return Card(
           elevation: 1,

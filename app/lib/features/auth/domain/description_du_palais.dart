@@ -26,6 +26,27 @@ class DescriptionDuPalais {
     return sortie;
   }
 
+  /// Plages multimodales apprises par la carte des goûts (`zonesPalais`), quand un axe a
+  /// une ou plusieurs zones appréciées (ex. « Boisé apprécié : 1–4 · 7–9 »).
+  static List<String> zones(TasteProfile p, {String retrait = ''}) {
+    final sortie = <String>[];
+    for (final famille in FamillesDeVins.toutes) {
+      final parAxe = p.zonesPalais[famille];
+      if (parAxe == null || parAxe.isEmpty) continue;
+      final morceaux = <String>[];
+      for (final axe in AxesDuPalais.de(famille)) {
+        final plages = parAxe[axe];
+        if (plages == null || plages.isEmpty) continue;
+        final textePlages = [for (final (a, b) in plages) '${a.round()}–${b.round()}'].join(' · ');
+        morceaux.add('${AxesDuPalais.nom(axe)} : $textePlages');
+      }
+      if (morceaux.isEmpty) continue;
+      final nom = famille == FamillesDeVins.rouge ? 'rouges' : 'blancs, rosés et bulles';
+      sortie.add('$retrait- Plages appréciées ($nom) : ${morceaux.join(' ; ')}');
+    }
+    return sortie;
+  }
+
   /// Ce qu'une préférence (0–10) dit d'un axe, en mots de sommelier.
   static String motPourLAxe(String axe, double v) => switch (axe) {
         AxesDuPalais.fraicheur => v < 3.5 ? 'aime les vins ronds' : (v < 6.5 ? 'fraîcheur modérée' : 'aime les vins vifs'),

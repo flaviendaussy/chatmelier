@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../domain/bottle.dart';
+import '../domain/bouteille_ouverte.dart';
 import '../domain/wine.dart';
 import '../domain/wine_image_service.dart';
 import '../data/favorite_wines_service.dart';
 import '../../../shared/widgets/bottle_image_view.dart';
 import '../../../shared/widgets/spirit_fill_bar.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 
 class BottleListItem extends StatelessWidget {
@@ -160,6 +162,33 @@ class BottleListItem extends StatelessWidget {
                               ),
                             ),
                           ),
+                        ],
+                        if (BouteilleOuverte.evaluer(bottle) case final etatOuverte?) ...[
+                          const SizedBox(width: 4),
+                          Builder(builder: (context) {
+                            final c = accentLisible(
+                              context,
+                              etatOuverte.estUrgente ? const Color(0xFFC62828) : const Color(0xFF8B1E3F),
+                            );
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: c.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: c.withValues(alpha: 0.55), width: 0.8),
+                              ),
+                              child: Text(
+                                etatOuverte.joursRestants <= 0
+                                    ? tr('Entamée', 'Opened')
+                                    : tr('Entamée · {j}j', 'Opened · {j}d', {'j': etatOuverte.joursRestants}),
+                                style: TextStyle(
+                                  fontSize: isUltraCompact ? 9 : 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: c,
+                                ),
+                              ),
+                            );
+                          }),
                         ],
                       ],
                     ),

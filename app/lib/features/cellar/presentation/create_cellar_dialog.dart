@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../domain/cellar.dart';
 import '../../../shared/providers/cellar_provider.dart';
@@ -27,6 +28,7 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
   final _lonController = TextEditingController();
 
   int _radiusMeters = 300;
+  String _storageCondition = 'cellar_cool';
   bool _isCreating = false;
 
   /// Pourquoi la cave n'a pas été créée, dit dans le dialogue.
@@ -140,6 +142,7 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
         longitude: lon,
         wifiSsid: _wifiController.text.trim().isEmpty ? null : _wifiController.text.trim(),
         radiusMeters: _radiusMeters,
+        storageCondition: _storageCondition,
       );
 
       // Select new cellar
@@ -281,6 +284,49 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
                     prefixIcon: const Icon(Icons.notes),
                     border: const OutlineInputBorder(),
                   ),
+                ),
+
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Icon(Icons.thermostat_outlined, color: accentLisible(context, const Color(0xFF8B1E3F)), size: 19),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('Conditions de stockage', 'Storage conditions'),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: accentLisible(context, const Color(0xFF8B1E3F)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Ajuste automatiquement vos fenêtres de garde et la température initiale de service.',
+                    'Automatically adjusts drinking windows and initial serving temperature.',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in [
+                      ('cellar_cool', tr('Cave fraîche (12 °C)', 'Cool cellar (12°C)')),
+                      ('wine_fridge', tr('Cave à vin (13 °C)', 'Wine fridge (13°C)')),
+                      ('apartment', tr('Appartement (~20 °C)', 'Apartment (~20°C)')),
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('create-stockage-${entry.$1}'),
+                        label: Text(entry.$2),
+                        selected: _storageCondition == entry.$1,
+                        onSelected: (_) => setState(() => _storageCondition = entry.$1),
+                      ),
+                  ],
                 ),
 
                 const SizedBox(height: 16),

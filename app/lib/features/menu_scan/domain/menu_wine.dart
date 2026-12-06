@@ -320,6 +320,12 @@ class MenuWine {
   /// L'année où une bouteille de cave encore trop jeune commencera à se boire.
   final int? aBoireDes;
 
+  /// Titre alcoométrique réel (% vol) quand la fiche le connaît (bouteille de cave ou scan).
+  final double? alcoholPct;
+
+  /// Signatures stylistiques clivantes (`herbace_vegetal`, `salin_mineral`, etc., Palais V3).
+  final List<String> styleTags;
+
   const MenuWine({
     required this.id,
     required this.name,
@@ -348,6 +354,8 @@ class MenuWine {
     this.contenanceMl,
     this.maturite,
     this.aBoireDes,
+    this.alcoholPct,
+    this.styleTags = const [],
   });
 
   /// Normalized unique lookup key to prevent re-searching in Gemini
@@ -531,6 +539,8 @@ class MenuWine {
     int? contenanceMl,
     String? maturite,
     int? aBoireDes,
+    double? alcoholPct,
+    List<String>? styleTags,
   }) {
     return MenuWine(
       id: id ?? this.id,
@@ -560,6 +570,8 @@ class MenuWine {
       contenanceMl: contenanceMl ?? this.contenanceMl,
       maturite: maturite ?? this.maturite,
       aBoireDes: aBoireDes ?? this.aBoireDes,
+      alcoholPct: alcoholPct ?? this.alcoholPct,
+      styleTags: styleTags ?? this.styleTags,
     );
   }
 
@@ -590,6 +602,8 @@ class MenuWine {
         if (contenanceMl != null) 'bottle_ml': contenanceMl,
         if (maturite != null) 'maturite': maturite,
         if (aBoireDes != null) 'a_boire_des': aBoireDes,
+        if (alcoholPct != null) 'alcohol_pct': alcoholPct,
+        if (styleTags.isNotEmpty) 'style_tags': styleTags,
       };
 
   factory MenuWine.fromJson(Map<String, dynamic> json) {
@@ -627,6 +641,8 @@ class MenuWine {
       contenanceMl: contenanceDepuis(json['bottle_ml']),
       maturite: json['maturite'] as String?,
       aBoireDes: (json['a_boire_des'] as num?)?.toInt(),
+      alcoholPct: (json['alcohol_pct'] as num?)?.toDouble(),
+      styleTags: (json['style_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
     );
   }
 }

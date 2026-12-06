@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.22.0+98] — 2026-12-07 — Palais V3, cave proactive, liste d'envies, sommelier en direct
+
+> Cycles 1 à 3 et leurs corrections de revue. Tests internes seulement (Android piste interne, TestFlight).
+
+### 🍷 Ce qui change pour vous
+- **Palais V3** : votre goût en quatre familles, affiné par des duels de départ et des signatures stylistiques.
+- **Liste d'envies** : un vin désiré est repéré tout seul au scan de son étiquette.
+- **Import de facture** de caviste en une photo.
+- **Cave proactive** : suivi des bouteilles entamées, conditions de stockage prises en compte dans la garde.
+- **Indice de marge communautaire** sur les cartes des vins.
+- **Sommelier IA 2.0** : réponses en direct (streaming) et actions en un geste.
+
+### 🔧 Sous le capot
+- Migrations `20261207100000_signaux_degustation_et_cadeau`, `20261214100000_palais_v3`, `20261221100000_cycle3_achat_cave_sommelier` (base jetable et base fidèle au vert, droits vérifiés) ; fonctions `chat`, `menu-chat`, `taches-ia` mises à jour.
+
 ## [v1.21.1+97] — 2026-12-05 — Finitions de la revue senior
 
 > Correctif de la 1.21.0 (aucune migration, aucune fonction edge) : les finitions P2 de la revue et ce qui restait ouvert.

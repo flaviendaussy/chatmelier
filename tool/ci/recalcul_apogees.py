@@ -47,12 +47,13 @@ def cle_du_service(jeton):
         echouer(f'clés du projet illisibles ({type(e).__name__}).')
     if not isinstance(cles, list):
         echouer('réponse inattendue de l\'API Management.')
-    # La clé `service_role` historique d'abord (celle que `taches-ia` reconnaît), sinon une clé secrète.
-    for k in cles:
-        if isinstance(k, dict) and k.get('name') == 'service_role' and k.get('api_key'):
-            return k['api_key']
+    # Les clés historiques (anon, service_role) sont désactivées depuis le 14/09 : la clé secrète (sb_secret_…)
+    # d'abord, l'ancienne seulement à défaut.
     for k in cles:
         if isinstance(k, dict) and k.get('type') == 'secret' and k.get('api_key'):
+            return k['api_key']
+    for k in cles:
+        if isinstance(k, dict) and k.get('name') == 'service_role' and k.get('api_key'):
             return k['api_key']
     echouer('aucune clé service_role dans la réponse.')
 

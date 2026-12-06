@@ -1054,13 +1054,39 @@ ${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}` }],
 }
 
 /** Un appel signé par la clé du service (comparée en temps constant), et non par une session. */
-function appelParLeServeur(req: Request): boolean {
-  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-  const jeton = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (cle.length < 20 || jeton.length !== cle.length) return false
+/** Les clés du serveur que la fonction reconnaît : l'ancienne `service_role` et les clés secrètes
+ * (`sb_secret_…`, `SUPABASE_SECRET_KEYS`) — les clés historiques sont désactivées depuis le 14/09 (06/12). */
+function clesDuServeur(): string[] {
+  const cles = [Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '']
+  const secretes = Deno.env.get('SUPABASE_SECRET_KEYS') ?? ''
+  try {
+    const lues = JSON.parse(secretes)
+    if (lues && typeof lues === 'object') for (const v of Object.values(lues)) if (typeof v === 'string') cles.push(v)
+  } catch (_) {
+    if (secretes.startsWith('sb_secret_')) cles.push(secretes)
+  }
+  return cles.filter((c) => c.length >= 20)
+}
+
+function egalesEnTempsConstant(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
   let ecart = 0
-  for (let i = 0; i < cle.length; i++) ecart |= cle.charCodeAt(i) ^ jeton.charCodeAt(i)
+  for (let i = 0; i < a.length; i++) ecart |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return ecart === 0
+}
+
+/** L'appel vient-il du serveur (le script de la base) ? La clé, en `Authorization: Bearer` ou en `apikey`. La
+ * passerelle ne vérifie plus le jeton (verify_jwt = false, 06/12) : toute autre requête passe par `garderIA`, qui
+ * valide la session auprès d'Auth. */
+function appelParLeServeur(req: Request): boolean {
+  const jetons = [
+    (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''),
+    req.headers.get('apikey') ?? '',
+  ].filter((j) => j.length >= 20)
+  const cles = clesDuServeur()
+  let reconnu = false
+  for (const j of jetons) for (const c of cles) reconnu = egalesEnTempsConstant(c, j) || reconnu
+  return reconnu
 }
 
 /** L'année en cours, celle que l'app envoie si elle est plausible, sinon celle du serveur. */

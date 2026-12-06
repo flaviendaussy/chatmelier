@@ -47,7 +47,9 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.taches-ia]
-verify_jwt = true
+# 06/12 : la clé secrète du serveur (sb_secret_…) n'est pas un JWT ; la fonction valide elle-même chaque session
+# (garderIA → auth.getUser) et reconnaît la clé du serveur (appelParLeServeur).
+verify_jwt = false
 
 [functions.revoquer-apple]
 verify_jwt = true

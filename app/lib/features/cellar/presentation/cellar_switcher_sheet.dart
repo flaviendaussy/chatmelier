@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'toutes_mes_caves_screen.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import 'create_cellar_dialog.dart';
 import 'edit_cellar_dialog.dart';
@@ -112,7 +113,25 @@ class CellarSwitcherSheet extends ConsumerWidget {
                 );
               }
 
-              return ListView.separated(
+              // Toutes les caves ensemble (retour du 07/12 : « soit au choix, soit l'ensemble »).
+              final toutes = cellars.length >= 2
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('toutes-mes-caves'),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        icon: const Icon(Icons.layers_outlined),
+                        label: Text(tr('Voir toutes mes caves ensemble', 'See all my cellars together')),
+                        onPressed: () {
+                          final nav = Navigator.of(context);
+                          nav.pop();
+                          ToutesMesCavesScreen.ouvrir(nav.context);
+                        },
+                      ),
+                    )
+                  : const SizedBox.shrink();
+
+              return Column(mainAxisSize: MainAxisSize.min, children: [toutes, ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: cellars.length,
@@ -370,7 +389,7 @@ class CellarSwitcherSheet extends ConsumerWidget {
                     ),
                   );
                 },
-              );
+              )]);
             },
           ),
           const SizedBox(height: 16),

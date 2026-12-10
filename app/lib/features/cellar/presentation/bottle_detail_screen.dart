@@ -33,6 +33,7 @@ import '../domain/bouteille_ouverte.dart';
 import '../domain/cellar.dart';
 import '../domain/horizon_de_garde.dart';
 import '../domain/wine.dart';
+import '../../scan/presentation/pour_votre_palais.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../domain/wine_image_service.dart';
 import '../domain/wine_service_advisor.dart';
@@ -1733,6 +1734,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
+
+                  // « Pour votre palais : X % », et ses raisons au toucher (retour du 08/12).
+                  PourVotrePalais(vin: wine),
 
                   // Discuter de ce vin, près du haut (03/12) : il était sous les notes, tout en bas.
                   Material(

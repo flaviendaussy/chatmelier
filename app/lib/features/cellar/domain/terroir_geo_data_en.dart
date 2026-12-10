@@ -541,4 +541,175 @@ const Map<String, String> terroirEnAnglais = {
       'Agave Tequila & Mezcal (Jalisco & Oaxaca)',
   'Vodka de Tradition (Seigle, Blé & Pomme de terre)':
       'Traditional Vodka (Rye, Wheat & Potato)',
+  // Espagne : Bierzo, Galice, Douro, Gredos, Andalousie, Catalogne, Navarre, Canaries, Pays basque (02/12).
+  'Ardoises (pizarra) et argiles caillouteuses sur les coteaux, alluvions en fond de vallée':
+      'Slate (pizarra) and stony clay on the slopes, alluvium on the valley floor',
+  'Continental adouci par l\'influence atlantique : une cuvette abritée, plus humide que le reste de la Castille':
+      'Continental, softened by Atlantic influence: a sheltered basin, wetter than the rest of Castile',
+  'Coteaux escarpés autour de la cuvette du Bierzo':
+      'Steep slopes around the Bierzo basin',
+  '450 - 1 000 mètres':
+      '450 - 1,000 metres',
+  'Denominación de Origen (DO Bierzo), avec vins de village et de lieu-dit depuis 2019':
+      'Denominación de Origen (DO Bierzo), with village and single-site wines since 2019',
+  'La Mencía de vieilles vignes sur ardoise donne des rouges floraux et frais : fruits rouges et noirs, poivre, graphite, tanins fins — loin des Tempranillo boisés.':
+      'Old-vine Mencía on slate gives floral, fresh reds: red and black fruit, pepper, graphite, fine tannins — far from oaky Tempranillo.',
+  'Ardoises et granites en terrasses vertigineuses au-dessus des canyons du Sil et du Miño':
+      'Slate and granite in dizzying terraces above the Sil and Miño canyons',
+  'Atlantique continentalisé : pluies abondantes, étés chauds au fond des gorges':
+      'Atlantic with a continental edge: plenty of rain, hot summers deep in the gorges',
+  'Terrasses abruptes travaillées à la main (viticulture « héroïque »)':
+      'Steep terraces worked by hand ("heroic" viticulture)',
+  '200 - 600 mètres':
+      '200 - 600 metres',
+  'Des Mencía plus fines et plus fraîches que dans le Bierzo voisin : fruits rouges croquants, fleurs, une minéralité nette et des tanins délicats.':
+      'Finer, fresher Mencía than in neighbouring Bierzo: crunchy red fruit, flowers, clear minerality and delicate tannins.',
+  'Ardoises et schistes, granites, terrasses alluviales du Sil':
+      'Slate and schist, granite, alluvial terraces of the Sil',
+  'Le plus continental de la Galice : influences atlantique et méditerranéenne':
+      'The most continental part of Galicia: Atlantic and Mediterranean influences',
+  'Coteaux de la vallée du Sil':
+      'Slopes of the Sil valley',
+  '240 - 700 mètres':
+      '240 - 700 metres',
+  'Godello (dominant), Mencía, Garnacha Tintorera, Sousón':
+      'Godello (dominant), Mencía, Garnacha Tintorera, Sousón',
+  'Le berceau de la renaissance du Godello : des blancs amples et minéraux, poire, fleurs blanches et amande, qui savent vieillir.':
+      'The cradle of Godello\'s revival: broad, mineral whites with pear, white flowers and almond, built to age.',
+  'Granites décomposés en sables (xabre) et alluvions':
+      'Decomposed granite sand (xabre) and alluvium',
+  'Atlantique : doux et très pluvieux, sous l\'influence des rías':
+      'Atlantic: mild and very rainy, shaped by the rías',
+  'Treilles basses (parras) près des rías et dans les vallées du Miño et de l\'Ulla':
+      'Low pergolas (parras) near the rías and in the Miño and Ulla valleys',
+  '0 - 300 mètres':
+      '0 - 300 metres',
+  'Albariño salin et aromatique : agrumes, pêche blanche, fleurs et une finale iodée qui appelle les fruits de mer.':
+      'Saline, aromatic Albariño: citrus, white peach, flowers and a briny finish that calls for seafood.',
+  'Sables et argiles caillouteux ; les sables ont épargné au phylloxéra des vignes franches de pied':
+      'Sand and stony clay; the sand spared some ungrafted vines from phylloxera',
+  'Continental extrême, sec et très ensoleillé':
+      'Extreme continental, dry and very sunny',
+  'Plateau du Douro (Duero)':
+      'Douro (Duero) plateau',
+  '620 - 750 mètres':
+      '620 - 750 metres',
+  'Tinta de Toro (Tempranillo local), Garnacha ; Malvasía et Verdejo en blanc':
+      'Tinta de Toro (local Tempranillo), Garnacha; Malvasía and Verdejo for whites',
+  'Des rouges puissants et concentrés : fruits noirs mûrs, réglisse, cacao, tanins fermes — la Tinta de Toro est un Tempranillo à peau épaisse.':
+      'Powerful, concentrated reds: ripe black fruit, liquorice, cocoa, firm tannins — Tinta de Toro is a thick-skinned Tempranillo.',
+  'Galets et graviers sur sols sablo-limoneux calcaires, pauvres':
+      'Pebbles and gravel over poor, chalky sandy-silty soils',
+  'Continental : hivers longs et froids, étés chauds aux nuits fraîches':
+      'Continental: long cold winters, hot summers with cool nights',
+  'Haut plateau au sud du Douro':
+      'High plateau south of the Douro',
+  '700 - 850 mètres':
+      '700 - 850 metres',
+  'Verdejo (dominant), Sauvignon Blanc, Viura':
+      'Verdejo (dominant), Sauvignon Blanc, Viura',
+  'Le Verdejo y donne des blancs vifs et herbacés : agrumes, fenouil, et une fine amertume en finale.':
+      'Verdejo gives lively, herbal whites here: citrus, fennel and a fine bitter finish.',
+  'Jerez (Sherry)':
+      'Jerez (Sherry)',
+  'Albariza : craie blanche très calcaire qui garde l\'eau de l\'hiver':
+      'Albariza: very chalky white soil that holds the winter rain',
+  'Méditerranéen chaud tempéré par l\'océan : Poniente humide, Levante sec':
+      'Hot Mediterranean tempered by the ocean: humid Poniente, dry Levante winds',
+  'Pagos de collines douces (Macharnudo, Carrascal, Balbaína, Añina)':
+      'Pagos on gentle hills (Macharnudo, Carrascal, Balbaína, Añina)',
+  'Palomino Fino (dominant), Pedro Ximénez, Moscatel':
+      'Palomino Fino (dominant), Pedro Ximénez, Moscatel',
+  'Fino et manzanilla vieillis sous un voile de levures (flor) : secs, salins, amande ; amontillado et oloroso oxydatifs ; Pedro Ximénez liquoreux.':
+      'Fino and manzanilla aged under a veil of yeast (flor): dry, saline, almond; oxidative amontillado and oloroso; lusciously sweet Pedro Ximénez.',
+  'DO Vinos de Madrid · DO Méntrida · DOP Cebreros':
+      'DO Vinos de Madrid · DO Méntrida · DOP Cebreros',
+  'Madrid, Castille-La Manche et Castille-et-León':
+      'Madrid, Castilla-La Mancha and Castilla y León',
+  'Granites décomposés en arènes et ardoises : des sols très pauvres':
+      'Decomposed granite sand and slate: very poor soils',
+  'Continental adouci par l\'altitude, aux nuits fraîches':
+      'Continental, softened by altitude, with cool nights',
+  'Versants de la Sierra de Gredos et vallée de l\'Alberche':
+      'Slopes of the Sierra de Gredos and the Alberche valley',
+  '600 - 1 200 mètres':
+      '600 - 1,200 metres',
+  'Garnacha (Grenache) de vieilles vignes, Albillo Real':
+      'Old-vine Garnacha (Grenache), Albillo Real',
+  'Une Garnacha de montagne, translucide et florale : framboise, fraise des bois, herbes sèches — plus proche d\'un pinot que d\'un grenache du Sud.':
+      'Mountain Garnacha, translucent and floral: raspberry, wild strawberry, dried herbs — closer to a Pinot than to a southern Grenache.',
+  'Penedès & Cava':
+      'Penedès & Cava',
+  'Calcaires, argiles et marnes':
+      'Limestone, clay and marl',
+  'Méditerranéen, plus frais en altitude (Alt Penedès)':
+      'Mediterranean, cooler at altitude (Alt Penedès)',
+  'Plaines et coteaux entre la mer et le massif de Montserrat':
+      'Plains and slopes between the sea and the Montserrat massif',
+  '0 - 800 mètres':
+      '0 - 800 metres',
+  'Xarel·lo, Macabeo, Parellada ; Garnacha, Monastrell, Trepat':
+      'Xarel·lo, Macabeo, Parellada; Garnacha, Monastrell, Trepat',
+  'DO Penedès, DO Cava, Corpinnat (marque collective)':
+      'DO Penedès, DO Cava, Corpinnat (collective brand)',
+  'Des bulles de méthode traditionnelle : agrumes, pomme, fruits secs ; le Xarel·lo leur donne structure et garde.':
+      'Traditional-method bubbles: citrus, apple, nuts; Xarel·lo gives them structure and ageing power.',
+  'Navarre':
+      'Navarre',
+  'Calcaires, argiles et graves selon les sous-zones':
+      'Limestone, clay and gravel, depending on the subzone',
+  'Atlantique au nord, méditerranéen et continental au sud':
+      'Atlantic in the north, Mediterranean and continental in the south',
+  'Collines et plaines de l\'Èbre':
+      'Hills and plains of the Ebro',
+  '250 - 600 mètres':
+      '250 - 600 metres',
+  'Longtemps le pays du rosé de Garnacha ; aujourd\'hui aussi des rouges de vieilles Garnacha, frais et fruités.':
+      'Long the home of Garnacha rosé; today also fresh, fruity reds from old Garnacha vines.',
+  'Îles Canaries (Tenerife, Lanzarote)':
+      'Canary Islands (Tenerife, Lanzarote)',
+  'DO Tenerife · DO Lanzarote · DOP Islas Canarias':
+      'DO Tenerife · DO Lanzarote · DOP Islas Canarias',
+  'Îles Canaries':
+      'Canary Islands',
+  'Sols volcaniques : cendres (picón), laves et tufs':
+      'Volcanic soils: ash (picón), lava and tuff',
+  'Subtropical tempéré par les alizés et l\'altitude':
+      'Subtropical, tempered by the trade winds and altitude',
+  'Terrasses et vignes en cordon tressé (cordón trenzado) à Tenerife, fosses de cendre à Lanzarote':
+      'Terraces and braided-cordon vines (cordón trenzado) on Tenerife, ash pits on Lanzarote',
+  '0 - 1 700 mètres':
+      '0 - 1,700 metres',
+  'DO Tenerife (Valle de la Orotava, Ycoden-Daute-Isora, Abona…), DO Lanzarote, DOP Islas Canarias':
+      'DO Tenerife (Valle de la Orotava, Ycoden-Daute-Isora, Abona…), DO Lanzarote, DOP Islas Canarias',
+  'Des vignes franches de pied sur la cendre volcanique : rouges légers, poivrés et fumés, blancs salins et cendrés.':
+      'Ungrafted vines in volcanic ash: light, peppery, smoky reds and saline, ashy whites.',
+  'Txakoli (Pays basque)':
+      'Txakoli (Basque Country)',
+  'Pays basque':
+      'Basque Country',
+  'Argiles et marnes sur des coteaux face à la mer':
+      'Clay and marl on slopes facing the sea',
+  'Atlantique frais et pluvieux':
+      'Cool, rainy Atlantic',
+  'Coteaux en terrasses au-dessus du golfe de Gascogne':
+      'Terraced slopes above the Bay of Biscay',
+  'DO Getariako Txakolina, DO Bizkaiko Txakolina, DO Arabako Txakolina':
+      'DO Getariako Txakolina, DO Bizkaiko Txakolina, DO Arabako Txakolina',
+  'Un blanc vif, légèrement perlant et peu alcoolisé : agrumes, pomme verte et sel, versé de haut à San Sebastián.':
+      'A lively, lightly spritzy, low-alcohol white: citrus, green apple and salt, poured from a height in San Sebastián.',
+  'Denominación de Origen (DO Ribeira Sacra)':
+      'Denominación de Origen (DO Ribeira Sacra)',
+  'Denominación de Origen (DO Valdeorras)':
+      'Denominación de Origen (DO Valdeorras)',
+  'DO Rías Baixas (Val do Salnés, Condado do Tea, O Rosal, Soutomaior, Ribeira do Ulla)':
+      'DO Rías Baixas (Val do Salnés, Condado do Tea, O Rosal, Soutomaior, Ribeira do Ulla)',
+  'DO Vinos de Madrid (San Martín de Valdeiglesias), DO Méntrida, DOP Cebreros':
+      'DO Vinos de Madrid (San Martín de Valdeiglesias), DO Méntrida, DOP Cebreros',
+  'Garnacha, Tempranillo, Cabernet Sauvignon, Merlot, Chardonnay, Moscatel de grano menudo':
+      'Garnacha, Tempranillo, Cabernet Sauvignon, Merlot, Chardonnay, Moscatel de grano menudo',
+  'Listán Negro, Listán Blanco, Malvasía Volcánica, Negramoll, Vijariego':
+      'Listán Negro, Listán Blanco, Malvasía Volcánica, Negramoll, Vijariego',
+  'DO Jerez-Xérès-Sherry, DO Manzanilla-Sanlúcar de Barrameda':
+      'DO Jerez-Xérès-Sherry, DO Manzanilla-Sanlúcar de Barrameda',
 };

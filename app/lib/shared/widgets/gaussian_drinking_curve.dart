@@ -224,7 +224,8 @@ class GaussianDrinkingCurve extends StatelessWidget {
             const SizedBox(height: 2),
             Text(f.note!, key: const ValueKey('note-apogee'), style: style?.copyWith(fontStyle: FontStyle.italic)),
           ],
-          if (onVerifierEnLigne != null && f.source != SourceApogee.utilisateur)
+          // Déjà vérifiée en ligne depuis moins d'un an : pas de bouton (10/12).
+          if (onVerifierEnLigne != null && f.source != SourceApogee.utilisateur && !Apogee.verifieeRecemment(wine.liensExternes))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(

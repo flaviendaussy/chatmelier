@@ -48,6 +48,15 @@ class Apogee {
   static const cleNote = 'apogee_note';
   static const cleSources = 'apogee_sources';
   static const cleCalculeeLe = 'apogee_calculee_le';
+
+  /// Vérifiée par une vraie recherche en ligne depuis moins d'un an (retour du 06/12) : pas de nouvelle
+  /// vérification (coût, et une réponse qui changerait d'une demande à l'autre).
+  static bool verifieeRecemment(Map<String, dynamic> liens, {DateTime? maintenant}) {
+    if (liens[cleSource] != 'sources_web') return false;
+    final le = DateTime.tryParse('${liens[cleCalculeeLe] ?? ''}');
+    if (le == null) return false;
+    return (maintenant ?? DateTime.now()).difference(le).inDays < 365;
+  }
   static const cleGardeNm = 'garde_nm_ans';
 
   /// La personne a-t-elle écrit l'apogée elle-même ?

@@ -1237,6 +1237,41 @@ function vinDeLaDemande(e: any, r: any): any {
  * La fiche partagée du catalogue garde la vérification (04/12) : personne ne repaie pour le même vin. Seule
  * une fiche décrite par le serveur se met à jour, jamais une fenêtre écrite par une personne.
  */
+/** La fiche du catalogue de ce vin, si son apogée a été vérifiée en ligne il y a moins d'un an (10/12). */
+async function verificationRecente(e: any): Promise<Record<string, unknown> | null> {
+  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const producteur = texte(e?.producteur, 120)
+  if (!cle || !producteur) return null
+  try {
+    const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
+    const { data: lignes } = await serveur.rpc('find_cached_wine', {
+      p_producer: producteur,
+      p_name: texte(e?.nom, 200),
+      p_vintage: entier(e?.millesime),
+      p_cuvee: texte(e?.cuvee, 120) || null,
+    })
+    const fiche = Array.isArray(lignes) ? lignes[0] : null
+    const liens = fiche?.external_links ?? {}
+    const le = Date.parse(String(liens.apogee_calculee_le ?? ''))
+    if (!fiche || liens.apogee_source !== 'sources_web' || !Number.isFinite(le) || Date.now() - le > 365 * 86_400_000) return null
+    if (fiche.ideal_drinking_start == null || fiche.ideal_drinking_end == null) return null
+    return {
+      tache: 'verifier_apogee',
+      resultat: {
+        ideal_drinking_start: fiche.ideal_drinking_start, ideal_drinking_end: fiche.ideal_drinking_end,
+        peak_drinking_start: fiche.peak_drinking_start, peak_drinking_end: fiche.peak_drinking_end,
+        apogee_note: liens.apogee_note ?? null, apogee_confidence: liens.apogee_confidence ?? null,
+      },
+      recherche: true,
+      sources: (Array.isArray(liens.apogee_sources) ? liens.apogee_sources : []).map((t: unknown) => ({ titre: String(t) })),
+      deja_verifiee: true,
+      couts: [],
+    }
+  } catch (_) {
+    return null
+  }
+}
+
 async function garderLaVerification(e: any, r: any, fenetre: FenetreApogee, sourcesWeb: string[], parLeServeur: boolean): Promise<void> {
   const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const producteur = texte(e?.producteur, 120)
@@ -1673,6 +1708,13 @@ serve(avecLesCouts(async (req) => {
     const c = consigne(tache, corps, langue)
     if (c instanceof Response) return c
     if (typeof c === 'string') return json({ error: c }, 400)
+
+    // Une apogée déjà vérifiée en ligne depuis moins d'un an se rend telle quelle (10/12) : ni appel, ni quota,
+    // et la même réponse d'une demande à l'autre. Le script de la base (parLeServeur) recalcule, lui.
+    if (tache === 'verifier_apogee' && !parLeServeur) {
+      const deja = await verificationRecente(corps)
+      if (deja) return json(deja)
+    }
 
     const quotaAtteint = parLeServeur ? null : await compterAuQuota(supabase, quotaDe(tache, corps))
     if (quotaAtteint) return quotaAtteint

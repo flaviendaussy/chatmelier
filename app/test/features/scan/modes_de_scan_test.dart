@@ -42,13 +42,13 @@ void main() {
   group('l\'historique des consultations', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('quinze au plus, la plus récente d\'abord, sans doublon', () async {
+    test('quarante au plus (07/12), la plus récente d\'abord, sans doublon', () async {
       final h = HistoriqueConsultations(await SharedPreferences.getInstance());
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 45; i++) {
         await h.ajouter(vin('Vin $i', domaine: 'Domaine', millesime: 2000 + i), quand: DateTime(2026, 12, 1, i));
       }
       expect(h.lire().length, HistoriqueConsultations.maximum);
-      expect(h.lire().first.vin.name, 'Vin 19');
+      expect(h.lire().first.vin.name, 'Vin 44');
       await h.ajouter(vin('Vin 10', domaine: 'domaine ', millesime: 2010));
       expect(h.lire().length, HistoriqueConsultations.maximum);
       expect(h.lire().first.vin.name, 'Vin 10');

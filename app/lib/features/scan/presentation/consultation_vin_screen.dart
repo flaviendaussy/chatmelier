@@ -39,6 +39,7 @@ import '../domain/completion_par_le_web.dart';
 import '../domain/correspondance_en_cave.dart';
 import '../domain/scan_result.dart';
 import 'est_ce_pour_moi.dart';
+import 'magasin_de_la_consultation.dart';
 import 'lecture_d_etiquette.dart';
 
 /// « Consulter » (05/12) : la fiche d'un vin vu chez le caviste ou au rayon, sans rien enregistrer — pour mon
@@ -133,11 +134,14 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
     if (r.resultat != null) await _retenir(r.resultat!);
   }
 
+  /// Le magasin où l'on consulte (07/12), une fois choisi.
+  String? _magasin;
+
   Future<void> _retenir(ScanResult vin) async {
     // Le conteneur, pris avant d'attendre : l'écran peut être fermé au retour.
     final conteneur = ProviderScope.containerOf(context, listen: false);
     try {
-      await HistoriqueConsultations(await SharedPreferences.getInstance()).ajouter(vin);
+      await HistoriqueConsultations(await SharedPreferences.getInstance()).ajouter(vin, magasin: _magasin);
       conteneur.invalidate(historiqueConsultationsProvider);
     } catch (e) {
       AppLogger.warning('CONSULTER', 'Historique non écrit : $e');
@@ -459,6 +463,11 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
             ),
           ],
         ),
+        // Chez quel magasin : le plus proche proposé, confirmé d'un geste (07/12).
+        if (_lu != null) ...[
+          const SizedBox(height: 10),
+          MagasinDeLaConsultation(vin: _lu!, onChoisi: (m) => _magasin = m),
+        ],
         if (_description)
           Padding(
             padding: const EdgeInsets.only(top: 10),

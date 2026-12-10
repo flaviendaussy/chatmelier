@@ -10,7 +10,7 @@ import 'cellar_location_service.dart';
 class NearbyPlace {
   final String id;
   final String name;
-  final String type; // 'restaurant', 'bar', 'bistro', 'pub', 'cafe', 'wine_bar', 'custom', 'friend', 'home'
+  final String type; // 'restaurant', 'bar', 'bistro', 'pub', 'cafe', 'wine_bar', 'caviste', 'custom', 'friend', 'home'
   final double? distanceMeters;
   final bool isCustom;
   final double? latitude;
@@ -40,6 +40,7 @@ class NearbyPlace {
       case 'pub':
         return '🍺';
       case 'wine_bar':
+      case 'caviste':
         return '🍷';
       case 'cafe':
         return '☕';
@@ -359,7 +360,8 @@ class NearbyPlacesService {
       list.add(NearbyPlace(
         id: '${p['osm_id'] ?? const Uuid().v4()}',
         name: nom,
-        type: p['osm_key'] == 'shop' ? 'wine_bar' : '${p['osm_value'] ?? 'restaurant'}',
+        // Un magasin (caviste, rayon alcools) n'est pas un bar à vin : la consultation le propose (07/12).
+        type: p['osm_key'] == 'shop' ? 'caviste' : '${p['osm_value'] ?? 'restaurant'}',
         distanceMeters: x == null ? null : CellarLocationService.calculateDistanceMeters(lat, lon, x.lat, x.lon),
         latitude: x?.lat,
         longitude: x?.lon,

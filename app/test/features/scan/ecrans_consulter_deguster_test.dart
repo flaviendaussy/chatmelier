@@ -11,6 +11,7 @@ import 'package:chatmelier/features/scan/presentation/consultation_vin_screen.da
 import 'package:chatmelier/features/scan/presentation/degustation_differee_screen.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
 import 'package:chatmelier/shared/providers/supabase_provider.dart';
+import 'package:chatmelier/shared/services/nearby_places_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +60,8 @@ void main() {
         supabaseProvider.overrideWithValue(client),
         tasteProfilesListProvider.overrideWith((ref) async => <TasteProfile>[]),
         bottlesProvider.overrideWith((ref, id) async => enCave == 0 ? const <Bottle>[] : [bouteille(enCave)]),
+        // Pas de GPS ni de réseau en essai : aucun magasin alentour (07/12).
+        nearbyPlacesServiceProvider.overrideWithValue(_PasDeLieux()),
         bouteillesDeMesCavesProvider.overrideWith((ref) async => enCave == 0 ? const <Bottle>[] : [bouteille(enCave)]),
         mesDegustationsProvider.overrideWith((ref) async => journal),
         currentCellarIdProvider.overrideWith((ref) => _Cave('c1')),
@@ -150,6 +153,11 @@ void main() {
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('retenir-pour-plus-tard'))).onPressed, isNotNull);
     expect(find.text('Rouge'), findsOneWidget, reason: 'la couleur se choisit en saisie manuelle');
   });
+}
+
+class _PasDeLieux extends Fake implements NearbyPlacesService {
+  @override
+  Future<List<NearbyPlace>> getNearbyPlaces({double? latitude, double? longitude, int maxResults = 12}) async => const [];
 }
 
 class _Cave extends StateNotifier<String?> implements CurrentCellarNotifier {

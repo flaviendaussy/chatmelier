@@ -292,33 +292,71 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       );
 
   /// Les vins consultés récemment : une fiche se rouvre sans nouvelle lecture.
-  Future<void> _consultesRecemment(List<FicheConsultee> fiches) => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (c) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(tr('Consultés récemment', 'Recently looked up'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
-              for (final f in fiches)
-                ListTile(
-                  leading: const Icon(Icons.wine_bar_outlined),
-                  title: Text([f.vin.name, if (f.vin.vintage != null) '${f.vin.vintage}'].join(' ')),
-                  subtitle: (f.vin.producer ?? '').isEmpty ? null : Text(f.vin.producer!),
-                  onTap: () {
-                    Navigator.pop(c);
-                    context.push(ModeDeScan.consulter.route, extra: {'scanResult': f.vin});
-                  },
+  /// « Consultés récemment », filtrable par magasin (07/12 : au magasin, retrouver ce qu'il avait conseillé).
+  Future<void> _consultesRecemment(List<FicheConsultee> fiches) {
+    final magasins = HistoriqueConsultations.magasins(fiches);
+    String? filtre;
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setFiltre) {
+          final montrees = filtre == null ? fiches : fiches.where((f) => f.magasin == filtre).toList();
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(tr('Consultés récemment', 'Recently looked up'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 ),
-            ],
-          ),
-        ),
-      );
+                if (magasins.isNotEmpty)
+                  SingleChildScrollView(
+                    key: const ValueKey('filtre-magasins'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      ChoiceChip(
+                        label: Text(tr('Tous', 'All')),
+                        selected: filtre == null,
+                        onSelected: (_) => setFiltre(() => filtre = null),
+                      ),
+                      for (final m in magasins) ...[
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.storefront_outlined, size: 16),
+                          label: Text(m),
+                          selected: filtre == m,
+                          onSelected: (_) => setFiltre(() => filtre = m),
+                        ),
+                      ],
+                    ]),
+                  ),
+                for (final f in montrees)
+                  ListTile(
+                    leading: const Icon(Icons.wine_bar_outlined),
+                    title: Text([f.vin.name, if (f.vin.vintage != null) '${f.vin.vintage}'].join(' ')),
+                    subtitle: [f.vin.producer, if (filtre == null) f.magasin].whereType<String>().where((t) => t.trim().isNotEmpty).isEmpty
+                        ? null
+                        : Text([f.vin.producer, if (filtre == null && f.magasin != null) tr('chez {m}', 'at {m}', {'m': f.magasin})]
+                            .whereType<String>()
+                            .where((t) => t.trim().isNotEmpty)
+                            .join(' · ')),
+                    onTap: () {
+                      Navigator.pop(c);
+                      context.push(ModeDeScan.consulter.route, extra: {'scanResult': f.vin});
+                    },
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

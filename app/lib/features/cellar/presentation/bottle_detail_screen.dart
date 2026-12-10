@@ -809,6 +809,18 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
         alcoholPct: wine.alcoholPct,
         purchasePrice: bouteille.purchasePrice,
       );
+      // Sans recherche, le modèle répondait de mémoire et la fiche prenait une autre fenêtre à chaque demande
+      // (05/12 : « à chaque fois des résultats d'apogée différents », « Aucune source trouvée ») : une réponse
+      // qui n'a pas cherché ne change plus rien.
+      if (r['is_verified_online'] != true) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Rien trouvé en ligne pour ce vin : la fiche garde son estimation.',
+                'Nothing found online for this wine: the record keeps its estimate.')),
+          ));
+        }
+        return;
+      }
       final elevage = Apogee.elevageLu(r['elevage_type']);
       final fenetre = Apogee.fenetreValidee(r,
           vintage: wine.vintage,
@@ -835,20 +847,16 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
       notifyCellarChangedIn(conteneur, conteneur.read(currentCellarIdProvider));
       if (mounted) {
         // Le vert seulement pour une vérification réelle qui a écrit quelque chose (05/12).
-        final verifiee = r['is_verified_online'] == true;
         final ecrit = fenetre != null || gardeNm;
         final message = !ecrit
             ? tr('Aucune fenêtre fiable trouvée en ligne : la fiche garde la sienne.',
                 'No reliable window found online: the record keeps its own.')
-            : verifiee
-                ? (gardeNm
-                    ? tr('Garde vérifiée en ligne.', 'Keeping time checked online.')
-                    : tr('Apogée vérifiée en ligne.', 'Drinking window checked online.'))
-                : tr('Aucune source trouvée en ligne : apogée estimée par le sommelier.',
-                    'No source found online: drinking window estimated by the sommelier.');
+            : gardeNm
+                ? tr('Garde vérifiée en ligne.', 'Keeping time checked online.')
+                : tr('Apogée vérifiée en ligne.', 'Drinking window checked online.');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(message),
-          backgroundColor: ecrit && verifiee ? const Color(0xFF2E7D32) : null,
+          backgroundColor: ecrit ? const Color(0xFF2E7D32) : null,
         ));
       }
     } catch (e) {

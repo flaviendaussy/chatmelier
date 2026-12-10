@@ -26,7 +26,6 @@ class PourVotrePalais extends ConsumerWidget {
     if (e == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final couleur = _couleur(context, e.score);
-    final raison = e.raisons.firstOrNull?.phrase;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
@@ -63,10 +62,7 @@ class PourVotrePalais extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        raison == null ? ExplicationDuScore.verdict(e.score) : '${ExplicationDuScore.verdict(e.score)} — $raison',
-                        style: theme.textTheme.bodyMedium?.copyWith(height: 1.3),
-                      ),
+                      LigneDuVerdict(e, style: theme.textTheme.bodyMedium?.copyWith(height: 1.3)),
                     ],
                   ),
                 ),

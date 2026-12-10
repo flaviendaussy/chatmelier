@@ -1068,9 +1068,10 @@ If you are unsure of a value, give the typical value of the appellation rather t
         temperature: 0.15,
         parts: [{ text: `You are Chatmelier, a master sommelier. Check online the drinking window of this exact wine and vintage.
 ${identiteDuVin(e)}
+Search the web first, with several queries if needed (the estate and cuvée name, the vintage, words like "drinking window", "apogée", "à boire", "garde"), and answer only from the pages you find.
 Use Google Search on oenological sources: the estate's own site, CellarTracker, Jancis Robinson, La Revue du vin de France (RVF), Decanter, Wine Spectator, Guide Hachette. Prefer what they say about THIS wine and vintage; if they only speak of the cuvée in general, adapt to the vintage and say so.
 ${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}
-Return strictly one JSON object, and nothing else:
+Once you have searched, end your answer with one JSON object:
 {"ideal_drinking_start": number | null, "ideal_drinking_end": number | null, "peak_drinking_start": number | null, "peak_drinking_end": number | null, "apogee_confidence": "haute" | "moyenne" | "faible", "apogee_note": string, "garde_nm_ans": number | null, "sources_verified": [string], "grapes": [{"name": string, "pct": number | null}], "elevage_type": string | null, "elevage_months": number | null}
 "sources_verified" lists only pages you actually read. Do not give any price.` }],
       }
@@ -1730,29 +1731,54 @@ serve(avecLesCouts(async (req) => {
     } catch (_) { /* réglage par défaut */ }
 
     let appel: AppelReussi
+    const corpsPour = (parts: unknown[]) => (niveau: string | null) => {
+      const generationConfig: Record<string, unknown> = {}
+      if (c.enJson) generationConfig.responseMimeType = 'application/json'
+      if (c.temperature !== undefined) generationConfig.temperature = c.temperature
+      if (niveau) generationConfig.thinkingConfig = { thinkingLevel: niveau }
+      const envoi: Record<string, unknown> = { contents: [{ role: 'user', parts }], generationConfig }
+      if (c.recherche) envoi.tools = [{ google_search: {} }]
+      return envoi
+    }
+    const utilisable = (data: any) => {
+      // Une réponse vide, ou illisible pour une tâche qui attend un objet ou tableau : le modèle suivant (04/12).
+      const t = texteDeLaReponse(data).trim()
+      if (!t) return false
+      if (tache === 'import_facture') {
+        try { return Array.isArray(lireJson(t)) } catch { return false }
+      }
+      if (!TACHES_OBJET.has(tache)) return true
+      try { lireObjetJson(t); return true } catch { return false }
+    }
+    // Les appels déjà payés avant celui qu'on garde (l'insistance) : leur coût est rendu aussi.
+    const appelsPayes: AppelReussi[] = []
+    const debutDesAppels = Date.now()
     try {
-      appel = await appelerGemini(apiKey, reglage, (niveau) => {
-        const generationConfig: Record<string, unknown> = {}
-        if (c.enJson) generationConfig.responseMimeType = 'application/json'
-        if (c.temperature !== undefined) generationConfig.temperature = c.temperature
-        if (niveau) generationConfig.thinkingConfig = { thinkingLevel: niveau }
-        const envoi: Record<string, unknown> = { contents: [{ role: 'user', parts: c.parts }], generationConfig }
-        if (c.recherche) envoi.tools = [{ google_search: {} }]
-        return envoi
-      }, (tache === 'import_cave' || tache === 'import_facture') ? 60_000 : tache === 'verifier_apogee' ? 45_000 : 30_000, (data) => {
-        // Une réponse vide, ou illisible pour une tâche qui attend un objet ou tableau : le modèle suivant (04/12).
-        const t = texteDeLaReponse(data).trim()
-        if (!t) return false
-        if (tache === 'import_facture') {
-          try { return Array.isArray(lireJson(t)) } catch { return false }
-        }
-        if (!TACHES_OBJET.has(tache)) return true
-        try { lireObjetJson(t); return true } catch { return false }
-      })
+      appel = await appelerGemini(apiKey, reglage, corpsPour(c.parts),
+        (tache === 'import_cave' || tache === 'import_facture') ? 60_000 : tache === 'verifier_apogee' ? 45_000 : 30_000, utilisable)
     } catch (err) {
       console.error(`taches-ia (${tache}) : aucun modèle n'a répondu`, err instanceof Error ? err.message : err)
       return json({ error: 'aucun_modele' }, 502)
     }
+    // « Vérifier l'apogée en ligne » qui ne cherche pas (10/12 : 0 recherche sur 5 vérifications du 05 au 09/12) :
+    // le modèle répond de mémoire, une autre fenêtre à chaque demande, « aucune source trouvée ». Comme la
+    // cote (02/12) : une seconde demande, plus nette, si la première n'a pas cherché et que l'app attend
+    // encore assez (55 s).
+    const ecoule = Date.now() - debutDesAppels
+    if (tache === 'verifier_apogee' && requetesDeRecherche(appel.data) === 0 && ecoule < 25_000) {
+      try {
+        const insistance = { text: 'You answered without searching the web. This time, use Google Search first (several queries if needed) and answer only from the pages you find.' }
+        const second = await appelerGemini(apiKey, reglage, corpsPour([insistance, ...c.parts]), 50_000 - ecoule, utilisable)
+        appelsPayes.push(appel)
+        appel = second
+      } catch (err) {
+        console.warn('taches-ia (verifier_apogee) : insistance sans réponse', err instanceof Error ? err.message : err)
+      }
+    }
+    const coutsPayes = appelsPayes.map((a) => {
+      const r = requetesDeRecherche(a.data)
+      return { fonction: tache, modele: a.modele, usageMetadata: a.data.usageMetadata ?? null, recherche: r > 0, requetes: r, reflexion: a.reflexion }
+    })
     const brut = texteDeLaReponse(appel.data).trim()
     const usage = appel.data.usageMetadata ?? null
     const n = requetesDeRecherche(appel.data)
@@ -1766,7 +1792,7 @@ serve(avecLesCouts(async (req) => {
       console.warn(`taches-ia (${tache}) : réponse illisible`, err instanceof Error ? err.message : err)
       return json({
         error: 'reponse_illisible',
-        couts: [{ fonction: tache, modele: appel.modele, usageMetadata: usage, recherche: n > 0, requetes: n, reflexion: appel.reflexion }],
+        couts: [...coutsPayes, { fonction: tache, modele: appel.modele, usageMetadata: usage, recherche: n > 0, requetes: n, reflexion: appel.reflexion }],
       }, 502)
     }
     const sources = sourcesDeLaRecherche(appel.data)
@@ -1821,7 +1847,7 @@ serve(avecLesCouts(async (req) => {
       // Les pages sur lesquelles la recherche s'est appuyée (R8) : ce qu'on montre comme sources.
       sources,
       modele: appel.modele,
-      couts: [{ fonction: tache, modele: appel.modele, usageMetadata: usage, recherche: n > 0, requetes: n, reflexion: appel.reflexion }],
+      couts: [...coutsPayes, { fonction: tache, modele: appel.modele, usageMetadata: usage, recherche: n > 0, requetes: n, reflexion: appel.reflexion }],
     })
   } catch (error) {
     console.error('taches-ia :', error)

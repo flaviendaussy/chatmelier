@@ -54,6 +54,21 @@ class ExplicationDuScore {
     return tr('Loin de vos goûts', 'Far from your taste');
   }
 
+  /// La ligne sous le pourcentage. 08/12, Caro devant « Proche de vos goûts — Des tanins marqués, que vous
+  /// n'aimez pas » : « la phrase ne fait pas sens ». Le verdict est suivi de la plus lourde des raisons qui vont
+  /// dans son sens ; la plus lourde des raisons contraires, si elle pèse (3 points ou plus), vient à part —
+  /// un bémol sous un verdict favorable, un atout sous un verdict défavorable.
+  ({String phrase, RaisonDuScore? contraire}) get enBref {
+    final favorable = score >= 65;
+    bool dansLeSens(RaisonDuScore r) => favorable ? r.points > 0 : r.points < 0;
+    RaisonDuScore? laPlusLourde(Iterable<RaisonDuScore> rs) =>
+        rs.fold<RaisonDuScore?>(null, (m, r) => m == null || r.points.abs() > m.points.abs() ? r : m);
+    final pour = laPlusLourde(raisons.where(dansLeSens));
+    final contre = laPlusLourde(raisons.where((r) => !dansLeSens(r) && r.points.abs() >= 3));
+    final v = verdict(score);
+    return (phrase: pour == null ? v : '$v — ${pour.phrase}', contraire: contre);
+  }
+
   /// Le calcul pour un [Wine] de cave ou du journal : point d'entrée unique partagé entre
   /// Solo, Consulter, RAG, accords mets-vins et prédiction enregistrée au journal.
   /// Retourne `null` pour un spiritueux/non-vin ou un palais trop peu renseigné.

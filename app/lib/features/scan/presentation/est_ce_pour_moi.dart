@@ -52,7 +52,6 @@ class EstCePourMoi extends ConsumerWidget {
     final couleur = e == null
         ? theme.colorScheme.onSurfaceVariant
         : accentLisible(context, e.score >= ExplicationDuScore.seuilTaillePourVous ? const Color(0xFF2E7D32) : e.score >= 65 ? _or : const Color(0xFFE65100));
-    final raison = e?.raisons.firstOrNull?.phrase;
     final unVin = TypeDeVin.estUnVin(vin.type);
 
     return Container(
@@ -83,10 +82,7 @@ class EstCePourMoi extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              raison == null ? ExplicationDuScore.verdict(e.score) : '${ExplicationDuScore.verdict(e.score)} — $raison',
-              style: theme.textTheme.bodyLarge?.copyWith(height: 1.35),
-            ),
+            LigneDuVerdict(e, style: theme.textTheme.bodyLarge?.copyWith(height: 1.35)),
           ] else if (!unVin) ...[
             // Un spiritueux : pas de pourcentage, seulement les sorties.
           ] else if (profils.isLoading) ...[
@@ -155,6 +151,46 @@ class EstCePourMoi extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Le verdict et sa raison, puis à part la raison contraire qui pèse (`ExplicationDuScore.enBref`) : « Proche de
+/// vos goûts — Bandol, l'une de vos régions préférées », et dessous, ⊖ « Des tanins marqués, que vous n'aimez
+/// pas ». Jamais plus « Proche de vos goûts — Des tanins… que vous n'aimez pas » (Caro, 08/12).
+class LigneDuVerdict extends StatelessWidget {
+  final ExplicationDuScore e;
+  final TextStyle? style;
+
+  const LigneDuVerdict(this.e, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = e.enBref;
+    final contraire = b.contraire;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(b.phrase, style: style),
+        if (contraire != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, right: 6),
+                  child: Icon(
+                    contraire.points < 0 ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Expanded(child: Text(contraire.phrase, key: const ValueKey('raison-contraire'), style: style)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

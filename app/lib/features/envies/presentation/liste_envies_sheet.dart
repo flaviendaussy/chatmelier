@@ -5,9 +5,9 @@ import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
-import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../data/envies_repository.dart';
 import '../domain/envie_vin.dart';
+import 'ajouter_une_envie_sheet.dart';
 
 /// Feuille de consultation et gestion de la liste d'envies (`public.envies_vins` · Cycle 3).
 class ListeEnviesSheet extends ConsumerWidget {
@@ -25,87 +25,8 @@ class ListeEnviesSheet extends ConsumerWidget {
   static const _or = Color(0xFFD4AF37);
   static const _bordeaux = Color(0xFF8B1E3F);
 
-  Future<void> _ajouterManuellement(BuildContext context) async {
-    final conteneur = ProviderScope.containerOf(context, listen: false);
-    final messager = ScaffoldMessenger.maybeOf(context);
-    final nomCtrl = TextEditingController();
-    final prodCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-
-    // Lit les contrôleurs AVANT Navigator.pop (LibereALaFermeture les libère dès la fermeture).
-    final saisie = await showDialog<({String nom, String? prod, String? note})>(
-      context: context,
-      builder: (c) => LibereALaFermeture(
-        controleurs: [nomCtrl, prodCtrl, noteCtrl],
-        child: StatefulBuilder(
-          builder: (c, setDlgState) {
-            final nomOk = nomCtrl.text.trim().isNotEmpty;
-            return AlertDialog(
-              title: Text(tr('Ajouter une envie', 'Add to wishlist')),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nomCtrl,
-                      autofocus: true,
-                      onChanged: (_) => setDlgState(() {}),
-                      decoration: InputDecoration(
-                        labelText: tr('Nom du vin ou appellation *', 'Wine name or appellation *'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: prodCtrl,
-                      decoration: InputDecoration(
-                        labelText: tr('Domaine / producteur (facultatif)', 'Producer (optional)'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: noteCtrl,
-                      decoration: InputDecoration(
-                        labelText: tr('Note ou contexte (facultatif)', 'Note or context (optional)'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Annuler', 'Cancel'))),
-                FilledButton(
-                  onPressed: nomOk
-                      ? () => Navigator.pop(c, (
-                            nom: nomCtrl.text.trim(),
-                            prod: prodCtrl.text.trim().isEmpty ? null : prodCtrl.text.trim(),
-                            note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
-                          ))
-                      : null,
-                  child: Text(tr('Ajouter', 'Add')),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-    if (saisie == null || saisie.nom.isEmpty) return;
-
-    try {
-      await conteneur.read(enviesRepositoryProvider).ajouter(
-            nomLibre: saisie.nom,
-            producteur: saisie.prod,
-            note: saisie.note,
-            source: 'manuel',
-          );
-      conteneur.invalidate(enviesProvider);
-    } catch (e) {
-      messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
-    }
-  }
+  /// Un nom tapé (« tempier bandol rouge 2019 »), la recherche IA, le pourcentage pour votre palais (07/12).
+  Future<void> _ajouterManuellement(BuildContext context) => AjouterUneEnvieSheet.montrer(context);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

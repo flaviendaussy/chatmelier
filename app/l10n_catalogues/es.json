@@ -1970,13 +1970,13 @@
  {
   "fr": "Votre palais est déjà dessiné",
   "en": "Your palate is already drawn",
-  "es": "Su paladar ya está dibujado",
+  "es": "Tu paladar ya está dibujado",
   "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:56"
  },
  {
   "fr": "Il s'appuie sur {n} vins que vous avez notés. Le redessiner par des duels peut le fausser : vos notes en disent plus long. Tout recommencer quand même ?",
   "en": "It rests on {n} wines you have rated. Redrawing it with duels may skew it: your ratings say more. Start over anyway?",
-  "es": "Se basa en {n} vinos que usted ha valorado. Volver a dibujarlo con duelos puede distorsionarlo: sus valoraciones dicen más. ¿Empezar de nuevo de todos modos?",
+  "es": "Se basa en {n} vinos que has valorado. Volver a dibujarlo con duelos puede distorsionarlo: tus valoraciones dicen más. ¿Empezar de nuevo de todos modos?",
   "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:57"
  },
  {
@@ -14258,7 +14258,7 @@
  {
   "fr": "Les caves n'ont pas pu être lues. Réessayez dans un instant.",
   "en": "The cellars could not be read. Try again in a moment.",
-  "es": "No se han podido leer las bodegas. Vuelva a intentarlo en un momento.",
+  "es": "No se han podido leer las bodegas. Vuelve a intentarlo en un momento.",
   "ou": "lib/features/cellar/presentation/toutes_mes_caves_screen.dart:88"
  },
  {
@@ -16017,73 +16017,133 @@
   "fr": "Ajouter une envie",
   "en": "Add to wishlist",
   "es": "Añadir a deseos",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:44"
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:142"
  },
  {
-  "fr": "Nom du vin ou appellation *",
-  "en": "Wine name or appellation *",
-  "es": "Nombre del vino o denominación *",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:54"
+  "fr": "Quel vin ?",
+  "en": "Which wine?",
+  "es": "¿Qué vino?",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:156"
  },
  {
-  "fr": "Domaine / producteur (facultatif)",
-  "en": "Producer (optional)",
-  "es": "Bodega / productor (opcional)",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:62"
+  "fr": "ex. Tempier Bandol rouge 2019",
+  "en": "e.g. Tempier Bandol red 2019",
+  "es": "p. ej. Tempier Bandol tinto 2019",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:157"
+ },
+ {
+  "fr": "Le millésime est facultatif.",
+  "en": "The vintage is optional.",
+  "es": "La añada es opcional.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:158"
+ },
+ {
+  "fr": "Je le cherche…",
+  "en": "Looking it up…",
+  "es": "Lo estoy buscando…",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:171"
+ },
+ {
+  "fr": "Trouver ce vin",
+  "en": "Find this wine",
+  "es": "Encontrar este vino",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:171"
+ },
+ {
+  "fr": "Je ne l'ai pas trouvé avec certitude : vous pouvez l'ajouter tel quel, rien ne sera inventé.",
+  "en": "I could not find it with certainty: you can add it as typed, nothing will be made up.",
+  "es": "No lo he encontrado con certeza: puedes añadirlo tal cual, no se inventará nada.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:175"
  },
  {
   "fr": "Note ou contexte (facultatif)",
   "en": "Note or context (optional)",
   "es": "Nota o contexto (opcional)",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:70"
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:186"
+ },
+ {
+  "fr": "Ajouter tel quel",
+  "en": "Add as typed",
+  "es": "Añadir tal cual",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:196"
+ },
+ {
+  "fr": "Ajouter à mes envies",
+  "en": "Add to my wishlist",
+  "es": "Añadir a mis deseos",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:196"
+ },
+ {
+  "fr": "Ce n'est pas ce vin : l'ajouter tel que je l'ai tapé",
+  "en": "Not this wine: add it as I typed it",
+  "es": "No es este vino: añadirlo tal como lo escribí",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:202"
+ },
+ {
+  "fr": "Pour votre palais : {p} % — {verdict}",
+  "en": "For your palate: {p}% — {verdict}",
+  "es": "Para tu paladar: {p} % — {verdict}",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:242"
+ },
+ {
+  "fr": "Pour votre palais : {p} % — {verdict} : {raison}",
+  "en": "For your palate: {p}% — {verdict}: {raison}",
+  "es": "Para tu paladar: {p} % — {verdict}: {raison}",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:244"
+ },
+ {
+  "fr": "Je ne connais pas encore assez votre palais pour dire s'il vous ira.",
+  "en": "I don't know your palate well enough yet to say whether it will suit you.",
+  "es": "Todavía no conozco lo bastante tu paladar para decir si te gustará.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:253"
  },
  {
   "fr": "Alerte dorée automatique si vous croisez l'un de ces vins",
   "en": "Automatic golden banner whenever you spot one of these wines",
   "es": "Aviso dorado automático si te cruzas con alguno de estos vinos",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:149"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:70"
  },
  {
   "fr": "Liste indisponible.",
   "en": "List unavailable.",
   "es": "Lista no disponible.",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:179"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:100"
  },
  {
   "fr": "Votre liste d'envies est vide",
   "en": "Your wishlist is empty",
   "es": "Tu lista de deseos está vacía",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:200"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:121"
  },
  {
   "fr": "Enregistrez un vin repéré au restaurant ou en magasin : Chatmelier vous le rappellera dès que vous le croiserez.",
   "en": "Save a wine spotted at a restaurant or shop: Chatmelier will flag it as soon as you come across it again.",
   "es": "Guarda un vino visto en un restaurante o tienda: Chatmelier te lo recordará en cuanto vuelvas a encontrarlo.",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:205"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:126"
  },
  {
   "fr": "Ajouter un vin",
   "en": "Add a wine",
   "es": "Añadir un vino",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:216"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:137"
  },
  {
   "fr": "Déjà achetés ({n})",
   "en": "Already bought ({n})",
   "es": "Ya comprados ({n})",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:233"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:154"
  },
  {
   "fr": "Remettre en envie",
   "en": "Move back to wishlist",
   "es": "Volver a la lista de deseos",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:287"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:208"
  },
  {
   "fr": "Marquer acheté",
   "en": "Mark as bought",
   "es": "Marcar como comprado",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:287"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:208"
  },
  {
   "fr": "Merci ! Votre retour part avec sa capture, même sans réseau.",
@@ -24146,7 +24206,7 @@
  {
   "fr": "Rien n'est écarté : vos réponses rapprochent ou éloignent chaque vin, et la table trouve celui qui plaira à tous.",
   "en": "Nothing is ruled out: your answers bring each wine closer or push it away, and the table finds the one everyone enjoys.",
-  "es": "No se descarta nada: sus respuestas acercan o alejan cada vino, y la mesa encuentra el que gustará a todos.",
+  "es": "No se descarta nada: tus respuestas acercan o alejan cada vino, y la mesa encuentra el que gustará a todos.",
   "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:114"
  },
  {
@@ -24170,7 +24230,7 @@
  {
   "fr": "Merci ! Vos réponses partent à la table.",
   "en": "Thanks! Your answers are on their way to the table.",
-  "es": "¡Gracias! Sus respuestas van a la mesa.",
+  "es": "¡Gracias! Tus respuestas van a la mesa.",
   "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:239"
  },
  {

@@ -1970,13 +1970,13 @@
  {
   "fr": "Votre palais est déjà dessiné",
   "en": "Your palate is already drawn",
-  "it": "Il suo palato è già disegnato",
+  "it": "Il tuo palato è già disegnato",
   "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:56"
  },
  {
   "fr": "Il s'appuie sur {n} vins que vous avez notés. Le redessiner par des duels peut le fausser : vos notes en disent plus long. Tout recommencer quand même ?",
   "en": "It rests on {n} wines you have rated. Redrawing it with duels may skew it: your ratings say more. Start over anyway?",
-  "it": "Si basa su {n} vini che ha valutato. Ridisegnarlo con i duelli può falsarlo: le sue valutazioni dicono di più. Ricominciare comunque?",
+  "it": "Si basa su {n} vini che hai valutato. Ridisegnarlo con i duelli può falsarlo: le tue valutazioni dicono di più. Ricominciare comunque?",
   "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:57"
  },
  {
@@ -14258,7 +14258,7 @@
  {
   "fr": "Les caves n'ont pas pu être lues. Réessayez dans un instant.",
   "en": "The cellars could not be read. Try again in a moment.",
-  "it": "Non è stato possibile leggere le cantine. Riprovi tra un momento.",
+  "it": "Non è stato possibile leggere le cantine. Riprova tra un momento.",
   "ou": "lib/features/cellar/presentation/toutes_mes_caves_screen.dart:88"
  },
  {
@@ -16017,73 +16017,133 @@
   "fr": "Ajouter une envie",
   "en": "Add to wishlist",
   "it": "Aggiungi ai desideri",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:44"
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:142"
  },
  {
-  "fr": "Nom du vin ou appellation *",
-  "en": "Wine name or appellation *",
-  "it": "Nome del vino o denominazione *",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:54"
+  "fr": "Quel vin ?",
+  "en": "Which wine?",
+  "it": "Quale vino?",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:156"
  },
  {
-  "fr": "Domaine / producteur (facultatif)",
-  "en": "Producer (optional)",
-  "it": "Cantina / produttore (facoltativo)",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:62"
+  "fr": "ex. Tempier Bandol rouge 2019",
+  "en": "e.g. Tempier Bandol red 2019",
+  "it": "es. Tempier Bandol rosso 2019",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:157"
+ },
+ {
+  "fr": "Le millésime est facultatif.",
+  "en": "The vintage is optional.",
+  "it": "L'annata è facoltativa.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:158"
+ },
+ {
+  "fr": "Je le cherche…",
+  "en": "Looking it up…",
+  "it": "Lo sto cercando…",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:171"
+ },
+ {
+  "fr": "Trouver ce vin",
+  "en": "Find this wine",
+  "it": "Trovare questo vino",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:171"
+ },
+ {
+  "fr": "Je ne l'ai pas trouvé avec certitude : vous pouvez l'ajouter tel quel, rien ne sera inventé.",
+  "en": "I could not find it with certainty: you can add it as typed, nothing will be made up.",
+  "it": "Non l'ho trovato con certezza: puoi aggiungerlo così com'è, non verrà inventato nulla.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:175"
  },
  {
   "fr": "Note ou contexte (facultatif)",
   "en": "Note or context (optional)",
   "it": "Nota o contesto (facoltativo)",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:70"
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:186"
+ },
+ {
+  "fr": "Ajouter tel quel",
+  "en": "Add as typed",
+  "it": "Aggiungere così com'è",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:196"
+ },
+ {
+  "fr": "Ajouter à mes envies",
+  "en": "Add to my wishlist",
+  "it": "Aggiungere ai miei desideri",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:196"
+ },
+ {
+  "fr": "Ce n'est pas ce vin : l'ajouter tel que je l'ai tapé",
+  "en": "Not this wine: add it as I typed it",
+  "it": "Non è questo vino: aggiungerlo come l'ho scritto",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:202"
+ },
+ {
+  "fr": "Pour votre palais : {p} % — {verdict}",
+  "en": "For your palate: {p}% — {verdict}",
+  "it": "Per il tuo palato: {p} % — {verdict}",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:242"
+ },
+ {
+  "fr": "Pour votre palais : {p} % — {verdict} : {raison}",
+  "en": "For your palate: {p}% — {verdict}: {raison}",
+  "it": "Per il tuo palato: {p} % — {verdict}: {raison}",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:244"
+ },
+ {
+  "fr": "Je ne connais pas encore assez votre palais pour dire s'il vous ira.",
+  "en": "I don't know your palate well enough yet to say whether it will suit you.",
+  "it": "Non conosco ancora abbastanza il tuo palato per dire se ti piacerà.",
+  "ou": "lib/features/envies/presentation/ajouter_une_envie_sheet.dart:253"
  },
  {
   "fr": "Alerte dorée automatique si vous croisez l'un de ces vins",
   "en": "Automatic golden banner whenever you spot one of these wines",
   "it": "Avviso dorato automatico se incontri uno di questi vini",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:149"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:70"
  },
  {
   "fr": "Liste indisponible.",
   "en": "List unavailable.",
   "it": "Lista non disponibile.",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:179"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:100"
  },
  {
   "fr": "Votre liste d'envies est vide",
   "en": "Your wishlist is empty",
   "it": "La tua lista dei desideri è vuota",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:200"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:121"
  },
  {
   "fr": "Enregistrez un vin repéré au restaurant ou en magasin : Chatmelier vous le rappellera dès que vous le croiserez.",
   "en": "Save a wine spotted at a restaurant or shop: Chatmelier will flag it as soon as you come across it again.",
   "it": "Salva un vino notato al ristorante o in enoteca: Chatmelier te lo segnalerà non appena lo incontrerai di nuovo.",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:205"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:126"
  },
  {
   "fr": "Ajouter un vin",
   "en": "Add a wine",
   "it": "Aggiungi un vino",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:216"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:137"
  },
  {
   "fr": "Déjà achetés ({n})",
   "en": "Already bought ({n})",
   "it": "Già acquistati ({n})",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:233"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:154"
  },
  {
   "fr": "Remettre en envie",
   "en": "Move back to wishlist",
   "it": "Rimetti nei desideri",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:287"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:208"
  },
  {
   "fr": "Marquer acheté",
   "en": "Mark as bought",
   "it": "Segna come acquistato",
-  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:287"
+  "ou": "lib/features/envies/presentation/liste_envies_sheet.dart:208"
  },
  {
   "fr": "Merci ! Votre retour part avec sa capture, même sans réseau.",
@@ -24146,7 +24206,7 @@
  {
   "fr": "Rien n'est écarté : vos réponses rapprochent ou éloignent chaque vin, et la table trouve celui qui plaira à tous.",
   "en": "Nothing is ruled out: your answers bring each wine closer or push it away, and the table finds the one everyone enjoys.",
-  "it": "Nulla viene escluso: le sue risposte avvicinano o allontanano ogni vino, e il tavolo trova quello che piacerà a tutti.",
+  "it": "Nulla viene escluso: le tue risposte avvicinano o allontanano ogni vino, e il tavolo trova quello che piacerà a tutti.",
   "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:114"
  },
  {
@@ -24170,7 +24230,7 @@
  {
   "fr": "Merci ! Vos réponses partent à la table.",
   "en": "Thanks! Your answers are on their way to the table.",
-  "it": "Grazie! Le sue risposte arrivano al tavolo.",
+  "it": "Grazie! Le tue risposte arrivano al tavolo.",
   "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:239"
  },
  {

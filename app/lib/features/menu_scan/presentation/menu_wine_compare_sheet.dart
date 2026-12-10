@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
+import '../domain/radar_de_comparaison.dart';
 import '../domain/menu_wine.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
@@ -172,8 +173,24 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
     if (vins.isEmpty) {
       return Center(child: Text(trSi(isFr, 'Aucun vin sélectionné dans cette couleur.', 'No wine selected in this style.')));
     }
+    // Un vin sans profil n'est pas tracé (il cacherait un autre vin sans profil) ; on dit pourquoi (07/12).
+    final partage = RadarDeComparaison.partager(vins);
+    final superposes = RadarDeComparaison.superposes(partage.traces, modeBlanc: modeBlanc);
+    String noms(List<MenuWine> ws) => ws.map((w) => '« ${w.name} »').join(', ');
+    final remarques = [
+      if (partage.sansProfil.isNotEmpty)
+        partage.sansProfil.length == 1
+            ? trSi(isFr, 'Pas de tracé pour {noms} : la carte ne dit rien de son goût.',
+                'No outline for {noms}: the list says nothing about its taste.', {'noms': noms(partage.sansProfil)})
+            : trSi(isFr, 'Pas de tracé pour {noms} : la carte ne dit rien de leur goût.',
+                'No outline for {noms}: the list says nothing about their taste.', {'noms': noms(partage.sansProfil)}),
+      for (final g in superposes)
+        trSi(isFr, '{noms} ont presque le même profil : leurs tracés se superposent.',
+            '{noms} have almost the same profile: their outlines overlap.', {'noms': noms(g)}),
+    ];
     final datasets = [
       for (final (i, wine) in vins.indexed)
+        if (!RadarDeComparaison.sansProfil(wine))
         RadarChartDataset(
           label: wine.vintage != null ? '${wine.name} (${wine.vintage})' : wine.name,
           customValues: modeBlanc ? wine.metrics.toWhiteValues() : wine.metrics.toRedValues(),
@@ -184,6 +201,7 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
+          if (datasets.isNotEmpty)
           SizedBox(
             height: 270,
             child: WineTasteRadarChart(
@@ -205,8 +223,22 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
               style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
             ),
           ),
+          for (final r in remarques)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                key: const ValueKey('remarque-radar'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline, size: 16, color: Color(0xFFD4AF37)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(r, style: const TextStyle(fontSize: 12.5))),
+                ],
+              ),
+            ),
           const SizedBox(height: 14),
-          for (final (idx, wine) in vins.indexed) _ficheDuVin(wine, _palette[idx % _palette.length], isFr, isDark),
+          for (final (idx, wine) in vins.indexed)
+            _ficheDuVin(wine, RadarDeComparaison.sansProfil(wine) ? Colors.grey : _palette[idx % _palette.length], isFr, isDark),
         ],
       ),
     );

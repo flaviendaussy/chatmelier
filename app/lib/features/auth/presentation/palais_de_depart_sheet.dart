@@ -31,9 +31,56 @@ class PalaisDeDepartSheet extends ConsumerStatefulWidget {
   static bool estVierge(TasteProfile palais) =>
       palais.questionnairesCompleted == 0 && palais.palaisDeDepart.isEmpty && !palais.isWellProvided;
 
+  /// Un palais établi : assez de vins notés pour que les duels ne fassent plus que le brouiller.
+  static bool estEtabli(TasteProfile palais) => palais.questionnairesCompleted >= 3;
+
+  /// Avant de redessiner un palais établi, on prévient (retour du 07/12) ; Annuler vient en premier.
+  /// Rend vrai si l'on peut continuer. Palais illisible : on laisse faire, comme avant.
+  static Future<bool> _accordPourRedessiner(BuildContext context) async {
+    TasteProfile palais;
+    try {
+      palais = await ProviderScope.containerOf(context, listen: false)
+          .read(tasteProfileServiceProvider)
+          .getPrimaryProfile()
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return true;
+    }
+    if (!estEtabli(palais) || !context.mounted) return context.mounted;
+    final n = palais.questionnairesCompleted;
+    final oui = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('avertir-palais-etabli'),
+        title: Text(tr('Votre palais est déjà dessiné', 'Your palate is already drawn')),
+        content: Text(tr(
+          'Il s\'appuie sur {n} vins que vous avez notés. Le redessiner par des duels peut le fausser : vos notes en disent plus long. Tout recommencer quand même ?',
+          'It rests on {n} wines you have rated. Redrawing it with duels may skew it: your ratings say more. Start over anyway?',
+          {'n': n},
+        )),
+        actions: [
+          FilledButton(
+            key: const ValueKey('palais-etabli-annuler'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Annuler', 'Cancel')),
+          ),
+          TextButton(
+            key: const ValueKey('palais-etabli-continuer'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Recommencer', 'Start over')),
+          ),
+        ],
+      ),
+    );
+    return oui == true;
+  }
+
   /// Montre la feuille, au premier plan : c'est seulement là que la proposition compte comme faite.
   static Future<void> montrer(BuildContext context) async {
     try {
+      if (!await _accordPourRedessiner(context)) return;
+      if (!context.mounted) return;
       final prefs = await SharedPreferences.getInstance();
       if (!context.mounted) return;
       await prefs.setBool(cleDejaPropose, true);

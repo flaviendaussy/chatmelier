@@ -235,6 +235,8 @@ class FriendsRepository {
         Map<String, String> friendCellarRoles = {};
         Map<String, String> friendCellarIds = {};
         Map<String, String> friendCellarNames = {};
+        // Qui a accès à mes caves (celles que je possède ou administre) : le bouton « Partager ma cave ».
+        final rolesDansMesCaves = <String, String>{};
 
         try {
           final membersRes = await _client
@@ -242,7 +244,25 @@ class FriendsRepository {
               .select('cellar_id, role, cellars(id, name, owner_id)')
               .eq('user_id', user.id);
 
-          for (final row in (membersRes as List<dynamic>)) {
+          final mesCaves = <String>{
+            for (final row in (membersRes as List<dynamic>))
+              if (row['role'] == 'admin' || (row['cellars'] as Map<String, dynamic>?)?['owner_id'] == user.id)
+                '${row['cellar_id']}',
+          };
+          if (mesCaves.isNotEmpty) {
+            try {
+              final membres = await _client
+                  .from('cellar_members')
+                  .select('user_id, role')
+                  .inFilter('cellar_id', mesCaves.toList())
+                  .timeout(_delaiReseau);
+              rolesDansMesCaves.addAll(rolesDesMembres(membres as List<dynamic>, moi: user.id));
+            } catch (e) {
+              AppLogger.debug('FRIENDS', 'Membres de mes caves illisibles : $e');
+            }
+          }
+
+          for (final row in membersRes) {
             final cellar = row['cellars'] as Map<String, dynamic>?;
             if (cellar != null) {
               final ownerId = cellar['owner_id']?.toString() ?? '';
@@ -280,6 +300,7 @@ class FriendsRepository {
                 tasteProfile: taste,
                 status: 'accepted',
                 cellarAccessRole: role,
+                roleDansMaCave: rolesDansMesCaves[friendId] ?? 'none',
                 friendCellarId: friendCellarIds[friendId],
                 friendCellarName: friendCellarNames[friendId],
                 createdAt: map['created_at'] != null ? DateTime.tryParse(map['created_at'].toString()) : DateTime.now(),
@@ -615,6 +636,19 @@ class FriendsRepository {
       await _ajouterAuxMembres(cave, friendUserId, role, user.id);
     }
     AppLogger.info('FRIENDS', 'Owner granted cellar $cave access to friend $friendUserId as $role');
+  }
+
+  /// Le rôle de chaque personne dans mes caves (le plus large si elle est dans plusieurs), moi exclu.
+  static Map<String, String> rolesDesMembres(List<dynamic> lignes, {required String moi}) {
+    const rang = {'viewer': 1, 'editor': 2, 'admin': 3};
+    final roles = <String, String>{};
+    for (final l in lignes) {
+      final qui = '${(l as Map)['user_id'] ?? ''}';
+      final role = '${l['role'] ?? 'viewer'}';
+      if (qui.isEmpty || qui == moi) continue;
+      if ((rang[role] ?? 1) > (rang[roles[qui]] ?? 0)) roles[qui] = role;
+    }
+    return roles;
   }
 
   /// Ma cave, quand l'écran n'en a pas précisé : celle que je possède, sinon une que j'administre.

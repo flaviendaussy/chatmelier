@@ -1968,172 +1968,190 @@
   "ou": "lib/features/auth/presentation/mes_favoris_screen.dart:109"
  },
  {
+  "fr": "Votre palais est déjà dessiné",
+  "en": "Your palate is already drawn",
+  "es": "Su paladar ya está dibujado",
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:56"
+ },
+ {
+  "fr": "Il s'appuie sur {n} vins que vous avez notés. Le redessiner par des duels peut le fausser : vos notes en disent plus long. Tout recommencer quand même ?",
+  "en": "It rests on {n} wines you have rated. Redrawing it with duels may skew it: your ratings say more. Start over anyway?",
+  "es": "Se basa en {n} vinos que usted ha valorado. Volver a dibujarlo con duelos puede distorsionarlo: sus valoraciones dicen más. ¿Empezar de nuevo de todos modos?",
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:57"
+ },
+ {
+  "fr": "Recommencer",
+  "en": "Start over",
+  "es": "Empezar de nuevo",
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:71"
+ },
+ {
   "fr": "Impossible d'enregistrer vos choix pour le moment.",
   "en": "Could not save your choices right now.",
   "es": "No se pueden guardar tus elecciones en este momento.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:169"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:216"
  },
  {
   "fr": "Impossible d'enregistrer vos repères pour le moment.",
   "en": "Could not save your preferences right now.",
   "es": "No se pueden guardar tus preferencias en este momento.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:206"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:253"
  },
  {
   "fr": "Dessinez votre palais de départ",
   "en": "Sketch your starting palate",
   "es": "Dibuja tu paladar de partida",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:230"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:277"
  },
  {
   "fr": "Trente secondes, facultatif. Chatmelier s'en sert comme point de départ, sans y croire aveuglément : vos vraies dégustations le corrigeront très vite.",
   "en": "Thirty seconds, optional. Chatmelier uses it as a starting point, not as gospel: your real tastings will correct it quickly.",
   "es": "Treinta segundos, opcional. Chatmelier lo usa como punto de partida, sin creérselo a ciegas: tus catas reales lo corregirán muy pronto.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:235"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:282"
  },
  {
   "fr": "Curseurs",
   "en": "Sliders",
   "es": "Controles",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:259"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:306"
  },
  {
   "fr": "Duels",
   "en": "Duels",
   "es": "Duelos",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:263"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:310"
  },
  {
   "fr": "Débutant",
   "en": "Beginner",
   "es": "Principiante",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:267"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:314"
  },
  {
   "fr": "Enregistrer mon palais de départ",
   "en": "Save my starting palate",
   "es": "Guardar mi paladar de partida",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:278"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:325"
  },
  {
   "fr": "Vos 5 duels sont prêts !",
   "en": "Your 5 duels are ready!",
   "es": "¡Tus 5 duelos están listos!",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:310"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:357"
  },
  {
   "fr": "Duel {n} / {total} — Lequel vous attire le plus ce soir ?",
   "en": "Duel {n} / {total} — Which appeals to you more tonight?",
   "es": "Duelo {n} / {total} — ¿Cuál te apetece más esta noche?",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:311"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:358"
  },
  {
   "fr": "ou",
   "en": "or",
   "es": "o",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:325"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:372"
  },
  {
   "fr": "Chatmelier a déjà une première boussole sur vos équilibres. Vos prochaines dégustations la rendront encore plus précise.",
   "en": "Chatmelier now has a first compass for your preferences. Your upcoming tastings will sharpen it further.",
   "es": "Chatmelier ya tiene una primera brújula de tus gustos. Tus próximas catas la harán aún más precisa.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:341"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:388"
  },
  {
   "fr": "Retour",
   "en": "Back",
   "es": "Volver",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:357"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:404"
  },
  {
   "fr": "Enregistrer",
   "en": "Save",
   "es": "Guardar",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:368"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:415"
  },
  {
   "fr": "1. Café noir sans sucre ou chocolat noir 85 % ?",
   "en": "1. Black unsweetened coffee or 85% dark chocolate?",
   "es": "1. ¿Café solo sin azúcar o chocolate negro al 85 %?",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:437"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:484"
  },
  {
   "fr": "J'aime beaucoup",
   "en": "Love it",
   "es": "Me encanta",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:445"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:492"
  },
  {
   "fr": "Sans avis",
   "en": "Neutral",
   "es": "Sin preferencia",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:446"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:493"
  },
  {
   "fr": "Trop amer pour moi",
   "en": "Too bitter for me",
   "es": "Demasiado amargo para mí",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:447"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:494"
  },
  {
   "fr": "2. Plutôt pamplemousse / citron pressé ou poire bien mûre ?",
   "en": "2. Rather grapefruit / fresh lemon or ripe pear?",
   "es": "2. ¿Más bien pomelo / limón exprimido o pera bien madura?",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:452"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:499"
  },
  {
   "fr": "Agrumes vifs",
   "en": "Crisp citrus",
   "es": "Cítricos vivos",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:460"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:507"
  },
  {
   "fr": "Les deux",
   "en": "Both",
   "es": "Las dos cosas",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:461"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:508"
  },
  {
   "fr": "Poire mûre & ronde",
   "en": "Ripe, soft pear",
   "es": "Pera madura y suave",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:462"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:509"
  },
  {
   "fr": "3. Cidre brut / thé sans sucre ou boissons douces ?",
   "en": "3. Dry cider / unsweetened tea or sweeter drinks?",
   "es": "3. ¿Sidra seca / té sin azúcar o bebidas más dulces?",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:467"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:514"
  },
  {
   "fr": "Plutôt sec",
   "en": "Rather dry",
   "es": "Más bien seco",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:475"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:522"
  },
  {
   "fr": "Selon le moment",
   "en": "Depends",
   "es": "Según el momento",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:476"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:523"
  },
  {
   "fr": "Plutôt doux",
   "en": "Rather sweet",
   "es": "Más bien dulce",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:477"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:524"
  },
  {
   "fr": "Ces repères ne pèsent qu'au début et s'effacent complètement après vos 3 premières dégustations.",
   "en": "These anchors only guide your start and fade out completely after your first 3 tastings.",
   "es": "Estas referencias solo orientan al principio y desaparecen por completo tras tus 3 primeras catas.",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:482"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:529"
  },
  {
   "fr": "Enregistrer mes repères",
   "en": "Save my anchors",
   "es": "Guardar mis referencias",
-  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:500"
+  "ou": "lib/features/auth/presentation/palais_de_depart_sheet.dart:547"
  },
  {
   "fr": "Mon empreinte de palais, par Chatmelier : https://chatmelier.github.io",
@@ -16083,43 +16101,43 @@
   "fr": "Cave Partagée",
   "en": "Shared cellar",
   "es": "Bodega compartida",
-  "ou": "lib/features/friends/data/friends_repository.dart:251"
+  "ou": "lib/features/friends/data/friends_repository.dart:271"
  },
  {
   "fr": "Vous ne pouvez pas vous ajouter vous-même en ami.",
   "en": "You can't add yourself as a friend.",
   "es": "No puedes añadirte a ti mismo como amigo.",
-  "ou": "lib/features/friends/data/friends_repository.dart:406"
+  "ou": "lib/features/friends/data/friends_repository.dart:427"
  },
  {
   "fr": "Vous êtes déjà propriétaire de cette cave.",
   "en": "You already own this cellar.",
   "es": "Ya eres el propietario de esta bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:512"
+  "ou": "lib/features/friends/data/friends_repository.dart:533"
  },
  {
   "fr": "il faut être amis pour partager une cave.",
   "en": "you need to be friends to share a cellar.",
   "es": "tenéis que ser amigos para compartir una bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:644"
+  "ou": "lib/features/friends/data/friends_repository.dart:678"
  },
  {
   "fr": "cette demande n'existe plus.",
   "en": "this request no longer exists.",
   "es": "esta solicitud ya no existe.",
-  "ou": "lib/features/friends/data/friends_repository.dart:645"
+  "ou": "lib/features/friends/data/friends_repository.dart:679"
  },
  {
   "fr": "seul un administrateur de la cave peut la partager.",
   "en": "only an admin of the cellar can share it.",
   "es": "solo un administrador de la bodega puede compartirla.",
-  "ou": "lib/features/friends/data/friends_repository.dart:646"
+  "ou": "lib/features/friends/data/friends_repository.dart:680"
  },
  {
   "fr": "Vous n'avez pas encore de cave à partager : créez-la d'abord dans l'onglet Cave.",
   "en": "You don't have a cellar to share yet: create it first in the Cellar tab.",
   "es": "Todavía no tienes una bodega que compartir: créala primero en la pestaña Bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:881"
+  "ou": "lib/features/friends/data/friends_repository.dart:915"
  },
  {
   "fr": " le {jour}",
@@ -16734,130 +16752,130 @@
   "ou": "lib/features/friends/presentation/friends_screen.dart:431"
  },
  {
-  "fr": "Accès Partagé",
-  "en": "Shared access",
-  "es": "Acceso compartido",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:474"
+  "fr": "Cave partagée",
+  "en": "Cellar shared",
+  "es": "Bodega compartida",
+  "ou": "lib/features/friends/presentation/friends_screen.dart:475"
  },
  {
   "fr": "Pas encore de cave",
   "en": "No cellar yet",
   "es": "Todavía no tienes bodega",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:504"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:505"
  },
  {
   "fr": "Aller à ma cave",
   "en": "Go to my cellar",
   "es": "Ir a mi bodega",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:513"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:514"
  },
  {
   "fr": "Partager ma cave avec {displayName}",
   "en": "Share my cellar with {displayName}",
   "es": "Compartir mi bodega con {displayName}",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:531"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:532"
  },
  {
   "fr": "Choisissez les droits d'accès pour cette personne :",
   "en": "Choose what this person can do:",
   "es": "Elige los permisos de acceso de esta persona:",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:542"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:543"
  },
  {
   "fr": "Peut ajouter, déplacer et consommer des bouteilles dans votre cave.",
   "en": "Can add, move and drink bottles in your cellar.",
   "es": "Puede añadir, mover y consumir botellas de tu bodega.",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:559"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:560"
  },
  {
   "fr": "🍾 Accès à votre cave accordé à {displayName} !",
   "en": "🍾 {displayName} now has access to your cellar!",
   "es": "🍾 ¡{displayName} ya tiene acceso a tu bodega!",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:591"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:592"
  },
  {
   "fr": "Aucune demande en attente",
   "en": "No pending requests",
   "es": "Ninguna solicitud pendiente",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:634"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:635"
  },
  {
   "fr": "Vous recevrez ici les demandes d'amis et les demandes d'accès à vos caves.",
   "en": "Friend requests and requests to access your cellars will show up here.",
   "es": "Aquí recibirás las solicitudes de amistad y de acceso a tus bodegas.",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:639"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:640"
  },
  {
   "fr": "👥 Demandes d'amis reçues ({incomingFriends_length})",
   "en": "👥 Friend requests ({incomingFriends_length})",
   "es": "👥 Solicitudes de amistad recibidas ({incomingFriends_length})",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:654"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:655"
  },
  {
   "fr": "🍷 Demandes d'accès à votre Cave ({incomingCellar_length})",
   "en": "🍷 Requests to access your cellar ({incomingCellar_length})",
   "es": "🍷 Solicitudes de acceso a tu bodega ({incomingCellar_length})",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:662"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:663"
  },
  {
   "fr": "🔔 Notifications récentes",
   "en": "🔔 Recent notifications",
   "es": "🔔 Notificaciones recientes",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:670"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:671"
  },
  {
   "fr": "Souhaite devenir votre ami",
   "en": "Would like to be your friend",
   "es": "Quiere ser tu amigo",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:702"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:703"
  },
  {
   "fr": "Décliner",
   "en": "Decline",
   "es": "Rechazar",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:720"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:721"
  },
  {
   "fr": "Demande l'accès à \"{v1}\"",
   "en": "Asks for access to \"{v1}\"",
   "es": "Pide acceso a «{v1}»",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:761"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:762"
  },
  {
   "fr": "Accepter ({v1})",
   "en": "Accept ({v1})",
   "es": "Aceptar ({v1})",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:807"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:808"
  },
  {
   "fr": "Co-gestionnaire",
   "en": "co-manager",
   "es": "Cogestor",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:807"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:808"
  },
  {
   "fr": "Aucun utilisateur trouvé.",
   "en": "No one found.",
   "es": "No se ha encontrado a nadie.",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:901"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:902"
  },
  {
   "fr": "Déjà ami",
   "en": "Already friends",
   "es": "Ya sois amigos",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:931"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:932"
  },
  {
   "fr": "⏳ Envoyée",
   "en": "⏳ Sent",
   "es": "⏳ Enviada",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:940"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:941"
  },
  {
   "fr": "Inviter",
   "en": "Invite",
   "es": "Invitar",
-  "ou": "lib/features/friends/presentation/friends_screen.dart:950"
+  "ou": "lib/features/friends/presentation/friends_screen.dart:951"
  },
  {
   "fr": "Sans nom",
@@ -22548,12 +22566,6 @@
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:1208"
  },
  {
-  "fr": "Recommencer",
-  "en": "Start again",
-  "es": "Empezar de nuevo",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:1221"
- },
- {
   "fr": "Quel est votre budget maximum ?",
   "en": "What is your maximum budget?",
   "es": "¿Cuál es tu presupuesto máximo?",
@@ -23571,49 +23583,67 @@
   "fr": "Comparateur Spider Radar",
   "en": "Spider Radar Comparator",
   "es": "Comparador en radar",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:107"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:108"
  },
  {
   "fr": "Profil Blancs (Beurré, Minéralité, Vivacité, Douceur...)",
   "en": "White Profile (Buttery, Minerality, Crispness, Sweetness...)",
   "es": "Perfil de blancos (mantecoso, mineralidad, viveza, dulzor...)",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:112"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:113"
  },
  {
   "fr": "Profil Rouges (Tannins, Puissance, Baies, Élevage...)",
   "en": "Red Profile (Tannins, Power, Berries, Oak aging...)",
   "es": "Perfil de tintos (taninos, potencia, bayas, crianza...)",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:113"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:114"
  },
  {
   "fr": "Rouges ({reds_length})",
   "en": "Reds ({reds_length})",
   "es": "Tintos ({reds_length})",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:134"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:135"
  },
  {
   "fr": "Autres ({n})",
   "en": "Others ({n})",
   "es": "Otros ({n})",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:139"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:140"
  },
  {
   "fr": "Aucun vin sélectionné dans cette couleur.",
   "en": "No wine selected in this style.",
   "es": "No hay ningún vino seleccionado de este color.",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:173"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:174"
+ },
+ {
+  "fr": "Pas de tracé pour {noms} : la carte ne dit rien de son goût.",
+  "en": "No outline for {noms}: the list says nothing about its taste.",
+  "es": "Sin trazo para {noms}: la carta no dice nada de su sabor.",
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:183"
+ },
+ {
+  "fr": "Pas de tracé pour {noms} : la carte ne dit rien de leur goût.",
+  "en": "No outline for {noms}: the list says nothing about their taste.",
+  "es": "Sin trazo para {noms}: la carta no dice nada de su sabor.",
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:185"
+ },
+ {
+  "fr": "{noms} ont presque le même profil : leurs tracés se superposent.",
+  "en": "{noms} have almost the same profile: their outlines overlap.",
+  "es": "{noms} tienen casi el mismo perfil: sus trazos se superponen.",
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:188"
  },
  {
   "fr": "Axes Blancs : Minéralité • Vivacité • Fleurs • Beurré & Rondeur • Boisé • Douceur • Puissance",
   "en": "White Axes: Minerality • Crispness • Floral • Buttery & Round • Oak • Sweetness • Body",
   "es": "Ejes de blancos: mineralidad • viveza • flores • mantecoso y redondez • madera • dulzor • potencia",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:202"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:220"
  },
  {
   "fr": "Axes Rouges : Tannins • Puissance • Acidité • Baies • Élevage • Minéralité • Persistance",
   "en": "Red Axes: Tannins • Body • Acidity • Berries • Oak Aging • Minerality • Finish",
   "es": "Ejes de tintos: taninos • potencia • acidez • bayas • crianza • mineralidad • persistencia",
-  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:203"
+  "ou": "lib/features/menu_scan/presentation/menu_wine_compare_sheet.dart:221"
  },
  {
   "fr": "Impossible d'ouvrir ce verre : réessayez.",

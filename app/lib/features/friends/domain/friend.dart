@@ -12,7 +12,12 @@ class Friend {
   final TasteProfile tasteProfile;
   final String status; // 'accepted', 'pending', 'declined'
   final bool isOutgoing; // True if current user requested the friendship
-  final String cellarAccessRole; // 'none', 'viewer', 'editor', 'owner'
+  final String cellarAccessRole; // 'none', 'viewer', 'editor', 'owner' — mon accès à SA cave
+
+  /// Son accès à MA cave (une cave que je possède ou administre) : 'none', 'viewer', 'editor', 'admin'.
+  /// `cellarAccessRole` dit l'inverse ; le bouton « Partager ma cave » le lisait, et proposait de partager
+  /// une cave déjà partagée (retour du 07/12).
+  final String roleDansMaCave;
   final String? friendCellarId;
   final String? friendCellarName;
   final DateTime? createdAt;
@@ -29,6 +34,7 @@ class Friend {
     this.status = 'accepted',
     this.isOutgoing = false,
     this.cellarAccessRole = 'none',
+    this.roleDansMaCave = 'none',
     this.friendCellarId,
     this.friendCellarName,
     this.createdAt,
@@ -37,6 +43,7 @@ class Friend {
   String get handle => '@${username.replaceAll('@', '')}';
   bool get isAccepted => status == 'accepted';
   bool get hasCellarAccess => cellarAccessRole == 'viewer' || cellarAccessRole == 'editor' || cellarAccessRole == 'owner';
+  bool get aAccesAMaCave => roleDansMaCave != 'none';
   bool get canWriteCellar => cellarAccessRole == 'editor' || cellarAccessRole == 'owner';
 
   factory Friend.fromJson(Map<String, dynamic> json) {
@@ -68,6 +75,7 @@ class Friend {
       status: json['status'] as String? ?? 'accepted',
       isOutgoing: json['is_outgoing'] as bool? ?? false,
       cellarAccessRole: json['cellar_access_role'] as String? ?? 'none',
+      roleDansMaCave: json['role_dans_ma_cave'] as String? ?? 'none',
       friendCellarId: json['friend_cellar_id'] as String?,
       friendCellarName: json['friend_cellar_name'] as String?,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
@@ -80,6 +88,7 @@ class Friend {
         'status': status,
         'is_outgoing': isOutgoing,
         'cellar_access_role': cellarAccessRole,
+        'role_dans_ma_cave': roleDansMaCave,
         if (friendCellarId != null) 'friend_cellar_id': friendCellarId,
         if (friendCellarName != null) 'friend_cellar_name': friendCellarName,
         'created_at': createdAt?.toIso8601String(),
@@ -106,6 +115,7 @@ class Friend {
     String? status,
     bool? isOutgoing,
     String? cellarAccessRole,
+    String? roleDansMaCave,
     String? friendCellarId,
     String? friendCellarName,
     DateTime? createdAt,
@@ -122,6 +132,7 @@ class Friend {
         status: status ?? this.status,
         isOutgoing: isOutgoing ?? this.isOutgoing,
         cellarAccessRole: cellarAccessRole ?? this.cellarAccessRole,
+        roleDansMaCave: roleDansMaCave ?? this.roleDansMaCave,
         friendCellarId: friendCellarId ?? this.friendCellarId,
         friendCellarName: friendCellarName ?? this.friendCellarName,
         createdAt: createdAt ?? this.createdAt,

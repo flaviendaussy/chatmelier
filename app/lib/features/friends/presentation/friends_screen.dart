@@ -464,14 +464,15 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                       Expanded(
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: friend.hasCellarAccess ? const Color(0xFF10B981) : const Color(0xFF8B1E3F),
+                            backgroundColor: friend.aAccesAMaCave ? const Color(0xFF10B981) : const Color(0xFF8B1E3F),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             padding: const EdgeInsets.symmetric(vertical: 8),
                           ),
-                          icon: Icon(friend.hasCellarAccess ? Icons.check_circle : Icons.card_giftcard, size: 16),
+                          icon: Icon(friend.aAccesAMaCave ? Icons.check_circle : Icons.card_giftcard, size: 16),
                           label: Text(
-                            friend.hasCellarAccess ? tr('Accès Partagé', 'Shared access') : tr('Partager ma cave', 'Share my cellar'),
+                            // Ma cave lui est-elle déjà ouverte ? (et non la sienne à moi : 07/12)
+                            friend.aAccesAMaCave ? tr('Cave partagée', 'Cellar shared') : tr('Partager ma cave', 'Share my cellar'),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => _showGrantCellarDialog(friend),
@@ -489,7 +490,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
   }
 
   void _showGrantCellarDialog(Friend friend) {
-    String selectedRole = friend.cellarAccessRole == 'editor' ? 'editor' : 'viewer';
+    String selectedRole = friend.roleDansMaCave == 'editor' || friend.roleDansMaCave == 'admin' ? 'editor' : 'viewer';
     final messenger = ScaffoldMessenger.of(context);
 
     // Sans cave à soi (ni cave dont on est administrateur), il n'y a rien à partager :

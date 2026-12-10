@@ -37,6 +37,7 @@ import '../data/post_tasting_notification_service.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../cellar/domain/type_de_vin.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
@@ -1514,34 +1515,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final b = filteredList[index];
-                        final wine = b['wines'] as Map<String, dynamic>? ?? {};
-                        final wineName = wine['name'] ?? 'Vin';
-                        final vintage = wine['vintage'] != null ? ' (${wine['vintage']})' : '';
-                        final producer = wine['producer'] ?? tr('Domaine inconnu', 'Unknown estate');
-                        final qty = b['quantity'] as int? ?? 1;
-
-                        return Card(
-                          elevation: 1,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          child: ListTile(
-                            leading: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primaryContainer.withAlpha(80),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(Icons.wine_bar, color: theme.colorScheme.primary),
-                            ),
-                            title: Text('$wineName$vintage', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text(l10n?.checkoutStockRemaining(producer, qty) ?? (qty > 1
-                                    ? tr('{producer} • En stock : {qty} bouteilles', '{producer} • In stock: {qty} bottles', {'producer': producer, 'qty': qty})
-                                    : tr('{producer} • En stock : {qty} bouteille', '{producer} • In stock: {qty} bottle', {'producer': producer, 'qty': qty}))),
-                            trailing: FilledButton.tonal(
-                              onPressed: () => setState(() => _selectedBottle = b),
-                              child: Text(l10n?.bottleDetailDrinkButton ?? tr('Déguster', 'Taste')),
-                            ),
-                          ),
-                        );
+                        return LigneASortir(bouteille: b, onTap: () => setState(() => _selectedBottle = b));
                       },
                     ),
             ),
@@ -2692,3 +2666,90 @@ class _WineStorytellingSheetState extends ConsumerState<_WineStorytellingSheet> 
   }
 }
 
+/// Une bouteille de la liste « Déguster & Sortir » (02/12 : « cette vue est très moche » — un bouton large
+/// écrasait le nom sur trois ou quatre lignes, et le domaine répétait le nom). Toute la carte se touche ; le
+/// nom prend la largeur ; une pastille dit la couleur, ou que c'est un spiritueux.
+class LigneASortir extends StatelessWidget {
+  final Map<String, dynamic> bouteille;
+  final VoidCallback onTap;
+
+  const LigneASortir({super.key, required this.bouteille, required this.onTap});
+
+  static (Color, IconData) _teinte(String type) {
+    final t = type.toLowerCase();
+    if (!TypeDeVin.estUnVin(t)) return (const Color(0xFF8D8D8D), Icons.liquor);
+    if (t.contains('blanc') || t.contains('white')) return (const Color(0xFFE6C65C), Icons.wine_bar);
+    if (t.contains('ros')) return (const Color(0xFFF48FB1), Icons.wine_bar);
+    if (t.contains('spark') || t.contains('effervescent')) return (const Color(0xFFD4AF37), Icons.celebration);
+    if (t.contains('moelleux') || t.contains('liquoreux') || t.contains('sweet') || t.contains('dessert')) {
+      return (const Color(0xFFC77C02), Icons.wine_bar);
+    }
+    return (const Color(0xFF9B1B30), Icons.wine_bar);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final vin = bouteille['wines'] as Map<String, dynamic>? ?? const {};
+    final nom = (vin['name'] as String?)?.trim().isNotEmpty == true ? (vin['name'] as String).trim() : tr('Vin', 'Wine');
+    final domaine = (vin['producer'] as String?)?.trim() ?? '';
+    final millesime = vin['vintage'];
+    final quantite = bouteille['quantity'] as int? ?? 1;
+    final (couleur, icone) = _teinte((vin['type'] ?? vin['wine_type'] ?? 'red').toString());
+    // Le domaine qui répète le nom (« Château Musset Chevalier » des deux côtés) ne se dit qu'une fois.
+    final repete = domaine.isEmpty || nom.toLowerCase().contains(domaine.toLowerCase());
+    final detail = [
+      if (!repete) domaine,
+      if (millesime != null) '$millesime',
+    ].join(' · ');
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        label: tr('Sortir {vin}', 'Take out {vin}', {'vin': nom}),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: couleur.withAlpha(45), borderRadius: BorderRadius.circular(10)),
+                  child: Icon(icone, color: accentLisible(context, couleur), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(nom, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                      if (detail.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                        ),
+                    ],
+                  ),
+                ),
+                if (quantite > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text('×$quantite', style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  ),
+                Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

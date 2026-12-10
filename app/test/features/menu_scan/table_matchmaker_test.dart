@@ -1,6 +1,7 @@
 import 'package:chatmelier/features/auth/domain/wine_taste_radar.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_table_matcher_engine.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
+import 'package:chatmelier/features/menu_scan/domain/questions_par_axe.dart';
 import 'package:chatmelier/features/menu_scan/domain/table_matchmaker.dart';
 import 'package:chatmelier/features/menu_scan/presentation/table_matchmaker_sheet.dart';
 import 'package:chatmelier/features/sommelier/domain/guest_matcher_engine.dart';
@@ -83,25 +84,50 @@ void main() {
     expect(relu.avis, {'barolo__domaine__0__red': 'adore'});
   });
 
-  testWidgets('la feuille rend les avis donnés, et explique le blanc à l\'amateur de rouge', (tester) async {
+  // Des rouges souples et charpentés, pour que les tanins départagent.
+  final carteAxes = [...carte, vin('Fleurie', 'red', tanins: 3)];
+
+  test('questions par axe (07/12) : la couleur d\'abord, puis ce qui sépare encore les vins', () {
+    final premiere = QuestionsParAxe.prochaine(carteAxes, const {});
+    expect(premiere?.id, 'color_red');
+    // Oui au rouge : les tanins départagent les rouges ; le rosé et les bulles ne se posent plus.
+    final ensuite = QuestionsParAxe.prochaine(carteAxes, const {'color_red': ReponseDAxe.oui});
+    expect(ensuite?.id, 'tannins');
+  });
+
+  test('rien n\'est écarté : un « non » au rouge éloigne les rouges sans les fermer', () {
+    final reponses = {'color_red': ReponseDAxe.non, 'minerality': ReponseDAxe.oui};
+    final avis = QuestionsParAxe.avisSurLesVins(carte, reponses);
+    final sancerre = carte.firstWhere((w) => w.name == 'Sancerre');
+    final barolo = carte.first;
+    expect(avis[sancerre.cacheKey], AvisDeTable.adore, reason: 'blanc vif : deux réponses en sa faveur');
+    expect(avis[barolo.cacheKey], AvisDeTable.non, reason: 'rouge et pas vif : tout contre');
+    // Une seule réponse ne fait pas adorer : le rouge dit seul donne « ça me va ».
+    expect(QuestionsParAxe.avis(barolo, const {'color_red': ReponseDAxe.oui}), AvisDeTable.ok);
+    // « Peu importe » ne dit rien.
+    expect(QuestionsParAxe.avis(barolo, const {'color_red': ReponseDAxe.peuImporte}), isNull);
+  });
+
+  test('les tanins ne parlent que des rouges', () {
+    final sancerre = carte.firstWhere((w) => w.name == 'Sancerre');
+    expect(QuestionsParAxe.avis(sancerre, const {'tannins': ReponseDAxe.non}), isNull);
+    final chinon = carte.firstWhere((w) => w.name == 'Chinon');
+    expect(QuestionsParAxe.avis(chinon, const {'tannins': ReponseDAxe.oui}), AvisDeTable.ok);
+  });
+
+  testWidgets('la feuille pose des questions par axe et rend un avis sur chaque vin', (tester) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     Map<String, AvisDeTable>? rendus;
-    final sancerre = carte.firstWhere((w) => w.name == 'Sancerre');
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(
             child: ElevatedButton(
               onPressed: () async {
-                rendus = await TableMatchmakerSheet.show(
-                  context,
-                  candidats: [carte.first, sancerre],
-                  moi: amateurDeRouge,
-                  isFr: false,
-                );
+                rendus = await TableMatchmakerSheet.show(context, candidats: carteAxes, moi: amateurDeRouge, isFr: false);
               },
               child: const Text('ouvrir'),
             ),
@@ -112,20 +138,21 @@ void main() {
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('You prefer rouge'), findsNothing, reason: 'pas d\'explication pour un rouge');
-    await tester.tap(find.text('Love it'));
+    expect(find.text('Craving Red wine tonight?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('reponse-oui')));
+    await tester.pumpAndSettle();
+    expect(find.text('Looking for Tannins & Structure?'), findsOneWidget);
+    // Glisser à droite vaut oui.
+    await tester.drag(find.byKey(const ValueKey('question-d-axe')), const Offset(300, 0));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('You prefer'), findsOneWidget);
-    await tester.tap(find.text('Rather not'));
+    // Fermer en cours de route rend déjà les avis.
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('See the table\'s choice'));
-    await tester.pumpAndSettle();
-
-    expect(rendus, {
-      carte.first.cacheKey: AvisDeTable.adore,
-      sancerre.cacheKey: AvisDeTable.plutotPas,
-    });
+    final barolo = carte.first;
+    final sancerre = carte.firstWhere((w) => w.name == 'Sancerre');
+    expect(rendus?[barolo.cacheKey], AvisDeTable.adore);
+    expect(rendus?[sancerre.cacheKey], AvisDeTable.non);
   });
 }

@@ -545,7 +545,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     final moi = _moiATable();
     final avis = await TableMatchmakerSheet.show(
       context,
-      candidats: TableMatchmaker.candidats(menu.wines, _guests),
+      candidats: TableMatchmaker.candidats(menu.wines, _guests, nombre: 40),
       moi: moi,
       isFr: _isFr,
       avisDeja: _mesAvis,

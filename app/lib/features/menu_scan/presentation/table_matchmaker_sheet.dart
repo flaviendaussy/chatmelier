@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../domain/menu_wine.dart';
+import '../domain/questions_par_axe.dart';
 import '../domain/table_matchmaker.dart';
 import '../../../shared/utils/langue.dart';
 
-/// Le matchmaker de la table : un vin après l'autre, un avis par vin, rien n'est écarté.
+/// Le matchmaker de la table : quelques questions par axe (rouge ou pas, tannique ou pas, frais ou pas…),
+/// comme le matchmaker seul — plus un vin après l'autre (retour du 07/12). Rien n'est écarté : les réponses
+/// deviennent un avis sur chacun des [candidats], que le consensus pèse comme avant.
 ///
-/// Rend les avis donnés (clé du vin → avis), même si l'on ferme avant la fin : trois
-/// avis aident déjà la table.
+/// Rend les avis (clé du vin → avis), même si l'on ferme avant la fin : deux réponses aident déjà la
+/// table. Fermer sans avoir répondu rend les avis d'avant.
 class TableMatchmakerSheet extends StatefulWidget {
   final List<MenuWine> candidats;
   final GuestProfile moi;
@@ -45,25 +48,33 @@ class TableMatchmakerSheet extends StatefulWidget {
 }
 
 class _TableMatchmakerSheetState extends State<TableMatchmakerSheet> {
-  late final Map<String, AvisDeTable> _avis = {...widget.avisDeja};
-  int _index = 0;
+  final Map<String, ReponseDAxe> _reponses = {};
+  late QuestionDAxe? _question = QuestionsParAxe.prochaine(widget.candidats, _reponses);
+  double _glisse = 0;
 
   static const _or = Color(0xFFD4AF37);
   static const _bordeaux = Color(0xFF8B1E3F);
 
-  void _donner(AvisDeTable? avis) {
-    final vin = widget.candidats[_index];
+  /// Les avis que valent les réponses ; ceux d'avant tant qu'on n'a rien répondu.
+  Map<String, AvisDeTable> get _avis =>
+      _reponses.isEmpty ? widget.avisDeja : QuestionsParAxe.avisSurLesVins(widget.candidats, _reponses);
+
+  void _repondre(ReponseDAxe r) {
+    final q = _question;
+    if (q == null) return;
     setState(() {
-      if (avis != null) _avis[vin.cacheKey] = avis;
-      _index++;
+      _reponses[q.id] = r;
+      _question = QuestionsParAxe.prochaine(widget.candidats, _reponses);
+      _glisse = 0;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final fr = widget.isFr;
-    final total = widget.candidats.length;
-    final fini = _index >= total;
+    final q = _question;
+    // La barre avance d'une question sur le maximum ; elle se remplit quand il n'y a plus rien à demander.
+    final avancee = q == null ? 1.0 : _reponses.length / QuestionsParAxe.nombreMax;
 
     return PopScope(
       canPop: false,
@@ -100,17 +111,14 @@ class _TableMatchmakerSheetState extends State<TableMatchmakerSheet> {
                 ],
               ),
               Text(
-                trSi(fr, 'Rien n\'est écarté : votre avis sur chaque vin aide la table à trouver celui qui plaira à tous.', 'Nothing is ruled out: your view on each wine helps the table find the one everyone enjoys.'),
+                trSi(fr, 'Rien n\'est écarté : vos réponses rapprochent ou éloignent chaque vin, et la table trouve celui qui plaira à tous.',
+                    'Nothing is ruled out: your answers bring each wine closer or push it away, and the table finds the one everyone enjoys.'),
                 style: const TextStyle(color: Colors.white60, fontSize: 12.5),
               ),
               const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value: total == 0 ? 1 : _index / total,
-                color: _or,
-                backgroundColor: Colors.white12,
-              ),
+              LinearProgressIndicator(value: avancee, color: _or, backgroundColor: Colors.white12),
               const SizedBox(height: 16),
-              if (fini) ..._merci(fr) else ..._carteDuVin(widget.candidats[_index], fr, total),
+              if (q == null) ..._merci(fr) else ..._carteDeLaQuestion(q, fr),
             ],
           ),
         ),
@@ -118,114 +126,104 @@ class _TableMatchmakerSheetState extends State<TableMatchmakerSheet> {
     );
   }
 
-  List<Widget> _carteDuVin(MenuWine vin, bool fr, int total) {
-    final m = vin.metrics;
-    String n(double v) => '${v.round()}/10';
-    final traits = [
-      if (vin.isRed) '${trSi(fr, 'Tanins', 'Tannins')} ${n(m.tannins)}',
-      '${trSi(fr, 'Fraîcheur', 'Freshness')} ${n(m.acidity)}',
-      '${trSi(fr, 'Corps', 'Body')} ${n(m.body)}',
-      '${trSi(fr, 'Bois', 'Oak')} ${n(m.oak)}',
-    ];
-    final horsCouleur = TableMatchmaker.horsDeSesCouleurs(vin, widget.moi);
-
+  List<Widget> _carteDeLaQuestion(QuestionDAxe q, bool fr) {
+    // Glisser à droite : oui ; à gauche : non (comme le matchmaker seul).
+    const seuil = 90.0;
+    final carte = Container(
+      key: const ValueKey('question-d-axe'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF251C30),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _glisse > 20
+              ? const Color(0xFF2E7D32)
+              : _glisse < -20
+                  ? const Color(0xFFC62828)
+                  : q.couleur.withValues(alpha: 0.6),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(q.icone, color: q.couleur, size: 40),
+          const SizedBox(height: 10),
+          Text(
+            q.titre.dans(fr),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            q.sousTitre.dans(fr),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
     return [
       Text(
-        trSi(fr, 'Vin {v1} sur {total}', 'Wine {v1} of {total}', {'v1': _index + 1, 'total': total}),
+        trSi(fr, 'Question {n}', 'Question {n}', {'n': _reponses.length + 1}),
         style: const TextStyle(color: _or, fontSize: 12, fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF251C30),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: vin.colorIndicator.withValues(alpha: 0.6), width: 1.5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.wine_bar, color: vin.colorIndicator),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    vin.name,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ),
-                if (vin.aUnPrix)
-                  Text(vin.prixAffiche(Localizations.localeOf(context).languageCode == 'fr'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${vin.producer} • ${vin.vintage ?? 'NM'} • ${vin.appellation ?? vin.region ?? ''}',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            Text(traits.join(' · '), style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            if ((vin.sommelierComment ?? '').isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                vin.sommelierComment!,
-                style: const TextStyle(color: Colors.white60, fontSize: 12, fontStyle: FontStyle.italic),
-              ),
-            ],
-          ],
+      GestureDetector(
+        onHorizontalDragUpdate: (d) => setState(() => _glisse += d.delta.dx),
+        onHorizontalDragEnd: (_) {
+          if (_glisse > seuil) {
+            _repondre(ReponseDAxe.oui);
+          } else if (_glisse < -seuil) {
+            _repondre(ReponseDAxe.non);
+          } else {
+            setState(() => _glisse = 0);
+          }
+        },
+        child: Transform.translate(
+          offset: Offset(_glisse, 0),
+          child: Transform.rotate(angle: _glisse / 1200, child: carte),
         ),
       ),
-      // Au moment où un vin d'une autre couleur arrive, on dit pourquoi on en parle encore.
-      if (horsCouleur) ...[
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: _or.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _or.withValues(alpha: 0.4)),
-          ),
-          child: Text(
-            TableMatchmaker.pourquoiCeVin(vin, widget.moi, fr),
-            style: const TextStyle(color: Colors.white, fontSize: 12.5),
-          ),
-        ),
-      ],
       const SizedBox(height: 14),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 3.4,
+      Row(
         children: [
-          for (final (avis, icone, couleur) in const [
-            (AvisDeTable.adore, Icons.favorite, _bordeaux),
-            (AvisDeTable.ok, Icons.thumb_up_alt_outlined, Color(0xFF2E7D32)),
-            (AvisDeTable.plutotPas, Icons.thumb_down_alt_outlined, Color(0xFF8D6E63)),
-            (AvisDeTable.non, Icons.close, Color(0xFF616161)),
-          ])
-            FilledButton.icon(
+          Expanded(
+            child: FilledButton.icon(
+              key: const ValueKey('reponse-non'),
               style: FilledButton.styleFrom(
-                backgroundColor: couleur,
+                backgroundColor: const Color(0xFF616161),
                 foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: () => _donner(avis),
-              icon: Icon(icone, size: 18),
-              label: Text(avis.libelle(fr), style: const TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: () => _repondre(ReponseDAxe.non),
+              icon: const Icon(Icons.close, size: 18),
+              label: Text(trSi(fr, 'Non', 'No'), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton.icon(
+              key: const ValueKey('reponse-oui'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _bordeaux,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _repondre(ReponseDAxe.oui),
+              icon: const Icon(Icons.favorite, size: 18),
+              label: Text(trSi(fr, 'Oui', 'Yes'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
         ],
       ),
       Center(
         child: TextButton(
-          onPressed: () => _donner(null),
-          child: Text(trSi(fr, 'Passer ce vin', 'Skip this wine'), style: const TextStyle(color: Colors.white54)),
+          key: const ValueKey('reponse-peu-importe'),
+          onPressed: () => _repondre(ReponseDAxe.peuImporte),
+          child: Text(trSi(fr, 'Peu importe', 'Don\'t mind'), style: const TextStyle(color: Colors.white54)),
         ),
       ),
     ];
@@ -236,7 +234,9 @@ class _TableMatchmakerSheetState extends State<TableMatchmakerSheet> {
         const SizedBox(height: 10),
         Center(
           child: Text(
-            trSi(fr, 'Merci ! Vos {avis_length} avis partent à la table.', 'Thanks! Your {avis_length} views are on their way to the table.', {'avis_length': _avis.length}),
+            _reponses.isEmpty
+                ? trSi(fr, 'Pas de question à poser sur cette carte.', 'No question to ask about this list.')
+                : trSi(fr, 'Merci ! Vos réponses partent à la table.', 'Thanks! Your answers are on their way to the table.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
           ),

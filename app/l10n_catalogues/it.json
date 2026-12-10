@@ -21252,6 +21252,102 @@
   "ou": "lib/features/menu_scan/domain/palais_saisi.dart:94"
  },
  {
+  "fr": "Envie de vin Rouge ce soir ?",
+  "en": "Craving Red wine tonight?",
+  "it": "Voglia di vino rosso stasera?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:62"
+ },
+ {
+  "fr": "Pour accompagner viandes, charcuteries ou plats généreux.",
+  "en": "To pair with meats, charcuterie, or hearty dishes.",
+  "it": "Per accompagnare carni, salumi o piatti sostanziosi.",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:63"
+ },
+ {
+  "fr": "Plutôt Bulles festives / Champagne ?",
+  "en": "In the mood for Bubbles / Champagne?",
+  "it": "Piuttosto bollicine / Champagne?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:71"
+ },
+ {
+  "fr": "Pour l'apéritif, les célébrations ou la fraîcheur pétillante.",
+  "en": "For aperitifs, celebrations, or crisp effervescence.",
+  "it": "Per l'aperitivo, le feste o la freschezza frizzante.",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:72"
+ },
+ {
+  "fr": "Une envie de Rosé frais & convivial ?",
+  "en": "Fancy a fresh & crisp Rosé?",
+  "it": "Voglia di un rosato fresco e conviviale?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:80"
+ },
+ {
+  "fr": "Idéal pour la détente, cuisine méditerranéenne ou grillades légères.",
+  "en": "Ideal for relaxing, Mediterranean cuisine, or light grills.",
+  "it": "Ideale per rilassarsi, con la cucina mediterranea o grigliate leggere.",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:81"
+ },
+ {
+  "fr": "Amateur de Tannins & Structure ?",
+  "en": "Looking for Tannins & Structure?",
+  "it": "Ti piacciono tannini e struttura?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:89"
+ },
+ {
+  "fr": "Vins charpentés, corsés, matière dense (ex: Bordeaux, Cahors, Syrah).",
+  "en": "Full-bodied, bold wines with firm structure (e.g. Bordeaux, Cahors, Syrah).",
+  "it": "Vini strutturati, corposi, di materia densa (es.: Bordeaux, Cahors, Syrah).",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:90"
+ },
+ {
+  "fr": "Recherche de Minéralité & Vivacité ?",
+  "en": "Seeking Minerality & Crisp Vivacity?",
+  "it": "Cerchi mineralità e vivacità?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:99"
+ },
+ {
+  "fr": "Vins tendus, ciselés, salins (ex: Chablis, Sancerre, Muscadet, Riesling sec).",
+  "en": "Taut, saline, chiseled wines (e.g. Chablis, Sancerre, Muscadet, dry Riesling).",
+  "it": "Vini tesi, cesellati, sapidi (es.: Chablis, Sancerre, Muscadet, Riesling secco).",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:100"
+ },
+ {
+  "fr": "Caractère Beurré, Brioché & Gourmand ?",
+  "en": "Rich Butteriness & Brioche Notes?",
+  "it": "Carattere burroso, di brioche e goloso?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:108"
+ },
+ {
+  "fr": "Vins opulents avec élevage soigné (ex: Meursault, grands Chardonnay, Viognier).",
+  "en": "Opulent wines with gentle oak aging (e.g. Meursault, fine Chardonnay, Viognier).",
+  "it": "Vini opulenti con un affinamento curato (es.: Meursault, grandi Chardonnay, Viognier).",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:109"
+ },
+ {
+  "fr": "Fruit Frais, Légèreté & Digestibilité ?",
+  "en": "Fresh Fruit, Lightness & Easy Drinking?",
+  "it": "Frutto fresco, leggerezza e bevibilità?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:118"
+ },
+ {
+  "fr": "Vins gouleyants et aériens, faciles à boire (ex: Pinot Noir léger, Gamay, Loire).",
+  "en": "Glou-glou, delicate wines with buoyant fruit (e.g. light Pinot Noir, Gamay, Loire).",
+  "it": "Vini scorrevoli e aerei, facili da bere (es.: Pinot Noir leggero, Gamay, Loira).",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:119"
+ },
+ {
+  "fr": "Notes Boisées, Toastées & Vanillées ?",
+  "en": "Oaked, Toasty & Vanilla Notes?",
+  "it": "Note di legno, tostate e vanigliate?",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:128"
+ },
+ {
+  "fr": "Élevage en barrique de chêne apportant complexité et rondeur.",
+  "en": "Oak barrel aging delivering depth and spicy warmth.",
+  "it": "Affinamento in barrique di rovere, che porta complessità e rotondità.",
+  "ou": "lib/features/menu_scan/domain/questions_par_axe.dart:129"
+ },
+ {
   "fr": "liquoreux",
   "en": "sweet",
   "it": "dolce",
@@ -22470,34 +22566,10 @@
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:128"
  },
  {
-  "fr": "Envie de vin Rouge ce soir ?",
-  "en": "Craving Red wine tonight?",
-  "it": "Voglia di vino rosso stasera?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:152"
- },
- {
-  "fr": "Pour accompagner viandes, charcuteries ou plats généreux.",
-  "en": "To pair with meats, charcuterie, or hearty dishes.",
-  "it": "Per accompagnare carni, salumi o piatti sostanziosi.",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:154"
- },
- {
   "fr": "Vin Rouge",
   "en": "Red Wine",
   "it": "Vino rosso",
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:158"
- },
- {
-  "fr": "Plutôt Bulles festives / Champagne ?",
-  "en": "In the mood for Bubbles / Champagne?",
-  "it": "Piuttosto bollicine / Champagne?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:170"
- },
- {
-  "fr": "Pour l'apéritif, les célébrations ou la fraîcheur pétillante.",
-  "en": "For aperitifs, celebrations, or crisp effervescence.",
-  "it": "Per l'aperitivo, le feste o la freschezza frizzante.",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:172"
  },
  {
   "fr": "Bulles / Champagne",
@@ -22506,34 +22578,10 @@
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:176"
  },
  {
-  "fr": "Une envie de Rosé frais & convivial ?",
-  "en": "Fancy a fresh & crisp Rosé?",
-  "it": "Voglia di un rosato fresco e conviviale?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:189"
- },
- {
-  "fr": "Idéal pour la détente, cuisine méditerranéenne ou grillades légères.",
-  "en": "Ideal for relaxing, Mediterranean cuisine, or light grills.",
-  "it": "Ideale per rilassarsi, con la cucina mediterranea o grigliate leggere.",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:191"
- },
- {
   "fr": "Vin Rosé",
   "en": "Rosé Wine",
   "it": "Vino rosato",
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:195"
- },
- {
-  "fr": "Amateur de Tannins & Structure ?",
-  "en": "Looking for Tannins & Structure?",
-  "it": "Ti piacciono tannini e struttura?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:208"
- },
- {
-  "fr": "Vins charpentés, corsés, matière dense (ex: Bordeaux, Cahors, Syrah).",
-  "en": "Full-bodied, bold wines with firm structure (e.g. Bordeaux, Cahors, Syrah).",
-  "it": "Vini strutturati, corposi, di materia densa (es.: Bordeaux, Cahors, Syrah).",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:210"
  },
  {
   "fr": "Tannique & Structuré",
@@ -22542,34 +22590,10 @@
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:214"
  },
  {
-  "fr": "Recherche de Minéralité & Vivacité ?",
-  "en": "Seeking Minerality & Crisp Vivacity?",
-  "it": "Cerchi mineralità e vivacità?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:240"
- },
- {
-  "fr": "Vins tendus, ciselés, salins (ex: Chablis, Sancerre, Muscadet, Riesling sec).",
-  "en": "Taut, saline, chiseled wines (e.g. Chablis, Sancerre, Muscadet, dry Riesling).",
-  "it": "Vini tesi, cesellati, sapidi (es.: Chablis, Sancerre, Muscadet, Riesling secco).",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:242"
- },
- {
   "fr": "Minéral & Vif",
   "en": "Mineral & Crisp",
   "it": "Minerale e vivace",
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:246"
- },
- {
-  "fr": "Caractère Beurré, Brioché & Gourmand ?",
-  "en": "Rich Butteriness & Brioche Notes?",
-  "it": "Carattere burroso, di brioche e goloso?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:271"
- },
- {
-  "fr": "Vins opulents avec élevage soigné (ex: Meursault, grands Chardonnay, Viognier).",
-  "en": "Opulent wines with gentle oak aging (e.g. Meursault, fine Chardonnay, Viognier).",
-  "it": "Vini opulenti con un affinamento curato (es.: Meursault, grandi Chardonnay, Viognier).",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:273"
  },
  {
   "fr": "Beurré & Rond",
@@ -22578,34 +22602,10 @@
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:277"
  },
  {
-  "fr": "Fruit Frais, Légèreté & Digestibilité ?",
-  "en": "Fresh Fruit, Lightness & Easy Drinking?",
-  "it": "Frutto fresco, leggerezza e bevibilità?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:302"
- },
- {
-  "fr": "Vins gouleyants et aériens, faciles à boire (ex: Pinot Noir léger, Gamay, Loire).",
-  "en": "Glou-glou, delicate wines with buoyant fruit (e.g. light Pinot Noir, Gamay, Loire).",
-  "it": "Vini scorrevoli e aerei, facili da bere (es.: Pinot Noir leggero, Gamay, Loira).",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:304"
- },
- {
   "fr": "Léger & Fruité",
   "en": "Light & Fruity",
   "it": "Leggero e fruttato",
   "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:308"
- },
- {
-  "fr": "Notes Boisées, Toastées & Vanillées ?",
-  "en": "Oaked, Toasty & Vanilla Notes?",
-  "it": "Note di legno, tostate e vanigliate?",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:324"
- },
- {
-  "fr": "Élevage en barrique de chêne apportant complexité et rondeur.",
-  "en": "Oak barrel aging delivering depth and spicy warmth.",
-  "it": "Affinamento in barrique di rovere, che porta complessità e rotondità.",
-  "ou": "lib/features/menu_scan/presentation/menu_matchmaker_sheet.dart:326"
  },
  {
   "fr": "Boisé & Fût",
@@ -23379,193 +23379,193 @@
   "fr": "Moi (hôte)",
   "en": "Me (host)",
   "it": "Io (padrone di casa)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:516"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:517"
  },
  {
   "fr": "Revoir mes {n} avis",
   "en": "Review my {n} views",
   "it": "Rivedi i miei {n} pareri",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1137"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1138"
  },
  {
   "fr": "Ce que mange {name} (le plus proche)",
   "en": "What {name} is eating (closest match)",
   "it": "Cosa mangia {name} (il più vicino)",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:335"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:336"
  },
  {
   "fr": "Le plat compte pour un tiers dans son vote ; ses goûts restent l'essentiel.",
   "en": "The dish counts for about a third of their vote; their taste still comes first.",
   "it": "Il piatto conta per circa un terzo del suo voto; i suoi gusti restano l'essenziale.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:343"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:344"
  },
  {
   "fr": "Rien de particulier",
   "en": "Nothing in particular",
   "it": "Niente di particolare",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:355"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:356"
  },
  {
   "fr": "Mes amis",
   "en": "My friends",
   "it": "I miei amici",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:643"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:644"
  },
  {
   "fr": "Ajouter un convive à table",
   "en": "Add a guest to the table",
   "it": "Aggiungi un commensale",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:685"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:686"
  },
  {
   "fr": "Prénom du convive",
   "en": "Guest's first name",
   "it": "Nome del commensale",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:695"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:696"
  },
  {
   "fr": "Profil / Préférences :",
   "en": "Profile / Preferences:",
   "it": "Profilo / preferenze:",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:703"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:704"
  },
  {
   "fr": "🍷 Curieux & Éclectique",
   "en": "🍷 Curious & eclectic",
   "it": "🍷 Curioso ed eclettico",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:712"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:713"
  },
  {
   "fr": "🧱 Grands Rouges Puissants & Tanniques",
   "en": "🧱 Big, powerful, tannic reds",
   "it": "🧱 Grandi rossi potenti e tannici",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:715"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:716"
  },
  {
   "fr": "⚡ Blancs Tendus, Frais & Minéraux",
   "en": "⚡ Taut, crisp, mineral whites",
   "it": "⚡ Bianchi tesi, freschi e minerali",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:717"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:718"
  },
  {
   "fr": "🍯 Blancs tendres ou doux",
   "en": "🍯 Off-dry and sweet whites",
   "it": "🍯 Bianchi amabili o dolci",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:718"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:719"
  },
  {
   "fr": "🍒 Rouges Fruit Croquant & Souples",
   "en": "🍒 Crunchy, supple fruity reds",
   "it": "🍒 Rossi morbidi dal frutto croccante",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:720"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:721"
  },
  {
   "fr": "🕊️ Aversion stricte aux tanins durs",
   "en": "🕊️ No firm tannins at all",
   "it": "🕊️ Nessuna tolleranza per i tannini duri",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:722"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:723"
  },
  {
   "fr": "Ajouter à table",
   "en": "Add to table",
   "it": "Aggiungi al tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:750"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:751"
  },
  {
   "fr": "Ouverture de la table…",
   "en": "Opening the table…",
   "it": "Apertura del tavolo…",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:909"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:910"
  },
  {
   "fr": "Table Chatmelier — code {codeServeur}",
   "en": "Chatmelier table — code {codeServeur}",
   "it": "Tavolo Chatmelier — codice {codeServeur}",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:924"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:925"
  },
  {
   "fr": "Table Chatmelier",
   "en": "Chatmelier table",
   "it": "Tavolo Chatmelier",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:925"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:926"
  },
  {
   "fr": "Ajouter quelqu'un à la main",
   "en": "Add someone by hand",
   "it": "Aggiungi qualcuno a mano",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:938"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:939"
  },
  {
   "fr": "Tous les prix",
   "en": "All prices",
   "it": "Tutti i prezzi",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:986"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:987"
  },
  {
   "fr": "Aucune bouteille sous {budget} sur cette carte.",
   "en": "No bottle under {budget} on this list.",
   "it": "Nessuna bottiglia sotto {budget} in questa carta.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1040"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1041"
  },
  {
   "fr": "Retirer la limite",
   "en": "Remove limit",
   "it": "Rimuovi il limite",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1061"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1062"
  },
  {
   "fr": "On ouvre celle-ci",
   "en": "We'll open this one",
   "it": "Apriamo questa",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1089"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1090"
  },
  {
   "fr": "On prend celle-ci",
   "en": "We'll take this one",
   "it": "Prendiamo questa",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1089"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1090"
  },
  {
   "fr": "On ouvre les deux",
   "en": "We'll open both",
   "it": "Apriamo entrambe",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1107"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1108"
  },
  {
   "fr": "On prend les deux",
   "en": "We'll take both",
   "it": "Prendiamo entrambe",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1107"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1108"
  },
  {
   "fr": "Vos goûts viennent de votre palais ; le plat pèse sur le choix.",
   "en": "Your tastes come from your palate; the dish weighs on the choice.",
   "it": "I tuoi gusti vengono dal tuo palato; il piatto pesa sulla scelta.",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1215"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1216"
  },
  {
   "fr": "Ce qu'il mange",
   "en": "What they're eating",
   "it": "Cosa mangia",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1270"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1271"
  },
  {
   "fr": "Retirer de la table",
   "en": "Remove from the table",
   "it": "Togli dal tavolo",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1276"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1277"
  },
  {
   "fr": "Viens choisir avec nous la bouteille de ce soir dans ma cave, sur Chatmelier ! ",
   "en": "Come and choose tonight's bottle from my cellar with us, on Chatmelier! ",
   "it": "Vieni a scegliere con noi la bottiglia di stasera nella mia cantina, su Chatmelier! ",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1313"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1314"
  },
  {
   "fr": "{appel}Code : {codeServeur} — ou clique ici : {lien}",
   "en": "{appel}Code: {codeServeur} — or tap here: {lien}",
   "it": "{appel}Codice: {codeServeur}, oppure tocca qui: {lien}",
-  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1317"
+  "ou": "lib/features/menu_scan/presentation/menu_table_consensus_sheet.dart:1318"
  },
  {
   "fr": "Comparateur Spider Radar",
@@ -23754,9 +23754,9 @@
   "ou": "lib/features/menu_scan/presentation/options_du_comptoir_sheet.dart:43"
  },
  {
-  "fr": "Chacun dit oui ou non à chaque vin, sur son téléphone.",
-  "en": "Everyone says yes or no to each wine, on their own phone.",
-  "it": "Ognuno dice sì o no a ogni vino, sul proprio telefono.",
+  "fr": "Rouge ou pas, tannique ou pas… chacun sur son téléphone.",
+  "en": "Red or not, tannic or not… each on their phone.",
+  "it": "Rosso o no, tannico o no… ognuno sul proprio telefono.",
   "ou": "lib/features/menu_scan/presentation/options_du_comptoir_sheet.dart:44"
  },
  {
@@ -24075,30 +24075,36 @@
   "fr": "Donner son avis",
   "en": "Give your view",
   "it": "Dai il tuo parere",
-  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:91"
+  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:102"
  },
  {
-  "fr": "Rien n'est écarté : votre avis sur chaque vin aide la table à trouver celui qui plaira à tous.",
-  "en": "Nothing is ruled out: your view on each wine helps the table find the one everyone enjoys.",
-  "it": "Non si scarta nulla: il tuo parere su ogni vino aiuta il tavolo a trovare quello che piacerà a tutti.",
-  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:103"
+  "fr": "Rien n'est écarté : vos réponses rapprochent ou éloignent chaque vin, et la table trouve celui qui plaira à tous.",
+  "en": "Nothing is ruled out: your answers bring each wine closer or push it away, and the table finds the one everyone enjoys.",
+  "it": "Nulla viene escluso: le sue risposte avvicinano o allontanano ogni vino, e il tavolo trova quello che piacerà a tutti.",
+  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:114"
  },
  {
-  "fr": "Vin {v1} sur {total}",
-  "en": "Wine {v1} of {total}",
-  "it": "Vino {v1} di {total}",
-  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:134"
+  "fr": "Question {n}",
+  "en": "Question {n}",
+  "it": "Domanda {n}",
+  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:168"
  },
  {
-  "fr": "Passer ce vin",
-  "en": "Skip this wine",
-  "it": "Salta questo vino",
-  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:228"
+  "fr": "Peu importe",
+  "en": "Don't mind",
+  "it": "Indifferente",
+  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:226"
  },
  {
-  "fr": "Merci ! Vos {avis_length} avis partent à la table.",
-  "en": "Thanks! Your {avis_length} views are on their way to the table.",
-  "it": "Grazie! I tuoi {avis_length} pareri partono verso il tavolo.",
+  "fr": "Pas de question à poser sur cette carte.",
+  "en": "No question to ask about this list.",
+  "it": "Nessuna domanda da fare su questa carta.",
+  "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:238"
+ },
+ {
+  "fr": "Merci ! Vos réponses partent à la table.",
+  "en": "Thanks! Your answers are on their way to the table.",
+  "it": "Grazie! Le sue risposte arrivano al tavolo.",
   "ou": "lib/features/menu_scan/presentation/table_matchmaker_sheet.dart:239"
  },
  {
@@ -28353,175 +28359,175 @@
   "fr": "Vérifier l'apogée en ligne",
   "en": "Check the drinking window online",
   "it": "Verificare l'apogeo online",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:237"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:238"
  },
  {
   "fr": "TROP JEUNE",
   "en": "TOO YOUNG",
   "it": "TROPPO GIOVANE",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:258"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:259"
  },
  {
   "fr": "Trop jeune pour être apprécié à son plein potentiel. Laisser reposer en cave.",
   "en": "Too young to be enjoyed at its full potential. Let it rest in cellar.",
   "it": "Troppo giovane per essere apprezzato al massimo del suo potenziale. Lascialo riposare in cantina.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:259"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:260"
  },
  {
   "fr": "EN GARDE",
   "en": "AGING",
   "it": "IN AFFINAMENTO",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:262"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:263"
  },
  {
   "fr": "En période de garde et d'élevage. Le vin affine ses tanins et sa complexité.",
   "en": "In aging and maturation phase. The wine is softening its tannins and developing complexity.",
   "it": "In fase di affinamento e invecchiamento. Il vino affina i suoi tannini e la sua complessità.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:263"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:264"
  },
  {
   "fr": "Actuellement dans sa fenêtre d'apogée idéale ! Équilibre parfait. 🍷",
   "en": "Currently in its ideal drinking peak! Perfect balance. 🍷",
   "it": "Ora nella sua finestra ideale dell'apice! Equilibrio perfetto. 🍷",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:267"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:268"
  },
  {
   "fr": "À BOIRE ⏰",
   "en": "DRINK SOON ⏰",
   "it": "DA BERE ⏰",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:270"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:271"
  },
  {
   "fr": "À consommer prochainement pour profiter de toute sa fraîcheur et de son fruit.",
   "en": "Consume soon to enjoy all of its freshness and fruit expression.",
   "it": "Da consumare presto per goderne tutta la freschezza e il frutto.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:271"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:272"
  },
  {
   "fr": "PASSÉ L'APOGÉE ⚠️",
   "en": "PAST PEAK ⚠️",
   "it": "OLTRE L'APICE ⚠️",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:274"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:275"
  },
  {
   "fr": "Apogée dépassée. À déguster sans tarder pour apprécier les arômes tertiaires.",
   "en": "Past peak. Taste without delay to appreciate tertiary aromas.",
   "it": "Apice superato. Da degustare senza indugio per apprezzarne gli aromi terziari.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:275"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:276"
  },
  {
   "fr": "Il se boit quand on l'ouvre : pas d'apogée à attendre.",
   "en": "Drink it whenever you open it: there is no peak to wait for.",
   "it": "Si beve quando lo si apre: nessun apogeo da attendere.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:279"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:280"
  },
  {
   "fr": "Sans apogée : un spiritueux, une liqueur ou un vin muté oxydatif se boit quand on l'ouvre.",
   "en": "No peak: a spirit, a liqueur or an oxidative fortified wine is ready whenever you open it.",
   "it": "Senza apogeo: un distillato, un liquore o un vino fortificato ossidativo si beve quando lo si apre.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:293"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:294"
  },
  {
   "fr": "PRÊT À BOIRE ✨",
   "en": "READY TO DRINK ✨",
   "it": "PRONTO DA BERE ✨",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:326"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:327"
  },
  {
   "fr": "Sans millésime · À boire d'ici 1 an après achat",
   "en": "Non-vintage · Drink within 1 year of purchase",
   "it": "Senza annata · Da bere entro 1 anno dall'acquisto",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:359"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:360"
  },
  {
   "fr": "Sans millésime · À boire d'ici {n} ans après achat",
   "en": "Non-vintage · Drink within {n} years of purchase",
   "it": "Senza annata · Da bere entro {n} anni dall'acquisto",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:360"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:361"
  },
  {
   "fr": "Assemblage équilibré multi-années",
   "en": "Balanced multi-vintage blend",
   "it": "Assemblaggio equilibrato di più annate",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:365"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:366"
  },
  {
   "fr": "Par définition, les champagnes et vins non millésimés sont commercialisés à leur parfait équilibre par le chef de cave. Ils sont prêts à être savourés dès aujourd'hui sans nécessiter de garde prolongée.",
   "en": "By definition, non-vintage champagnes and wines are released at their perfect balance by the cellar master. They are ready to be enjoyed today without requiring extended cellar aging.",
   "it": "Per definizione, gli champagne e i vini senza annata escono sul mercato al loro equilibrio perfetto, secondo lo chef de cave. Sono pronti da gustare da subito, senza bisogno di un lungo invecchiamento.",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:375"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:376"
  },
  {
   "fr": "Dégustation Idéale",
   "en": "Ideal Tasting",
   "it": "Degustazione ideale",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:394"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:395"
  },
  {
   "fr": "Sans attendre",
   "en": "Without delay",
   "it": "Senza attendere",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:399"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:400"
  },
  {
   "fr": "Bientôt",
   "en": "Soon",
   "it": "Presto",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:401"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:402"
  },
  {
   "fr": "Dès à présent",
   "en": "Ready now",
   "it": "Da subito",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:402"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:403"
  },
  {
   "fr": "Potentiel de cave",
   "en": "Cellar Potential",
   "it": "Potenziale di invecchiamento",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:420"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:421"
  },
  {
   "fr": "1 an après l'achat",
   "en": "1 year after purchase",
   "it": "1 anno dopo l'acquisto",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:424"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:425"
  },
  {
   "fr": "{n} ans après l'achat",
   "en": "{n} years after purchase",
   "it": "{n} anni dopo l'acquisto",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:424"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:425"
  },
  {
   "fr": "Jusqu'en {fin}",
   "en": "Until {fin}",
   "it": "Fino al {fin}",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:425"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:426"
  },
  {
   "fr": "Récolte",
   "en": "Vintage",
   "it": "Vendemmia",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:737"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:738"
  },
  {
   "fr": "Début",
   "en": "Start",
   "it": "Inizio",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:738"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:739"
  },
  {
   "fr": "Fin apogée",
   "en": "Peak ends",
   "it": "Fine apogeo",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:740"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:741"
  },
  {
   "fr": "Fin",
   "en": "End",
   "it": "Fine",
-  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:742"
+  "ou": "lib/shared/widgets/gaussian_drinking_curve.dart:743"
  },
  {
   "fr": "Cépages non renseignés pour cette cuvée.",

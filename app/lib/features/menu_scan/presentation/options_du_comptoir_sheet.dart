@@ -41,7 +41,7 @@ class OptionsDuComptoirSheet extends StatelessWidget {
             option(OptionDuComptoir.avecNosPalais, Icons.groups_rounded, tr('Avec nos palais', 'With our palates'),
                 tr('Chatmelier classe les vins pour toute la table.', 'Chatmelier ranks the wines for the whole table.')),
             option(OptionDuComptoir.enGlissant, Icons.swipe_rounded, tr('En glissant', 'By swiping'),
-                tr('Chacun dit oui ou non à chaque vin, sur son téléphone.', 'Everyone says yes or no to each wine, on their own phone.')),
+                tr('Rouge ou pas, tannique ou pas… chacun sur son téléphone.', 'Red or not, tannic or not… each on their phone.')),
             const Divider(height: 18),
             titre(tr('Noter nos verres à plusieurs', 'Rate our glasses together')),
             option(OptionDuComptoir.noterNosVerres, Icons.local_bar_rounded, tr('Noter chacun nos verres', 'Each rate our glasses'),

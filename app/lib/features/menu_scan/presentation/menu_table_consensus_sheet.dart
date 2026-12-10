@@ -256,7 +256,8 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     if (hote == null) return;
     final avis = await TableMatchmakerSheet.show(
       context,
-      candidats: TableMatchmaker.candidats(_vinsEligibles, _tableGuests),
+      // Les réponses par axe valent pour toute la carte (07/12) : plus seulement huit vins.
+      candidats: TableMatchmaker.candidats(_vinsEligibles, _tableGuests, nombre: 40),
       moi: hote,
       isFr: isFr,
       avisDeja: _avisHote,

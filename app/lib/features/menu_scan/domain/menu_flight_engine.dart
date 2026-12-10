@@ -583,8 +583,19 @@ class MenuFlightEngine {
   static double? prixPourApprendre(MenuWine w) => _prixDuVerre(w).$1 ?? w.bottlePrice;
 
   static (double?, bool) _prixDuVerre(MenuWine w) {
-    if (w.glassPrices.isNotEmpty && w.glassPrices.first.price > 0) {
-      return (w.glassPrices.first.price, false);
+    // 02/12, Vagabond : « regarde les prix par verres, c'est absurde » (42,50 £ et 60 £ le verre). Le premier
+    // prix « au verre » de la carte était pris tel quel, fût-il celui d'une carafe ou d'une bouteille. Le prix
+    // d'un vrai verre (10 à 25 cl, ou sans contenance dite) d'abord ; sinon le plus petit service, ramené à
+    // 15 cl et dit estimé ; et jamais un verre qui coûte plus de la moitié de la bouteille.
+    final prix = [for (final g in w.glassPrices) if (g.price > 0) (g.price, mlDuService(g.format))];
+    final bouteille = (w.bottlePrice ?? 0) > 0 ? w.bottlePrice! : null;
+    bool plausible(double p) => bouteille == null || p <= bouteille * 0.5;
+    final verres = [for (final (p, ml) in prix) if ((ml == null || (ml >= 100 && ml <= 250)) && plausible(p)) p];
+    if (verres.isNotEmpty) return (verres.first, false);
+    final services = [for (final (p, ml) in prix) if (ml != null) (p, ml)]..sort((a, b) => a.$2.compareTo(b.$2));
+    for (final (p, ml) in services) {
+      final verre = double.parse((p * 150 / ml).toStringAsFixed(1));
+      if (plausible(verre)) return (verre, true);
     }
     if (w.bottlePrice != null && w.bottlePrice! > 0) {
       // Une mignonnette d'avion (187 ou 200 ml) est un service, à son prix : son « verre »
@@ -596,6 +607,22 @@ class MenuFlightEngine {
       return (double.parse((w.bottlePrice! * part).toStringAsFixed(1)), true);
     }
     return (null, false);
+  }
+
+  /// La contenance d'un service de la carte, en ml, lue dans son libellé (« 125ml », « 12,5 cl », « 50cl
+  /// carafe », « Bottle ») ; nulle pour un verre sans contenance dite (« Verre », « Glass »).
+  static int? mlDuService(String format) {
+    final f = format.toLowerCase();
+    final m = RegExp(r'(\d+(?:[.,]\d+)?)\s*(ml|cl|l)\b').firstMatch(f);
+    if (m != null) {
+      final n = double.parse(m.group(1)!.replaceAll(',', '.'));
+      final ml = switch (m.group(2)) { 'ml' => n, 'cl' => n * 10, _ => n * 1000 };
+      if (ml > 0) return ml.round();
+    }
+    if (RegExp(r'magnum').hasMatch(f)) return 1500;
+    if (RegExp(r'bouteille|bottle|botella|bottiglia|btl').hasMatch(f)) return 750;
+    if (RegExp(r'carafe|pichet|jarra|caraffa|decanter|pot\b').hasMatch(f)) return 500;
+    return null;
   }
 
   /// La mignonnette servie entière, quand la carte n'a pas de prix au verre pour ce vin.

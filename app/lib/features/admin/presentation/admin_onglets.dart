@@ -725,24 +725,27 @@ class _BudgetDuMois extends ConsumerWidget {
 
   Future<void> _fixer(BuildContext context, WidgetRef ref, double? actuel) async {
     final champ = TextEditingController(text: actuel == null ? '' : actuel.toStringAsFixed(actuel % 1 == 0 ? 0 : 2));
+    // Le champ est libéré quand la boîte a fini de disparaître, pas au retour de showDialog (17/10).
     final saisi = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Budget IA du mois'),
-        content: TextField(
-          key: const Key('champ-budget-ia'),
-          controller: champ,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(suffixText: '€', helperText: 'Vide pour retirer le budget'),
+      builder: (c) => LibereALaFermeture(
+        controleurs: [champ],
+        child: AlertDialog(
+          title: const Text('Budget IA du mois'),
+          content: TextField(
+            key: const Key('champ-budget-ia'),
+            controller: champ,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(suffixText: '€', helperText: 'Vide pour retirer le budget'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(c, champ.text), child: const Text('Enregistrer')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(c, champ.text), child: const Text('Enregistrer')),
-        ],
       ),
     );
-    champ.dispose();
     if (saisi == null) return;
     await ref.read(adminBudgetIaProvider.notifier).fixer(double.tryParse(saisi.trim().replaceAll(',', '.')));
   }

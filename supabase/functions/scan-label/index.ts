@@ -1,8 +1,12 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
+// Les repères de la base de Chatmelier (11/12) : le code Dart de l'app, compilé en JavaScript par
+// `tool/reference/compiler_ancre.py`. Il pose `globalThis.ancreDuVin`.
+import './ancre_du_vin.js'
 
-// Fichier autonome : il se déploie depuis l'éditeur du Dashboard, qui ne connaît pas
-// `_shared/` (l'import inutilisé de rate_limit.ts y aurait fait échouer le déploiement).
+// Sans `_shared/` (l'import inutilisé de rate_limit.ts faisait échouer le déploiement par le Dashboard).
+// Depuis le 11/12, le dossier porte aussi `ancre_du_vin.js`, importé ci-dessous : le déploiement passe par
+// la CLI (supabase-deploy.yml), qui l'emporte avec index.ts.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -1017,6 +1021,87 @@ function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Rec
 // 3. Vin inconnu (ou fiche pauvre) : on le décrit. Avec la recherche Google si Flavien
 //    l'a activée (app_config.scan_etiquette_recherche) : pour les modèles 3.x, les 5 000
 //    premières requêtes du mois sont offertes, puis 0,014 $ chacune.
+// >>> Repères de la base >>>
+// Ce que la base de Chatmelier sait du vin lu (11/12) : l'appellation, la cuvée si elle est connue, les
+// cépages, l'élevage, la fenêtre de garde de nos règles. Le sommelier part de là au lieu de deviner : la
+// description tient en « low » (0,01 € et ~14 s, contre 0,03 € et 24–28 s en « medium »), et le même vin
+// reçoit la même garde d'un scan à l'autre. Ce sont des repères dans la consigne, jamais une enveloppe qui
+// réécrit la réponse : celle du 04/12 cassait une trentaine de bonnes fenêtres sur 37.
+type Reperes = {
+  appellation?: string; groupe_d_appellation?: string; appellation_generique?: boolean; cuvee?: string; domaine?: string
+  cepages_de_la_cuvee?: boolean
+  cepages?: string[]; elevage?: { contenant: string; mois: number; impose: boolean }
+  fenetre?: { debut: number; fin: number; pic_debut: number; pic_fin: number }
+  fenetre_par?: string; rang?: string; millesime?: string; region_de_garde?: string
+}
+
+function reperesDeLaBase(lu: any): Reperes {
+  const calcul = (globalThis as any).ancreDuVin
+  if (typeof calcul !== 'function' || !lu || typeof lu !== 'object') return {}
+  // Un spiritueux, une liqueur : rien (une grappa di Barolo n'est pas un Barolo). Les règles du bloc de
+  // l'apogée, les mêmes que pour la fenêtre écrite.
+  if (APOGEE_TYPES_SPIRITUEUX.has(apogeeTexte(lu.wine_type).trim())) return {}
+  try {
+    const entree: Record<string, unknown> = {}
+    for (const cle of ['name', 'producer', 'cuvee_parcel', 'vintage', 'wine_type', 'country', 'region', 'sub_region',
+      'appellation', 'classification']) entree[cle] = lu[cle] ?? null
+    const r = JSON.parse(calcul(JSON.stringify(entree)))
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return {}
+    // Un muté oxydatif (colheita, madère, rivesaltes ambré) n'a pas de fenêtre à attendre : ses cépages
+    // restent, sa garde part.
+    if (apogeeSansFenetre(lu)) {
+      for (const cle of ['fenetre', 'fenetre_par', 'rang', 'millesime', 'region_de_garde']) delete r[cle]
+    }
+    return r
+  } catch (_) {
+    return {}
+  }
+}
+
+const REPERES_ELEVAGE: Record<string, string> = {
+  inox: 'stainless steel', beton: 'concrete', barrique: 'small oak barrels', foudre: 'large oak casks',
+  amphore: 'amphora', oeuf: 'concrete egg', bouteille: 'bottle',
+}
+const REPERES_RANG: Record<string, string> = {
+  entree: 'entry-level', standard: 'standard', superieur: 'superior', premierCru: 'premier cru or riserva level',
+  sommet: 'top of the appellation',
+}
+const REPERES_MILLESIME: Record<string, string> = {
+  precoce: 'an early-drinking vintage', classique: 'a classic vintage', grande_garde: 'a long-ageing vintage',
+}
+
+/** Les repères en une consigne pour le modèle ; vide quand la base ne sait rien. */
+function texteDesReperes(r: Reperes): string {
+  const lignes: string[] = []
+  if (r.appellation) lignes.push(`- Appellation: ${r.appellation}${r.appellation_generique ? ' (broad regional appellation)' : ''}`)
+  if (r.cuvee) lignes.push(`- Known wine: ${r.cuvee}${r.domaine ? ` (${r.domaine})` : ''}`)
+  if (r.cepages?.length) {
+    lignes.push(r.cepages_de_la_cuvee
+      ? `- Grape varieties of this wine: ${r.cepages.join(', ')}`
+      : `- Grape varieties allowed or usual in this appellation for this colour: ${r.cepages.join(', ')}`)
+  }
+  if (r.elevage) {
+    lignes.push(`- Usual ageing: ${REPERES_ELEVAGE[r.elevage.contenant] ?? r.elevage.contenant}, ${r.elevage.mois} months` +
+      (r.elevage.impose ? ' (minimum set by the appellation rules)' : ''))
+  }
+  if (r.fenetre) {
+    const pour = r.fenetre_par === 'domaine' ? 'for this estate' : `for this category, ${REPERES_RANG[r.rang ?? ''] ?? 'standard'} rank`
+    lignes.push(`- Drinking window from our rules: ${r.fenetre.debut}–${r.fenetre.fin}, peak ${r.fenetre.pic_debut}–${r.fenetre.pic_fin}` +
+      ` (${pour}, ${REPERES_MILLESIME[r.millesime ?? ''] ?? 'a classic vintage'})`)
+  }
+  if (lignes.length === 0) return ''
+  return `Reference from the Chatmelier wine base (appellation rules and known estates; reliable for the category, not specific to this bottle):
+${lignes.join('\n')}
+Start from this reference. Keep the grape varieties consistent with it unless you know this wine's own blend. Keep the drinking window close to it; move away only for a reason specific to this estate, cuvée or vintage, and give that reason in "apogee_note".`
+}
+
+/** Ce que les repères ont apporté, pour le journal `SCAN_AI` : la cuvée, l'appellation, ou rien. */
+function niveauDesReperes(r: Reperes): string {
+  return r.cuvee ? 'cuvée' : (r.appellation || r.groupe_d_appellation) && !r.appellation_generique ? 'appellation'
+    : r.fenetre || r.cepages?.length ? 'catégorie' : 'aucun'
+}
+// <<< Repères de la base <<<
+
 async function decrireLeVin(
   apiKey: string, extracted: any, fiche: any, avecRecherche: boolean, langue: string, reglage: Reglage,
   couts: any[], etapes: Record<string, string>,
@@ -1036,13 +1121,18 @@ Appellation: ${extracted.appellation || 'not stated'}
 Classification: ${extracted.classification || 'not stated'}
 Alcohol: ${extracted.alcohol_pct ? `${extracted.alcohol_pct} %` : 'not stated'}${Number(extracted.purchase_price) > 0 ? `\nPurchase price: ${extracted.purchase_price} EUR` : ''}
 Current year: ${annee}`
+  // Les repères de la base (11/12) : ce que nos règles savent du vin, avant qu'il soit décrit.
+  const reperes = reperesDeLaBase(extracted)
+  etapes.reperes = niveauDesReperes(reperes)
+  const consigneDesReperes = texteDesReperes(reperes)
+  const identiteEtReperes = consigneDesReperes ? `${identite}\n${consigneDesReperes}` : identite
   const rubrique = rubriqueApogee(annee, `in ${langue}`)
 
   // Sans recherche, on ne demande ni notes de critiques, ni sources, ni valeur de marché :
   // le modèle les inventait (29/09 pour les critiques, 30/09 pour la valeur).
   const enrichPrompt = avecRecherche
     ? `Search the web for this specific wine and extract factual data from trusted sources (producer site, Guide Hachette, RVF, Wine Spectator, Decanter, Jancis Robinson).
-${identite}
+${identiteEtReperes}
 Write "tasting_notes", "food_pairings" and "ai_summary" in ${langue}; "ai_summary" names the grape varieties.
 "producer", "appellation", "region" and "country" are those the sources you found give for THIS wine; null when no source states them.
 ${rubrique}
@@ -1075,7 +1165,7 @@ Return strictly a valid JSON object, and nothing else:
 "estimated_market_value" is a typical current retail price in EUR that you found on a merchant or auction page; "valeur_source" is the URL of that page. Leave both null if you did not find one.
 Only include a critic score or a source you actually found. Leave arrays empty rather than guessing.`
     : `Describe this wine as a sommelier would, from general knowledge of its appellation, producer and vintage.
-${identite}
+${identiteEtReperes}
 If you are unsure about a value, give the typical value for the appellation rather than a precise-looking guess.
 Write "tasting_notes", "food_pairings" and "ai_summary" in ${langue}; "ai_summary" names the grape varieties.
 ${rubrique}
@@ -1170,17 +1260,18 @@ serve(avecLesCouts(async (req) => {
     )
 
     // Réglages : la recherche Google (048), les modèles et la session obligatoire (V2.3).
+    // Plus de recherche d'elle-même pour un vin à enjeu (11/12) : en 45 jours, elle n'a jamais eu lieu (le
+    // modèle ne cherchait pas, même en « medium », payé trois fois plus cher), et les conditions de Google
+    // interdisent de stocker un résultat cherché dans le catalogue partagé. Les repères de la base
+    // (`reperesDeLaBase`) la remplacent, en « low ».
     let avecRecherche = false
-    // La recherche d'elle-même pour un vin à enjeu (04/12), sauf si app_config la coupe explicitement.
-    let rechercheVinsAEnjeu = true
     let sessionObligatoire = true
     const reglages: Record<string, Reglage> = { ...REGLAGES_PAR_DEFAUT }
     try {
       const { data } = await supabase.from('app_config').select('cle, valeur')
-        .in('cle', ['scan_etiquette_recherche', 'modeles_ia', 'ia_session_obligatoire', 'scan_recherche_vins_a_enjeu'])
+        .in('cle', ['scan_etiquette_recherche', 'modeles_ia', 'ia_session_obligatoire'])
       for (const ligne of data ?? []) {
         if (ligne.cle === 'scan_etiquette_recherche') avecRecherche = ligne.valeur === true
-        if (ligne.cle === 'scan_recherche_vins_a_enjeu') rechercheVinsAEnjeu = ligne.valeur !== false
         if (ligne.cle === 'ia_session_obligatoire') sessionObligatoire = ligne.valeur !== false
         if (ligne.cle === 'modeles_ia' && ligne.valeur && typeof ligne.valeur === 'object') {
           for (const tache of Object.keys(REGLAGES_PAR_DEFAUT)) {
@@ -1227,10 +1318,8 @@ serve(avecLesCouts(async (req) => {
       // la fiche du catalogue, sans rien repayer.
       if (ficheRiche(ficheConnue)) return reponse(depuisLeCatalogue(suite.lue, ficheConnue, [], etapesDeLaSuite))
       if (!(await suiteNeuve(suite.jti, personne.id))) return reponse({ error: 'suite_deja_servie' }, 409)
-      const chercherIci = avecRecherche ||
-        (rechercheVinsAEnjeu && !personne.anonyme && estUnVinAEnjeu(suite.lue, null, new Date().getFullYear()))
-      return reponse(await decrireLeVin(cleGemini, suite.lue, ficheConnue, chercherIci, langue,
-        reglageDeLaDescription(reglages.scan_etiquette_description, chercherIci), [], etapesDeLaSuite))
+      return reponse(await decrireLeVin(cleGemini, suite.lue, ficheConnue, avecRecherche, langue,
+        reglageDeLaDescription(reglages.scan_etiquette_description, avecRecherche), [], etapesDeLaSuite))
     }
 
     const { photoUrls, imageBase64, forceRefresh = false } = body
@@ -1318,11 +1407,8 @@ Never guess. Copy what the label shows. For country, region and appellation, use
       }
     }
 
-    // La recherche d'elle-même : pour un compte (jamais une session anonyme), sur un vin à enjeu (04/12).
-    const chercherIci = avecRecherche ||
-      (rechercheVinsAEnjeu && !!personne && !personne.anonyme && estUnVinAEnjeu(extracted, null, new Date().getFullYear()))
-    return reponse(await decrireLeVin(apiKey, extracted, fiche, chercherIci, langue,
-      reglageDeLaDescription(reglages.scan_etiquette_description, chercherIci), couts, etapes))
+    return reponse(await decrireLeVin(apiKey, extracted, fiche, avecRecherche, langue,
+      reglageDeLaDescription(reglages.scan_etiquette_description, avecRecherche), couts, etapes))
   } catch (error) {
     console.error('scan-label :', error)
     return reponse({ error: 'erreur_serveur' }, 500)

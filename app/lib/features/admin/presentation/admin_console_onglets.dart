@@ -399,13 +399,8 @@ class OngletReglages extends ConsumerWidget {
                     'scan_etiquette_recherche',
                     'La description d\'une étiquette s\'appuie sur une recherche Google : plus juste, payante au-delà de 5 000 par mois.',
                   ),
-                  interrupteur(
-                    'scan_recherche_vins_a_enjeu',
-                    'Au scan, un vin à enjeu (cinq ans d\'âge, grand terroir, domaine de garde) est décrit avec une recherche '
-                        'Google sur les sources œnologiques, pour une apogée vérifiée. Comptes seulement, jamais une session anonyme.',
-                    consequence: 'Chaque scan d\'un vin à enjeu lancera une recherche Google (facturée au-delà du quota offert).',
-                    parDefaut: true,
-                  ),
+                  // Plus d'interrupteur « recherche pour les vins à enjeu » (11/12) : scan-label ne la lance plus,
+                  // les repères de la base la remplacent.
                   interrupteur(
                     'ia_session_obligatoire',
                     'Les fonctions d\'IA refusent un appel sans session (mode strict, B2).',

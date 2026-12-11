@@ -2,9 +2,8 @@ import 'dart:math' as math;
 import 'aging_reference.dart';
 import 'apogee.dart';
 import 'bottle_size.dart';
-import 'qualite_millesime.dart';
+import 'estimation_locale.dart';
 import 'wine.dart';
-import 'wine_world/wine_world.dart';
 import '../../../shared/utils/langue.dart';
 
 export 'apogee.dart' show SourceApogee, Apogee;
@@ -418,10 +417,8 @@ class WineDrinkingWindowData {
     bool sansMillesime = false,
     String? format,
   }) {
-    final debut = math.max(drinkStart, vintage);
-    final fin = math.max(drinkEnd, debut);
-    final pic1 = peakStart.clamp(debut, fin);
-    final pic2 = math.max(peakEnd, pic1).clamp(pic1, fin);
+    final (debut, fin, pic1, pic2) = EstimationLocale.ordonner(
+        vintage: vintage, debut: drinkStart, fin: drinkEnd, picDebut: peakStart, picFin: peakEnd);
     return WineDrinkingWindowData(
       vintage: vintage,
       drinkStart: debut,
@@ -673,9 +670,8 @@ class WineOenologyAdvisor {
     ).avecSonTexte();
   }
 
-  /// La longévité estimée localement, en années depuis le millésime : le domaine nommé s'il est connu, sinon
-  /// l'appellation (jamais devinée par le cépage) et son rang, sinon la couleur ; puis la qualité du
-  /// millésime de la région.
+  /// La longévité estimée localement : voir [EstimationLocale], en Dart pur (le serveur en a la copie
+  /// compilée).
   static AgingProfile estimationLocale({
     required String couleur,
     required int vintage,
@@ -689,48 +685,21 @@ class WineOenologyAdvisor {
     String? cuveeParcel,
     List<String> grapes = const [],
     String? wineType,
-  }) {
-    // Une fiche sans appellation la porte souvent dans son nom : « Châteauneuf-du-Pape », région « Vallée
-    // du Rhône » (30/09).
-    final appellationRetenue = (appellation ?? '').trim().isNotEmpty
-        ? appellation
-        : (WineWorld.appellationDansLeNom(wineName, pays: country) ? wineName : null);
-    final regionVin = AgingReference.regionDe(
-      pays: country,
-      region: region,
-      sousRegion: subRegion,
-      appellation: appellationRetenue,
-      cepages: grapes,
-    );
-    // Un domaine nommé prime sur sa catégorie : « Bandol » donne quinze ans, Pibarnon vingt.
-    final nommee = WineWorld.reference(
-      nom: wineName,
-      producteur: producer,
-      pays: country,
-      region: region,
-      appellation: appellationRetenue,
-      cuvee: cuveeParcel,
-    )?.longevitePour(couleur);
-    final base = nommee ??
-        AgingReference.chercher(
-          pays: country,
-          region: region,
-          sousRegion: subRegion,
-          appellation: appellationRetenue,
-          type: wineType,
-          cepages: grapes,
-        )!
-            .pourRang(AgingReference.rangDe(
-          nom: wineName,
-          classification: classification,
-          appellation: appellation,
-          producteur: producer,
-          sousRegion: subRegion,
-          cuvee: cuveeParcel,
-          type: wineType,
-        ));
-    return base.fois(QualiteMillesime.facteur(regionVin?.id, vintage, couleur: couleur), suffixe: 'millesime');
-  }
+  }) =>
+      EstimationLocale.calculer(
+        couleur: couleur,
+        vintage: vintage,
+        country: country,
+        region: region,
+        subRegion: subRegion,
+        appellation: appellation,
+        classification: classification,
+        wineName: wineName,
+        producer: producer,
+        cuveeParcel: cuveeParcel,
+        grapes: grapes,
+        wineType: wineType,
+      );
 
   /// La fenêtre d'un vin sans millésime, comptée depuis [depuis] (son entrée en cave) sur [garde] ans :
   /// prêt à boire tout de suite, à son meilleur pendant les trois cinquièmes de sa garde.

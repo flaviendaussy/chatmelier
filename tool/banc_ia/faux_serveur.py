@@ -124,6 +124,9 @@ class H(BaseHTTPRequestHandler):
             if MODE == 'limite':
                 return self.rep({"autorise": False, "raison": "limite", "limite": 3, "anonyme": True, "restant": 0})
             return self.rep({"autorise": True, "limite": 15, "restant": 14})
+        if '/rpc/consommer_suite_de_scan' in self.path:
+            # La suite d'une lecture, servie une fois (083) : le banc de description en forge une par appel.
+            return self.rep(True)
         if '/rpc/get_cellar_stats' in self.path:
             return self.rep({"total": 2, "rouges": 2})
         if '/rpc/find_cached_wine' in self.path:

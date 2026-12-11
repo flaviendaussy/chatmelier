@@ -98,12 +98,21 @@ def variantes_demandees(texte):
     return variantes
 
 
-# ─── Les tarifs : ceux de la base (migration 051), même règle que cout_ia_usd ───────────
+# ─── Les tarifs : ceux de la base (051, puis les migrations qui en ajoutent), même règle que cout_ia_usd ──
 def charger_tarifs():
-    sql = (DEPOT / 'supabase' / 'migrations' / '051_tarifs_ia.sql').read_text()
-    lignes = re.findall(r"\('([^']+)',\s*(\d+),\s*([\d.]+),\s*([\d.]+),\s*DATE '([\d-]+)',\s*(?:NULL|DATE '([\d-]+)')", sql)
-    return sorted([(motif, int(p), float(e), float(s), du, au or None) for motif, p, e, s, du, au in lignes],
-                  key=lambda t: t[1])
+    # 051 est archivée depuis le 01/12 ; Gemini 4 (20261202013000) y a ajouté ses lignes. Une ligne plus
+    # récente au même motif et à la même date de début remplace l'ancienne.
+    fichiers = sorted((DEPOT / 'supabase' / 'migrations_archive').glob('*.sql')) + \
+        sorted((DEPOT / 'supabase' / 'migrations').glob('*.sql'))
+    tarifs = {}
+    for f in fichiers:
+        sql = f.read_text()
+        if 'tarifs_ia' not in sql:
+            continue
+        for motif, p, e, s_, du, au in re.findall(
+                r"\('([^']+)',\s*(\d+),\s*([\d.]+),\s*([\d.]+),\s*DATE '([\d-]+)',\s*(?:NULL|DATE '([\d-]+)')", sql):
+            tarifs[(motif, du)] = (motif, int(p), float(e), float(s_), du, au or None)
+    return sorted(tarifs.values(), key=lambda t: t[1])
 
 
 TARIFS = charger_tarifs()

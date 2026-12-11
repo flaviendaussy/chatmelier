@@ -20,16 +20,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FauxDepot extends AuthRepository {
-  _FauxDepot(super.client);
+  _FauxDepot(super.client, {this.refusDApple = false});
 
+  /// La feuille d'Apple refuse, comme sur l'iPhone du 09/12 (erreur 1000).
+  final bool refusDApple;
   var appels = 0;
 
   @override
   Future<bool> signInWithApple() async {
     appels++;
+    if (refusDApple) {
+      throw const SignInWithAppleAuthorizationException(
+          code: AuthorizationErrorCode.unknown,
+          message: 'The operation couldn’t be completed. (com.apple.AuthenticationServices.AuthorizationError error 1000.)');
+    }
     return false; // fenêtre d'Apple refermée : on reste sur l'écran
   }
 }
@@ -60,10 +68,10 @@ void main() {
   });
 
   group('La connexion', () {
-    Future<_FauxDepot> monter(WidgetTester tester) async {
+    Future<_FauxDepot> monter(WidgetTester tester, {bool refusDApple = false}) async {
       await tester.binding.setSurfaceSize(const Size(480, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final depot = _FauxDepot(client);
+      final depot = _FauxDepot(client, refusDApple: refusDApple);
       final routeur = GoRouter(initialLocation: '/login', routes: [
         GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
         GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Accueil'))),
@@ -93,6 +101,37 @@ void main() {
         await tester.pumpAndSettle();
         expect(depot.appels, 1);
         expect(find.text('Accueil'), findsNothing, reason: 'fenêtre refermée : on reste sur la connexion');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    // 09/12 : 25 essais en une minute, l'exception d'Apple affichée à chaque fois, puis l'abandon.
+    testWidgets('Apple refuse : un avis clair qui reste, et le code par e-mail à un toucher', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final depot = await monter(tester, refusDApple: true);
+        expect(find.byKey(const Key('avis_echec_apple')), findsNothing);
+
+        await tester.tap(find.text('Continuer avec Apple'));
+        await tester.pumpAndSettle();
+        expect(depot.appels, 1);
+        expect(find.byKey(const Key('avis_echec_apple')), findsOneWidget);
+        expect(find.textContaining('Apple n\'a pas pu vous connecter'), findsOneWidget);
+        expect(find.textContaining('AuthorizationError'), findsNothing, reason: 'jamais l\'exception d\'Apple à l\'écran');
+        expect(find.byType(SnackBar), findsNothing);
+
+        // Un second essai ne double pas l'avis.
+        await tester.tap(find.text('Continuer avec Apple'));
+        await tester.pumpAndSettle();
+        expect(depot.appels, 2);
+        expect(find.byKey(const Key('avis_echec_apple')), findsOneWidget);
+
+        // L'autre chemin : le curseur dans l'adresse, sur l'onglet du lien et du code.
+        await tester.tap(find.byKey(const Key('echec_apple_email')));
+        await tester.pumpAndSettle();
+        final champ = tester.widget<TextField>(find.byType(TextField).first);
+        expect(champ.focusNode?.hasFocus, isTrue);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

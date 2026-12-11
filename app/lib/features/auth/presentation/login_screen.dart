@@ -44,6 +44,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
   bool _isLoading = false;
   bool _magicLinkSent = false;
 
+  /// La feuille d'Apple a refusé (09/12) : l'avis reste sous le bouton, avec le chemin par e-mail.
+  bool _appleEchoue = false;
+  final _emailFocus = FocusNode();
+
   /// Le bouton réellement touché (03/12) : lui seul montre l'anneau ; les autres sont simplement verrouillés.
   String? _boutonOccupe;
 
@@ -77,6 +81,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     _authSub?.cancel();
     _tabController.dispose();
     _emailCtrl.dispose();
+    _emailFocus.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
@@ -308,10 +313,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     );
   }
 
+  /// Depuis l'avis d'échec d'Apple : l'onglet du lien et du code, le curseur dans l'adresse
+  /// (le clavier fait défiler jusqu'au champ).
+  void _versLEmail() {
+    _tabController.animateTo(0);
+    _emailFocus.requestFocus();
+  }
+
   Future<void> _appleLogin() async {
     setState(() => _isLoading = true);
     try {
       await ref.read(authRepositoryProvider).signInWithApple();
+    } on SignInWithAppleAuthorizationException catch (e, stack) {
+      // La feuille d'Apple elle-même a refusé (l'abandon, lui, ne remonte pas) : un avis qui reste,
+      // pas l'exception d'Apple dans un bandeau qui s'efface.
+      AppLogger.error('AUTH', 'Apple login failed', e, stack);
+      if (mounted) setState(() => _appleEchoue = true);
     } catch (e, stack) {
       AppLogger.error('AUTH', 'Apple login failed', e, stack);
       if (mounted) {
@@ -508,6 +525,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                       ],
                     ),
                     const SizedBox(height: 12),
+                    if (_appleEchoue) ...[
+                      AvisEchecApple(onEmail: _versLEmail),
+                      const SizedBox(height: 12),
+                    ],
                   ],
                   if (_googleProposee) ...[
                     // GOOGLE EN PREMIER, ET NON TOUT EN BAS.
@@ -620,6 +641,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                             children: [
                               TextField(
                                 controller: _emailCtrl,
+                                focusNode: _emailFocus,
                                 decoration: InputDecoration(
                                   labelText: l10n?.loginEmailLabel ?? tr('Adresse email', 'Email address'),
                                   prefixIcon: const Icon(Icons.email_outlined),

@@ -164,3 +164,55 @@ class AvisLienSansEffet extends StatelessWidget {
     );
   }
 }
+
+/// Ce que l'écran dit quand la feuille d'Apple refuse (09/12) : quelqu'un a touché 25 fois
+/// « Continuer avec Apple » en une minute, avec l'exception brute à chaque fois, puis il est parti.
+/// L'erreur 1000 d'Apple vient presque toujours de l'iPhone (pas de compte iCloud, ou
+/// restrictions) : on le dit, et on donne tout de suite l'autre chemin, le code par e-mail.
+class AvisEchecApple extends StatelessWidget {
+  final VoidCallback onEmail;
+
+  const AvisEchecApple({super.key, required this.onEmail});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('avis_echec_apple'),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, color: Colors.amber.shade800),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('Apple n\'a pas pu vous connecter. Cela vient souvent de l\'iPhone : vérifiez que vous êtes connecté à votre compte Apple (Réglages, votre nom en haut). Sinon, recevez un code par e-mail : c\'est aussi rapide.',
+                      'Apple couldn\'t sign you in. This usually comes from the iPhone: check that you\'re signed in to your Apple Account (Settings, your name at the top). Or get a code by email: it\'s just as quick.'),
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('echec_apple_email'),
+              onPressed: onEmail,
+              icon: const Icon(Icons.email_outlined, size: 18),
+              label: Text(tr('Recevoir un code par e-mail', 'Get a code by email')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

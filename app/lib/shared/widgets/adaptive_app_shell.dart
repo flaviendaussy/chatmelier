@@ -133,6 +133,10 @@ class _MobileAppShell extends ConsumerWidget {
 
   /// Le menu du « + » de la cave, le même sur le téléphone et la tablette (03/12).
   static void showCellarActionMenu(BuildContext context, WidgetRef ref) {
+    // Le routeur, pris tant que le bouton est là (08/12, Axel sur iPhone) : après la fermeture du menu,
+    // `context.push` cherchait le routeur depuis un écran qui n'était plus monté — « Null check operator »,
+    // et « Ajouter une bouteille » ne faisait rien.
+    final router = GoRouter.of(context);
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -184,7 +188,7 @@ class _MobileAppShell extends ConsumerWidget {
                       (trSi(isFr, 'Scanner une étiquette ou saisie manuelle', 'Scan a label or enter manually')),
                   onTap: () {
                     Navigator.pop(ctx);
-                    context.push('/scan');
+                    router.push('/scan');
                   },
                 ),
                 const SizedBox(height: 8),
@@ -197,7 +201,7 @@ class _MobileAppShell extends ConsumerWidget {
                       (trSi(isFr, 'Enregistrer une dégustation et sortir du stock', 'Log a tasting and deduct from stock')),
                   onTap: () {
                     Navigator.pop(ctx);
-                    context.push('/checkout');
+                    router.push('/checkout');
                   },
                 ),
                 const SizedBox(height: 8),
@@ -209,7 +213,7 @@ class _MobileAppShell extends ConsumerWidget {
                   onTap: () {
                     Navigator.pop(ctx);
                     final currentCellarId = ref.read(currentCellarIdProvider);
-                    context.push('/cellar/import-excel?cellarId=${currentCellarId ?? ""}');
+                    router.push('/cellar/import-excel?cellarId=${currentCellarId ?? ""}');
                   },
                 ),
                 const SizedBox(height: 8),

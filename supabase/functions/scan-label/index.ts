@@ -1081,8 +1081,9 @@ function texteDesReperes(r: Reperes): string {
       : `- Grape varieties allowed or usual in this appellation for this colour: ${r.cepages.join(', ')}`)
   }
   if (r.elevage) {
-    lignes.push(`- Usual ageing: ${REPERES_ELEVAGE[r.elevage.contenant] ?? r.elevage.contenant}, ${r.elevage.mois} months` +
-      (r.elevage.impose ? ' (minimum set by the appellation rules)' : ''))
+    lignes.push(`- Usual ageing in this appellation: ${REPERES_ELEVAGE[r.elevage.contenant] ?? r.elevage.contenant}, ` +
+      `${r.elevage.mois} months` + (r.elevage.impose ? ' (minimum set by the appellation rules)' : '') +
+      '. Typical, not known for this bottle: never state it as this wine\'s ageing unless you know it')
   }
   if (r.fenetre) {
     const pour = r.fenetre_par === 'domaine' ? 'for this estate' : `for this category, ${REPERES_RANG[r.rang ?? ''] ?? 'standard'} rank`
@@ -1092,7 +1093,12 @@ function texteDesReperes(r: Reperes): string {
   if (lignes.length === 0) return ''
   return `Reference from the Chatmelier wine base (appellation rules and known estates; reliable for the category, not specific to this bottle):
 ${lignes.join('\n')}
-Start from this reference. Keep the grape varieties consistent with it unless you know this wine's own blend. Keep the drinking window close to it; move away only for a reason specific to this estate, cuvée or vintage, and give that reason in "apogee_note".`
+Start from this reference. Keep the grape varieties consistent with it unless you know this wine's own blend. ${
+    r.fenetre && r.fenetre_par !== 'domaine'
+      // Banc du 11/12 : une fenêtre de catégorie tenait trop le sommelier (Riesling Grand Cru Brand de Zind-Humbrecht
+      // ramené à 2035 quand le domaine annonce 2043 et plus). Elle ne connaît que l'appellation et le rang.
+      ? `The drinking window is the typical one for the appellation and rank, not for this estate: if you know this estate or cuvée well, follow what you know of it; otherwise stay close to it. Either way, give the reason for any difference in "apogee_note".`
+      : `Keep the drinking window close to it; move away only for a reason specific to this estate, cuvée or vintage, and give that reason in "apogee_note".`}`
 }
 
 /** Ce que les repères ont apporté, pour le journal `SCAN_AI` : la cuvée, l'appellation, ou rien. */

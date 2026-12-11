@@ -75,6 +75,17 @@ const rosso = m.reperesDeLaBase({ name: 'Rosso di Montalcino', producer: 'Il Pog
 assert.doesNotMatch(m.texteDesReperes(rosso), /Appellation: Brunello/)
 assert.match(m.texteDesReperes(rosso), /Sangiovese/)
 
+// Une fenêtre de catégorie laisse le sommelier suivre ce qu'il sait du domaine (banc du 11/12) ; celle d'un
+// domaine connu le tient. L'élevage d'usage n'est jamais présenté comme celui de la bouteille.
+const brand = m.texteDesReperes(m.reperesDeLaBase({ name: 'Riesling Grand Cru Brand', producer: 'Domaine Zind-Humbrecht',
+  vintage: 2018, wine_type: 'white', country: 'France', region: 'Alsace', appellation: 'Alsace Grand Cru Brand' }))
+assert.match(brand, /not for this estate: if you know this estate or cuvée well, follow what you know/)
+const consignePibarnon = m.texteDesReperes(m.reperesDeLaBase({ name: 'Château de Pibarnon', producer: 'Château de Pibarnon',
+  vintage: 2019, wine_type: 'red', country: 'France', region: 'Provence', appellation: 'Bandol' }))
+assert.match(consignePibarnon, /Keep the drinking window close to it/)
+assert.doesNotMatch(consignePibarnon, /not for this estate/)
+assert.match(consignePibarnon, /Typical, not known for this bottle/)
+
 // Une lecture abîmée ne casse rien.
 assert.deepEqual(m.reperesDeLaBase(null), {})
 assert.deepEqual(m.reperesDeLaBase({ name: { injecte: true }, vintage: 'deux mille' }), {})

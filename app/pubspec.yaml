@@ -1,7 +1,7 @@
 name: chatmelier
 description: A wine cellar management app.
 publish_to: 'none'
-version: 1.22.0+98
+version: 1.23.0+99
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

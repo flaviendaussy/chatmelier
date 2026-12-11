@@ -2,6 +2,22 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.23.0+99] — 2026-12-11 — Les retours du 02 au 08/12
+
+> Les cinq lots du plan des retours et les retours lus sur leurs captures. Tests internes seulement (Android piste interne, TestFlight).
+
+### 🍷 Ce qui change pour vous
+- **Choisir à plusieurs** : des questions par axe (rouge ou pas, tannique ou pas, frais ou pas…, oui / non / peu importe) au lieu d'un vin après l'autre.
+- **Palais** : un avertissement avant de redessiner un palais déjà établi ; le radar dit quand un vin n'a pas de profil ; « Partager ma cave » ne se propose plus à qui y a déjà accès.
+- **Cave** : « Pour votre palais : X % » sur la fiche d'une bouteille, ses raisons au toucher ; toutes mes caves ensemble.
+- **Liste d'envies** : une envie se tape (« tempier bandol rouge 2019 »), l'IA la trouve et dit si elle vous irait.
+- **Magasins** : le magasin où l'on consulte un vin est proposé et retenu ; « Consultés récemment » se filtre par magasin.
+- **Apogée** : une apogée vérifiée en ligne ne se revérifie pas avant un an ; une vérification sans recherche ne change plus la fiche.
+- **Finitions** : le verdict et sa raison ne se contredisent plus ; prix au verre des parcours plus justes ; douze appellations espagnoles dans l'atlas ; liste « Déguster & Sortir » lisible.
+
+### 🔧 Sous le capot
+- Fonction `taches-ia` : apogée déjà vérifiée servie sans appel ni quota ; la vérification insiste une fois si le modèle n'a pas cherché (0 recherche sur 5 du 05 au 09/12). Aucune migration.
+
 ## [v1.22.0+98] — 2026-12-07 — Palais V3, cave proactive, liste d'envies, sommelier en direct
 
 > Cycles 1 à 3 et leurs corrections de revue. Tests internes seulement (Android piste interne, TestFlight).

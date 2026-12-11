@@ -24,6 +24,7 @@ import 'est_ce_pour_moi.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../data/scan_service.dart';
 import '../domain/completion_par_le_web.dart';
+import '../domain/description_en_route.dart';
 import '../domain/scan_result.dart';
 import '../../journal/presentation/external_tasting_dialog.dart';
 import '../../offline/presentation/chatmelier_offline_antenna_widget.dart';
@@ -87,7 +88,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   /// La description de l'étiquette (notes, cépages, garde) arrive après sa lecture (23/10) :
   /// l'enregistrement l'attend un instant si elle est encore en route.
-  Completer<void>? _descriptionEnRoute;
+  /// La description de l'étiquette (notes, cépages, garde), rendue quand elle arrive ; nulle si elle a échoué.
+  Completer<ScanResult?>? _descriptionEnRoute;
+
+  bool get _descriptionAttendue => _descriptionEnRoute != null && !_descriptionEnRoute!.isCompleted;
   String? _analysisError;
 
   /// Le vin cherché sur le web quand l'étiquette ne suffit pas (17/10).
@@ -315,7 +319,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // secondes), et les questions (millésime, carton, doublon) partent aussitôt ; la
       // description arrive pendant qu'on y répond.
       var luDabord = false;
-      final description = Completer<void>();
+      final description = Completer<ScanResult?>();
       _descriptionEnRoute = description;
       final result = await scanService.analyzeBottleImage(
         imagePath: widget.imagePath,
@@ -331,7 +335,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           if (runPrompts) unawaited(_runPostAnalysisPrompts(lu));
         },
       );
-      if (!description.isCompleted) description.complete();
+      if (!description.isCompleted) description.complete(result);
 
       if (mounted && !_videoAbandonnee) {
         setState(() {
@@ -355,7 +359,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       return result;
     } catch (e, stack) {
       final enRoute = _descriptionEnRoute;
-      if (enRoute != null && !enRoute.isCompleted) enRoute.complete();
+      if (enRoute != null && !enRoute.isCompleted) enRoute.complete(null);
       AppLogger.error('REVIEW_SCREEN', 'Image scan failed', e, stack);
       if (mounted && !_videoAbandonnee) {
         setState(() {
@@ -922,15 +926,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
-    // La description de l'étiquette encore en route : on l'attend un instant, pour que la
-    // bouteille entre en cave avec ses cépages et sa garde.
-    final enRoute = _descriptionEnRoute;
-    if (enRoute != null && !enRoute.isCompleted) {
-      try {
-        await enRoute.future.timeout(const Duration(seconds: 12));
-      } catch (_) {}
-    }
-    if (!mounted) return;
+    // La description de l'étiquette encore en route : on ne l'attend plus (11/12). Elle attendait douze
+    // secondes, puis se perdait si elle arrivait après ; elle complète maintenant le vin quand elle arrive.
+    final enRoute = _descriptionEnRoute != null && !_descriptionEnRoute!.isCompleted ? _descriptionEnRoute : null;
     // Le conteneur survit à l'écran, pas `ref` : voir l'invalidation en fin d'enregistrement.
     final conteneur = ProviderScope.containerOf(context, listen: false);
 
@@ -1038,24 +1036,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       final alcool = double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.')) ?? scan?.alcoholPct;
       // La fenêtre et sa source, en fonction pure et testée (ApogeeDuScan, 05/12) : rien pour un spiritueux
       // ou un muté oxydatif, la vraie source du scan, l'estimation locale sinon.
-      final duScan = ApogeeDuScan.calculer(
-        scan: scan,
-        vin: Wine(
-          id: '',
-          name: identite.nom,
-          producer: identite.producteur,
-          type: _wineType,
-          country: identite.pays ?? '',
-          region: identite.region ?? '',
-          subRegion: scan?.subRegion,
-          appellation: identite.appellation,
-          classification: scan?.classification,
-          cuveeParcel: scan?.cuveeParcel,
-          vintage: vintage,
-          grapes: scan?.grapes ?? const [],
-          elevageType: scan?.elevageType,
-        ),
+      final vinEnregistre = Wine(
+        id: '',
+        name: identite.nom,
+        producer: identite.producteur,
+        type: _wineType,
+        country: identite.pays ?? '',
+        region: identite.region ?? '',
+        subRegion: scan?.subRegion,
+        appellation: identite.appellation,
+        classification: scan?.classification,
+        cuveeParcel: scan?.cuveeParcel,
+        vintage: vintage,
+        grapes: scan?.grapes ?? const [],
+        elevageType: scan?.elevageType,
       );
+      final duScan = ApogeeDuScan.calculer(scan: scan, vin: vinEnregistre);
       final fenetre = duScan.fenetre;
       final apogee = duScan.apogee;
       final millesimeSaisi = duScan.millesimeSaisi;
@@ -1141,6 +1137,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ));
       }
 
+      // La description arrive après l'enregistrement : elle complète le vin (après la photo, qui écrit aussi
+      // `external_links`), et la fiche dit d'ici là ce qui est en route.
+      if (enRoute != null && !enAttente && bottle.wine != null) {
+        final wineId = bottle.wine!.id;
+        DescriptionEnRoute.commencer(wineId);
+        unawaited(_completerApresCoup(conteneur, enRoute.future, cellarId: cellarId, wineId: wineId, vin: vinEnregistre));
+      } else if (enRoute != null) {
+        AppLogger.info('REVIEW_SCREEN', 'Bouteille gardée sur le téléphone : sa description ne la complétera pas');
+      }
+
       // Invalidate bottles and cellars cache immediately.
       // Par le conteneur et non par `ref` : si l'écran a été quitté pendant l'envoi de la
       // photo, `ref` n'est plus utilisable — la bouteille, pourtant créée, finissait en
@@ -1184,6 +1190,38 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  /// La description arrivée après l'enregistrement (11/12) : ce qui manque encore au vin, rien de ce que la
+  /// personne a écrit entre-temps. Silencieuse : une description manquée laisse le vin tel qu'enregistré.
+  Future<void> _completerApresCoup(
+    ProviderContainer conteneur,
+    Future<ScanResult?> description, {
+    required String cellarId,
+    required String wineId,
+    required Wine vin,
+  }) async {
+    try {
+      final complet = await description.timeout(const Duration(seconds: 90));
+      if (complet == null) return;
+      final supabase = conteneur.read(supabaseProvider);
+      final actuelle = await supabase
+          .from('wines')
+          .select('tasting_notes, ai_summary, ai_food_pairings, grapes, elevage_type, elevage_months, '
+              'estimated_market_value, user_overrides, external_links')
+          .eq('id', wineId)
+          .maybeSingle();
+      if (actuelle == null) return;
+      final (:champs, :apogee) = DescriptionEnRoute.aEcrire(complet: complet, actuelle: actuelle, vin: vin);
+      if (champs.isNotEmpty) await supabase.from('wines').update(champs).eq('id', wineId);
+      if (apogee != null) await conteneur.read(cellarRepositoryProvider).fusionnerLiensExternes(wineId, apogee);
+      AppLogger.info('REVIEW_SCREEN', 'Description arrivée après l\'enregistrement : ${champs.keys.join(', ')}');
+      notifyCellarChangedIn(conteneur, cellarId);
+    } catch (e) {
+      AppLogger.warning('REVIEW_SCREEN', 'Description arrivée après l\'enregistrement, non écrite : $e');
+    } finally {
+      DescriptionEnRoute.finir(wineId);
     }
   }
 
@@ -1660,6 +1698,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             if (widget.prefillBottle == null && _scanResult != null && _nameCtrl.text.trim().isNotEmpty)
               EstCePourMoi(
                 vin: _vinDeLaFiche(),
+                provisoire: _descriptionAttendue,
                 onAjouter: _isSaving ? null : _saveBottle,
                 onBoire: _boireMaintenant,
                 onFermer: () => context.pop(),
@@ -2407,10 +2446,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             const SizedBox(height: 24),
 
             // L'étape 2 se termine pendant qu'on vérifie : on le voit (03/12).
-            if (_descriptionEnRoute != null && !_descriptionEnRoute!.isCompleted)
+            // Sans bloquer (11/12) : on peut ajouter tout de suite, la fiche se complète après.
+            if (_descriptionAttendue)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Center(child: PiluleDAttente(tr('Finalisation des cépages et de la garde…', 'Finishing the grapes and the ageing…'))),
+                child: Center(
+                  child: PiluleDAttente(tr('Notes, cépages et garde en route : ajoutez sans attendre, la fiche se complétera.',
+                      'Notes, grapes and ageing on their way: add it now, the card will fill in.')),
+                ),
               ),
             // Action Buttons — verrouillé pendant l'enregistrement : un second toucher ajoutait une seconde bouteille.
             SizedBox(

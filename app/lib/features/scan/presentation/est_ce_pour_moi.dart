@@ -25,7 +25,18 @@ class EstCePourMoi extends ConsumerWidget {
   final VoidCallback onBoire;
   final VoidCallback onFermer;
 
-  const EstCePourMoi({super.key, required this.vin, required this.onAjouter, required this.onBoire, required this.onFermer});
+  /// La description (cépages, élevage) encore en route (11/12) : l'avis est jugé sur l'étiquette seule, et
+  /// peut changer quand elle arrive — on le dit.
+  final bool provisoire;
+
+  const EstCePourMoi({
+    super.key,
+    required this.vin,
+    required this.onAjouter,
+    required this.onBoire,
+    required this.onFermer,
+    this.provisoire = false,
+  });
 
   static const _bordeaux = Color(0xFF8B1E3F);
   static const _or = Color(0xFFD4AF37);
@@ -83,6 +94,27 @@ class EstCePourMoi extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             LigneDuVerdict(e, style: theme.textTheme.bodyLarge?.copyWith(height: 1.35)),
+            if (provisoire) ...[
+              const SizedBox(height: 6),
+              Row(
+                key: const ValueKey('avis-provisoire'),
+                children: [
+                  SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 1.5, color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tr('Avis sur l\'étiquette seule : les cépages arrivent, il peut encore s\'affiner.',
+                          'Based on the label alone: the grapes are on their way, it may still change.'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ] else if (!unVin) ...[
             // Un spiritueux : pas de pourcentage, seulement les sorties.
           ] else if (profils.isLoading) ...[

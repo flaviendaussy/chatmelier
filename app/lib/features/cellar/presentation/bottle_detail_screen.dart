@@ -57,6 +57,7 @@ import 'widgets/fiche_dans_ma_langue.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../scan/domain/description_en_route.dart';
 
 class BottleDetailScreen extends ConsumerStatefulWidget {
   final String id;
@@ -1991,6 +1992,22 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // La description de l'étiquette encore en route (11/12) : la bouteille est entrée en cave sans
+                  // l'attendre ; on dit ce qui manque encore, au lieu d'une fiche qui semble vide.
+                  ValueListenableBuilder<Set<String>>(
+                    valueListenable: DescriptionEnRoute.enRoute,
+                    builder: (context, enRoute, _) => !enRoute.contains(wine.id)
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            key: const Key('description-en-route'),
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Center(
+                              child: PiluleDAttente(tr('Notes, cépages, accords et garde en route : la fiche se complète d\'elle-même.',
+                                  'Notes, grapes, pairings and ageing on their way: the card will fill in by itself.')),
+                            ),
+                          ),
+                  ),
 
                   // ================= TASTING NOTES & FOOD PAIRINGS =================
                   if (wine.tastingNotes != null || wine.foodPairings.isNotEmpty) ...[

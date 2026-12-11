@@ -64,6 +64,22 @@ void main() {
     expect(gestes, ['cave', 'boire', 'fermer']);
   });
 
+  // 11/12 : avant la description, l'avis ne voit que l'étiquette (pas de cépages) ; il peut changer.
+  testWidgets('description encore en route : l\'avis se dit provisoire, puis ne l\'est plus', (t) async {
+    Widget fiche({required bool provisoire}) => _app(
+          EstCePourMoi(vin: _bandol, onAjouter: () {}, onBoire: () {}, onFermer: () {}, provisoire: provisoire),
+          palais: _amateurDeRouges,
+        );
+    await t.pumpWidget(fiche(provisoire: true));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('avis-provisoire')), findsOneWidget);
+    expect(find.textContaining('les cépages arrivent'), findsOneWidget);
+
+    await t.pumpWidget(fiche(provisoire: false));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('avis-provisoire')), findsNothing);
+  });
+
   testWidgets('un palais trop vide ne fait pas deviner un accord : on propose de le dessiner', (t) async {
     await t.pumpWidget(_app(EstCePourMoi(vin: _bandol, onAjouter: () {}, onBoire: () {}, onFermer: () {}), palais: _vierge));
     await t.pumpAndSettle();

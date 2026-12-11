@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/admin_console_service.dart';
 import '../data/admin_personnes_service.dart';
 import '../domain/admin_economie.dart';
+import '../domain/budget_ia.dart';
 import '../domain/admin_personnes.dart';
 import '../domain/console_fondateur.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
@@ -579,6 +580,7 @@ class OngletEconomie extends ConsumerWidget {
               ref.invalidate(adminCroissanceProvider);
               ref.invalidate(adminEconomieDetailProvider);
               ref.invalidate(adminRevenusPubProvider);
+              ref.invalidate(adminDepenseDuMoisProvider);
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -591,6 +593,7 @@ class OngletEconomie extends ConsumerWidget {
                   value: inclureTests,
                   onChanged: (v) => ref.read(adminInclureTestsProvider.notifier).state = v,
                 ),
+                const _BudgetDuMois(),
                 _Ratio(bilan: b),
                 const SizedBox(height: 8),
                 Text(
@@ -707,6 +710,103 @@ class _DuWebALApp extends ConsumerWidget {
               ],
             );
           },
+        );
+  }
+}
+
+/// Le budget IA du mois (retour du 05/12) : la dépense mesurée depuis le 1er, la fin du mois prévue à ce
+/// rythme, et un budget qu'on se fixe d'un toucher. Google ne donne pas le solde d'un compte prépayé.
+class _BudgetDuMois extends ConsumerWidget {
+  const _BudgetDuMois();
+
+  static const _vert = Color(0xFF2E7D32);
+  static const _orange = Color(0xFFEF6C00);
+  static const _rouge = Color(0xFFC62828);
+
+  Future<void> _fixer(BuildContext context, WidgetRef ref, double? actuel) async {
+    final champ = TextEditingController(text: actuel == null ? '' : actuel.toStringAsFixed(actuel % 1 == 0 ? 0 : 2));
+    final saisi = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Budget IA du mois'),
+        content: TextField(
+          key: const Key('champ-budget-ia'),
+          controller: champ,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(suffixText: '€', helperText: 'Vide pour retirer le budget'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, champ.text), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    champ.dispose();
+    if (saisi == null) return;
+    await ref.read(adminBudgetIaProvider.notifier).fixer(double.tryParse(saisi.trim().replaceAll(',', '.')));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final budget = ref.watch(adminBudgetIaProvider);
+    final gris = Theme.of(context).colorScheme.onSurfaceVariant;
+    return ref.watch(adminDepenseDuMoisProvider).maybeWhen(
+          data: (d) {
+            final b = BudgetDuMois.calculer(jours: d.parJour, budgetEur: budget, maintenant: DateTime.now());
+            final couleur = switch (b.niveau) {
+              NiveauDuBudget.depasse => _rouge,
+              NiveauDuBudget.serre => _orange,
+              _ => _vert,
+            };
+            return Padding(
+              key: const Key('budget-ia-du-mois'),
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Budget IA du mois', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      ),
+                      TextButton(
+                        onPressed: () => _fixer(context, ref, b.budgetEur),
+                        child: Text(b.budgetEur == null ? 'Fixer un budget' : 'Modifier'),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    b.budgetEur == null
+                        ? '${euros(b.depenseEur)} depuis le 1er · à ce rythme, ${euros(b.projectionEur)} à la fin du mois.'
+                        : '${euros(b.depenseEur)} sur ${euros(b.budgetEur!)} (${(b.part * 100).round()} %) · '
+                            'à ce rythme, ${euros(b.projectionEur)} à la fin du mois.',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  if (b.budgetEur != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: b.part.clamp(0.0, 1.0),
+                        minHeight: 12,
+                        color: couleur,
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    'Mesuré par l\'app : chaque appel × son tarif, essais compris. Google ne donne pas le solde d\'un '
+                    'compte prépayé ; les recherches au-delà de la franchise sont comptées à part, plus bas. '
+                    'Le budget est gardé sur cet appareil.',
+                    style: TextStyle(fontSize: 11.5, color: gris, fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ),
+            );
+          },
+          orElse: () => const SizedBox.shrink(),
         );
   }
 }

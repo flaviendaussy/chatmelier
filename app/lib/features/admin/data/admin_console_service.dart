@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/providers/supabase_provider.dart';
@@ -207,3 +208,39 @@ final adminOccurrencesProvider = FutureProvider.family<List<Occurrence>, (String
       .read(adminConsoleServiceProvider)
       .occurrences(cle.$1, cle.$2, ref.watch(adminPeriodeProvider), horsMoi: ref.watch(adminExclureAdminsProvider));
 });
+
+/// La dépense de l'IA depuis le 1er du mois, tout compris : les essais et les comptes administrateurs
+/// coûtent aussi sur la facture de Google (retour du 05/12).
+final adminDepenseDuMoisProvider = FutureProvider<DetailEconomique>((ref) {
+  final maintenant = DateTime.now();
+  return ref.read(adminConsoleServiceProvider).economie(maintenant.day + 1, inclureTests: true, horsMoi: false);
+});
+
+/// Le budget mensuel de l'IA que le fondateur se fixe, gardé sur cet appareil (nul tant qu'il n'est pas fixé).
+final adminBudgetIaProvider = StateNotifierProvider<BudgetIaMensuel, double?>((ref) => BudgetIaMensuel());
+
+class BudgetIaMensuel extends StateNotifier<double?> {
+  BudgetIaMensuel() : super(null) {
+    _charger();
+  }
+
+  static const cle = 'console_budget_ia_mensuel_eur';
+
+  Future<void> _charger() async {
+    final p = await SharedPreferences.getInstance();
+    final v = p.getDouble(cle);
+    if (mounted) state = v;
+  }
+
+  /// Nul ou nul-ou-négatif : le budget est retiré.
+  Future<void> fixer(double? euros) async {
+    final p = await SharedPreferences.getInstance();
+    if (euros == null || euros <= 0) {
+      await p.remove(cle);
+      state = null;
+    } else {
+      await p.setDouble(cle, euros);
+      state = euros;
+    }
+  }
+}

@@ -131,6 +131,15 @@ def fenetre(rep: dict):
     return (d, f, rep.get('peak_drinking_start'), rep.get('peak_drinking_end')) if d and f else None
 
 
+def reprendre(chemin: Path):
+    """Une réponse déjà obtenue (relancer le banc reprend où il s'est arrêté), ou None : absente, vide, en erreur."""
+    try:
+        rep = json.loads(chemin.read_text())
+    except (OSError, ValueError):
+        return None
+    return rep if isinstance(rep, dict) and rep.get('tasting_notes') and not rep.get('error') else None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dossier', type=Path)
@@ -140,27 +149,54 @@ def main():
     ap.add_argument('--prix-entree', type=float, default=1.50, help='$ par million de jetons (tarifs_ia)')
     ap.add_argument('--prix-sortie', type=float, default=7.50)
     ap.add_argument('--vins', type=Path, default=ICI / 'vins_description.json')
+    ap.add_argument('--choisis', help='les numéros des vins, par ex. 0-14,21-23 (défaut : tous)')
     a = ap.parse_args()
     if not os.environ.get('GEMINI_API_KEY') and not os.environ.get('GEMINI_BASE_URL'):
         sys.exit('GEMINI_API_KEY absente de l\'environnement : le banc appelle le vrai Gemini.')
     a.dossier.mkdir(parents=True, exist_ok=True)
-    vins = json.loads(a.vins.read_text())
+    tous = json.loads(a.vins.read_text())
+    numeros = list(range(len(tous)))
+    if a.choisis:
+        numeros = sorted({n for bout in a.choisis.split(',') for n in
+                          (range(int(bout.split('-')[0]), int(bout.split('-')[1]) + 1) if '-' in bout else [int(bout)])})
+    # Les numéros restent ceux de la liste complète : ils nomment les réponses, qu'une reprise retrouve.
+    vins = [tous[n] for n in numeros]
     reperes = reperes_de(vins)
     reglages = {'scan_etiquette_description': {'modele': a.modele, 'reflexion': 'low'}}
     resultats = {}
+    fichier_durees = a.dossier / 'durees.json'
+    durees = json.loads(fichier_durees.read_text()) if fichier_durees.exists() else {}
     with tempfile.TemporaryDirectory() as tmp:
         variantes = [('production', fonctions_de(a.avant, Path(tmp))), ('repères', DEPOT / 'supabase' / 'functions')]
         for nom, fonctions in variantes:
             faux = lancer(fonctions, reglages, a.dossier / f'journal_{norme(nom)}.jsonl')
             resultats[nom] = []
             try:
-                for i, vin in enumerate(vins):
+                precedent = None  # l'heure d'écriture de la réponse d'avant : les appels se suivent un par un
+                for i, vin in zip(numeros, vins):
                     essais = []
                     for k in range(a.repetitions):
-                        rep, duree, erreur = appeler({'etape': 'description', 'suite': suite_pour(vin), 'languageCode': 'fr'})
                         chemin = a.dossier / 'reponses' / norme(nom).replace(' ', '_') / f'{i:02d}_{k}.json'
-                        chemin.parent.mkdir(parents=True, exist_ok=True)
-                        chemin.write_text(masquer(json.dumps(rep, ensure_ascii=False, indent=1)))
+                        cle = str(chemin.relative_to(a.dossier))
+                        deja = reprendre(chemin)
+                        if deja is not None:
+                            # Reprise après une interruption : la réponse est payée, on la garde. Sa durée vient du
+                            # fichier des durées, sinon de l'écart avec la réponse d'avant (banc du 11/12, avant ce fichier).
+                            rep, erreur = deja, None
+                            ecrite = chemin.stat().st_mtime
+                            if precedent is None:
+                                avant = chemin.with_name(f'{i:02d}_{k - 1}.json' if k else f'{i - 1:02d}_{a.repetitions - 1}.json')
+                                precedent = avant.stat().st_mtime if avant.exists() else None
+                            duree = durees.get(cle) or (ecrite - precedent if precedent else float('nan'))
+                            precedent = ecrite
+                        else:
+                            rep, duree, erreur = appeler({'etape': 'description', 'suite': suite_pour(vin), 'languageCode': 'fr'})
+                            chemin.parent.mkdir(parents=True, exist_ok=True)
+                            chemin.write_text(masquer(json.dumps(rep, ensure_ascii=False, indent=1)))
+                            precedent = chemin.stat().st_mtime
+                            if not erreur:
+                                durees[cle] = round(duree, 1)
+                                fichier_durees.write_text(json.dumps(durees, indent=1))
                         essais.append({'duree': round(duree, 1), 'erreur': erreur, 'fenetre': fenetre(rep),
                                        'cepages': [g.get('name') for g in rep.get('grapes') or [] if isinstance(g, dict)],
                                        'note': rep.get('apogee_note'), 'etapes': rep.get('etapes'),

@@ -255,6 +255,17 @@ const List<RegionVin> regionsEurope = [
                 debut: 5, picDebut: 10, picFin: 22, fin: 30),
           },
           elevage: Elevage(ContenantElevage.barrique, 12)),
+      // La cuvée phare de Ksara (18 mois de barrique) : un rouge de garde, pas un rouge courant de la Bekaa.
+      // Rangée au rang standard, elle était « à l'apogée » à quatre ans (Flavien, 12/12). Estimée : 2–18 ans,
+      // apogée 5–12.
+      ReferenceVin(nom: 'Cuvée du Troisième Millénaire', alias: ['troisieme millenaire', '3eme millenaire'],
+          longevite: AgingProfile(id: 'ksara_troisieme_millenaire', libelle: 'Ksara, Cuvée du Troisième Millénaire',
+              debut: 2, picDebut: 5, picFin: 12, fin: 18),
+          elevage: Elevage(ContenantElevage.barrique, 18)),
+      // Et le rouge courant de la maison : « Réserve » le rangeait « supérieur », quinze ans et plus (12/12).
+      ReferenceVin(nom: 'Réserve du Couvent', alias: ['reserve du couvent'],
+          longevite: AgingProfile(id: 'ksara_reserve_du_couvent', libelle: 'Ksara, Réserve du Couvent',
+              debut: 1, picDebut: 2, picFin: 5, fin: 8)),
       ReferenceVin(nom: 'Château Ksara', alias: ['ksara'], raison: RaisonDePresence.lesDeux),
       ReferenceVin(nom: 'Château Kefraya', alias: ['kefraya'], raison: RaisonDePresence.lesDeux),
     ],

@@ -42,8 +42,12 @@ class AversionAttenuee {
     required this.facteurAttenuation,
   });
 
+  /// À partir de là, l'aversion est nettement contredite : elle ne compte plus dans le score, et le Profil propose
+  /// de la retirer (une aversion apprise d'elle-même est retirée sans le demander).
+  static const double seuilDeContradiction = 3.0;
+
   /// Seuil à partir duquel l'écran Profil propose d'assouplir cette aversion en 1 tap.
-  bool get proposerAssouplissement => contradictions >= 3.0;
+  bool get proposerAssouplissement => contradictions >= seuilDeContradiction;
 }
 
 /// Résultat complet d'une évaluation Palais V3 sur un vin candidat.
@@ -542,7 +546,9 @@ class ModelePalaisV3 {
         declaree: true,
         contradictions: contradictions,
         nbVinsContradictoires: nbVins,
-        facteurAttenuation: beta0 / (beta0 + contradictions),
+        // Nettement contredite (le seuil où le Profil propose de l'assouplir) : elle ne compte plus. Trois Bandol
+        // et Syrah notés 9,5 laissaient encore les deux tiers du malus « tanins » (Flavien, 12/12).
+        facteurAttenuation: contradictions >= AversionAttenuee.seuilDeContradiction ? 0.0 : beta0 / (beta0 + contradictions),
       );
     }
 

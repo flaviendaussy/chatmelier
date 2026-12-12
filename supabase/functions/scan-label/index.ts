@@ -1131,7 +1131,12 @@ Current year: ${annee}`
   const reperes = reperesDeLaBase(extracted)
   etapes.reperes = niveauDesReperes(reperes)
   const consigneDesReperes = texteDesReperes(reperes)
-  const identiteEtReperes = consigneDesReperes ? `${identite}\n${consigneDesReperes}` : identite
+  // Une source qu'on n'a pas lue ne se cite pas (12/12) : « jusqu'à 15 ans selon le producteur » sur un Ksara,
+  // « le producteur recommande 18 mois » sur un vin que personne ne connaît, sans aucune recherche.
+  const consigneDesSources = avecRecherche
+    ? 'Attribute a figure or an opinion to the producer, a critic or a guide only when a search result in this answer shows it; otherwise write it as your own estimate.'
+    : 'You have no source here: never attribute a figure or an opinion to the producer, a critic or a guide ("according to the producer", "the estate says"); write it as your own estimate.'
+  const identiteEtReperes = [identite, consigneDesReperes, consigneDesSources].filter(Boolean).join('\n')
   const rubrique = rubriqueApogee(annee, `in ${langue}`)
 
   // Sans recherche, on ne demande ni notes de critiques, ni sources, ni valeur de marché :

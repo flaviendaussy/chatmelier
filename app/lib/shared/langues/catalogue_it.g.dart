@@ -4912,4 +4912,7 @@ const Map<String, String> catalogueIt = {
   'Autour de vous': 'Intorno a te',
   'Chercher un lieu': 'Cerca un luogo',
   'Aucun lieu de ce nom. Tapez-le à la main.': 'Nessun luogo con questo nome. Scrivilo a mano.',
+  '« {phrase} » ne fait plus partie de ce que vous évitez : vous avez aimé {n} vins qui en ont.': '«{phrase}» non è più tra ciò che eviti: ti sono piaciuti {n} vini che lo hanno.',
+  '« {phrase} » ne fait plus partie de ce que vous évitez : vos vins aimés le contredisent.': '«{phrase}» non è più tra ciò che eviti: i vini che ti piacciono dicono il contrario.',
+  'Les vins à acheter, et une alerte si vous en croisez un': 'I vini da comprare, e un avviso se ne incontri uno',
 };

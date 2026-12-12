@@ -29464,5 +29464,23 @@
   "en": "No place by that name. Type it in.",
   "es": "Ningún lugar con ese nombre. Escríbelo a mano.",
   "ou": "lib/shared/widgets/tous_les_lieux_sheet.dart:65"
+ },
+ {
+  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vous avez aimé {n} vins qui en ont.",
+  "en": "“{phrase}” is no longer among what you avoid: you enjoyed {n} wines that have it.",
+  "es": "«{phrase}» ya no está entre lo que evitas: te han gustado {n} vinos que lo tienen.",
+  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:45"
+ },
+ {
+  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vos vins aimés le contredisent.",
+  "en": "“{phrase}” is no longer among what you avoid: the wines you enjoyed say otherwise.",
+  "es": "«{phrase}» ya no está entre lo que evitas: los vinos que te gustan dicen lo contrario.",
+  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:49"
+ },
+ {
+  "fr": "Les vins à acheter, et une alerte si vous en croisez un",
+  "en": "Wines to buy, and an alert when you come across one",
+  "es": "Los vinos que quieres comprar, y un aviso si te cruzas con uno",
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:217"
  }
 ]

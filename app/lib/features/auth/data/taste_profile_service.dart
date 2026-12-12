@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../domain/apprentissage_du_palais.dart';
+import '../domain/aversion.dart';
 import '../domain/description_du_palais.dart';
 import '../domain/palais.dart';
 import '../domain/taste_profile.dart';
@@ -614,9 +615,13 @@ class TasteProfileService {
       // Le type de couleur n'est pas retiré : trop grossier pour une seule déception.
     }
 
-    // 8. Auto-discover dislikes & Aversions (Hard negative filtering)
+    // 8. Les aversions découvertes. Jamais à partir d'un défaut que le palais apprend déjà sur son axe
+    // (« trop tannique », « trop boisé », « trop acide »… : `ApprentissageDuPalais.defautsNommes`) : deux
+    // vins « trop tanniques » devenaient une aversion aux tanins (« Tanins trop râpeux »), un malus jusqu'à
+    // −25 sur tout rouge tannique, chez qui note 9,5 des Bandol (Flavien, 12/12). Le palais le savait déjà.
     final newDislikes = List<String>.from(profile.dislikedCharacteristics);
     for (final entry in updatedDisliked.entries) {
+      if (ApprentissageDuPalais.defautsNommes.containsKey(entry.key)) continue;
       if (entry.value >= 2 || (result.noteOutOf10 <= 4.0 && entry.value >= 1)) {
         final readable = _dislikedIdToLabel(entry.key);
         if (!newDislikes.any((d) => d.toLowerCase() == readable.toLowerCase())) {
@@ -1059,6 +1064,35 @@ class TasteProfileService {
       case 'orange': return 'Vin Orange';
       default: return type;
     }
+  }
+
+  /// Les aversions que la règle d'avant le 12/12 écrivait d'elle-même à partir des défauts nommés en
+  /// dégustation. Une personne ne les a pas tapées : le nettoyage (`retirerLesAversionsApprisesContredites`)
+  /// peut les retirer quand ses vins aimés les contredisent.
+  static const Set<String> aversionsApprises = {
+    'Acidité agressive',
+    'Tanins trop râpeux',
+    'Boisé / vanillé excessif',
+    'Vins lourds et trop alcoolisés',
+    'Vins trop légers / dilués',
+    'Vins trop sucrés',
+  };
+
+  /// Retire du profil principal les aversions apprises ([aversionsApprises]) que les vins aimés contredisent
+  /// nettement (`AversionAttenuee.proposerAssouplissement`). Rend les libellés retirés, vide si rien n'a changé.
+  Future<List<String>> retirerLesAversionsApprisesContredites(Set<Aversion> contredites) async {
+    if (contredites.isEmpty) return const [];
+    final p = await getPrimaryProfile();
+    final retirees = [
+      for (final phrase in p.dislikedCharacteristics)
+        if (aversionsApprises.contains(phrase) && Aversion.dans(phrase).any(contredites.contains)) phrase,
+    ];
+    if (retirees.isEmpty) return const [];
+    await updateProfile(p.copyWith(dislikedCharacteristics: [
+      for (final phrase in p.dislikedCharacteristics)
+        if (!retirees.contains(phrase)) phrase,
+    ]));
+    return retirees;
   }
 
   String _dislikedIdToLabel(String id) {

@@ -14,6 +14,8 @@ import '../../config/navigator_keys.dart';
 import '../../shared/utils/langue.dart';
 import 'onglets.dart';
 import '../../features/prise_en_main/presentation/le_saviez_vous.dart';
+import '../../features/auth/presentation/nettoyage_des_aversions.dart';
+import '../../features/envies/presentation/liste_envies_sheet.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
   final Widget child;
@@ -33,6 +35,8 @@ class AdaptiveAppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Les aversions apprises que les vins aimés contredisent : retirées, et dit (12/12).
+    NettoyageDesAversions.ecouter(context, ref);
     final formFactor = Responsive.formFactor(context);
     final onglets = ongletsDeLApp(grandEcran: formFactor != FormFactor.mobile);
     final currentIndex = indexDeLOnglet(GoRouterState.of(context).matchedLocation, onglets);
@@ -202,6 +206,18 @@ class _MobileAppShell extends ConsumerWidget {
                   onTap: () {
                     Navigator.pop(ctx);
                     router.push('/checkout');
+                  },
+                ),
+                const SizedBox(height: 8),
+                // La liste d'envies à portée de la cave (Flavien, 12/12) : elle n'était qu'au fond du Profil.
+                _ActionMenuItem(
+                  icon: Icons.bookmark_add_outlined,
+                  color: const Color(0xFFD4AF37),
+                  title: trSi(isFr, 'Ma liste d\'envies', 'My wishlist'),
+                  subtitle: trSi(isFr, 'Les vins à acheter, et une alerte si vous en croisez un', 'Wines to buy, and an alert when you come across one'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    ListeEnviesSheet.show(context);
                   },
                 ),
                 const SizedBox(height: 8),

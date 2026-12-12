@@ -91,7 +91,7 @@ void main() {
       expect(updatedUser.likedTraits['elegance'], 1);
     });
 
-    test('Disliked traits require at least 3 occurrences before becoming a known aversion', () async {
+    test('Trois « trop boisé » se comptent, sans devenir une aversion : le palais l\'apprend sur son axe', () async {
       final service = TasteProfileService();
       final profiles = await service.getProfiles();
       final targetUser = profiles.first;
@@ -145,9 +145,11 @@ void main() {
       currentProfiles = await service.getProfiles();
       userCheck = currentProfiles.firstWhere((p) => p.id == targetUser.id);
       expect(userCheck.dislikedTraits['trop_boise'], 3);
+      // 12/12 : un défaut que le palais apprend déjà (`ApprentissageDuPalais.defautsNommes`) ne devient plus
+      // une aversion, qui le compterait deux fois.
       expect(
         userCheck.dislikedCharacteristics.any((d) => d.toLowerCase().contains('boisé')),
-        isTrue,
+        isFalse,
       );
     });
 

@@ -200,6 +200,11 @@ class LigneDuVerdict extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = e.enBref;
     final contraire = b.contraire;
+    // Un point négatif se voit comme tel, en rouge ; un point positif en vert (Flavien, 12/12 : le ⊖ gris
+    // ne disait pas que « des tanins marqués » coûtaient des points).
+    final teinte = contraire == null
+        ? null
+        : accentLisible(context, contraire.points < 0 ? const Color(0xFFC62828) : const Color(0xFF2E7D32));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -213,12 +218,14 @@ class LigneDuVerdict extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 2, right: 6),
                   child: Icon(
-                    contraire.points < 0 ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                    contraire.points < 0 ? Icons.remove_circle : Icons.add_circle,
                     size: 16,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: teinte,
                   ),
                 ),
-                Expanded(child: Text(contraire.phrase, key: const ValueKey('raison-contraire'), style: style)),
+                Expanded(
+                  child: Text(contraire.phrase, key: const ValueKey('raison-contraire'), style: (style ?? const TextStyle()).copyWith(color: teinte)),
+                ),
               ],
             ),
           ),

@@ -396,9 +396,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     _retenirLaSaisie();
   }
 
-  /// Le vin de la fiche, tel qu'elle le dit en ce moment : pour juger s'il est pour soi.
+  /// Le vin de la fiche, tel qu'elle le dit en ce moment : pour juger s'il est pour soi. Les mêmes champs que
+  /// la bouteille enregistrée (`_saveBottle`) : sans l'élevage, un Ksara de 18 mois en barrique était lu à 3 de
+  /// boisé au lieu de 6,9, et la fiche disait 68 % là où le scan avait dit 78 % (Flavien, 12/12).
   Wine _vinDeLaFiche() {
     final lu = _scanResult;
+    String? ouNul(String t) => t.trim().isEmpty ? null : t.trim();
     return Wine(
       id: 'etiquette',
       name: _nameCtrl.text.trim(),
@@ -406,11 +409,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       type: _wineType,
       country: _countryCtrl.text.trim(),
       region: _regionCtrl.text.trim(),
-      appellation: _appellationCtrl.text.trim(),
+      appellation: ouNul(_appellationCtrl.text),
+      subRegion: lu?.subRegion,
       classification: lu?.classification,
+      cuveeParcel: lu?.cuveeParcel,
       vintage: int.tryParse(_vintageCtrl.text.trim()),
       alcoholPct: double.tryParse(_alcoholPctCtrl.text.trim().replaceAll(',', '.')),
       grapes: lu?.grapes ?? const [],
+      elevageType: lu?.elevageType,
+      elevageMois: lu?.elevageMonths,
     );
   }
 

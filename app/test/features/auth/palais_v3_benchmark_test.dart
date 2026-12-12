@@ -689,7 +689,8 @@ void main() {
       expect(attAvant.facteurAttenuation, 1.0);
       expect(attAvant.proposerAssouplissement, isFalse);
       expect(attApres.contradictions, greaterThanOrEqualTo(3.5));
-      expect(attApres.facteurAttenuation, lessThan(0.65));
+      // Nettement contredite (≥ 3) : elle ne compte plus du tout (12/12).
+      expect(attApres.facteurAttenuation, 0.0);
       expect(attApres.proposerAssouplissement, isTrue);
       expect(apres4Barolos.aversionsAAssouplir, hasLength(1));
 

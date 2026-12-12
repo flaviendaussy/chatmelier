@@ -219,6 +219,8 @@ const List<AppellationConnue> appellationsEurope = [
     VinConnu.blanc('Château Musar', [Cep.obaideh, Cep.merwah], alias: ['chateau musar', 'musar']),
     VinConnu.rouge('Hochar Père et Fils', [Cep.cinsault, Cep.grenache, Cep.cs, Cep.carignan], alias: ['hochar pere fils']),
     VinConnu.rouge('Réserve du Couvent', [], de: 'Ksara', alias: ['reserve du couvent']),
+    // La cuvée phare de Ksara, avant le domaine : sans elle, elle passait pour « Château Ksara » (12/12).
+    VinConnu.rouge('Cuvée du Troisième Millénaire', [], de: 'Ksara', alias: ['troisieme millenaire', '3eme millenaire']),
     VinConnu.rouge('Château Ksara', [], alias: ['ksara']),
     VinConnu.rouge('Château Kefraya', [], alias: ['kefraya', 'comte de m']),
     VinConnu.rouge('Ixsir', []),

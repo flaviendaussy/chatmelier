@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chatmelier/features/auth/domain/wine_taste_radar.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
 import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
+import 'package:chatmelier/features/auth/domain/aversion.dart';
 import 'package:chatmelier/features/journal/domain/tasting_questionnaire_result.dart';
 
 void main() {
@@ -239,7 +240,7 @@ void main() {
         wouldBuyAgain: 'no',
         idealMoment: 'repas',
         whatLikedMost: {},
-        whatDislikedMost: {'trop_boise', 'trop_tannique'},
+        whatDislikedMost: {'trop_boise', 'trop_tannique', 'manque_fruit'},
         profileId: 'aversion_test',
         profileName: 'Jordan',
       );
@@ -254,9 +255,28 @@ void main() {
       final profiles = await service.getProfiles();
       final jordan = profiles.firstWhere((p) => p.id == 'aversion_test');
 
-      // Hard negative recorded: disliked characteristics registered
-      expect(jordan.dislikedCharacteristics.isNotEmpty, isTrue);
+      // Ce que le palais n'apprend pas sur un axe devient une aversion ; « trop boisé » et « trop tannique »,
+      // que ses axes apprennent déjà, non (12/12 : deux vins « trop tanniques » ôtaient 25 points à tout rouge).
+      expect(jordan.dislikedCharacteristics, ['Manque de fruit']);
       expect(jordan.dislikedTraits['trop_boise'], equals(1));
+      expect(jordan.dislikedTraits['trop_tannique'], equals(1));
+    });
+
+    test('Une aversion apprise que les vins aimés contredisent est retirée ; une aversion tapée reste', () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = TasteProfileService();
+      await service.saveProfiles([
+        const TasteProfile(
+          id: 'moi',
+          name: 'Flavien',
+          isPrimary: true,
+          dislikedCharacteristics: ['Tanins trop râpeux', 'Tanins durs', 'Boisé / vanillé excessif'],
+        ),
+      ]);
+      final retirees = await service.retirerLesAversionsApprisesContredites({Aversion.tanins});
+      expect(retirees, ['Tanins trop râpeux']);
+      expect((await service.getPrimaryProfile()).dislikedCharacteristics, ['Tanins durs', 'Boisé / vanillé excessif']);
+      expect(await service.retirerLesAversionsApprisesContredites({Aversion.tanins}), isEmpty);
     });
 
     test('TextureOption & FruitProfileOption localized across 13 locales', () {

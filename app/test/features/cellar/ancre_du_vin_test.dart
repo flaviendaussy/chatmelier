@@ -48,6 +48,21 @@ void main() {
     expect((a['fenetre'] as Map)['debut'], 2023);
   });
 
+  test('Alsace (banc du 11/12) : un grand cru vit vingt ans, une vendange tardive quarante, l’Alsace générique huit', () {
+    Map fenetre(Map<String, Object?> lu) => AncreDuVin.calculer({'country': 'France', 'region': 'Alsace', ...lu})['fenetre'] as Map;
+    // Zind-Humbrecht annonce 2043 et plus pour ce vin ; le grand cru passait par l'Alsace générique : 2030.
+    final brand = fenetre({'name': 'Riesling Grand Cru Brand', 'producer': 'Domaine Zind-Humbrecht', 'vintage': 2018,
+        'wine_type': 'white', 'appellation': 'Alsace Grand Cru Brand'});
+    expect(brand['fin'], inInclusiveRange(2038, 2045));
+    final generique = fenetre({'name': 'Riesling', 'producer': 'Trimbach', 'vintage': 2022, 'wine_type': 'white',
+        'appellation': 'Alsace'});
+    expect((generique['fin'] as int) - 2022, lessThanOrEqualTo(9));
+    // Une vendange tardive en recevait soixante-deux (le rang « sommet » sur un profil déjà réglé à quarante).
+    final vt = fenetre({'name': 'Pinot Gris Vendanges Tardives', 'producer': 'Hugel', 'vintage': 2017, 'wine_type': 'sweet',
+        'appellation': 'Alsace Vendanges Tardives'});
+    expect((vt['fin'] as int) - 2017, lessThanOrEqualTo(40));
+  });
+
   test('rien d’inventé : un spiritueux, un vin sans millésime, une lecture vide', () {
     expect(AncreDuVin.calculer({'name': 'Ricard', 'wine_type': 'spirit'}), isEmpty);
     final sansMillesime = AncreDuVin.calculer({'name': 'Brut Réserve', 'wine_type': 'sparkling', 'appellation': 'Champagne'});

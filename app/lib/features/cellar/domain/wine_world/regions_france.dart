@@ -831,6 +831,32 @@ const List<RegionVin> regionsFrance = [
   ),
 
   // ═══════════════ ALSACE, JURA, SAVOIE ═══════════════
+  // Le grand cru à part, avant l'Alsace (11/12). Il passait par l'Alsace générique (huit ans, juste pour un
+  // pinot blanc ou un riesling d'appellation) au rang « sommet » (× 1,55) : douze ans. Un riesling grand cru
+  // d'un bon domaine en vit vingt et plus (Zind-Humbrecht annonce 2043 et plus pour son Brand 2018, que le banc
+  // de la description ramenait à 2030). Ce profil, au rang « sommet », donne 3–22 ans, apogée 6–14.
+  RegionVin(
+    id: 'fr_alsace_grand_cru',
+    pays: 'France',
+    nom: 'Alsace grand cru',
+    elevages: {'white': Elevage(ContenantElevage.foudre, 10)},
+    alias: ['alsace grand cru'],
+    cepages: ['Riesling', 'Gewurztraminer', 'Pinot Gris', 'Muscat'],
+    longevites: {
+      'white': AgingProfile(id: 'alsace_grand_cru', libelle: 'Alsace grand cru',
+          debut: 2, picDebut: 4, picFin: 9, fin: 14),
+      // Une vendange tardive ou une sélection de grains nobles de grand cru : 3–40 ans au rang « sommet », comme
+      // les meilleures d'Alsace. L'Alsace générique (déjà 40 ans) multipliée par le rang en donnait soixante-deux.
+      'sweet': AgingProfile(id: 'alsace_grand_cru_vt', libelle: 'Vendanges tardives (grand cru)',
+          debut: 2, picDebut: 5, picFin: 16, fin: 26),
+    },
+    references: [
+      ReferenceVin(nom: 'Domaine Zind-Humbrecht', alias: ['zind humbrecht']),
+      ReferenceVin(nom: 'Domaine Weinbach'),
+      ReferenceVin(nom: 'Trimbach', raison: RaisonDePresence.lesDeux),
+      ReferenceVin(nom: 'Hugel', raison: RaisonDePresence.lesDeux),
+    ],
+  ),
   RegionVin(
     id: 'fr_alsace',
     pays: 'France',
@@ -838,14 +864,17 @@ const List<RegionVin> regionsFrance = [
     elevages: {'white': Elevage(ContenantElevage.foudre, 8)},
     // Sans « crémant d'alsace » (04/12) : il est un crémant (déclaré en tête de la France), pas un blanc
     // tranquille d'Alsace.
-    alias: ['alsace', 'alsace grand cru'],
+    alias: ['alsace'],
     cepages: ['Riesling', 'Gewurztraminer', 'Pinot Gris', 'Muscat'],
     longevites: {
-      // L'Alsace générique ; un grand cru passe par le rang « sommet » (× 1,9).
+      // L'Alsace générique. Le grand cru a sa région (fr_alsace_grand_cru), juste au-dessus.
       'white': AgingProfile(id: 'alsace_blanc', libelle: 'Alsace',
           debut: 1, picDebut: 2, picFin: 5, fin: 8),
+      // « Vendanges tardives » et « sélection de grains nobles » valent le rang « sommet » (× 1,55) : ce profil
+      // donne 3–40 ans à une VT ou une SGN, 26 à un moelleux sans mention. Réglé sur 40 ans, il en donnait
+      // soixante-deux à toute vendange tardive (11/12).
       'sweet': AgingProfile(id: 'alsace_vt', libelle: 'Vendanges tardives',
-          debut: 3, picDebut: 8, picFin: 25, fin: 40),
+          debut: 2, picDebut: 5, picFin: 16, fin: 26),
     },
     references: [
       ReferenceVin(nom: 'Domaine Zind-Humbrecht', alias: ['zind humbrecht']),

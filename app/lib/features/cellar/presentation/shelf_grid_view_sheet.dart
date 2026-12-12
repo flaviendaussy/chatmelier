@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/app_logger.dart';
+import '../data/dernier_meuble_utilise.dart';
 import '../domain/bottle.dart';
 import '../domain/cellar_furniture.dart';
 import 'furniture_editor_dialog.dart';
@@ -52,6 +55,11 @@ class ShelfGridViewSheet extends ConsumerStatefulWidget {
 
 class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with SingleTickerProviderStateMixin {
   String? _selectedFurnitureId;
+  String? _lastUsedFurnitureId;
+  final List<String> _selectedSlots = [];
+  final Map<String, Bottle> _pendingDisplacements = {};
+  String? _slotsInitializedForFurnitureId;
+  bool _savingMultiSlots = false;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -60,13 +68,113 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
     super.initState();
     Usage.trace('vue_etageres');
     _selectedFurnitureId = widget.initialFurnitureId;
+    _lastUsedFurnitureId = DernierMeubleUtilise.memoire(widget.cellarId);
+    if (_selectedFurnitureId == null && _lastUsedFurnitureId == null) {
+      unawaited(_chargerDernierMeuble());
+    }
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
-    )..repeat(reverse: true);
+    );
+    if (widget.highlightedSlot != null && widget.highlightedSlot!.trim().isNotEmpty) {
+      _pulseController.repeat(reverse: true);
+    }
     _pulseAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
+  }
+
+  Future<void> _chargerDernierMeuble() async {
+    final dernier = await DernierMeubleUtilise.lire(widget.cellarId);
+    if (!mounted || dernier == null || _selectedFurnitureId != null) return;
+    setState(() {
+      _lastUsedFurnitureId = dernier;
+      _slotsInitializedForFurnitureId = null;
+    });
+  }
+
+  void _memoriserMeuble(String furnitureId) {
+    _lastUsedFurnitureId = furnitureId;
+    unawaited(DernierMeubleUtilise.enregistrer(widget.cellarId, furnitureId));
+  }
+
+  bool _estModeMultiEmplacements(CellarFurniture furniture) =>
+      widget.bottleToPlace != null && !furniture.isCupboard && widget.bottleToPlace!.quantity > 1;
+
+  void _preparerSelectionMulti(CellarFurniture furniture) {
+    if (!_estModeMultiEmplacements(furniture) || _slotsInitializedForFurnitureId == furniture.id) return;
+    _slotsInitializedForFurnitureId = furniture.id;
+    _selectedSlots.clear();
+    _pendingDisplacements.clear();
+    final target = widget.bottleToPlace!;
+    if (target.furnitureId == furniture.id) {
+      for (final s in target.furnitureSlots) {
+        if (_selectedSlots.length >= target.quantity) break;
+        final parsed = CellarFurniture.parseSlotCode(s);
+        if (parsed != null && furniture.isSlotActive(parsed.col, parsed.row)) {
+          _selectedSlots.add(s.toUpperCase());
+        }
+      }
+    }
+  }
+
+  Future<void> _validerSelectionMulti(CellarFurniture furniture, bool isFr) async {
+    final target = widget.bottleToPlace;
+    if (target == null || _selectedSlots.isEmpty || _savingMultiSlots) return;
+    setState(() => _savingMultiSlots = true);
+    final repo = ref.read(cellarRepositoryProvider);
+    final formatted = CellarFurniture.formatSlots(_selectedSlots);
+    try {
+      final slotsRemovedByBottleId = <String, List<String>>{};
+      final displacedById = <String, Bottle>{};
+      for (final entry in _pendingDisplacements.entries) {
+        slotsRemovedByBottleId.putIfAbsent(entry.value.id, () => []).add(entry.key);
+        displacedById[entry.value.id] = entry.value;
+      }
+      final displacedUpdates = <String, ({String? furnitureId, String? slot})>{};
+      for (final entry in slotsRemovedByBottleId.entries) {
+        final other = displacedById[entry.key]!;
+        String? remaining = other.furnitureSlot;
+        for (final code in entry.value) {
+          remaining = CellarFurniture.removeSlot(remaining, code);
+        }
+        displacedUpdates[other.id] = (
+          furnitureId: remaining != null ? other.furnitureId : null,
+          slot: remaining,
+        );
+      }
+
+      await repo.assignBottleToSlot(
+        bottleId: target.id,
+        furnitureId: furniture.id,
+        slot: formatted,
+        displacedBottles: displacedUpdates.isEmpty ? null : displacedUpdates,
+      );
+      _memoriserMeuble(furniture.id);
+      notifyCellarChanged(ref, widget.cellarId);
+      if (mounted) {
+        Navigator.of(context).pop(formatted);
+        final count = _selectedSlots.length;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              count > 1
+                  ? trSi(isFr, '✅ {n} bouteilles rangées : {slots} ({furniture_name})',
+                      '✅ {n} bottles placed: {slots} ({furniture_name})',
+                      {'n': count, 'slots': formatted, 'furniture_name': furniture.name})
+                  : trSi(isFr, '✅ Bouteille assignée en {slotCode} ({furniture_name})',
+                      '✅ Bottle assigned to {slotCode} ({furniture_name})',
+                      {'slotCode': formatted, 'furniture_name': furniture.name}),
+            ),
+            backgroundColor: const Color(0xFF2E7D32),
+          ),
+        );
+      }
+    } catch (e) {
+      AppLogger.error('SHELF', 'Multi-slot assign failed', e);
+    } finally {
+      if (mounted) setState(() => _savingMultiSlots = false);
+    }
   }
 
   @override
@@ -108,6 +216,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
             furnitureId: furniture.id,
             slot: slotCode,
           );
+          _memoriserMeuble(furniture.id);
           notifyCellarChanged(ref, widget.cellarId);
           if (mounted) {
             Navigator.of(context).pop(slotCode);
@@ -124,6 +233,124 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
         return;
       }
 
+      // Multi-bottle placement in a grid rack: toggle up to `target.quantity` slots, then confirm
+      if (target.quantity > 1) {
+        if (_selectedSlots.contains(slotCode)) {
+          setState(() {
+            _selectedSlots.remove(slotCode);
+            _pendingDisplacements.remove(slotCode);
+          });
+          return;
+        }
+        if (_selectedSlots.length >= target.quantity) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(trSi(
+                  isFr,
+                  'Vos {n} bouteilles ont déjà un casier. Touchez une case dorée pour la libérer.',
+                  'All {n} bottles already have a slot. Tap a highlighted slot to free it.',
+                  {'n': target.quantity},
+                )),
+              ),
+            );
+          return;
+        }
+        if (occupantBottle != null && occupantBottle.id != target.id) {
+          final doDisplace = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Row(
+                children: [
+                  const Icon(Icons.swap_horiz, color: Color(0xFFD4AF37), size: 28),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(trSi(isFr, 'Emplacement {slotCode} occupé', 'Slot {slotCode} occupied', {'slotCode': slotCode}))),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trSi(isFr, 'Cet emplacement contient déjà :', 'This slot already contains:'),
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFF8B1E3F).withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _getWineCapColor(occupantBottle.wine?.type),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                occupantBottle.wine?.name ?? (trSi(isFr, 'Bouteille en cave', 'Cellar bottle')),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              if (occupantBottle.wine?.producer != null)
+                                Text(
+                                  occupantBottle.wine!.producer!,
+                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    trSi(isFr, 'Souhaitez-vous placer "{v1}" ici et déplacer l\'autre ?',
+                        'Would you like to place "{v1}" here and relocate the other?',
+                        {'v1': target.wine?.name ?? trSi(isFr, 'cette bouteille', 'this bottle')}),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text(trSi(isFr, 'Annuler', 'Cancel')),
+                ),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8B1E3F)),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(trSi(isFr, 'Placer ici', 'Place here')),
+                ),
+              ],
+            ),
+          );
+          if (doDisplace == true && mounted) {
+            setState(() {
+              _pendingDisplacements[slotCode] = occupantBottle;
+              _selectedSlots.add(slotCode);
+            });
+          }
+          return;
+        }
+
+        setState(() => _selectedSlots.add(slotCode));
+        return;
+      }
+
       if (occupantBottle != null && occupantBottle.id != target.id) {
         // Clash detected! Propose Swap
         final doSwap = await showDialog<bool>(
@@ -134,7 +361,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
               children: [
                 const Icon(Icons.swap_horiz, color: Color(0xFFD4AF37), size: 28),
                 const SizedBox(width: 8),
-                Text(trSi(isFr, 'Emplacement {slotCode} occupé', 'Slot {slotCode} occupied', {'slotCode': slotCode})),
+                Expanded(child: Text(trSi(isFr, 'Emplacement {slotCode} occupé', 'Slot {slotCode} occupied', {'slotCode': slotCode}))),
               ],
             ),
             content: Column(
@@ -209,15 +436,29 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
 
         if (doSwap == true) {
           try {
+            // Preserve the occupant's other slots if it occupies multiple slots in the rack
+            final String? swappedOtherSlot;
+            final String? swappedOtherFurnitureId;
+            if (occupantBottle.furnitureSlots.length > 1) {
+              final replacement = (target.furnitureId == occupantBottle.furnitureId && target.furnitureSlots.length == 1)
+                  ? target.furnitureSlots.first
+                  : null;
+              swappedOtherSlot = CellarFurniture.replaceSlot(occupantBottle.furnitureSlot, slotCode, replacement);
+              swappedOtherFurnitureId = swappedOtherSlot != null ? occupantBottle.furnitureId : null;
+            } else {
+              swappedOtherSlot = target.furnitureSlot;
+              swappedOtherFurnitureId = target.furnitureId;
+            }
             await repo.assignBottleToSlot(
               bottleId: target.id,
               furnitureId: furniture.id,
               slot: slotCode,
-              previousFurnitureId: target.furnitureId,
-              previousSlot: target.furnitureSlot,
+              previousFurnitureId: swappedOtherFurnitureId,
+              previousSlot: swappedOtherSlot,
               existingOccupantBottleId: occupantBottle.id,
               allowSwap: true,
             );
+            _memoriserMeuble(furniture.id);
             notifyCellarChanged(ref, widget.cellarId);
             if (mounted) {
               Navigator.of(context).pop(slotCode);
@@ -242,6 +483,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
           furnitureId: furniture.id,
           slot: slotCode,
         );
+        _memoriserMeuble(furniture.id);
         notifyCellarChanged(ref, widget.cellarId);
         if (mounted) {
           Navigator.of(context).pop(slotCode);
@@ -319,6 +561,15 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                   occupantBottle.wine!.producer!,
                   style: const TextStyle(fontSize: 14, color: Colors.grey),
                 ),
+              if (occupantBottle.furnitureSlots.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    trSi(isFr, 'Emplacements : {slots}', 'Slots: {slots}',
+                        {'slots': occupantBottle.furnitureSlots.join(', ')}),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -328,10 +579,11 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                       label: Text(trSi(isFr, 'Libérer la place', 'Free slot')),
                       onPressed: () async {
                         Navigator.of(ctx).pop();
+                        final remaining = CellarFurniture.removeSlot(occupantBottle.furnitureSlot, slotCode);
                         await repo.assignBottleToSlot(
                           bottleId: occupantBottle.id,
-                          furnitureId: null,
-                          slot: null,
+                          furnitureId: remaining != null ? occupantBottle.furnitureId : null,
+                          slot: remaining,
                         );
                         notifyCellarChanged(ref, widget.cellarId);
                       },
@@ -441,6 +693,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
           ...List.generate(furniture.rows, (r) {
             final shelfSlotCode = trSi(isFr, 'Étagère {v1}', 'Shelf {v1}', {'v1': r + 1});
             final shelfBottles = bottlesByShelf[r] ?? [];
+            final shelfBottleCount = shelfBottles.fold<int>(0, (sum, b) => sum + b.quantity);
             final isHighlighted = widget.highlightedSlot != null &&
                 (widget.highlightedSlot!.trim().toLowerCase() == shelfSlotCode.toLowerCase() ||
                     widget.highlightedSlot!.toUpperCase() == CellarFurniture.slotCode(0, r) ||
@@ -488,9 +741,9 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            shelfBottles.length > 1
-                                ? trSi(isFr, '{n} bouteilles', '{n} bottles', {'n': shelfBottles.length})
-                                : trSi(isFr, '{n} bouteille', '{n} bottle', {'n': shelfBottles.length}),
+                            shelfBottleCount > 1
+                                ? trSi(isFr, '{n} bouteilles', '{n} bottles', {'n': shelfBottleCount})
+                                : trSi(isFr, '{n} bouteille', '{n} bottle', {'n': shelfBottleCount}),
                             style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9A7B1C)),
                           ),
                         ),
@@ -591,6 +844,17 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                                     ),
                                   ],
+                                  if (b.quantity > 1) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '×${b.quantity}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF8B1E3F),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -613,7 +877,10 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
     required List<Bottle> allBottles,
     bool isFr = true,
   }) {
-    final unassigned = allBottles.where((b) => b.furnitureSlot == null || b.furnitureSlot!.isEmpty).toList();
+    final unassigned = allBottles.where((b) {
+      if (b.furnitureSlots.isEmpty) return true;
+      return !furniture.isCupboard && b.furnitureId == furniture.id && b.furnitureSlots.length < b.quantity;
+    }).toList();
 
     showModalBottomSheet(
       context: context,
@@ -655,6 +922,18 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                       itemCount: unassigned.length,
                       itemBuilder: (_, i) {
                         final b = unassigned[i];
+                        final placedCount = b.furnitureSlots.length;
+                        final producer = b.wine?.producer ?? '';
+                        final subtitleText = placedCount > 0
+                            ? [
+                                if (producer.isNotEmpty) producer,
+                                placedCount > 1
+                                    ? trSi(isFr, '{placed}/{total} déjà rangées', '{placed}/{total} already placed',
+                                        {'placed': placedCount, 'total': b.quantity})
+                                    : trSi(isFr, '{placed}/{total} déjà rangée', '{placed}/{total} already placed',
+                                        {'placed': placedCount, 'total': b.quantity}),
+                              ].join(' • ')
+                            : producer;
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: _getWineCapColor(b.wine?.type),
@@ -662,16 +941,20 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                             child: const Icon(Icons.wine_bar, size: 14, color: Colors.white),
                           ),
                           title: Text(b.wine?.name ?? (trSi(isFr, 'Bouteille', 'Bottle')), style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(b.wine?.producer ?? ''),
+                          subtitle: subtitleText.isNotEmpty ? Text(subtitleText) : null,
                           trailing: Text(b.sizeBadgeLabel, style: const TextStyle(fontSize: 12, color: Colors.grey)),
                           onTap: () async {
                             Navigator.of(ctx).pop();
                             final repo = ref.read(cellarRepositoryProvider);
+                            final nextSlot = (b.furnitureId == furniture.id && b.furnitureSlots.isNotEmpty)
+                                ? CellarFurniture.formatSlots([...b.furnitureSlots, slotCode])
+                                : slotCode;
                             await repo.assignBottleToSlot(
                               bottleId: b.id,
                               furnitureId: furniture.id,
-                              slot: slotCode,
+                              slot: nextSlot,
                             );
+                            _memoriserMeuble(furniture.id);
                             notifyCellarChanged(ref, widget.cellarId);
                           },
                         );
@@ -726,7 +1009,11 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                       onPressed: () async {
                         final created = await FurnitureEditorDialog.show(context, cellarId: widget.cellarId);
                         if (created != null && mounted) {
-                          setState(() => _selectedFurnitureId = created.id);
+                          _memoriserMeuble(created.id);
+                          setState(() {
+                            _selectedFurnitureId = created.id;
+                            _slotsInitializedForFurnitureId = null;
+                          });
                         }
                       },
                     ),
@@ -736,21 +1023,32 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
             );
           }
 
-          // Active furniture
+          // Active furniture (bottle's current furniture > last used furniture in this cellar > first)
+          final chosenFurnitureId = DernierMeubleUtilise.choisir(
+            initialFurnitureId: _selectedFurnitureId,
+            dernierUtilise: _lastUsedFurnitureId,
+            meubles: furnitures,
+          );
           final currentFurniture = furnitures.firstWhere(
-            (f) => f.id == _selectedFurnitureId,
+            (f) => f.id == chosenFurnitureId,
             orElse: () => furnitures.first,
           );
+          final isMultiSlotMode = _estModeMultiEmplacements(currentFurniture);
+          _preparerSelectionMulti(currentFurniture);
 
           // Une bouteille bue libère sa place : elle n'est plus sur l'étagère (Flavien, 11/10).
           final allBottles = [for (final b in bottlesAsync.value ?? <Bottle>[]) if (b.quantity > 0) b];
-          // Build occupancy map for current furniture: slotCode -> Bottle
+          // Build occupancy map for current furniture: slotCode -> Bottle (supports multi-slot bottles)
           final Map<String, Bottle> slotOccupants = {};
           for (final b in allBottles) {
-            if (b.furnitureId == currentFurniture.id && b.furnitureSlot != null && b.furnitureSlot!.isNotEmpty) {
-              slotOccupants[b.furnitureSlot!.toUpperCase()] = b;
+            if (b.furnitureId == currentFurniture.id) {
+              for (final s in b.furnitureSlots) {
+                slotOccupants[s.toUpperCase()] = b;
+              }
             }
           }
+          final highlightedSlots =
+              CellarFurniture.parseSlots(widget.highlightedSlot).map((s) => s.toUpperCase()).toSet();
 
           return Column(
             children: [
@@ -800,7 +1098,13 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                             );
                           }).toList(),
                           onChanged: (id) {
-                            if (id != null) setState(() => _selectedFurnitureId = id);
+                            if (id != null) {
+                              _memoriserMeuble(id);
+                              setState(() {
+                                _selectedFurnitureId = id;
+                                _slotsInitializedForFurnitureId = null;
+                              });
+                            }
                           },
                         ),
                       ),
@@ -820,7 +1124,11 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                       onPressed: () async {
                         final created = await FurnitureEditorDialog.show(context, cellarId: widget.cellarId);
                         if (created != null && mounted) {
-                          setState(() => _selectedFurnitureId = created.id);
+                          _memoriserMeuble(created.id);
+                          setState(() {
+                            _selectedFurnitureId = created.id;
+                            _slotsInitializedForFurnitureId = null;
+                          });
                         }
                       },
                     ),
@@ -858,16 +1166,38 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
+                    color: (isMultiSlotMode && _selectedSlots.length == widget.bottleToPlace!.quantity)
+                        ? const Color(0xFF2E7D32).withValues(alpha: 0.14)
+                        : const Color(0xFF8B1E3F).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.touch_app, color: Color(0xFF8B1E3F), size: 18),
+                      Icon(
+                        (isMultiSlotMode && _selectedSlots.length == widget.bottleToPlace!.quantity)
+                            ? Icons.check_circle_outline
+                            : Icons.touch_app,
+                        color: (isMultiSlotMode && _selectedSlots.length == widget.bottleToPlace!.quantity)
+                            ? const Color(0xFF2E7D32)
+                            : const Color(0xFF8B1E3F),
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          trSi(isFr, 'Touchez un casier pour y ranger "{v1}"', 'Tap a slot to place "{v1}"', {'v1': widget.bottleToPlace!.wine?.name ?? trSi(isFr, 'la bouteille', 'the bottle')}),
+                          isMultiSlotMode
+                              ? trSi(
+                                  isFr,
+                                  'Touchez jusqu\'à {n} casiers pour "{v1}" ({sel}/{n})',
+                                  'Tap up to {n} slots to place "{v1}" ({sel}/{n})',
+                                  {
+                                    'n': widget.bottleToPlace!.quantity,
+                                    'v1': widget.bottleToPlace!.wine?.name ?? trSi(isFr, 'la bouteille', 'the bottle'),
+                                    'sel': _selectedSlots.length,
+                                  },
+                                )
+                              : trSi(isFr, 'Touchez un casier pour y ranger "{v1}"', 'Tap a slot to place "{v1}"',
+                                  {'v1': widget.bottleToPlace!.wine?.name ?? trSi(isFr, 'la bouteille', 'the bottle')}),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                       ),
@@ -941,7 +1271,16 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                     final isActive = currentFurniture.isSlotActive(c, r);
                                     final slotCode = CellarFurniture.slotCode(c, r);
                                     final occupant = slotOccupants[slotCode];
-                                    final isHighlighted = widget.highlightedSlot?.toUpperCase() == slotCode;
+                                    final isMultiSelected = isMultiSlotMode && _selectedSlots.contains(slotCode);
+                                    final isHighlighted = highlightedSlots.contains(slotCode);
+                                    // In multi-slot mode, reflect pending selections & deselections live on the grid
+                                    final visibleOccupant = isMultiSlotMode
+                                        ? (isMultiSelected
+                                            ? widget.bottleToPlace
+                                            : (occupant != null && occupant.id == widget.bottleToPlace!.id
+                                                ? null
+                                                : occupant))
+                                        : occupant;
 
                                     if (!isActive) {
                                       // Void slot (e.g. Inactive corner in triangle or staggered)
@@ -958,8 +1297,36 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                     }
 
                                     Widget cellContent;
-                                    if (occupant != null) {
-                                      final capColor = _getWineCapColor(occupant.wine?.type);
+                                    if (isMultiSelected) {
+                                      final capColor = _getWineCapColor(widget.bottleToPlace?.wine?.type);
+                                      cellContent = Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            width: 18,
+                                            height: 18,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: capColor,
+                                              border: Border.all(color: Colors.white, width: 1.2),
+                                            ),
+                                            child: const Center(
+                                              child: Icon(Icons.check, size: 11, color: Colors.white),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            slotCode,
+                                            style: const TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF9A7B1C),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    } else if (visibleOccupant != null) {
+                                      final capColor = _getWineCapColor(visibleOccupant.wine?.type);
                                       cellContent = Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
@@ -1002,6 +1369,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                       );
                                     }
 
+                                    final showGoldHighlight = isHighlighted || isMultiSelected;
                                     return Expanded(
                                       child: GestureDetector(
                                         onTap: () => _handleSlotTap(
@@ -1020,22 +1388,24 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                                 height: 48,
                                                 margin: const EdgeInsets.symmetric(horizontal: 2),
                                                 decoration: BoxDecoration(
-                                                  color: occupant != null
-                                                      ? (isDark ? const Color(0xFF2E2428) : const Color(0xFFF9F1F3))
-                                                      : (isDark ? Colors.white10 : Colors.white),
+                                                  color: isMultiSelected
+                                                      ? const Color(0xFFD4AF37).withValues(alpha: 0.22)
+                                                      : visibleOccupant != null
+                                                          ? (isDark ? const Color(0xFF2E2428) : const Color(0xFFF9F1F3))
+                                                          : (isDark ? Colors.white10 : Colors.white),
                                                   borderRadius: BorderRadius.circular(6),
                                                   border: Border.all(
-                                                    color: isHighlighted
+                                                    color: showGoldHighlight
                                                         ? const Color(0xFFD4AF37)
-                                                        : (occupant != null
+                                                        : (visibleOccupant != null
                                                             ? const Color(0xFF8B1E3F).withValues(alpha: 0.6)
                                                             : theme.dividerColor.withValues(alpha: 0.3)),
-                                                    width: isHighlighted ? 2.5 : 1,
+                                                    width: showGoldHighlight ? 2.5 : 1,
                                                   ),
-                                                  boxShadow: isHighlighted
+                                                  boxShadow: showGoldHighlight
                                                       ? [
                                                           BoxShadow(
-                                                            color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                                                            color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
                                                             blurRadius: 8,
                                                             spreadRadius: 1,
                                                           ),
@@ -1061,6 +1431,70 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                   ),
                 ),
               ),
+
+              // Multi-slot confirmation bar
+              if (isMultiSlotMode)
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.3))),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _selectedSlots.isEmpty
+                                    ? trSi(isFr, 'Aucun casier sélectionné', 'No slot selected')
+                                    : _selectedSlots.join(', '),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                trSi(
+                                  isFr,
+                                  '{sel} sur {total} bouteilles placées',
+                                  '{sel} of {total} bottles placed',
+                                  {'sel': _selectedSlots.length, 'total': widget.bottleToPlace!.quantity},
+                                ),
+                                style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8B1E3F)),
+                          icon: _savingMultiSlots
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.check, size: 18),
+                          label: Text(
+                            trSi(
+                              isFr,
+                              'Enregistrer ({sel}/{total})',
+                              'Save ({sel}/{total})',
+                              {'sel': _selectedSlots.length, 'total': widget.bottleToPlace!.quantity},
+                            ),
+                          ),
+                          onPressed: (_selectedSlots.isEmpty || _savingMultiSlots)
+                              ? null
+                              : () => _validerSelectionMulti(currentFurniture, isFr),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
               // Legend
               Padding(

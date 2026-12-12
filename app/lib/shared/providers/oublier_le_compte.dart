@@ -8,6 +8,7 @@ import '../../features/auth/data/palais_v3_provider.dart';
 import '../../features/auth/data/taste_profile_service.dart';
 import '../../features/auth/data/tasting_comparisons_repository.dart';
 import '../../features/auth/presentation/porte_du_nom.dart';
+import '../../features/cellar/data/dernier_meuble_utilise.dart';
 import '../../features/cellar/data/favorite_wines_service.dart';
 import '../../features/envies/data/envies_repository.dart';
 import '../../features/friends/data/friends_repository.dart';
@@ -28,6 +29,7 @@ void oublierLeCompte(ProviderContainer c) {
   c.read(currentCellarIdProvider.notifier).state = null;
   // Les tables ouvertes par l'autre compte ne se rouvrent pas sous celui-ci.
   MenuTableConsensusSheet.oublierLesTablesOuvertes();
+  DernierMeubleUtilise.reinitialiserMemoire();
   for (final p in <ProviderOrFamily>[
     userCellarsProvider,
     bottlesProvider,

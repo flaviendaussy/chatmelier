@@ -4,6 +4,7 @@ import 'wine.dart';
 import 'wine_service_advisor.dart';
 import 'wine_image_service.dart';
 import 'bottle_size.dart';
+import 'cellar_furniture.dart';
 import '../../../shared/utils/langue.dart';
 
 enum BottleStatus { inCellar, consumed, gifted, sold }
@@ -217,6 +218,9 @@ class Bottle {
   bool get isSpiritBottle => wine?.isSpirit ?? false;
   bool get tracksFillLevel => (wine?.tracksFillLevel ?? false) || isSpiritBottle;
 
+  /// Emplacements occupés dans le meuble (`['A8']`, `['A8', 'B8']`, `['Étagère 2']`, ou vide).
+  List<String> get furnitureSlots => CellarFurniture.parseSlots(furnitureSlot);
+
   /// Whether this bottle has any physical location defined in the cellar
   /// (either in a modeled furniture, a slot, or via traditional rack/shelf/position fields).
   bool get hasLocation =>
@@ -364,7 +368,9 @@ class Bottle {
     int? fillLevel,
     String? bottleSize,
     String? furnitureId,
+    bool effacerMeuble = false,
     String? furnitureSlot,
+    bool effacerEmplacement = false,
     DateTime? openedAt,
     bool effacerOuverture = false,
     String? preservationMode,
@@ -397,8 +403,8 @@ class Bottle {
       photoUrl: photoUrl ?? this.photoUrl,
       fillLevel: fillLevel ?? this.fillLevel,
       bottleSize: bottleSize ?? this.bottleSize,
-      furnitureId: furnitureId ?? this.furnitureId,
-      furnitureSlot: furnitureSlot ?? this.furnitureSlot,
+      furnitureId: effacerMeuble ? null : (furnitureId ?? this.furnitureId),
+      furnitureSlot: effacerEmplacement ? null : (furnitureSlot ?? this.furnitureSlot),
       openedAt: effacerOuverture ? null : (openedAt ?? this.openedAt),
       preservationMode: effacerOuverture ? null : (preservationMode ?? this.preservationMode),
     );

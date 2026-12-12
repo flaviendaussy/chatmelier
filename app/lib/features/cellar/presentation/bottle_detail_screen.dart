@@ -2737,6 +2737,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                   if (bottleObj.hasLocation) ...[
                     FurnitureGraphicCard(
                       bottle: bottleObj,
+                      onRefreshRequested: () {
+                        if (mounted) _loadBottleDetails();
+                      },
                       onEditRequested: !isViewOnly
                           ? () async {
                               await ShelfGridViewSheet.show(

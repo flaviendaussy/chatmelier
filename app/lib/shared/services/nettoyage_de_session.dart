@@ -33,6 +33,7 @@ class NettoyageDeSession {
     'chatmelier_offline_sync_queue',
     'chatmelier_pending_resolution_wines',
     'chatmelier_last_selected_cellar_id',
+    'chatmelier_last_furniture_by_cellar_v1',
     'chatmelier_corrections_carte_v1',
     'chatmelier_verres_de_la_soiree_v1',
     'chatmelier_recent_menus_v1',

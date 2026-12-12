@@ -1167,247 +1167,247 @@
   "fr": "Mieux dosé selon vos retours de dégustation",
   "en": "Better balanced for your tasting feedback",
   "es": "Mejor equilibrado según tus notas de cata",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:740"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:746"
  },
  {
   "fr": "Un peu trop marqué selon vos retours de dégustation",
   "en": "A bit too pronounced for your tasting feedback",
   "es": "Un poco demasiado marcado según tus notas de cata",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:741"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:747"
  },
  {
   "fr": "Dans la lignée de votre profil de départ",
   "en": "Matches your taste profile",
   "es": "En la línea de tu perfil inicial",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:794"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:800"
  },
  {
   "fr": "Éloigné de votre profil de départ",
   "en": "Further from your taste profile",
   "es": "Alejado de tu perfil inicial",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:795"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:801"
  },
  {
   "fr": "Dans vos couleurs préférées",
   "en": "Among your favourite wine styles",
   "es": "Entre tus estilos de vino favoritos",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:818"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:824"
  },
  {
   "fr": "Hors de vos couleurs habituelles",
   "en": "Outside your usual wine styles",
   "es": "Fuera de tus estilos habituales",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:820"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:826"
  },
  {
   "fr": "Douceur peu soutenue par la fraîcheur",
   "en": "Sweetness with little balancing acidity",
   "es": "Dulzor poco sostenido por la frescura",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:828"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:834"
  },
  {
   "fr": "Douceur ronde comme vous l'appréciez",
   "en": "Soft sweetness you tend to enjoy",
   "es": "Dulzor redondo como te suele gustar",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:829"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:835"
  },
  {
   "fr": "Boisé riche peu tendu par l'acidité",
   "en": "Rich oak with soft acidity",
   "es": "Madera rica con poca tensión ácida",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:830"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:836"
  },
  {
   "fr": "Boisé ample qui vous convient",
   "en": "Generous oak style you enjoy",
   "es": "Estilo con madera amplio que te encaja",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:831"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:837"
  },
  {
   "fr": "Tanins jeunes encore fermes",
   "en": "Young, firm tannins",
   "es": "Taninos jóvenes todavía firmes",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:832"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:838"
  },
  {
   "fr": "Structure tannique jeune qui vous plaît",
   "en": "Youthful tannic grip you enjoy",
   "es": "Estructura tánica joven que te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:833"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:839"
  },
  {
   "fr": "Puissance manquant un peu de fraîcheur",
   "en": "Full body with low acidity",
   "es": "Potencia con algo menos de frescura",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:834"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:840"
  },
  {
   "fr": "Ampleur chaleureuse que vous appréciez",
   "en": "Generous, soft-edged fullness you enjoy",
   "es": "Amplitud cálida que sueles disfrutar",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:835"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:841"
  },
  {
   "fr": "Style « {style} » souvent apprécié",
   "en": "\"{style}\" style you often enjoy",
   "es": "Estilo «{style}» que sueles disfrutar",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:866"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:872"
  },
  {
   "fr": "Style « {style} » moins dans vos habitudes",
   "en": "\"{style}\" style less to your taste",
   "es": "Estilo «{style}» menos habitual en tus gustos",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:867"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:873"
  },
  {
   "fr": "{cepage}, un cépage qui vous réussit",
   "en": "{cepage}, a grape you often enjoy",
   "es": "{cepage}, una uva que te suele gustar",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:889"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:895"
  },
  {
   "fr": "{cepage}, moins souvent à votre goût",
   "en": "{cepage}, less often to your taste",
   "es": "{cepage}, menos habitual en tus gustos",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:890"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:896"
  },
  {
   "fr": "{cepage}, l'un de vos cépages préférés",
   "en": "{cepage}, one of your favourite grapes",
   "es": "{cepage}, una de tus variedades preferidas",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:897"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:903"
  },
  {
   "fr": "{region}, un terroir qui vous réussit",
   "en": "{region}, a region you often enjoy",
   "es": "{region}, una región que te suele gustar",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:920"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:926"
  },
  {
   "fr": "{region}, moins souvent à votre goût",
   "en": "{region}, less often to your taste",
   "es": "{region}, menos habitual en tus gustos",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:921"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:927"
  },
  {
   "fr": "{region}, l'une de vos régions préférées",
   "en": "{region}, one of your favourite regions",
   "es": "{region}, una de tus regiones preferidas",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:929"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:935"
  },
  {
   "fr": "{domaine}, un domaine que vous appréciez",
   "en": "{domaine}, a producer you enjoy",
   "es": "{domaine}, una bodega que aprecias",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:945"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:951"
  },
  {
   "fr": "{domaine}, moins convaincant dans votre journal",
   "en": "{domaine}, less convincing in your journal",
   "es": "{domaine}, menos convincente en tu diario",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:946"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:952"
  },
  {
   "fr": "Tanins un peu fermes par rapport à vos repères de départ",
   "en": "Firm tannins relative to your starting preferences",
   "es": "Taninos algo firmes respecto a tus referencias iniciales",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:977"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:983"
  },
  {
   "fr": "Proche des vins que vous notez le mieux",
   "en": "Close to the wines you rate highest",
   "es": "Cercano a los vinos que mejor puntuas",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1058"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1064"
  },
  {
   "fr": "Proche de profils moins bien notés dans votre journal",
   "en": "Close to styles you rated lower",
   "es": "Cercano a estilos peor puntuados en tu diario",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1059"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1065"
  },
  {
   "fr": "Proche de votre {vin}",
   "en": "Close to your {vin}",
   "es": "Cercano a tu {vin}",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1072"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1078"
  },
  {
   "fr": "Proche de {vin}, moins apprécié",
   "en": "Close to {vin}, which you liked less",
   "es": "Cercano a {vin}, que te gustó menos",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1073"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1079"
  },
  {
   "fr": "Proche de {vin1} et {vin2}",
   "en": "Close to {vin1} and {vin2}",
   "es": "Cercano a {vin1} y {vin2}",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1078"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1084"
  },
  {
   "fr": "Proche de {vin1} et {vin2}, moins appréciés",
   "en": "Close to {vin1} and {vin2}, rated lower",
   "es": "Cercano a {vin1} y {vin2}, menos apreciados",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1079"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1085"
  },
  {
   "fr": "Un peu de tanins, que vous n'aimez pas",
   "en": "Some tannins, which you don't like",
   "es": "Algo de taninos, que no te gustan",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1086"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1092"
  },
  {
   "fr": "Des tanins marqués, que vous n'aimez pas",
   "en": "Firm tannins, which you don't like",
   "es": "Taninos marcados, que no te gustan",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1087"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1093"
  },
  {
   "fr": "Un peu de boisé, que vous n'aimez pas",
   "en": "A touch of oak, which you don't like",
   "es": "Un toque de madera, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1089"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1095"
  },
  {
   "fr": "Un boisé marqué, que vous n'aimez pas",
   "en": "Pronounced oak, which you don't like",
   "es": "Madera marcada, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1090"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1096"
  },
  {
   "fr": "Une certaine fraîcheur, que vous n'aimez pas trop",
   "en": "Some freshness, which you don't much like",
   "es": "Cierta frescura, que no te gusta demasiado",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1092"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1098"
  },
  {
   "fr": "Une acidité vive, que vous n'aimez pas",
   "en": "Sharp acidity, which you don't like",
   "es": "Acidez viva, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1093"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1099"
  },
  {
   "fr": "Une pointe de sucre, que vous n'aimez pas",
   "en": "A hint of sweetness, which you don't like",
   "es": "Un punto de dulzor, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1095"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1101"
  },
  {
   "fr": "Du sucre, que vous n'aimez pas",
   "en": "Sweetness, which you don't like",
   "es": "Dulzor, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1096"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1102"
  },
  {
   "fr": "Un titre alcoolique un peu élevé, que vous n'aimez pas trop",
   "en": "A slightly high alcohol level, which you don't much like",
   "es": "Un grado alcohólico algo elevado, que no te convence demasiado",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1098"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1104"
  },
  {
   "fr": "Un vin généreux en alcool, que vous n'aimez pas",
   "en": "High alcohol, which you don't like",
   "es": "Un vino con mucho alcohol, que no te gusta",
-  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1100"
+  "ou": "lib/features/auth/domain/v3/modele_palais_v3.dart:1106"
  },
  {
   "fr": "Herbacé & végétal",
@@ -1966,6 +1966,18 @@
   "en": "Remove from favourites",
   "es": "Quitar de favoritos",
   "ou": "lib/features/auth/presentation/mes_favoris_screen.dart:109"
+ },
+ {
+  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vous avez aimé {n} vins qui en ont.",
+  "en": "“{phrase}” is no longer among what you avoid: you enjoyed {n} wines that have it.",
+  "es": "«{phrase}» ya no está entre lo que evitas: te han gustado {n} vinos que lo tienen.",
+  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:45"
+ },
+ {
+  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vos vins aimés le contredisent.",
+  "en": "“{phrase}” is no longer among what you avoid: the wines you enjoyed say otherwise.",
+  "es": "«{phrase}» ya no está entre lo que evitas: los vinos que te gustan dicen lo contrario.",
+  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:48"
  },
  {
   "fr": "Votre palais est déjà dessiné",
@@ -4755,97 +4767,97 @@
   "fr": "Casier {v1}",
   "en": "Rack {v1}",
   "es": "Botellero {v1}",
-  "ou": "lib/features/cellar/domain/bottle.dart:236"
+  "ou": "lib/features/cellar/domain/bottle.dart:240"
  },
  {
   "fr": "Tablette {v1}",
   "en": "Shelf {v1}",
   "es": "Estante {v1}",
-  "ou": "lib/features/cellar/domain/bottle.dart:239"
+  "ou": "lib/features/cellar/domain/bottle.dart:243"
  },
  {
   "fr": "Dans le meuble (Rangement libre)",
   "en": "In furniture (free placement)",
   "es": "En el mueble (colocación libre)",
-  "ou": "lib/features/cellar/domain/bottle.dart:246"
+  "ou": "lib/features/cellar/domain/bottle.dart:250"
  },
  {
   "fr": "Emplacement non défini",
   "en": "Location not set",
   "es": "Ubicación sin definir",
-  "ou": "lib/features/cellar/domain/bottle.dart:248"
+  "ou": "lib/features/cellar/domain/bottle.dart:252"
  },
  {
   "fr": "🏰 Acheté au domaine ({details})",
   "en": "🏰 Bought at estate ({details})",
   "es": "🏰 Comprada en la bodega productora ({details})",
-  "ou": "lib/features/cellar/domain/bottle.dart:260"
+  "ou": "lib/features/cellar/domain/bottle.dart:264"
  },
  {
   "fr": "🏰 Acheté au domaine",
   "en": "🏰 Bought at estate",
   "es": "🏰 Comprada en la bodega productora",
-  "ou": "lib/features/cellar/domain/bottle.dart:261"
+  "ou": "lib/features/cellar/domain/bottle.dart:265"
  },
  {
   "fr": "🏪 Caviste : {details}",
   "en": "🏪 Wine merchant: {details}",
   "es": "🏪 Tienda de vinos: {details}",
-  "ou": "lib/features/cellar/domain/bottle.dart:264"
+  "ou": "lib/features/cellar/domain/bottle.dart:268"
  },
  {
   "fr": "🏪 Chez un caviste",
   "en": "🏪 Wine merchant",
   "es": "🏪 En una tienda de vinos",
-  "ou": "lib/features/cellar/domain/bottle.dart:265"
+  "ou": "lib/features/cellar/domain/bottle.dart:269"
  },
  {
   "fr": "🎁 Offert par {details}",
   "en": "🎁 Gift from {details}",
   "es": "🎁 Regalo de {details}",
-  "ou": "lib/features/cellar/domain/bottle.dart:268"
+  "ou": "lib/features/cellar/domain/bottle.dart:272"
  },
  {
   "fr": "🎁 Bouteille offerte",
   "en": "🎁 Gift bottle",
   "es": "🎁 Botella regalada",
-  "ou": "lib/features/cellar/domain/bottle.dart:269"
+  "ou": "lib/features/cellar/domain/bottle.dart:273"
  },
  {
   "fr": "🛒 Grande surface ({details})",
   "en": "🛒 Supermarket ({details})",
   "es": "🛒 Supermercado ({details})",
-  "ou": "lib/features/cellar/domain/bottle.dart:272"
+  "ou": "lib/features/cellar/domain/bottle.dart:276"
  },
  {
   "fr": "🛒 Grande surface",
   "en": "🛒 Supermarket",
   "es": "🛒 Supermercado",
-  "ou": "lib/features/cellar/domain/bottle.dart:273"
+  "ou": "lib/features/cellar/domain/bottle.dart:277"
  },
  {
   "fr": "🔨 Enchères ({details})",
   "en": "🔨 Auction ({details})",
   "es": "🔨 Subasta ({details})",
-  "ou": "lib/features/cellar/domain/bottle.dart:276"
+  "ou": "lib/features/cellar/domain/bottle.dart:280"
  },
  {
   "fr": "🔨 Vente aux enchères",
   "en": "🔨 Wine auction",
   "es": "🔨 Subasta",
-  "ou": "lib/features/cellar/domain/bottle.dart:277"
+  "ou": "lib/features/cellar/domain/bottle.dart:281"
  },
  {
   "fr": "📦 Autre provenance",
   "en": "📦 Other origin",
   "es": "📦 Otra procedencia",
-  "ou": "lib/features/cellar/domain/bottle.dart:279"
+  "ou": "lib/features/cellar/domain/bottle.dart:283"
  },
  {
   "fr": "📦 Stock cave",
   "en": "📦 Cellar stock",
   "es": "📦 Existencias de la bodega",
-  "ou": "lib/features/cellar/domain/bottle.dart:284"
+  "ou": "lib/features/cellar/domain/bottle.dart:288"
  },
  {
   "fr": "Demi-bouteille (37,5 cl)",
@@ -5265,7 +5277,7 @@
   "fr": "Rangement libre (sans case fixe)",
   "en": "Free placement (no fixed slot)",
   "es": "Colocación libre (sin hueco fijo)",
-  "ou": "lib/features/cellar/domain/cellar_furniture.dart:103"
+  "ou": "lib/features/cellar/domain/cellar_furniture.dart:176"
  },
  {
   "fr": "Cave Vierge",
@@ -10335,391 +10347,391 @@
   "fr": "{mois} mois",
   "en": "{mois} months",
   "es": "{mois} meses",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:326"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:325"
  },
  {
   "fr": "{mois} mois en {nom}",
   "en": "{mois} months in {nom}",
   "es": "{mois} meses en {nom}",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:328"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:327"
  },
  {
   "fr": "cuve inox",
   "en": "stainless steel tank",
   "es": "depósito de acero inoxidable",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:332"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:331"
  },
  {
   "fr": "cuve béton",
   "en": "concrete tank",
   "es": "depósito de hormigón",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:333"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:332"
  },
  {
   "fr": "barrique de chêne",
   "en": "oak barrel",
   "es": "barrica de roble",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:334"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:333"
  },
  {
   "fr": "foudre de chêne",
   "en": "large oak cask",
   "es": "fudre de roble",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:335"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:334"
  },
  {
   "fr": "amphore",
   "en": "amphora",
   "es": "ánfora",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:336"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:335"
  },
  {
   "fr": "œuf béton",
   "en": "concrete egg",
   "es": "huevo de hormigón",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:337"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:336"
  },
  {
   "fr": "bouteille (sur lattes)",
   "en": "bottle (on laths)",
   "es": "botella (en rima)",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:338"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:337"
  },
  {
   "fr": "{minYears} à {maxYears} ans (Apogée optimale : {pStart} - {pEnd})",
   "en": "{minYears} to {maxYears} years (peak: {pStart} - {pEnd})",
   "es": "De {minYears} a {maxYears} años (apogeo óptimo: {pStart} - {pEnd})",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:443"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:440"
  },
  {
   "fr": "Sans millésime — à boire dans les {fin} ans",
   "en": "No vintage — drink within {fin} years",
   "es": "Sin añada: beber en los próximos {fin} años",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:752"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:721"
  },
  {
   "fr": "Service direct au verre",
   "en": "Direct pour in tumbler/tulip",
   "es": "Servicio directo en la copa",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:73"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:72"
  },
  {
   "fr": "Servir à température ambiante dans un verre tulipe ou Glencairn pour canaliser les vapeurs d'alcool et concentrer les arômes sans brûlure.",
   "en": "Serve at cool room temperature in a tulip or Glencairn glass to concentrate delicate aromatics without excessive alcohol burn.",
   "es": "Servir a temperatura ambiente en una copa de tulipa o Glencairn, para canalizar los vapores de alcohol y concentrar los aromas sin que quemen.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:74"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:73"
  },
  {
   "fr": "Verre tulipe à spiritueux / Verre Glencairn",
   "en": "Spirits tulip glass / Glencairn glass",
   "es": "Copa de tulipa para destilados / copa Glencairn",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:75"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:74"
  },
  {
   "fr": "Laisser respirer 2 à 3 minutes dans le verre avant la dégustation. Quelques gouttes d'eau pure et fraîche peuvent ouvrir les arômes les plus complexes.",
   "en": "Let rest 2-3 minutes in the glass before tasting. A few drops of pure spring water can unlock hidden aromatic complexity.",
   "es": "Dejar reposar 2 o 3 minutos en la copa antes de catar. Unas gotas de agua pura y fresca pueden abrir los aromas más complejos.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:76"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:75"
  },
  {
   "fr": "Pas de carafage",
   "en": "No decanting needed",
   "es": "Sin decantar",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:111"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:110"
  },
  {
   "fr": "Débouchage délicat 30-45 min avant le service. Éviter le carafage pour ne pas épuiser ses arômes tertiaires fragiles.",
   "en": "Delicate uncorking 30-45 min before service. Avoid decanting to preserve fragile tertiary aromas.",
   "es": "Descorchar con cuidado 30-45 min antes del servicio. Evita decantarlo para no agotar sus frágiles aromas terciarios.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:112"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:111"
  },
  {
   "fr": "Grand verre Bordeaux / Verre tulipe généreux",
   "en": "Large Bordeaux glass / Generous tulip glass",
   "es": "Copa grande de Burdeos / copa de tulipa generosa",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:113"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:112"
  },
  {
   "fr": "Un grand vin ancien a besoin de douceur. Versez lentement en laissant le dépôt au fond de la bouteille.",
   "en": "A great mature wine requires gentleness. Pour slowly, leaving the fine sediment in the bottle.",
   "es": "Un gran vino viejo necesita delicadeza. Sírvelo despacio, dejando el poso en el fondo de la botella.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:114"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:113"
  },
  {
   "fr": "2h en carafe évasée",
   "en": "2h in wide-bottom decanter",
   "es": "2 h en decantador ancho",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:134"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:133"
  },
  {
   "fr": "Carafage vigoureux 2 heures avant le repas dans une carafe à large base pour aérer et assouplir des tanins encore serrés.",
   "en": "Vigorous decanting 2 hours before the meal in a broad-base decanter to aerate and soften tight tannins.",
   "es": "Decantación enérgica 2 horas antes de la comida, en un decantador de base ancha, para airear y suavizar unos taninos aún apretados.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:135"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:134"
  },
  {
   "fr": "Verre Bordeaux grand format",
   "en": "Large-format Bordeaux glass",
   "es": "Copa de Burdeos de gran formato",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:136"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:135"
  },
  {
   "fr": "L'oxygénation intensive va réveiller les arômes de fruits noirs et fondre la trame tannique.",
   "en": "Intensive aeration awakens dark fruit aromas and melts the youthful tannic structure.",
   "es": "La oxigenación intensa despertará los aromas de fruta negra y fundirá la trama tánica.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:137"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:136"
  },
  {
   "fr": "45 min en carafe",
   "en": "45 min in decanter",
   "es": "45 min en decantador",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:146"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:145"
  },
  {
   "fr": "Carafage doux 45 minutes avant le service pour épanouir le bouquet sans brutaliser la texture soyeuse.",
   "en": "Gentle decanting 45 minutes before service to unfurl the bouquet without jarring its silky texture.",
   "es": "Decantación suave 45 minutos antes del servicio para abrir el buqué sin maltratar su textura sedosa.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:147"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:146"
  },
  {
   "fr": "Verre Bordeaux ample",
   "en": "Broad Bordeaux glass",
   "es": "Copa de Burdeos amplia",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:148"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:147"
  },
  {
   "fr": "Laissez respirer à température ambiante fraîche (16-17°C).",
   "en": "Let it breathe at a cool room temperature (16-17°C).",
   "es": "Déjalo respirar a una temperatura ambiente fresca (16-17 °C).",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:149"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:148"
  },
  {
   "fr": "1h en carafe",
   "en": "1h in decanter",
   "es": "1 h en decantador",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:158"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:157"
  },
  {
   "fr": "Carafage 1 heure avant le service : assez pour ouvrir le fruit et arrondir des tanins encore jeunes.",
   "en": "Decant 1 hour before serving: enough to open up the fruit and round out still-young tannins.",
   "es": "Decanta 1 hora antes del servicio: lo justo para abrir la fruta y redondear unos taninos aún jóvenes.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:159"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:158"
  },
  {
   "fr": "Goûtez-le à l'ouverture, puis après une heure : le fruit s'ouvre et la finale s'arrondit.",
   "en": "Taste it when opened, then after an hour: the fruit opens up and the finish rounds out.",
   "es": "Pruébalo al abrirlo y después de una hora: la fruta se abre y el final se redondea.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:161"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:160"
  },
  {
   "fr": "30 min d'aération",
   "en": "30 min aeration",
   "es": "30 min de aireación",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:169"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:168"
  },
  {
   "fr": "Une aération de 30 minutes, en carafe ou simplement dans le verre : un vin jeune et fruité n'en demande pas plus.",
   "en": "Thirty minutes of air, in a decanter or simply in the glass: a young, fruity wine needs no more.",
   "es": "Una aireación de 30 minutos, en decantador o simplemente en la copa: un vino joven y afrutado no pide más.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:170"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:169"
  },
  {
   "fr": "Verre à vin rouge standard ou tulipe",
   "en": "Standard red wine or tulip glass",
   "es": "Copa de vino tinto estándar o de tulipa",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:171"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:170"
  },
  {
   "fr": "Servir légèrement rafraîchi pour sublimer l'équilibre.",
   "en": "Serve slightly cool to enhance balance and freshness.",
   "es": "Servir ligeramente fresco para realzar el equilibrio.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:172"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:171"
  },
  {
   "fr": "Ouvrir 30 min avant sans carafer. Le Pinot Noir âgé révèle sa complexité directement dans un grand calice.",
   "en": "Open 30 min ahead without decanting. Mature Pinot Noir reveals its complexity directly in a large bowl glass.",
   "es": "Abrir 30 min antes, sin decantar. El Pinot Noir viejo revela su complejidad directamente en una copa grande.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:195"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:194"
  },
  {
   "fr": "Grand verre Bourgogne (forme ballon)",
   "en": "Large Burgundy glass (balloon bowl)",
   "es": "Copa grande de Borgoña (forma de balón)",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:196"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:195"
  },
  {
   "fr": "La délicatesse du sous-bois et de la truffe s'exprime pleinement sans passage en carafe.",
   "en": "Delicate forest floor and truffle notes express themselves best without decanting.",
   "es": "La delicadeza del sotobosque y de la trufa se expresa plenamente sin pasar por el decantador.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:197"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:196"
  },
  {
   "fr": "Aération douce 30 minutes en bouteille ou carafe étroite pour libérer la pureté du fruit rouge.",
   "en": "Gentle aeration 30 minutes in bottle or slender decanter to release vibrant red fruit purity.",
   "es": "Aireación suave de 30 minutos en la botella o en un decantador estrecho, para liberar la pureza de la fruta roja.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:206"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:205"
  },
  {
   "fr": "Verre Bourgogne ballon",
   "en": "Burgundy balloon glass",
   "es": "Copa balón de Borgoña",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:207"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:206"
  },
  {
   "fr": "Température idéale légèrement fraîche pour préserver l'éclat et la tension aromatique.",
   "en": "Ideal slightly cool temperature to preserve brightness and aromatic tension.",
   "es": "Temperatura ideal ligeramente fresca, para preservar el brillo y la tensión aromática.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:208"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:207"
  },
  {
   "fr": "Ouvrir 45 min à 1h avant la dégustation.",
   "en": "Uncork 45 min to 1 hour before serving.",
   "es": "Abrir entre 45 min y 1 h antes de la cata.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:219"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:218"
  },
  {
   "fr": "30 min en carafe fraîche",
   "en": "30 min in chilled decanter",
   "es": "30 min en decantador frío",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:245"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:244"
  },
  {
   "fr": "Un passage en carafe fraîche 30 minutes libère les notes de noisette, brioche et fruits mûrs.",
   "en": "Decanting 30 minutes in a chilled decanter releases notes of hazelnut, brioche, and ripe orchard fruit.",
   "es": "Pasarlo 30 minutos por un decantador frío libera las notas de avellana, brioche y fruta madura.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:246"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:245"
  },
  {
   "fr": "Verre grand blanc / Bourgogne blanc",
   "en": "Large white wine / White Burgundy glass",
   "es": "Copa de gran blanco / de Borgoña blanco",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:247"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:246"
  },
  {
   "fr": "Ne servez jamais un grand blanc glacé, le froid anesthésie sa minéralité et sa rondeur.",
   "en": "Never serve a great white ice cold; excessive chill numbs minerality and roundness.",
   "es": "No sirvas nunca un gran blanco helado: el frío anestesia su mineralidad y su redondez.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:248"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:247"
  },
  {
   "fr": "Service direct frais",
   "en": "Direct chilled service",
   "es": "Servicio directo, fresco",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:257"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:256"
  },
  {
   "fr": "Déboucher à la minute et maintenir au seau frais.",
   "en": "Uncork upon serving and keep cool in an ice bucket.",
   "es": "Descorchar en el momento y mantener en la cubitera.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:258"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:257"
  },
  {
   "fr": "Verre à blanc élancé",
   "en": "Slender white wine glass",
   "es": "Copa de blanco estilizada",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:259"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:258"
  },
  {
   "fr": "Une belle fraîcheur fait ressortir les notes d'agrumes et la vivacité minérale.",
   "en": "Crisp coolness highlights citrus zest and mineral vitality.",
   "es": "Un buen frescor realza las notas cítricas y la viveza mineral.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:260"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:259"
  },
  {
   "fr": "Service immédiat au seau",
   "en": "Immediate service from ice bucket",
   "es": "Servicio inmediato desde la cubitera",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:271"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:270"
  },
  {
   "fr": "Servir frais dans un verre tulipe pour laisser les bulles fines s'exprimer sans perdre leur effervescence.",
   "en": "Serve chilled in a tulip glass to allow fine bubbles to breathe without flattening effervescence.",
   "es": "Servir fresco en una copa de tulipa, para que las burbujas finas se expresen sin perder su efervescencia.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:272"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:271"
  },
  {
   "fr": "Verre tulipe à Champagne (éviter les flûtes trop étroites ou coupes)",
   "en": "Champagne tulip glass (avoid overly narrow flutes or saucers)",
   "es": "Copa de tulipa para Champagne (evita las flautas demasiado estrechas y las copas bajas)",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:273"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:272"
  },
  {
   "fr": "Pour un grand millésimé vineux, servez plutôt à 10-11°C pour révéler toute son ampleur.",
   "en": "For a rich vintage Champagne, serve slightly warmer at 10-11°C to unlock full complexity.",
   "es": "Para un gran champagne de añada vinoso, sírvelo mejor a 10-11 °C para revelar toda su amplitud.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:274"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:273"
  },
  {
   "fr": "Service direct",
   "en": "Direct chilled service",
   "es": "Servicio directo",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:285"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:284"
  },
  {
   "fr": "Servir bien frais directement au seau à glace.",
   "en": "Serve well chilled directly from the wine bucket.",
   "es": "Servir bien frío, directamente desde la cubitera.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:286"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:285"
  },
  {
   "fr": "Verre à vin blanc universel",
   "en": "Universal white wine glass",
   "es": "Copa de vino blanco universal",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:287"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:286"
  },
  {
   "fr": "Idéal pour préserver le croquant du fruit et la vivacité florale.",
   "en": "Ideal to preserve crisp berry fruit and floral brightness.",
   "es": "Ideal para preservar el crujiente de la fruta y la viveza floral.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:288"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:287"
  },
  {
   "fr": "15 min d'aération fraîche",
   "en": "15 min cool aeration",
   "es": "15 min de aireación en frío",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:299"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:298"
  },
  {
   "fr": "Servir très frais. Le froid compense la richesse en sucres et sublime la fraîcheur acidulée.",
   "en": "Serve very cold. Chill balances residual sweetness and brings forward refreshing acidity.",
   "es": "Servir muy frío. El frío compensa la riqueza en azúcares y realza el frescor ácido.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:300"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:299"
  },
  {
   "fr": "Petit verre tulipe ou verre à digestif",
   "en": "Small tulip or dessert wine glass",
   "es": "Copa de tulipa pequeña o copa de digestivo",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:301"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:300"
  },
  {
   "fr": "Laissez le vin tempérer lentement dans le verre pour libérer les arômes de miel, d'abricot et d'épices.",
   "en": "Let wine warm gently in the glass to release intoxicating aromas of honey, candied apricot, and saffron.",
   "es": "Deja que el vino se atempere lentamente en la copa para liberar los aromas de miel, albaricoque y especias.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:302"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:301"
  },
  {
   "fr": "30 min de repos",
   "en": "30 min rest",
   "es": "30 min de reposo",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:311"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:310"
  },
  {
   "fr": "Ouvrir 30 minutes avant le service.",
   "en": "Uncork 30 minutes before serving.",
   "es": "Abrir 30 minutos antes de servir.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:312"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:311"
  },
  {
   "fr": "Verre à vin universel",
   "en": "Universal wine glass",
   "es": "Copa de vino universal",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:313"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:312"
  },
  {
   "fr": "Servir à température de cave fraîche.",
   "en": "Serve at cool cellar temperature.",
   "es": "Servir a temperatura de bodega fresca.",
-  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:314"
+  "ou": "lib/features/cellar/domain/wine_service_advisor.dart:313"
  },
  {
   "fr": "Ce vin dans quelques années",
@@ -14166,208 +14178,268 @@
   "ou": "lib/features/cellar/presentation/pending_invites_screen.dart:356"
  },
  {
-  "fr": "✅ Bouteille rangée dans {furniture_name} ({v1})",
-  "en": "✅ Bottle placed in {furniture_name} ({v1})",
-  "es": "✅ Botella colocada en {furniture_name} ({v1})",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:116"
- },
- {
-  "fr": "Emplacement {slotCode} occupé",
-  "en": "Slot {slotCode} occupied",
-  "es": "Hueco {slotCode} ocupado",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:137"
- },
- {
-  "fr": "Cet emplacement contient déjà :",
-  "en": "This slot already contains:",
-  "es": "Este hueco ya contiene:",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:145"
- },
- {
-  "fr": "Bouteille en cave",
-  "en": "Cellar bottle",
-  "es": "Botella de la bodega",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:172"
- },
- {
-  "fr": "Souhaitez-vous échanger les places entre ces deux bouteilles ?",
-  "en": "Would you like to swap places between these two bottles?",
-  "es": "¿Quieres intercambiar los huecos de estas dos botellas?",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:189"
- },
- {
-  "fr": "Souhaitez-vous placer \"{v1}\" ici et déplacer l'autre ?",
-  "en": "Would you like to place \"{v1}\" here and relocate the other?",
-  "es": "¿Quieres colocar «{v1}» aquí y mover la otra?",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:190"
- },
- {
-  "fr": "cette bouteille",
-  "en": "this bottle",
-  "es": "esta botella",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:190"
- },
- {
-  "fr": "Échanger",
-  "en": "Swap",
-  "es": "Intercambiar",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:204"
- },
- {
-  "fr": "🔄 Bouteilles échangées : {slotCode}",
-  "en": "🔄 Bottles swapped: {slotCode}",
-  "es": "🔄 Botellas intercambiadas: {slotCode}",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:226"
+  "fr": "✅ {n} bouteilles rangées : {slots} ({furniture_name})",
+  "en": "✅ {n} bottles placed: {slots} ({furniture_name})",
+  "es": "✅ {n} botellas colocadas: {slots} ({furniture_name})",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:159"
  },
  {
   "fr": "✅ Bouteille assignée en {slotCode} ({furniture_name})",
   "en": "✅ Bottle assigned to {slotCode} ({furniture_name})",
   "es": "✅ Botella asignada a {slotCode} ({furniture_name})",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:250"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:162"
+ },
+ {
+  "fr": "✅ Bouteille rangée dans {furniture_name} ({v1})",
+  "en": "✅ Bottle placed in {furniture_name} ({v1})",
+  "es": "✅ Botella colocada en {furniture_name} ({v1})",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:222"
+ },
+ {
+  "fr": "Vos {n} bouteilles ont déjà un casier. Touchez une case dorée pour la libérer.",
+  "en": "All {n} bottles already have a slot. Tap a highlighted slot to free it.",
+  "es": "Tus {n} botellas ya tienen un hueco. Toca una casilla dorada para liberarla.",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:247"
+ },
+ {
+  "fr": "Emplacement {slotCode} occupé",
+  "en": "Slot {slotCode} occupied",
+  "es": "Hueco {slotCode} ocupado",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:266"
+ },
+ {
+  "fr": "Cet emplacement contient déjà :",
+  "en": "This slot already contains:",
+  "es": "Este hueco ya contiene:",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:274"
+ },
+ {
+  "fr": "Bouteille en cave",
+  "en": "Cellar bottle",
+  "es": "Botella de la bodega",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:301"
+ },
+ {
+  "fr": "Souhaitez-vous placer \"{v1}\" ici et déplacer l'autre ?",
+  "en": "Would you like to place \"{v1}\" here and relocate the other?",
+  "es": "¿Quieres colocar «{v1}» aquí y mover la otra?",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:317"
+ },
+ {
+  "fr": "cette bouteille",
+  "en": "this bottle",
+  "es": "esta botella",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:319"
+ },
+ {
+  "fr": "Placer ici",
+  "en": "Place here",
+  "es": "Colocar aquí",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:333"
+ },
+ {
+  "fr": "Souhaitez-vous échanger les places entre ces deux bouteilles ?",
+  "en": "Would you like to swap places between these two bottles?",
+  "es": "¿Quieres intercambiar los huecos de estas dos botellas?",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:413"
+ },
+ {
+  "fr": "Échanger",
+  "en": "Swap",
+  "es": "Intercambiar",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:428"
+ },
+ {
+  "fr": "🔄 Bouteilles échangées : {slotCode}",
+  "en": "🔄 Bottles swapped: {slotCode}",
+  "es": "🔄 Botellas intercambiadas: {slotCode}",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:464"
  },
  {
   "fr": "Emplacement",
   "en": "Slot",
   "es": "Hueco",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:290"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:529"
  },
  {
   "fr": "Vin en cave",
   "en": "Cellar wine",
   "es": "Vino de la bodega",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:314"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:553"
+ },
+ {
+  "fr": "Emplacements : {slots}",
+  "en": "Slots: {slots}",
+  "es": "Huecos: {slots}",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:565"
  },
  {
   "fr": "Libérer la place",
   "en": "Free slot",
   "es": "Liberar el hueco",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:328"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:576"
  },
  {
   "fr": "Voir la fiche",
   "en": "View details",
   "es": "Ver la ficha",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:344"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:593"
  },
  {
   "fr": "{n} niveaux",
   "en": "{n} levels",
   "es": "{n} niveles",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:424"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:673"
  },
  {
   "fr": "1 niveau",
   "en": "1 level",
   "es": "1 nivel",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:424"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:673"
  },
  {
   "fr": "Rangement libre : déposez vos bouteilles sans contrainte d'emplacement précis.",
   "en": "Free storage: place your bottles without rigid coordinate constraints.",
   "es": "Almacenamiento libre: coloca tus botellas sin tener que precisar un hueco.",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:428"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:677"
  },
  {
   "fr": "Étagère / Niveau {v1}",
   "en": "Shelf / Level {v1}",
   "es": "Estante / nivel {v1}",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:480"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:730"
  },
  {
   "fr": "{n} bouteilles",
   "en": "{n} bottles",
   "es": "{n} botellas",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:492"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:742"
  },
  {
   "fr": "{n} bouteille",
   "en": "{n} bottle",
   "es": "{n} botella",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:493"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:743"
  },
  {
   "fr": "Déposer ici",
   "en": "Place here",
   "es": "Dejar aquí",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:507"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:757"
  },
  {
   "fr": "Étagère vide",
   "en": "Empty shelf",
   "es": "Estante vacío",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:528"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:778"
  },
  {
   "fr": "Ranger une bouteille en {slotCode}",
   "en": "Place a bottle in {slotCode}",
   "es": "Colocar una botella en {slotCode}",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:632"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:896"
  },
  {
   "fr": "Toutes vos bouteilles ont déjà un emplacement attitré.",
   "en": "All your bottles already have an assigned slot.",
   "es": "Todas tus botellas ya tienen un hueco asignado.",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:647"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:911"
+ },
+ {
+  "fr": "{placed}/{total} déjà rangées",
+  "en": "{placed}/{total} already placed",
+  "es": "{placed}/{total} ya colocadas",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:928"
+ },
+ {
+  "fr": "{placed}/{total} déjà rangée",
+  "en": "{placed}/{total} already placed",
+  "es": "{placed}/{total} ya colocada",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:930"
  },
  {
   "fr": "Aucun meuble de cave déclaré",
   "en": "No cellar furniture declared",
   "es": "Ningún mueble de bodega registrado",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:714"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:994"
  },
  {
   "fr": "Déclarez vos casiers, étagères ou meubles pour modéliser précisément votre cave.",
   "en": "Declare your racks, shelves, or furniture to model your cellar layout.",
   "es": "Registra tus botelleros, estantes o muebles para representar tu bodega con precisión.",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:717"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:997"
  },
  {
   "fr": "Ajouter un premier meuble",
   "en": "Add first furniture",
   "es": "Añadir un primer mueble",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:725"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1005"
  },
  {
   "fr": "{f_name} ({rows} niveaux)",
   "en": "{f_name} ({rows} shelf levels)",
   "es": "{f_name} ({rows} niveles)",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:791"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1086"
  },
  {
   "fr": "{f_name} ({rows} niveau)",
   "en": "{f_name} ({rows} shelf level)",
   "es": "{f_name} ({rows} nivel)",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:792"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1087"
  },
  {
   "fr": "Modifier ce meuble",
   "en": "Edit this furniture",
   "es": "Editar este mueble",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:810"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1111"
  },
  {
   "fr": "Nouveau meuble",
   "en": "New furniture",
   "es": "Nuevo mueble",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:819"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1120"
  },
  {
   "fr": "Emplacement : {highlightedSlot} ({currentFurniture_name})",
   "en": "Slot: {highlightedSlot} ({currentFurniture_name})",
   "es": "Hueco: {highlightedSlot} ({currentFurniture_name})",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:847"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1152"
  },
  {
-  "fr": "Touchez un casier pour y ranger \"{v1}\"",
-  "en": "Tap a slot to place \"{v1}\"",
-  "es": "Toca un hueco para colocar «{v1}»",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:870"
+  "fr": "Touchez jusqu'à {n} casiers pour \"{v1}\" ({sel}/{n})",
+  "en": "Tap up to {n} slots to place \"{v1}\" ({sel}/{n})",
+  "es": "Toca hasta {n} huecos para colocar «{v1}» ({sel}/{n})",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1186"
  },
  {
   "fr": "la bouteille",
   "en": "the bottle",
   "es": "la botella",
-  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:870"
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1192"
+ },
+ {
+  "fr": "Touchez un casier pour y ranger \"{v1}\"",
+  "en": "Tap a slot to place \"{v1}\"",
+  "es": "Toca un hueco para colocar «{v1}»",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1196"
+ },
+ {
+  "fr": "Aucun casier sélectionné",
+  "en": "No slot selected",
+  "es": "Ningún hueco seleccionado",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1451"
+ },
+ {
+  "fr": "{sel} sur {total} bouteilles placées",
+  "en": "{sel} of {total} bottles placed",
+  "es": "{sel} de {total} botellas colocadas",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1458"
+ },
+ {
+  "fr": "Enregistrer ({sel}/{total})",
+  "en": "Save ({sel}/{total})",
+  "es": "Guardar ({sel}/{total})",
+  "ou": "lib/features/cellar/presentation/shelf_grid_view_sheet.dart:1480"
  },
  {
   "fr": "🔔 Le vin est parfaitement aéré et prêt pour la dégustation !",
@@ -14928,82 +15000,100 @@
   "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:89"
  },
  {
+  "fr": "Ranger ({placed}/{total})",
+  "en": "Place ({placed}/{total})",
+  "es": "Colocar ({placed}/{total})",
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:118"
+ },
+ {
   "fr": "Retirer du meuble",
   "en": "Remove from furniture",
   "es": "Quitar del mueble",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:133"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:143"
  },
  {
   "fr": "Emplacement en cave",
   "en": "Cellar location",
   "es": "Ubicación en la bodega",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:148"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:158"
  },
  {
   "fr": "Emplacement manuel",
   "en": "Manual location",
   "es": "Ubicación manual",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:149"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:159"
  },
  {
   "fr": "Rangement libre dans le meuble",
   "en": "Free storage in furniture",
   "es": "Almacenamiento libre en el mueble",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:168"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:178"
+ },
+ {
+  "fr": "{placed}/{total} rangées",
+  "en": "{placed}/{total} placed",
+  "es": "{placed}/{total} colocadas",
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:191"
+ },
+ {
+  "fr": "{placed}/{total} rangée",
+  "en": "{placed}/{total} placed",
+  "es": "{placed}/{total} colocada",
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:193"
  },
  {
   "fr": "Dans le casier",
   "en": "In the rack",
   "es": "En el botellero",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:179"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:200"
  },
  {
   "fr": "Casier : {rack}",
   "en": "Rack: {rack}",
   "es": "Botellero: {rack}",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:187"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:208"
  },
  {
   "fr": "Tablette : {shelf}",
   "en": "Shelf: {shelf}",
   "es": "Estante: {shelf}",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:188"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:209"
  },
  {
   "fr": "Position : {position}",
   "en": "Position: {position}",
   "es": "Posición: {position}",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:189"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:210"
  },
  {
   "fr": "Emplacement défini",
   "en": "Location defined",
   "es": "Ubicación definida",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:190"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:211"
  },
  {
   "fr": "Rangement libre en vrac",
   "en": "Free bulk storage",
   "es": "Almacenamiento libre, sin orden",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:291"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:313"
  },
  {
   "fr": "Étagère {shelfNum}",
   "en": "Shelf {shelfNum}",
   "es": "Estante {shelfNum}",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:334"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:356"
  },
  {
   "fr": "Cette bouteille",
   "en": "This bottle",
   "es": "Esta botella",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:369"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:391"
  },
  {
   "fr": "Repères manuels enregistrés",
   "en": "Saved manual coordinates",
   "es": "Referencias manuales guardadas",
-  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:552"
+  "ou": "lib/features/cellar/presentation/widgets/furniture_graphic_card.dart:576"
  },
  {
   "fr": "(Non renseigné)",
@@ -16719,43 +16809,43 @@
   "fr": "Cave Partagée",
   "en": "Shared cellar",
   "es": "Bodega compartida",
-  "ou": "lib/features/friends/data/friends_repository.dart:271"
+  "ou": "lib/features/friends/data/friends_repository.dart:282"
  },
  {
   "fr": "Vous ne pouvez pas vous ajouter vous-même en ami.",
   "en": "You can't add yourself as a friend.",
   "es": "No puedes añadirte a ti mismo como amigo.",
-  "ou": "lib/features/friends/data/friends_repository.dart:427"
+  "ou": "lib/features/friends/data/friends_repository.dart:438"
  },
  {
   "fr": "Vous êtes déjà propriétaire de cette cave.",
   "en": "You already own this cellar.",
   "es": "Ya eres el propietario de esta bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:533"
+  "ou": "lib/features/friends/data/friends_repository.dart:544"
  },
  {
   "fr": "il faut être amis pour partager une cave.",
   "en": "you need to be friends to share a cellar.",
   "es": "tenéis que ser amigos para compartir una bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:678"
+  "ou": "lib/features/friends/data/friends_repository.dart:689"
  },
  {
   "fr": "cette demande n'existe plus.",
   "en": "this request no longer exists.",
   "es": "esta solicitud ya no existe.",
-  "ou": "lib/features/friends/data/friends_repository.dart:679"
+  "ou": "lib/features/friends/data/friends_repository.dart:690"
  },
  {
   "fr": "seul un administrateur de la cave peut la partager.",
   "en": "only an admin of the cellar can share it.",
   "es": "solo un administrador de la bodega puede compartirla.",
-  "ou": "lib/features/friends/data/friends_repository.dart:680"
+  "ou": "lib/features/friends/data/friends_repository.dart:691"
  },
  {
   "fr": "Vous n'avez pas encore de cave à partager : créez-la d'abord dans l'onglet Cave.",
   "en": "You don't have a cellar to share yet: create it first in the Cellar tab.",
   "es": "Todavía no tienes una bodega que compartir: créala primero en la pestaña Bodega.",
-  "ou": "lib/features/friends/data/friends_repository.dart:915"
+  "ou": "lib/features/friends/data/friends_repository.dart:926"
  },
  {
   "fr": " le {jour}",
@@ -26619,463 +26709,463 @@
   "fr": "Chatmelier cherche ce vin sur le web…",
   "en": "Chatmelier is looking this wine up on the web…",
   "es": "Chatmelier está buscando este vino en la web…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:497"
+  "ou": "lib/features/scan/presentation/review_screen.dart:504"
  },
  {
   "fr": "L'étiquette ne dit pas tout : région, cépages et garde arrivent dans un instant.",
   "en": "The label doesn't say everything: region, grapes and ageing are on their way.",
   "es": "La etiqueta no lo dice todo: la región, las variedades y la guarda llegan enseguida.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:498"
+  "ou": "lib/features/scan/presentation/review_screen.dart:505"
  },
  {
   "fr": "Trouvé sur le web : rien à ajouter",
   "en": "Found on the web: nothing to add",
   "es": "Encontrado en la web: nada que añadir",
-  "ou": "lib/features/scan/presentation/review_screen.dart:504"
+  "ou": "lib/features/scan/presentation/review_screen.dart:511"
  },
  {
   "fr": "Trouvé sur le web : {champs} complétés",
   "en": "Found on the web: {champs} filled in",
   "es": "Encontrado en la web: {champs} completados",
-  "ou": "lib/features/scan/presentation/review_screen.dart:505"
+  "ou": "lib/features/scan/presentation/review_screen.dart:512"
  },
  {
   "fr": "Trouvé par une recherche Google : vérifiez avant d'enregistrer.",
   "en": "Found through a Google search: check before saving.",
   "es": "Encontrado con una búsqueda en Google: compruébalo antes de guardar.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:508"
+  "ou": "lib/features/scan/presentation/review_screen.dart:515"
  },
  {
   "fr": "Sources : {sources}",
   "en": "Sources: {sources}",
   "es": "Fuentes: {sources}",
-  "ou": "lib/features/scan/presentation/review_screen.dart:509"
+  "ou": "lib/features/scan/presentation/review_screen.dart:516"
  },
  {
   "fr": "Introuvable sur le web pour l'instant",
   "en": "Not found on the web for now",
   "es": "No encontrado en la web por ahora",
-  "ou": "lib/features/scan/presentation/review_screen.dart:513"
+  "ou": "lib/features/scan/presentation/review_screen.dart:520"
  },
  {
   "fr": "Corrigez le nom ou le domaine si besoin, puis cherchez à nouveau ; ou complétez ce que vous savez.",
   "en": "Fix the name or the estate if needed and search again, or fill in what you know.",
   "es": "Corrige el nombre o la bodega si hace falta y vuelve a buscar, o completa lo que sepas.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:514"
+  "ou": "lib/features/scan/presentation/review_screen.dart:521"
  },
  {
   "fr": "Cette fiche est incomplète",
   "en": "This wine sheet is incomplete",
   "es": "Esta ficha está incompleta",
-  "ou": "lib/features/scan/presentation/review_screen.dart:519"
+  "ou": "lib/features/scan/presentation/review_screen.dart:526"
  },
  {
   "fr": "Chatmelier peut chercher ce vin sur le web.",
   "en": "Chatmelier can look this wine up on the web.",
   "es": "Chatmelier puede buscar este vino en la web.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:520"
+  "ou": "lib/features/scan/presentation/review_screen.dart:527"
  },
  {
   "fr": "Chercher ce vin sur le web",
   "en": "Look this wine up on the web",
   "es": "Buscar este vino en la web",
-  "ou": "lib/features/scan/presentation/review_screen.dart:552"
+  "ou": "lib/features/scan/presentation/review_screen.dart:559"
  },
  {
   "fr": "Chercher à nouveau",
   "en": "Search again",
   "es": "Buscar de nuevo",
-  "ou": "lib/features/scan/presentation/review_screen.dart:553"
+  "ou": "lib/features/scan/presentation/review_screen.dart:560"
  },
  {
   "fr": "appellation",
   "en": "appellation",
   "es": "denominación",
-  "ou": "lib/features/scan/presentation/review_screen.dart:566"
+  "ou": "lib/features/scan/presentation/review_screen.dart:573"
  },
  {
   "fr": "région",
   "en": "region",
   "es": "región",
-  "ou": "lib/features/scan/presentation/review_screen.dart:567"
+  "ou": "lib/features/scan/presentation/review_screen.dart:574"
  },
  {
   "fr": "pays",
   "en": "country",
   "es": "país",
-  "ou": "lib/features/scan/presentation/review_screen.dart:568"
+  "ou": "lib/features/scan/presentation/review_screen.dart:575"
  },
  {
   "fr": "domaine",
   "en": "estate",
   "es": "bodega",
-  "ou": "lib/features/scan/presentation/review_screen.dart:569"
+  "ou": "lib/features/scan/presentation/review_screen.dart:576"
  },
  {
   "fr": "cépages",
   "en": "grapes",
   "es": "variedades",
-  "ou": "lib/features/scan/presentation/review_screen.dart:570"
+  "ou": "lib/features/scan/presentation/review_screen.dart:577"
  },
  {
   "fr": "description",
   "en": "description",
   "es": "descripción",
-  "ou": "lib/features/scan/presentation/review_screen.dart:571"
+  "ou": "lib/features/scan/presentation/review_screen.dart:578"
  },
  {
   "fr": "garde",
   "en": "ageing",
   "es": "guarda",
-  "ou": "lib/features/scan/presentation/review_screen.dart:572"
+  "ou": "lib/features/scan/presentation/review_screen.dart:579"
  },
  {
   "fr": "{detectedQty} bouteilles",
   "en": "{detectedQty} bottles",
   "es": "{detectedQty} botellas",
-  "ou": "lib/features/scan/presentation/review_screen.dart:592"
+  "ou": "lib/features/scan/presentation/review_screen.dart:599"
  },
  {
   "fr": "Erreur lors de la mise à jour du stock : {e}",
   "en": "Couldn't update the stock: {e}",
   "es": "No se pudieron actualizar las existencias: {e}",
-  "ou": "lib/features/scan/presentation/review_screen.dart:860"
+  "ou": "lib/features/scan/presentation/review_screen.dart:867"
  },
  {
   "fr": "{nom} est gardé sur ce téléphone : il se rangera dans votre cave dès que possible.",
   "en": "{nom} is kept on this phone: it will go into your cellar as soon as possible.",
   "es": "{nom} queda guardado en este teléfono: pasará a tu bodega en cuanto sea posible.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1163"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1170"
  },
  {
   "fr": "Erreur lors de l'ajout : {e}",
   "en": "Couldn't add it: {e}",
   "es": "No se pudo añadir: {e}",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1186"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1193"
  },
  {
   "fr": "Mode Hors-Ligne",
   "en": "Offline mode",
   "es": "Modo sin conexión",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1426"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1433"
  },
  {
   "fr": "Chatmelier cherche du réseau...",
   "en": "Chatmelier is looking for a connection...",
   "es": "Chatmelier busca red...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1435"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1442"
  },
  {
   "fr": "La détection photo automatique par IA a besoin d'une connexion internet. Vous pouvez saisir les détails manuellement ou réessayer dès que le réseau revient.",
   "en": "Automatic photo recognition needs an internet connection. You can enter the details by hand, or try again once you're back online.",
   "es": "El reconocimiento automático de fotos con IA necesita conexión a internet. Puedes introducir los datos a mano o volver a intentarlo cuando vuelva la red.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1436"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1443"
  },
  {
   "fr": "Saisir manuellement ma bouteille",
   "en": "Enter my bottle by hand",
   "es": "Introducir mi botella a mano",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1456"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1463"
  },
  {
   "fr": "Réessayer l'analyse IA",
   "en": "Retry the AI analysis",
   "es": "Volver a intentar el análisis con IA",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1925"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1932"
  },
  {
   "fr": "Niveau / Rangée",
   "en": "Shelf / row",
   "es": "Nivel / fila",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2406"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2413"
  },
  {
   "fr": "Notes & Commentaires Personnels",
   "en": "Personal notes",
   "es": "Notas y comentarios personales",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2432"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2439"
  },
  {
   "fr": "Impressions, potentiel de garde, circonstances particulières...",
   "en": "Impressions, ageing potential, special occasions...",
   "es": "Impresiones, potencial de guarda, circunstancias especiales...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2438"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2445"
  },
  {
   "fr": "Notes, cépages et garde en route : ajoutez sans attendre, la fiche se complétera.",
   "en": "Notes, grapes and ageing on their way: add it now, the card will fill in.",
   "es": "Notas, uvas y guarda en camino: añádela ya, la ficha se completará.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2454"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2461"
  },
  {
   "fr": "Enregistrer & scanner la suivante",
   "en": "Save & scan the next one",
   "es": "Guardar y escanear la siguiente",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2489"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2496"
  },
  {
   "fr": "Chatmelier lit l'étiquette…",
   "en": "Chatmelier is reading the label…",
   "es": "Chatmelier lee la etiqueta…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1401"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1408"
  },
  {
   "fr": "Il cherche le domaine ou la distillerie…",
   "en": "Looking for the estate or distillery…",
   "es": "Busca la bodega o la destilería…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1402"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1409"
  },
  {
   "fr": "Il retrouve le millésime et l'appellation…",
   "en": "Finding the vintage and the appellation…",
   "es": "Encuentra la añada y la denominación…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1403"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1410"
  },
  {
   "fr": "Encore un instant : la fiche se remplit…",
   "en": "One more moment: the sheet is filling in…",
   "es": "Un momento más: la ficha se está completando…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1404"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1411"
  },
  {
   "fr": "Carton de 6 bouteilles 📦",
   "en": "6-bottle case 📦",
   "es": "Caja de 6 botellas 📦",
-  "ou": "lib/features/scan/presentation/review_screen.dart:596"
+  "ou": "lib/features/scan/presentation/review_screen.dart:603"
  },
  {
   "fr": "Caisse bois de 12 bouteilles 🪵",
   "en": "12-bottle wooden crate 🪵",
   "es": "Caja de madera de 12 botellas 🪵",
-  "ou": "lib/features/scan/presentation/review_screen.dart:599"
+  "ou": "lib/features/scan/presentation/review_screen.dart:606"
  },
  {
   "fr": "L'IA a identifié plusieurs exemplaires sur votre photo ({pkgLabel}).\n\nSouhaitez-vous enregistrer directement {detectedQty} bouteilles ?",
   "en": "AI identified multiple bottles on your photo ({pkgLabel}).\n\nWould you like to directly add {detectedQty} bottles?",
   "es": "La IA ha identificado varias botellas en tu foto ({pkgLabel}).\n\n¿Quieres registrar directamente {detectedQty} botellas?",
-  "ou": "lib/features/scan/presentation/review_screen.dart:614"
+  "ou": "lib/features/scan/presentation/review_screen.dart:621"
  },
  {
   "fr": "Abandonner",
   "en": "Discard",
   "es": "Descartar",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1484"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1491"
  },
  {
   "fr": "Bouteille non détectée",
   "en": "Bottle not detected",
   "es": "Botella no detectada",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1488"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1495"
  },
  {
   "fr": "Vin non reconnu",
   "en": "Wine not recognized",
   "es": "Vino no reconocido",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1536"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1543"
  },
  {
   "fr": "Chatmelier n'a pas réussi à identifier l'étiquette sur cette photo. Elle est peut-être trop sombre, floue ou avec des reflets.",
   "en": "Chatmelier could not identify the label on this photo. It may be too dark, blurry, or have reflections.",
   "es": "Chatmelier no ha logrado identificar la etiqueta en esta foto. Quizá esté demasiado oscura, desenfocada o con reflejos.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1545"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1552"
  },
  {
   "fr": "Reprendre une photo",
   "en": "Retake photo",
   "es": "Hacer otra foto",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1567"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1574"
  },
  {
   "fr": "Entrer manuellement les détails",
   "en": "Enter details manually",
   "es": "Introducir los datos a mano",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1587"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1594"
  },
  {
   "fr": "Vous avez des informations non enregistrées sur cette bouteille. Souhaitez-vous vraiment quitter sans sauvegarder ?",
   "en": "You have unsaved information for this bottle. Are you sure you want to discard without saving?",
   "es": "Tienes información sin guardar sobre esta botella. ¿Seguro que quieres salir sin guardar?",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1627"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1634"
  },
  {
   "fr": "Annuler et fermer",
   "en": "Cancel and close",
   "es": "Cancelar y cerrar",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1653"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1660"
  },
  {
   "fr": "Vin déjà présent dans votre cave ! ({dupStock} en stock)",
   "en": "Wine already in your cellar! ({dupStock} in stock)",
   "es": "¡Este vino ya está en tu bodega! ({dupStock} en existencias)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1729"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1736"
  },
  {
   "fr": "Ce vin existe déjà ({v1} {v2}). Que souhaitez-vous faire ?",
   "en": "This wine already exists ({v1} {v2}). What would you like to do?",
   "es": "Este vino ya existe ({v1} {v2}). ¿Qué quieres hacer?",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1737"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1744"
  },
  {
   "fr": "Augmenter le stock existant ({totalStock} btl au total)",
   "en": "Increase existing stock ({totalStock} bottles total)",
   "es": "Aumentar las existencias ({totalStock} bot. en total)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1837"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1844"
  },
  {
   "fr": "Vin identifié par l'IA Sommelier ✨",
   "en": "Wine identified by Sommelier AI ✨",
   "es": "Vino identificado por el sumiller IA ✨",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1879"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1886"
  },
  {
   "fr": "Informations extraites de votre étiquette. Vérifiez ou ajustez les détails ci-dessous.",
   "en": "Information extracted from your label. Verify or adjust the details below.",
   "es": "Datos extraídos de tu etiqueta. Comprueba o ajusta los detalles de abajo.",
-  "ou": "lib/features/scan/presentation/review_screen.dart:1883"
+  "ou": "lib/features/scan/presentation/review_screen.dart:1890"
  },
  {
   "fr": "ex: Château Margaux, Domaine de la Solitude...",
   "en": "e.g. Château Margaux, Opus One...",
   "es": "p. ej.: Château Margaux, Vega Sicilia...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2029"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2036"
  },
  {
   "fr": "Veuillez saisir le nom du vin",
   "en": "Please enter wine name",
   "es": "Introduce el nombre del vino",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2033"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2040"
  },
  {
   "fr": "ex: Famille Perrin, Antinori...",
   "en": "e.g. Famille Perrin, Antinori...",
   "es": "p. ej.: Famille Perrin, Antinori...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2041"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2048"
  },
  {
   "fr": "ex: 2018",
   "en": "e.g. 2018",
   "es": "p. ej.: 2018",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2056"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2063"
  },
  {
   "fr": "Non millésimé",
   "en": "Non-vintage",
   "es": "Sin añada",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2061"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2068"
  },
  {
   "fr": "ex: 13.5 ou 40",
   "en": "e.g. 13.5 or 40",
   "es": "p. ej.: 13.5 o 40",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2079"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2086"
  },
  {
   "fr": "Catégorie",
   "en": "Category",
   "es": "Categoría",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2094"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2101"
  },
  {
   "fr": "Cliquer si Non millésimé (NM)",
   "en": "Tap if Non-vintage (NV)",
   "es": "Toca si es sin añada (S/A)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2160"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2167"
  },
  {
   "fr": "Pays *",
   "en": "Country *",
   "es": "País *",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2199"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2206"
  },
  {
   "fr": "Pays obligatoire",
   "en": "Country required",
   "es": "El país es obligatorio",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2203"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2210"
  },
  {
   "fr": "Région / Vignoble *",
   "en": "Region / Vineyard *",
   "es": "Región / viñedo *",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2209"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2216"
  },
  {
   "fr": "ex: Bordeaux, Bourgogne, Vallée du Rhône...",
   "en": "e.g. Bordeaux, Burgundy, Napa Valley...",
   "es": "p. ej.: Rioja, Borgoña, valle del Ródano...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2210"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2217"
  },
  {
   "fr": "Région obligatoire",
   "en": "Region required",
   "es": "La región es obligatoria",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2214"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2221"
  },
  {
   "fr": "Appellation (AOC / AOP / DOCG)",
   "en": "Appellation (AOC / AOP / DOCG)",
   "es": "Denominación (DO / AOC / DOCG)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2220"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2227"
  },
  {
   "fr": "ex: Margaux, Pauillac, Saint-Émilion...",
   "en": "e.g. Margaux, Pauillac, Saint-Émilion...",
   "es": "p. ej.: Margaux, Pauillac, Saint-Émilion...",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2221"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2228"
  },
  {
   "fr": "Format / Contenance",
   "en": "Bottle Size / Volume",
   "es": "Formato / capacidad",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2250"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2257"
  },
  {
   "fr": "Quantité :",
   "en": "Quantity:",
   "es": "Cantidad:",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2291"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2298"
  },
  {
   "fr": "Prix unitaire",
   "en": "Unit price",
   "es": "Precio por unidad",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2348"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2355"
  },
  {
   "fr": "Circonstances de l'achat (texte libre)",
   "en": "Purchase notes (optional)",
   "es": "Circunstancias de la compra (texto libre)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2382"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2389"
  },
  {
   "fr": "ex. : acheté en vacances au Chili…",
   "en": "e.g. bought on holiday in Chile…",
   "es": "ej.: comprada de vacaciones en Chile…",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2383"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2390"
  },
  {
   "fr": "Casier / Étagère",
   "en": "Rack / Shelf",
   "es": "Botellero / estante",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2395"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2402"
  },
  {
   "fr": "Indiquez ou confirmez l'année de récolte de cette bouteille :",
   "en": "Enter or confirm the harvest year of this bottle:",
   "es": "Indica o confirma el año de cosecha de esta botella:",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2650"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2657"
  },
  {
   "fr": "Année (ex: 2018, 2020)",
   "en": "Year (e.g. 2018, 2020)",
   "es": "Año (p. ej.: 2018, 2020)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2659"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2666"
  },
  {
   "fr": "C'est un Non millésimé (NM)",
   "en": "Non-vintage (NV)",
   "es": "Es un vino sin añada (S/A)",
-  "ou": "lib/features/scan/presentation/review_screen.dart:2682"
+  "ou": "lib/features/scan/presentation/review_screen.dart:2689"
  },
  {
   "fr": "La photo n'a pas pu être prise : {e}",
@@ -28893,67 +28983,73 @@
   "fr": "Actions Cave",
   "en": "Cellar Actions",
   "es": "Acciones de bodega",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:174"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:178"
  },
  {
   "fr": "Enregistrer une dégustation et sortir du stock",
   "en": "Log a tasting and deduct from stock",
   "es": "Registrar una cata y descontarla de las existencias",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:201"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:205"
+ },
+ {
+  "fr": "Les vins à acheter, et une alerte si vous en croisez un",
+  "en": "Wines to buy, and an alert when you come across one",
+  "es": "Los vinos que quieres comprar, y un aviso si te cruzas con uno",
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:217"
  },
  {
   "fr": "Importer un fichier (Excel / CSV)",
   "en": "Import File (Excel / CSV)",
   "es": "Importar un archivo (Excel / CSV)",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:211"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:227"
  },
  {
   "fr": "Importez toute votre cave en quelques secondes par IA",
   "en": "Import your whole cellar in seconds via AI",
   "es": "Importa toda tu bodega en unos segundos con IA",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:212"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:228"
  },
  {
   "fr": "Quel vin pour mon plat ? (Accords Mets & Vins)",
   "en": "Which wine for my dish? (Food Pairings)",
   "es": "¿Qué vino para mi plato? (maridajes)",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:223"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:239"
  },
  {
   "fr": "L'IA sommelier trouve les meilleurs accords dans votre cave",
   "en": "AI Sommelier finds the best pairings from your cellar",
   "es": "El sumiller IA encuentra los mejores maridajes en tu bodega",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:224"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:240"
  },
  {
   "fr": "Ajouter, ouvrir, importer",
   "en": "Add, open, import",
   "es": "Añadir, abrir, importar",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:342"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:358"
  },
  {
   "fr": "Mon Profil & Paramètres",
   "en": "My Profile & Settings",
   "es": "Mi perfil y ajustes",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:360"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:376"
  },
  {
   "fr": "Sommelier & Cave à Vin",
   "en": "Sommelier & Wine Cellar",
   "es": "Sumiller y bodega",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:483"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:499"
  },
  {
   "fr": "ACTIONS RAPIDES",
   "en": "QUICK ACTIONS",
   "es": "ACCIONES RÁPIDAS",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:563"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:579"
  },
  {
   "fr": "Mon Profil",
   "en": "My Profile",
   "es": "Mi perfil",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:644"
+  "ou": "lib/shared/widgets/adaptive_app_shell.dart:660"
  },
  {
   "fr": "Connexion perdue avec la table : les arrivées ne s'affichent plus.",
@@ -29464,23 +29560,5 @@
   "en": "No place by that name. Type it in.",
   "es": "Ningún lugar con ese nombre. Escríbelo a mano.",
   "ou": "lib/shared/widgets/tous_les_lieux_sheet.dart:65"
- },
- {
-  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vous avez aimé {n} vins qui en ont.",
-  "en": "“{phrase}” is no longer among what you avoid: you enjoyed {n} wines that have it.",
-  "es": "«{phrase}» ya no está entre lo que evitas: te han gustado {n} vinos que lo tienen.",
-  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:45"
- },
- {
-  "fr": "« {phrase} » ne fait plus partie de ce que vous évitez : vos vins aimés le contredisent.",
-  "en": "“{phrase}” is no longer among what you avoid: the wines you enjoyed say otherwise.",
-  "es": "«{phrase}» ya no está entre lo que evitas: los vinos que te gustan dicen lo contrario.",
-  "ou": "lib/features/auth/presentation/nettoyage_des_aversions.dart:49"
- },
- {
-  "fr": "Les vins à acheter, et une alerte si vous en croisez un",
-  "en": "Wines to buy, and an alert when you come across one",
-  "es": "Los vinos que quieres comprar, y un aviso si te cruzas con uno",
-  "ou": "lib/shared/widgets/adaptive_app_shell.dart:217"
  }
 ]

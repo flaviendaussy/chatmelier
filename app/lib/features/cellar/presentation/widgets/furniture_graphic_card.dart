@@ -13,12 +13,14 @@ class FurnitureGraphicCard extends ConsumerWidget {
   final Bottle bottle;
   final VoidCallback? onEditRequested;
   final VoidCallback? onUnassignRequested;
+  final VoidCallback? onRefreshRequested;
 
   const FurnitureGraphicCard({
     super.key,
     required this.bottle,
     this.onEditRequested,
     this.onUnassignRequested,
+    this.onRefreshRequested,
   });
 
   Color _getWineCapColor(String? type) {
@@ -99,7 +101,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
                         initialFurnitureId: furniture.id,
                         highlightedSlot: bottle.furnitureSlot,
                       );
-                      onEditRequested?.call();
+                      onRefreshRequested?.call();
                     },
                   ),
                 ),
@@ -110,7 +112,17 @@ class FurnitureGraphicCard extends ConsumerWidget {
                   icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(trSi(isFr, 'Déplacer', 'Move'), maxLines: 1, softWrap: false),
+                    child: Text(
+                      (furniture != null &&
+                              !furniture.isCupboard &&
+                              bottle.quantity > 1 &&
+                              bottle.furnitureSlots.length < bottle.quantity)
+                          ? trSi(isFr, 'Ranger ({placed}/{total})', 'Place ({placed}/{total})',
+                              {'placed': bottle.furnitureSlots.length, 'total': bottle.quantity})
+                          : trSi(isFr, 'Déplacer', 'Move'),
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
@@ -173,8 +185,19 @@ class FurnitureGraphicCard extends ConsumerWidget {
           detailedLocationText = trSi(isFr, 'Rangement libre dans le meuble', 'Free storage in furniture');
         }
       } else {
-        if (bottle.furnitureSlot != null && bottle.furnitureSlot!.isNotEmpty) {
-          detailedLocationText = CellarFurniture.describeSlotCode(bottle.furnitureSlot!, isFr);
+        final slots = bottle.furnitureSlots;
+        if (slots.isNotEmpty) {
+          final base = CellarFurniture.describeSlotCode(bottle.furnitureSlot!, isFr);
+          if (bottle.quantity > 1) {
+            final compte = slots.length > 1
+                ? trSi(isFr, '{placed}/{total} rangées', '{placed}/{total} placed',
+                    {'placed': slots.length, 'total': bottle.quantity})
+                : trSi(isFr, '{placed}/{total} rangée', '{placed}/{total} placed',
+                    {'placed': slots.length, 'total': bottle.quantity});
+            detailedLocationText = '$base  •  $compte';
+          } else {
+            detailedLocationText = base;
+          }
         } else {
           detailedLocationText = trSi(isFr, 'Dans le casier', 'In the rack');
         }
@@ -262,8 +285,9 @@ class FurnitureGraphicCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    // Filter bottles in this cupboard
-    final cupboardBottles = allBottles.where((b) => b.furnitureId == furniture.id).toList();
+    // Filter bottles in this cupboard (consumed bottles release their space)
+    final cupboardBottles = allBottles.where((b) => b.quantity > 0 && b.furnitureId == furniture.id).toList();
+    final totalCupboardBottles = cupboardBottles.fold<int>(0, (sum, b) => sum + b.quantity);
 
     return Container(
       decoration: BoxDecoration(
@@ -293,7 +317,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
               ),
               const Spacer(),
               Text(
-                '${cupboardBottles.length} btl${cupboardBottles.length > 1 ? 's' : ''}',
+                '$totalCupboardBottles btl${totalCupboardBottles > 1 ? 's' : ''}',
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF8C7355)),
               ),
             ],
@@ -409,13 +433,15 @@ class FurnitureGraphicCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final targetSlot = bottle.furnitureSlot?.toUpperCase();
+    final targetSlots = bottle.furnitureSlots.map((s) => s.toUpperCase()).toSet();
 
-    // Map occupants in this furniture
+    // Map occupants in this furniture (all active slots per bottle, excluding consumed)
     final Map<String, Bottle> occupants = {};
     for (final b in allBottles) {
-      if (b.furnitureId == furniture.id && b.furnitureSlot != null) {
-        occupants[b.furnitureSlot!.toUpperCase()] = b;
+      if (b.quantity > 0 && b.furnitureId == furniture.id) {
+        for (final s in b.furnitureSlots) {
+          occupants[s.toUpperCase()] = b;
+        }
       }
     }
 
@@ -462,7 +488,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
                   ...List.generate(furniture.columns, (c) {
                     final isActive = furniture.isSlotActive(c, r);
                     final slotCode = CellarFurniture.slotCode(c, r);
-                    final isTarget = targetSlot == slotCode;
+                    final isTarget = targetSlots.contains(slotCode);
                     final occupant = occupants[slotCode];
 
                     if (!isActive) {

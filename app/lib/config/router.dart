@@ -46,6 +46,70 @@ export 'navigator_keys.dart';
 import 'navigator_keys.dart';
 import '../features/ce_soir/presentation/ce_soir_screen.dart';
 
+/// Extrait en toute sécurité une carte clé/valeur depuis `GoRouterState.extra`.
+/// Après restauration d'état iOS/Android ou passage par le navigateur, `extra` peut revenir
+/// en `Map<Object?, Object?>` au lieu de `Map<String, dynamic>`.
+@visibleForTesting
+Map<String, dynamic> carteDepuisExtra(Object? valeur) {
+  if (valeur is Map) {
+    return {for (final e in valeur.entries) '${e.key}': e.value};
+  }
+  return const <String, dynamic>{};
+}
+
+/// Extrait en toute sécurité des octets d'image depuis `GoRouterState.extra`.
+/// Après restauration d'état par GoRouter (plantage iOS du 12/12 : écran gris après dégustation),
+/// un `Uint8List` sérialisé en JSON revient sous forme de `List<dynamic>` d'entiers.
+@visibleForTesting
+Uint8List? octetsDepuisExtra(Object? valeur) {
+  if (valeur is Uint8List) return valeur;
+  if (valeur is List) {
+    final octets = <int>[];
+    for (final e in valeur) {
+      if (e is! int || e < 0 || e > 255) return null;
+      octets.add(e);
+    }
+    return Uint8List.fromList(octets);
+  }
+  return null;
+}
+
+/// Extrait en toute sécurité une `Bottle` depuis `GoRouterState.extra` (instance ou JSON restauré).
+@visibleForTesting
+Bottle? bouteilleDepuisExtra(Object? valeur) {
+  if (valeur is Bottle) return valeur;
+  if (valeur is Map) {
+    try {
+      return Bottle.fromJson(carteDepuisExtra(valeur));
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
+/// Extrait en toute sécurité un `ScanResult` depuis `GoRouterState.extra` (instance ou JSON restauré).
+@visibleForTesting
+ScanResult? scanResultDepuisExtra(Object? valeur) {
+  if (valeur is ScanResult) return valeur;
+  if (valeur is Map) {
+    try {
+      return ScanResult.fromJson(carteDepuisExtra(valeur));
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
+/// Extrait en toute sécurité une liste de chaînes depuis `GoRouterState.extra` (`List<String>` ou `List<dynamic>`).
+@visibleForTesting
+List<String> textesDepuisExtra(Object? valeur) {
+  if (valeur is List<String>) return valeur;
+  if (valeur is List) return [for (final e in valeur) if (e is String) e];
+  return const [];
+}
+
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
@@ -206,7 +270,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           final extra = state.extra;
           if (extra is ScannedMenu) return EnrichedMenuScreen(menu: extra);
           if (extra is Map) {
-            return EnrichedMenuScreen(menu: ScannedMenu.fromJson(Map<String, dynamic>.from(extra)));
+            try {
+              return EnrichedMenuScreen(menu: ScannedMenu.fromJson(carteDepuisExtra(extra)));
+            } catch (_) {
+              return const DerniereCarteOuScan();
+            }
           }
           return const DerniereCarteOuScan();
         },
@@ -328,43 +396,43 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/scan/consulter',
         builder: (context, state) {
-          final m = state.extra is Map ? Map<String, dynamic>.from(state.extra as Map) : const <String, dynamic>{};
+          final m = carteDepuisExtra(state.extra);
           return ConsultationVinScreen(
-            imagePath: (m['path'] as String?) ?? '',
-            imageBytes: m['bytes'] as Uint8List?,
+            imagePath: m['path'] is String ? m['path'] as String : '',
+            imageBytes: octetsDepuisExtra(m['bytes']),
             depuisLeScan: m['depuisLeScan'] == true,
-            initialScanResult: m['scanResult'] is ScanResult ? m['scanResult'] as ScanResult : null,
+            initialScanResult: scanResultDepuisExtra(m['scanResult']),
           );
         },
       ),
       GoRoute(
         path: '/scan/deguster',
         builder: (context, state) {
-          final m = state.extra is Map ? Map<String, dynamic>.from(state.extra as Map) : const <String, dynamic>{};
+          final m = carteDepuisExtra(state.extra);
           return DegustationDiffereeScreen(
-            imagePath: (m['path'] as String?) ?? '',
-            imageBytes: m['bytes'] as Uint8List?,
+            imagePath: m['path'] is String ? m['path'] as String : '',
+            imageBytes: octetsDepuisExtra(m['bytes']),
             depuisLeScan: m['depuisLeScan'] == true,
-            initialScanResult: m['scanResult'] is ScanResult ? m['scanResult'] as ScanResult : null,
+            initialScanResult: scanResultDepuisExtra(m['scanResult']),
           );
         },
       ),
       GoRoute(
         path: '/review',
         builder: (context, state) {
-          if (state.extra is Map<String, dynamic>) {
-            final map = state.extra as Map<String, dynamic>;
+          if (state.extra is Map) {
+            final map = carteDepuisExtra(state.extra);
             return ReviewScreen(
-              imagePath: (map['path'] as String?) ?? '',
-              imageBytes: map['bytes'] as Uint8List?,
-              prefillBottle: map['prefillBottle'] as Bottle?,
+              imagePath: map['path'] is String ? map['path'] as String : '',
+              imageBytes: octetsDepuisExtra(map['bytes']),
+              prefillBottle: bouteilleDepuisExtra(map['prefillBottle']),
               depuisLeScan: map['depuisLeScan'] == true,
               // Une fiche déjà lue (« Consulter » → « Ajouter à ma cave », 05/12) : pas de nouvelle lecture.
-              initialScanResult: map['initialScanResult'] is ScanResult ? map['initialScanResult'] as ScanResult : null,
+              initialScanResult: scanResultDepuisExtra(map['initialScanResult']),
             );
           }
           return ReviewScreen(
-            imagePath: (state.extra as String?) ?? '',
+            imagePath: state.extra is String ? state.extra! as String : '',
           );
         },
       ),
@@ -373,7 +441,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => CheckoutScreen(
           bottleId: state.uri.queryParameters['bottleId'],
           // Les convives d'une table « Choisir ensemble » : des prénoms, jamais dans l'adresse.
-          convives: state.extra is List<String> ? state.extra! as List<String> : const [],
+          convives: textesDepuisExtra(state.extra),
         ),
       ),
       GoRoute(

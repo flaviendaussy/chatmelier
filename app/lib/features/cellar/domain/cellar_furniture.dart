@@ -81,6 +81,75 @@ class CellarFurniture {
     return (col: colIndex, row: rowNum - 1);
   }
 
+  /// Découpe une chaîne d'emplacements stockée dans `furniture_slot` (`'A8'`, `'A8, B8'`,
+  /// `'Étagère 2'`). Normalise les coordonnées de casier en majuscules et dédoublonne en
+  /// conservant l'ordre (multi-bouteilles en casier, retour du 12/12).
+  static List<String> parseSlots(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    final vus = <String>{};
+    final result = <String>[];
+    for (final part in raw.split(RegExp(r'[,;]'))) {
+      final t = part.trim();
+      if (t.isEmpty) continue;
+      final normalized = parseSlotCode(t) != null ? t.toUpperCase() : t;
+      final key = normalized.toUpperCase();
+      if (vus.add(key)) result.add(normalized);
+    }
+    return result;
+  }
+
+  /// Recompose une liste d'emplacements pour `bottles.furniture_slot` (`null` si vide,
+  /// `'A8'` pour un seul, `'A8, B8'` pour plusieurs).
+  static String? formatSlots(Iterable<String> slots) {
+    final vus = <String>{};
+    final normalized = <String>[];
+    for (final s in slots) {
+      final t = s.trim();
+      if (t.isEmpty) continue;
+      final n = parseSlotCode(t) != null ? t.toUpperCase() : t;
+      if (vus.add(n.toUpperCase())) normalized.add(n);
+    }
+    if (normalized.isEmpty) return null;
+    return normalized.join(', ');
+  }
+
+  /// Ramène le nombre d'emplacements au plus à [quantity] (ex. après avoir bu ou offert une
+  /// bouteille d'un lot rangé en plusieurs casiers). Ne touche pas aux emplacements simples ou
+  /// de placard lorsque `slots.length <= quantity`.
+  static String? trimSlotsForQuantity(String? raw, int quantity) {
+    if (raw == null || raw.trim().isEmpty) return raw;
+    if (quantity <= 0) return null;
+    final slots = parseSlots(raw);
+    if (slots.length <= quantity) return raw;
+    return formatSlots(slots.take(quantity));
+  }
+
+  /// Retire un emplacement précis d'une chaîne d'emplacements (`null` s'il n'en reste aucun).
+  static String? removeSlot(String? raw, String slotToRemove) {
+    final target = slotToRemove.trim().toUpperCase();
+    final remaining = [for (final s in parseSlots(raw)) if (s.toUpperCase() != target) s];
+    return formatSlots(remaining);
+  }
+
+  /// Remplace [oldSlot] par [newSlot] (ou le retire si [newSlot] est nul/vide), sans toucher
+  /// aux autres emplacements de la bouteille.
+  static String? replaceSlot(String? raw, String oldSlot, String? newSlot) {
+    final target = oldSlot.trim().toUpperCase();
+    final replacement = (newSlot != null && newSlot.trim().isNotEmpty) ? newSlot.trim() : null;
+    final next = <String>[];
+    var replaced = false;
+    for (final s in parseSlots(raw)) {
+      if (s.toUpperCase() == target) {
+        if (replacement != null && !replaced) next.add(replacement);
+        replaced = true;
+      } else {
+        next.add(s);
+      }
+    }
+    if (!replaced && replacement != null) next.add(replacement);
+    return formatSlots(next);
+  }
+
   static String _ordinalEn(int n) {
     if (n >= 11 && n <= 13) return '${n}th';
     switch (n % 10) {
@@ -97,16 +166,20 @@ class CellarFurniture {
 
   /// Describes slot code in plain French/English sommelier wording.
   /// Example: 'A7' -> 'A7 (1ère colonne, 7e rangée)' or 'A7 (1st column, 7th row)'
+  /// For multi-slot strings like 'A8, B8', returns the concise list 'A8, B8'.
   static String describeSlotCode(String code, [bool isFr = true]) {
-    final lower = code.trim().toLowerCase();
+    final slots = parseSlots(code);
+    if (slots.length > 1) return slots.join(', ');
+    final single = slots.isEmpty ? code : slots.first;
+    final lower = single.trim().toLowerCase();
     if (lower == 'placard' || lower == 'vrac' || lower == 'libre' || lower == 'free' || lower == 'bulk' || lower == 'closet') {
       return trSi(isFr, 'Rangement libre (sans case fixe)', 'Free placement (no fixed slot)');
     }
     if (lower.startsWith('etagere') || lower.startsWith('étagère') || lower.startsWith('niveau') || lower.startsWith('shelf')) {
-      return code.trim();
+      return single.trim();
     }
-    final parsed = parseSlotCode(code);
-    if (parsed == null) return code;
+    final parsed = parseSlotCode(single);
+    if (parsed == null) return single;
     final colNum = parsed.col + 1;
     final rowNum = parsed.row + 1;
     final colLetter = String.fromCharCode(65 + parsed.col);

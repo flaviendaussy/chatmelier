@@ -833,10 +833,13 @@ class CellarRepository {
           ((vin ?? bottle.wine) != null ? SignauxDeDegustation.snapshotVin(vin ?? bottle.wine!) : null);
 
       if (bottle.quantity > 1) {
+        final newQty = bottle.quantity - 1;
+        final trimmedSlot = CellarFurniture.trimSlotsForQuantity(bottle.furnitureSlot, newQty);
         await _client.from('bottles').update({
-          'quantity': bottle.quantity - 1,
+          'quantity': newQty,
           'opened_at': null,
           'preservation_mode': null,
+          if (trimmedSlot != bottle.furnitureSlot) 'furniture_slot': trimmedSlot,
         }).eq('id', bottleId);
       } else {
         await _client.from('bottles').update({
@@ -1005,8 +1008,12 @@ class CellarRepository {
     }
     final acteur = bottle.addedBy.isNotEmpty ? bottle.addedBy : currentUserId;
     final proprio = bottle.ownerId.isNotEmpty ? bottle.ownerId : currentUserId;
+    final trimmedSlot = CellarFurniture.trimSlotsForQuantity(bottle.furnitureSlot, restant);
     return (
-      majMere: {'quantity': restant},
+      majMere: {
+        'quantity': restant,
+        if (trimmedSlot != bottle.furnitureSlot) 'furniture_slot': trimmedSlot,
+      },
       ligneCadeau: {
         'id': splitId ?? const Uuid().v4(),
         'cellar_id': bottle.cellarId,
@@ -1349,19 +1356,34 @@ class CellarRepository {
 
   /// Set exact quantity for an existing bottle in cellar
   Future<void> updateBottleQuantity(String bottleId, int newQuantity, {String? cellarId}) async {
+    String? trimmedSlot;
+    var slotChanged = false;
+    if (cellarId != null && newQuantity > 0) {
+      final cached = _offlineStorage?.getCachedBottles(cellarId) ?? const <Bottle>[];
+      final existing = cached.where((b) => b.id == bottleId).firstOrNull;
+      if (existing != null) {
+        trimmedSlot = CellarFurniture.trimSlotsForQuantity(existing.furnitureSlot, newQuantity);
+        slotChanged = trimmedSlot != existing.furnitureSlot;
+      }
+    }
     if (cellarId != null) {
       await _offlineStorage?.applyOfflineUpdateQuantity(cellarId, bottleId, newQuantity);
     }
 
+    final updates = <String, dynamic>{
+      'quantity': newQuantity,
+      if (slotChanged) 'furniture_slot': trimmedSlot,
+    };
+
     try {
-      await _client.from('bottles').update({'quantity': newQuantity}).eq('id', bottleId);
+      await _client.from('bottles').update(updates).eq('id', bottleId);
     } catch (e) {
       debugPrint('updateBottleQuantity offline fallback: $e');
       if (cellarId != null) {
         await _offlineStorage?.enqueueAction(OfflineAction(
           type: OfflineActionType.updateBottle,
           cellarId: cellarId,
-          data: {'bottle_id': bottleId, 'quantity': newQuantity},
+          data: {'bottle_id': bottleId, ...updates},
         ));
       }
     }
@@ -1533,10 +1555,12 @@ class CellarRepository {
     }
   }
 
-  /// Assigns a bottle to a specific slot in a furniture unit.
+  /// Assigns a bottle to one or more slots in a furniture unit.
   /// Handles collision detection and swap:
   /// - If the target slot is already occupied by [existingOccupantBottleId] and [allowSwap] is true,
-  ///   the existing bottle is moved to the target bottle's previous location (or unassigned).
+  ///   the existing bottle is moved to the target bottle's previous location (or updated slots).
+  /// - [displacedBottles] allows updating multiple displaced bottles atomically when placing a
+  ///   multi-bottle lot across several rack slots.
   Future<void> assignBottleToSlot({
     required String bottleId,
     required String? furnitureId,
@@ -1545,6 +1569,7 @@ class CellarRepository {
     String? previousSlot,
     String? existingOccupantBottleId,
     bool allowSwap = false,
+    Map<String, ({String? furnitureId, String? slot})>? displacedBottles,
   }) async {
     try {
       if (existingOccupantBottleId != null && allowSwap) {
@@ -1560,7 +1585,21 @@ class CellarRepository {
         });
       }
 
-      // Assign target bottle to new slot
+      if (displacedBottles != null) {
+        for (final entry in displacedBottles.entries) {
+          await _client.from('bottles').update({
+            'furniture_id': entry.value.furnitureId,
+            'furniture_slot': entry.value.slot,
+          }).eq('id', entry.key);
+
+          await _offlineStorage?.applyOfflineUpdateBottle(entry.key, {
+            'furniture_id': entry.value.furnitureId,
+            'furniture_slot': entry.value.slot,
+          });
+        }
+      }
+
+      // Assign target bottle to new slot(s)
       await _client.from('bottles').update({
         'furniture_id': furnitureId,
         'furniture_slot': slot,

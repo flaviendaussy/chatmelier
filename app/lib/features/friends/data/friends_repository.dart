@@ -139,10 +139,21 @@ class FriendsRepository {
   /// (journaux du 30/09), sans rien de cassé pour autant.
   static const _delaiReseau = Duration(seconds: 8);
 
+  /// Un compte nommé, connecté : les tables amitiés / notifications sont refusées au rôle
+  /// `anon` et aux invités anonymes (erreurs `42501` du 12/12).
+  User? get _utilisateurConnecte {
+    final user = _client.auth.currentUser;
+    if (user == null || user.isAnonymous) return null;
+    return user;
+  }
+
   /// Un délai dépassé sur le réseau mobile n'est pas une anomalie : il se note sans alerter.
-  static void _journaliserEchec(String quoi, Object e) {
+  /// Un `42501` après déconnexion (requête partie juste avant) ne mérite pas non plus d'alerte.
+  void _journaliserEchec(String quoi, Object e) {
     if (e is TimeoutException) {
       AppLogger.info('FRIENDS', '$quoi : délai dépassé');
+    } else if (e is PostgrestException && e.code == '42501' && _utilisateurConnecte == null) {
+      AppLogger.debug('FRIENDS', '$quoi (session fermée) : ${e.message}');
     } else {
       AppLogger.warning('FRIENDS', '$quoi: $e');
     }
@@ -213,7 +224,7 @@ class FriendsRepository {
   // 1. Get Accepted Friends List (with Cellar Sharing Roles)
   // ---------------------------------------------------------------------------
   Future<List<Friend>> getFriends() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
 
     if (user != null) {
       try {
@@ -312,7 +323,7 @@ class FriendsRepository {
         await _saveCachedFriends(friendsList);
         return friendsList;
       } catch (e) {
-        AppLogger.warning('FRIENDS', 'Could not fetch remote friends, using cache: $e');
+        _journaliserEchec('Could not fetch remote friends, using cache', e);
         return _loadCachedFriends();
       }
     }
@@ -324,7 +335,7 @@ class FriendsRepository {
   // 2. Pending Incoming Friend Requests (Must be accepted by current user)
   // ---------------------------------------------------------------------------
   Future<List<Friend>> getPendingIncomingRequests() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return [];
 
     try {
@@ -373,7 +384,7 @@ class FriendsRepository {
   // 3. Pending Outgoing Friend Requests (Sent by current user)
   // ---------------------------------------------------------------------------
   Future<List<Friend>> getPendingOutgoingRequests() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return [];
 
     try {
@@ -699,7 +710,7 @@ class FriendsRepository {
   // 11. Fetch Incoming Cellar Requests
   // ---------------------------------------------------------------------------
   Future<List<CellarAccessRequest>> getIncomingCellarRequests() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return [];
 
     final List<CellarAccessRequest> requests = [];
@@ -844,7 +855,7 @@ class FriendsRepository {
   // 12. User Notifications
   // ---------------------------------------------------------------------------
   Future<List<UserNotification>> getUserNotifications() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return [];
 
     try {
@@ -878,7 +889,7 @@ class FriendsRepository {
   }
 
   Future<void> markAllNotificationsRead() async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return;
     try {
       await _client
@@ -892,7 +903,7 @@ class FriendsRepository {
   }
 
   Future<void> deleteNotification(String notificationId) async {
-    final user = _client.auth.currentUser;
+    final user = _utilisateurConnecte;
     if (user == null) return;
     try {
       await _client

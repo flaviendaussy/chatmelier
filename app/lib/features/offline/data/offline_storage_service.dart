@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/offline_action.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
+import '../../cellar/domain/cellar_furniture.dart';
 
 class OfflineStorageService {
   static const String _kSyncQueueKey = 'chatmelier_offline_sync_queue';
@@ -194,8 +195,12 @@ class OfflineStorageService {
     if (index != -1) {
       final current = bottles[index];
       if (current.quantity > 1) {
+        final newQty = current.quantity - 1;
+        final trimmedSlot = CellarFurniture.trimSlotsForQuantity(current.furnitureSlot, newQty);
         bottles[index] = current.copyWith(
-          quantity: current.quantity - 1,
+          quantity: newQty,
+          furnitureSlot: trimmedSlot,
+          effacerEmplacement: trimmedSlot == null,
           effacerOuverture: true,
         );
       } else {
@@ -220,7 +225,13 @@ class OfflineStorageService {
     if (index != -1) {
       final current = bottles[index];
       if (quantityToRemove != null && quantityToRemove < current.quantity) {
-        bottles[index] = current.copyWith(quantity: current.quantity - quantityToRemove);
+        final newQty = current.quantity - quantityToRemove;
+        final trimmedSlot = CellarFurniture.trimSlotsForQuantity(current.furnitureSlot, newQty);
+        bottles[index] = current.copyWith(
+          quantity: newQty,
+          furnitureSlot: trimmedSlot,
+          effacerEmplacement: trimmedSlot == null,
+        );
       } else {
         bottles.removeAt(index);
       }
@@ -235,7 +246,13 @@ class OfflineStorageService {
       if (newQuantity <= 0) {
         bottles.removeAt(index);
       } else {
-        bottles[index] = bottles[index].copyWith(quantity: newQuantity);
+        final current = bottles[index];
+        final trimmedSlot = CellarFurniture.trimSlotsForQuantity(current.furnitureSlot, newQuantity);
+        bottles[index] = current.copyWith(
+          quantity: newQuantity,
+          furnitureSlot: trimmedSlot,
+          effacerEmplacement: trimmedSlot == null,
+        );
       }
       await saveCachedBottles(cellarId, bottles);
     }
@@ -267,7 +284,9 @@ class OfflineStorageService {
               ? (updates['fill_level'] as num?)?.toInt() ?? current.fillLevel
               : current.fillLevel,
           furnitureId: updates.containsKey('furniture_id') ? updates['furniture_id'] as String? : current.furnitureId,
+          effacerMeuble: updates.containsKey('furniture_id') && updates['furniture_id'] == null,
           furnitureSlot: updates.containsKey('furniture_slot') ? updates['furniture_slot'] as String? : current.furnitureSlot,
+          effacerEmplacement: updates.containsKey('furniture_slot') && updates['furniture_slot'] == null,
           effacerOuverture: updates.containsKey('opened_at') && updates['opened_at'] == null,
           openedAt: updates.containsKey('opened_at')
               ? (updates['opened_at'] != null ? DateTime.tryParse(updates['opened_at'].toString()) : null)

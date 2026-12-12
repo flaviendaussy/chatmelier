@@ -447,6 +447,9 @@ Le détail de chaque étape est dans le plan.
 
 ## Repasser la main à Antigravity
 
+**12/12/2026 : c'est fait.** L'état du projet, les règles de travail et le plan de la base de vins sont dans
+`PASSATION_ANTIGRAVITY.md`, à lire en premier.
+
 1. Lire ce fichier de haut en bas — la section sécurité en premier.
 2. Le `CLAUDE.md` du dépôt indique le mode en cours. Le remettre en lecture seule si l'on
    souhaite repasser en audit.

@@ -9,6 +9,7 @@
 #   ./tool/feedback.sh --sql "…"    une requête libre (lecture seule de toute façon)
 #   ./tool/feedback.sh --usage [jours]  ce qui sert : par fonction, fois et personnes (défaut 30 j)
 #   ./tool/feedback.sh --couverture     ce que l'app sait des vins (cépages, élevage), goûtés et catalogue
+#   ./tool/feedback.sh --ecarts-apogees écarts entre apogées corrigées/catalogue et les règles (ancre_du_vin.js)
 #   ./tool/feedback.sh --sante [jours]  ce qui bloque des gens : comptes sans profil, refus du serveur,
 #                                       inscriptions ratées, erreurs montrées (défaut 14 j) ; sort en
 #                                       erreur s'il y a quelque chose de grave
@@ -156,6 +157,25 @@ case "${1:---last}" in
     (cd "$(dirname "$0")/../app" && CHATMELIER_VINS_JSON="$sortie" CHATMELIER_VINS_DETAIL="${CHATMELIER_VINS_DETAIL:-}" \
       flutter test --run-skipped --tags bench test/_bench/couverture_des_vins_test.dart 2>&1 \
       | grep -vE '^[0-9]{2}:[0-9]{2} \+|^$|All tests passed')
+    ;;
+
+  --ecarts-apogees)
+    # Boucle de recalibrage des règles de garde (13/12) : compare les fenêtres corrigées
+    # par les utilisateurs (`user_overrides` / `apogee_source='utilisateur'`) et celles du
+    # catalogue à `ancre_du_vin.js`, regroupées par appellation/domaine. Zéro PII.
+    sortie="$(mktemp "${TMPDIR:-/tmp}/chatmelier_ecarts_XXXXXX.json")"
+    trap 'rm -f "$sortie"' EXIT
+    run -A -t -c "SELECT coalesce(json_agg(x), '[]') FROM (
+        SELECT w.name, w.producer, w.cuvee_parcel, w.vintage, w.wine_type,
+               w.country, w.region, w.sub_region, w.appellation, w.classification,
+               w.ideal_drinking_start, w.ideal_drinking_end,
+               w.peak_drinking_start, w.peak_drinking_end,
+               w.user_overrides,
+               w.external_links->'user_overrides' AS ext_user_overrides,
+               w.external_links->>'apogee_source' AS apogee_source
+        FROM public.wines w
+      ) x;" > "$sortie"
+    node "$(dirname "$0")/reference/ecarts_apogees.mjs" "$sortie"
     ;;
 
   --sante)

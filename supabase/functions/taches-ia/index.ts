@@ -742,6 +742,21 @@ function requetesDeRecherche(data: any): number {
     typeof g.searchEntryPoint?.renderedContent === 'string'
   return traces ? 1 : 0
 }
+
+// Suggestions de recherche Google à afficher à l'utilisateur qui a lancé la requête (conditions Gemini API,
+// lot B 13/12) : requêtes suivies et encart HTML éventuel. Ne sont jamais stockées en catalogue partagé.
+function suggestionsDeLaRecherche(data: any): { requetes: string[]; html: string | null } | null {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return null
+  const requetes = Array.isArray(g.webSearchQueries)
+    ? [...new Set(g.webSearchQueries.map((q: unknown) => typeof q === 'string' ? q.trim() : '').filter((q: string) => q.length > 0))].slice(0, 6)
+    : []
+  const html = typeof g.searchEntryPoint?.renderedContent === 'string' && g.searchEntryPoint.renderedContent.trim()
+    ? g.searchEntryPoint.renderedContent.trim()
+    : null
+  if (requetes.length === 0 && !html) return null
+  return { requetes, html }
+}
 // <<< Modèles Gemini <<<
 
 // Les tâches qui attendent UN objet JSON (04/12) : avec la recherche Google, Gemini préfixe souvent sa réponse
@@ -1234,88 +1249,9 @@ function vinDeLaDemande(e: any, r: any): any {
   }
 }
 
-/**
- * La fiche partagée du catalogue garde la vérification (04/12) : personne ne repaie pour le même vin. Seule
- * une fiche décrite par le serveur se met à jour, jamais une fenêtre écrite par une personne.
- */
-/** La fiche du catalogue de ce vin, si son apogée a été vérifiée en ligne il y a moins d'un an (10/12). */
-async function verificationRecente(e: any): Promise<Record<string, unknown> | null> {
-  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const producteur = texte(e?.producteur, 120)
-  if (!cle || !producteur) return null
-  try {
-    const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
-    const { data: lignes } = await serveur.rpc('find_cached_wine', {
-      p_producer: producteur,
-      p_name: texte(e?.nom, 200),
-      p_vintage: entier(e?.millesime),
-      p_cuvee: texte(e?.cuvee, 120) || null,
-    })
-    const fiche = Array.isArray(lignes) ? lignes[0] : null
-    const liens = fiche?.external_links ?? {}
-    const le = Date.parse(String(liens.apogee_calculee_le ?? ''))
-    if (!fiche || liens.apogee_source !== 'sources_web' || !Number.isFinite(le) || Date.now() - le > 365 * 86_400_000) return null
-    if (fiche.ideal_drinking_start == null || fiche.ideal_drinking_end == null) return null
-    return {
-      tache: 'verifier_apogee',
-      resultat: {
-        ideal_drinking_start: fiche.ideal_drinking_start, ideal_drinking_end: fiche.ideal_drinking_end,
-        peak_drinking_start: fiche.peak_drinking_start, peak_drinking_end: fiche.peak_drinking_end,
-        apogee_note: liens.apogee_note ?? null, apogee_confidence: liens.apogee_confidence ?? null,
-      },
-      recherche: true,
-      sources: (Array.isArray(liens.apogee_sources) ? liens.apogee_sources : []).map((t: unknown) => ({ titre: String(t) })),
-      deja_verifiee: true,
-      couts: [],
-    }
-  } catch (_) {
-    return null
-  }
-}
-
-async function garderLaVerification(e: any, r: any, fenetre: FenetreApogee, sourcesWeb: string[], parLeServeur: boolean): Promise<void> {
-  const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const producteur = texte(e?.producteur, 120)
-  // Jamais sans domaine (04/12) : `find_cached_wine` le prendrait comme un joker et écrirait sur un autre vin.
-  if (!cle || !producteur || fenetre.ideal_drinking_start === null) return
-  try {
-    const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
-    const { data: lignes } = await serveur.rpc('find_cached_wine', {
-      p_producer: producteur,
-      p_name: texte(e?.nom, 200),
-      p_vintage: entier(e?.millesime),
-      p_cuvee: texte(e?.cuvee, 120) || null,
-    })
-    const fiche = Array.isArray(lignes) ? lignes[0] : null
-    if (!fiche || fiche.decrite_par_serveur !== true) return
-    // Jamais une apogée écrite par une personne (la colonne, les liens, la source) ; une fiche déjà vérifiée
-    // en ligne ne se réécrit que par le script de la base.
-    const saisies = [...(Array.isArray(fiche.user_overrides) ? fiche.user_overrides : []),
-      ...(Array.isArray(fiche.external_links?.user_overrides) ? fiche.external_links.user_overrides : [])]
-    if (saisies.some((c: unknown) => ['ideal_drinking_start', 'ideal_drinking_end', 'peak_drinking_start', 'peak_drinking_end'].includes(String(c)))) return
-    if (fiche.external_links?.apogee_source === 'utilisateur') return
-    if (fiche.external_links?.apogee_source === 'sources_web' && !parLeServeur) return
-    // La fenêtre revalidée contre la fiche elle-même : son millésime et son type font foi.
-    // L'élevage trouvé compte si la fiche n'en avait pas (un rosé boisé vit plus longtemps).
-    const pourLaFiche = validerFenetre({ ...fiche, elevage_type: fiche.elevage_type ?? elevageLu(r?.elevage_type) }, fenetre)
-    if (pourLaFiche.ideal_drinking_start === null) return
-    const maj: Record<string, unknown> = {
-      ...pourLaFiche,
-      is_verified_online: true,
-      external_links: { ...(fiche.external_links ?? {}), ...metadonneesApogee(r, 'sources_web', sourcesWeb, fiche) },
-    }
-    const cepages = apogeeCepages(r?.grapes)
-    if ((!Array.isArray(fiche.grapes) || fiche.grapes.length === 0) && cepages.length > 0) maj.grapes = cepages
-    const elevage = elevageLu(r?.elevage_type)
-    if (!fiche.elevage_type && elevage) maj.elevage_type = elevage
-    const mois = elevageMoisLu(r?.elevage_months)
-    if (fiche.elevage_months == null && mois !== null) maj.elevage_months = mois
-    const { error } = await serveur.from('wines').update(maj).eq('id', fiche.id)
-    if (error) console.warn('Catalogue : vérification non gardée :', error.message)
-  } catch (err) {
-    console.warn('Catalogue indisponible :', err instanceof Error ? err.message : err)
-  }
-}
+// Lot B (13/12, conformité conditions Gemini API / Grounding with Google Search) :
+// les résultats de `verifier_apogee` (recherche Google) appartiennent exclusivement à l'utilisateur
+// qui a lancé la requête et ne sont plus lus depuis ni écrits dans le catalogue partagé `public.wines`.
 
 
 // ─── Les cépages d'un vin (080, 23/10) ─────────────────────────────────────────────────
@@ -1710,13 +1646,6 @@ serve(avecLesCouts(async (req) => {
     if (c instanceof Response) return c
     if (typeof c === 'string') return json({ error: c }, 400)
 
-    // Une apogée déjà vérifiée en ligne depuis moins d'un an se rend telle quelle (10/12) : ni appel, ni quota,
-    // et la même réponse d'une demande à l'autre. Le script de la base (parLeServeur) recalcule, lui.
-    if (tache === 'verifier_apogee' && !parLeServeur) {
-      const deja = await verificationRecente(corps)
-      if (deja) return json(deja)
-    }
-
     const quotaAtteint = parLeServeur ? null : await compterAuQuota(supabase, quotaDe(tache, corps))
     if (quotaAtteint) return quotaAtteint
 
@@ -1796,8 +1725,10 @@ serve(avecLesCouts(async (req) => {
       }, 502)
     }
     const sources = sourcesDeLaRecherche(appel.data)
+    const suggestionsGoogle = n > 0 ? suggestionsDeLaRecherche(appel.data) : null
     // Une fenêtre ne sort d'ici que validée (04/12) : rangée, physiquement tenable, nulle sur un vin sans
-    // millésime, un spiritueux ou un muté oxydatif. La vérification en ligne se garde au catalogue.
+    // millésime, un spiritueux ou un muté oxydatif. Lot B (13/12) : une vérification en ligne (recherche
+    // Google) reste privée à l'appelant et n'est plus écrite dans le catalogue partagé `public.wines`.
     if (['enrichir_fiche', 'vin_depuis_texte', 'fiche_texte', 'verifier_apogee'].includes(tache) && resultat && typeof resultat === 'object' && !Array.isArray(resultat)) {
       const fenetre = validerFenetre(vinDeLaDemande(corps, resultat), resultat)
       resultat = {
@@ -1806,10 +1737,6 @@ serve(avecLesCouts(async (req) => {
         elevage_type: elevageLu(resultat.elevage_type),
         elevage_months: elevageMoisLu(resultat.elevage_months),
         ...(Array.isArray(resultat.grapes) ? { grapes: apogeeCepages(resultat.grapes) } : {}),
-      }
-      // `garder: false` : un essai à blanc (le script de la base) n'écrit rien au catalogue.
-      if (tache === 'verifier_apogee' && n > 0 && corps?.garder !== false) {
-        await garderLaVerification(corps, resultat, fenetre, sources.map((x) => x.titre || x.url), parLeServeur)
       }
     }
     // Alimenter le cache partagé `recits_des_vins` uniquement si sourcé (n > 0, sources non vides),
@@ -1846,6 +1773,8 @@ serve(avecLesCouts(async (req) => {
       recherche: n > 0,
       // Les pages sur lesquelles la recherche s'est appuyée (R8) : ce qu'on montre comme sources.
       sources,
+      // Suggestions de recherche Google à afficher à l'appelant (conditions Gemini API, lot B 13/12).
+      suggestions_google: suggestionsGoogle,
       modele: appel.modele,
       couts: [...coutsPayes, { fonction: tache, modele: appel.modele, usageMetadata: usage, recherche: n > 0, requetes: n, reflexion: appel.reflexion }],
     })

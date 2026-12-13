@@ -432,6 +432,21 @@ function requetesDeRecherche(data: any): number {
     typeof g.searchEntryPoint?.renderedContent === 'string'
   return traces ? 1 : 0
 }
+
+// Suggestions de recherche Google à afficher à l'utilisateur qui a lancé la requête (conditions Gemini API,
+// lot B 13/12) : requêtes suivies et encart HTML éventuel. Ne sont jamais stockées en catalogue partagé.
+function suggestionsDeLaRecherche(data: any): { requetes: string[]; html: string | null } | null {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return null
+  const requetes = Array.isArray(g.webSearchQueries)
+    ? [...new Set(g.webSearchQueries.map((q: unknown) => typeof q === 'string' ? q.trim() : '').filter((q: string) => q.length > 0))].slice(0, 6)
+    : []
+  const html = typeof g.searchEntryPoint?.renderedContent === 'string' && g.searchEntryPoint.renderedContent.trim()
+    ? g.searchEntryPoint.renderedContent.trim()
+    : null
+  if (requetes.length === 0 && !html) return null
+  return { requetes, html }
+}
 // <<< Modèles Gemini <<<
 
 function json(corps: unknown, statut = 200): Response {
@@ -615,18 +630,9 @@ async function noterLaForme(serveur: any, appels: AppelDeCote[], trouvee: boolea
   } catch (_) { /* un diagnostic ne casse jamais la cote */ }
 }
 
-async function enregistrerLaCote(supabase: any, wineId: string, cote: NonNullable<Cote>): Promise<void> {
-  await supabase.rpc('record_wine_valuation', {
-    p_wine_id: wineId,
-    p_new_value: cote.valeur,
-    p_currency: cote.devise,
-    p_source: cote.source,
-  })
-  const { data: fiche } = await supabase.from('wines').select('external_links').eq('id', wineId).maybeSingle()
-  await supabase.from('wines')
-    .update({ external_links: { ...(fiche?.external_links ?? {}), valeur_source: cote.source } })
-    .eq('id', wineId)
-}
+// Lot B (13/12, conformité conditions Gemini API / Grounding with Google Search) :
+// une cote trouvée via Google Search appartient uniquement à l'appelant et ne s'écrit plus
+// dans le catalogue partagé `public.wines`.
 
 // Un vin, à la demande (V2.5 · F8) : « toucher la valeur (ou « Non cotée ») lance une
 // recherche Google sourcée pour ce vin ». Il faut une session, ce vin dans l'une de ses
@@ -665,8 +671,9 @@ async function coteDUnVin(req: Request): Promise<Response> {
   ))
   await noterLaForme(serveur, appels, cote !== null, echec)
   if (!cote) return json({ cote: null, raison: 'aucune cote sourcée', couts })
-  await enregistrerLaCote(serveur, wineId, cote)
-  return json({ cote, couts })
+  const dernier = appels[appels.length - 1]
+  const suggestionsGoogle = dernier ? suggestionsDeLaRecherche(dernier.appel.data) : null
+  return json({ cote, suggestions_google: suggestionsGoogle, couts })
 }
 
 serve(avecLesCouts(async (req) => {
@@ -694,51 +701,9 @@ serve(avecLesCouts(async (req) => {
       })
     }
 
-    if (!COTE_ACTIVE) {
-      return new Response(JSON.stringify({ message: 'Cote retirée : aucune revalorisation.' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      })
-    }
-
-    // Find all active wines whose valuation is older than 6 months
-    const { data: winesToUpdate, error } = await supabase.rpc('get_wines_needing_revaluation', {
-      p_months_interval: monthsInterval
-    })
-
-    if (error) throw error
-    if (!winesToUpdate || winesToUpdate.length === 0) {
-      return new Response(JSON.stringify({ message: "All wine valuations are up to date (< 6 months)." }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      })
-    }
-
-    const apiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!apiKey) throw new Error("GEMINI_API_KEY is not configured")
-
-    const reglage = await reglageDesCotes(supabase)
-    const results = []
-    const ignores = []
-
-    for (const wine of winesToUpdate.slice(0, 10)) {
-      const { cote } = await chercherLaCote(apiKey, reglage, wine, false)
-      if (!cote) {
-        ignores.push({ wine_id: wine.wine_id, name: wine.wine_name, raison: 'aucune cote sourcée' })
-        continue
-      }
-      await enregistrerLaCote(supabase, wine.wine_id, cote)
-      results.push({
-        wine_id: wine.wine_id,
-        name: wine.wine_name,
-        vintage: wine.vintage,
-        old_value: wine.estimated_market_value,
-        new_value: cote.valeur,
-        source: cote.source,
-      })
-    }
-
-    return new Response(JSON.stringify({ updated_count: results.length, updates: results, ignores }), {
+    // Lot B (13/12) : la revalorisation planifiée en catalogue partagé via Google Search est
+    // définitivement désactivée (conformité conditions Gemini API).
+    return new Response(JSON.stringify({ message: 'Cote retirée (lot B : aucune écriture en catalogue partagé depuis Google Search).' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     })

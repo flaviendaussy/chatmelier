@@ -412,12 +412,16 @@ class ScanService {
       });
       if (cachedRows is List && cachedRows.isNotEmpty) {
         final row = cachedRows.first as Map<String, dynamic>;
+        final liens = row['external_links'] is Map ? row['external_links'] as Map : null;
+        // Lot B (13/12) : ne jamais redistribuer une apogée ou cote issue de Google Search
+        // (`sources_web` / `is_verified_online`) depuis le catalogue partagé.
+        final venaitDeGoogle = row['is_verified_online'] == true || liens?['apogee_source'] == 'sources_web';
         final tastingNotes = row['tasting_notes'] as String?;
         // Une ligne sans fenêtre pour un vin millésimé qui doit en avoir une ne vaut pas une description.
         final sansFenetreAAvoir = vintage == null ||
             !TypeDeVin.estUnVin(wineType ?? 'red') ||
             Apogee.muteOxydatif('$wineName ${producer ?? ''} ${appellation ?? ''} ${wineType ?? ''}');
-        final fenetreUtile = sansFenetreAAvoir || row['ideal_drinking_start'] != null;
+        final fenetreUtile = sansFenetreAAvoir || (!venaitDeGoogle && row['ideal_drinking_start'] != null);
         if (tastingNotes != null && tastingNotes.isNotEmpty && fenetreUtile) {
           AppLogger.info('SCAN_AI', 'Enrichment resolved from Supabase catalog cache for $wineName (0 API tokens consumed!)');
           return {
@@ -432,24 +436,19 @@ class ScanService {
             'food_pairings': row['ai_food_pairings'] is List
                 ? List<String>.from(row['ai_food_pairings'])
                 : (row['food_pairings'] is List ? List<String>.from(row['food_pairings']) : <String>[]),
-            'ideal_drinking_start': row['ideal_drinking_start'],
-            'ideal_drinking_end': row['ideal_drinking_end'],
-            'peak_drinking_start': row['peak_drinking_start'],
-            'peak_drinking_end': row['peak_drinking_end'],
-            // Une valeur de marché ne circule que sourcée (V2.3 · B3).
-            // `is_verified_online` n'en est plus la preuve : l'app le posait après chaque
-            // enrichissement par l'IA, qui ne vérifiait rien (30/09).
-            'estimated_market_value': (row['external_links'] is Map && (row['external_links'] as Map)['valeur_source'] != null)
-                ? (row['estimated_market_value'] as num?)?.toDouble()
-                : null,
+            'ideal_drinking_start': venaitDeGoogle ? null : row['ideal_drinking_start'],
+            'ideal_drinking_end': venaitDeGoogle ? null : row['ideal_drinking_end'],
+            'peak_drinking_start': venaitDeGoogle ? null : row['peak_drinking_start'],
+            'peak_drinking_end': venaitDeGoogle ? null : row['peak_drinking_end'],
+            // Lot B : aucune valeur de marché issue de Google Search ne se redistribue.
+            'estimated_market_value': null,
             'estimated_value_currency': 'EUR',
             'alcohol_pct': (row['alcohol_pct'] as num?)?.toDouble(),
             'ai_summary': row['ai_summary'],
-            // L'apogée du catalogue et ce qu'on en sait (04/12).
-            'is_verified_online': row['is_verified_online'] == true,
-            if (row['external_links'] is Map) ...{
-              for (final cle in const ['apogee_source', 'apogee_confidence', 'apogee_note', 'apogee_sources', 'garde_nm_ans'])
-                if ((row['external_links'] as Map)[cle] != null) cle: (row['external_links'] as Map)[cle],
+            'is_verified_online': false,
+            if (liens != null && !venaitDeGoogle) ...{
+              for (final cle in const ['apogee_source', 'apogee_confidence', 'apogee_note', 'garde_nm_ans'])
+                if (liens[cle] != null) cle: liens[cle],
             },
             'elevage_type': row['elevage_type'],
             'elevage_months': row['elevage_months'],
@@ -590,6 +589,8 @@ class ScanService {
         'is_verified_online': verifiee,
         'apogee_source': verifiee ? 'sources_web' : 'ia_sommelier',
         if (verifiee) 'apogee_sources': _titresDesSources(r.donnees!['sources']),
+        if (verifiee && r.donnees!['suggestions_google'] != null)
+          'suggestions_google': r.donnees!['suggestions_google'],
       };
     }
     if (r.aDire != null) throw ErreurDite(r.aDire!);

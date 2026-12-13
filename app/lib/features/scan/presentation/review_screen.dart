@@ -19,7 +19,6 @@ import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/bottle_size.dart';
 import '../../cellar/domain/apogee_saisie.dart';
 import '../../cellar/domain/wine.dart';
-import '../../cellar/domain/type_de_vin.dart';
 import 'est_ce_pour_moi.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../data/scan_service.dart';
@@ -1252,48 +1251,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     try {
       final scan = _scanResult;
       final service = ScanService(conteneur.read(supabaseProvider));
-      final enjeu = Apogee.estUnVinAEnjeu(
+      // Lot B (13/12, conformité conditions Google Search) : la reprise d'apogée en tâche de fond
+      // passe par `enrichWineData` (sans recherche Google) et n'écrit jamais de résultat de recherche
+      // Google dans `public.wines`.
+      final r = await service.enrichWineData(
+        wineName: nom,
+        producer: producteur,
         vintage: vintage,
-        type: _wineType,
-        spiritueux: TypeDeVin.estUnVin(_wineType) == false,
-        nom: nom,
-        producteur: producteur,
-        cuvee: scan?.cuveeParcel,
+        country: pays,
+        region: region,
+        subRegion: scan?.subRegion,
         appellation: appellation,
         classification: scan?.classification,
-        region: region,
-        pays: pays,
-        prix: prix,
+        wineType: _wineType,
+        cuveeParcel: scan?.cuveeParcel,
+        alcoholPct: alcool,
+        purchasePrice: prix,
       );
-      final r = enjeu
-          ? await service.verifierApogee(
-              wineName: nom,
-              producer: producteur,
-              vintage: vintage,
-              country: pays,
-              region: region,
-              subRegion: scan?.subRegion,
-              appellation: appellation,
-              classification: scan?.classification,
-              wineType: _wineType,
-              cuveeParcel: scan?.cuveeParcel,
-              alcoholPct: alcool,
-              purchasePrice: prix,
-            )
-          : await service.enrichWineData(
-              wineName: nom,
-              producer: producteur,
-              vintage: vintage,
-              country: pays,
-              region: region,
-              subRegion: scan?.subRegion,
-              appellation: appellation,
-              classification: scan?.classification,
-              wineType: _wineType,
-              cuveeParcel: scan?.cuveeParcel,
-              alcoholPct: alcool,
-              purchasePrice: prix,
-            );
       final elevage = Apogee.elevageLu(r['elevage_type']);
       final fenetre = Apogee.fenetreValidee(r,
           vintage: vintage,

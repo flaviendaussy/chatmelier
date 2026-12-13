@@ -460,6 +460,21 @@ function requetesDeRecherche(data: any): number {
     typeof g.searchEntryPoint?.renderedContent === 'string'
   return traces ? 1 : 0
 }
+
+// Suggestions de recherche Google à afficher à l'utilisateur qui a lancé la requête (conditions Gemini API,
+// lot B 13/12) : requêtes suivies et encart HTML éventuel. Ne sont jamais stockées en catalogue partagé.
+function suggestionsDeLaRecherche(data: any): { requetes: string[]; html: string | null } | null {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return null
+  const requetes = Array.isArray(g.webSearchQueries)
+    ? [...new Set(g.webSearchQueries.map((q: unknown) => typeof q === 'string' ? q.trim() : '').filter((q: string) => q.length > 0))].slice(0, 6)
+    : []
+  const html = typeof g.searchEntryPoint?.renderedContent === 'string' && g.searchEntryPoint.renderedContent.trim()
+    ? g.searchEntryPoint.renderedContent.trim()
+    : null
+  if (requetes.length === 0 && !html) return null
+  return { requetes, html }
+}
 // <<< Modèles Gemini <<<
 
 // Une réponse de sommelier tient en quelques secondes ; au-delà, on essaie le suivant.

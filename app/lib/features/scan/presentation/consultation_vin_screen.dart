@@ -17,6 +17,7 @@ import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
+import '../../../shared/widgets/google_search_suggestions_bar.dart';
 import '../../../shared/widgets/grape_chart.dart';
 import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
@@ -488,6 +489,8 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
           onVerifierEnLigne: l.vintage != null && !vin.sansFenetreDeGarde ? _verifierEnLigne : null,
           verificationEnCours: _verification,
         ),
+        if (_apogeeVerifiee?['suggestions_google'] != null)
+          GoogleSearchSuggestionsBar(suggestionsGoogle: _apogeeVerifiee!['suggestions_google']),
         const SizedBox(height: 16),
         // Le profil et le service.
         if (l.grapes.isNotEmpty) GrapeChart(grapes: l.grapes, wine: vin),

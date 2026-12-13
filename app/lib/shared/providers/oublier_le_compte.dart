@@ -8,6 +8,8 @@ import '../../features/auth/data/palais_v3_provider.dart';
 import '../../features/auth/data/taste_profile_service.dart';
 import '../../features/auth/data/tasting_comparisons_repository.dart';
 import '../../features/auth/presentation/porte_du_nom.dart';
+import '../../features/badges/data/badge_preferences.dart';
+import '../../features/badges/data/compteur_de_scans.dart';
 import '../../features/cellar/data/dernier_meuble_utilise.dart';
 import '../../features/cellar/data/favorite_wines_service.dart';
 import '../../features/envies/data/envies_repository.dart';
@@ -70,6 +72,8 @@ void oublierLeCompte(ProviderContainer c) {
     isAdminProvider,
     // L'usage déclaré suit le compte (sa clé passe au coffre) : relu pour le suivant (03/12).
     usageDeLAppProvider,
+    badgesVisiblesProvider,
+    compteurDeScansProvider,
   ]) {
     c.invalidate(p);
   }

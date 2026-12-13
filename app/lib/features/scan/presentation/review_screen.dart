@@ -37,6 +37,7 @@ import '../../cellar/presentation/custom_bottle_size_dialog.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../badges/data/compteur_de_scans.dart';
 import '../../monetization/domain/reglages_de_la_pub.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -338,6 +339,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       if (!description.isCompleted) description.complete(result);
 
       if (mounted && !_videoAbandonnee) {
+        unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
         setState(() {
           // Lu d'abord : la personne a pu corriger le formulaire ; seule la fiche (notes,
           // cépages, garde) change.

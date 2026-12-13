@@ -33,6 +33,7 @@ import '../data/degustation_rapide.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../badges/data/compteur_de_scans.dart';
 import '../../../shared/widgets/tous_les_lieux_sheet.dart';
 
 class ExternalTastingDialog extends ConsumerStatefulWidget {
@@ -324,6 +325,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
         final noms = [for (final g in result.grapes) if (g.name.trim().isNotEmpty) g.name.trim()];
         if (!cepages.isCompleted) cepages.complete(noms);
         if (mounted) {
+          unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
           final dejaAnnonce = !_isScanningPhoto;
           setState(() => _remplirDepuis(result, ecraser: !dejaAnnonce));
           if (!dejaAnnonce) {

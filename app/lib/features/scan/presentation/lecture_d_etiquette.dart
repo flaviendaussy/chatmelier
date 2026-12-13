@@ -10,6 +10,7 @@ import '../../../shared/services/accord_ia.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../badges/data/compteur_de_scans.dart';
 import '../../monetization/admob_service.dart';
 import '../../monetization/domain/politique_pub.dart';
 import '../../monetization/domain/reglages_de_la_pub.dart';
@@ -82,6 +83,7 @@ class LectureDEtiquette {
       if (!montrer || !pub.isReady) {
         final r = await lecture();
         unawaited(PolitiquePub.compterUnScanEtiquette(uid));
+        unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
         return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
       }
 
@@ -124,6 +126,7 @@ class LectureDEtiquette {
       if (luEnAttente != null) onLecture?.call(luEnAttente!);
       final r = await enCours;
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));
+      unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
       return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
     } catch (e, pile) {
       AppLogger.error('SCAN_LECTURE', 'Lecture d\'étiquette impossible', e, pile);

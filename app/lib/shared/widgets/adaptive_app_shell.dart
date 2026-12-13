@@ -15,6 +15,7 @@ import '../../shared/utils/langue.dart';
 import 'onglets.dart';
 import '../../features/prise_en_main/presentation/le_saviez_vous.dart';
 import '../../features/auth/presentation/nettoyage_des_aversions.dart';
+import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
@@ -37,6 +38,8 @@ class AdaptiveAppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Les aversions apprises que les vins aimés contredisent : retirées, et dit (12/12).
     NettoyageDesAversions.ecouter(context, ref);
+    // Déblocage progressif des badges (silencieux au premier chargement et si l'utilisateur les masque).
+    BadgeUnlockTracker.ecouter(context, ref);
     final formFactor = Responsive.formFactor(context);
     final onglets = ongletsDeLApp(grandEcran: formFactor != FormFactor.mobile);
     final currentIndex = indexDeLOnglet(GoRouterState.of(context).matchedLocation, onglets);

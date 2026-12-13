@@ -62,6 +62,8 @@ import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/messages_devant.dart';
 import '../../monetization/domain/reglages_de_la_pub.dart';
 import '../../cellar/data/favorite_wines_service.dart';
+import '../../badges/data/badge_preferences.dart';
+import '../../badges/presentation/widgets/badges_profile_card.dart';
 import 'mes_favoris_screen.dart';
 import '../data/auth_repository.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
@@ -1262,6 +1264,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ),
 
+        // 🏅 BADGES (carte discrète sous le radar, masquable à tout moment)
+        const BadgesProfileCard(),
+
         // 🗺️ LES TERROIRS GOÛTÉS, EN CAVE, À EXPLORER (V2.3 · J3)
         CarteDesTerroirsCard(profil: currentProfile),
 
@@ -1483,6 +1488,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
         // La prise en main (R10) : revoir le guide, couper ou remettre les astuces.
         const ReglagesDePriseEnMain(),
+        const Divider(height: 28),
+
+        // Badges & Récompenses : réversible à tout moment (opt-out complet demandé le 12/12).
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.workspace_premium_outlined, color: Color(0xFFD4AF37)),
+          title: Text(
+            trSi(isFr, 'Badges & Récompenses', 'Badges & Rewards'),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            trSi(
+              isFr,
+              'Afficher les badges sous le radar et les animations de déblocage',
+              'Show badges under the taste radar and unlock animations',
+            ),
+            style: const TextStyle(fontSize: 12),
+          ),
+          value: ref.watch(badgesVisiblesProvider),
+          onChanged: (v) => ref.read(badgesVisiblesProvider.notifier).definir(v),
+        ),
 
         // RGPD Consent options (le séparateur vient avec : sans elles, aucun espace vide)
         if (_showPrivacyOptions) ...[

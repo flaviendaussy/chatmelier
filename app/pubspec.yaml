@@ -78,5 +78,7 @@ flutter:
     # chaque lancement (erreurs hors ligne, adresse IP envoyée sans consentement).
     - assets/google_fonts/
     - assets/images/
+    - assets/images/badges/
+    - assets/images/badges/frames/
     - assets/icons/
     - assets/animations/

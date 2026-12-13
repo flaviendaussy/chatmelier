@@ -45,6 +45,8 @@ class NettoyageDeSession {
     'chatmelier_invitations_notees_v1',
     'chatmelier_seen_badge_ids',
     'chatmelier_badge_tracker_initialized',
+    'chatmelier_badges_enabled_v1',
+    'chatmelier_scanned_labels_count_v1',
     'chatmelier_favorite_wine_ids',
     'chatmelier_favoris_en_attente',
     'chatmelier_favoris_verses',

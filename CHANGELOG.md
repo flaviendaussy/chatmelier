@@ -2,6 +2,23 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.24.0+100] — 2026-12-13 — Badges V2, rangement multi-casiers, scan express et retours du 11–12/12
+
+> Badges V2 (64 paliers / 25 médailles sculptées avec opt-out complet), nouvelle animation d'analyse de carte des vins, scan express, multi-casiers et correctifs du 11–12/12. Diffusé à tous les testeurs (Android interne + tests fermés, TestFlight interne + externe).
+
+### 🍷 Ce qui change pour vous
+- **Badges & Médailles V2** : 64 paliers (Bronze · Argent · Or · Diamant) répartis sur 25 médailles gravées du chameau sommelier (cave, scans, dégustations, terroirs, garde et autodérision), carte discrète sous le radar, célébration animée et bouton franc « Ne plus voir les badges » à tout moment.
+- **Analyse des menus & scan d'étiquette** : nouvelle animation fluide du chameau détective sur les cartes des vins ; « Ajouter » n'attend plus la fin de la description, qui complète ensuite la fiche ; le score « Pour votre palais » est désormais identique au scan et sur la fiche.
+- **Rangement en cave** : un lot de plusieurs bouteilles peut occuper plusieurs casiers distincts (`A8, B8`) avec libération automatique à l'ouverture ou au don ; le dernier meuble utilisé par cave est mémorisé ; « Ma liste d'envies » est accessible depuis le menu « + » de la cave.
+- **Palais & aversions** : un défaut de bouteille (bouchonné, oxydé) ne crée plus d'aversion ; une aversion contredite par vos vins aimés s'efface proprement.
+- **Fiabilité** : correction du plantage écran gris après dégustation, du menu « + » de la cave, et message clair avec bascule code e-mail en cas d'échec de connexion Apple.
+
+### 🔧 Sous le capot
+- `features/badges/` : calcul 100 % client (zéro migration SQL), 4 clés locales isolées par compte dans `NettoyageDeSession` et `oublierLeCompte`, 241 phrases ES/IT.
+- `router.dart` : lecture sûre des paramètres `extra` (corrige le cast `List<dynamic>` → `Uint8List?`).
+- `CellarFurniture` / `ShelfGridViewSheet` / `DernierMeubleUtilise` : multi-casiers sérialisés dans `furniture_slot` sans migration SQL, persistance du dernier meuble par cave.
+- `scan-label` v27 (déployé le 12/12) : repères de la base de vins (Ksara, Alsace Grand Cru / Vendanges Tardives) et interdiction de citer un producteur sans recherche ; console : budget IA du mois.
+
 ## [v1.23.0+99] — 2026-12-11 — Les retours du 02 au 08/12
 
 > Les cinq lots du plan des retours et les retours lus sur leurs captures. Tests internes seulement (Android piste interne, TestFlight).

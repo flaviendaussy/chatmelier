@@ -392,7 +392,7 @@ const List<AppellationConnue> appellationsBordeauxSudOuest = [
   ]),
   AppellationConnue('Buzet', 'France', alias: ['cotes du marmandais'], cepages: {'red': [Cep.merlot, Cep.cs, Cep.cf]}),
   AppellationConnue('Côtes de Gascogne', 'France',
-      alias: ['cotes de gascogne', 'igp cotes de gascogne', 'gascogne'],
+      alias: ['cotes de gascogne', 'igp cotes de gascogne', 'gascogne', 'comte tolosan', 'igp comte tolosan', 'cotes du tarn', 'igp cotes du tarn', 'igp perigord', 'igp landes', 'igp atlantique'],
       cepages: {'white': [Cep.colombard, Cep.ugni, Cep.grosManseng, Cep.sb], 'red': [Cep.merlot, Cep.tannat, Cep.cs]},
       vins: [
         VinConnu.blanc('Domaine du Tariquet Classic', [Cep.ugni, Cep.colombard], alias: ['tariquet classic']),

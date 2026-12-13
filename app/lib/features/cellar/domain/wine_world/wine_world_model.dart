@@ -114,6 +114,13 @@ class ReferenceVin {
   /// domaine ou la cuvée, ils écartent la référence : sa longévité est celle du grand vin.
   final List<String> exclus;
 
+  /// Origine vérifiable de la longévité (adresse du domaine, guide publié ou consensus documenté).
+  /// Obligatoire dès qu'une référence porte une longévité personnalisée ou la certitude [Certitude.verifiee].
+  final String? source;
+
+  /// Date de dernière revue de la fiche, au format ISO `YYYY-MM-DD`.
+  final String? revuLe;
+
   const ReferenceVin({
     required this.nom,
     this.alias = const [],
@@ -124,6 +131,8 @@ class ReferenceVin {
     this.couleurs,
     this.longevitesParCouleur,
     this.exclus = const [],
+    this.source,
+    this.revuLe,
   });
 
   /// La longévité de ce domaine pour un vin de cette couleur, s'il en a une.
@@ -154,6 +163,12 @@ class RegionVin {
   /// Élevage typique de la région, par couleur. Clé `'*'` par défaut.
   final Map<String, Elevage> elevages;
 
+  /// Origine documentée des profils de garde de la région (cahier des charges, guides, banc).
+  final String? source;
+
+  /// Date de dernière revue de la région, au format ISO `YYYY-MM-DD`.
+  final String? revuLe;
+
   const RegionVin({
     required this.id,
     required this.pays,
@@ -163,6 +178,8 @@ class RegionVin {
     this.cepages = const [],
     this.references = const [],
     this.elevages = const {},
+    this.source,
+    this.revuLe,
   });
 
   Elevage? elevagePour(String couleur) => elevages[couleur] ?? elevages['*'];

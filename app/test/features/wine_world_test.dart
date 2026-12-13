@@ -10,11 +10,11 @@ import 'package:chatmelier/features/cellar/domain/wine_world/wine_world.dart';
 /// connaître.
 void main() {
   group('🗺️ Couverture', () {
-    test('dix-sept pays, et la France reste la plus dense', () {
-      // Le Liban (Château Musar) et la Géorgie s'ajoutent le 04/12.
+    test('vingt-et-un pays, et la France reste la plus dense', () {
+      // Le Liban et la Géorgie s'ajoutent le 04/12 ; Suisse, Maroc, Uruguay et Canada le 13/12.
       final c = WineWorld.couverture();
-      expect(c.keys.length, equals(17));
-      expect(c.keys, containsAll(['Liban', 'Géorgie']));
+      expect(c.keys.length, equals(21));
+      expect(c.keys, containsAll(['Liban', 'Géorgie', 'Suisse', 'Maroc', 'Uruguay', 'Canada']));
       expect(c['France']!.regions, greaterThan(30),
           reason: 'La France concentre le prestige ET le volume : elle mérite sa densité.');
       for (final pays in ['Italie', 'Espagne', 'Portugal', 'Allemagne', 'Autriche',

@@ -173,6 +173,10 @@ const List<AppellationConnue> appellationsNouveauMonde = [
     VinConnu.blanc('Dr. Konstantin Frank', _riesling, alias: ['dr konstantin frank']),
     VinConnu.blanc('Hermann J. Wiemer', _riesling, alias: ['hermann j wiemer']),
   ]),
+  AppellationConnue('Texas', 'États-Unis',
+      alias: ['texas hill country', 'texas high plains'],
+      generique: true,
+      cepages: {'red': [Cep.tempranillo, Cep.cs, Cep.mourvedre], 'white': [Cep.viognier, Cep.roussanne]}),
 
   // ═══════════════ ARGENTINE ═══════════════
   AppellationConnue('Mendoza', 'Argentine',

@@ -131,8 +131,8 @@ class AgingReference {
       // Relevé le 30/09 : « Sarget de Gruaud Larose » recevait la garde d'un grand vin.
       'sarget de', 'pavillon rouge', 'forts de latour', 'dame de montrose',
       'fiefs de lagrange', 'tourelles de longueville', 'croix de beaucaillou',
-      'petit lion', 'blason d\'issan', 'segla', 'connetable', 'marquis de calon',
-      'la parde de', 'benjamin de', 'petit chablis',
+      'petit lion', 'petit cheval', 'blason d\'issan', 'segla', 'connetable', 'marquis de calon',
+      'la parde de', 'benjamin de', 'petit chablis', 'carillon',
     ];
     for (final m in secondVin) {
       if (t.contains(m)) return WineTier.entree;
@@ -152,14 +152,16 @@ class AgingReference {
       'vendanges tardives', 'selection de grains',
       'trockenbeerenauslese', 'beerenauslese', 'vintage port', 'porto vintage',
       'garrafeira', 'vin jaune', 'chateau-chalon', 'chateau chalon',
+      'grosses gewachs', 'grosse lage',
     ];
     for (final m in sommet) {
       if (t.contains(m)) return sommetPermis ? WineTier.sommet : WineTier.standard;
     }
+    if (RegExp(r'\bgg\b').hasMatch(t)) return sommetPermis ? WineTier.sommet : WineTier.standard;
 
-    // Le premier cru, la Riserva italienne, l'Auslese : au-dessus du vin courant, sous le sommet (× 1,3,
-    // 04/12). La Reserva espagnole reste « supérieure » : un cran sous la Gran Reserva.
-    const premierCru = ['premier cru', '1er cru', 'riserva', 'auslese'];
+    // Le premier cru, la Riserva italienne, l'Auslese, le Smaragd (Wachau) et l'Erste Lage (VDP) :
+    // au-dessus du vin courant, sous le sommet (× 1,3). La Reserva espagnole reste « supérieure ».
+    const premierCru = ['premier cru', '1er cru', 'riserva', 'auslese', 'erste lage', 'smaragd'];
     for (final m in premierCru) {
       if (t.contains(m)) return WineTier.premierCru;
     }

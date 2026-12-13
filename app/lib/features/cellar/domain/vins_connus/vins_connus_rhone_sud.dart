@@ -362,7 +362,7 @@ const List<AppellationConnue> appellationsRhoneSud = [
     VinConnu.blanc('Clos Saint-Vincent', []),
   ]),
   AppellationConnue('Provence (IGP)', 'France',
-      alias: ['provence', 'igp mediterranee', 'mediterranee', 'var', 'igp var', 'mont caume', 'bouches du rhone', 'igp bouches du rhone', 'alpes de haute provence', 'coteaux varois', 'pays des bouches du rhone'],
+      alias: ['provence', 'igp mediterranee', 'mediterranee', 'var', 'igp var', 'mont caume', 'igp mont caume', 'bouches du rhone', 'igp bouches du rhone', 'vaucluse', 'igp vaucluse', 'alpes de haute provence', 'alpes hautes provence', 'coteaux varois', 'pays des bouches du rhone'],
       generique: true,
       cepages: {'rose': _provenceRose, 'red': [Cep.syrah, Cep.grenache, Cep.mourvedre, Cep.cs], 'white': [Cep.rolle, Cep.ugni, Cep.clairette]},
       vins: [
@@ -474,7 +474,7 @@ const List<AppellationConnue> appellationsRhoneSud = [
         VinConnu.rouge('Domaine Lafage', []),
       ]),
   AppellationConnue('Languedoc', 'France',
-      alias: ['languedoc roussillon', 'coteaux du languedoc', 'pays d oc', 'igp pays d oc', 'saint christol', 'gres de montpellier'],
+      alias: ['languedoc roussillon', 'coteaux du languedoc', 'pays d oc', 'igp pays d oc', 'saint christol', 'gres de montpellier', 'sable de camargue', 'igp sable de camargue', 'igp gard', 'gard', 'igp cucugnan', 'cucugnan', 'igp ardeche', 'igp drome'],
       generique: true,
       cepages: {'red': _languedocRouge, 'white': _languedocBlanc, 'rose': [Cep.grenache, Cep.cinsault, Cep.syrah]},
       vins: [

@@ -235,6 +235,8 @@ class WineWorld {
     'lebanon': 'liban', 'libano': 'liban',
     'georgia': 'georgie',
     'morocco': 'maroc', 'marruecos': 'maroc',
+    'uruguay': 'uruguay',
+    'canada': 'canada',
     'united states of america': 'etats unis', 'u s a': 'etats unis',
     'scotland': 'angleterre', 'wales': 'angleterre',
   };
@@ -309,9 +311,13 @@ class WineWorld {
     const familles = [
       {'fr_rhone_nord_village', 'fr_rhone_nord'},
       {'fr_chateauneuf', 'fr_gigondas', 'fr_crus_rhone_sud', 'fr_rhone_villages', 'fr_tavel'},
-      {'fr_bandol', 'fr_provence'},
+      {'fr_bandol', 'fr_provence', 'fr_igp'},
+      {'fr_languedoc', 'fr_roussillon', 'fr_igp'},
       {'it_barolo', 'it_barbaresco', 'it_langhe_nebbiolo', 'it_piemonte_autres'},
       {'it_rosso_montalcino', 'it_brunello'},
+      {'it_chianti_classico', 'it_chianti'},
+      {'es_priorat', 'es_montsant'},
+      {'pt_vintage_port', 'pt_porto'},
     ];
     return familles.any((f) => f.contains(a.id) && f.contains(b.id));
   }
@@ -367,10 +373,23 @@ class WineWorld {
 
   static bool _autreCruDuNom(String avant) => avant.split(' ').any((m) => m.isNotEmpty && !_titres.contains(m) && int.tryParse(m) == null);
 
-  /// Le nom porte celui d'un cru bordelais, précédé d'autre chose : c'est un autre vin de la maison.
+  /// Le nom désigne un second vin (soit le nom d'un cru bordelais précédé d'autre chose, soit un nom
+  /// propre de second vin qui ne reprend pas celui du grand vin : « Le Petit Cheval » chez Cheval Blanc,
+  /// « Pavillon Rouge », « Carruades », « Les Forts de Latour », 13/12).
+  static const _marqueursSecondVin = [
+    'le petit ', 'petit cheval', 'petit mouton', 'petit lion', 'pavillon rouge', 'pavillon blanc',
+    'forts de latour', 'carruades', 'clarence de', 'chapelle d', 'bahans', 'carillon',
+    'pagodes de', 'dame de montrose', 'sarget de', 'fiefs de lagrange', 'tourelles de longueville',
+    'croix de beaucaillou', 'blason d issan', 'alter ego', 'segla', 'connetable',
+    'marquis de calon', 'la parde de', 'benjamin de', 'echo de', 'aile d argent', 'y d yquem',
+  ];
+
   static bool _estUnSecondVin(String nom) {
     if (nom.isEmpty) return false;
     final mots = _enMots(nom);
+    for (final m in _marqueursSecondVin) {
+      if (mots.contains(' $m')) return true;
+    }
     for (final n in _normees) {
       if (!_bordeaux.contains(n.region.id)) continue;
       for (final (c, _) in n.cles) {

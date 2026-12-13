@@ -100,6 +100,10 @@ const List<AppellationConnue> appellationsChampagneLoireAlsace = [
         VinConnu.bulles('Benoît Lahaye', [], alias: ['benoit lahaye']),
       ]),
   AppellationConnue('Rosé des Riceys', 'France', alias: ['rose des riceys'], cepages: {'*': [Cep.pn]}),
+  AppellationConnue('Vin Mousseux de France', 'France',
+      alias: ['vin mousseux de france', 'vin mousseux de qualite', 'vin mousseux'],
+      generique: true,
+      cepages: {'sparkling': [Cep.ch, Cep.chenin, Cep.ugni, Cep.pn]}),
 
   // ═══════════════ LOIRE ═══════════════
   AppellationConnue('Muscadet', 'France',
@@ -192,7 +196,7 @@ const List<AppellationConnue> appellationsChampagneLoireAlsace = [
     VinConnu.blanc('François Cazin', [Cep.romorantin]),
   ]),
   AppellationConnue('Touraine', 'France',
-      alias: ['touraine sauvignon', 'cheverny', 'touraine amboise', 'touraine chenonceaux', 'val de loire', 'vallee de la loire', 'loire'],
+      alias: ['touraine sauvignon', 'cheverny', 'touraine amboise', 'touraine chenonceaux', 'igp val de loire', 'val de loire', 'vallee de la loire', 'loire'],
       generique: true,
       cepages: {'white': [Cep.sb, Cep.chenin], 'red': [Cep.gamay, Cep.cf, Cep.malbec], 'rose': [Cep.gamay, Cep.cf, Cep.grolleau]},
       vins: [

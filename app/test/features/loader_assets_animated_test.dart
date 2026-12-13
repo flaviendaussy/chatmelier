@@ -20,6 +20,7 @@ void main() {
     'assets/animations/loader_detective_square.webp',
     'assets/animations/loader_sommelier_square.webp',
     'assets/animations/loader_menu_scan_square.webp',
+    'assets/animations/chatmelier_dab_square.webp',
   ];
 
   group('🎞️ Assets animés des loaders', () {

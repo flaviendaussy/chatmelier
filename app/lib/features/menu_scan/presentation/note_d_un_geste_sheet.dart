@@ -6,6 +6,7 @@ import '../../../shared/utils/langue.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../journal/data/degustation_rapide.dart';
 import '../../journal/presentation/journal_screen.dart';
+import '../../journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import '../domain/fin_de_soiree.dart';
 
 /// « Notez-le d'un geste » (V2.3 · E2) : la bouteille choisie par la table, notée par
@@ -65,6 +66,9 @@ class _NoteDUnGesteSheetState extends ConsumerState<NoteDUnGesteSheet> {
       conteneur.invalidate(tastingLogProvider);
       conteneur.invalidate(tasteProfilesListProvider);
       if (mounted) Navigator.pop(context, note);
+      if (estDegustationParfaite(note: note)) {
+        PerfectTastingDabDialog.planifierSiParfaite(null, note: note, nomDuVin: v.libelle);
+      }
     } catch (e, pile) {
       AppLogger.error('TABLE', 'Note d\'un geste non enregistrée', e, pile);
       if (!mounted) return;

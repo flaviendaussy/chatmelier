@@ -20,6 +20,7 @@ import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/tasting_questionnaire_sheet.dart';
+import '../../journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/friend.dart';
 import '../../auth/domain/taste_profile.dart';
@@ -724,6 +725,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         );
         context.go('/');
+        if (estDegustationParfaite(note: note)) {
+          PerfectTastingDabDialog.planifierSiParfaite(
+            null,
+            note: note,
+            nomDuVin: '$wineName${vintage != null ? ' $vintage' : ''}',
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

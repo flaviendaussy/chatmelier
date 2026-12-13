@@ -31,6 +31,7 @@ import '../../cellar/domain/wine.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'widgets/ce_que_ce_verre_a_appris.dart';
+import 'widgets/perfect_tasting_dab_dialog.dart';
 import 'widgets/pour_vous.dart';
 import '../domain/tasting_pedagogy_engine.dart';
 import 'journal_screen.dart';
@@ -685,10 +686,20 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       // All done! Finalize tasting & checkout
       await _finalizeTastingAndCheckout();
       if (mounted) {
+        final principal = _resultatDuMaitreDeCave();
+        final nomComplet = '${widget.wineName}${widget.vintage != null ? ' ${widget.vintage}' : ''}';
         setState(() {
           _isSaving = false;
           _isCompleted = true;
         });
+        if (estDegustationParfaite(note: principal?.noteOutOf10, defaut: _defaut)) {
+          PerfectTastingDabDialog.planifierSiParfaite(
+            context,
+            note: principal?.noteOutOf10,
+            defaut: _defaut,
+            nomDuVin: nomComplet,
+          );
+        }
       }
     }
   }

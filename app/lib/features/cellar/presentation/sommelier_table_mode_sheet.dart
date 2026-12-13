@@ -10,6 +10,7 @@ import '../domain/wine_service_advisor.dart';
 import '../../offline/domain/offline_action.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/journal_screen.dart';
+import '../../journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../notifications/data/local_notification_service.dart';
 import '../../../shared/utils/langue.dart';
@@ -300,6 +301,13 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
       if (mounted) {
         HapticFeedback.heavyImpact();
         Navigator.of(context).pop();
+        if (estDegustationParfaite(note: note)) {
+          PerfectTastingDabDialog.planifierSiParfaite(
+            null,
+            note: note,
+            nomDuVin: '${wine.name}${wine.vintage != null ? ' ${wine.vintage}' : ''}',
+          );
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(tr('✨ Fiche de dégustation enregistrée dans votre Journal !', '✨ Tasting note saved in your journal!'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),

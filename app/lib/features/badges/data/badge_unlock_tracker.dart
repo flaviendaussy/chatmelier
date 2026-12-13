@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../config/navigator_keys.dart';
+import '../../journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import '../domain/badge.dart';
 import '../presentation/badge_unlock_celebration_dialog.dart';
 import 'badge_preferences.dart';
@@ -65,6 +66,10 @@ abstract final class BadgeUnlockTracker {
 
       final visibles = ref.read(badgesVisiblesProvider) && await BadgePreferences.sontVisibles();
       if (!visibles || !celebrer) return nouveaux;
+
+      // Si une dégustation parfaite (10/10) vient de lancer le dab du Chatmelier,
+      // attendre sa fermeture pour ne pas superposer les deux célébrations.
+      await PerfectTastingDabDialog.attendreFinSiEnCours();
 
       // Mettre en avant le palier le plus élevé (Diamant > Or > Argent > Bronze).
       nouveaux.sort((a, b) => b.badge.tier.index.compareTo(a.badge.tier.index));

@@ -238,6 +238,25 @@ class Wine {
   /// La personne a écrit l'apogée elle-même : rien ne la réécrit.
   bool get apogeeSaisie => Apogee.saisieParLaPersonne(userOverrides);
 
+  /// URL officielle vérifiée du site du domaine (lot C, 13/12), si les faits (cépages/élevage)
+  /// ont été vérifiés textuellement sur le site officiel du producteur.
+  String? get ficheDomaineUrl {
+    final fd = liensExternes['fiche_domaine'];
+    if (fd is! Map) return null;
+    final url = fd['url'];
+    if (url is! String) return null;
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri.toString();
+  }
+
+  /// Nom d'hôte lisible du site officiel du domaine (ex. `pibarnon.com`).
+  String? get ficheDomaineHote {
+    final url = ficheDomaineUrl;
+    if (url == null) return null;
+    return Uri.parse(url).host.replaceFirst(RegExp(r'^www\.'), '');
+  }
+
   /// Une valeur qu'on peut montrer : sourcée, ou saisie par la personne elle-même.
   /// `isVerifiedOnline` n'en fait plus partie : l'app le posait après chaque
   /// enrichissement par l'IA, qui ne vérifiait rien (30/09).

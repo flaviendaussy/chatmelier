@@ -3,6 +3,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
 // Les repères de la base de Chatmelier (11/12) : le code Dart de l'app, compilé en JavaScript par
 // `tool/reference/compiler_ancre.py`. Il pose `globalThis.ancreDuVin`.
 import './ancre_du_vin.js'
+// Lot C (13/12) : vérification en tâche de fond de la fiche officielle du domaine (cépages/élevage).
+import { sonderDomaineServeur, estUrlPubliqueSure } from './fiche_domaine.ts'
 
 // Sans `_shared/` (l'import inutilisé de rate_limit.ts faisait échouer le déploiement par le Dashboard).
 // Depuis le 11/12, le dossier porte aussi `ancre_du_vin.js`, importé ci-dessous : le déploiement passe par
@@ -42,6 +44,7 @@ interface AppelGemini {
   reflexion: string | null
   // La réponse ne se lisait pas en JSON : l'appel est payé quand même, il se compte.
   illisible: boolean
+  suggestions?: { requetes: string[]; html: string | null } | null
 }
 
 function lireJson(raw: string): any {
@@ -287,6 +290,21 @@ function requetesDeRecherche(data: any): number {
     typeof g.searchEntryPoint?.renderedContent === 'string'
   return traces ? 1 : 0
 }
+
+// Suggestions de recherche Google à afficher à l'utilisateur qui a lancé la requête (conditions Gemini API,
+// lot B 13/12) : requêtes suivies et encart HTML éventuel. Ne sont jamais stockées en catalogue partagé.
+function suggestionsDeLaRecherche(data: any): { requetes: string[]; html: string | null } | null {
+  const g = data?.candidates?.[0]?.groundingMetadata
+  if (!g || typeof g !== 'object') return null
+  const requetes = Array.isArray(g.webSearchQueries)
+    ? [...new Set(g.webSearchQueries.map((q: unknown) => typeof q === 'string' ? q.trim() : '').filter((q: string) => q.length > 0))].slice(0, 6)
+    : []
+  const html = typeof g.searchEntryPoint?.renderedContent === 'string' && g.searchEntryPoint.renderedContent.trim()
+    ? g.searchEntryPoint.renderedContent.trim()
+    : null
+  if (requetes.length === 0 && !html) return null
+  return { requetes, html }
+}
 // <<< Modèles Gemini <<<
 
 // La lecture ou la description d'une étiquette, avec ou sans recherche Google.
@@ -322,6 +340,7 @@ async function appelerPourLaFiche(
     recherche: avecRecherche && n > 0,
     requetes: n,
     reflexion: appel.reflexion,
+    suggestions: avecRecherche && n > 0 ? suggestionsDeLaRecherche(appel.data) : null,
   }
 }
 
@@ -785,6 +804,10 @@ function valeurSourcee(enrichi: any, verifiee: boolean): { valeur: number | null
 // réécrite ; les fiches des utilisateurs ne sont pas touchées. Sans la migration 052 (colonne
 // absente), l'écriture échoue en silence et rien d'autre ne change.
 async function enrichirLeCatalogue(ficheTrouvee: any, lue: any, enrichi: any, verifiee: boolean, valeur: { valeur: number | null; source: string | null }) {
+  // Lot B (13/12, conformité conditions Gemini API / Grounding with Google Search) :
+  // un résultat issu de la recherche Google appartient uniquement à l'utilisateur qui a fait
+  // la requête et ne doit jamais être mis en cache ni stocké dans le catalogue partagé.
+  if (verifiee) return
   const cle = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!cle || !lue?.name || !enrichi || vide(enrichi.tasting_notes)) return
   const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', cle, { auth: { persistSession: false } })
@@ -855,15 +878,54 @@ async function enrichirLeCatalogue(ficheTrouvee: any, lue: any, enrichi: any, ve
         complement.external_links = { ...(ficheTrouvee.external_links ?? {}), ...liens }
       }
       if (saisie && complement.external_links) delete complement.external_links
-      if (Object.keys(complement).length === 0) return
-      const { error } = await serveur.from('wines').update(complement).eq('id', ficheTrouvee.id)
-      if (error) console.warn('Catalogue : complément refusé :', error.message)
+      if (Object.keys(complement).length > 0) {
+        const { error } = await serveur.from('wines').update(complement).eq('id', ficheTrouvee.id)
+        if (error) console.warn('Catalogue : complément refusé :', error.message)
+      }
+      const liensCourants = (complement.external_links as Record<string, unknown> | undefined) ?? ficheTrouvee.external_links ?? {}
+      await verifierFicheDomainePourCatalogue(serveur, ficheTrouvee.id, lue, liensCourants, { ...ficheTrouvee, ...complement }, enrichi.domaine_url)
     } else {
-      const { error } = await serveur.from('wines').insert({ ...description, decrite_par_serveur: true, created_by: null })
+      const { data: creee, error } = await serveur
+        .from('wines')
+        .insert({ ...description, decrite_par_serveur: true, created_by: null })
+        .select('id, grapes, elevage_type, elevage_months, external_links')
+        .maybeSingle()
       if (error) console.warn('Catalogue : fiche serveur refusée :', error.message)
+      else if (creee?.id) {
+        await verifierFicheDomainePourCatalogue(serveur, creee.id, lue, creee.external_links ?? {}, creee, enrichi.domaine_url)
+      }
     }
   } catch (e) {
     console.warn('Catalogue indisponible :', e)
+  }
+}
+
+// Lot C (13/12) : enrichit la fiche partagée du catalogue depuis le site officiel du domaine
+// (respect robots.txt, défense SSRF, identité vérifiée, faits présents textuellement).
+async function verifierFicheDomainePourCatalogue(
+  serveur: any,
+  ficheId: string,
+  lue: any,
+  liensActuels: Record<string, unknown>,
+  ficheActuelle: any,
+  domaineUrl: unknown,
+): Promise<void> {
+  if (!ficheId || !lue?.producer || apogeeEstSpiritueux(lue)) return
+  if ((liensActuels as any)?.fiche_domaine?.verifiee_le) return
+  if (!estUrlPubliqueSure(domaineUrl)) return
+  try {
+    const fd = await sonderDomaineServeur(lue, domaineUrl)
+    if (!fd) return
+    const maj: Record<string, unknown> = {
+      external_links: { ...(liensActuels ?? {}), fiche_domaine: fd },
+    }
+    if (vide(ficheActuelle?.grapes) && fd.cepages.length > 0) maj.grapes = fd.cepages
+    if (vide(ficheActuelle?.elevage_type) && fd.elevage?.type) maj.elevage_type = fd.elevage.type
+    if (ficheActuelle?.elevage_months == null && fd.elevage?.mois != null) maj.elevage_months = fd.elevage.mois
+    const { error } = await serveur.from('wines').update(maj).eq('id', ficheId)
+    if (error) console.warn('Catalogue (lot C) : fiche domaine non enregistrée :', error.message)
+  } catch (e) {
+    console.warn('Catalogue (lot C) indisponible :', e instanceof Error ? e.message : e)
   }
 }
 
@@ -976,12 +1038,24 @@ async function ficheDuCatalogue(supabase: any, lue: any): Promise<any> {
 
 // La réponse tirée d'une fiche riche du catalogue : rien à payer de plus.
 function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Record<string, string>): Record<string, unknown> {
-  // Vérifiée en ligne : par une description cherchée, ou par « Vérifier l'apogée en ligne » (04/12).
-  const verifiee = fiche.is_verified_online === true || fiche.external_links?.apogee_source === 'sources_web'
-  const valeurConnue = verifiee || (fiche.external_links?.valeur_source ?? null) !== null
-  const sourcesApogee: string[] = Array.isArray(fiche.external_links?.apogee_sources) ? fiche.external_links.apogee_sources : []
+  // Lot B (13/12) : ne jamais redistribuer un résultat de recherche Google stocké par le passé
+  // (`sources_web` / `is_verified_online`) dans le catalogue partagé. Si une ancienne fiche porte
+  // encore `sources_web`, on substitue la fenêtre calculée par nos règles maison (`reperesDeLaBase`).
+  const venaitDeGoogle = fiche.is_verified_online === true || fiche.external_links?.apogee_source === 'sources_web'
   // Les nuls explicites de la lecture n'effacent pas la fiche avant de valider sa fenêtre.
   const lusNonNuls = Object.fromEntries(Object.entries(extracted ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ''))
+  const contexteVin = { ...fiche, ...lusNonNuls, vintage: extracted.vintage ?? fiche.vintage }
+  const rep = venaitDeGoogle ? reperesDeLaBase(contexteVin) : {}
+  const fenetreCatalogue = venaitDeGoogle
+    ? (rep.fenetre
+      ? validerFenetre(contexteVin, {
+          ideal_drinking_start: rep.fenetre.debut,
+          ideal_drinking_end: rep.fenetre.fin,
+          peak_drinking_start: rep.fenetre.pic_debut,
+          peak_drinking_end: rep.fenetre.pic_fin,
+        })
+      : { ideal_drinking_start: null, ideal_drinking_end: null, peak_drinking_start: null, peak_drinking_end: null })
+    : validerFenetre(contexteVin, fiche)
   return {
     ...extracted,
     region: extracted.region || fiche.region,
@@ -992,25 +1066,24 @@ function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Rec
     grapes: fiche.grapes,
     tasting_notes: fiche.tasting_notes,
     food_pairings: fiche.ai_food_pairings ?? [],
-    ...validerFenetre({ ...fiche, ...lusNonNuls, vintage: extracted.vintage ?? fiche.vintage }, fiche),
-    // Ce que le catalogue sait de la fenêtre (04/12).
-    apogee_source: fiche.external_links?.apogee_source ?? null,
-    apogee_sources: sourcesApogee,
-    apogee_confidence: fiche.external_links?.apogee_confidence ?? null,
-    apogee_note: fiche.external_links?.apogee_note ?? null,
+    ...fenetreCatalogue,
+    // Ce que le catalogue sait de la fenêtre (04/12), sans redistribuer `sources_web`.
+    apogee_source: venaitDeGoogle ? (fenetreCatalogue.ideal_drinking_start != null ? 'estimation_style' : null) : (fiche.external_links?.apogee_source ?? null),
+    apogee_sources: [],
+    apogee_confidence: venaitDeGoogle ? null : (fiche.external_links?.apogee_confidence ?? null),
+    apogee_note: venaitDeGoogle ? null : (fiche.external_links?.apogee_note ?? null),
     garde_nm_ans: fiche.external_links?.garde_nm_ans ?? null,
     elevage_type: fiche.elevage_type ?? null,
     elevage_months: fiche.elevage_months ?? null,
     ai_summary: fiche.ai_summary,
-    // Une valeur de marché ne circule que si elle a une source.
-    estimated_market_value: valeurConnue ? fiche.estimated_market_value : null,
+    // Une valeur de marché issue de Google Search ne se redistribue plus au catalogue partagé.
+    estimated_market_value: null,
     estimated_value_currency: fiche.estimated_value_currency ?? 'EUR',
-    last_valuation_date: valeurConnue ? fiche.last_valuation_date : null,
-    // Des notes de critiques et des sources ne se transmettent que si une vraie
-    // recherche les a trouvées.
-    critic_scores: verifiee ? (fiche.critic_scores ?? []) : [],
-    sources_verified: verifiee ? [...new Set([...(fiche.sources_verified ?? []), ...sourcesApogee])] : [],
-    is_verified_online: verifiee,
+    last_valuation_date: null,
+    critic_scores: [],
+    sources_verified: [],
+    is_verified_online: false,
+    fiche_domaine: fiche.external_links?.fiche_domaine ?? null,
     from_cache: true,
     complete: true,
     couts,
@@ -1194,16 +1267,20 @@ Return strictly a valid JSON object matching this schema:
   "elevage_type": string | null,
   "elevage_months": number | null,
   "food_pairings": [string],
-  "ai_summary": string
-}`
+  "ai_summary": string,
+  "domaine_url": string | null
+}
+"domaine_url" is the official HTTPS homepage URL of the producer/estate ONLY if well-known and certain (never an aggregator like Vivino or Wine-Searcher); otherwise null.`
 
   let enriched: any = {}
   let verifiee = false
+  let suggestionsGoogle: { requetes: string[]; html: string | null } | null = null
   try {
     const description = await appelerPourLaFiche(apiKey, [{ role: 'user', parts: [{ text: enrichPrompt }] }],
       reglage, avecRecherche, 0.15)
     enriched = description.illisible ? {} : description.resultat
     verifiee = description.recherche && !description.illisible
+    suggestionsGoogle = verifiee ? (description.suggestions ?? null) : null
     couts.push({
       fonction: 'scan_enrichment', modele: description.modele, usageMetadata: description.usage,
       recherche: description.recherche, requetes: description.requetes, reflexion: description.reflexion,
@@ -1241,7 +1318,7 @@ Return strictly a valid JSON object matching this schema:
   const valeur = valeurSourcee(enriched, verifiee)
   await apresLaReponse(enrichirLeCatalogue(fiche, lue, descriptionDuVin, verifiee, valeur))
 
-  const { valeur_source: _source, ...enrichedSansSource } = descriptionDuVin
+  const { valeur_source: _source, domaine_url: _domaineUrl, ...enrichedSansSource } = descriptionDuVin
   return {
     ...lue,
     ...enrichedSansSource,
@@ -1252,6 +1329,7 @@ Return strictly a valid JSON object matching this schema:
     critic_scores: verifiee ? (enriched.critic_scores ?? []) : [],
     sources_verified: verifiee ? (enriched.sources_verified ?? []) : [],
     is_verified_online: verifiee,
+    suggestions_google: suggestionsGoogle,
     last_valuation_date: valeur.valeur !== null ? new Date().toISOString() : null,
     from_cache: false,
     complete: true,

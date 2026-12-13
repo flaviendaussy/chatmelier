@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
@@ -24,6 +25,7 @@ import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../../../shared/widgets/drinking_window_badge.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
+import '../../../shared/widgets/google_search_suggestions_bar.dart';
 import '../../../shared/widgets/grape_chart.dart';
 import '../../../shared/widgets/owner_avatar.dart';
 import '../../../shared/widgets/bottle_image_view.dart';
@@ -115,8 +117,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
   bool _isLoading = true;
   bool _isEnriching = false;
 
-  /// « Vérifier l'apogée en ligne » en cours (04/12).
+  /// « Vérifier l'apogée en ligne » en cours (04/12) et résultat privé à cette session (lot B 13/12).
   bool _verificationApogee = false;
+  Map<String, dynamic>? _apogeeEnLigne;
 
   /// La photo part au serveur (03/12) : le bouton « Photo » montre un anneau et ne se retouche pas.
   bool _photoEnCours = false;
@@ -829,35 +832,26 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
           appellation: wine.appellation,
           classification: wine.classification,
           elevageType: wine.elevageType ?? elevage);
-      final cepages = Grape.nomsDepuisJson(r['grapes']) ?? const <String>[];
-      final mois = _moisDElevage(r['elevage_months']);
-      final ecrire = <String, dynamic>{
-        ...?fenetre,
-        if (wine.grapes.isEmpty && cepages.isNotEmpty && !wine.userOverrides.contains('grapes'))
-          'grapes': [for (final g in (r['grapes'] as List)) if (g != null) Grape.fromJson(g).toJson()],
-        if (elevage != null && wine.elevageType == null) 'elevage_type': elevage,
-        if (mois != null && wine.elevageMois == null) 'elevage_months': mois,
-      };
-      // Par le conteneur après un await : l'écran a pu être quitté (05/12).
-      if (ecrire.isNotEmpty) await supabase.from('wines').update(ecrire).eq('id', wine.id);
       final gardeNm = wine.vintage == null && Apogee.gardeLue(r['garde_nm_ans']) != null;
-      if (fenetre != null || gardeNm) {
-        await conteneur.read(cellarRepositoryProvider).fusionnerLiensExternes(wine.id, Apogee.metadonnees(r, source: Apogee.sourceDe(r)));
-      }
-      if (mounted) await _loadBottleDetails();
-      notifyCellarChangedIn(conteneur, conteneur.read(currentCellarIdProvider));
+      // Lot B (13/12, conformité conditions Gemini API / Grounding with Google Search) :
+      // le résultat de la recherche Google s'affiche uniquement à cette personne dans sa session,
+      // avec les suggestions Google, et ne s'écrit plus dans le catalogue partagé `public.wines`.
+      final resultat = <String, dynamic>{
+        ...r,
+        if (fenetre != null) ...fenetre,
+      };
       if (mounted) {
-        // Le vert seulement pour une vérification réelle qui a écrit quelque chose (05/12).
-        final ecrit = fenetre != null || gardeNm;
-        final message = !ecrit
+        final valide = fenetre != null || gardeNm;
+        if (valide) setState(() => _apogeeEnLigne = resultat);
+        final message = !valide
             ? tr('Aucune fenêtre fiable trouvée en ligne : la fiche garde la sienne.',
                 'No reliable window found online: the record keeps its own.')
             : gardeNm
-                ? tr('Garde vérifiée en ligne.', 'Keeping time checked online.')
-                : tr('Apogée vérifiée en ligne.', 'Drinking window checked online.');
+                ? tr('Garde vérifiée en ligne (affichage personnel).', 'Keeping time checked online (personal view).')
+                : tr('Apogée vérifiée en ligne (affichage personnel).', 'Drinking window checked online (personal view).');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(message),
-          backgroundColor: ecrit ? const Color(0xFF2E7D32) : null,
+          backgroundColor: valide ? const Color(0xFF2E7D32) : null,
         ));
       }
     } catch (e) {
@@ -870,6 +864,24 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
     } finally {
       if (mounted) setState(() => _verificationApogee = false);
     }
+  }
+
+  /// Superpose en mémoire le résultat de « Vérifier l'apogée en ligne » pour l'affichage
+  /// personnel de cette session, sans écrire dans le catalogue partagé `public.wines`.
+  Wine _vinAvecVerificationEnLigne(Wine wine) {
+    final r = _apogeeEnLigne;
+    if (r == null) return wine;
+    return wine.copyWith(
+      drinkStart: (r['ideal_drinking_start'] as num?)?.toInt() ?? wine.drinkStart,
+      drinkEnd: (r['ideal_drinking_end'] as num?)?.toInt() ?? wine.drinkEnd,
+      peakStart: (r['peak_drinking_start'] as num?)?.toInt() ?? wine.peakStart,
+      peakEnd: (r['peak_drinking_end'] as num?)?.toInt() ?? wine.peakEnd,
+      isVerifiedOnline: true,
+      liensExternes: {
+        ...wine.liensExternes,
+        ...Apogee.metadonnees(r, source: Apogee.sourceDe(r)),
+      },
+    );
   }
 
   /// Une durée d'élevage tenable : 0 à 600 mois (la contrainte de la base).
@@ -2184,7 +2196,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               ),
                               const SizedBox(height: 8),
                               GaussianDrinkingCurve(
-                                wine: wine,
+                                wine: _vinAvecVerificationEnLigne(wine),
                                 bouteille: bottleObj,
                                 storageCondition: storageCondition,
                                 verificationEnCours: _verificationApogee,
@@ -2192,6 +2204,50 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                     ? null
                                     : () => _verifierApogeeEnLigne(wine, bottleObj),
                               ),
+                              if (_apogeeEnLigne?['suggestions_google'] != null)
+                                GoogleSearchSuggestionsBar(suggestionsGoogle: _apogeeEnLigne!['suggestions_google']),
+                              if (wine.ficheDomaineUrl != null) ...[
+                                const SizedBox(height: 10),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () => launchUrl(
+                                    Uri.parse(wine.ficheDomaineUrl!),
+                                    mode: LaunchMode.externalApplication,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF00897B).withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFF00897B).withValues(alpha: 0.35)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.verified_outlined, size: 15, color: Color(0xFF00897B)),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            tr(
+                                              'Fiche vérifiée sur le site du domaine ({hote})',
+                                              'Verified on estate website ({hote})',
+                                              {'hote': wine.ficheDomaineHote ?? ''},
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF00897B),
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.open_in_new_rounded, size: 13, color: Color(0xFF00897B)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                               // Le simulateur de garde vit avec la garde (03/12), plus dans le service.
                               const SizedBox(height: 10),
                               Align(

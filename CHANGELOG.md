@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.26.0+102] — 2026-12-14 — Chrono d'aération dans l'app, acuité expliquée & fiabilité
+
+> Retours du 13/12 : chrono d'aération persistant avec réaffichage de la notification, score d'acuité sensorielle expliqué axe par axe (100 % atteignable), voisinage Palais V3 plus juste en œnologie, correctif crash scan et console fondateur ×90 plus rapide.
+
+### 🍷 Ce qui change pour vous
+- **Chrono d'aération toujours visible** : si vous balayez la notification Android par erreur, le compte à rebours reste en direct dans un bandeau de l'app et sur la fiche bouteille, avec un bouton pour réafficher la notification ou arrêter le chrono (et l'alerte « Prêt à servir » sonne quand même à l'heure).
+- **Acuité sensorielle expliquée** : la carte d'acuité détaille désormais votre score **Nez /60 + Bouche /40** (avec les écarts précis sur l'acidité, les tanins, le corps ou la finale) — 100 % atteignable sans pénalité cachée sur la note de plaisir.
+- **Voisinage du palais plus juste** : les comparaisons « Proche de… » respectent désormais la parenté œnologique (cépages et terroirs) — une Côte-Rôtie 100 % Syrah ne se compare plus à un Bandol Mourvèdre.
+- **Fiabilité** : correction d'un crash lorsqu'on quitte l'écran pendant l'analyse d'une étiquette, et accélération majeure du tableau de bord administrateur.
+
+### 🔧 Sous le capot
+- `ActiveAerationTimer` + `ActiveAerationTimerBanner` + `BottleAerationTimerControl` (persistance `SharedPreferences`, alerte `zonedSchedule`, fournisseur lazy, isolé par compte dans `NettoyageDeSession` et `oublierLeCompte`).
+- `TastingPedagogyEngine` (`DetailAcuite`), `ProfilDuVinDeCave` (Côte-Rôtie vs Bandol), `ModelePalaisV3._affinitePourCitation`, `LectureDEtiquette.lire` (capture avant `await`), `AdminMetricsService` (réessai unique sur `57014`).
+- Migration `20261222100000_console_fondateur_perf.sql` : index couvrant `idx_logs_console_couvrant` + réécriture `GROUP BY` en un passage (`admin_metriques_quotidiennes`, `admin_erreurs_par_jour`, `admin_resume`, `admin_repartitions`) vérifiée sur `base_jetable` et `base_fidele` ; 5 210/5 210 ES/IT ; 2 198 tests Flutter verts.
+
 ## [v1.25.0+101] — 2026-12-13 — Dab 10/10, base de vins enrichie (étapes 1–5) & fiches domaines vérifiées
 
 > Animation du Chatmelier qui fait un dab sur chaque dégustation parfaite (10/10), base de vins calibrée sur un jeu de vérité de 131 vins (25 zones millésimes, couverture 100 % prod), mise en conformité Google Search complète (Lot B) et vérification des fiches officielles de domaines (Lot C).

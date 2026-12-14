@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.25.0+101] — 2026-12-13 — Dab 10/10, base de vins enrichie (étapes 1–5) & fiches domaines vérifiées
+
+> Animation du Chatmelier qui fait un dab sur chaque dégustation parfaite (10/10), base de vins calibrée sur un jeu de vérité de 131 vins (25 zones millésimes, couverture 100 % prod), mise en conformité Google Search complète (Lot B) et vérification des fiches officielles de domaines (Lot C).
+
+### 🍷 Ce qui change pour vous
+- **Célébration 10/10** : sur toute dégustation parfaite (10/10 sur un vin sans défaut), le Chatmelier présente son verre, le jette derrière lui et enchaîne sur un dab triomphal — coordonné avec les médailles pour ne jamais superposer deux fenêtres.
+- **Base de vins & apogées** : 25 zones de millésimes (au lieu de 13), couverture complète des IGP, de la Suisse, du Maroc, de l'Uruguay, du Canada et de la Valtellina, distinction des seconds vins (Sassicaia, Pingus, Cheval Blanc, Margaux…) et 60 références majeures sourcées.
+- **Fiches officielles des domaines** : lorsqu'un vin est vérifié sur le site officiel du producteur (cépages et élevage), un lien direct « Fiche vérifiée sur le site du domaine » apparaît sur la fiche bouteille.
+- **Vérification en ligne & récits** : les recherches en ligne restent strictement personnelles à votre session, avec des puces « Rechercher sur Google » cliquables.
+
+### 🔧 Sous le capot
+- Jeu de vérité public de 131 vins (26 régions) + seuils de régression (`jeu_de_verite_test.dart`) : erreur de fin moyenne réduite de 8,9 à 6,8 ans (−24 %), max de 63 à 33 ans (−48 %), `ancre_du_vin.js` recompilé.
+- Conformité Lot B : `scan-label`, `taches-ia` (`verifier_apogee`, `cepages`, `recit_source`) et `update-wine-values` n'écrivent ni ne redistribuent plus de résultats Google Search en tables partagées ; `GoogleSearchSuggestionsBar` branché sur fiche bouteille, consultation et récit ; nettoyage en prod des 12 fiches `sources_web` par nos règles.
+- Lot C : `fiche_domaine.ts` (SSRF strict, `robots.txt` RFC 9309, identité vérifiée, extraction textuelle) branché en `waitUntil` dans `scan-label` et dans `taches-ia` (`cepages`) ; boucle `./tool/feedback.sh --ecarts-apogees` ; 5 175/5 175 phrases FR/EN/ES/IT ; 2 185 tests Flutter + 5 suites Node verts.
+
 ## [v1.24.0+100] — 2026-12-13 — Badges V2, rangement multi-casiers, scan express et retours du 11–12/12
 
 > Badges V2 (64 paliers / 25 médailles sculptées avec opt-out complet), nouvelle animation d'analyse de carte des vins, scan express, multi-casiers et correctifs du 11–12/12. Diffusé à tous les testeurs (Android interne + tests fermés, TestFlight interne + externe).

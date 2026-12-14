@@ -107,6 +107,20 @@ void main() {
       const c = [Grape(name: 'Mourvèdre')];
       expect(tanin(vin(nom: 'Domaine de l\'Hermitage', appellation: 'Bandol', cepages: c)), tanin(vin(nom: 'Cuvée', appellation: 'Bandol', cepages: c)));
     });
+
+    test('une Côte-Rôtie (Rhône Nord, Syrah) est plus fraîche et moins tannique qu\'un Bandol (Provence, Mourvèdre)', () {
+      final cr = ProfilDuVinDeCave.estimer(
+        vin(appellation: 'Côte-Rôtie', region: 'Vallée du Rhône', cepages: const [Grape(name: 'Syrah', pct: 100)]),
+        annee: 2026,
+      );
+      final bandol = ProfilDuVinDeCave.estimer(
+        vin(appellation: 'Bandol', region: 'Provence', cepages: const [Grape(name: 'Mourvèdre', pct: 100)]),
+        annee: 2026,
+      );
+      expect(cr.acidity, greaterThan(bandol.acidity + 0.8));
+      expect(bandol.tannin, greaterThan(cr.tannin + 1.0));
+      expect(bandol.body, greaterThan(cr.body));
+    });
   });
 
   group('ce qu\'une dégustation sait de son vin', () {

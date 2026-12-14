@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../../../shared/utils/langue.dart';
 import '../../../../shared/utils/sans_accents.dart';
 import '../../../cellar/domain/bottle.dart';
+import '../../../cellar/domain/vins_connus/vins_connus.dart';
 import '../../../cellar/domain/wine.dart';
 import '../../../journal/domain/tasting_entry.dart';
 import '../../../menu_scan/domain/carte_de_la_cave.dart';
@@ -679,7 +680,10 @@ class ModelePalaisV3 {
     final obsFamille = _observationsParFamille[vecteur.famille] ?? const <_ObservationV3>[];
     var masse = 0.0;
     var numVoisin = 0.0;
-    final topVoisins = <(_ObservationV3, double)>[];
+    // (observation, signe +1/-1 de o.z, score de pertinence pour citation « Proche de {vin} »)
+    final topVoisins = <(_ObservationV3, double, double)>[];
+    final typeCand = _typePourFamille(vecteur.famille);
+    final cepagesCand = _cepagesEffectifs(cepages, appellation: appellation, region: region, type: typeCand);
 
     for (final o in obsFamille) {
       final k = noyauRbf(vecteur, o.vecteur);
@@ -687,8 +691,18 @@ class ModelePalaisV3 {
       final wk = o.poids * k;
       masse += wk;
       numVoisin += wk * o.z;
-      if (k >= 0.25 && o.titre != null && o.titre!.isNotEmpty) {
-        topVoisins.add((o, wk * o.z));
+      if (o.titre != null && o.titre!.isNotEmpty) {
+        final affinite = _affinitePourCitation(
+          k: k,
+          cepagesCand: cepagesCand,
+          regionCand: region,
+          appellationCand: appellation,
+          obs: o,
+          typeFamille: typeCand,
+        );
+        if (affinite > 0) {
+          topVoisins.add((o, wk * o.z, affinite * k * k * o.poids * o.z.abs()));
+        }
       }
     }
 
@@ -697,7 +711,7 @@ class ModelePalaisV3 {
 
     if (masse > 0.05) {
       final ptsVoisin = (22.0 * deltaVoisin).clamp(-30.0, 26.0);
-      topVoisins.sort((a, b) => b.$2.abs().compareTo(a.$2.abs()));
+      topVoisins.sort((a, b) => b.$3.compareTo(a.$3));
       final phraseVoisin = _phraseVoisinage(topVoisins, ptsVoisin >= 0);
       compter(ptsVoisin, phraseVoisin);
     }
@@ -1053,7 +1067,7 @@ class ModelePalaisV3 {
     return a.partDansLeVin(val, rouge: v.famille == FamilleV3.rouge);
   }
 
-  static String _phraseVoisinage(List<(_ObservationV3, double)> top, bool positif) {
+  static String _phraseVoisinage(List<(_ObservationV3, double, double)> top, bool positif) {
     final pertinents = [
       for (final t in top)
         if ((positif && t.$2 > 0) || (!positif && t.$2 < 0)) t.$1,
@@ -1130,4 +1144,113 @@ class ModelePalaisV3 {
   }
 
   static String _cleTexte(String? s) => s == null ? '' : sansAccents(s).trim();
+
+  static const Map<String, String> _synonymesCepages = {
+    'shiraz': 'syrah',
+    'garnacha': 'grenache',
+    'cannonau': 'grenache',
+    'monastrell': 'mourvedre',
+    'mataro': 'mourvedre',
+    'cot': 'malbec',
+    'spatburgunder': 'pinot noir',
+    'tinta roriz': 'tempranillo',
+    'aragonez': 'tempranillo',
+    'carinena': 'carignan',
+    'mazuelo': 'carignan',
+    'rolle': 'vermentino',
+    'alvarinho': 'albarino',
+    'pinot grigio': 'pinot gris',
+    'grauburgunder': 'pinot gris',
+    'weissburgunder': 'pinot blanc',
+    'primitivo': 'zinfandel',
+  };
+
+  static String _typePourFamille(FamilleV3 f) => switch (f) {
+        FamilleV3.rouge => 'red',
+        FamilleV3.blancSec => 'white',
+        FamilleV3.bulles => 'sparkling',
+        FamilleV3.doux => 'dessert',
+      };
+
+  static String _normaliserCepage(String brut) {
+    final c = _cleTexte(brut).replaceAll(RegExp(r'\s+'), ' ');
+    return _synonymesCepages[c] ?? c;
+  }
+
+  static Set<String> _cepagesEffectifs(
+    List<String> cepages, {
+    String? nom,
+    String? appellation,
+    String? region,
+    required String type,
+  }) {
+    final explicites = {
+      for (final c in cepages)
+        if (_normaliserCepage(c).isNotEmpty) _normaliserCepage(c),
+    };
+    if (explicites.isNotEmpty) return explicites;
+    if ((appellation ?? '').trim().isEmpty && (region ?? '').trim().isEmpty && (nom ?? '').trim().isEmpty) {
+      return const {};
+    }
+    final deduits = VinsConnus.cepagesPour(
+      nom: nom ?? '',
+      appellation: appellation,
+      region: region,
+      type: type,
+    );
+    return {
+      for (final c in deduits)
+        if (_normaliserCepage(c).isNotEmpty) _normaliserCepage(c),
+    };
+  }
+
+  static bool _lieuxProches(String a, String b) {
+    if (a.isEmpty || b.isEmpty) return false;
+    return a == b || a.contains(b) || b.contains(a);
+  }
+
+  /// Filtre œnologique pour citer un vin nommément dans « Proche de {vin} » (Flavien, 13/12).
+  ///
+  /// Le noyau RBF reste libre d'estimer le score à partir de tout le journal (deux rouges structurés
+  /// partagent un équilibre), mais dire qu'une Côte-Rôtie (100 % Syrah, Rhône) est « Proche de Bandol »
+  /// (Mourvèdre, Provence) sonne faux pour un amateur. Retourne `0.0` si le voisin ne doit pas être cité
+  /// par son nom, sinon un poids d'affinité (`> 0`) pour classer les exemples les plus justes en tête.
+  static double _affinitePourCitation({
+    required double k,
+    required Set<String> cepagesCand,
+    required String? regionCand,
+    required String? appellationCand,
+    required _ObservationV3 obs,
+    required String typeFamille,
+  }) {
+    if (k < 0.40) return 0.0;
+    final appCand = _cleTexte(appellationCand);
+    final appObs = _cleTexte(obs.appellation);
+    final regCand = _cleTexte(regionCand);
+    final regObs = _cleTexte(obs.region);
+    final cepObs = _cepagesEffectifs(
+      obs.cepages,
+      nom: obs.titre,
+      appellation: obs.appellation,
+      region: obs.region,
+      type: typeFamille,
+    );
+
+    final memeApp = _lieuxProches(appCand, appObs);
+    final memeReg = _lieuxProches(regCand, regObs);
+    final memeCep = cepagesCand.isNotEmpty && cepObs.isNotEmpty && cepagesCand.any(cepObs.contains);
+    final cepagesDistincts = cepagesCand.isNotEmpty && cepObs.isNotEmpty && !memeCep;
+    final regionsDifferentes = regCand.isNotEmpty && regObs.isNotEmpty && !memeReg && !memeApp;
+    final appellationsDifferentes = appCand.isNotEmpty && appObs.isNotEmpty && !memeApp && regCand.isEmpty && regObs.isEmpty;
+
+    if (memeApp) return 2.2;
+    if (memeCep && memeReg) return 2.0;
+    if (memeCep) return k >= 0.45 ? 1.5 : 0.0;
+    // Régions (ou appellations sans région) différentes sans cépage commun : jamais « Proche de {vin} ».
+    if (regionsDifferentes || appellationsDifferentes) return 0.0;
+    if (memeReg && !cepagesDistincts) return 1.4;
+    if (memeReg && cepagesDistincts) return k >= 0.65 ? 1.0 : 0.0;
+    // Aucune métadonnée d'origine/cépage connue d'un côté au moins : on exige une vraie proximité structurale.
+    return k >= 0.55 ? 1.0 : 0.0;
+  }
 }

@@ -19,6 +19,7 @@ import '../../features/menu_scan/data/prix_communautaire_service.dart';
 import '../../features/menu_scan/data/recent_menus_store.dart';
 import '../../features/menu_scan/presentation/menu_table_consensus_sheet.dart';
 import '../../features/menu_scan/data/verres_de_la_soiree_store.dart';
+import '../../features/notifications/data/active_aeration_timer.dart';
 import '../../features/notifications/presentation/noter_une_invitation.dart';
 import '../../features/offline/presentation/sync_provider.dart';
 import 'auth_provider.dart';
@@ -59,6 +60,7 @@ void oublierLeCompte(ProviderContainer c) {
     incomingCellarRequestsProvider,
     userNotificationsProvider,
     dismissedNotificationIdsProvider,
+    activeAerationTimerProvider,
     recentMenusProvider,
     // Les vins consultés au scan (05/12) : jamais ceux du compte d'avant.
     historiqueConsultationsProvider,

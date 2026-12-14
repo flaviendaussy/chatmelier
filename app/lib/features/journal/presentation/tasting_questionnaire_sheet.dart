@@ -2617,9 +2617,45 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       }
           .replaceFirst(RegExp(r'^[^\p{L}]+', unicode: true), '');
 
-  /// L'acuité sensorielle, en grand (Flavien, 22/10 : « bien plus en valeur que ça »).
+  /// L'acuité sensorielle, en grand (Flavien, 22/10 : « bien plus en valeur que ça »),
+  /// avec la décomposition Nez /60 + Bouche /40 pour que 85 % ne reste jamais un mystère (Flavien, 13/12).
   Widget _acuite(TastingPedagogyReport report) {
     const or = Color(0xFFB8941F);
+    final detail = report.detailAcuite;
+
+    Widget ligneDetail(String axe, int score, int max, String resume) {
+      final parfait = score >= max;
+      final couleur = parfait ? const Color(0xFF2E7D32) : or;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: couleur.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '$axe $score/$max',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.bold,
+                color: couleur,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              resume,
+              style: const TextStyle(fontSize: 11.5, height: 1.3),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -2627,27 +2663,41 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: or.withValues(alpha: 0.4)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: report.acuityScore.toDouble()),
-            duration: const Duration(milliseconds: 900),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, _) => Text(
-              '${v.round()} %',
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: or, fontFeatures: [FontFeature.tabularFigures()]),
-            ),
+          Row(
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: report.acuityScore.toDouble()),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => Text(
+                  '${v.round()} %',
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: or, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Acuité sensorielle', 'Sensory acuity'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(report.sommelierPraise, style: const TextStyle(fontSize: 12, height: 1.3)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr('Acuité sensorielle', 'Sensory acuity'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(report.sommelierPraise, style: const TextStyle(fontSize: 12, height: 1.3)),
-              ],
+          if (detail != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, color: or.withValues(alpha: 0.25)),
             ),
-          ),
+            ligneDetail(tr('Nez', 'Nose'), detail.scoreNez, detail.maxNez, detail.resumeNez),
+            const SizedBox(height: 5),
+            ligneDetail(tr('Bouche', 'Palate'), detail.scoreBouche, detail.maxBouche, detail.resumeBouche),
+          ],
         ],
       ),
     );

@@ -81,6 +81,26 @@ class AromeCompare {
   });
 }
 
+/// Décomposition lisible du score d'acuité sensorielle (Nez /60 + Bouche /40 = /100),
+/// pour que la personne sache toujours pourquoi elle obtient 85 % et non 100 % (Flavien, 13/12).
+class DetailAcuite {
+  final int scoreNez;
+  final int maxNez;
+  final int scoreBouche;
+  final int maxBouche;
+  final String resumeNez;
+  final String resumeBouche;
+
+  const DetailAcuite({
+    required this.scoreNez,
+    this.maxNez = 60,
+    required this.scoreBouche,
+    this.maxBouche = 40,
+    required this.resumeNez,
+    required this.resumeBouche,
+  });
+}
+
 class TastingPedagogyReport {
   final Wine wine;
   final String? userAppearance;
@@ -104,6 +124,7 @@ class TastingPedagogyReport {
   final List<AromeCompare> comparaisonAromes;
   final List<NuanceItem> hiddenNuancesToDiscover;
   final int acuityScore; // 0 - 100%
+  final DetailAcuite? detailAcuite;
   final String sommelierPraise;
   final List<ScientificPillar> scientificPillars;
   final List<FlavorOriginCard> flavorOrigins;
@@ -122,6 +143,7 @@ class TastingPedagogyReport {
     this.comparaisonAromes = const [],
     required this.hiddenNuancesToDiscover,
     required this.acuityScore,
+    this.detailAcuite,
     required this.sommelierPraise,
     required this.scientificPillars,
     this.flavorOrigins = const [],
@@ -707,8 +729,11 @@ class TastingPedagogyEngine {
     );
 
     // =========================================================================
-    // CALCUL DE CONCORDANCE SENSORIELLE (ACUITÉ DISCRIMINANTE & AUTHENTIQUE)
+    // CALCUL DE CONCORDANCE SENSORIELLE (NEZ /60 + BOUCHE /40 = /100 EXPLIQUÉ)
     // =========================================================================
+    // Avant le 14/12, un bloc « détails » retirait silencieusement jusqu'à 10 pts sur des champs
+    // jamais demandés par le questionnaire (robe, caudalies) ou sur la note de plaisir, et rien
+    // n'expliquait les points perdus en bouche : un 5/5 aux arômes affichait 85 % sans explication.
     final allUserAromas = [...userAromas, ...customAromas];
     final userAromasLower = allUserAromas.map((a) => a.toLowerCase()).toList();
     final matchingAromas = <String>[];
@@ -720,8 +745,8 @@ class TastingPedagogyEngine {
       }
     }
 
-    // 1. Aroma Score (15 to 50 pts)
-    int aromaScore = 25;
+    // 1. Score Nez / Arômes (sur 60 pts)
+    final ciblesCount = targetAromaIds.length;
     final notesLower = (wine.tastingNotes ?? '').toLowerCase();
     final customMatches = customAromas.where((c) {
       final cl = c.toLowerCase().trim();
@@ -731,59 +756,172 @@ class TastingPedagogyEngine {
           notesLower.contains(cl);
     }).length;
 
-    if (perceivedAromaIds != null && perceivedAromaIds.isNotEmpty) {
-      final matchesCount = perceivedAromaIds.where((id) => targetAromaIds.contains(id)).length;
-      final discordantCount = perceivedAromaIds.where((id) => discordantAromaIds.contains(id)).length;
-      aromaScore = (25 + (matchesCount * 10) + (customMatches * 4) - (discordantCount * 6)).clamp(15, 50);
-    } else if (matchingAromas.isNotEmpty) {
-      aromaScore = (25 + (matchingAromas.length * 10) + (customMatches * 4)).clamp(15, 50);
-    } else if (customMatches > 0) {
-      aromaScore = (25 + (customMatches * 5)).clamp(15, 50);
-    } else if (allUserAromas.isNotEmpty) {
-      aromaScore = 22; // User picked aromas but none matched archetype
+    int matchesCount = 0;
+    int discordantCount = 0;
+    final bool hasPerceivedIds = perceivedAromaIds != null && perceivedAromaIds.isNotEmpty;
+    if (hasPerceivedIds) {
+      matchesCount = perceivedAromaIds.where((id) => targetAromaIds.contains(id)).length;
+      discordantCount = perceivedAromaIds.where((id) => discordantAromaIds.contains(id)).length;
+    } else {
+      matchesCount = matchingAromas.length;
     }
 
-    // 2. Palate Balance Score (10 to 35 pts)
-    int palateScore = 25;
-    if (userAcidity != null && userBody != null) {
-      final errors = <double>[
-        (userAcidity - expectedAcidity).abs(),
-        (userBody - expectedBody).abs(),
-        if (userLength != null) (userLength - expectedLength).abs() else 0.1,
-      ];
-      if (expectedTannins != null && userTannins != null) {
-        errors.add((userTannins - expectedTannins).abs());
+    int aromaScore;
+    String resumeNez;
+    if (ciblesCount == 0) {
+      aromaScore = allUserAromas.isNotEmpty ? 50 : 40;
+      resumeNez = tr('Profil aromatique libre sur ce type de vin', 'Open aromatic profile for this wine style');
+    } else if (!hasPerceivedIds && allUserAromas.isEmpty) {
+      aromaScore = 30;
+      resumeNez = tr('Arômes non renseignés', 'Aromas not filled in');
+    } else {
+      // Progression œnologique : sur un profil de 5-6 marqueurs possibles, en déceler 4 (ou tous s'il y en a moins)
+      // sans fausse note vaut déjà 60/60 au nez (un Blanc de Blancs n'a pas à sentir les fruits rouges).
+      final objectif = ciblesCount < 4 ? ciblesCount : 4;
+      final int baseMatch;
+      if (matchesCount >= objectif && discordantCount == 0) {
+        baseMatch = 60;
+      } else if (matchesCount == 0 && customMatches == 0) {
+        baseMatch = 24;
+      } else {
+        baseMatch = switch (matchesCount) {
+          0 => 26,
+          1 => 40,
+          2 => 50,
+          3 => 56,
+          _ => 60,
+        };
       }
-      final avgError = errors.reduce((a, b) => a + b) / errors.length;
-      palateScore = (35 * (1.0 - (avgError * 1.5))).round().clamp(10, 35);
+      final customBonus = customMatches * 4;
+      final discordantPenalty = discordantCount * 8;
+      aromaScore = (baseMatch + customBonus - discordantPenalty).clamp(10, 60);
+
+      if (aromaScore >= 60 && discordantCount == 0) {
+        resumeNez = tr(
+          '{n} marqueurs typiques décelés — sans faute au nez',
+          '{n} signature markers spotted — spot-on nose',
+          {'n': matchesCount},
+        );
+      } else if (discordantCount > 0) {
+        resumeNez = tr(
+          '{n}/{t} typiques · {d} à côté du style',
+          '{n}/{t} typical · {d} off-style',
+          {'n': matchesCount, 't': ciblesCount, 'd': discordantCount},
+        );
+      } else if (matchesCount > 0) {
+        resumeNez = tr(
+          '{n}/{t} marqueurs typiques décelés',
+          '{n}/{t} signature markers spotted',
+          {'n': matchesCount, 't': ciblesCount},
+        );
+      } else if (customMatches > 0) {
+        resumeNez = tr(
+          'Nuances personnelles cohérentes avec le vin',
+          'Personal notes aligned with the wine',
+        );
+      } else {
+        resumeNez = tr(
+          'Aucun marqueur clé du style coché ({t} attendus)',
+          'No key style markers selected ({t} expected)',
+          {'t': ciblesCount},
+        );
+      }
+    }
+
+    // 2. Score Bouche / Structure (sur 40 pts)
+    int palateScore = 30;
+    String resumeBouche;
+    if (userAcidity != null && userBody != null) {
+      // Tolérance humaine de 0.08 sur les curseurs : personne ne règle un curseur à 0.58 près.
+      double erreurUtile(double userVal, double expectedVal) {
+        final d = (userVal - expectedVal).abs() - 0.08;
+        return d > 0 ? d : 0.0;
+      }
+
+      final erreurs = <double>[
+        erreurUtile(userAcidity, expectedAcidity),
+        erreurUtile(userBody, expectedBody),
+        if (userLength != null) erreurUtile(userLength, expectedLength),
+        if (expectedTannins != null && userTannins != null) erreurUtile(userTannins, expectedTannins),
+      ];
+      final avgError = erreurs.reduce((a, b) => a + b) / erreurs.length;
+      palateScore = (40 * (1.0 - (avgError * 1.45))).round().clamp(8, 40);
+
+      // Écarts lisibles axe par axe (classés du plus grand au plus petit) dès qu'un axe s'écarte d'au moins 0.16.
+      final ecarts = <(double, String)>[];
+      void noterEcart(double userVal, double expectedVal, String plusHaut, String plusBas) {
+        final diff = userVal - expectedVal;
+        if (diff.abs() >= 0.16) {
+          ecarts.add((diff.abs(), diff > 0 ? plusHaut : plusBas));
+        }
+      }
+
+      noterEcart(
+        userAcidity,
+        expectedAcidity,
+        tr('acidité perçue plus vive', 'acidity felt brighter'),
+        tr('acidité perçue plus douce', 'acidity felt softer'),
+      );
+      if (expectedTannins != null && userTannins != null) {
+        noterEcart(
+          userTannins,
+          expectedTannins,
+          tr('tanins perçus plus fermes', 'tannins felt firmer'),
+          tr('tanins perçus plus souples', 'tannins felt softer'),
+        );
+      }
+      noterEcart(
+        userBody,
+        expectedBody,
+        tr('corps perçu plus ample', 'body felt fuller'),
+        tr('corps perçu plus léger', 'body felt lighter'),
+      );
+      if (userLength != null) {
+        noterEcart(
+          userLength,
+          expectedLength,
+          tr('finale jugée plus longue', 'finish felt longer'),
+          tr('finale jugée plus courte', 'finish felt shorter'),
+        );
+      }
+      ecarts.sort((a, b) => b.$1.compareTo(a.$1));
+
+      if (palateScore >= 40) {
+        resumeBouche = tr('Structure en plein dans le style du vin', 'Structure right on the wine\'s style');
+      } else if (ecarts.isEmpty) {
+        resumeBouche = tr('Très proche du profil de bouche typique', 'Very close to the typical palate profile');
+      } else {
+        final topEcarts = ecarts.take(2).map((e) => e.$2).join(', ');
+        resumeBouche = tr(
+          'Écart vs profil typique : {ecarts}',
+          'Gap vs typical profile: {ecarts}',
+          {'ecarts': topEcarts},
+        );
+      }
     } else if (userStructure != null && userStructure.isNotEmpty) {
       // Legacy text evaluation
       final s = userStructure.toLowerCase();
-      palateScore = s.contains('tanin') ||
-              s.contains('vivac') ||
-              s.contains('frais') ||
-              s.contains('équilibr') ||
-              s.contains('equilibr')
-          ? 26
-          : 18;
+      final coherent = s.contains('tanin') ||
+          s.contains('vivac') ||
+          s.contains('frais') ||
+          s.contains('équilibr') ||
+          s.contains('equilibr');
+      palateScore = coherent ? 35 : 24;
+      resumeBouche = coherent
+          ? tr('Structure cohérente avec le style', 'Structure matches the wine\'s style')
+          : tr('Structure perçue différente du profil typique', 'Perceived structure differs from typical profile');
+    } else {
+      palateScore = 30;
+      resumeBouche = tr('Structure en bouche non renseignée', 'Palate structure not filled in');
     }
 
-    // 3. Details & Sensory Engagement Score (5 to 15 pts)
-    int detailsScore = 5;
-    if (userAppearance != null && userAppearance.isNotEmpty) detailsScore += 4;
-    if (userCaudalies >= 8) {
-      detailsScore += 5;
-    } else if (userCaudalies >= 5) {
-      detailsScore += 3;
-    }
-    if (userRating >= 9.0) {
-      detailsScore += 4;
-    } else if (userRating >= 7.0) {
-      detailsScore += 2;
-    }
-
-    final rawScore = aromaScore + palateScore + detailsScore;
-    final finalAcuity = rawScore.clamp(48, 98);
+    final finalAcuity = (aromaScore + palateScore).clamp(35, 100);
+    final detailAcuite = DetailAcuite(
+      scoreNez: aromaScore,
+      scoreBouche: palateScore,
+      resumeNez: resumeNez,
+      resumeBouche: resumeBouche,
+    );
 
     String praise;
     if (finalAcuity >= 90) {
@@ -810,6 +948,7 @@ class TastingPedagogyEngine {
       matchingAromas: matchingAromas,
       hiddenNuancesToDiscover: hiddenNuances,
       acuityScore: finalAcuity,
+      detailAcuite: detailAcuite,
       sommelierPraise: praise,
       scientificPillars: pillars,
       flavorOrigins: flavorOrigins,
@@ -839,6 +978,7 @@ class TastingPedagogyEngine {
           NuanceItem(name: t(n.name), origin: t(n.origin), explanation: t(n.explanation)),
       ],
       acuityScore: r.acuityScore,
+      detailAcuite: r.detailAcuite,
       sommelierPraise: t(r.sommelierPraise),
       scientificPillars: [
         for (final p in r.scientificPillars)

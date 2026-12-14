@@ -56,6 +56,9 @@ class LectureDEtiquette {
     final uid = supabase.auth.currentUser?.id;
     final langue = Localizations.localeOf(context).languageCode;
     final premium = ref.read(premiumProvider);
+    // Pris avant tout `await` (14/12) : si la personne quitte l'écran pendant les 5-8 s d'analyse,
+    // `ref.read` après retour jetait « Cannot use "ref" after the widget was disposed ».
+    final compteurScans = ref.read(compteurDeScansProvider.notifier);
     var interrompue = false;
     // Pendant une vidéo, l'étiquette lue attend qu'elle soit validée : rien ne s'affiche sous une vidéo qu'on
     // pourrait fermer (le contournement que l'écran d'ajout ferme déjà).
@@ -83,7 +86,7 @@ class LectureDEtiquette {
       if (!montrer || !pub.isReady) {
         final r = await lecture();
         unawaited(PolitiquePub.compterUnScanEtiquette(uid));
-        unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
+        unawaited(compteurScans.noterUnScan());
         return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
       }
 
@@ -126,7 +129,7 @@ class LectureDEtiquette {
       if (luEnAttente != null) onLecture?.call(luEnAttente!);
       final r = await enCours;
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));
-      unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
+      unawaited(compteurScans.noterUnScan());
       return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
     } catch (e, pile) {
       AppLogger.error('SCAN_LECTURE', 'Lecture d\'étiquette impossible', e, pile);

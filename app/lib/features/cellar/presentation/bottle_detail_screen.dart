@@ -42,6 +42,7 @@ import '../domain/wine_service_advisor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../scan/presentation/review_screen.dart';
 import '../../scan/data/scan_service.dart';
+import '../../notifications/presentation/active_aeration_timer_banner.dart';
 import 'terroir_map_view.dart';
 import 'delete_bottle_dialog.dart';
 import 'sommelier_table_mode_sheet.dart';
@@ -1920,6 +1921,12 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                       ),
                                     ),
                                   ],
+                                ),
+                                BottleAerationTimerControl(
+                                  bottleId: widget.id,
+                                  wineName: wine.name,
+                                  vintage: wine.vintage,
+                                  carafeMinutes: advice.carafeMinutes,
                                 ),
                                 const SizedBox(height: 12),
                                 Container(

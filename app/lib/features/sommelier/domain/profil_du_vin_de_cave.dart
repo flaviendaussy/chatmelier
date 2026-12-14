@@ -612,9 +612,11 @@ class ProfilDuVinDeCave {
     // Plus souple que la colline : des tanins déjà dits par la syrah.
     (nom: 'crozes hermitage', couleurs: _enRouge, delta: {'freshFruit': 0.5}),
     (nom: 'saint joseph', couleurs: _enRouge, delta: {'tannin': -0.3}),
-    (nom: 'cote rotie', couleurs: _enRouge, delta: {'freshFruit': 0.5, 'spice': 0.5}),
+    // Rhône septentrional (Côte-Rôtie) : syrah fraîche sur schistes, tanins fins et soyeux —
+    // nettement plus tendue et moins solaire qu'un Bandol de Provence (Flavien, 13/12).
+    (nom: 'cote rotie', couleurs: _enRouge, delta: {'acidity': 0.6, 'tannin': -0.3, 'freshFruit': 0.5, 'spice': 0.5}),
     (nom: 'barolo', couleurs: _enRouge, delta: {'tannin': 0.5}),
-    (nom: 'bandol', couleurs: _enRouge, delta: {'tannin': 0.5, 'spice': 0.5}),
+    (nom: 'bandol', couleurs: _enRouge, delta: {'tannin': 0.8, 'body': 0.7, 'acidity': -0.6, 'spice': 0.5}),
     (nom: 'madiran', couleurs: _enRouge, delta: {'tannin': 0.5}),
   ];
 

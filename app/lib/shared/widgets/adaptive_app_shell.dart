@@ -17,6 +17,7 @@ import '../../features/prise_en_main/presentation/le_saviez_vous.dart';
 import '../../features/auth/presentation/nettoyage_des_aversions.dart';
 import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
+import '../../features/notifications/presentation/active_aeration_timer_banner.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
   final Widget child;
@@ -114,16 +115,22 @@ class _MobileAppShell extends ConsumerWidget {
 
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: onNavigate,
-        destinations: [
-          for (final o in onglets)
-            NavigationDestination(
-              icon: Icon(o.icone),
-              selectedIcon: Icon(o.iconeActive),
-              label: o.libelle(context),
-            ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ActiveAerationTimerBanner(),
+          NavigationBar(
+            selectedIndex: currentIndex,
+            onDestinationSelected: onNavigate,
+            destinations: [
+              for (final o in onglets)
+                NavigationDestination(
+                  icon: Icon(o.icone),
+                  selectedIcon: Icon(o.iconeActive),
+                  label: o.libelle(context),
+                ),
+            ],
+          ),
         ],
       ),
       floatingActionButton: (onglets[currentIndex].chemin == '/' && canEdit)
@@ -392,7 +399,14 @@ class _TabletAppShell extends ConsumerWidget {
             ],
           ),
           const VerticalDivider(thickness: 1, width: 1),
-          Expanded(child: child),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(child: child),
+                const ActiveAerationTimerBanner(),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -693,7 +707,14 @@ class _DesktopAppShell extends ConsumerWidget {
           ),
 
           // Main Screen Content
-          Expanded(child: child),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(child: child),
+                const ActiveAerationTimerBanner(),
+              ],
+            ),
+          ),
         ],
       ),
     );

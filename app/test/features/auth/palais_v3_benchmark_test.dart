@@ -1291,5 +1291,103 @@ void main() {
       expect(priorU1.comptesParFamille[FamilleV3.blancSec], 6);
       expect(priorU1.comptesParFamille[FamilleV3.rouge] ?? 0, 0);
     });
+
+    test('T36 · Côte-Rôtie 100 % Syrah ne se dit jamais « Proche de Bandol » (Flavien, 13/12)', () {
+      final journal = [
+        entry(
+          id: 'bandol',
+          name: 'Bandol Pour Lulu',
+          region: 'Provence',
+          appellation: 'Bandol',
+          vintage: 2017,
+          cepages: const ['Mourvèdre', 'Grenache', 'Cinsault'],
+          rating: 9.5,
+        ),
+        entry(
+          id: 'cdr',
+          name: 'Côtes du Rhône',
+          region: 'Vallée du Rhône',
+          appellation: 'Côtes du Rhône',
+          vintage: 2024,
+          cepages: const ['Grenache', 'Syrah'],
+          rating: 9.0,
+        ),
+        entry(
+          id: 'beaujolais',
+          name: 'Beaujolais Villages',
+          region: 'Beaujolais',
+          appellation: 'Beaujolais-Villages',
+          vintage: 2024,
+          cepages: const ['Gamay'],
+          rating: 5.5,
+        ),
+      ];
+      final modele = ModelePalaisV3.entrainer(journal: journal, maintenant: refDate);
+      const corpsDuLoup = Wine(
+        id: 'corps-du-loup',
+        name: 'Corps du Loup',
+        producer: 'Domaine du Corps du Loup',
+        vintage: 2022,
+        type: 'red',
+        country: 'France',
+        region: 'Vallée du Rhône',
+        appellation: 'Côte-Rôtie',
+        grapes: [Grape(name: 'Syrah', pct: 100)],
+      );
+
+      final res = modele.evaluerWine(corpsDuLoup, le: refDate)!;
+      final toutesRaisons = res.raisons.map((r) => r.phrase).join(' | ');
+      expect(res.score, greaterThanOrEqualTo(78), reason: 'le profil reste structuré et cohérent avec ses goûts');
+      expect(toutesRaisons, isNot(contains('Bandol')),
+          reason: 'une Côte-Rôtie 100 % Syrah ne doit jamais être décrite comme proche d\'un Bandol (Mourvèdre, Provence)');
+    });
+
+    test('T37 · une Côte-Rôtie cite en priorité une Syrah septentrionale (Saint-Joseph) plutôt qu\'un Bandol', () {
+      final journal = [
+        entry(
+          id: 'bandol',
+          name: 'Bandol Pour Lulu',
+          region: 'Provence',
+          appellation: 'Bandol',
+          vintage: 2017,
+          cepages: const ['Mourvèdre'],
+          rating: 9.5,
+        ),
+        entry(
+          id: 'stj',
+          name: 'Saint-Joseph Les Granits',
+          region: 'Vallée du Rhône',
+          appellation: 'Saint-Joseph',
+          vintage: 2021,
+          cepages: const ['Syrah'],
+          rating: 9.0,
+        ),
+        entry(
+          id: 'bordeaux',
+          name: 'Saint-Estèphe',
+          region: 'Bordeaux',
+          appellation: 'Saint-Estèphe',
+          vintage: 2019,
+          cepages: const ['Cabernet Sauvignon'],
+          rating: 5.5,
+        ),
+      ];
+      final modele = ModelePalaisV3.entrainer(journal: journal, maintenant: refDate);
+      const coteRotie = Wine(
+        id: 'cr',
+        name: 'Côte-Rôtie Brune et Blonde',
+        vintage: 2021,
+        type: 'red',
+        country: 'France',
+        region: 'Vallée du Rhône',
+        appellation: 'Côte-Rôtie',
+        grapes: [Grape(name: 'Syrah', pct: 100)],
+      );
+
+      final res = modele.evaluerWine(coteRotie, le: refDate)!;
+      final toutesRaisons = res.raisons.map((r) => r.phrase).join(' | ');
+      expect(toutesRaisons, contains('Saint-Joseph'));
+      expect(toutesRaisons, isNot(contains('Bandol')));
+    });
   });
 }

@@ -29,7 +29,7 @@ import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
-import '../../notifications/data/local_notification_service.dart';
+import '../../notifications/data/active_aeration_timer.dart';
 import '../../journal/data/tasting_ai_assistant_service.dart';
 import '../../journal/domain/signaux_de_degustation.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
@@ -682,10 +682,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     label: l10n?.checkoutStartTimerAction(advice.carafeMinutes) ?? tr('Chrono {carafeMinutes}m ⏱️', 'Timer {carafeMinutes}m ⏱️', {'carafeMinutes': advice.carafeMinutes}),
                     textColor: const Color(0xFFD4AF37),
                     onPressed: () {
-                      conteneur.read(localNotificationServiceProvider).showLiveAerationNotification(
+                      conteneur.read(activeAerationTimerProvider.notifier).start(
                         wineName: wineName,
                         vintage: vintage,
-                        remainingSeconds: advice.carafeMinutes * 60,
+                        durationSeconds: advice.carafeMinutes * 60,
                         bottleId: bottleId,
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1285,10 +1285,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       notifyCellarChangedIn(conteneur, cellarId);
       conteneur.invalidate(tastingLogProvider);
 
-      conteneur.read(localNotificationServiceProvider).showLiveAerationNotification(
+      conteneur.read(activeAerationTimerProvider.notifier).start(
         wineName: wineName,
         vintage: vintage,
-        remainingSeconds: confirmedMinutes * 60,
+        durationSeconds: confirmedMinutes * 60,
         bottleId: bottleId,
       );
 
@@ -2407,10 +2407,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   foregroundColor: const Color(0xFF8B1E3F),
                 ),
                 onPressed: () {
-                  final notif = ref.read(localNotificationServiceProvider);
-                  notif.showLiveAerationNotification(
+                  ref.read(activeAerationTimerProvider.notifier).start(
                     wineName: wineName,
-                    remainingSeconds: advice.carafeMinutes * 60,
+                    vintage: vInt,
+                    durationSeconds: advice.carafeMinutes * 60,
+                    bottleId: _selectedBottle?['id'] as String?,
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

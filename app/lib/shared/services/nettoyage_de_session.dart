@@ -42,6 +42,7 @@ class NettoyageDeSession {
     'chatmelier_rappel_deguster_v1',
     'chatmelier_friends_cache_v2',
     'chatmelier_dismissed_notification_ids_v1',
+    'chatmelier_active_aeration_timer_v1',
     'chatmelier_invitations_notees_v1',
     'chatmelier_seen_badge_ids',
     'chatmelier_badge_tracker_initialized',

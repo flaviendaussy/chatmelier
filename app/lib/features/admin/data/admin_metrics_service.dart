@@ -20,9 +20,9 @@ class AdminMetricsService {
     // ensemble obligerait à une requête que personne ne saurait relire dans six mois.
     final p = parametresDeLaConsole(jours, horsMoi: horsMoi);
     final res = await Future.wait([
-      _client.rpc('admin_resume', params: p),
-      _client.rpc('admin_metriques_quotidiennes', params: p),
-      _client.rpc('admin_repartitions', params: p),
+      _rpcAvecReessai('admin_resume', p),
+      _rpcAvecReessai('admin_metriques_quotidiennes', p),
+      _rpcAvecReessai('admin_repartitions', p),
     ]);
 
     final resume = _premiere(res[0]);
@@ -31,6 +31,18 @@ class AdminMetricsService {
       jours: _liste(res[1]).map(JourDUsage.fromJson).toList(),
       parts: _liste(res[2]).map(Part.fromJson).toList(),
     );
+  }
+
+  /// Un timeout Postgres (`57014`) arrive parfois à froid sur la première ouverture : une seconde
+  /// tentative bénéficie aussitôt du cache chaud. Toute autre erreur remonte telle quelle.
+  Future<dynamic> _rpcAvecReessai(String fn, Map<String, dynamic> params) async {
+    try {
+      return await _client.rpc(fn, params: params);
+    } on PostgrestException catch (e) {
+      if (e.code != '57014') rethrow;
+      AppLogger.info('ADMIN', '$fn a expiré (57014), nouvelle tentative');
+      return await _client.rpc(fn, params: params);
+    }
   }
 
   static List<Map<String, dynamic>> _liste(dynamic r) => r is List

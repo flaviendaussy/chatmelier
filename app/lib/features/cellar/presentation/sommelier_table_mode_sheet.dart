@@ -12,7 +12,7 @@ import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import '../../auth/data/taste_profile_service.dart';
-import '../../notifications/data/local_notification_service.dart';
+import '../../notifications/data/active_aeration_timer.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -138,7 +138,52 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
         _totalSeconds = 20 * 60; // default 20 min chilling
       }
       _remainingSeconds = _totalSeconds;
+
+      // Si un chrono tourne déjà pour cette bouteille (même après swipe de la notif), on le reprend tel quel.
+      final active = ref.read(activeAerationTimerProvider);
+      if (active != null && active.bottleId == widget.bottle.id && !active.isFinished()) {
+        _totalSeconds = active.totalSeconds;
+        _remainingSeconds = active.remaining().inSeconds;
+        _isTimerRunning = true;
+        _demarrerTickLocal();
+      }
     }
+  }
+
+  void _demarrerTickLocal() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final active = ref.read(activeAerationTimerProvider);
+      if (active != null && active.bottleId == widget.bottle.id) {
+        final rem = active.remaining().inSeconds;
+        if (rem > 0) {
+          setState(() => _remainingSeconds = rem);
+          return;
+        }
+      } else if (_remainingSeconds > 1) {
+        setState(() => _remainingSeconds--);
+        return;
+      }
+      _timer?.cancel();
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _remainingSeconds = 0;
+        _isTimerRunning = false;
+      });
+      unawaited(ref.read(activeAerationTimerProvider.notifier).notifyFinishedIfNeeded());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('🔔 Le vin est parfaitement aéré et prêt pour la dégustation !', '🔔 The wine has breathed perfectly and is ready to taste!')),
+            backgroundColor: const Color(0xFFD4AF37),
+          ),
+        );
+      }
+    });
   }
 
   @override
@@ -152,52 +197,30 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
   void _toggleTimer() {
     HapticFeedback.selectionClick();
     final wine = widget.bottle.wine;
-    final notifService = ref.read(localNotificationServiceProvider);
+    final timerNotifier = ref.read(activeAerationTimerProvider.notifier);
 
     if (_isTimerRunning) {
       _timer?.cancel();
-      notifService.stopLiveAerationNotification();
+      unawaited(timerNotifier.stop());
       setState(() => _isTimerRunning = false);
     } else {
       setState(() => _isTimerRunning = true);
       if (wine != null) {
-        notifService.showLiveAerationNotification(
+        unawaited(timerNotifier.start(
           wineName: wine.name,
           vintage: wine.vintage,
-          remainingSeconds: _remainingSeconds,
+          durationSeconds: _remainingSeconds,
           bottleId: widget.bottle.id,
-        );
+        ));
       }
-      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (_remainingSeconds > 0) {
-          setState(() => _remainingSeconds--);
-        } else {
-          _timer?.cancel();
-          HapticFeedback.heavyImpact();
-          setState(() => _isTimerRunning = false);
-          if (wine != null) {
-            notifService.showAerationFinishedNotification(
-              wineName: wine.name,
-              vintage: wine.vintage,
-            );
-          }
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(tr('🔔 Le vin est parfaitement aéré et prêt pour la dégustation !', '🔔 The wine has breathed perfectly and is ready to taste!')),
-                backgroundColor: const Color(0xFFD4AF37),
-              ),
-            );
-          }
-        }
-      });
+      _demarrerTickLocal();
     }
   }
 
   void _resetTimer() {
     HapticFeedback.selectionClick();
     _timer?.cancel();
-    ref.read(localNotificationServiceProvider).stopLiveAerationNotification();
+    unawaited(ref.read(activeAerationTimerProvider.notifier).stop());
     setState(() {
       _remainingSeconds = _totalSeconds;
       _isTimerRunning = false;

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import 'active_aeration_timer.dart';
 import 'notifications_push.dart';
 
 /// Channels used on Android. Noms et descriptions suivent la langue de l'app : Android
@@ -336,6 +337,28 @@ class LocalNotificationService {
   }
 
   static const int liveAerationNotificationId = 88888;
+  static const int liveAerationFinishedNotificationId = 88889;
+
+  /// Programme l'alerte de fin d'aération à [delay] : même si l'utilisateur balaie la
+  /// notification de compte à rebours ou ferme l'app, l'alerte « prêt à servir » sonnera.
+  Future<void> scheduleAerationFinishedNotification({
+    required String wineName,
+    int? vintage,
+    required Duration delay,
+    String? bottleId,
+  }) async {
+    if (delay <= Duration.zero) return;
+    final vintageStr = vintage != null ? ' $vintage' : '';
+    await scheduleNotification(
+      id: liveAerationFinishedNotificationId,
+      title: tr('✨ {wineName}{vintageStr} est prêt à servir !', '✨ {wineName}{vintageStr} is ready to serve!', {'wineName': wineName, 'vintageStr': vintageStr}),
+      body: tr('L\'aération recommandée est terminée : le vin s\'est ouvert.', 'Aeration done: the wine has opened up.'),
+      delay: delay,
+      channelId: NotificationChannels.liveAerationId,
+      channelName: NotificationChannels.liveAerationName,
+      payload: 'live_aeration:${bottleId ?? ""}',
+    );
+  }
 
   /// Show or update an ongoing live aeration chronometer notification on Android lockscreen.
   Future<void> showLiveAerationNotification({
@@ -395,10 +418,11 @@ class LocalNotificationService {
     }
   }
 
-  /// Cancel and dismiss the live lockscreen aeration chronometer.
+  /// Cancel and dismiss the live lockscreen aeration chronometer (and any scheduled finish alert).
   Future<void> stopLiveAerationNotification() async {
     try {
       await _plugin.cancel(id: liveAerationNotificationId);
+      await _plugin.cancel(id: liveAerationFinishedNotificationId);
       AppLogger.info('NOTIF', 'Live aeration notification stopped');
     } catch (e) {
         AppLogger.debug('NOTIF', 'Repli : $e');
@@ -414,7 +438,7 @@ class LocalNotificationService {
       await stopLiveAerationNotification();
       final vintageStr = vintage != null ? ' $vintage' : '';
       await showInstantNotification(
-        id: liveAerationNotificationId + 1,
+        id: liveAerationFinishedNotificationId,
         title: tr('✨ {wineName}{vintageStr} est prêt à servir !', '✨ {wineName}{vintageStr} is ready to serve!', {'wineName': wineName, 'vintageStr': vintageStr}),
         body: tr('L\'aération recommandée est terminée : le vin s\'est ouvert.', 'Aeration done: the wine has opened up.'),
         channelId: NotificationChannels.liveAerationId,
@@ -444,6 +468,12 @@ final Provider<LocalNotificationService> localNotificationServiceProvider = Prov
   // minutes.
   service.initialize(onSelectNotification: (reponse) {
     final charge = reponse.payload ?? '';
+    if (reponse.actionId == 'stop_aeration') {
+      try {
+        unawaited(ref.read(activeAerationTimerProvider.notifier).stop());
+      } catch (_) {}
+      return;
+    }
     if (charge.startsWith('tasting_reminder:') || charge == 'batch_tasting_reminder') {
       Future<void>.delayed(const Duration(milliseconds: 300), () {
         try {

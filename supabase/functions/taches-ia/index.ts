@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
+import { sonderDomaineServeur, estUrlPubliqueSure } from './fiche_domaine.ts'
 
 // Les petites tâches IA de l'app, côté serveur (V2.3 · C2). Fichier autonome : il se déploie
 // d'un seul fichier depuis l'éditeur du Dashboard.
@@ -1313,16 +1314,19 @@ async function chercherLesCepages(supabase: any, corps: any): Promise<Response> 
     if (error) console.warn('Cépages non gardés :', error.message)
   }
 
-  // 1. Le cache commun. Un vin cherché en vain se recherche après trente jours — trois, si
-  //    la recherche n'avait pas eu lieu.
+  // 1. Le cache commun : uniquement les entrées issues du catalogue ou d'une fiche officielle
+  //    du domaine (Lot B + Lot C, 13/12 : jamais de résultat Google Search redistribué).
   if (serveur) {
     try {
-      const { data } = await serveur.from('cepages_des_vins').select('cepages, methode, source, trouve_le, recherche_faite').eq('cle', cle).maybeSingle()
+      const { data } = await serveur.from('cepages_des_vins')
+        .select('cepages, methode, source, trouve_le, recherche_faite')
+        .eq('cle', cle)
+        .in('methode', ['catalogue', 'fiche_domaine'])
+        .maybeSingle()
       if (data) {
         const trouves = cepagesPropres(data.cepages)
-        const delai = data.recherche_faite === false && trouves.length === 0 ? TROIS_JOURS : TRENTE_JOURS
-        const recent = Date.now() - new Date(data.trouve_le).getTime() < delai
-        if (trouves.length > 0 || recent) return rendre(trouves, 'cache', data.source ?? null, { depuis: data.methode })
+        const recent = Date.now() - new Date(data.trouve_le).getTime() < TRENTE_JOURS
+        if (trouves.length > 0 && recent) return rendre(trouves, 'cache', data.source ?? null, { depuis: data.methode })
       }
     } catch (e) {
       console.warn('Cache des cépages illisible :', e instanceof Error ? e.message : e)
@@ -1330,21 +1334,43 @@ async function chercherLesCepages(supabase: any, corps: any): Promise<Response> 
   }
 
   // 2. Une fiche du catalogue du même vin qui a déjà ses cépages (un scan d'étiquette, une
-  //    fiche décrite) : tous millésimes, les cépages d'une cuvée changent peu.
+  //    fiche décrite ou vérifiée sur le site du domaine) : tous millésimes.
+  let domaineUrlCatalogue: string | null = null
   if (serveur) {
     try {
       const motif = nom.replace(/[\\%_]/g, (c) => `\\${c}`)
-      // Seulement les fiches que le serveur a décrites : une fiche écrite par une personne ne doit
-      // pas pouvoir dicter les cépages montrés aux autres.
-      const { data: fiches } = await serveur.from('wines').select('name, producer, grapes')
+      const { data: fiches } = await serveur.from('wines').select('name, producer, grapes, external_links')
         .eq('decrite_par_serveur', true).ilike('name', motif).limit(20)
-      const meme = (fiches ?? []).find((f: any) => cleDuVin(f.producer ?? '', f.name ?? '') === cle && cepagesPropres(f.grapes).length > 0)
+      const meme = (fiches ?? []).find((f: any) => cleDuVin(f.producer ?? '', f.name ?? '') === cle)
       if (meme) {
-        const trouves = cepagesPropres(meme.grapes)
-        return rendre(trouves, 'catalogue', null)
+        const fd = meme.external_links?.fiche_domaine
+        if (fd && typeof fd.url === 'string') domaineUrlCatalogue = fd.url
+        const cepagesFiche = cepagesPropres(fd?.cepages?.length ? fd.cepages : meme.grapes)
+        if (cepagesFiche.length > 0) {
+          const methode = fd?.cepages?.length ? 'fiche_domaine' : 'catalogue'
+          return rendre(cepagesFiche, methode, fd?.url ?? null)
+        }
       }
     } catch (e) {
       console.warn('Catalogue illisible pour les cépages :', e instanceof Error ? e.message : e)
+    }
+  }
+
+  // 2 bis. Lot C (13/12) : si le site officiel du domaine est connu, lecture directe vérifiée
+  //        (robots.txt + identité + cépages présents textuellement) : 0 € IA et partageable.
+  const urlDomaine = estUrlPubliqueSure(corps.domaine_url ?? domaineUrlCatalogue)
+  if (urlDomaine && producteur) {
+    try {
+      const fd = await sonderDomaineServeur(
+        { name: nom, producer: producteur, appellation: donnee(corps.appellation, 80) || null },
+        urlDomaine.href,
+      )
+      if (fd && fd.cepages.length > 0) {
+        await garderLaReponse(fd.cepages, 'fiche_domaine', fd.url, false)
+        return rendre(fd.cepages, 'fiche_domaine', fd.url)
+      }
+    } catch (e) {
+      console.warn('Lot C (cepages) indisponible :', e instanceof Error ? e.message : e)
     }
   }
 
@@ -1412,14 +1438,14 @@ Return strictly one JSON object, and nothing else: {"trouve": true, "cepages": [
     })
   }
   const methode = trouves.length === 0 ? 'inconnu' : n > 0 ? 'recherche' : 'connaissance'
-  // La source est une page que la recherche a vraiment lue, jamais une adresse écrite par le modèle.
-  // Et rien n'entre dans le cache commun sans elle : le reste ne vaut que pour cette réponse.
+  // Lot B (13/12) : un résultat issu de Google Search reste strictement privé à l'appelant et
+  // n'est jamais écrit dans le cache partagé `cepages_des_vins`.
   const source = trouves.length === 0 ? null : (sources[0]?.url ?? null)
-  if (sources.length > 0) await garderLaReponse(trouves, methode, source, n > 0)
   return json({
     tache: 'cepages',
     resultat: { cepages: trouves, methode, source },
     sources,
+    suggestions_google: n > 0 ? suggestionsDeLaRecherche(appel!.data) : null,
     modele: appel!.modele,
     couts,
   })
@@ -1595,52 +1621,9 @@ serve(avecLesCouts(async (req) => {
     if (!REGLAGES[tache]) return json({ error: 'tâche inconnue' }, 400)
     const langue = langueDe(corps.langue)
 
-    // Clé canonique du récit (partagée entre tous les utilisateurs, protégée contre l'empoisonnement).
-    let cleRecit: string | null = null
-    let peutEcraserRecit = parLeServeur
-    if (tache === 'recit_source') {
-      const nomRecit = donnee(corps.nom, 200)
-      const prodRecit = donnee(corps.producteur, 120)
-      const milRecit = entier(corps.millesime)
-      if (nomRecit.length >= 2) {
-        const base = cleDuVin(prodRecit, nomRecit)
-        cleRecit = (milRecit ? `${base}|${milRecit}` : base).slice(0, 320)
-      }
-      if (!peutEcraserRecit && corps.forcer === true && !appelantAnonyme) {
-        try {
-          const { data: estAdmin } = await supabase.rpc('est_admin')
-          peutEcraserRecit = estAdmin === true
-        } catch (_) { /* non admin */ }
-      }
-    }
-
-    // Cache partagé des récits sourcés (`public.recits_des_vins` par clé canonique) : 0 € d'IA dès le 2e lecteur.
-    // Seul un administrateur peut contourner le cache via `forcer: true` (anti-empoisonnement).
-    if (tache === 'recit_source' && cleRecit && !(corps.forcer === true && peutEcraserRecit)) {
-      try {
-        const { data: cache } = await supabase
-          .from('recits_des_vins')
-          .select('titre, terroir, histoire, verre, sources')
-          .eq('cle', cleRecit)
-          .eq('langue', langue)
-          .maybeSingle()
-        if (cache && (cache.terroir || cache.histoire || cache.verre)) {
-          return json({
-            tache: 'recit_source',
-            depuis: 'cache',
-            resultat: {
-              titre: cache.titre ?? '',
-              terroir: cache.terroir ?? '',
-              histoire: cache.histoire ?? '',
-              verre: cache.verre ?? '',
-            },
-            sources: Array.isArray(cache.sources) ? cache.sources : [],
-            modele: 'cache',
-            couts: [],
-          })
-        }
-      } catch (_) { /* table absente ou repli : on génère */ }
-    }
+    // Lot B (13/12) : les récits sourcés via Google Search (`recit_source`) appartiennent
+    // uniquement à l'appelant (affichés avec suggestions Google) et ne passent plus par le
+    // cache partagé `public.recits_des_vins`.
 
     const c = consigne(tache, corps, langue)
     if (c instanceof Response) return c
@@ -1737,33 +1720,6 @@ serve(avecLesCouts(async (req) => {
         elevage_type: elevageLu(resultat.elevage_type),
         elevage_months: elevageMoisLu(resultat.elevage_months),
         ...(Array.isArray(resultat.grapes) ? { grapes: apogeeCepages(resultat.grapes) } : {}),
-      }
-    }
-    // Alimenter le cache partagé `recits_des_vins` uniquement si sourcé (n > 0, sources non vides),
-    // contenu non vide, appelant non anonyme, et sans écraser un récit existant hors administrateur.
-    if (tache === 'recit_source' && cleRecit && !appelantAnonyme && n > 0 && sources.length > 0 &&
-        resultat && typeof resultat === 'object' && !Array.isArray(resultat)) {
-      const terroir = typeof resultat.terroir === 'string' ? resultat.terroir.trim().slice(0, 2000) : ''
-      const histoire = typeof resultat.histoire === 'string' ? resultat.histoire.trim().slice(0, 2000) : ''
-      const verre = typeof resultat.verre === 'string' ? resultat.verre.trim().slice(0, 2000) : ''
-      const cleServeur = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-      if (cleServeur && terroir && histoire && verre) {
-        try {
-          const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', cleServeur, { auth: { persistSession: false } })
-          const { error: errCache } = await admin.from('recits_des_vins').upsert({
-            cle: cleRecit,
-            langue,
-            titre: typeof resultat.titre === 'string' ? resultat.titre.trim().slice(0, 240) : '',
-            terroir,
-            histoire,
-            verre,
-            sources,
-            genere_le: new Date().toISOString(),
-          }, { onConflict: 'cle,langue', ignoreDuplicates: !peutEcraserRecit })
-          if (errCache) console.warn('recits_des_vins upsert refusé :', errCache.message)
-        } catch (err) {
-          console.warn('recits_des_vins upsert ignoré :', err instanceof Error ? err.message : err)
-        }
       }
     }
     return json({

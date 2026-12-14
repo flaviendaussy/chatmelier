@@ -56,6 +56,14 @@ assert.ok(!tachesIa.includes('garderLaVerification'),
   'taches-ia: garderLaVerification ne doit plus exister (aucune écriture verifier_apogee dans public.wines)')
 assert.ok(!tachesIa.includes('verificationRecente'),
   'taches-ia: verificationRecente ne doit plus redistribuer sources_web depuis public.wines')
+assert.ok(!tachesIa.includes("from('recits_des_vins')"),
+  'taches-ia: recit_source ne doit plus lire ni écrire dans le cache partagé recits_des_vins')
+assert.ok(tachesIa.includes(".in('methode', ['catalogue', 'fiche_domaine'])"),
+  'taches-ia: cepages_des_vins ne doit servir que catalogue ou fiche_domaine (jamais recherche Google)')
+assert.ok(!tachesIa.includes('if (sources.length > 0) await garderLaReponse'),
+  'taches-ia: cepages ne doit plus écrire les résultats Google Search dans cepages_des_vins')
+assert.ok(tachesIa.includes("from './fiche_domaine.ts'"),
+  'taches-ia: cepages doit s\'appuyer sur fiche_domaine.ts (Lot C)')
 assert.match(tachesIa, /suggestions_google:\s*suggestionsGoogle/,
   'taches-ia: doit retourner suggestions_google à l\'appelant')
 

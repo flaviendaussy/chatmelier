@@ -72,6 +72,22 @@ def main():
     sortie.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k != 'SUPABASE_ACCESS_TOKEN'}
     env.update(SUPABASE_URL=f'https://{PROJET}.supabase.co', SUPABASE_SERVICE_ROLE_KEY=cle, PYTHONUNBUFFERED='1')
+
+    if '--nettoyage-lot-b' in sys.argv[1:]:
+        args = [a for a in sys.argv[1:] if a != '--nettoyage-lot-b']
+        commande = ['node', 'tool/ci/nettoyer_lot_b_prod.mjs', *args]
+        processus = subprocess.Popen(commande, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        sorties = []
+        for ligne in processus.stdout:
+            propre = taire(ligne.rstrip('\n'))
+            print(propre, flush=True)
+            sorties.append(propre)
+        code = processus.wait()
+        if os.environ.get('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+                f.write('\n'.join(sorties) + '\n')
+        return code
+
     commande = [sys.executable, 'tool/recalculer_apogees_base.py', '--sortie', str(sortie), *sys.argv[1:]]
     processus = subprocess.Popen(commande, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     for ligne in processus.stdout:

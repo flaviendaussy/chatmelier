@@ -19,6 +19,7 @@ class RecitDuVin {
   final String histoire;
   final String verre;
   final List<({String titre, String url})> sources;
+  final Map<String, dynamic>? suggestionsGoogle;
 
   const RecitDuVin({
     required this.titre,
@@ -26,6 +27,7 @@ class RecitDuVin {
     required this.histoire,
     required this.verre,
     this.sources = const [],
+    this.suggestionsGoogle,
   });
 
   /// Ce que la voix lit.
@@ -39,13 +41,15 @@ class RecitDuVin {
         'histoire': histoire,
         'verre': verre,
         'sources': [for (final s in sources) {'titre': s.titre, 'url': s.url}],
+        if (suggestionsGoogle != null) 'suggestions_google': suggestionsGoogle,
       };
 
   /// Le récit rendu par le serveur ([resultat], [sources]) ou gardé sur le téléphone.
-  static RecitDuVin? lire(Object? resultat, [Object? sources]) {
+  static RecitDuVin? lire(Object? resultat, [Object? sources, Object? suggestionsGoogle]) {
     if (resultat is! Map) return null;
     String champ(String cle) => resultat[cle] is String ? (resultat[cle] as String).trim() : '';
     final brutes = sources ?? resultat['sources'];
+    final sugg = suggestionsGoogle ?? resultat['suggestions_google'];
     final recit = RecitDuVin(
       titre: champ('titre'),
       terroir: champ('terroir'),
@@ -58,6 +62,7 @@ class RecitDuVin {
               (titre: (s['titre'] is String && (s['titre'] as String).isNotEmpty) ? s['titre'] as String : s['url'] as String,
                   url: s['url'] as String),
       ],
+      suggestionsGoogle: sugg is Map ? Map<String, dynamic>.from(sugg) : null,
     );
     return recit.estVide ? null : recit;
   }
@@ -127,7 +132,7 @@ class ServiceDuRecit {
       delai: const Duration(seconds: 60),
     );
     if (!r.ok) return null;
-    final recit = RecitDuVin.lire(r.donnees!['resultat'], r.donnees!['sources']);
+    final recit = RecitDuVin.lire(r.donnees!['resultat'], r.donnees!['sources'], r.donnees!['suggestions_google']);
     if (recit == null) return null;
     try {
       await (await SharedPreferences.getInstance()).setString(cle, jsonEncode(recit.toJson()));

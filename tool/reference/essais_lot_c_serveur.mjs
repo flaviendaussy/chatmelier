@@ -79,10 +79,12 @@ assert.deepEqual(fiche.cepages, [{ name: 'Cabernet Sauvignon', pct: 75 }, { name
 assert.deepEqual(fiche.elevage, { type: 'barrique', mois: 18 })
 assert.match(fiche.garde_extrait ?? '', /Potentiel de garde/)
 
-// 4. Vérification du branchement dans scan-label/index.ts
+// 4. Vérification du branchement dans scan-label/index.ts et de la synchro avec taches-ia
 const scanLabel = readFileSync(join(root, 'supabase/functions/scan-label/index.ts'), 'utf8')
 assert.ok(scanLabel.includes("from './fiche_domaine.ts'"), 'scan-label doit importer fiche_domaine.ts')
 assert.ok(scanLabel.includes('"domaine_url"'), 'enrichPrompt doit demander domaine_url')
 assert.ok(scanLabel.includes('verifierFicheDomainePourCatalogue'), 'enrichirLeCatalogue doit lancer la vérification domaine en tâche de fond')
+const tachesFiche = readFileSync(join(root, 'supabase/functions/taches-ia/fiche_domaine.ts'), 'utf8')
+assert.equal(tachesFiche, srcTs, 'taches-ia/fiche_domaine.ts doit être identique à scan-label/fiche_domaine.ts')
 
 console.log('lot C serveur (SSRF, robots.txt, faits vérifiés, scan-label) : tous les essais passent')

@@ -10,6 +10,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/google_search_suggestions_bar.dart';
 import '../../cellar/domain/wine.dart';
 import '../data/recit_du_vin.dart';
 import '../domain/sommelier_storyteller_engine.dart';
@@ -400,6 +401,8 @@ class _SommelierStorytellerDialogState extends State<SommelierStorytellerDialog>
                             ),
                           ),
                       ],
+                      if (recit.suggestionsGoogle != null)
+                        GoogleSearchSuggestionsBar(suggestionsGoogle: recit.suggestionsGoogle),
                     ],
                   ),
           ),

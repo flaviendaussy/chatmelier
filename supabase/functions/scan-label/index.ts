@@ -1102,6 +1102,7 @@ function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Rec
 // réécrit la réponse : celle du 04/12 cassait une trentaine de bonnes fenêtres sur 37.
 type Reperes = {
   appellation?: string; groupe_d_appellation?: string; appellation_generique?: boolean; cuvee?: string; domaine?: string
+  aop_eu_id?: string; aop_eu_nom?: string; aop_eu_rendement_max_hl?: number
   cepages_de_la_cuvee?: boolean
   cepages?: string[]; elevage?: { contenant: string; mois: number; impose: boolean }
   fenetre?: { debut: number; fin: number; pic_debut: number; pic_fin: number }
@@ -1146,7 +1147,12 @@ const REPERES_MILLESIME: Record<string, string> = {
 /** Les repères en une consigne pour le modèle ; vide quand la base ne sait rien. */
 function texteDesReperes(r: Reperes): string {
   const lignes: string[] = []
-  if (r.appellation) lignes.push(`- Appellation: ${r.appellation}${r.appellation_generique ? ' (broad regional appellation)' : ''}`)
+  if (r.appellation) {
+    lignes.push(`- Appellation: ${r.appellation}${r.appellation_generique ? ' (broad regional appellation)' : ''}`)
+  } else if (r.aop_eu_nom) {
+    const rend = r.aop_eu_rendement_max_hl ? `, max legal yield ${r.aop_eu_rendement_max_hl} hl/ha` : ''
+    lignes.push(`- Official EU PDO appellation: ${r.aop_eu_nom} (${r.aop_eu_id ?? 'EU PDO'}${rend})`)
+  }
   if (r.cuvee) lignes.push(`- Known wine: ${r.cuvee}${r.domaine ? ` (${r.domaine})` : ''}`)
   if (r.cepages?.length) {
     lignes.push(r.cepages_de_la_cuvee
@@ -1176,7 +1182,7 @@ Start from this reference. Keep the grape varieties consistent with it unless yo
 
 /** Ce que les repères ont apporté, pour le journal `SCAN_AI` : la cuvée, l'appellation, ou rien. */
 function niveauDesReperes(r: Reperes): string {
-  return r.cuvee ? 'cuvée' : (r.appellation || r.groupe_d_appellation) && !r.appellation_generique ? 'appellation'
+  return r.cuvee ? 'cuvée' : ((r.appellation || r.groupe_d_appellation || r.aop_eu_id) && !r.appellation_generique) ? 'appellation'
     : r.fenetre || r.cepages?.length ? 'catégorie' : 'aucun'
 }
 // <<< Repères de la base <<<

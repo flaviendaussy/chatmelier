@@ -1,4 +1,5 @@
 import '../../../../shared/utils/sans_accents.dart';
+import 'aop_europe.dart';
 import 'regions_europe.dart';
 import 'regions_france.dart';
 import 'regions_iberie.dart';
@@ -6,6 +7,7 @@ import 'regions_italie.dart';
 import 'regions_nouveau_monde.dart';
 import 'wine_world_model.dart';
 
+export 'aop_europe.dart';
 export 'wine_world_model.dart';
 
 /// La base des régions viticoles — une seule, pour tous les usages.
@@ -137,7 +139,8 @@ class WineWorld {
   /// n'est pas un chablis.
   static bool appellationDansLeNom(String? nom, {String? pays}) {
     final r = region(appellation: nom, pays: pays);
-    return r != null && memePays(r.pays, pays);
+    if (r != null && memePays(r.pays, pays)) return true;
+    return AopEurope.appellationLueDans(nom, pays: pays) != null;
   }
 
   /// L'appellation telle que le nom l'écrit, et elle seule : « Côte-Rôtie » dans
@@ -146,7 +149,8 @@ class WineWorld {
   /// (« Albariño ») n'est pas une appellation. Nulle si le nom n'en porte aucune.
   static String? appellationLueDans(String? nom, {String? pays}) {
     final r = region(appellation: nom, pays: pays);
-    if (nom == null || r == null || !memePays(r.pays, pays)) return null;
+    if (nom == null) return null;
+    if (r == null || !memePays(r.pays, pays)) return AopEurope.appellationLueDans(nom, pays: pays);
     final mots = _mots.allMatches(nom).toList();
     final normes = [for (final m in mots) _norm(m.group(0))];
     final n = _parRegion[r]!;
@@ -165,7 +169,7 @@ class WineWorld {
         if (lue == null || texte.length > lue.length) lue = texte;
       }
     }
-    return lue;
+    return lue ?? AopEurope.appellationLueDans(nom, pays: pays);
   }
 
   /// Le pays d'une appellation ou d'une région nommée, quand le nom ne laisse aucun doute :
@@ -198,7 +202,7 @@ class WineWorld {
       if (trouves.length == 1) return trouves.single;
       if (trouves.length > 1) return null;
     }
-    return null;
+    return AopEurope.paysDe(appellation: appellation, region: region);
   }
 
   static const _aliasPartages = {'cremant', 'vin mousseux', 'central valley'};
@@ -239,6 +243,20 @@ class WineWorld {
     'canada': 'canada',
     'united states of america': 'etats unis', 'u s a': 'etats unis',
     'scotland': 'angleterre', 'wales': 'angleterre',
+    // Pays viticoles UE de l'inventaire AOP européen (Candiago 2022 / eAmbrosia).
+    'portugal': 'portugal',
+    'romania': 'roumanie', 'rumania': 'roumanie', 'romenia': 'roumanie',
+    'bulgaria': 'bulgarie',
+    'croatia': 'croatie', 'croacia': 'croatie', 'croazia': 'croatie', 'hrvatska': 'croatie',
+    'slovenia': 'slovenie', 'eslovenia': 'slovenie',
+    'czechia': 'republique tcheque', 'czech republic': 'republique tcheque', 'tchequie': 'republique tcheque',
+    'slovakia': 'slovaquie', 'eslovaquia': 'slovaquie', 'slovacchia': 'slovaquie',
+    'belgium': 'belgique', 'belgica': 'belgique', 'belgio': 'belgique',
+    'netherlands': 'pays bas', 'hollande': 'pays bas', 'paises bajos': 'pays bas', 'paesi bassi': 'pays bas',
+    'cyprus': 'chypre', 'chipre': 'chypre', 'cipro': 'chypre',
+    'malta': 'malte',
+    'denmark': 'danemark', 'dinamarca': 'danemark', 'danimarca': 'danemark',
+    'luxembourg': 'luxembourg', 'luxemburgo': 'luxembourg', 'lussemburgo': 'luxembourg',
   };
 
   /// La référence nommée qui correspond à ce vin, s'il y en a une.

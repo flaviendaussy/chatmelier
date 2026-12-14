@@ -1,5 +1,5 @@
 import '../../../../shared/utils/sans_accents.dart';
-import '../wine_world/wine_world.dart' show WineWorld;
+import '../wine_world/wine_world.dart' show AopEurope, WineWorld;
 import 'vins_connus_bordeaux_sud_ouest.dart';
 import 'vins_connus_bourgogne_est.dart';
 import 'vins_connus_champagne_loire_alsace.dart';
@@ -289,6 +289,17 @@ class VinsConnus {
     final couleur = couleurDe(type);
     if (couleur == _pasUnVin) return const [];
     final a = VinsConnus.appellation(appellation: appellation, nom: nom, region: region, pays: pays);
+    if (a != null && !a.generique) {
+      final ceps = a.cepagesPour(couleur);
+      if (ceps.isNotEmpty) return ceps;
+    }
+    // Repli réglementaire européen (1 177 AOP UE, Candiago 2022 CC0) avant les mentions régionales génériques :
+    // couvre ex. Côte Roannaise (Gamay), Châteaumeillant (Gamay, Pinot Noir), Rapsani (Xinomavro…), Kremstal…
+    final aop = AopEurope.trouver(appellation: appellation, nom: nom, region: region, pays: pays);
+    if (aop != null) {
+      final cepsAop = aop.cepagesPour(couleur);
+      if (cepsAop.isNotEmpty) return cepsAop;
+    }
     return a?.cepagesPour(couleur) ?? const [];
   }
 

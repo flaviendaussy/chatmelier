@@ -86,6 +86,15 @@ assert.match(consignePibarnon, /Keep the drinking window close to it/)
 assert.doesNotMatch(consignePibarnon, /not for this estate/)
 assert.match(consignePibarnon, /Typical, not known for this bottle/)
 
+// Inventaire AOP européennes (Candiago 2022 CC0 + eAmbrosia) : une AOP UE hors régions calibrées
+// reçoit son identifiant officiel, son rendement maximal et ses cépages focalisés.
+const roannaise = m.reperesDeLaBase({ name: 'Domaine Sérol', appellation: 'Côte Roannaise', country: 'France',
+  wine_type: 'red', vintage: 2022 })
+assert.equal(roannaise.aop_eu_id, 'PDO-FR-A0201')
+assert.equal(m.niveauDesReperes(roannaise), 'appellation')
+assert.match(m.texteDesReperes(roannaise), /Official EU PDO appellation: Côte Roannaise \(PDO-FR-A0201, max legal yield 66 hl\/ha\)/)
+assert.match(m.texteDesReperes(roannaise), /Gamay/)
+
 // Une lecture abîmée ne casse rien.
 assert.deepEqual(m.reperesDeLaBase(null), {})
 assert.deepEqual(m.reperesDeLaBase({ name: { injecte: true }, vintage: 'deux mille' }), {})

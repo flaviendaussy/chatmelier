@@ -1,0 +1,738 @@
+{
+  "PDO-BG-A0370": {
+    "names": [
+      "Върбица"
+    ],
+    "transcriptions": [
+      "Varbitsa"
+    ]
+  },
+  "PDO-BG-A0420": {
+    "names": [
+      "Павликени"
+    ],
+    "transcriptions": [
+      "Pavlikeni"
+    ]
+  },
+  "PDO-BG-A0013": {
+    "names": [
+      "Сакар"
+    ],
+    "transcriptions": [
+      "Sakar"
+    ]
+  },
+  "PDO-BG-A0360": {
+    "names": [
+      "Лозица"
+    ],
+    "transcriptions": [
+      "Lozitsa"
+    ]
+  },
+  "PDO-BG-A0430": {
+    "names": [
+      "Поморие"
+    ],
+    "transcriptions": [
+      "Pomorie"
+    ]
+  },
+  "PDO-BG-A0382": {
+    "names": [
+      "Ново село"
+    ],
+    "transcriptions": [
+      "Novo Selo"
+    ]
+  },
+  "PDO-BG-A0951": {
+    "names": [
+      "Лясковец"
+    ],
+    "transcriptions": [
+      "Lyaskovets"
+    ]
+  },
+  "PDO-BG-A0946": {
+    "names": [
+      "Хърсово"
+    ],
+    "transcriptions": [
+      "Harsovo"
+    ]
+  },
+  "PDO-BG-A0885": {
+    "names": [
+      "Велики Преслав"
+    ],
+    "transcriptions": [
+      "Veliki Preslav"
+    ]
+  },
+  "PDO-BG-A0944": {
+    "names": [
+      "Брестник"
+    ],
+    "transcriptions": [
+      "Brestnik"
+    ]
+  },
+  "PDO-BG-A0877": {
+    "names": [
+      "Асеновград"
+    ],
+    "transcriptions": [
+      "Asenovgrad"
+    ]
+  },
+  "PDO-BG-A0881": {
+    "names": [
+      "Евксиноград"
+    ],
+    "transcriptions": [
+      "Evksinograd"
+    ]
+  },
+  "PDO-BG-A0956": {
+    "names": [
+      "Ловеч"
+    ],
+    "transcriptions": [
+      "Lovech"
+    ]
+  },
+  "PDO-BG-A0955": {
+    "names": [
+      "Враца"
+    ],
+    "transcriptions": [
+      "Vratsa"
+    ]
+  },
+  "PDO-BG-A0957": {
+    "names": [
+      "Свищов"
+    ],
+    "transcriptions": [
+      "Svishtov"
+    ]
+  },
+  "PDO-BG-A0985": {
+    "names": [
+      "Болярово"
+    ],
+    "transcriptions": [
+      "Bolyarovo"
+    ]
+  },
+  "PDO-BG-A0952": {
+    "names": [
+      "Драгоево"
+    ],
+    "transcriptions": [
+      "Dragoevo"
+    ]
+  },
+  "PDO-BG-A0997": {
+    "names": [
+      "Шумен"
+    ],
+    "transcriptions": [
+      "Shumen"
+    ]
+  },
+  "PDO-BG-A1018": {
+    "names": [
+      "Сухиндол"
+    ],
+    "transcriptions": [
+      "Suhindol"
+    ]
+  },
+  "PDO-BG-A1031": {
+    "names": [
+      "Нови Пазар"
+    ],
+    "transcriptions": [
+      "Novi Pazar"
+    ]
+  },
+  "PDO-BG-A1006": {
+    "names": [
+      "Сандански"
+    ],
+    "transcriptions": [
+      "Sandanski"
+    ]
+  },
+  "PDO-BG-A1008": {
+    "names": [
+      "Славянци"
+    ],
+    "transcriptions": [
+      "Slavyantsi"
+    ]
+  },
+  "PDO-BG-A1032": {
+    "names": [
+      "Варна"
+    ],
+    "transcriptions": [
+      "Varna"
+    ]
+  },
+  "PDO-BG-A1030": {
+    "names": [
+      "Хан Крум"
+    ],
+    "transcriptions": [
+      "Khan Krum"
+    ]
+  },
+  "PDO-BG-A1044": {
+    "names": [
+      "Карлово"
+    ],
+    "transcriptions": [
+      "Karlovo"
+    ]
+  },
+  "PDO-BG-A1177": {
+    "names": [
+      "Любимец"
+    ],
+    "transcriptions": [
+      "Lyubimets"
+    ]
+  },
+  "PDO-BG-A1043": {
+    "names": [
+      "Хасково"
+    ],
+    "transcriptions": [
+      "Haskovo"
+    ]
+  },
+  "PDO-BG-A1047": {
+    "names": [
+      "Ивайловград"
+    ],
+    "transcriptions": [
+      "Ivaylovgrad"
+    ]
+  },
+  "PDO-BG-A1175": {
+    "names": [
+      "Карнобат"
+    ],
+    "transcriptions": [
+      "Karnobat"
+    ]
+  },
+  "PDO-BG-A1179": {
+    "names": [
+      "Ямбол"
+    ],
+    "transcriptions": [
+      "Yambol"
+    ]
+  },
+  "PDO-BG-A1182": {
+    "names": [
+      "Пазарджик"
+    ],
+    "transcriptions": [
+      "Pazardzhik"
+    ]
+  },
+  "PDO-BG-A1185": {
+    "names": [
+      "Септември"
+    ],
+    "transcriptions": [
+      "Septemvri"
+    ]
+  },
+  "PDO-BG-A1190": {
+    "names": [
+      "Сливен"
+    ],
+    "transcriptions": [
+      "Sliven"
+    ]
+  },
+  "PDO-BG-A1297": {
+    "names": [
+      "Пловдив"
+    ],
+    "transcriptions": [
+      "Plovdiv"
+    ]
+  },
+  "PDO-BG-A1344": {
+    "names": [
+      "Оряховица"
+    ],
+    "transcriptions": [
+      "Oryahovitsa"
+    ]
+  },
+  "PDO-BG-A1314": {
+    "names": [
+      "Монтана"
+    ],
+    "transcriptions": [
+      "Montana"
+    ]
+  },
+  "PDO-BG-A1391": {
+    "names": [
+      "Шивачево"
+    ],
+    "transcriptions": [
+      "Shivachevo"
+    ]
+  },
+  "PDO-BG-A1392": {
+    "names": [
+      "Черноморски район"
+    ],
+    "transcriptions": [
+      "Chernomorski rayon"
+    ]
+  },
+  "PDO-BG-A1346": {
+    "names": [
+      "Видин"
+    ],
+    "transcriptions": [
+      "Vidin"
+    ]
+  },
+  "PDO-BG-A1347": {
+    "names": [
+      "Южно Черноморие"
+    ],
+    "transcriptions": [
+      "Yuzhno chernomorie"
+    ]
+  },
+  "PDO-BG-A1393": {
+    "names": [
+      "Хисаря"
+    ],
+    "transcriptions": [
+      "Hisarya"
+    ]
+  },
+  "PDO-BG-A1394": {
+    "names": [
+      "Стара Загора"
+    ],
+    "transcriptions": [
+      "Stara Zagora"
+    ]
+  },
+  "PDO-BG-A1474": {
+    "names": [
+      "Перущица"
+    ],
+    "transcriptions": [
+      "Perushtitsa"
+    ]
+  },
+  "PDO-BG-A1472": {
+    "names": [
+      "Мелник"
+    ],
+    "transcriptions": [
+      "Melnik"
+    ]
+  },
+  "PDO-BG-A1441": {
+    "names": [
+      "Лом"
+    ],
+    "transcriptions": [
+      "Lom"
+    ]
+  },
+  "PDO-BG-A1439": {
+    "names": [
+      "Търговище"
+    ],
+    "transcriptions": [
+      "Targovishte"
+    ]
+  },
+  "PDO-BG-A1425": {
+    "names": [
+      "Русе"
+    ],
+    "transcriptions": [
+      "Ruse"
+    ]
+  },
+  "PDO-BG-A1473": {
+    "names": [
+      "Долината на Струма"
+    ],
+    "transcriptions": [
+      "Dolinata na Struma"
+    ]
+  },
+  "PDO-BG-A1477": {
+    "names": [
+      "Плевен"
+    ],
+    "transcriptions": [
+      "Pleven"
+    ]
+  },
+  "PDO-CY-A1623": {
+    "names": [
+      "Κρασοχώρια Λεμεσού - Αφάμης"
+    ],
+    "transcriptions": [
+      "Krasochoria Lemesou - Afamis"
+    ]
+  },
+  "PDO-BG-A1494": {
+    "names": [
+      "Нова Загора"
+    ],
+    "transcriptions": [
+      "Nova Zagora"
+    ]
+  },
+  "PDO-CY-A1622": {
+    "names": [
+      "Κουμανδαρία"
+    ],
+    "transcriptions": [
+      "Koumandaria"
+    ]
+  },
+  "PDO-BG-A1489": {
+    "names": [
+      "Сунгурларе"
+    ],
+    "transcriptions": [
+      "Sungurlare"
+    ]
+  },
+  "PDO-BG-A1487": {
+    "names": [
+      "Стамболово"
+    ],
+    "transcriptions": [
+      "Stambolovo"
+    ]
+  },
+  "PDO-CY-A1624": {
+    "names": [
+      "Κρασοχώρια Λεμεσού - Λαόνα"
+    ],
+    "transcriptions": [
+      "Krasochoria Lemesou - Laona"
+    ]
+  },
+  "PDO-CY-A1626": {
+    "names": [
+      "Λαόνα Ακάμα"
+    ],
+    "transcriptions": [
+      "Laona Akama"
+    ]
+  },
+  "PDO-CY-A1625": {
+    "names": [
+      "Βουνί Παναγιάς – Αμπελίτης"
+    ],
+    "transcriptions": [
+      "Vouni Panagias - Ampelitis"
+    ]
+  },
+  "PDO-CY-A1627": {
+    "names": [
+      "Πιτσιλιά"
+    ],
+    "transcriptions": [
+      "Pitsilia"
+    ]
+  },
+  "PDO-CY-A1628": {
+    "names": [
+      "Κρασοχώρια Λεμεσού"
+    ],
+    "transcriptions": [
+      "Krasochoria Lemesou"
+    ]
+  },
+  "PDO-GR-A0116": {
+    "names": [
+      "Ραψάνη"
+    ],
+    "transcriptions": [
+      "Rapsani"
+    ]
+  },
+  "PDO-GR-A1048": {
+    "names": [
+      "Μαυροδάφνη Πατρών"
+    ],
+    "transcriptions": [
+      "Mavrodafni Patron"
+    ]
+  },
+  "PDO-GR-A1065": {
+    "names": [
+      "Σαντορίνη"
+    ],
+    "transcriptions": [
+      "Santorini"
+    ]
+  },
+  "PDO-GR-A1096": {
+    "names": [
+      "Πλαγιές Μελίτωνα"
+    ],
+    "transcriptions": [
+      "Playies Melitona"
+    ]
+  },
+  "PDO-GR-A1055": {
+    "names": [
+      "Μαυροδάφνη Κεφαλληνίας"
+    ],
+    "transcriptions": [
+      "Mavrodafni Kefallinias"
+    ]
+  },
+  "PDO-GR-A1087": {
+    "names": [
+      "Μοσχάτο Πατρών"
+    ],
+    "transcriptions": [
+      "Moschato Patron"
+    ]
+  },
+  "PDO-GR-A1239": {
+    "names": [
+      "Πάτρα"
+    ],
+    "transcriptions": [
+      "Patra"
+    ]
+  },
+  "PDO-GR-A1240": {
+    "names": [
+      "Ρομπόλα Κεφαλληνίας"
+    ],
+    "transcriptions": [
+      "Robola Kefallinias"
+    ]
+  },
+  "PDO-GR-A1316": {
+    "names": [
+      "Μοσχάτος Ρίου Πάτρας"
+    ],
+    "transcriptions": [
+      "Moschatos Riou Patras"
+    ]
+  },
+  "PDO-GR-A1251": {
+    "names": [
+      "Γουμένισσα"
+    ],
+    "transcriptions": [
+      "Goumenissa"
+    ]
+  },
+  "PDO-GR-A1340": {
+    "names": [
+      "Αρχάνες"
+    ],
+    "transcriptions": [
+      "Arhanes"
+    ]
+  },
+  "PDO-GR-A1253": {
+    "names": [
+      "Μεσενικόλα"
+    ],
+    "transcriptions": [
+      "Mesenikola"
+    ]
+  },
+  "PDO-GR-A1390": {
+    "names": [
+      "Δαφνές"
+    ],
+    "transcriptions": [
+      "Dafnes"
+    ]
+  },
+  "PDO-GR-A1395": {
+    "names": [
+      "Αμύνταιο"
+    ],
+    "transcriptions": [
+      "Amynteo"
+    ]
+  },
+  "PDO-GR-A1432": {
+    "names": [
+      "Μοσχάτος Λήμνου"
+    ],
+    "transcriptions": [
+      "Moschatos Limnou"
+    ]
+  },
+  "PDO-GR-A1401": {
+    "names": [
+      "Πεζά"
+    ],
+    "transcriptions": [
+      "Peza"
+    ]
+  },
+  "PDO-GR-A1484": {
+    "names": [
+      "Αγχίαλος"
+    ],
+    "transcriptions": [
+      "Anchialos"
+    ]
+  },
+  "PDO-GR-A1532": {
+    "names": [
+      "Ζίτσα"
+    ],
+    "transcriptions": [
+      "Zitsa"
+    ]
+  },
+  "PDO-GR-A1554": {
+    "names": [
+      "Μαντινεία"
+    ],
+    "transcriptions": [
+      "Mantinia"
+    ]
+  },
+  "PDO-GR-A1533": {
+    "names": [
+      "Μονεμβασία- Malvasia"
+    ],
+    "transcriptions": [
+      "Monemvasia - Malvasia"
+    ]
+  },
+  "PDO-GR-A1564": {
+    "names": [
+      "Σάμος"
+    ],
+    "transcriptions": [
+      "Samos"
+    ]
+  },
+  "PDO-GR-A1566": {
+    "names": [
+      "Μοσχάτος Κεφαλληνίας"
+    ],
+    "transcriptions": [
+      "Moschato Kefallinias"
+    ]
+  },
+  "PDO-GR-A1567": {
+    "names": [
+      "Μοσχάτος Ρόδου"
+    ],
+    "transcriptions": [
+      "Moschato Rodou"
+    ]
+  },
+  "PDO-GR-A1570": {
+    "names": [
+      "Πάρος"
+    ],
+    "transcriptions": [
+      "Paros"
+    ]
+  },
+  "PDO-GR-A1607": {
+    "names": [
+      "Malvasia Πάρος"
+    ],
+    "transcriptions": [
+      "Malvasia Paros"
+    ]
+  },
+  "PDO-GR-A1573": {
+    "names": [
+      "Νεμέα"
+    ],
+    "transcriptions": [
+      "Nemea"
+    ]
+  },
+  "PDO-GR-A1608": {
+    "names": [
+      "Malvasia Σητείας"
+    ],
+    "transcriptions": [
+      "Malvasia Sitia"
+    ]
+  },
+  "PDO-GR-A1612": {
+    "names": [
+      "Ρόδος"
+    ],
+    "transcriptions": [
+      "Rodos"
+    ]
+  },
+  "PDO-GR-A1613": {
+    "names": [
+      "Σητεία"
+    ],
+    "transcriptions": [
+      "Sitia"
+    ]
+  },
+  "PDO-GR-A1610": {
+    "names": [
+      "Νάουσα"
+    ],
+    "transcriptions": [
+      "Naoussa"
+    ]
+  },
+  "PDO-GR-A1615": {
+    "names": [
+      "Χάνδακας - Candia"
+    ],
+    "transcriptions": [
+      "Handakas - Candia"
+    ]
+  },
+  "PDO-GR-A1614": {
+    "names": [
+      "Λήμνος"
+    ],
+    "transcriptions": [
+      "Limnos"
+    ]
+  },
+  "PDO-GR-A1617": {
+    "names": [
+      "Malvasia Χάνδακας-Candia"
+    ],
+    "transcriptions": [
+      "Malvasia Handakas - Candia"
+    ]
+  }
+}

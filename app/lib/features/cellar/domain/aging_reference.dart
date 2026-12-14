@@ -205,9 +205,15 @@ class AgingReference {
     List<String> cepages = const [],
   }) {
     final couleur = _couleurDe(type);
-    return regionDe(pays: pays, region: region, sousRegion: sousRegion, appellation: appellation, cepages: cepages)
-            ?.longevitePour(couleur) ??
-        _parCouleur[couleur];
+    final reg = regionDe(pays: pays, region: region, sousRegion: sousRegion, appellation: appellation, cepages: cepages);
+    if (reg != null) {
+      final p = reg.longevitePour(couleur);
+      if (p != null) return p;
+    }
+    // Repli réglementaire européen (1 177 AOP UE) : catégorie officielle + rendement maximal du cahier des charges.
+    final aop = AopEurope.trouver(appellation: appellation, region: '${region ?? ''} ${sousRegion ?? ''}', pays: pays);
+    if (aop != null) return AopEurope.profilDeGarde(aop, couleur);
+    return _parCouleur[couleur];
   }
 
   /// La région de la base où se range ce vin, sans jamais la deviner par le cépage (04/12) : un IGP du

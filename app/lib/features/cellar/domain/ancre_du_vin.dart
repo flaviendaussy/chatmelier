@@ -55,6 +55,12 @@ class AncreDuVin {
       sortie[sonNom.isNotEmpty && surLEtiquette.contains(' $sonNom ') ? 'appellation' : 'groupe_d_appellation'] = app.nom;
       sortie['appellation_generique'] = app.generique;
     }
+    final aopEu = AopEurope.trouver(appellation: appellation, nom: nom, region: region, pays: pays);
+    if (aopEu != null) {
+      sortie['aop_eu_id'] = aopEu.pdoId;
+      sortie['aop_eu_nom'] = aopEu.nom;
+      if (aopEu.rendementMaxHl != null) sortie['aop_eu_rendement_max_hl'] = aopEu.rendementMaxHl;
+    }
     if (trouve != null) {
       sortie['cuvee'] = trouve.vin.nom;
       if (trouve.vin.de != null) sortie['domaine'] = trouve.vin.de;

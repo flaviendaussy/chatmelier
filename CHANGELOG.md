@@ -2,6 +2,20 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.27.0+103] — 2026-12-18 — 1 177 AOP européennes & radar 100 % cave
+
+> Couverture viticole étendue à 1 177 appellations européennes protégées (AOP), suggestions du radar strictement limitées aux bouteilles de votre cave, et finitions multilingues sur les cartes de préférences.
+
+### 🍷 Ce qui change pour vous
+- **1 177 appellations européennes reconnues** : Chatmelier s'appuie désormais sur l'inventaire complet des AOP viticoles européennes (France, Italie, Espagne, Portugal, Allemagne, Autriche, Grèce, Bulgarie, Chypre, Europe centrale…) pour mieux identifier cépages et potentiel de garde dès le scan.
+- **Suggestions du radar 100 % cave** : la section *« Dans votre cave, pour préciser votre carte »* ne propose désormais strictement que des bouteilles que vous possédez réellement en cave (jusqu'à 3 bouteilles d'appellations distinctes), sans jamais suggérer de vins extérieurs et sans répéter le nom du domaine.
+- **Préférences plus claires dans toutes les langues** : traduction complète des aversions apprises et des régions françaises (anglais, espagnol, italien), fin des pastilles régionales en double (ex. Loire) et titre *« Vos préférences »* pour votre profil principal.
+
+### 🔧 Sous le capot
+- `AopEurope` (`aop_europe.dart`, `aop_europe.g.dart`, `generer_aop_europe.py` — Candiago 2022 CC0 + eAmbrosia CC BY 4.0) branché en repli dans `WineWorld`, `VinsConnus`, `AgingReference`, `AncreDuVin` et `scan-label/ancre_du_vin.js`.
+- `ExplorationDeLaCarte.proposer` & `aExplorerProvider` : filtrage strict `enCave == true` (suppression de `_vinsConnusPlacesProvider` / `compute` inutile) et déduplication producteur/nom dans `_detail`.
+- `valeurs_rangees.dart` (`valeursAfficheesUniques` + 24 nouvelles clés ES/IT → 5 232/5 232), appliqué sur `TasteProfileRadarScreen`, `TasteProfilesDialog` et `FriendTasteCardSheet`.
+
 ## [v1.26.0+102] — 2026-12-14 — Chrono d'aération dans l'app, acuité expliquée & fiabilité
 
 > Retours du 13/12 : chrono d'aération persistant avec réaffichage de la notification, score d'acuité sensorielle expliqué axe par axe (100 % atteignable), voisinage Palais V3 plus juste en œnologie, correctif crash scan et console fondateur ×90 plus rapide.

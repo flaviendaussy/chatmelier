@@ -2,12 +2,10 @@ import 'dart:math' as math;
 
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/sans_accents.dart';
-import '../../cellar/domain/vins_connus/vins_connus.dart';
 import '../../cellar/domain/wine.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'carte_des_gouts.dart';
 import 'palais.dart';
-import 'taste_profile.dart';
 
 /// Un vin à goûter pour préciser la carte des goûts : tout porte à croire qu'il plaira,
 /// et il ne ressemble à aucun de ceux qu'on a goûtés.
@@ -73,7 +71,7 @@ typedef VinCandidat = ({String nom, String? detail, String groupe, bool enCave, 
 class ExplorationDeLaCarte {
   ExplorationDeLaCarte._();
 
-  /// Les meilleurs candidats : d'abord de la cave ([maxCave] au plus), puis d'ailleurs.
+  /// Les meilleurs candidats présents dans la cave (18/12 — jamais de vins hors cave).
   /// [dejaGoutes] : les noms des vins du journal, qu'on ne repropose pas.
   static List<VinAExplorer> proposer(
     Map<String, AxeDeLaCarte> carte, {
@@ -81,7 +79,6 @@ class ExplorationDeLaCarte {
     required List<VinCandidat> candidats,
     Set<String> dejaGoutes = const {},
     int nombre = 3,
-    int maxCave = 2,
   }) {
     final axes = [
       for (final a in AxesDuPalais.duRadar(famille))
@@ -107,6 +104,7 @@ class ExplorationDeLaCarte {
     final vus = <String>{};
     final notes = <(VinAExplorer, String)>[];
     for (final c in candidats) {
+      if (!c.enCave) continue;
       final nom = _norm(c.nom);
       if (nom.isEmpty || noms.contains(nom) || !vus.add(nom)) continue;
       var somme = 0.0;
@@ -174,16 +172,13 @@ class ExplorationDeLaCarte {
       ));
     }
     notes.sort((a, b) => b.$1.score.compareTo(a.$1.score));
-    // Un vin par appellation : trois Gattinara n'apprennent pas plus qu'un.
+    // Un vin par appellation : trois bouteilles de la même appellation n'apprennent pas plus qu'une.
     final groupes = <String>{};
-    final retenus = [for (final (v, g) in notes) if (groupes.add(g)) v];
-    final deLaCave = retenus.where((v) => v.enCave).take(maxCave).toList();
-    final ailleurs = retenus.where((v) => !v.enCave).take(math.max(0, nombre - deLaCave.length));
-    return [...deLaCave, ...ailleurs];
+    return [for (final (v, g) in notes) if (groupes.add(g)) v].take(nombre).toList();
   }
 
   /// Un vin, placé sur les axes du palais (0–10) le jour [le].
-  static VinCandidat candidat(Wine vin, {bool enCave = false, DateTime? le}) {
+  static VinCandidat candidat(Wine vin, {bool enCave = true, DateTime? le}) {
     final profil = ProfilDuVin.deLaCave(vin, le: le);
     return (
       nom: vin.name,
@@ -197,35 +192,30 @@ class ExplorationDeLaCarte {
     );
   }
 
-  /// Les vins de la base des vins connus (deux mille, les cuvées qui fixent leur
-  /// appellation), gardés une fois pour toutes.
-  static List<Wine> vinsConnus() => _connus ??= [
-        for (final app in VinsConnus.appellations)
-          for (final v in app.vins)
-            Wine(
-              id: 'connu:${app.nom}:${v.nom}',
-              name: v.nom,
-              producer: v.de,
-              type: v.couleur,
-              country: app.pays,
-              region: '',
-              appellation: app.generique ? null : app.nom,
-              grapes: [for (final c in v.cepages) Grape(name: c)],
-            ),
-      ];
-  static List<Wine>? _connus;
-
-  /// Les vins connus d'une famille, placés : deux mille estimations, une demi-seconde —
-  /// à faire hors de l'écran (`compute`), une fois par famille.
-  static List<VinCandidat> vinsConnusPlaces(String famille) => [
-        for (final w in vinsConnus())
-          if (TasteProfile.familleDe(w.type) == famille) candidat(w),
-      ];
+  /// Vrai si [texte] commence par [prefixe] suivi d'une fin de mot (ex. producteur
+  /// « Château Mayne Laborie (Philippe Lhermite) » pour le vin « Château Mayne Laborie »).
+  static bool _commenceParMot(String texte, String prefixe) {
+    if (prefixe.length < 4 || !texte.startsWith(prefixe)) return false;
+    if (texte.length == prefixe.length) return true;
+    final c = texte.codeUnitAt(prefixe.length);
+    final estLettreOuChiffre = (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
+    return !estLettreOuChiffre;
+  }
 
   static String? _detail(Wine w) {
     final morceaux = [w.producer, w.appellation].whereType<String>().where((s) => s.trim().isNotEmpty);
     final nom = _norm(w.name);
-    final utiles = [for (final m in morceaux) if (!nom.contains(_norm(m))) m.trim()];
+    final utiles = <String>[];
+    final utilesNorm = <String>[];
+    for (final m in morceaux) {
+      final propre = m.trim();
+      final mNorm = _norm(propre);
+      if (mNorm.isEmpty) continue;
+      if (nom.contains(mNorm) || _commenceParMot(mNorm, nom)) continue;
+      if (utilesNorm.any((u) => u.contains(mNorm) || _commenceParMot(mNorm, u))) continue;
+      utiles.add(propre);
+      utilesNorm.add(mNorm);
+    }
     return utiles.isEmpty ? null : utiles.join(' · ');
   }
 

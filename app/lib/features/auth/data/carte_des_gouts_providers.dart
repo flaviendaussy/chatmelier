@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/providers/cellar_provider.dart';
@@ -10,15 +9,8 @@ import '../domain/taste_profile.dart';
 import 'corrections_de_la_carte.dart';
 import 'taste_profile_service.dart';
 
-/// Les vins connus d'une famille, placés sur les axes : deux mille estimations, hors de
-/// l'écran, une fois par famille et par session.
-final _vinsConnusPlacesProvider = FutureProvider.family<List<VinCandidat>, String>((ref, famille) {
-  ref.keepAlive();
-  return compute(ExplorationDeLaCarte.vinsConnusPlaces, famille);
-});
-
-/// Ce que la carte des goûts propose de goûter, pour une famille (28/10) : des bouteilles
-/// de la cave d'abord, puis des vins connus.
+/// Ce que la carte des goûts propose de goûter, pour une famille : uniquement des
+/// bouteilles présentes dans la cave (18/12 — jamais de vins hors cave).
 final aExplorerProvider = FutureProvider.autoDispose.family<List<VinAExplorer>, String>((ref, famille) async {
   final profils = await ref.watch(tasteProfilesListProvider.future);
   final moi = profils.where((p) => p.isPrimary).firstOrNull;
@@ -33,11 +25,11 @@ final aExplorerProvider = FutureProvider.autoDispose.family<List<VinAExplorer>, 
       if (b.quantity > 0 && b.isInCellar && b.wine != null && TasteProfile.familleDe(b.wine!.type) == famille)
         ExplorationDeLaCarte.candidat(b.wine!, enCave: true),
   ];
-  final connus = await ref.watch(_vinsConnusPlacesProvider(famille).future);
+  if (cave.isEmpty) return const [];
   return ExplorationDeLaCarte.proposer(
     carte,
     famille: famille,
-    candidats: [...cave, ...connus],
+    candidats: cave,
     dejaGoutes: {for (final e in journal) if (e.wineName != null) e.wineName!},
   );
 });

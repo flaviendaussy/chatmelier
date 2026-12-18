@@ -1,4 +1,5 @@
 import 'langue.dart';
+import 'sans_accents.dart';
 
 /// Les valeurs rangées en français dans les profils et les fiches — couleurs, styles,
 /// aversions, régions, pays, continents —, affichées dans la langue de l'écran (V2.3 · H8).
@@ -8,6 +9,28 @@ import 'langue.dart';
 /// Une valeur inconnue (saisie libre, appellation d'une fiche) s'affiche comme rangée.
 String valeurAffichee(String valeur) => trDonnee(valeur.trim(), valeursRangeesEn);
 
+/// Synonymes français désignant la même région à l'affichage (ex. « Val de Loire » saisi
+/// par le profil et « Vallée de la Loire » appris depuis une fiche vin).
+const Map<String, String> _synonymesAffichage = {
+  'vallee de la loire': 'val de loire',
+};
+
+/// Affiche [valeurs] dans la langue de l'écran en supprimant les doublons, y compris ceux
+/// qui se rejoignent après traduction (ex. « Val de Loire » et « Vallée de la Loire »).
+List<String> valeursAfficheesUniques(Iterable<String> valeurs) {
+  final vus = <String>{};
+  final sortie = <String>[];
+  for (final v in valeurs) {
+    final propre = v.trim();
+    if (propre.isEmpty) continue;
+    final affichee = valeurAffichee(propre);
+    final cle = sansAccents(affichee).trim();
+    final canonique = _synonymesAffichage[cle] ?? cle;
+    if (vus.add(canonique)) sortie.add(affichee);
+  }
+  return sortie;
+}
+
 /// Les autres langues viennent des catalogues, indexés par la valeur française.
 const Map<String, String> valeursRangeesEn = {
   // Couleurs : palais de départ, apprentissage, convives d'une table.
@@ -15,6 +38,9 @@ const Map<String, String> valeursRangeesEn = {
   'Blanc': 'White',
   'Rosé': 'Rosé',
   'Bulles': 'Sparkling',
+  'Bulles / Champagne': 'Sparkling / Champagne',
+  'Liquoreux / Dessert': 'Sweet / Dessert',
+  'Vin Orange': 'Orange wine',
 
   // Styles proposés par l'éditeur du profil.
   'Rouge puissant & structuré': 'Powerful, structured red',
@@ -26,17 +52,24 @@ const Map<String, String> valeursRangeesEn = {
   'Moelleux / Liquoreux': 'Sweet & dessert wines',
   'Vins Nature & Biodynamie': 'Natural & biodynamic wines',
 
-  // Aversions : palais de départ, puis éditeur du profil.
+  // Aversions : palais de départ, éditeur du profil, et libellés appris depuis les dégustations.
   'Trop tannique': 'Too tannic',
   'Trop boisé': 'Too oaky',
   'Trop acide': 'Too sharp',
   'Tanins trop astringents / râpeux': 'Harsh, drying tannins',
+  'Tanins trop râpeux': 'Harsh, drying tannins',
   'Boisé ou vanille excessif': 'Too much oak or vanilla',
+  'Boisé / vanillé excessif': 'Too much oak or vanilla',
   'Acidité agressive': 'Aggressive acidity',
   'Alcool trop chaleureux / lourd': 'Hot, heavy alcohol',
+  'Vins lourds et trop alcoolisés': 'Heavy, overly alcoholic wines',
+  'Vins trop légers / dilués': 'Wines too light / watery',
+  'Manque de fruit': 'Lacks fruit',
+  'Vins trop sucrés': 'Wines too sweet',
   'Sucre résiduel / Vins trop doux': 'Residual sugar / wines too sweet',
   'Notes végétales / poivron vert': 'Green, bell-pepper notes',
   'Vins industriels standardisés': 'Mass-produced, standardised wines',
+  'Rapport qualité-prix décevant': 'Poor value for money',
 
   // Régions qui portent un autre nom hors de France ; les autres (Bordeaux, Alsace,
   // Champagne…) se disent partout de même.
@@ -44,13 +77,19 @@ const Map<String, String> valeursRangeesEn = {
   'Vallée du Rhône': 'Rhône Valley',
   'Rhône': 'Rhône',
   'Val de Loire': 'Loire Valley',
+  'Vallée de la Loire': 'Loire Valley',
   'Loire': 'Loire',
   'Sud-Ouest': 'South-West France',
   'Corse': 'Corsica',
   'Jura & Savoie': 'Jura & Savoy',
   'Savoie': 'Savoy',
   'Bandol & Provence': 'Bandol & Provence',
+  'Provence & Corse': 'Provence & Corsica',
+  'Beaujolais & Alpes': 'Beaujolais & Alps',
   'Languedoc-Roussillon': 'Languedoc-Roussillon',
+  'Gascogne': 'Gascony',
+  'Normandie': 'Normandy',
+  'Pays basque': 'Basque Country',
   'Toscane (Italie)': 'Tuscany (Italy)',
   'Piémont (Italie)': 'Piedmont (Italy)',
   'Rioja (Espagne)': 'Rioja (Spain)',
@@ -59,6 +98,20 @@ const Map<String, String> valeursRangeesEn = {
   'Mendoza (Argentine)': 'Mendoza (Argentina)',
   'Toscane': 'Tuscany',
   'Piémont': 'Piedmont',
+  'Vénétie': 'Veneto',
+  'Sicile': 'Sicily',
+  'Sardaigne': 'Sardinia',
+  'Pouilles': 'Puglia',
+  'Lombardie': 'Lombardy',
+  'Ombrie': 'Umbria',
+  'Campanie': 'Campania',
+  'Andalousie': 'Andalusia',
+  'Castille-et-León': 'Castile and León',
+  'Catalogne': 'Catalonia',
+  'Galice': 'Galicia',
+  'Îles Canaries': 'Canary Islands',
+  'Navarre': 'Navarra',
+  'Californie': 'California',
   'Moselle': 'Mosel',
   'Santorin': 'Santorini',
 

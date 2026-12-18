@@ -563,7 +563,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                     const Icon(Icons.favorite_outline, color: Color(0xFF8B1E3F), size: 18),
                     const SizedBox(width: 8),
                     Text(
-                      tr('Préférences de {nom}', 'Preferences of {nom}', {'nom': currentProfile.name}),
+                      currentProfile.isPrimary
+                          ? tr('Vos préférences', 'Your preferences')
+                          : tr('Préférences de {nom}', 'Preferences of {nom}', {'nom': currentProfile.name}),
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ],
@@ -573,15 +575,15 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    ...currentProfile.favoriteTypes.map((t) => _buildChipTag(valeurAffichee(t), const Color(0xFF8B1E3F))),
-                    ...currentProfile.favoriteRegions.map((r) => _buildChipTag(valeurAffichee(r), const Color(0xFFD4AF37))),
-                    ...currentProfile.favoriteGrapes.map((g) => _buildChipTag(g, const Color(0xFF2E7D32))),
+                    ...valeursAfficheesUniques(currentProfile.favoriteTypes).map((t) => _buildChipTag(t, const Color(0xFF8B1E3F))),
+                    ...valeursAfficheesUniques(currentProfile.favoriteRegions).map((r) => _buildChipTag(r, const Color(0xFFD4AF37))),
+                    ...valeursAfficheesUniques(currentProfile.favoriteGrapes).map((g) => _buildChipTag(g, const Color(0xFF2E7D32))),
                   ],
                 ),
                 if (currentProfile.dislikedCharacteristics.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    tr('Évite : {liste}', 'Avoids: {liste}', {'liste': currentProfile.dislikedCharacteristics.map(valeurAffichee).join(', ')}),
+                    tr('Évite : {liste}', 'Avoids: {liste}', {'liste': valeursAfficheesUniques(currentProfile.dislikedCharacteristics).join(', ')}),
                     style: const TextStyle(color: Colors.redAccent, fontSize: 11.5),
                   ),
                 ],
@@ -742,8 +744,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         CarteDesGouts.pour(profil, famille, journal, corrections: corrections, favoris: favoris))).$6;
   }
 
-  /// Trois vins à goûter pour préciser la carte : ils devraient plaire, et ne ressemblent à
-  /// aucun de ceux qu'on a goûtés. Rien tant qu'il n'y a rien à proposer.
+  /// Jusqu'à trois vins de votre cave à goûter pour préciser la carte : ils devraient
+  /// plaire, et ne ressemblent à aucun de ceux qu'on a goûtés. Rien tant qu'il n'y a rien
+  /// à proposer dans la cave.
   Widget _aExplorer(ThemeData theme, String famille, Color couleur) {
     final vins = ref.watch(aExplorerProvider(famille)).valueOrNull ?? const <VinAExplorer>[];
     if (vins.isEmpty) return const SizedBox.shrink();
@@ -752,7 +755,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('À goûter pour préciser votre carte', 'To taste next, to sharpen your map'),
+          Text(tr('Dans votre cave, pour préciser votre carte', 'From your cellar, to sharpen your map'),
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           for (final v in vins)
@@ -761,7 +764,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(v.enCave ? Icons.inventory_2_outlined : Icons.explore_outlined, size: 20, color: couleur),
+                  Icon(Icons.inventory_2_outlined, size: 20, color: couleur),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -771,7 +774,6 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                           [
                             v.nom,
                             if (v.detail != null) v.detail!,
-                            if (v.enCave) tr('dans votre cave', 'in your cellar'),
                           ].join(' · '),
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                         ),

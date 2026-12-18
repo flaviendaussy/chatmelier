@@ -22,9 +22,29 @@ void main() {
     expect(valeurAffichee('Clos des Papes'), 'Clos des Papes', reason: 'une saisie libre ne se traduit pas');
     Langue.code = 'en';
     expect(valeurAffichee('Vallée du Rhône'), 'Rhône Valley');
+    expect(valeurAffichee('Vallée de la Loire'), 'Loire Valley');
+    expect(valeurAffichee('Vins trop légers / dilués'), 'Wines too light / watery');
+    expect(valeurAffichee('Manque de fruit'), 'Lacks fruit');
     expect(valeurAffichee('Bulles'), 'Sparkling');
     Langue.code = 'fr';
     expect(valeurAffichee('Bourgogne'), 'Bourgogne');
+  });
+
+  test('valeursAfficheesUniques déduplique après traduction et synonymes', () {
+    Langue.code = 'en';
+    expect(
+      valeursAfficheesUniques(['Val de Loire', 'Vallée de la Loire', 'Bordeaux', 'bordeaux']),
+      ['Loire Valley', 'Bordeaux'],
+    );
+    expect(
+      valeursAfficheesUniques(['Tanins trop râpeux', 'Tanins trop astringents / râpeux', 'Manque de fruit']),
+      ['Harsh, drying tannins', 'Lacks fruit'],
+    );
+    Langue.code = 'fr';
+    expect(
+      valeursAfficheesUniques(['Val de Loire', 'Vallée de la Loire', 'Bordeaux']),
+      ['Val de Loire', 'Bordeaux'],
+    );
   });
 
   // Des mots que seul le français affiche : aucun ne doit rester sur un écran en espagnol.

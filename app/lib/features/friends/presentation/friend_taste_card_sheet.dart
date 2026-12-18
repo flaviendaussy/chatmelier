@@ -16,6 +16,7 @@ import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../auth/presentation/widgets/radar_legende.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/utils/message_derreur.dart';
 
@@ -635,7 +636,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: taste.favoriteRegions
+                    children: valeursAfficheesUniques(taste.favoriteRegions)
                         .map((r) => _buildChip(r, const Color(0xFF2E7D32), isDark))
                         .toList(),
                   )
@@ -650,7 +651,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: taste.favoriteTypes
+                    children: valeursAfficheesUniques(taste.favoriteTypes)
                         .map((t) => _buildChip(t, const Color(0xFFD4AF37), isDark))
                         .toList(),
                   )
@@ -696,7 +697,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: taste.dislikedCharacteristics
+                    children: valeursAfficheesUniques(taste.dislikedCharacteristics)
                         .map((d) => _buildChip('❌ $d', Colors.red.shade700, isDark))
                         .toList(),
                   ),

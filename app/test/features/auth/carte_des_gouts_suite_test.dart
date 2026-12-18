@@ -1,8 +1,10 @@
 import 'package:chatmelier/features/auth/data/corrections_de_la_carte.dart';
+import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
 import 'package:chatmelier/features/auth/domain/carte_des_gouts.dart';
 import 'package:chatmelier/features/auth/domain/exploration_de_la_carte.dart';
 import 'package:chatmelier/features/auth/domain/palais.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
+import 'package:chatmelier/features/auth/presentation/taste_profile_radar_screen.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/journal/domain/questionnaire_de_degustation.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
@@ -12,6 +14,7 @@ import 'package:chatmelier/features/sommelier/domain/profil_du_vin_de_cave.dart'
 import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:chatmelier/features/auth/presentation/widgets/detail_de_l_axe_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,7 +27,7 @@ AxeDeLaCarte _axe(String axe, double prefere, List<(String, double, double)> vin
       vins: [for (final (cle, x, note) in vins) VinSurLAxe(position: x, note: note, nom: 'vin $cle', cle: cle)],
     );
 
-VinCandidat _candidat(String nom, double corps, double boise, {bool enCave = false, String? groupe}) => (
+VinCandidat _candidat(String nom, double corps, double boise, {bool enCave = true, String? groupe}) => (
       nom: nom,
       detail: null,
       groupe: groupe ?? nom,
@@ -99,15 +102,56 @@ void main() {
       expect(leger.raison, startsWith('Il devrait vous plaire, et ne ressemble à aucun de vos vins : '));
     });
 
-    test('la cave d\'abord, et un vin par appellation', () {
+    test('uniquement les vins de la cave (jusqu\'à 3), jamais de vins hors cave, et un par appellation', () {
       final props = ExplorationDeLaCarte.proposer(carte, famille: FamillesDeVins.rouge, candidats: [
-        _candidat('Gamay de Loire', 4.5, 0.3, groupe: 'Touraine'),
-        _candidat('Autre Touraine', 4.6, 0.4, groupe: 'Touraine'),
+        _candidat('Gattinara inconnu', 4.5, 0.2, enCave: false, groupe: 'Gattinara'),
+        _candidat('Bairrada inconnu', 4.4, 0.2, enCave: false, groupe: 'Bairrada'),
+        _candidat('Gamay de Loire', 4.5, 0.3, enCave: true, groupe: 'Touraine'),
+        _candidat('Autre Touraine', 4.6, 0.4, enCave: true, groupe: 'Touraine'),
         _candidat('Ma bouteille', 4.2, 0.5, enCave: true, groupe: 'Anjou'),
+        _candidat('Troisième cave', 4.3, 0.4, enCave: true, groupe: 'Saumur'),
       ]);
-      expect(props.first.nom, 'Ma bouteille');
-      expect(props.first.enCave, isTrue);
-      expect(props.where((p) => !p.enCave), hasLength(1), reason: 'une seule Touraine');
+      expect(props, hasLength(3));
+      expect(props.every((p) => p.enCave), isTrue, reason: 'aucun vin hors cave');
+      expect(props.map((p) => p.nom), isNot(contains('Gattinara inconnu')));
+      expect(props.map((p) => p.nom), isNot(contains('Bairrada inconnu')));
+      expect(props.where((p) => p.nom == 'Gamay de Loire' || p.nom == 'Autre Touraine'), hasLength(1),
+          reason: 'une seule Touraine');
+    });
+
+    test('le détail évite de répéter le nom du vin dans le producteur ou l\'appellation', () {
+      final mayne = ExplorationDeLaCarte.candidat(const Wine(
+        id: 'w1',
+        name: 'Château Mayne Laborie',
+        producer: 'Château Mayne Laborie (Philippe Lhermite)',
+        type: 'red',
+        country: 'France',
+        region: 'Bordeaux',
+        appellation: 'Bordeaux',
+      ));
+      expect(mayne.detail, 'Bordeaux');
+
+      final polRoger = ExplorationDeLaCarte.candidat(const Wine(
+        id: 'w2',
+        name: 'Brut Réserve',
+        producer: 'Champagne Pol Roger',
+        type: 'sparkling',
+        country: 'France',
+        region: 'Champagne',
+        appellation: 'Champagne',
+      ));
+      expect(polRoger.detail, 'Champagne Pol Roger');
+
+      final homonyme = ExplorationDeLaCarte.candidat(const Wine(
+        id: 'w3',
+        name: 'Les Clos',
+        producer: 'Les Clostres',
+        type: 'white',
+        country: 'France',
+        region: 'Bourgogne',
+        appellation: 'Chablis',
+      ));
+      expect(homonyme.detail, 'Les Clostres · Chablis');
     });
 
     test('sans vin goûté, rien à proposer', () {
@@ -205,5 +249,43 @@ void main() {
     await tester.pumpAndSettle();
     expect((await CorrectionsDeLaCarte.ouvrir()).lire()['morgon|foillard|2022']?[AxesDuPalais.boise], 10.0);
     expect(find.textContaining('Placé à 10'), findsOneWidget);
+  });
+
+  testWidgets('en anglais, la carte des préférences traduit aversions/régions et déduplique la Loire', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Langue.code = 'en';
+    addTearDown(() => Langue.code = 'fr');
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await TasteProfileService().saveProfiles([
+      const TasteProfile(
+        id: 'moi',
+        name: 'Moi',
+        isPrimary: true,
+        favoriteTypes: ['Rouge'],
+        favoriteRegions: ['Val de Loire', 'Vallée de la Loire', 'Bordeaux'],
+        dislikedCharacteristics: ['Vins trop légers / dilués', 'Manque de fruit'],
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: [Locale('fr'), Locale('en')],
+          home: Scaffold(body: TasteProfileRadarScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your preferences'), findsOneWidget);
+    expect(find.text('Preferences of Moi'), findsNothing);
+    expect(find.text('Loire Valley'), findsOneWidget);
+    expect(find.text('Vallée de la Loire'), findsNothing);
+    expect(find.text('Avoids: Wines too light / watery, Lacks fruit'), findsOneWidget);
   });
 }

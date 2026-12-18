@@ -218,9 +218,9 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                 spacing: 6,
                                 runSpacing: 4,
                                 children: [
-                                  ...profile.favoriteTypes.map((t) => _buildTag(t, const Color(0xFF8B1E3F))),
-                                  ...profile.favoriteRegions.map((r) => _buildTag(r, const Color(0xFFD4AF37))),
-                                  ...profile.favoriteGrapes.map((g) => _buildTag(g, const Color(0xFF2E7D32))),
+                                  ...valeursAfficheesUniques(profile.favoriteTypes).map((t) => _buildTag(t, const Color(0xFF8B1E3F))),
+                                  ...valeursAfficheesUniques(profile.favoriteRegions).map((r) => _buildTag(r, const Color(0xFFD4AF37))),
+                                  ...valeursAfficheesUniques(profile.favoriteGrapes).map((g) => _buildTag(g, const Color(0xFF2E7D32))),
                                 ],
                               ),
                             ],
@@ -232,7 +232,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
-                                      tr('Évite : {liste}', 'Avoids: {liste}', {'liste': profile.dislikedCharacteristics.map(valeurAffichee).join(', ')}),
+                                      tr('Évite : {liste}', 'Avoids: {liste}', {'liste': valeursAfficheesUniques(profile.dislikedCharacteristics).join(', ')}),
                                       style: const TextStyle(fontSize: 11.5, color: Colors.red),
                                     ),
                                   ),

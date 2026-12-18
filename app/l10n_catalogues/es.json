@@ -213,103 +213,103 @@
     "fr": "Il devrait vous plaire, et ne ressemble à aucun de vos vins : {comparatif} que {proche}.",
     "en": "It should please you, and is unlike any of your wines: {comparatif} than {proche}.",
     "es": "Debería gustarle, y no se parece a ninguno de sus vinos: {comparatif} que {proche}.",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:40"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:38"
   },
   {
     "fr": "plus vif",
     "en": "crisper",
     "es": "más vivo",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:46"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:44"
   },
   {
     "fr": "plus rond",
     "en": "softer",
     "es": "más redondo",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:47"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:45"
   },
   {
     "fr": "plus puissant",
     "en": "fuller",
     "es": "más potente",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:48"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:46"
   },
   {
     "fr": "plus léger",
     "en": "lighter",
     "es": "más ligero",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:49"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:47"
   },
   {
     "fr": "aux tanins plus fermes",
     "en": "with firmer tannins",
     "es": "con taninos más firmes",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:50"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:48"
   },
   {
     "fr": "aux tanins plus souples",
     "en": "with softer tannins",
     "es": "con taninos más suaves",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:51"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:49"
   },
   {
     "fr": "plus boisé",
     "en": "oakier",
     "es": "con más madera",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:52"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:50"
   },
   {
     "fr": "moins boisé",
     "en": "less oaky",
     "es": "con menos madera",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:53"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:51"
   },
   {
     "fr": "plus doux",
     "en": "sweeter",
     "es": "más dulce",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:54"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:52"
   },
   {
     "fr": "plus sec",
     "en": "drier",
     "es": "más seco",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:55"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:53"
   },
   {
     "fr": "plus évolué",
     "en": "more mature",
     "es": "más evolucionado",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:56"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:54"
   },
   {
     "fr": "plus jeune",
     "en": "younger",
     "es": "más joven",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:57"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:55"
   },
   {
     "fr": "{axe} : {plages} pour vous deux",
     "en": "{axe}: {plages} for you both",
     "es": "{axe}: {plages} para ustedes dos",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:271"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:261"
   },
   {
     "fr": "{axe} : {plages} pour les deux",
     "en": "{axe}: {plages} for both",
     "es": "{axe}: {plages} para los dos",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:273"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:263"
   },
   {
     "fr": "{axe} : vous {les_votres}, {ami} {siennes}",
     "en": "{axe}: you {les_votres}, {ami} {siennes}",
     "es": "{axe}: usted {les_votres}, {ami} {siennes}",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:277"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:267"
   },
   {
     "fr": "{axe} : {un} {siennes1}, {deux} {siennes2}",
     "en": "{axe}: {un} {siennes1}, {deux} {siennes2}",
     "es": "{axe}: {un} {siennes1}, {deux} {siennes2}",
-    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:283"
+    "ou": "lib/features/auth/domain/exploration_de_la_carte.dart:273"
   },
   {
     "fr": "rouges",
@@ -3438,196 +3438,196 @@
     "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:488"
   },
   {
+    "fr": "Vos préférences",
+    "en": "Your preferences",
+    "es": "Tus preferencias",
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:567"
+  },
+  {
     "fr": "Préférences de {nom}",
     "en": "Preferences of {nom}",
     "es": "Preferencias de {nom}",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:566"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:568"
   },
   {
     "fr": "Évite : {liste}",
     "en": "Avoids: {liste}",
     "es": "Evita: {liste}",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:584"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:586"
   },
   {
     "fr": "Vous avez aimé {n} vins marqués sur {axe} — assouplir cette aversion ?",
     "en": "You enjoyed {n} wines notable for {axe} — soften this aversion?",
     "es": "Te han gustado {n} vinos marcados en {axe} — ¿suavizar esta aversión?",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:622"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:624"
   },
   {
     "fr": "Aversion assouplie.",
     "en": "Aversion softened.",
     "es": "Aversión suavizada.",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:645"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:647"
   },
   {
     "fr": "Assouplir",
     "en": "Soften",
     "es": "Suavizar",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:650"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:652"
   },
   {
     "fr": "Votre critique jumeau",
     "en": "Your critic twin",
     "es": "Tu crítico gemelo",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:676"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:678"
   },
   {
     "fr": "Basé sur vos notes communes avec les guides œnologiques :",
     "en": "Based on your shared ratings with wine critics:",
     "es": "Basado en tus notas compartidas con las guías de vinos:",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:683"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:685"
   },
   {
     "fr": "Accord {pct} % · {n} vins",
     "en": "{pct}% match · {n} wines",
     "es": "Afinidad {pct} % · {n} vinos",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:699"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:701"
   },
   {
-    "fr": "À goûter pour préciser votre carte",
-    "en": "To taste next, to sharpen your map",
-    "es": "Para catar y afinar su mapa",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:755"
-  },
-  {
-    "fr": "dans votre cave",
-    "en": "in your cellar",
-    "es": "en su bodega",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:774"
+    "fr": "Dans votre cave, pour préciser votre carte",
+    "en": "From your cellar, to sharpen your map",
+    "es": "De tu bodega, para afinar tu mapa",
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:758"
   },
   {
     "fr": "1 vin",
     "en": "1 wine",
     "es": "1 vino",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:831"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:833"
   },
   {
     "fr": "{n} vins",
     "en": "{n} wines",
     "es": "{n} vinos",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:831"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:833"
   },
   {
     "fr": "Convives affichés ({n}/{total})",
     "en": "Guests shown ({n}/{total})",
     "es": "Invitados mostrados ({n}/{total})",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:942"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:944"
   },
   {
     "fr": "Tout cocher / décocher",
     "en": "Toggle all",
     "es": "Marcar / desmarcar todo",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:958"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:960"
   },
   {
     "fr": "Astuce Sommelier : Les zones où les polygones se chevauchent représentent le profil de vin idéal qui plaira à toute la table.",
     "en": "Sommelier Tip: Overlapping polygon zones represent the ideal wine profile that will please everyone at the table.",
     "es": "Consejo del sumiller: las zonas donde los polígonos se superponen representan el vino ideal para toda la mesa.",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1015"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1017"
   },
   {
     "fr": "Ajoutez au moins 2 convives pour comparer leurs profils gustatifs",
     "en": "Add at least 2 guests to compare their taste profiles",
     "es": "Añade al menos 2 invitados para comparar sus perfiles gustativos",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1039"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1041"
   },
   {
     "fr": "Ajouter un invité (ex: Papa, Maman...)",
     "en": "Add a guest (e.g. Dad, Mom...)",
     "es": "Añadir un invitado (ej.: papá, mamá...)",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1048"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1050"
   },
   {
     "fr": "Là où vous vous retrouvez",
     "en": "Where you meet",
     "es": "Donde coinciden",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1145"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1147"
   },
   {
     "fr": "Affinité à venir",
     "en": "Affinity to come",
     "es": "Afinidad por descubrir",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1186"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1188"
   },
   {
     "fr": "{pct} % d'affinité",
     "en": "{pct}% affinity",
     "es": "{pct} % de afinidad",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1187"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1189"
   },
   {
     "fr": "Votre compatibilité avec {b}",
     "en": "Your compatibility with {b}",
     "es": "Tu compatibilidad con {b}",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1197"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1199"
   },
   {
     "fr": "Compatibilité {a} & {b}",
     "en": "Compatibility {a} & {b}",
     "es": "Compatibilidad {a} y {b}",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1199"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1201"
   },
   {
     "fr": "Recommandation Sommelier pour ce duo :",
     "en": "Sommelier Recommendation for this duo:",
     "es": "Recomendación del sumiller para este dúo:",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1249"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1251"
   },
   {
     "fr": "Ajouter un proche / invité",
     "en": "Add a friend / guest",
     "es": "Añadir un allegado o un invitado",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1291"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1293"
   },
   {
     "fr": "Prénom / Nom du convive *",
     "en": "Guest Name *",
     "es": "Nombre del invitado *",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1293"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1295"
   },
   {
     "fr": "ex. Papa, Maman…",
     "en": "e.g. Dad, Mom…",
     "es": "ej. Papá, Mamá…",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1295"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1297"
   },
   {
     "fr": "Notes ou préférences (optionnel)",
     "en": "Notes or preferences (optional)",
     "es": "Notas o preferencias (opcional)",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1297"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1299"
   },
   {
     "fr": "ex: Préfère les rouges charpentés et les vins du Sud",
     "en": "e.g. Prefers full-bodied reds and Southern wines",
     "es": "ej: Prefiere tintos con cuerpo y vinos del Sur",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1299"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1301"
   },
   {
     "fr": "Créer le profil",
     "en": "Create profile",
     "es": "Crear perfil",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1303"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1305"
   },
   {
     "fr": "Ajouté par l'utilisateur",
     "en": "Added by user",
     "es": "Añadido por el usuario",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1354"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1356"
   },
   {
     "fr": "Les arômes que vous citez le plus",
     "en": "The aromas you mention most",
     "es": "Los aromas que más mencionas",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1386"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1388"
   },
   {
     "fr": "Les arômes que {nom} cite le plus",
     "en": "The aromas {nom} mentions most",
     "es": "Los aromas que {nom} más menciona",
-    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1387"
+    "ou": "lib/features/auth/presentation/taste_profile_radar_screen.dart:1389"
   },
   {
     "fr": "Profils de Goût & Co-Dégustateurs",
@@ -18543,259 +18543,259 @@
     "fr": "Demander l'accès à la cave",
     "en": "Ask for cellar access",
     "es": "Pedir acceso a la bodega",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:66"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:67"
   },
   {
     "fr": "Vous pouvez demander à {displayName} l'accès à sa cave à vin. Une notification lui sera envoyée.",
     "en": "You can ask {displayName} for access to their wine cellar. They'll get a notification.",
     "es": "Puedes pedir a {displayName} acceso a su bodega. Recibirá una notificación.",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:78"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:79"
   },
   {
     "fr": "Niveau d'accès souhaité :",
     "en": "Access you'd like:",
     "es": "Nivel de acceso que quieres:",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:82"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:83"
   },
   {
     "fr": "Voir les bouteilles, emplacements et apogées.",
     "en": "See bottles, where they are, and when they peak.",
     "es": "Ver las botellas, dónde están y cuándo llegan a su apogeo.",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:93"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:94"
   },
   {
     "fr": "✍️ Sommelier délégué (Écriture)",
     "en": "✍️ Deputy sommelier (write)",
     "es": "✍️ Sumiller delegado (escritura)",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:99"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:100"
   },
   {
     "fr": "Ajouter, modifier ou consommer des bouteilles.",
     "en": "Add, edit or drink bottles.",
     "es": "Añadir, editar o consumir botellas.",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:100"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:101"
   },
   {
     "fr": "Message facultatif",
     "en": "Message (optional)",
     "es": "Mensaje opcional",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:111"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:112"
   },
   {
     "fr": "Ex: \"Pour qu'on gère nos bouteilles en commun !\"",
     "en": "E.g. \"So we can manage our bottles together!\"",
     "es": "P. ej.: «¡Para gestionar nuestras botellas en común!»",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:112"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:113"
   },
   {
     "fr": "📬 Demande envoyée à {displayName} !",
     "en": "📬 Request sent to {displayName}!",
     "es": "📬 ¡Solicitud enviada a {displayName}!",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:147"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:148"
   },
   {
     "fr": "Envoyer la demande",
     "en": "Send request",
     "es": "Enviar la solicitud",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:162"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:163"
   },
   {
     "fr": "Aucune cave propriétaire trouvée.",
     "en": "No cellar of yours found.",
     "es": "No se ha encontrado ninguna bodega tuya.",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:179"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:180"
   },
   {
     "fr": "Partager mes caves",
     "en": "Share my cellars",
     "es": "Compartir mis bodegas",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:221"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:222"
   },
   {
     "fr": "avec {displayName}",
     "en": "with {displayName}",
     "es": "con {displayName}",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:225"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:226"
   },
   {
     "fr": "Choisissez quelle(s) cave(s) partager et l'accès pour chacune :",
     "en": "Choose which cellar(s) to share, and the access for each:",
     "es": "Elige qué bodega(s) compartir y el acceso para cada una:",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:239"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:240"
   },
   {
     "fr": "Accès :",
     "en": "Access:",
     "es": "Acceso:",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:302"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:303"
   },
   {
     "fr": "✍️ Sommelier (Écriture)",
     "en": "✍️ Sommelier (write)",
     "es": "✍️ Sumiller (escritura)",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:312"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:313"
   },
   {
     "fr": "👁️ Lecteur (Lecture)",
     "en": "👁️ Viewer (read)",
     "es": "👁️ Lector (lectura)",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:316"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:317"
   },
   {
     "fr": "🎉 Accès accordé pour {grantedCount} cave(s) à {displayName} !",
     "en": "🎉 {displayName} now has access to {grantedCount} cellar(s)!",
     "es": "🎉 ¡{displayName} ya tiene acceso a {grantedCount} bodega(s)!",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:382"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:383"
   },
   {
     "fr": "Confirmer le partage",
     "en": "Confirm sharing",
     "es": "Confirmar el uso compartido",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:398"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:399"
   },
   {
     "fr": "Carte des Goûts",
     "en": "Taste card",
     "es": "Mapa de gustos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:470"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:471"
   },
   {
     "fr": "Accès cave partagée : {v1}",
     "en": "Shared cellar access: {v1}",
     "es": "Acceso a bodega compartida: {v1}",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:513"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:514"
   },
   {
     "fr": "{displayName} n'a pas encore noté assez de vins pour dessiner son palais.",
     "en": "{displayName} hasn't rated enough wines yet to draw their palate.",
     "es": "{displayName} todavía no ha anotado suficientes vinos para dibujar su paladar.",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:585"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:586"
   },
   {
     "fr": "🍇 Cépages Favoris",
     "en": "🍇 Favourite grapes",
     "es": "🍇 Variedades favoritas",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:617"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:618"
   },
   {
     "fr": "Aucun cépage spécifique renseigné",
     "en": "No particular grape given",
     "es": "Ninguna variedad concreta indicada",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:628"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:629"
   },
   {
     "fr": "🗺️ Régions & Terroirs Préférés",
     "en": "🗺️ Favourite regions",
     "es": "🗺️ Regiones y terruños favoritos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:632"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:633"
   },
   {
     "fr": "Aucune région renseignée",
     "en": "No region given",
     "es": "Ninguna región indicada",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:643"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:644"
   },
   {
     "fr": "🍷 Styles & Couleurs Préférés",
     "en": "🍷 Favourite styles & colours",
     "es": "🍷 Estilos y colores favoritos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:647"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:648"
   },
   {
     "fr": "Tous types de vins",
     "en": "All kinds of wine",
     "es": "Todo tipo de vinos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:658"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:659"
   },
   {
     "fr": "⚖️ Profil Palais & Sensibilités",
     "en": "⚖️ Palate",
     "es": "⚖️ Paladar y sensibilidades",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:662"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:663"
   },
   {
     "fr": "Acidité",
     "en": "Acidity",
     "es": "Acidez",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:665"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:666"
   },
   {
     "fr": "Tendre / Ronde",
     "en": "Soft / round",
     "es": "Suave / redonda",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:667"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:668"
   },
   {
     "fr": "Vive / Minérale",
     "en": "Crisp / mineral",
     "es": "Viva / mineral",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:668"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:669"
   },
   {
     "fr": "Fondus / Soyeux",
     "en": "Silky / supple",
     "es": "Fundidos / sedosos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:676"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:677"
   },
   {
     "fr": "Puissants / Structurés",
     "en": "Firm / structured",
     "es": "Potentes / estructurados",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:677"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:678"
   },
   {
     "fr": "Corps & Puissance",
     "en": "Body",
     "es": "Cuerpo y potencia",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:683"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:684"
   },
   {
     "fr": "Léger & Digest",
     "en": "Light & easy",
     "es": "Ligero y fácil",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:685"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:686"
   },
   {
     "fr": "Ample & Corsé",
     "en": "Full & powerful",
     "es": "Amplio y con cuerpo",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:686"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:687"
   },
   {
     "fr": "🚫 Ce qu'{displayName} n'aime pas",
     "en": "🚫 What {displayName} doesn't like",
     "es": "🚫 Lo que no le gusta a {displayName}",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:694"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:695"
   },
   {
     "fr": "✨ Arômes les plus plébiscités",
     "en": "✨ Favourite aromas",
     "es": "✨ Aromas favoritos",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:709"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:710"
   },
   {
     "fr": "Explorer sa cave",
     "en": "Explore their cellar",
     "es": "Explorar su bodega",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:748"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:749"
   },
   {
     "fr": "Demander l'accès cave",
     "en": "Ask for cellar access",
     "es": "Pedir acceso a la bodega",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:748"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:749"
   },
   {
     "fr": "Partager ma cave",
     "en": "Share my cellar",
     "es": "Compartir mi bodega",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:775"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:776"
   },
   {
     "fr": "Demander conseil à Chatmelier pour {displayName}",
     "en": "Ask Chatmelier what to pour for {displayName}",
     "es": "Pedir consejo a Chatmelier para {displayName}",
-    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:793"
+    "ou": "lib/features/friends/presentation/friend_taste_card_sheet.dart:794"
   },
   {
     "fr": "🎉 Vous êtes désormais ami avec {displayName} !",
@@ -30378,274 +30378,406 @@
     "ou": "lib/shared/utils/message_derreur.dart:55"
   },
   {
+    "fr": "Liquoreux / Dessert",
+    "en": "Sweet / Dessert",
+    "es": "Dulce / Postre",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:42"
+  },
+  {
+    "fr": "Vin Orange",
+    "en": "Orange wine",
+    "es": "Vino naranja",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:43"
+  },
+  {
     "fr": "Rouge puissant & structuré",
     "en": "Powerful, structured red",
     "es": "Tinto potente y estructurado",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:20"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:46"
   },
   {
     "fr": "Rouge soyeux & fruité",
     "en": "Silky, fruity red",
     "es": "Tinto sedoso y afrutado",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:21"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:47"
   },
   {
     "fr": "Blanc sec minéral & tendu",
     "en": "Dry, taut, mineral white",
     "es": "Blanco seco, mineral y tenso",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:22"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:48"
   },
   {
     "fr": "Blanc gras & aromatique",
     "en": "Rich, aromatic white",
     "es": "Blanco untuoso y aromático",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:23"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:49"
   },
   {
     "fr": "Rosé de gastronomie",
     "en": "Food-friendly rosé",
     "es": "Rosado gastronómico",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:24"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:50"
   },
   {
     "fr": "Champagne & Effervescents",
     "en": "Champagne & sparkling wines",
     "es": "Champagne y espumosos",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:25"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:51"
   },
   {
     "fr": "Moelleux / Liquoreux",
     "en": "Sweet & dessert wines",
     "es": "Semidulces / Dulces",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:26"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:52"
   },
   {
     "fr": "Vins Nature & Biodynamie",
     "en": "Natural & biodynamic wines",
     "es": "Vinos naturales y biodinámicos",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:27"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:53"
   },
   {
     "fr": "Trop acide",
     "en": "Too sharp",
     "es": "Demasiado ácido",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:32"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:58"
   },
   {
     "fr": "Tanins trop astringents / râpeux",
     "en": "Harsh, drying tannins",
     "es": "Taninos demasiado astringentes / rugosos",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:33"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:59"
+  },
+  {
+    "fr": "Tanins trop râpeux",
+    "en": "Harsh, drying tannins",
+    "es": "Taninos demasiado rugosos",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:60"
   },
   {
     "fr": "Boisé ou vanille excessif",
     "en": "Too much oak or vanilla",
     "es": "Exceso de madera o vainilla",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:34"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:61"
+  },
+  {
+    "fr": "Boisé / vanillé excessif",
+    "en": "Too much oak or vanilla",
+    "es": "Exceso de madera o vainilla",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:62"
   },
   {
     "fr": "Acidité agressive",
     "en": "Aggressive acidity",
     "es": "Acidez agresiva",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:35"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:63"
   },
   {
     "fr": "Alcool trop chaleureux / lourd",
     "en": "Hot, heavy alcohol",
     "es": "Alcohol demasiado cálido / pesado",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:36"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:64"
+  },
+  {
+    "fr": "Vins lourds et trop alcoolisés",
+    "en": "Heavy, overly alcoholic wines",
+    "es": "Vinos pesados y demasiado alcohólicos",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:65"
+  },
+  {
+    "fr": "Vins trop légers / dilués",
+    "en": "Wines too light / watery",
+    "es": "Vinos demasiado ligeros / aguados",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:66"
+  },
+  {
+    "fr": "Manque de fruit",
+    "en": "Lacks fruit",
+    "es": "Falta de fruta",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:67"
+  },
+  {
+    "fr": "Vins trop sucrés",
+    "en": "Wines too sweet",
+    "es": "Vinos demasiado dulces",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:68"
   },
   {
     "fr": "Sucre résiduel / Vins trop doux",
     "en": "Residual sugar / wines too sweet",
     "es": "Azúcar residual / vinos demasiado dulces",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:37"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:69"
   },
   {
     "fr": "Notes végétales / poivron vert",
     "en": "Green, bell-pepper notes",
     "es": "Notas vegetales / pimiento verde",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:38"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:70"
   },
   {
     "fr": "Vins industriels standardisés",
     "en": "Mass-produced, standardised wines",
     "es": "Vinos industriales estandarizados",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:39"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:71"
+  },
+  {
+    "fr": "Rapport qualité-prix décevant",
+    "en": "Poor value for money",
+    "es": "Relación calidad-precio decepcionante",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:72"
   },
   {
     "fr": "Rhône",
     "en": "Rhône",
     "es": "Ródano",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:45"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:78"
+  },
+  {
+    "fr": "Vallée de la Loire",
+    "en": "Loire Valley",
+    "es": "Valle del Loira",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:80"
   },
   {
     "fr": "Corse",
     "en": "Corsica",
     "es": "Córcega",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:49"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:83"
   },
   {
     "fr": "Jura & Savoie",
     "en": "Jura & Savoy",
     "es": "Jura y Saboya",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:50"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:84"
   },
   {
     "fr": "Bandol & Provence",
     "en": "Bandol & Provence",
     "es": "Bandol y Provenza",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:52"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:86"
+  },
+  {
+    "fr": "Provence & Corse",
+    "en": "Provence & Corsica",
+    "es": "Provenza y Córcega",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:87"
+  },
+  {
+    "fr": "Beaujolais & Alpes",
+    "en": "Beaujolais & Alps",
+    "es": "Beaujolais y Alpes",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:88"
   },
   {
     "fr": "Languedoc-Roussillon",
     "en": "Languedoc-Roussillon",
     "es": "Languedoc-Rosellón",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:53"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:89"
+  },
+  {
+    "fr": "Gascogne",
+    "en": "Gascony",
+    "es": "Gascuña",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:90"
+  },
+  {
+    "fr": "Normandie",
+    "en": "Normandy",
+    "es": "Normandía",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:91"
   },
   {
     "fr": "Toscane (Italie)",
     "en": "Tuscany (Italy)",
     "es": "Toscana (Italia)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:54"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:93"
   },
   {
     "fr": "Piémont (Italie)",
     "en": "Piedmont (Italy)",
     "es": "Piamonte (Italia)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:55"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:94"
   },
   {
     "fr": "Rioja (Espagne)",
     "en": "Rioja (Spain)",
     "es": "Rioja (España)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:56"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:95"
   },
   {
     "fr": "Ribera del Duero (Espagne)",
     "en": "Ribera del Duero (Spain)",
     "es": "Ribera del Duero (España)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:57"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:96"
   },
   {
     "fr": "Napa Valley (USA)",
     "en": "Napa Valley (USA)",
     "es": "Napa Valley (EE. UU.)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:58"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:97"
   },
   {
     "fr": "Mendoza (Argentine)",
     "en": "Mendoza (Argentina)",
     "es": "Mendoza (Argentina)",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:59"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:98"
+  },
+  {
+    "fr": "Sardaigne",
+    "en": "Sardinia",
+    "es": "Cerdeña",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:103"
+  },
+  {
+    "fr": "Pouilles",
+    "en": "Puglia",
+    "es": "Apulia",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:104"
+  },
+  {
+    "fr": "Lombardie",
+    "en": "Lombardy",
+    "es": "Lombardía",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:105"
+  },
+  {
+    "fr": "Ombrie",
+    "en": "Umbria",
+    "es": "Umbría",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:106"
+  },
+  {
+    "fr": "Campanie",
+    "en": "Campania",
+    "es": "Campania",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:107"
+  },
+  {
+    "fr": "Andalousie",
+    "en": "Andalusia",
+    "es": "Andalucía",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:108"
+  },
+  {
+    "fr": "Castille-et-León",
+    "en": "Castile and León",
+    "es": "Castilla y León",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:109"
+  },
+  {
+    "fr": "Galice",
+    "en": "Galicia",
+    "es": "Galicia",
+    "ou": "lib/shared/utils/valeurs_rangees.dart:111"
   },
   {
     "fr": "Santorin",
     "en": "Santorini",
     "es": "Santorini",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:63"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:116"
   },
   {
     "fr": "France",
     "en": "France",
     "es": "Francia",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:66"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:119"
   },
   {
     "fr": "Italie",
     "en": "Italy",
     "es": "Italia",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:67"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:120"
   },
   {
     "fr": "Espagne",
     "en": "Spain",
     "es": "España",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:68"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:121"
   },
   {
     "fr": "Portugal",
     "en": "Portugal",
     "es": "Portugal",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:69"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:122"
   },
   {
     "fr": "Allemagne",
     "en": "Germany",
     "es": "Alemania",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:70"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:123"
   },
   {
     "fr": "Autriche",
     "en": "Austria",
     "es": "Austria",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:71"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:124"
   },
   {
     "fr": "Suisse",
     "en": "Switzerland",
     "es": "Suiza",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:72"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:125"
   },
   {
     "fr": "Grèce",
     "en": "Greece",
     "es": "Grecia",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:73"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:126"
   },
   {
     "fr": "Hongrie",
     "en": "Hungary",
     "es": "Hungría",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:74"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:127"
   },
   {
     "fr": "Liban",
     "en": "Lebanon",
     "es": "Líbano",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:75"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:128"
   },
   {
     "fr": "États-Unis",
     "en": "United States",
     "es": "Estados Unidos",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:76"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:129"
   },
   {
     "fr": "Chili",
     "en": "Chile",
     "es": "Chile",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:77"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:130"
   },
   {
     "fr": "Argentine",
     "en": "Argentina",
     "es": "Argentina",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:78"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:131"
   },
   {
     "fr": "Australie",
     "en": "Australia",
     "es": "Australia",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:79"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:132"
   },
   {
     "fr": "Nouvelle-Zélande",
     "en": "New Zealand",
     "es": "Nueva Zelanda",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:80"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:133"
   },
   {
     "fr": "Afrique du Sud",
     "en": "South Africa",
     "es": "Sudáfrica",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:81"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:134"
   },
   {
     "fr": "Europe",
     "en": "Europe",
     "es": "Europa",
-    "ou": "lib/shared/utils/valeurs_rangees.dart:84"
+    "ou": "lib/shared/utils/valeurs_rangees.dart:137"
   },
   {
     "fr": "En continuant, vous acceptez les",

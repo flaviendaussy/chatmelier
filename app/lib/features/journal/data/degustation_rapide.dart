@@ -31,6 +31,9 @@ class VinBuDehors {
 
   /// Nulle tant que la personne n'a pas noté : on n'invente pas un avis.
   final double? note;
+
+  /// Date de la dégustation (par défaut maintenant ; conservée lors d'un import historique Vivino).
+  final DateTime? dateDegustation;
   final String? lieu;
   final String? plat;
   final String? notes;
@@ -91,6 +94,7 @@ class VinBuDehors {
     this.couleur = 'red',
     this.cepages = const [],
     this.note,
+    this.dateDegustation,
     this.lieu,
     this.plat,
     this.notes,
@@ -171,7 +175,7 @@ class DegustationRapide {
     final region = (v.region ?? '').trim();
     final pays = (v.pays ?? '').trim();
     final occasion = lieu.isNotEmpty ? lieu : 'Dégustation hors cave';
-    final maintenant = DateTime.now().toIso8601String();
+    final maintenant = (v.dateDegustation ?? DateTime.now()).toUtc().toIso8601String();
     final vinComplet = _vinDe(v, wineId: wineId, region: region, pays: pays, producteur: producteur);
     final sensorySignals = SignauxDeDegustation.depuisGorgee(
       texture: v.texture,

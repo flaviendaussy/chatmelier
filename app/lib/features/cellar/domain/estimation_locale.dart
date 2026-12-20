@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../shared/utils/sans_accents.dart';
 import 'aging_reference.dart';
 import 'qualite_millesime.dart';
 import 'wine_world/wine_world.dart';
@@ -83,8 +84,10 @@ class EstimationLocale {
       classification: classification,
       appellation: appellation,
       producteur: producer,
+      region: region,
       sousRegion: subRegion,
       cuvee: cuveeParcel,
+      pays: country,
       type: wineType,
     );
     final base = nommee ??
@@ -98,8 +101,34 @@ class EstimationLocale {
         )!
             .pourRang(rang);
     final facteur = QualiteMillesime.facteur(regionVin?.id, vintage, couleur: couleur);
+    var profil = base.fois(facteur, suffixe: 'millesime');
+    // Plancher réglementaire de mise sur le marché (DOCG/DOCa/AOC : ex. Rioja Gran Reserva 5 ans,
+    // Champagne millésimé 4 ans, Brunello 5 ans, Vin Jaune 7 ans).
+    final texteNorme = sansAccents(
+      '${wineName ?? ''} ${cuveeParcel ?? ''} ${classification ?? ''} ${appellationRetenue ?? ''}',
+    ).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    final delaiLegal = ClassementsOfficiels.delaiLegalMinimum(
+      regionId: regionVin?.id,
+      couleur: couleur,
+      texteNorme: texteNorme,
+      rang: rang,
+    );
+    if (delaiLegal > profil.debut) {
+      final d = delaiLegal;
+      final f = math.max(profil.fin, d + 2);
+      final p1 = math.max(profil.picDebut, d).clamp(d, f);
+      final p2 = math.max(profil.picFin, p1).clamp(p1, f);
+      profil = AgingProfile(
+        id: profil.id,
+        libelle: profil.libelle,
+        debut: d,
+        picDebut: p1,
+        picFin: p2,
+        fin: f,
+      );
+    }
     return (
-      profil: base.fois(facteur, suffixe: 'millesime'),
+      profil: profil,
       parLeDomaine: nommee != null,
       rang: rang,
       facteurMillesime: facteur,

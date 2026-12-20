@@ -328,6 +328,17 @@ class _ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
                           icon: const Icon(Icons.file_upload_outlined, size: 22),
                           label: Text(tr('Choisir un fichier (.xlsx ou .csv)', 'Choose a file (.xlsx or .csv)'), style: const TextStyle(fontSize: 16)),
                         ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          key: const Key('excel_vers_vivino'),
+                          onPressed: () => context.push('/cellar/import-vivino?cellarId=${widget.cellarId}'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                          label: Text(tr('Vous venez de Vivino ? Importer votre .zip / .csv →', 'Coming from Vivino? Import your .zip / .csv →')),
+                        ),
                         const SizedBox(height: 16),
                         if (_selectedFileName != null && _candidates.isEmpty)
                           Text(

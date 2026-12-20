@@ -1,5 +1,5 @@
 import '../../../../shared/utils/sans_accents.dart';
-import '../wine_world/wine_world.dart' show AopEurope, WineWorld;
+import '../wine_world/wine_world.dart' show AopEurope, GiMonde, WineWorld;
 import 'vins_connus_bordeaux_sud_ouest.dart';
 import 'vins_connus_bourgogne_est.dart';
 import 'vins_connus_champagne_loire_alsace.dart';
@@ -299,6 +299,12 @@ class VinsConnus {
     if (aop != null) {
       final cepsAop = aop.cepagesPour(couleur);
       if (cepsAop.isNotEmpty) return cepsAop;
+    }
+    // Repli indications géographiques hors UE (AVAs US, GIs AU/NZ, DO Chili, IG Argentine, WO ZA, AOC Suisse).
+    final gi = GiMonde.trouver(appellation: appellation, nom: nom, region: region, pays: pays);
+    if (gi != null) {
+      final cepsGi = gi.cepagesPour(couleur);
+      if (cepsGi.isNotEmpty) return cepsGi;
     }
     return a?.cepagesPour(couleur) ?? const [];
   }

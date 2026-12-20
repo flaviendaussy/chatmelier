@@ -49,9 +49,14 @@ void main() {
         ..addAll(utf8.encode('\n'));
     }
     final attendue = sha256.convert(octets).toString();
-    final js = File('../supabase/functions/scan-label/ancre_du_vin.js').readAsStringSync();
-    final lue = RegExp(r'empreinte des sources : ([0-9a-f]{64})').firstMatch(js)?.group(1);
-    expect(lue, attendue, reason: 'lancer : python3 tool/reference/compiler_ancre.py');
-    expect(js.contains('ancreDuVin'), isTrue);
+    for (final cible in [
+      '../supabase/functions/scan-label/ancre_du_vin.js',
+      '../supabase/functions/taches-ia/ancre_du_vin.js',
+    ]) {
+      final js = File(cible).readAsStringSync();
+      final lue = RegExp(r'empreinte des sources : ([0-9a-f]{64})').firstMatch(js)?.group(1);
+      expect(lue, attendue, reason: '$cible obsolète — lancer : python3 tool/reference/compiler_ancre.py');
+      expect(js.contains('ancreDuVin'), isTrue, reason: cible);
+    }
   });
 }

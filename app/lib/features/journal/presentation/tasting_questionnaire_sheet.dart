@@ -1219,34 +1219,55 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     }
   }
 
-  Widget _ligneDInvitation(TasteProfile profile) {
+  Widget _boutonDInvitationDroite(TasteProfile profile) {
     final nom = _profileDisplayName(profile);
     if (_invitesANoter.contains(profile.id)) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(
-          tr('✓ Demandé : {nom} note sur son téléphone.', '✓ Asked: {nom} rates it on their phone.', {'nom': nom}),
-          style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
+      return Container(
+        key: Key('invite_envoye_${profile.id}'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.green.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle_rounded, size: 15, color: Colors.green),
+            const SizedBox(width: 4),
+            Text(
+              tr('Envoyé', 'Sent'),
+              style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w700),
+            ),
+          ],
         ),
       );
     }
     final enCours = _invitationsEnCours.contains(profile.id);
-    // Un vrai bouton : un lien rouge ne se lisait pas comme tel (Caro, 22/10 : « je ne
-    // comprenais pas que c'était un bouton »).
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: FilledButton.tonalIcon(
+    return Tooltip(
+      message: tr('Inviter {nom} à noter sur son téléphone', 'Invite {nom} to rate it on their phone', {'nom': nom}),
+      child: FilledButton.icon(
+        key: Key('btn_inviter_noter_${profile.id}'),
         style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF8B1E3F),
+          foregroundColor: Colors.white,
           visualDensity: VisualDensity.compact,
-          foregroundColor: const Color(0xFF8B1E3F),
-          backgroundColor: const Color(0xFF8B1E3F).withValues(alpha: 0.12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 1,
         ),
         onPressed: enCours ? null : () => _inviterANoter(profile),
         icon: enCours
-            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.send_to_mobile, size: 16),
-        label: Text(tr('Inviter {nom} à noter sur son téléphone', 'Invite {nom} to rate it on their phone', {'nom': nom}),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : const Icon(Icons.send_to_mobile_rounded, size: 16),
+        label: Text(
+          tr('Inviter', 'Invite'),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
@@ -1522,10 +1543,28 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                           if (profile.hasApp &&
                               !profile.isPrimary &&
                               profile.name.toLowerCase() != (widget.invitePar ?? '').toLowerCase())
-                            _ligneDInvitation(profile),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                _invitesANoter.contains(profile.id)
+                                    ? tr('{nom} note sur son téléphone.', '{nom} is rating on their phone.', {'nom': displayName})
+                                    : tr('Peut noter depuis son app →', 'Can rate on their app →'),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: _invitesANoter.contains(profile.id) ? Colors.green : const Color(0xFF8B1E3F),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
+                    if (profile.hasApp &&
+                        !profile.isPrimary &&
+                        profile.name.toLowerCase() != (widget.invitePar ?? '').toLowerCase()) ...[
+                      const SizedBox(width: 8),
+                      _boutonDInvitationDroite(profile),
+                    ],
                   ],
                 ),
               ),

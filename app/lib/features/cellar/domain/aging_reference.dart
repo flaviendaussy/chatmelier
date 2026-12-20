@@ -94,8 +94,10 @@ class AgingReference {
     String? classification,
     String? appellation,
     String? producteur,
+    String? region,
     String? sousRegion,
     String? cuvee,
+    String? pays,
     String? type,
   }) {
     // Les mots du producteur ne disent rien du rang de la cuvée : « Réserve des
@@ -107,32 +109,23 @@ class AgingReference {
     final t = '$n ${_norm(classification)} ${_norm(appellation)} ${_norm(sousRegion)}';
     final couleur = _couleurDe(type);
 
-    // « Saint-Émilion grand cru » est une APPELLATION, pas un classement : sans ce cas,
-    // tout Saint-Émilion grand cru passait au rang des grands crus classés (× 1,9).
-    if ((t.contains('saint-emilion grand cru') || t.contains('saint emilion grand cru')) &&
-        !t.contains('classe') &&
-        !t.contains('premier grand cru')) {
-      return WineTier.superieur;
-    }
-
     // Un second vin se boit AVANT le grand vin, pas après : il est vinifié pour être
-    // accessible. Sans cette détection, « Les Hauts de Lynch-Moussas » héritait des
-    // vingt-deux ans d'un Haut-Médoc de garde.
-    //
-    // Cherché avant le sommet : sa classification dit souvent « Second vin de Grand Cru
-    // Classé », et « grand cru classe » le rangeait au sommet — trente-huit ans de garde
-    // pour Sarget de Gruaud Larose (01/10).
+    // accessible. Cherché EN PREMIER, avant les classements officiels et « Saint-Émilion Grand Cru ».
     // Sans « la petite », « fleur de », « moulin de » (04/12) : « Château La Fleur de Boüard », « Moulin
     // de la Lagune », « Château La Petite Église » sont des vins à part entière, pas des seconds vins.
     const secondVin = [
       'les hauts de', 'le petit', 'esprit de', 'second vin',
       'reserve de la', 'pagodes de', 'clarence de', 'carruades',
-      'chapelle de', 'alter ego',
-      // Relevé le 30/09 : « Sarget de Gruaud Larose » recevait la garde d'un grand vin.
-      'sarget de', 'pavillon rouge', 'forts de latour', 'dame de montrose',
+      'chapelle de', 'chapelle d\'', 'alter ego',
+      'sarget de', 'pavillon rouge', 'pavillon blanc', 'forts de latour', 'dame de montrose',
       'fiefs de lagrange', 'tourelles de longueville', 'croix de beaucaillou',
       'petit lion', 'petit cheval', 'blason d\'issan', 'segla', 'connetable', 'marquis de calon',
-      'la parde de', 'benjamin de', 'petit chablis', 'carillon',
+      'la parde de', 'benjamin de', 'petit chablis', 'carillon', 'amiral de beychevelle',
+      'lacoste-borie', 'lacoste borie', 'moulin de duhart', 'pastourelle de clerc',
+      'duluc de branaire', 'brio de cantenac', 'sirene de giscours', 'baron de brane',
+      'dame de gaffeliere', 'croix canon', 'virginie de valandraud', 'dragon de quintus',
+      'guidalberto', 'le difese', 'le serre nuove', 'le volte',
+      'pignan', 'musar jeune', 'hochar',
     ];
     for (final m in secondVin) {
       if (t.contains(m)) return WineTier.entree;
@@ -146,22 +139,53 @@ class AgingReference {
     final provence = t.contains('cotes de provence') || t.contains('provence');
     final sommetPermis = !(provence && (couleur == 'rose' || couleur == 'white'));
 
+    // Classements officiels publics (33 Grands Crus Bourgogne, 51 Grands Crus Alsace, 1855 Bordeaux,
+    // Graves 1959, 1ers GCC Saint-Émilion, grands Pomerol) même si « Grand Cru » ou « Cru Classé »
+    // est absent de la fiche (ex. import Vivino ou étiquette minimaliste).
+    final officiel = ClassementsOfficiels.rangOfficiel(
+      nom: nom,
+      producteur: producteur,
+      appellation: appellation,
+      region: region,
+      sousRegion: sousRegion,
+      cuvee: cuvee,
+      pays: pays,
+      couleur: couleur,
+    );
+    if (officiel != null) {
+      return officiel == WineTier.sommet && !sommetPermis ? WineTier.standard : officiel;
+    }
+
+    // « Saint-Émilion grand cru » est une APPELLATION, pas un classement : sans ce cas,
+    // tout Saint-Émilion grand cru passait au rang des grands crus classés (× 1,9).
+    if ((t.contains('saint-emilion grand cru') || t.contains('saint emilion grand cru')) &&
+        !t.contains('classe') &&
+        !t.contains('premier grand cru')) {
+      return WineTier.superieur;
+    }
+
     const sommet = [
       'grand cru', 'gran reserva', 'premier grand cru', '1er grand cru',
       'grand cru classe', 'cru classe', 'gran seleccion', 'gran selezione',
       'vendanges tardives', 'selection de grains',
-      'trockenbeerenauslese', 'beerenauslese', 'vintage port', 'porto vintage',
-      'garrafeira', 'vin jaune', 'chateau-chalon', 'chateau chalon',
-      'grosses gewachs', 'grosse lage',
+      'trockenbeerenauslese', 'beerenauslese', 'eiswein', 'icewine',
+      'vintage port', 'porto vintage', 'garrafeira',
+      'vin jaune', 'chateau-chalon', 'chateau chalon',
+      'grosses gewachs', 'grosse lage', 'vinedo singular', 'vino de pago',
+      '6 puttonyos', '5 puttonyos', 'eszencia', 'dac reserve', 'grosse reserve',
+      'barolo riserva', 'barbaresco riserva', 'brunello riserva', 'amarone riserva',
     ];
     for (final m in sommet) {
       if (t.contains(m)) return sommetPermis ? WineTier.sommet : WineTier.standard;
     }
-    if (RegExp(r'\bgg\b').hasMatch(t)) return sommetPermis ? WineTier.sommet : WineTier.standard;
+    if (RegExp(r'\b(gg|tba)\b').hasMatch(t)) return sommetPermis ? WineTier.sommet : WineTier.standard;
 
     // Le premier cru, la Riserva italienne, l'Auslese, le Smaragd (Wachau) et l'Erste Lage (VDP) :
     // au-dessus du vin courant, sous le sommet (× 1,3). La Reserva espagnole reste « supérieure ».
-    const premierCru = ['premier cru', '1er cru', 'riserva', 'auslese', 'erste lage', 'smaragd'];
+    const premierCru = [
+      'premier cru', '1er cru', 'riserva', 'auslese', 'erste lage', 'smaragd',
+      'cru bourgeois exceptionnel', 'cru bourgeois superieur', 'single vineyard',
+    ];
     for (final m in premierCru) {
       if (t.contains(m)) return WineTier.premierCru;
     }
@@ -170,9 +194,9 @@ class AgingReference {
     // de garde : un Gavi DOCG ou un Chianti Classico de base se boivent dans leurs cinq ans, un Kabinett
     // est le plus léger des Prädikat (04/12).
     const superieur = [
-      'reserva', 'reserve', 'vieilles vignes', 'old vine', 'superiore',
-      'superior', 'spatlese',
-      'vieille vigne', 'grande cuvee', 'tete de cuvee',
+      'reserva', 'reserve', 'vieilles vignes', 'old vine', 'old vines', 'superiore',
+      'superior', 'spatlese', 'vieille vigne', 'grande cuvee', 'tete de cuvee',
+      'ripasso', 'federspiel', 'gran vino',
     ];
 
     for (final m in superieur) {

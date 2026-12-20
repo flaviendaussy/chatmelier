@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../utils/app_motion.dart';
 import '../utils/langue.dart';
 
@@ -131,13 +132,12 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
     );
   }
 
-  Widget _phrase(TextStyle? style, TextAlign align) {
-    final fr = Langue.estFr;
-    final texte = widget.phrases.isEmpty ? '' : widget.phrases[_indice % widget.phrases.length].dans(fr);
+  Widget _phrase(TextStyle? style, TextAlign align, bool isFr) {
+    final texte = widget.phrases.isEmpty ? '' : widget.phrases[_indice % widget.phrases.length].dans(isFr);
     return AnimatedSwitcher(
       duration: _reduit ? Duration.zero : const Duration(milliseconds: 400),
       transitionBuilder: (enfant, anim) => FadeTransition(opacity: anim, child: enfant),
-      child: Text(texte, key: ValueKey(_indice), textAlign: align, style: style),
+      child: Text(texte, key: ValueKey('$_indice-$isFr'), textAlign: align, style: style),
     );
   }
 
@@ -183,7 +183,10 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semantique = widget.phrases.isEmpty ? null : widget.phrases.first.dans(Langue.estFr);
+    final loc = Localizations.maybeLocaleOf(context);
+    final appL10n = AppLocalizations.of(context);
+    final isFr = appL10n != null ? (loc?.languageCode ?? appL10n.localeName) == 'fr' : Langue.estFr;
+    final semantique = widget.phrases.isEmpty ? null : widget.phrases.first.dans(isFr);
     if (widget.format == FormatDAttente.compact) {
       final barre = _laBarre(null);
       return Semantics(
@@ -198,7 +201,7 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _phrase(theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600), TextAlign.start),
+                  _phrase(theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600), TextAlign.start, isFr),
                   if (widget.detail != null)
                     Text(widget.detail!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 6),
@@ -233,7 +236,7 @@ class _ChatmelierWaitingStageState extends State<ChatmelierWaitingStage> with Si
           const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _phrase(theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.3), TextAlign.center),
+            child: _phrase(theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.3), TextAlign.center, isFr),
           ),
           if (widget.detail != null) ...[
             const SizedBox(height: 4),

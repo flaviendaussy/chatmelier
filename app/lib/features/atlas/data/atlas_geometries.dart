@@ -87,7 +87,7 @@ class AtlasGeometries {
           AtlasAopGeom(
             id: m['id'] as String,
             nom: nom,
-            nomNorm: sansAccents(nom).replaceAll(RegExp(r'\s+'), ' ').trim(),
+            nomNorm: sansAccents(nom).replaceAll(RegExp(r'[\s\-]+'), ' ').trim(),
             codePays: m['cc'] as String,
             lon: lon,
             lat: lat,

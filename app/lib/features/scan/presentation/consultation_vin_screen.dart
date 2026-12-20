@@ -30,6 +30,8 @@ import '../../cellar/domain/wine_service_advisor.dart';
 import '../../chat/domain/sujet_de_chat.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
+import '../../sharing/domain/vin_partage.dart';
+import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/tasting_entry_detail_screen.dart';
@@ -353,7 +355,22 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Consulter', 'Look up'))),
+      appBar: AppBar(
+        title: Text(tr('Consulter', 'Look up')),
+        actions: [
+          if (_lu != null)
+            IconButton(
+              key: const Key('consulter_share_button'),
+              icon: const Icon(Icons.share_outlined),
+              tooltip: tr('Partager ce vin avec un ami', 'Share this wine with a friend'),
+              onPressed: () => PartagerVinSheet.montrer(
+                context,
+                ref,
+                vin: VinPartage.depuisVin(_vin),
+              ),
+            ),
+        ],
+      ),
       body: _lu == null ? _attente(theme) : _fiche(theme),
       bottomNavigationBar: _lu == null ? null : _actions(theme),
     );

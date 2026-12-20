@@ -219,8 +219,25 @@ class AopEurope {
     return aop?.nom;
   }
 
+  /// Cépages structurés de longue garde (utilisés pour affiner [profilDeGarde] sur les AOP UE
+  /// hors régions calibrées à la main).
+  static const Set<String> _cepagesRougesGarde = {
+    'nebbiolo', 'tannat', 'mourvedre', 'monastrell', 'cabernet sauvignon', 'syrah',
+    'aglianico', 'sagrantino', 'xinomavro', 'baga', 'sangiovese', 'touriga nacional',
+    'tempranillo', 'malbec', 'petit verdot', 'blaufrankisch', 'kekfrankos', 'saperavi',
+  };
+  static const Set<String> _cepagesRougesPrimeurs = {
+    'gamay', 'dolcetto', 'cinsault', 'poulsard', 'schiava', 'lambrusco', 'brachetto',
+    'grolleau', 'frappato', 'grignolino',
+  };
+  static const Set<String> _cepagesBlancsGarde = {
+    'riesling', 'chenin blanc', 'chenin', 'savagnin', 'furmint', 'assyrtiko',
+    'petit manseng', 'semillon', 'chardonnay', 'marsanne', 'roussanne',
+    'gruner veltliner', 'carricante', 'verdicchio', 'fiano', 'timorasso', 'encruzado',
+  };
+
   /// Fenêtre de garde prudente et objective pour une AOP UE hors de nos régions calibrées à la main,
-  /// pilotée par la catégorie réglementaire officielle et le rendement maximal du cahier des charges.
+  /// pilotée par la catégorie réglementaire officielle, le rendement maximal et l'encépagement.
   static AgingProfile profilDeGarde(AopEuropeenne aop, String couleur) {
     final id = 'aop_${aop.pdoId.toLowerCase()}_$couleur';
     final lib = '${aop.nom} (${aop.pays})';
@@ -238,13 +255,24 @@ class AopEurope {
     }
     final rend = aop.rendementMaxHl;
     if (couleur == 'white' || couleur == 'orange') {
-      if (rend != null && rend <= 50) {
-        return AgingProfile(id: id, libelle: lib, debut: 1, picDebut: 2, picFin: 6, fin: 9);
+      final blancs = aop.cepagesBlanc.map(_norm).toSet();
+      final deGarde = blancs.any(_cepagesBlancsGarde.contains);
+      if ((rend != null && rend <= 50) || (deGarde && (rend == null || rend <= 60))) {
+        return AgingProfile(id: id, libelle: lib, debut: 1, picDebut: 2, picFin: 6, fin: 10);
       }
       return AgingProfile(id: id, libelle: lib, debut: 0, picDebut: 1, picFin: 3, fin: 5);
     }
-    // Rouge AOP : un rendement réglementaire strict (<= 45 hl/ha) signe une concentration de garde.
-    if (rend != null && rend <= 45) {
+    // Rouge AOP : un rendement strict (<= 45 hl/ha) ou un cépage tannique de garde signe un potentiel accru.
+    final rouges = aop.cepagesRouge.map(_norm).toSet();
+    final rougeDeGarde = rouges.any(_cepagesRougesGarde.contains);
+    final rougePrimeur = rouges.isNotEmpty && rouges.every(_cepagesRougesPrimeurs.contains);
+    if (rougePrimeur) {
+      return AgingProfile(id: id, libelle: lib, debut: 0, picDebut: 1, picFin: 4, fin: 6);
+    }
+    if ((rend != null && rend <= 45) && rougeDeGarde) {
+      return AgingProfile(id: id, libelle: lib, debut: 2, picDebut: 5, picFin: 11, fin: 15);
+    }
+    if ((rend != null && rend <= 45) || (rougeDeGarde && (rend == null || rend <= 60))) {
       return AgingProfile(id: id, libelle: lib, debut: 2, picDebut: 4, picFin: 9, fin: 13);
     }
     if (rend != null && rend > 65) {

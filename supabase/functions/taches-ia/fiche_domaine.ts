@@ -20,6 +20,7 @@ export interface FicheDomaineVerifiee {
   cepages: { name: string; pct: number | null }[]
   elevage: { type: string; mois: number | null } | null
   garde_extrait: string | null
+  garde_ans: [number, number] | null
 }
 
 const CEPAGES_CONNUS: [string, RegExp][] = [
@@ -224,8 +225,17 @@ export function extraireFaitsTextuels(texte: string) {
   const gardeRe = /([^\n.]{0,80}\b(?:potentiel\s+de\s+garde|garde\s*:?|aging\s+potential|ageing\s+potential|cellaring|drink(?:ing)?\s+(?:window|from|between)|peut\s+se\s+garder|can\s+be\s+cellared|will\s+age\s+for|apog[eé]e)[^\n.]{0,100})/i
   const gm = gardeRe.exec(texte)
   const gardeExtrait = gm ? gm[1].replace(/\s+/g, ' ').trim().slice(0, 180) : null
+  let gardeAns: [number, number] | null = null
+  if (gardeExtrait) {
+    const ansM = /\b(\d{1,2})\s*(?:[àa–-]\s*(\d{1,2})\s*)?(?:ans?|years?|a[nñ]os|anni)\b/i.exec(gardeExtrait)
+    if (ansM) {
+      const a = Number(ansM[1])
+      const b = ansM[2] ? Number(ansM[2]) : a
+      if (a >= 1 && b >= a && b <= 80) gardeAns = [a, b]
+    }
+  }
 
-  return { cepages, elevage, gardeExtrait }
+  return { cepages, elevage, gardeExtrait, gardeAns }
 }
 
 function extraireLiensInternes(html: string, baseUrl: string, motsCibles: string[]): string[] {
@@ -389,5 +399,6 @@ export async function sonderDomaineServeur(
     cepages: meilleur.faits.cepages.slice(0, 8),
     elevage: meilleur.faits.elevage,
     garde_extrait: meilleur.faits.gardeExtrait,
+    garde_ans: meilleur.faits.gardeAns,
   }
 }

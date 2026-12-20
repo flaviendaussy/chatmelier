@@ -128,6 +128,7 @@ class AtlasAggregator {
     List<AtlasPaysGeom> paysGeoms = const [],
     List<AtlasAopGeom> aopEuGeoms = const [],
     String? filtreCouleur,
+    double? noteMin,
   }) {
     final paysParCode = {for (final p in paysGeoms) p.code: p};
     // Index rapide des 1 177 AOP européennes par nom normalisé (+ index par pays).
@@ -149,7 +150,7 @@ class AtlasAggregator {
     AtlasAopGeom? chercherAopEu(String? appellation, String? region, String? codePays) {
       if (aopEuGeoms.isEmpty) return null;
       for (final brut in [appellation, region]) {
-        final norm = sansAccents((brut ?? '').trim()).replaceAll(RegExp(r'\s+'), ' ');
+        final norm = sansAccents((brut ?? '').trim()).replaceAll(RegExp(r'[\s\-]+'), ' ').trim();
         if (norm.length < 3) continue;
         // 1. Correspondance exacte
         final exact = aopParNorm[norm];
@@ -160,13 +161,14 @@ class AtlasAggregator {
           final epure = aopParNorm[sansPrefixe];
           if (epure != null && (codePays == null || epure.codePays == codePays)) return epure;
         }
-        // 3. Recherche par inclusion la plus longue dans le pays (ex. « Pauillac Grand Cru Classé » → « Pauillac »)
+        // 3. Recherche par mot entier le plus long dans le pays (ex. « Pauillac Grand Cru Classé » → « Pauillac »)
         final liste = codePays != null ? (aopParPays[codePays] ?? const <AtlasAopGeom>[]) : aopEuGeoms;
         AtlasAopGeom? meilleur;
         var meilleurLen = 0;
         for (final cand in liste) {
           if (cand.nomNorm.length < 4) continue;
-          if ((norm.contains(cand.nomNorm) || cand.nomNorm == sansPrefixe) && cand.nomNorm.length > meilleurLen) {
+          final estMot = cand.nomNorm == sansPrefixe || _contientMotEntier(norm, cand.nomNorm);
+          if (estMot && cand.nomNorm.length > meilleurLen) {
             meilleur = cand;
             meilleurLen = cand.nomNorm.length;
           }
@@ -387,9 +389,20 @@ class AtlasAggregator {
       }
     }
 
+    // Quand un filtre de note minimale est actif (ex. ≥ 8/10 ou ≥ 9/10), on ne retient
+    // que les dégustations qui atteignent ce seuil et les bouteilles en cave dont le vin
+    // a déjà reçu cette note.
+    final vinsEligiblesNote = noteMin == null
+        ? null
+        : <String>{
+            for (final t in tastings)
+              if (t.displayRating != null && t.displayRating! >= noteMin && t.wineId.isNotEmpty) t.wineId,
+          };
+
     // Ingestion de la cave (bouteilles actives uniquement)
     for (final b in bottles) {
       if (!b.isInCellar || b.quantity <= 0 || b.wine == null) continue;
+      if (vinsEligiblesNote != null && !vinsEligiblesNote.contains(b.wineId)) continue;
       final w = b.wine!;
       ingerer(
         enCave: true,
@@ -407,6 +420,7 @@ class AtlasAggregator {
 
     // Ingestion du journal de dégustation
     for (final t in tastings) {
+      if (noteMin != null && (t.displayRating == null || t.displayRating! < noteMin)) continue;
       ingerer(
         enCave: false,
         quantite: 1,
@@ -477,6 +491,231 @@ class AtlasAggregator {
       polygonesHorsEu: polygonesHorsEu,
     );
   }
+
+  /// Recherche rapide (insensible aux accents) sur tous les niveaux de « Mon Atlas » :
+  /// territoires explorés en priorité, puis pays & 1 177 AOP européennes à découvrir.
+  static List<AtlasRechercheResultat> rechercher({
+    required String requete,
+    required AtlasSnapshot snapshot,
+    List<AtlasPaysGeom> paysGeoms = const [],
+    List<AtlasAopGeom> aopEuGeoms = const [],
+    int limite = 12,
+  }) {
+    final q = sansAccents(requete.trim()).replaceAll(RegExp(r'\s+'), ' ');
+    if (q.length < 2) return const [];
+
+    final candidats = <({AtlasRechercheResultat item, int score})>[];
+    final vus = <String>{};
+
+    int? scorer(String nom, {String? secondaire, required bool explore}) {
+      final n = sansAccents(nom);
+      final s = secondaire == null ? '' : sansAccents(secondaire);
+      int base;
+      if (n == q) {
+        base = 100;
+      } else if (n.startsWith(q)) {
+        base = 80;
+      } else if (n.contains(q)) {
+        base = 55;
+      } else if (s.contains(q)) {
+        base = 35;
+      } else {
+        return null;
+      }
+      return base + (explore ? 40 : 0);
+    }
+
+    void ajouter(AtlasRechercheResultat item, int score) {
+      final cle = '${item.niveau.name}:${item.id}';
+      if (!vus.add(cle)) return;
+      candidats.add((item: item, score: score));
+    }
+
+    // 1. Territoires explorés (pays, régions, appellations, domaines)
+    for (final p in snapshot.pays.values) {
+      final sc = scorer(p.nom, secondaire: p.sousTitre, explore: true);
+      if (sc != null) {
+        ajouter(
+          AtlasRechercheResultat(
+            id: p.id,
+            nom: p.nom,
+            sousTitre: p.sousTitre ?? p.niveau.libelleLong,
+            niveau: AtlasGranularite.pays,
+            statut: p.statut,
+            centre: p.centre,
+            selection: AtlasSelectionTerritoire(p),
+          ),
+          sc + 8,
+        );
+      }
+    }
+    for (final r in snapshot.regions.values) {
+      final sc = scorer(r.nom, secondaire: r.sousTitre, explore: true);
+      if (sc != null) {
+        ajouter(
+          AtlasRechercheResultat(
+            id: r.id,
+            nom: r.nom,
+            sousTitre: r.sousTitre ?? r.niveau.libelleLong,
+            niveau: AtlasGranularite.region,
+            statut: r.statut,
+            centre: r.centre,
+            selection: AtlasSelectionTerritoire(r),
+          ),
+          sc + 10,
+        );
+      }
+    }
+    for (final a in snapshot.appellations.values) {
+      final sc = scorer(a.nom, secondaire: a.sousTitre, explore: true);
+      if (sc != null) {
+        ajouter(
+          AtlasRechercheResultat(
+            id: a.id,
+            nom: a.nom,
+            sousTitre: a.sousTitre ?? a.niveau.libelleLong,
+            niveau: AtlasGranularite.appellation,
+            statut: a.statut,
+            centre: a.centre,
+            selection: AtlasSelectionTerritoire(a),
+          ),
+          sc + 12,
+        );
+      }
+    }
+    for (final d in snapshot.domaines) {
+      final sous = [if (d.appellation != null) d.appellation!, if (d.region != null) d.region!].join(' · ');
+      final sc = scorer(d.nom, secondaire: sous, explore: true);
+      if (sc != null) {
+        ajouter(
+          AtlasRechercheResultat(
+            id: d.id,
+            nom: d.nom,
+            sousTitre: sous.isEmpty ? AtlasGranularite.domaine.libelleLong : sous,
+            niveau: AtlasGranularite.domaine,
+            statut: d.statut,
+            centre: d.position,
+            selection: AtlasSelectionDomaine(d),
+          ),
+          sc + 14,
+        );
+      }
+    }
+
+    // 2. Pays, régions connues et 1 177 AOP européennes pas encore grattées
+    for (final p in paysGeoms) {
+      if (snapshot.pays.containsKey(p.code)) continue;
+      final nom = Pays.nom(p.code);
+      final sc = scorer(nom, secondaire: p.nomEn, explore: false);
+      if (sc != null) {
+        final c = AtlasProjection.project(p.lon, p.lat);
+        ajouter(
+          AtlasRechercheResultat(
+            id: p.code,
+            nom: nom,
+            sousTitre: tr('Pays · À découvrir', 'Country · Unexplored'),
+            niveau: AtlasGranularite.pays,
+            statut: AtlasStatut.inexplore,
+            centre: c,
+            selection: AtlasSelectionTerritoire(AtlasTerritoireStats(
+              id: p.code,
+              niveau: AtlasGranularite.pays,
+              nom: nom,
+              statut: AtlasStatut.inexplore,
+              nbBouteillesCave: 0,
+              nbDegustations: 0,
+              lon: p.lon,
+              lat: p.lat,
+              centre: c,
+            )),
+          ),
+          sc,
+        );
+      }
+    }
+    for (final r in AtlasRegions.toutes) {
+      if (snapshot.regions.containsKey(r.id)) continue;
+      final sc = scorer(r.nomAffiche, secondaire: Pays.nom(r.codePays), explore: false);
+      if (sc != null) {
+        final c = AtlasProjection.project(r.lon, r.lat);
+        ajouter(
+          AtlasRechercheResultat(
+            id: r.id,
+            nom: r.nomAffiche,
+            sousTitre: '${Pays.nom(r.codePays)} · ${tr('Région', 'Region')}',
+            niveau: AtlasGranularite.region,
+            statut: AtlasStatut.inexplore,
+            centre: c,
+            selection: AtlasSelectionTerritoire(AtlasTerritoireStats(
+              id: r.id,
+              niveau: AtlasGranularite.region,
+              nom: r.nomAffiche,
+              sousTitre: Pays.nom(r.codePays),
+              statut: AtlasStatut.inexplore,
+              nbBouteillesCave: 0,
+              nbDegustations: 0,
+              lon: r.lon,
+              lat: r.lat,
+              centre: c,
+            )),
+          ),
+          sc + 2,
+        );
+      }
+    }
+    for (final a in aopEuGeoms) {
+      if (snapshot.appellations.containsKey(a.id)) continue;
+      final sc = scorer(a.nom, explore: false);
+      if (sc != null) {
+        final c = AtlasProjection.project(a.lon, a.lat);
+        ajouter(
+          AtlasRechercheResultat(
+            id: a.id,
+            nom: a.nom,
+            sousTitre: '${Pays.nom(a.codePays)} · AOP',
+            niveau: AtlasGranularite.appellation,
+            statut: AtlasStatut.inexplore,
+            centre: c,
+            selection: AtlasSelectionTerritoire(AtlasTerritoireStats(
+              id: a.id,
+              niveau: AtlasGranularite.appellation,
+              nom: a.nom,
+              sousTitre: Pays.nom(a.codePays),
+              statut: AtlasStatut.inexplore,
+              nbBouteillesCave: 0,
+              nbDegustations: 0,
+              lon: a.lon,
+              lat: a.lat,
+              centre: c,
+            )),
+          ),
+          sc + 1,
+        );
+      }
+    }
+
+    candidats.sort((a, b) {
+      final cmp = b.score.compareTo(a.score);
+      return cmp != 0 ? cmp : a.item.nom.compareTo(b.item.nom);
+    });
+    return [for (final c in candidats.take(limite)) c.item];
+  }
+
+  static bool _contientMotEntier(String texte, String terme) {
+    if (texte == terme) return true;
+    var pos = texte.indexOf(terme);
+    while (pos >= 0) {
+      final avantOk = pos == 0 || !_estAlnum(texte.codeUnitAt(pos - 1));
+      final fin = pos + terme.length;
+      final apresOk = fin == texte.length || !_estAlnum(texte.codeUnitAt(fin));
+      if (avantOk && apresOk) return true;
+      pos = texte.indexOf(terme, pos + 1);
+    }
+    return false;
+  }
+
+  static bool _estAlnum(int c) =>
+      (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 
   static List<Offset> _polygoneOrganique(String seedKey, double lon, double lat, double rx, double ry) {
     const n = 24;

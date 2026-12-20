@@ -1,17 +1,21 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../shared/utils/langue.dart';
 import '../data/atlas_geometries.dart';
 import '../data/atlas_providers.dart';
+import '../domain/atlas_aggregator.dart';
 import '../domain/atlas_models.dart';
 import '../domain/atlas_projection.dart';
 import 'atlas_painter.dart';
+import 'atlas_poster_renderer.dart';
 
 /// Écran plein écran « Mon Atlas » : planisphère à gratter vectoriel de la cave et des
 /// dégustations, avec zoom sémantique `Continent → Pays → Région → AOP → Domaine` et
@@ -26,6 +30,8 @@ class AtlasScreen extends ConsumerStatefulWidget {
 class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProviderStateMixin {
   final TransformationController _transformCtrl = TransformationController();
   final GlobalKey _captureKey = GlobalKey();
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   late final AnimationController _animCtrl;
   Animation<Matrix4>? _matrixAnim;
 
@@ -35,6 +41,8 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
   AtlasStatut? _filtreStatut;
   AtlasSelection? _selection;
   bool _afficherFiltreCouleur = false;
+  bool _afficherRecherche = false;
+  String _requeteRecherche = '';
   bool _partageEnCours = false;
   Size _viewportSize = Size.zero;
   double _mapWidth = 0;
@@ -58,6 +66,8 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
     _animCtrl.dispose();
     _transformCtrl.removeListener(_synchroniserZoom);
     _transformCtrl.dispose();
@@ -90,7 +100,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
   /// Centre la caméra sur un point normalisé [norm] au facteur [zoomCible].
   void _centrerSur(Offset norm, double zoomCible) {
     if (_viewportSize.isEmpty || _mapWidth <= 0) return;
-    final z = zoomCible.clamp(1.0, 28.0);
+    final z = zoomCible.clamp(0.85, 40.0);
     final px = norm.dx * _mapWidth;
     final py = norm.dy * _mapWidth;
     final tx = _viewportSize.width / 2 - px * z;
@@ -99,6 +109,55 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
       ..translateByDouble(tx, ty, 0, 1)
       ..scaleByDouble(z, z, 1, 1);
     _animerVers(m);
+  }
+
+  /// Centre normalisé actuellement au milieu de l'écran.
+  Offset get _centreVueActuel {
+    if (_viewportSize.isEmpty || _mapWidth <= 0) return AtlasProjection.project(5.0, 46.0);
+    final scene = _transformCtrl.toScene(Offset(_viewportSize.width / 2, _viewportSize.height / 2));
+    return Offset(scene.dx / _mapWidth, scene.dy / _mapWidth);
+  }
+
+  /// Verrouille (ou libère) une granularité et ajuste le zoom si nécessaire pour que les
+  /// terroirs de ce niveau soient immédiatement lisibles à l'écran.
+  void _selectionnerNiveau(AtlasGranularite niv, AtlasSnapshot snapshot) {
+    final deverrouille = _niveauVerrouille == niv;
+    setState(() {
+      _niveauVerrouille = deverrouille ? null : niv;
+      _selection = null;
+    });
+    if (deverrouille || _viewportSize.isEmpty || _mapWidth <= 0) return;
+
+    final cibleTerroir = snapshot.centrePrincipalPour(niv, filtreStatut: _filtreStatut) ??
+        snapshot.centrePrincipalPour(AtlasGranularite.pays, filtreStatut: _filtreStatut) ??
+        AtlasProjection.project(4.5, 46.2);
+
+    switch (niv) {
+      case AtlasGranularite.continent:
+        if (_zoom > 1.4) _reinitialiserVueMonde();
+      case AtlasGranularite.pays:
+        if (_zoom > 4.2) {
+          _centrerSur(_centreVueActuel, 1.8);
+        } else if (_zoom < 0.95) {
+          _reinitialiserVueMonde();
+        }
+      case AtlasGranularite.region:
+        if (_zoom < 3.2) {
+          _centrerSur(cibleTerroir, 4.6);
+        } else if (_zoom > 12.0) {
+          _centrerSur(_centreVueActuel, 5.5);
+        }
+      case AtlasGranularite.appellation:
+        if (_zoom < 6.5) {
+          _centrerSur(cibleTerroir, 9.0);
+        } else if (_zoom > 20.0) {
+          _centrerSur(_centreVueActuel, 10.5);
+        }
+      case AtlasGranularite.domaine:
+        if (_zoom < 10.5) {
+          _centrerSur(cibleTerroir, 14.0);
+        }
+    }
   }
 
   void _reinitialiserVueMonde() {
@@ -131,15 +190,158 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
       filtreStatut: _filtreStatut,
     );
     if (hit is AtlasSelectionCluster) {
-      // Toucher un cluster zoome en douceur sur son centre pour l'éclater.
-      _centrerSur(hit.cluster.centre, (_zoom * 2.1).clamp(14.0, 26.0));
-      setState(() => _selection = null);
+      if (_zoom < 23.0) {
+        // Toucher un cluster zoome en douceur sur son centre pour l'éclater.
+        _centrerSur(hit.cluster.centre, (_zoom * 2.1).clamp(15.0, 28.0));
+        setState(() => _selection = null);
+      } else {
+        // Déjà zoomé au maximum : ouvrir directement la liste des domaines du groupe.
+        setState(() => _selection = hit);
+      }
       return;
     }
     setState(() => _selection = hit);
   }
 
-  Future<void> _partagerAtlas(AtlasSnapshot snapshot) async {
+  String? _libelleFiltresActifs(String? couleur, double? noteMin, AtlasStatut? statut) {
+    final parts = <String>[];
+    if (statut != null) parts.add(statut.libelle);
+    if (couleur != null) {
+      parts.add(switch (couleur) {
+        'red' => tr('Vins rouges', 'Red wines'),
+        'white' => tr('Vins blancs', 'White wines'),
+        'rose' => tr('Vins rosés', 'Rosé wines'),
+        'sparkling' => tr('Bulles', 'Sparkling'),
+        'sweet' => tr('Doux & liquoreux', 'Sweet & fortified'),
+        _ => couleur,
+      });
+    }
+    if (noteMin != null) {
+      parts.add(tr('Coups de cœur ≥ {n}/10', 'Favourites ≥ {n}/10', {'n': noteMin.toStringAsFixed(0)}));
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  Future<void> _ouvrirApercuPoster(
+    AtlasGeometries geom,
+    AtlasSnapshot snapshot,
+    AtlasPalette palette,
+    String? filtreCouleur,
+    double? noteMin,
+  ) async {
+    if (_partageEnCours) return;
+    setState(() => _partageEnCours = true);
+    Uint8List? posterBytes;
+    try {
+      posterBytes = await AtlasPosterRenderer.rendrePng(
+        geom: geom,
+        snapshot: snapshot,
+        palette: palette,
+        niveau: _niveauActif,
+        filtreStatut: _filtreStatut,
+        filtreLibelle: _libelleFiltresActifs(filtreCouleur, noteMin, _filtreStatut),
+      );
+    } finally {
+      if (mounted) setState(() => _partageEnCours = false);
+    }
+    if (!mounted || posterBytes == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Impossible de préparer le poster pour le moment.', 'Unable to prepare poster right now.'))),
+        );
+      }
+      return;
+    }
+
+    final bytes = posterBytes;
+    final nPays = snapshot.compter(AtlasGranularite.pays);
+    final nAop = snapshot.compter(AtlasGranularite.appellation);
+    final texte = tr(
+      'Mon Atlas Chatmelier : {p} pays · {a} appellations explorées 🍷',
+      'My Chatmelier Atlas: {p} countries · {a} appellations explored 🍷',
+      {'p': '$nPays', 'a': '$nAop'},
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+        decoration: BoxDecoration(
+          color: palette.estSombre ? const Color(0xFF1A171C) : const Color(0xFFFAF5EC),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: palette.bordureChrome),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(color: palette.bordureChrome, borderRadius: BorderRadius.circular(2)),
+              ),
+              Text(
+                tr('Poster HD de votre Atlas', 'HD Poster of your Atlas'),
+                style: GoogleFonts.playfairDisplay().copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: palette.texteLabel,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.52),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await _partagerVueActuelle(snapshot);
+                      },
+                      icon: const Icon(Icons.crop_free_rounded, size: 17),
+                      label: Text(tr('Vue zoomée', 'Zoomed view')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF8B1E3F),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await Share.shareXFiles(
+                          [XFile.fromData(bytes, mimeType: 'image/png', name: 'mon_atlas_chatmelier_hd.png')],
+                          text: texte,
+                        );
+                      },
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: Text(tr('Partager le poster HD', 'Share HD poster')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _partagerVueActuelle(AtlasSnapshot snapshot) async {
     if (_partageEnCours) return;
     setState(() => _partageEnCours = true);
     try {
@@ -170,6 +372,18 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
     }
   }
 
+  void _allerSurResultat(AtlasRechercheResultat r) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _afficherRecherche = false;
+      _requeteRecherche = '';
+      _searchCtrl.clear();
+      _niveauVerrouille = r.niveau;
+      _selection = r.selection;
+    });
+    _centrerSur(r.centre, r.niveau.zoomCible);
+  }
+
   @override
   Widget build(BuildContext context) {
     final appEstSombre = Theme.of(context).brightness == Brightness.dark;
@@ -180,6 +394,8 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
     final geomAsync = ref.watch(atlasGeometriesProvider);
     final snapshotAsync = ref.watch(atlasSnapshotProvider);
     final filtreCouleur = ref.watch(atlasCouleurFiltreProvider);
+    final noteMin = ref.watch(atlasNoteMinProvider);
+    final filtresActifs = filtreCouleur != null || noteMin != null;
 
     return Scaffold(
       backgroundColor: palette.ocean,
@@ -233,8 +449,8 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                         onTapUp: (d) => _gererTapCarte(d, geom, snapshot),
                         child: InteractiveViewer(
                           transformationController: _transformCtrl,
-                          minScale: 0.9,
-                          maxScale: 28.0,
+                          minScale: 0.75,
+                          maxScale: 40.0,
                           boundaryMargin: EdgeInsets.symmetric(
                             horizontal: _viewportSize.width * 0.65,
                             vertical: _viewportSize.height * 0.65,
@@ -269,84 +485,119 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                 right: 0,
                 child: SafeArea(
                   bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            _boutonRond(
-                              icon: Icons.arrow_back_ios_new_rounded,
-                              tooltip: tr('Retour', 'Back'),
-                              palette: palette,
-                              onTap: () => Navigator.of(context).maybePop(),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    tr('Mon Atlas', 'My Atlas'),
-                                    style: GoogleFonts.playfairDisplay().copyWith(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.texteLabel,
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    tr(
-                                      '{p} pays · {a} appellations · {d} domaines',
-                                      '{p} countries · {a} appellations · {d} estates',
-                                      {'p': '$nPays', 'a': '$nAop', 'd': '$nDom'},
-                                    ),
-                                    style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () {},
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              _boutonRond(
+                                icon: Icons.arrow_back_ios_new_rounded,
+                                tooltip: tr('Retour', 'Back'),
+                                palette: palette,
+                                onTap: () {
+                                  final router = GoRouter.maybeOf(context);
+                                  if (router != null) {
+                                    if (router.canPop()) {
+                                      router.pop();
+                                    } else {
+                                      router.go('/');
+                                    }
+                                  } else {
+                                    Navigator.of(context).maybePop();
+                                  }
+                                },
                               ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  tr('Mon Atlas', 'My Atlas'),
+                                  style: GoogleFonts.playfairDisplay().copyWith(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.texteLabel,
+                                    height: 1.1,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              _boutonRond(
+                                icon: Icons.search_rounded,
+                                tooltip: tr('Rechercher un terroir', 'Search a terroir'),
+                                palette: palette,
+                                actif: _afficherRecherche,
+                                onTap: () {
+                                  setState(() {
+                                    _afficherRecherche = !_afficherRecherche;
+                                    if (!_afficherRecherche) {
+                                      _requeteRecherche = '';
+                                      _searchCtrl.clear();
+                                    }
+                                  });
+                                  if (_afficherRecherche) {
+                                    Future.microtask(() => _searchFocus.requestFocus());
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 4),
+                              _boutonRond(
+                                icon: Icons.tune_rounded,
+                                tooltip: tr('Filtrer (couleur & note)', 'Filter (colour & rating)'),
+                                palette: palette,
+                                actif: filtresActifs || _afficherFiltreCouleur,
+                                onTap: () => setState(() => _afficherFiltreCouleur = !_afficherFiltreCouleur),
+                              ),
+                              const SizedBox(width: 4),
+                              _boutonRond(
+                                icon: estSombre ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                                tooltip: estSombre
+                                    ? tr('Ambiance Parchemin', 'Parchment theme')
+                                    : tr('Ambiance Ardoise & Or', 'Slate & Gold theme'),
+                                palette: palette,
+                                onTap: () => _basculerAmbiance(appEstSombre),
+                              ),
+                              const SizedBox(width: 4),
+                              _boutonRond(
+                                icon: Icons.explore_outlined,
+                                tooltip: tr('Vue monde', 'World view'),
+                                palette: palette,
+                                onTap: _reinitialiserVueMonde,
+                              ),
+                              const SizedBox(width: 4),
+                              _boutonRond(
+                                icon: _partageEnCours ? Icons.hourglass_top_rounded : Icons.ios_share_rounded,
+                                tooltip: tr('Partager mon Atlas', 'Share my Atlas'),
+                                palette: palette,
+                                onTap: () => _ouvrirApercuPoster(geom, snapshot, palette, filtreCouleur, noteMin),
+                              ),
+                            ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 42, top: 2),
+                            child: Text(
+                              tr(
+                                '{p} pays · {a} appellations · {d} domaines',
+                                '{p} countries · {a} appellations · {d} estates',
+                                {'p': '$nPays', 'a': '$nAop', 'd': '$nDom'},
+                              ),
+                              style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            _boutonRond(
-                              icon: Icons.wine_bar_outlined,
-                              tooltip: tr('Filtrer par couleur', 'Filter by colour'),
-                              palette: palette,
-                              actif: filtreCouleur != null || _afficherFiltreCouleur,
-                              onTap: () => setState(() => _afficherFiltreCouleur = !_afficherFiltreCouleur),
-                            ),
-                            const SizedBox(width: 6),
-                            _boutonRond(
-                              icon: estSombre ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                              tooltip: estSombre
-                                  ? tr('Ambiance Parchemin', 'Parchment theme')
-                                  : tr('Ambiance Ardoise & Or', 'Slate & Gold theme'),
-                              palette: palette,
-                              onTap: () => _basculerAmbiance(appEstSombre),
-                            ),
-                            const SizedBox(width: 6),
-                            _boutonRond(
-                              icon: Icons.explore_outlined,
-                              tooltip: tr('Vue monde', 'World view'),
-                              palette: palette,
-                              onTap: _reinitialiserVueMonde,
-                            ),
-                            const SizedBox(width: 6),
-                            _boutonRond(
-                              icon: _partageEnCours ? Icons.hourglass_top_rounded : Icons.ios_share_rounded,
-                              tooltip: tr('Partager mon Atlas', 'Share my Atlas'),
-                              palette: palette,
-                              onTap: () => _partagerAtlas(snapshot),
-                            ),
+                          ),
+                          if (_afficherRecherche) ...[
+                            const SizedBox(height: 8),
+                            _panneauRecherche(geom, snapshot, palette),
                           ],
-                        ),
-                        if (_afficherFiltreCouleur) ...[
-                          const SizedBox(height: 8),
-                          _barreFiltreCouleur(palette, filtreCouleur),
+                          if (_afficherFiltreCouleur) ...[
+                            const SizedBox(height: 8),
+                            _barreFiltres(palette, filtreCouleur, noteMin),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -365,12 +616,28 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (_selection != null) ...[
-                          _tiroirSelection(_selection!, palette),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {},
+                            child: _tiroirSelection(_selection!, palette),
+                          ),
+                          const SizedBox(height: 8),
+                        ] else if ((_filtreStatut != null || filtresActifs) &&
+                            snapshot.compter(_niveauActif, statut: _filtreStatut) == 0) ...[
+                          _bandeauFiltreVide(palette, filtresActifs),
                           const SizedBox(height: 8),
                         ],
-                        _barreGranularite(palette),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {},
+                          child: _barreGranularite(snapshot, palette),
+                        ),
                         const SizedBox(height: 8),
-                        _barreLegende(snapshot, palette),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {},
+                          child: _barreLegende(snapshot, palette),
+                        ),
                       ],
                     ),
                   ),
@@ -401,17 +668,146 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Icon(icon, size: 18, color: actif ? palette.enCave : palette.texteLabel),
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 17, color: actif ? palette.enCave : palette.texteLabel),
           ),
         ),
       ),
     );
   }
 
-  Widget _barreFiltreCouleur(AtlasPalette palette, String? actif) {
-    final options = <(String?, String)>[
+  Widget _panneauRecherche(AtlasGeometries geom, AtlasSnapshot snapshot, AtlasPalette palette) {
+    final resultats = AtlasAggregator.rechercher(
+      requete: _requeteRecherche,
+      snapshot: snapshot,
+      paysGeoms: geom.pays,
+      aopEuGeoms: geom.aopEu,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: palette.surfaceChrome,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: palette.bordureChrome),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, size: 18, color: palette.texteLabelDiscret),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('atlas_search_field'),
+                  controller: _searchCtrl,
+                  focusNode: _searchFocus,
+                  style: TextStyle(fontSize: 13.5, color: palette.texteLabel),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: tr('Pays, région, appellation ou domaine…', 'Country, region, appellation or estate…'),
+                    hintStyle: TextStyle(fontSize: 13, color: palette.texteLabelDiscret),
+                  ),
+                  onChanged: (v) => setState(() => _requeteRecherche = v),
+                ),
+              ),
+              if (_requeteRecherche.isNotEmpty)
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _requeteRecherche = '';
+                    _searchCtrl.clear();
+                  }),
+                  child: Icon(Icons.close_rounded, size: 18, color: palette.texteLabelDiscret),
+                ),
+            ],
+          ),
+        ),
+        if (_requeteRecherche.trim().length >= 2)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            constraints: const BoxConstraints(maxHeight: 230),
+            decoration: BoxDecoration(
+              color: palette.surfaceChrome,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.bordureChrome),
+            ),
+            child: resultats.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      tr('Aucun terroir trouvé pour « {q} ».', 'No terroir found for "{q}".', {'q': _requeteRecherche.trim()}),
+                      style: TextStyle(fontSize: 12.5, color: palette.texteLabelDiscret),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    shrinkWrap: true,
+                    itemCount: resultats.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: palette.bordureChrome),
+                    itemBuilder: (_, idx) {
+                      final r = resultats[idx];
+                      final dotCol = r.statut.estExplore ? palette.couleurPour(r.statut) : palette.bordureTerre;
+                      return InkWell(
+                        onTap: () => _allerSurResultat(r),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: dotCol,
+                                  shape: BoxShape.circle,
+                                  border: r.statut == AtlasStatut.lesDeux
+                                      ? Border.all(color: palette.liseretLesDeux, width: 1.5)
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      r.nom,
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.texteLabel),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      r.sousTitre,
+                                      style: TextStyle(fontSize: 11, color: palette.texteLabelDiscret),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: palette.ocean.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  r.niveau.libelle,
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: palette.texteLabelDiscret),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+      ],
+    );
+  }
+
+  Widget _barreFiltres(AtlasPalette palette, String? couleurActive, double? noteMin) {
+    final couleurs = <(String?, String)>[
       (null, tr('Tous', 'All')),
       ('red', tr('Rouge', 'Red')),
       ('white', tr('Blanc', 'White')),
@@ -419,39 +815,123 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
       ('sparkling', tr('Bulles', 'Sparkling')),
       ('sweet', tr('Doux', 'Sweet')),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (code, lib) in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: GestureDetector(
-                onTap: () => ref.read(atlasCouleurFiltreProvider.notifier).state = code,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: actif == code ? palette.goute : palette.surfaceChrome,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: actif == code ? palette.goute : palette.bordureChrome),
-                  ),
-                  child: Text(
-                    lib,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: actif == code ? Colors.white : palette.texteLabel,
+    final notes = <(double?, String)>[
+      (null, tr('Toutes notes', 'All ratings')),
+      (8.0, '★ ≥ 8/10'),
+      (9.0, tr('Coups de cœur ≥ 9', 'Favourites ≥ 9')),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (code, lib) in couleurs)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: GestureDetector(
+                    onTap: () {
+                      ref.read(atlasCouleurFiltreProvider.notifier).state = code;
+                      if (_selection != null) setState(() => _selection = null);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: couleurActive == code ? palette.goute : palette.surfaceChrome,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: couleurActive == code ? palette.goute : palette.bordureChrome),
+                      ),
+                      child: Text(
+                        lib,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: couleurActive == code ? Colors.white : palette.texteLabel,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (seuil, lib) in notes)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: GestureDetector(
+                    onTap: () {
+                      ref.read(atlasNoteMinProvider.notifier).state = seuil;
+                      if (_selection != null) setState(() => _selection = null);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: noteMin == seuil ? palette.enCave : palette.surfaceChrome,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: noteMin == seuil ? palette.enCave : palette.bordureChrome),
+                      ),
+                      child: Text(
+                        lib,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: noteMin == seuil ? const Color(0xFF1A1410) : palette.texteLabel,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _bandeauFiltreVide(AtlasPalette palette, bool filtresActifs) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        ref.read(atlasCouleurFiltreProvider.notifier).state = null;
+        ref.read(atlasNoteMinProvider.notifier).state = null;
+        setState(() => _filtreStatut = null);
+      },
+      child: Container(
+        key: const Key('atlas_filtre_vide'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: palette.surfaceChrome,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: palette.enCave.withValues(alpha: 0.55)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.filter_alt_off_rounded, size: 15, color: palette.enCave),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                tr(
+                  'Aucun terroir pour ce filtre · Touchez pour réinitialiser',
+                  'No terroir matches this filter · Tap to reset',
+                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.texteLabel),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _barreGranularite(AtlasPalette palette) {
+  Widget _barreGranularite(AtlasSnapshot snapshot, AtlasPalette palette) {
     final estAuto = _niveauVerrouille == null;
     final couleurActif = palette.estSombre ? palette.enCave : palette.goute;
     final texteActif = palette.estSombre ? const Color(0xFF1A1410) : Colors.white;
@@ -475,7 +955,10 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
               couleurActif: couleurActif,
               texteActif: texteActif,
               palette: palette,
-              onTap: () => setState(() => _niveauVerrouille = null),
+              onTap: () => setState(() {
+                _niveauVerrouille = null;
+                _autoNiveau = AtlasGranulariteX.pourZoom(_zoom);
+              }),
             ),
             for (final niv in AtlasGranularite.values)
               _piluleNiveau(
@@ -485,11 +968,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                 couleurActif: couleurActif,
                 texteActif: texteActif,
                 palette: palette,
-                onTap: () => setState(() {
-                  // Retoucher le niveau verrouillé libère le mode Auto.
-                  _niveauVerrouille = _niveauVerrouille == niv ? null : niv;
-                  _selection = null;
-                }),
+                onTap: () => _selectionnerNiveau(niv, snapshot),
               ),
           ],
         ),
@@ -608,7 +1087,92 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
     if (sel is AtlasSelectionTerritoire) {
       return _tiroirTerritoire(sel.stats, palette);
     }
+    if (sel is AtlasSelectionCluster) {
+      return _tiroirCluster(sel.cluster, palette);
+    }
     return const SizedBox.shrink();
+  }
+
+  Widget _tiroirCluster(AtlasDomaineCluster cluster, AtlasPalette palette) {
+    return Container(
+      key: const Key('atlas_tiroir_cluster'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+      constraints: const BoxConstraints(maxHeight: 220),
+      decoration: BoxDecoration(
+        color: palette.surfaceChrome,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.bordureChrome),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('{n} domaines ici', '{n} estates here', {'n': '${cluster.domaines.length}'}),
+                  style: GoogleFonts.playfairDisplay().copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.texteLabel,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => setState(() => _selection = null),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded, size: 18, color: palette.texteLabelDiscret),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: cluster.domaines.length,
+              separatorBuilder: (_, __) => Divider(height: 1, color: palette.bordureChrome),
+              itemBuilder: (_, idx) {
+                final d = cluster.domaines[idx];
+                return InkWell(
+                  onTap: () => setState(() => _selection = AtlasSelectionDomaine(d)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(color: palette.couleurPour(d.statut), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            d.nom,
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.texteLabel),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (d.nbBouteillesCave > 0)
+                          Text(
+                            '${d.nbBouteillesCave}×',
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: palette.enCave),
+                          ),
+                        const SizedBox(width: 6),
+                        Icon(Icons.chevron_right_rounded, size: 16, color: palette.texteLabelDiscret),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _tiroirTerritoire(AtlasTerritoireStats s, AtlasPalette palette) {
@@ -694,29 +1258,31 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                   ),
               ],
             ),
-            if (s.nomsDomaines.isNotEmpty) ...[
+            if (s.nomsDomaines.isNotEmpty || suivant != null) ...[
               const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final dom in s.nomsDomaines.take(4))
-                            Container(
-                              margin: const EdgeInsets.only(right: 6),
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: palette.ocean.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: palette.bordureChrome),
-                              ),
-                              child: Text(dom, style: TextStyle(fontSize: 11.5, color: palette.texteLabel)),
+                    child: s.nomsDomaines.isEmpty
+                        ? const SizedBox.shrink()
+                        : SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final dom in s.nomsDomaines.take(4))
+                                  Container(
+                                    margin: const EdgeInsets.only(right: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: palette.ocean.withValues(alpha: 0.45),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: palette.bordureChrome),
+                                    ),
+                                    child: Text(dom, style: TextStyle(fontSize: 11.5, color: palette.texteLabel)),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-                    ),
+                          ),
                   ),
                   if (suivant != null) ...[
                     const SizedBox(width: 8),

@@ -922,6 +922,31 @@ async function verifierFicheDomainePourCatalogue(
     if (vide(ficheActuelle?.grapes) && fd.cepages.length > 0) maj.grapes = fd.cepages
     if (vide(ficheActuelle?.elevage_type) && fd.elevage?.type) maj.elevage_type = fd.elevage.type
     if (ficheActuelle?.elevage_months == null && fd.elevage?.mois != null) maj.elevage_months = fd.elevage.mois
+    // Si le site officiel du domaine annonce une durée de garde chiffrée (ex. « 15 à 25 ans ») et que la
+    // fiche catalogue n'a pas encore de fenêtre valide (ni saisie utilisateur), on la renseigne proprement.
+    const millesime = apogeeMillesime(lue)
+    const saisie = apogeeSaisieSur(ficheActuelle)
+    if (!saisie && millesime !== null && Array.isArray(fd.garde_ans) && fd.garde_ans.length === 2 &&
+        (vide(ficheActuelle?.ideal_drinking_start) || ficheActuelle?.external_links?.apogee_source === 'estimation_style')) {
+      const [gMin, gMax] = fd.garde_ans
+      const d = millesime + Math.max(0, Math.min(gMin, Math.round(gMin * 0.5)))
+      const f = millesime + gMax
+      const p1 = millesime + Math.min(gMin, gMax)
+      const p2 = millesime + Math.round((Math.min(gMin, gMax) + gMax) / 2)
+      const val = validerFenetre({ ...lue, elevage_type: maj.elevage_type ?? ficheActuelle?.elevage_type }, {
+        ideal_drinking_start: d, ideal_drinking_end: f, peak_drinking_start: p1, peak_drinking_end: p2,
+      })
+      if (val.ideal_drinking_start !== null) {
+        Object.assign(maj, val)
+        maj.external_links = {
+          ...(maj.external_links as Record<string, unknown>),
+          apogee_source: 'ia_sommelier',
+          apogee_confidence: 'haute',
+          apogee_note: `Garde indiquée sur la fiche officielle du domaine (${gMin}–${gMax} ans).`,
+          apogee_calculee_le: new Date().toISOString().slice(0, 10),
+        }
+      }
+    }
     const { error } = await serveur.from('wines').update(maj).eq('id', ficheId)
     if (error) console.warn('Catalogue (lot C) : fiche domaine non enregistrée :', error.message)
   } catch (e) {
@@ -1103,6 +1128,7 @@ function depuisLeCatalogue(extracted: any, fiche: any, couts: any[], etapes: Rec
 type Reperes = {
   appellation?: string; groupe_d_appellation?: string; appellation_generique?: boolean; cuvee?: string; domaine?: string
   aop_eu_id?: string; aop_eu_nom?: string; aop_eu_rendement_max_hl?: number
+  gi_hors_ue_id?: string; gi_hors_ue_nom?: string; gi_hors_ue_type?: string
   cepages_de_la_cuvee?: boolean
   cepages?: string[]; elevage?: { contenant: string; mois: number; impose: boolean }
   fenetre?: { debut: number; fin: number; pic_debut: number; pic_fin: number }
@@ -1152,6 +1178,8 @@ function texteDesReperes(r: Reperes): string {
   } else if (r.aop_eu_nom) {
     const rend = r.aop_eu_rendement_max_hl ? `, max legal yield ${r.aop_eu_rendement_max_hl} hl/ha` : ''
     lignes.push(`- Official EU PDO appellation: ${r.aop_eu_nom} (${r.aop_eu_id ?? 'EU PDO'}${rend})`)
+  } else if (r.gi_hors_ue_nom) {
+    lignes.push(`- Official wine GI (${r.gi_hors_ue_type ?? 'GI'}): ${r.gi_hors_ue_nom} (${r.gi_hors_ue_id ?? ''})`)
   }
   if (r.cuvee) lignes.push(`- Known wine: ${r.cuvee}${r.domaine ? ` (${r.domaine})` : ''}`)
   if (r.cepages?.length) {
@@ -1182,7 +1210,7 @@ Start from this reference. Keep the grape varieties consistent with it unless yo
 
 /** Ce que les repères ont apporté, pour le journal `SCAN_AI` : la cuvée, l'appellation, ou rien. */
 function niveauDesReperes(r: Reperes): string {
-  return r.cuvee ? 'cuvée' : ((r.appellation || r.groupe_d_appellation || r.aop_eu_id) && !r.appellation_generique) ? 'appellation'
+  return r.cuvee ? 'cuvée' : ((r.appellation || r.groupe_d_appellation || r.aop_eu_id || r.gi_hors_ue_id) && !r.appellation_generique) ? 'appellation'
     : r.fenetre || r.cepages?.length ? 'catégorie' : 'aucun'
 }
 // <<< Repères de la base <<<

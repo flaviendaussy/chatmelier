@@ -19,6 +19,7 @@ import '../features/cellar/presentation/pending_invites_screen.dart';
 import '../features/cellar/data/invitation_en_attente.dart';
 import '../features/offline/presentation/sync_provider.dart';
 import '../features/cellar/presentation/excel_import_screen.dart';
+import '../features/cellar/presentation/vivino_import_screen.dart';
 import '../features/cellar/domain/bottle.dart';
 import '../features/scan/presentation/scan_screen.dart';
 import '../features/scan/presentation/review_screen.dart';
@@ -46,6 +47,7 @@ export 'navigator_keys.dart';
 import 'navigator_keys.dart';
 import '../features/ce_soir/presentation/ce_soir_screen.dart';
 import '../features/atlas/presentation/atlas_screen.dart';
+import '../features/sharing/presentation/vin_partage_screen.dart';
 
 /// Extrait en toute sécurité une carte clé/valeur depuis `GoRouterState.extra`.
 /// Après restauration d'état iOS/Android ou passage par le navigateur, `extra` peut revenir
@@ -223,6 +225,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       // La bataille à l'aveugle, les badges et la carte à gratter ont été supprimés le 03/12 : un ancien
       // lien (« /blind… ») tombe sur la page « introuvable », qui ramène à l'accueil.
 
+      // Le lien d'un vin partagé par un ami : https://chatmelier.github.io/vin/?d=PAYLOAD
+      // Ouvre la fiche dans l'app (ou la webapp) pour enregistrer le vin en 1 tap dans sa liste d'envies.
+      GoRoute(
+        path: '/vin',
+        builder: (context, state) => VinPartageScreen(
+          donneesBrutes: state.uri.queryParameters['d'],
+          enregistrerAuto: state.uri.queryParameters['auto'] == '1',
+        ),
+      ),
+
       // Le lien d'une table (QR, partage) : https://chatmelier.github.io/table/?t=CODE. Sur le
       // web, c'est la page invité légère ; ouvert dans l'app installée (#25), l'écran invité
       // de l'app, avec le palais de son compte.
@@ -366,6 +378,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final cellarId = state.uri.queryParameters['cellarId'] ?? '';
           return ExcelImportScreen(cellarId: cellarId);
+        },
+      ),
+      GoRoute(
+        path: '/cellar/import-vivino',
+        builder: (context, state) {
+          final cellarId = state.uri.queryParameters['cellarId'] ?? '';
+          return VivinoImportScreen(cellarId: cellarId);
         },
       ),
       GoRoute(

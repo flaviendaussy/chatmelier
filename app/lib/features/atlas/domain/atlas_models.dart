@@ -51,11 +51,11 @@ extension AtlasGranulariteX on AtlasGranularite {
   /// Choix automatique de granularité selon le niveau de zoom, avec hystérésis pour éviter
   /// tout clignotement aux frontières.
   static AtlasGranularite pourZoom(double zoom, {AtlasGranularite? precedent}) {
-    const tPays = 1.65;
-    const tRegion = 3.6;
-    const tAop = 7.4;
-    const tDomaine = 14.5;
-    const h = 0.12; // ±12 % d'hystérésis
+    const tPays = 0.92;
+    const tRegion = 3.0;
+    const tAop = 6.5;
+    const tDomaine = 12.5;
+    const h = 0.10; // ±10 % d'hystérésis
 
     if (precedent != null) {
       switch (precedent) {
@@ -89,6 +89,21 @@ enum AtlasStatut {
 
 extension AtlasStatutX on AtlasStatut {
   bool get estExplore => this != AtlasStatut.inexplore;
+
+  /// Indique si ce statut satisfait un filtre de légende :
+  /// - `enCave` inclut `enCave` et `lesDeux` (partout où l'on a des bouteilles en cave) ;
+  /// - `goute` inclut `goute` et `lesDeux` (partout où l'on a déjà goûté) ;
+  /// - `lesDeux` n'inclut que les terroirs ayant les deux.
+  bool correspondAuFiltre(AtlasStatut? filtre) {
+    if (!estExplore) return false;
+    return switch (filtre) {
+      null => true,
+      AtlasStatut.enCave => this == AtlasStatut.enCave || this == AtlasStatut.lesDeux,
+      AtlasStatut.goute => this == AtlasStatut.goute || this == AtlasStatut.lesDeux,
+      AtlasStatut.lesDeux => this == AtlasStatut.lesDeux,
+      AtlasStatut.inexplore => false,
+    };
+  }
 
   String get libelle => switch (this) {
         AtlasStatut.inexplore => tr('Non exploré', 'Unexplored'),
@@ -231,7 +246,7 @@ class AtlasRegions {
     AtlasRegionDef(
       id: 'fr_bordeaux', nomFr: 'Bordeaux', nomEn: 'Bordeaux', codePays: 'FR', continent: 'europe',
       lon: -0.58, lat: 44.88, rxLon: 0.72, ryLat: 0.52, angleDeg: -22,
-      alias: ['bordeaux', 'medoc', 'haut-medoc', 'pauillac', 'margaux', 'saint-julien', 'saint-estephe', 'saint-emilion', 'pomerol', 'graves', 'pessac-leognan', 'sauternes', 'barsac', 'fronsac', 'entre-deux-mers', 'blaye', 'bourg', 'moulis', 'listrac'],
+      alias: ['bordeaux', 'medoc', 'haut-medoc', 'pauillac', 'margaux', 'saint-julien', 'saint-estephe', 'saint-emilion', 'pomerol', 'graves', 'pessac-leognan', 'sauternes', 'barsac', 'fronsac', 'entre-deux-mers', 'blaye', 'cotes de bourg', 'moulis', 'listrac'],
     ),
     AtlasRegionDef(
       id: 'fr_bourgogne', nomFr: 'Bourgogne', nomEn: 'Burgundy', codePays: 'FR', continent: 'europe',
@@ -266,7 +281,7 @@ class AtlasRegions {
     AtlasRegionDef(
       id: 'fr_languedoc', nomFr: 'Languedoc-Roussillon', nomEn: 'Languedoc-Roussillon', codePays: 'FR', continent: 'europe',
       lon: 3.18, lat: 43.36, rxLon: 0.98, ryLat: 0.46, angleDeg: 22,
-      alias: ['languedoc', 'roussillon', 'pic saint-loup', 'terrassen du larzac', 'terrasses du larzac', 'minervois', 'corbieres', 'faugeres', 'saint-chinian', 'fitou', 'banyuls', 'collioure', 'maury', 'rivesaltes', 'limoux', 'pays d\'oc', 'picpoul', 'la clape', 'cabardes', 'malepere'],
+      alias: ['languedoc', 'roussillon', 'pic saint-loup', 'terrasses du larzac', 'minervois', 'corbieres', 'faugeres', 'saint-chinian', 'fitou', 'banyuls', 'collioure', 'maury', 'rivesaltes', 'limoux', 'pays d\'oc', 'picpoul', 'la clape', 'cabardes', 'malepere'],
     ),
     AtlasRegionDef(
       id: 'fr_sud_ouest', nomFr: 'Sud-Ouest', nomEn: 'South-West France', codePays: 'FR', continent: 'europe',
@@ -364,7 +379,7 @@ class AtlasRegions {
     AtlasRegionDef(
       id: 'pt_douro', nomFr: 'Douro & Porto', nomEn: 'Douro & Port', codePays: 'PT', continent: 'europe',
       lon: -7.52, lat: 41.18, rxLon: 0.68, ryLat: 0.34, angleDeg: 6,
-      alias: ['douro', 'porto', 'port', 'vinho verde', 'minho', 'dao', 'bairrada'],
+      alias: ['douro', 'porto', 'port wine', 'vinho verde', 'minho', 'dao', 'bairrada'],
     ),
     AtlasRegionDef(
       id: 'pt_alentejo', nomFr: 'Alentejo & Lisbonne', nomEn: 'Alentejo & Lisbon', codePays: 'PT', continent: 'europe',
@@ -427,7 +442,7 @@ class AtlasRegions {
     AtlasRegionDef(
       id: 'ar_mendoza', nomFr: 'Mendoza & Andes', nomEn: 'Mendoza & Andes', codePays: 'AR', continent: 'amerique_sud',
       lon: -68.92, lat: -33.18, rxLon: 1.35, ryLat: 2.15, angleDeg: 4,
-      alias: ['mendoza', 'uco', 'vallee d\'uco', 'lujan de cuyo', 'salta', 'cafayate', 'patagonie', 'patagonia', 'san juan', 'cuyo'],
+      alias: ['mendoza', 'valle de uco', 'uco valley', 'vallee d\'uco', 'lujan de cuyo', 'salta', 'cafayate', 'patagonie', 'patagonia', 'san juan', 'cuyo'],
     ),
     AtlasRegionDef(
       id: 'cl_vallee_centrale', nomFr: 'Vallée Centrale (Chili)', nomEn: 'Central Valley (Chile)', codePays: 'CL', continent: 'amerique_sud',
@@ -443,7 +458,7 @@ class AtlasRegions {
     AtlasRegionDef(
       id: 'za_cap', nomFr: 'Stellenbosch & Cap', nomEn: 'Stellenbosch & Cape', codePays: 'ZA', continent: 'afrique',
       lon: 18.98, lat: -33.82, rxLon: 1.35, ryLat: 0.95, angleDeg: -12,
-      alias: ['stellenbosch', 'western cape', 'cap', 'swartland', 'franschhoek', 'paarl', 'constantia', 'walker bay', 'hemel-en-aarde', 'elgin', 'coastal region'],
+      alias: ['stellenbosch', 'western cape', 'cape winelands', 'cap occidental', 'swartland', 'franschhoek', 'paarl', 'constantia', 'walker bay', 'hemel-en-aarde', 'elgin', 'coastal region'],
     ),
     AtlasRegionDef(
       id: 'ma_meknes', nomFr: 'Meknès & Atlas', nomEn: 'Meknes & Atlas', codePays: 'MA', continent: 'afrique',
@@ -480,7 +495,26 @@ class AtlasRegions {
 
   static final Map<String, AtlasRegionDef> parId = {for (final r in toutes) r.id: r};
 
-  /// Associe un vin (région, sous-région, appellation, pays) à sa région viticole canonique.
+  static bool _contientMot(String texte, String terme) {
+    if (texte == terme) return true;
+    final idx = texte.indexOf(terme);
+    if (idx < 0) return false;
+    var pos = idx;
+    while (pos >= 0) {
+      final avantOk = pos == 0 || !_estAlnum(texte.codeUnitAt(pos - 1));
+      final fin = pos + terme.length;
+      final apresOk = fin == texte.length || !_estAlnum(texte.codeUnitAt(fin));
+      if (avantOk && apresOk) return true;
+      pos = texte.indexOf(terme, pos + 1);
+    }
+    return false;
+  }
+
+  static bool _estAlnum(int code) =>
+      (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+
+  /// Associe un vin (région, sous-région, appellation, pays) à sa région viticole canonique
+  /// par correspondance de mot entier (privilégie le pays connu et l'alias le plus précis).
   static AtlasRegionDef? trouver({
     String? region,
     String? subRegion,
@@ -494,22 +528,29 @@ class AtlasRegions {
         .toList();
     if (textes.isEmpty) return null;
 
-    // 1. Chercher d'abord dans les régions du pays connu (évite qu'un mot ambigu sorte du pays).
-    final priorites = codePays != null
-        ? [
-            ...toutes.where((r) => r.codePays == codePays),
-            ...toutes.where((r) => r.codePays != codePays),
-          ]
-        : toutes;
-
-    for (final txt in textes) {
-      for (final r in priorites) {
-        for (final al in r.alias) {
-          if (txt == al || txt.contains(al)) return r;
+    AtlasRegionDef? chercherDans(Iterable<AtlasRegionDef> liste) {
+      for (final txt in textes) {
+        AtlasRegionDef? meilleur;
+        var meilleurLen = 0;
+        for (final r in liste) {
+          for (final al in r.alias) {
+            if (_contientMot(txt, al) && al.length > meilleurLen) {
+              meilleur = r;
+              meilleurLen = al.length;
+            }
+          }
         }
+        if (meilleur != null) return meilleur;
       }
+      return null;
     }
-    return null;
+
+    if (codePays != null) {
+      final dansPays = chercherDans(toutes.where((r) => r.codePays == codePays));
+      if (dansPays != null) return dansPays;
+      return chercherDans(toutes.where((r) => r.codePays != codePays));
+    }
+    return chercherDans(toutes);
   }
 }
 
@@ -629,11 +670,32 @@ class AtlasSnapshot {
   int compter(AtlasGranularite niveau, {AtlasStatut? statut}) {
     if (niveau == AtlasGranularite.domaine) {
       if (statut == null) return domaines.length;
-      return domaines.where((d) => d.statut == statut).length;
+      return domaines.where((d) => d.statut.correspondAuFiltre(statut)).length;
     }
     final map = cartePour(niveau);
     if (statut == null) return map.values.where((v) => v.statut.estExplore).length;
-    return map.values.where((v) => v.statut == statut).length;
+    return map.values.where((v) => v.statut.correspondAuFiltre(statut)).length;
+  }
+
+  /// Centre normalisé du territoire exploré le plus riche à [niveau] (utile quand on verrouille
+  /// un niveau fin depuis la vue monde afin d'y zoomer automatiquement).
+  Offset? centrePrincipalPour(AtlasGranularite niveau, {AtlasStatut? filtreStatut}) {
+    if (niveau == AtlasGranularite.domaine) {
+      final elig = [
+        for (final d in domaines)
+          if (d.statut.correspondAuFiltre(filtreStatut)) d,
+      ];
+      if (elig.isEmpty) return null;
+      elig.sort((a, b) => (b.nbBouteillesCave + b.nbDegustations).compareTo(a.nbBouteillesCave + a.nbDegustations));
+      return elig.first.position;
+    }
+    final elig = [
+      for (final v in cartePour(niveau).values)
+        if (v.statut.correspondAuFiltre(filtreStatut)) v,
+    ];
+    if (elig.isEmpty) return null;
+    elig.sort((a, b) => (b.nbBouteillesCave + b.nbDegustations).compareTo(a.nbBouteillesCave + a.nbDegustations));
+    return elig.first.centre;
   }
 
   Map<String, AtlasTerritoireStats> cartePour(AtlasGranularite niveau) => switch (niveau) {
@@ -643,4 +705,69 @@ class AtlasSnapshot {
         AtlasGranularite.appellation => appellations,
         AtlasGranularite.domaine => const {},
       };
+}
+
+/// Résultat d'un regroupement visuel au niveau « Domaine » (un domaine isolé ou un cluster).
+class AtlasDomaineCluster {
+  final Offset centre;
+  final List<AtlasDomainePoint> domaines;
+
+  const AtlasDomaineCluster({required this.centre, required this.domaines});
+
+  bool get estUnique => domaines.length == 1;
+
+  AtlasStatut get statutDominant {
+    var aCave = false;
+    var aGoute = false;
+    for (final d in domaines) {
+      if (d.statut == AtlasStatut.lesDeux) return AtlasStatut.lesDeux;
+      if (d.statut == AtlasStatut.enCave) aCave = true;
+      if (d.statut == AtlasStatut.goute) aGoute = true;
+    }
+    if (aCave && aGoute) return AtlasStatut.lesDeux;
+    if (aCave) return AtlasStatut.enCave;
+    if (aGoute) return AtlasStatut.goute;
+    return AtlasStatut.inexplore;
+  }
+}
+
+/// Résultat d'un toucher sur la mappemonde.
+sealed class AtlasSelection {
+  const AtlasSelection();
+}
+
+class AtlasSelectionTerritoire extends AtlasSelection {
+  final AtlasTerritoireStats stats;
+  const AtlasSelectionTerritoire(this.stats);
+}
+
+class AtlasSelectionDomaine extends AtlasSelection {
+  final AtlasDomainePoint domaine;
+  const AtlasSelectionDomaine(this.domaine);
+}
+
+class AtlasSelectionCluster extends AtlasSelection {
+  final AtlasDomaineCluster cluster;
+  const AtlasSelectionCluster(this.cluster);
+}
+
+/// Résultat d'une recherche rapide dans « Mon Atlas » (tous niveaux confondus).
+class AtlasRechercheResultat {
+  final String id;
+  final String nom;
+  final String sousTitre;
+  final AtlasGranularite niveau;
+  final AtlasStatut statut;
+  final Offset centre;
+  final AtlasSelection selection;
+
+  const AtlasRechercheResultat({
+    required this.id,
+    required this.nom,
+    required this.sousTitre,
+    required this.niveau,
+    required this.statut,
+    required this.centre,
+    required this.selection,
+  });
 }

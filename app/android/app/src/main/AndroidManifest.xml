@@ -70,6 +70,8 @@
                 <data android:scheme="https" android:host="chatmelier.github.io" android:pathPrefix="/table" />
                 <!-- Le lien d'invitation à une cave (V2.5 · Q3) : l'app installée sait le lire depuis la 84. -->
                 <data android:scheme="https" android:host="chatmelier.github.io" android:pathPrefix="/invite/" />
+                <!-- Un vin partagé par un ami (1.29.0) : ajout 1-tap en liste d'envies dans l'app. -->
+                <data android:scheme="https" android:host="chatmelier.github.io" android:pathPrefix="/vin" />
             </intent-filter>
             <!-- Deep linking for Chatmelier OAuth / Magic Link callbacks -->
             <intent-filter>

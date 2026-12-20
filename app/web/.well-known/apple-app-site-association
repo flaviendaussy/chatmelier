@@ -13,6 +13,10 @@
           {
             "/": "/invite*",
             "comment": "Une invitation à partager une cave : https://chatmelier.github.io/invite/CODE"
+          },
+          {
+            "/": "/vin*",
+            "comment": "Un vin partagé par un ami : https://chatmelier.github.io/vin/?d=PAYLOAD"
           }
         ]
       }

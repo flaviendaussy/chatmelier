@@ -8,7 +8,7 @@ class GardeDesRoutes {
   /// Les parcours qu'un invité sans compte peut suivre, sur le web seulement : la table qu'on lui
   /// ouvre, l'invitation qu'on lui envoie. Scanner une carte demande un compte (Flavien, 30/11 et
   /// 01/12 : « je ne veux pas qu'on puisse utiliser l'app en anonyme »).
-  static const parcoursInvites = ['/invite/', '/table', '/menu-match'];
+  static const parcoursInvites = ['/invite/', '/table', '/menu-match', '/vin'];
 
   static bool estUneRouteDeConnexion(String chemin) => chemin == '/login' || chemin == '/register';
 
@@ -80,7 +80,8 @@ class GardeDesRoutes {
     };
     return ecrans.contains(chemin) ||
         RegExp(r'^/(cellar|bottle|invite|sharing)/[A-Za-z0-9-]+$').hasMatch(chemin) ||
-        chemin == '/table';
+        chemin == '/table' ||
+        chemin == '/vin';
   }
 
   /// Une suite n'est suivie que vers une route de l'app, jamais vers une autre adresse.

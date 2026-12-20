@@ -21,7 +21,10 @@ from pathlib import Path
 DEPOT = Path(__file__).resolve().parents[2]
 APP = DEPOT / 'app'
 ENTREE = 'tool/ancre_js.dart'  # le point d'entrée JavaScript, qui importe lib/…/ancre_du_vin.dart
-CIBLES = [DEPOT / 'supabase' / 'functions' / 'scan-label' / 'ancre_du_vin.js']
+CIBLES = [
+    DEPOT / 'supabase' / 'functions' / 'scan-label' / 'ancre_du_vin.js',
+    DEPOT / 'supabase' / 'functions' / 'taches-ia' / 'ancre_du_vin.js',
+]
 IMPORT = re.compile(r"^\s*(?:import|export)\s+'([^']+)'", re.M)
 
 

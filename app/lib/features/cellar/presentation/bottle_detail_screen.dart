@@ -43,6 +43,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../scan/presentation/review_screen.dart';
 import '../../scan/data/scan_service.dart';
 import '../../notifications/presentation/active_aeration_timer_banner.dart';
+import '../../sharing/domain/vin_partage.dart';
+import '../../sharing/presentation/partager_vin_sheet.dart';
 import 'terroir_map_view.dart';
 import 'delete_bottle_dialog.dart';
 import 'sommelier_table_mode_sheet.dart';
@@ -1224,6 +1226,16 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
               ),
             ),
             actions: [
+              IconButton(
+                key: const Key('bottle_share_button'),
+                icon: const Icon(Icons.share_outlined, color: Colors.white),
+                tooltip: trSi(isFr, 'Partager ce vin avec un ami', 'Share this wine with a friend'),
+                onPressed: () => PartagerVinSheet.montrer(
+                  context,
+                  ref,
+                  vin: VinPartage.depuisVin(wine),
+                ),
+              ),
               if (!isViewOnly)
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, color: Colors.white),
@@ -1241,14 +1253,6 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                 tooltip: trSi(isFr, 'Chercher données manquantes / Vérifier avec l\'IA', 'Find missing data / Verify with AI'),
                 onPressed: _isEnriching ? null : () => _enrichWineData(wine),
               ),
-              // Deux icônes retirées d'ici, et non déplacées :
-              //
-              // — « Partager » avait un `onPressed` vide. Un bouton qui ne fait rien est
-              //   pire que pas de bouton : on appuie, on n'obtient rien, et on ne sait pas
-              //   si c'est l'app ou soi.
-              // — « Supprimer » existait deux fois sur le même écran. Celle d'en bas porte
-              //   son nom en toutes lettres ; celle-ci était une corbeille rouge à portée
-              //   de pouce, sans autre garde-fou que la boîte de confirmation.
             ],
           ),
 

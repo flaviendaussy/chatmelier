@@ -1,5 +1,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
+// Les repères de la base de Chatmelier (Dart pur compilé en JS par tool/reference/compiler_ancre.py).
+import './ancre_du_vin.js'
 import { sonderDomaineServeur, estUrlPubliqueSure } from './fiche_domaine.ts'
 
 // Les petites tâches IA de l'app, côté serveur (V2.3 · C2). Fichier autonome : il se déploie
@@ -1037,10 +1039,11 @@ Retourne STRICTEMENT un objet JSON :
       const nom = texte(e.nom, 200)
       if (!nom) return 'nom vide'
       const millesime = entier(e.millesime)
+      const repTexte = reperesPourDemandeTache({ nom, millesime })
       return {
         enJson: true,
         parts: [{ text: `Tu es un sommelier expert. Identifie ce vin : "${nom}"${millesime ? ` (millésime ${millesime})` : ''}.
-NE DEVINE JAMAIS : un vin faux affiché comme un fait est la pire réponse ; un champ vide vaut toujours mieux.
+${repTexte ? `${repTexte}\n` : ''}NE DEVINE JAMAIS : un vin faux affiché comme un fait est la pire réponse ; un champ vide vaut toujours mieux.
 - Si tu ne reconnais pas ce vin précis avec certitude, renvoie {"reconnu": false} et rien d'autre.
 - Ne remplis un champ que si le nom le dit ou si tu le sais avec certitude pour CE vin ; sinon null. Ne déduis jamais un pays, une région ou une appellation d'une langue, d'un mot ou d'un style.
 Renvoie STRICTEMENT un objet JSON :
@@ -1052,6 +1055,7 @@ Pour la seule fenêtre de consommation, quand l'appellation est certaine, sa val
       const nom = texte(e.nom, 200)
       if (!nom) return 'nom vide'
       const recherche = e.recherche === true
+      const repTexte = reperesPourDemandeTache(e)
       return {
         enJson: !recherche,
         recherche,
@@ -1059,7 +1063,7 @@ Pour la seule fenêtre de consommation, quand l'appellation est certaine, sa val
         parts: [{ text: `You are Chatmelier, a sommelier and oenology reference.
 Give reliable sommelier data for:
 ${identiteDuVin(e)}
-${recherche ? 'Search trusted wine references (producer site, Guide Hachette, RVF, Wine Spectator, Decanter) and use what you find.\n' : ''}
+${repTexte ? `${repTexte}\n` : ''}${recherche ? 'Search trusted wine references (producer site, Guide Hachette, RVF, Wine Spectator, Decanter) and use what you find.\n' : ''}
 ${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}
 Return strictly one JSON object with:
 "grapes": [{"name": "...", "pct": number | null}] — the real blend of this appellation or cuvée;
@@ -1078,13 +1082,14 @@ If you are unsure of a value, give the typical value of the appellation rather t
       // « Vérifier l'apogée en ligne » (04/12) : toujours avec la recherche, sur les sources œnologiques.
       const nom = texte(e.nom, 200)
       if (!nom) return 'nom vide'
+      const repTexte = reperesPourDemandeTache(e)
       return {
         enJson: false,
         recherche: true,
         temperature: 0.15,
         parts: [{ text: `You are Chatmelier, a master sommelier. Check online the drinking window of this exact wine and vintage.
 ${identiteDuVin(e)}
-Search the web first, with several queries if needed (the estate and cuvée name, the vintage, words like "drinking window", "apogée", "à boire", "garde"), and answer only from the pages you find.
+${repTexte ? `${repTexte}\n` : ''}Search the web first, with several queries if needed (the estate and cuvée name, the vintage, words like "drinking window", "apogée", "à boire", "garde"), and answer only from the pages you find.
 Use Google Search on oenological sources: the estate's own site, CellarTracker, Jancis Robinson, La Revue du vin de France (RVF), Decanter, Wine Spectator, Guide Hachette. Prefer what they say about THIS wine and vintage; if they only speak of the cuvée in general, adapt to the vintage and say so.
 ${rubriqueApogee(anneeEnCours(e), EN_LANGUE[langue])}
 Once you have searched, end your answer with one JSON object:
@@ -1099,6 +1104,7 @@ Once you have searched, end your answer with one JSON object:
       const nom = donnee(e.nom, 200)
       if (!nom) return 'nom vide'
       const cepages = liste(e.cepages, 8, 40).map((g) => donnee(g, 40)).filter(Boolean)
+      const repTexte = reperesPourDemandeTache(e)
       return {
         enJson: false,
         recherche: true,
@@ -1112,7 +1118,7 @@ Region: ${donnee(e.region, 80) || 'unknown'}
 Country: ${donnee(e.pays, 60) || 'unknown'}
 Grapes: ${cepages.join(', ') || 'unknown'}
 Type: ${donnee(e.type, 30) || 'not stated'}
-
+${repTexte ? `\n${repTexte}\n` : ''}
 Use Google Search to find TRUE and interesting facts: the history of the estate or of the appellation, its soils and geology, the weather of this vintage, a striking anecdote.
 NEVER INVENT: every fact, date, figure or name you write must come from what the search found. If you find nothing about this precise estate, tell the story of its appellation or region instead, and say so naturally. A shorter true story is always better than a longer invented one.
 Write ${EN_LANGUE[langue]}, warm and spoken, as if read aloud to friends: three short acts of two or three sentences each.
@@ -1236,6 +1242,80 @@ function identiteDuVin(e: any): string {
 - Classification: ${donnee(e?.classification, 80) || 'not stated'}
 - Alcohol: ${alcool !== null ? `${alcool} %` : 'not stated'}${prix !== null ? `\n- Purchase price: about ${prix} EUR` : ''}
 - Current year: ${anneeEnCours(e)}`
+}
+
+/** Repères de la base de Chatmelier (`ancre_du_vin.js`) pour ancrer les tâches d'enrichissement et d'apogée. */
+const TACHES_REPERES_ELEVAGE: Record<string, string> = {
+  inox: 'stainless steel', beton: 'concrete', barrique: 'small oak barrels', foudre: 'large oak casks',
+  amphore: 'amphora', oeuf: 'concrete egg', bouteille: 'bottle',
+}
+const TACHES_REPERES_RANG: Record<string, string> = {
+  entree: 'entry-level', standard: 'standard', superieur: 'superior', premierCru: 'premier cru or riserva level',
+  sommet: 'top of the appellation',
+}
+const TACHES_REPERES_MILLESIME: Record<string, string> = {
+  precoce: 'an early-drinking vintage', classique: 'a classic vintage', grande_garde: 'a long-ageing vintage',
+}
+
+function reperesPourDemandeTache(e: any): string {
+  const calcul = (globalThis as any).ancreDuVin
+  if (typeof calcul !== 'function' || !e || typeof e !== 'object') return ''
+  const vin = {
+    name: texte(e.nom, 200) || null,
+    producer: texte(e.producteur, 120) || null,
+    cuvee_parcel: texte(e.cuvee, 120) || null,
+    vintage: entier(e.millesime),
+    wine_type: texte(e.type, 30) || null,
+    country: texte(e.pays, 60) || null,
+    region: texte(e.region, 80) || null,
+    sub_region: texte(e.sous_region, 80) || null,
+    appellation: texte(e.appellation, 80) || null,
+    classification: texte(e.classification, 80) || null,
+  }
+  if (!vin.name || APOGEE_TYPES_SPIRITUEUX.has(apogeeTexte(vin.wine_type).trim())) return ''
+  try {
+    const r = JSON.parse(calcul(JSON.stringify(vin)))
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return ''
+    if (apogeeSansFenetre(vin)) {
+      for (const cle of ['fenetre', 'fenetre_par', 'rang', 'millesime', 'region_de_garde']) delete r[cle]
+    }
+    const lignes: string[] = []
+    if (r.appellation) {
+      lignes.push(`- Appellation: ${r.appellation}${r.appellation_generique ? ' (broad regional appellation)' : ''}`)
+    } else if (r.aop_eu_nom) {
+      const rend = r.aop_eu_rendement_max_hl ? `, max legal yield ${r.aop_eu_rendement_max_hl} hl/ha` : ''
+      lignes.push(`- Official EU PDO appellation: ${r.aop_eu_nom} (${r.aop_eu_id ?? 'EU PDO'}${rend})`)
+    } else if (r.gi_hors_ue_nom) {
+      lignes.push(`- Official wine GI (${r.gi_hors_ue_type ?? 'GI'}): ${r.gi_hors_ue_nom} (${r.gi_hors_ue_id ?? ''})`)
+    }
+    if (r.cuvee) lignes.push(`- Known wine: ${r.cuvee}${r.domaine ? ` (${r.domaine})` : ''}`)
+    if (Array.isArray(r.cepages) && r.cepages.length) {
+      lignes.push(r.cepages_de_la_cuvee
+        ? `- Grape varieties of this wine: ${r.cepages.join(', ')}`
+        : `- Grape varieties allowed or usual in this appellation for this colour: ${r.cepages.join(', ')}`)
+    }
+    if (r.elevage) {
+      lignes.push(`- Usual ageing in this appellation: ${TACHES_REPERES_ELEVAGE[r.elevage.contenant] ?? r.elevage.contenant}, ` +
+        `${r.elevage.mois} months` + (r.elevage.impose ? ' (minimum set by the appellation rules)' : '') +
+        '. Typical, not known for this bottle unless confirmed.')
+    }
+    if (r.fenetre) {
+      const pour = r.fenetre_par === 'domaine'
+        ? 'for this estate'
+        : `for this category, ${TACHES_REPERES_RANG[r.rang ?? ''] ?? 'standard'} rank`
+      lignes.push(`- Drinking window from Chatmelier rules: ${r.fenetre.debut}–${r.fenetre.fin}, peak ${r.fenetre.pic_debut}–${r.fenetre.pic_fin}` +
+        ` (${pour}, ${TACHES_REPERES_MILLESIME[r.millesime ?? ''] ?? 'a classic vintage'})`)
+    }
+    if (lignes.length === 0) return ''
+    return `Reference from the Chatmelier wine base (official classifications, appellation rules and known estates):
+${lignes.join('\n')}
+Start from this reference. ${
+      r.fenetre && r.fenetre_par !== 'domaine'
+        ? 'If verified sources or concrete knowledge of this estate/cuvée justify a different window, follow them and explain why in "apogee_note"; otherwise stay close to it.'
+        : 'Keep the drinking window close to it unless verified sources for this exact vintage say otherwise, and explain any difference in "apogee_note".'}`
+  } catch (_) {
+    return ''
+  }
 }
 
 /** Le vin tel que la réponse le décrit, pour valider sa fenêtre : ce que l'app a envoyé, complété. */

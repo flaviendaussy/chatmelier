@@ -1657,6 +1657,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const Divider(height: 12),
 
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.download_for_offline_outlined, color: Color(0xFF8B1E3F)),
+          title: Text(trSi(isFr, 'Importer depuis Vivino (.zip / .csv)', 'Import from Vivino (.zip / .csv)'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(trSi(isFr, 'Cave, dégustations (converties /10) et liste d\'envies', 'Cellar, tastings (converted to /10) and wishlist'), style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            final currentCellarId = ref.read(currentCellarIdProvider);
+            context.push('/cellar/import-vivino?cellarId=${currentCellarId ?? ""}');
+          },
+        ),
+        const Divider(height: 12),
+
 
 
         ListTile(

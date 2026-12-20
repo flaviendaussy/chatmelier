@@ -208,7 +208,8 @@ class ChatService {
           ? 'non notée'
           : '${(scale == 5 ? rawRating * 2 : rawRating).toStringAsFixed(1)}/10';
       // Une ligne courte par dégustation (1.20.0) : les notes fleuves ne poussent plus les autres dehors.
-      return '- ${w?['name'] ?? "Vin"} (${w?['vintage'] ?? "NM"}, $wType${w?['region'] ?? ""}) : Note $noteStr$coStr, Avis: "${ContexteDuSommelier.noteCourte(t['tasting_notes']?.toString())}", Plat: "${ContexteDuSommelier.noteCourte(t['food_paired']?.toString(), longueur: 60)}", Contexte: "${ContexteDuSommelier.noteCourte(t['occasion']?.toString(), longueur: 60)}"';
+      final prodStr = (w?['producer']?.toString().trim().isNotEmpty ?? false) ? ' — ${w!['producer']}' : '';
+      return '- ${w?['name'] ?? "Vin"}$prodStr (${w?['vintage'] ?? "NM"}, $wType${w?['region'] ?? ""}) : Note $noteStr$coStr, Avis: "${ContexteDuSommelier.noteCourte(t['tasting_notes']?.toString())}", Plat: "${ContexteDuSommelier.noteCourte(t['food_paired']?.toString(), longueur: 60)}", Contexte: "${ContexteDuSommelier.noteCourte(t['occasion']?.toString(), longueur: 60)}"';
     }).join('\n');
 
     // Depuis la V2.3, les consignes du sommelier vivent dans la fonction `chat` ; l'app

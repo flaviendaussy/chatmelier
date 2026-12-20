@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/pays.dart';
 import '../data/atlas_geometries.dart';
 import '../domain/atlas_aggregator.dart';
 import '../domain/atlas_models.dart';
@@ -100,50 +102,6 @@ class AtlasPalette {
       };
 }
 
-/// Résultat d'un regroupement visuel au niveau « Domaine » (un domaine isolé ou un cluster).
-class AtlasDomaineCluster {
-  final Offset centre;
-  final List<AtlasDomainePoint> domaines;
-
-  const AtlasDomaineCluster({required this.centre, required this.domaines});
-
-  bool get estUnique => domaines.length == 1;
-
-  AtlasStatut get statutDominant {
-    var aCave = false;
-    var aGoute = false;
-    for (final d in domaines) {
-      if (d.statut == AtlasStatut.lesDeux) return AtlasStatut.lesDeux;
-      if (d.statut == AtlasStatut.enCave) aCave = true;
-      if (d.statut == AtlasStatut.goute) aGoute = true;
-    }
-    if (aCave && aGoute) return AtlasStatut.lesDeux;
-    if (aCave) return AtlasStatut.enCave;
-    if (aGoute) return AtlasStatut.goute;
-    return AtlasStatut.inexplore;
-  }
-}
-
-/// Résultat d'un toucher sur la mappemonde.
-sealed class AtlasSelection {
-  const AtlasSelection();
-}
-
-class AtlasSelectionTerritoire extends AtlasSelection {
-  final AtlasTerritoireStats stats;
-  const AtlasSelectionTerritoire(this.stats);
-}
-
-class AtlasSelectionDomaine extends AtlasSelection {
-  final AtlasDomainePoint domaine;
-  const AtlasSelectionDomaine(this.domaine);
-}
-
-class AtlasSelectionCluster extends AtlasSelection {
-  final AtlasDomaineCluster cluster;
-  const AtlasSelectionCluster(this.cluster);
-}
-
 /// Peintre vectoriel haute-finition du planisphère à gratter (60 fps, 100 % hors-ligne).
 class AtlasMapPainter extends CustomPainter {
   final AtlasGeometries geom;
@@ -164,9 +122,16 @@ class AtlasMapPainter extends CustomPainter {
     this.selectionId,
   });
 
-  bool _estVisible(AtlasStatut s) {
-    if (!s.estExplore) return false;
-    return filtreStatut == null || s == filtreStatut;
+  bool _estVisible(AtlasStatut s) => s.correspondAuFiltre(filtreStatut);
+
+  /// Couleur affichée pour un territoire visible : quand un filtre `En cave` ou `Goûté` est actif,
+  /// tout territoire correspondant (y compris `lesDeux`) prend la teinte du filtre pour une lecture
+  /// immédiate (« ma carte de cave » en or, « ma carte des dégustations » en bordeaux).
+  Color _couleurVisible(AtlasStatut s) {
+    if (filtreStatut != null && filtreStatut != AtlasStatut.lesDeux) {
+      return palette.couleurPour(filtreStatut!);
+    }
+    return palette.couleurPour(s);
   }
 
   /// Regroupe les domaines trop proches en pixels à l'écran pour garder une carte aérée.
@@ -178,10 +143,11 @@ class AtlasMapPainter extends CustomPainter {
   }) {
     final filtres = [
       for (final d in domaines)
-        if (filtreStatut == null || d.statut == filtreStatut) d,
+        if (d.statut.correspondAuFiltre(filtreStatut)) d,
     ];
     if (filtres.isEmpty) return const [];
-    final seuilNorm = 26.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
+    final pxSeuil = zoom >= 24.0 ? 10.0 : (zoom >= 18.0 ? 16.0 : 24.0);
+    final seuilNorm = pxSeuil / (largeurCarte * zoom).clamp(1.0, 1e9);
     final seuil2 = seuilNorm * seuilNorm;
     final utilises = List<bool>.filled(filtres.length, false);
     final clusters = <AtlasDomaineCluster>[];
@@ -217,12 +183,12 @@ class AtlasMapPainter extends CustomPainter {
     required double zoom,
     AtlasStatut? filtreStatut,
   }) {
-    bool ok(AtlasStatut s) => s.estExplore && (filtreStatut == null || s == filtreStatut);
+    bool ok(AtlasStatut s) => s.correspondAuFiltre(filtreStatut);
 
     // 1. Niveau Domaine : toucher un médaillon ou un cluster.
     if (niveau == AtlasGranularite.domaine) {
       final clusters = regrouperDomaines(snapshot.domaines, largeurCarte, zoom, filtreStatut: filtreStatut);
-      final rayonTouch = 22.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
+      final rayonTouch = 24.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
       AtlasDomaineCluster? proche;
       var distMin = rayonTouch * rayonTouch;
       for (final c in clusters) {
@@ -238,7 +204,7 @@ class AtlasMapPainter extends CustomPainter {
       // Repli doux : toucher l'AOP dessous si on rate le pin.
     }
 
-    // 2. Niveau Appellation (ou repli sous Domaine) : tester d'abord les AOP explorées.
+    // 2. Niveau Appellation (ou repli sous Domaine) : tester d'abord les AOP explorées visibles.
     if (niveau == AtlasGranularite.appellation || niveau == AtlasGranularite.domaine) {
       // Polygones EU réels explorés (plus petits d'abord pour privilégier les crus précis).
       final aopsExplorees = <AtlasAopGeom>[
@@ -262,7 +228,7 @@ class AtlasMapPainter extends CustomPainter {
         }
       }
       // Tolérance au doigt pour les toutes petites AOP (Côte de Nuits, Pauillac…)
-      final tol = 18.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
+      final tol = 20.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
       AtlasTerritoireStats? procheAop;
       var minD2 = tol * tol;
       for (final stats in snapshot.appellations.values) {
@@ -274,19 +240,68 @@ class AtlasMapPainter extends CustomPainter {
         }
       }
       if (procheAop != null) return AtlasSelectionTerritoire(procheAop);
+
+      // Si on est assez zoomé pour voir les contours des AOP européennes non explorées,
+      // toucher l'une d'elles l'ouvre vraiment au lieu de retomber sur le pays !
+      if (zoom >= 5.0 && geom.aopEu.isNotEmpty) {
+        final geo = AtlasProjection.unproject(normPos);
+        AtlasAopGeom? meilleurInexplore;
+        var minSurface = double.infinity;
+        for (final aop in geom.aopEu) {
+          if (geo.lon < aop.minLon || geo.lon > aop.maxLon || geo.lat < aop.minLat || geo.lat > aop.maxLat) continue;
+          final surf = (aop.maxLon - aop.minLon) * (aop.maxLat - aop.minLat);
+          if (surf >= minSurface) continue;
+          var dedans = false;
+          for (final ring in aop.anneaux) {
+            if (AtlasProjection.pointInPolygon(normPos, ring)) {
+              dedans = true;
+              break;
+            }
+          }
+          if (dedans) {
+            minSurface = surf;
+            meilleurInexplore = aop;
+          }
+        }
+        if (meilleurInexplore != null) {
+          final existant = snapshot.appellations[meilleurInexplore.id];
+          if (existant != null) return AtlasSelectionTerritoire(existant);
+          return AtlasSelectionTerritoire(AtlasTerritoireStats(
+            id: meilleurInexplore.id,
+            niveau: AtlasGranularite.appellation,
+            nom: meilleurInexplore.nom,
+            sousTitre: Pays.nom(meilleurInexplore.codePays),
+            statut: AtlasStatut.inexplore,
+            nbBouteillesCave: 0,
+            nbDegustations: 0,
+            lon: meilleurInexplore.lon,
+            lat: meilleurInexplore.lat,
+            centre: meilleurInexplore.centre,
+          ));
+        }
+      }
     }
 
-    // 3. Niveau Région viticole
+    // 3. Niveau Région viticole : d'abord les régions explorées (la plus proche en cas de chevauchement),
+    // puis les silhouettes de régions non encore grattées.
     if (niveau == AtlasGranularite.region) {
+      AtlasTerritoireStats? regionDedans;
+      var bestD2 = double.infinity;
       for (final r in AtlasRegions.toutes) {
         final poly = geom.polygonesRegions[r.id];
         final stats = snapshot.regions[r.id];
         if (poly != null && stats != null && ok(stats.statut) && AtlasProjection.pointInPolygon(normPos, poly)) {
-          return AtlasSelectionTerritoire(stats);
+          final d2 = (stats.centre - normPos).distanceSquared;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            regionDedans = stats;
+          }
         }
       }
+      if (regionDedans != null) return AtlasSelectionTerritoire(regionDedans);
+
       // Tolérance au centre d'une région explorée
-      final tol = 20.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
+      final tol = 22.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
       AtlasTerritoireStats? procheReg;
       var minD2 = tol * tol;
       for (final stats in snapshot.regions.values) {
@@ -298,21 +313,52 @@ class AtlasMapPainter extends CustomPainter {
         }
       }
       if (procheReg != null) return AtlasSelectionTerritoire(procheReg);
+
+      // Silhouette d'une région connue (même non encore explorée ou hors filtre actif)
+      AtlasRegionDef? regInexploree;
+      var bestInexpD2 = double.infinity;
+      for (final r in AtlasRegions.toutes) {
+        final poly = geom.polygonesRegions[r.id];
+        if (poly != null && AtlasProjection.pointInPolygon(normPos, poly)) {
+          final d2 = (r.centre - normPos).distanceSquared;
+          if (d2 < bestInexpD2) {
+            bestInexpD2 = d2;
+            regInexploree = r;
+          }
+        }
+      }
+      if (regInexploree != null) {
+        final existant = snapshot.regions[regInexploree.id];
+        if (existant != null) return AtlasSelectionTerritoire(existant);
+        return AtlasSelectionTerritoire(AtlasTerritoireStats(
+          id: regInexploree.id,
+          niveau: AtlasGranularite.region,
+          nom: regInexploree.nomAffiche,
+          sousTitre: Pays.nom(regInexploree.codePays),
+          statut: AtlasStatut.inexplore,
+          nbBouteillesCave: 0,
+          nbDegustations: 0,
+          lon: regInexploree.lon,
+          lat: regInexploree.lat,
+          centre: regInexploree.centre,
+        ));
+      }
     }
 
-    // 4. Niveau Pays ou Continent (ray-casting sur les vrais polygones pays)
+    // 4. Niveau Pays ou Continent (ray-casting sur les vrais polygones pays ; ne ment jamais sur un
+    // territoire exploré même si un filtre de statut le masque temporairement).
     for (final p in geom.pays) {
       for (final ring in p.anneaux) {
         if (AtlasProjection.pointInPolygon(normPos, ring)) {
           if (niveau == AtlasGranularite.continent) {
             final st = snapshot.continents[p.continent];
-            if (st != null && ok(st.statut)) return AtlasSelectionTerritoire(st);
+            if (st != null) return AtlasSelectionTerritoire(st);
             final cm = AtlasAggregator.continentsMeta[p.continent];
             if (cm != null) {
               return AtlasSelectionTerritoire(AtlasTerritoireStats(
                 id: p.continent,
                 niveau: AtlasGranularite.continent,
-                nom: p.continent == 'europe' ? 'Europe' : cm.fr,
+                nom: tr(cm.fr, cm.en),
                 statut: AtlasStatut.inexplore,
                 nbBouteillesCave: 0,
                 nbDegustations: 0,
@@ -323,7 +369,7 @@ class AtlasMapPainter extends CustomPainter {
             }
           } else {
             final st = snapshot.pays[p.code];
-            if (st != null && ok(st.statut)) return AtlasSelectionTerritoire(st);
+            if (st != null) return AtlasSelectionTerritoire(st);
             return AtlasSelectionTerritoire(AtlasTerritoireStats(
               id: p.code,
               niveau: AtlasGranularite.pays,
@@ -338,6 +384,22 @@ class AtlasMapPainter extends CustomPainter {
           }
         }
       }
+    }
+
+    // Tolérance au doigt pour les petits pays explorés (Suisse, Liban, Luxembourg, Chypre…)
+    if (niveau == AtlasGranularite.pays) {
+      final tolPays = 14.0 / (largeurCarte * zoom).clamp(1.0, 1e9);
+      AtlasTerritoireStats? prochePays;
+      var minD2 = tolPays * tolPays;
+      for (final st in snapshot.pays.values) {
+        if (!ok(st.statut)) continue;
+        final d2 = (st.centre - normPos).distanceSquared;
+        if (d2 < minD2) {
+          minD2 = d2;
+          prochePays = st;
+        }
+      }
+      if (prochePays != null) return AtlasSelectionTerritoire(prochePays);
     }
     return null;
   }
@@ -484,7 +546,7 @@ class AtlasMapPainter extends CustomPainter {
       }
 
       final fillColor = statut.estExplore
-          ? palette.couleurPour(statut)
+          ? _couleurVisible(statut)
           : (modeCouleur ? palette.terreNonGratte : palette.terreNonGratte.withValues(alpha: palette.estSombre ? 0.88 : 0.72));
       final fillPaint = Paint()
         ..color = fillColor
@@ -505,7 +567,7 @@ class AtlasMapPainter extends CustomPainter {
         } else {
           canvas.drawPath(path, borderPaint);
         }
-        if (statut == AtlasStatut.lesDeux && modeCouleur) {
+        if (statut == AtlasStatut.lesDeux && modeCouleur && (filtreStatut == null || filtreStatut == AtlasStatut.lesDeux)) {
           canvas.drawPath(
             path,
             Paint()
@@ -534,7 +596,7 @@ class AtlasMapPainter extends CustomPainter {
         final actif = st != null && _estVisible(st.statut);
         _dessinerEtiquette(
           canvas,
-          st?.nom ?? entry.value.fr,
+          st?.nom ?? tr(entry.value.fr, entry.value.en),
           centre,
           taille: 9.5 / math.sqrt(zoom),
           couleur: actif ? (palette.estSombre ? Colors.white : const Color(0xFF1F1713)) : palette.texteLabelDiscret,
@@ -565,7 +627,7 @@ class AtlasMapPainter extends CustomPainter {
         continue;
       }
 
-      final col = palette.couleurPour(st.statut);
+      final col = _couleurVisible(st.statut);
       // Doux halo de profondeur sous le terroir
       canvas.drawPath(
         path,
@@ -621,7 +683,7 @@ class AtlasMapPainter extends CustomPainter {
           : (snapshot.polygonesHorsEu[entry.key] != null ? [snapshot.polygonesHorsEu[entry.key]!] : const <List<Offset>>[]);
       if (rings.isEmpty) continue;
 
-      final col = palette.couleurPour(st.statut);
+      final col = _couleurVisible(st.statut);
       final sel = selectionId == entry.key;
       final fillAlpha = filigrane ? 0.24 : 0.88;
       final strokeCol = sel
@@ -667,7 +729,7 @@ class AtlasMapPainter extends CustomPainter {
 
     for (final c in clusters) {
       final pos = c.centre * s;
-      final col = palette.couleurPour(c.statutDominant);
+      final col = _couleurVisible(c.statutDominant);
       final sel = c.estUnique && selectionId == c.domaines.first.id;
 
       // Halo lumineux

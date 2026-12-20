@@ -245,6 +245,18 @@ class _MobileAppShell extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 _ActionMenuItem(
+                  icon: Icons.download_for_offline_outlined,
+                  color: const Color(0xFF8B1E3F),
+                  title: trSi(isFr, 'Importer depuis Vivino', 'Import from Vivino'),
+                  subtitle: trSi(isFr, 'Cave, dégustations (converties /10) & envies en 1 import (.zip / .csv)', 'Cellar, tastings (converted to /10) & wishlist in 1 import (.zip / .csv)'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    final currentCellarId = ref.read(currentCellarIdProvider);
+                    router.push('/cellar/import-vivino?cellarId=${currentCellarId ?? ""}');
+                  },
+                ),
+                const SizedBox(height: 8),
+                _ActionMenuItem(
                   icon: Icons.restaurant_menu_rounded,
                   color: const Color(0xFFD4AF37),
                   title: trSi(isFr, 'Quel vin pour mon plat ? (Accords Mets & Vins)', 'Which wine for my dish? (Food Pairings)'),

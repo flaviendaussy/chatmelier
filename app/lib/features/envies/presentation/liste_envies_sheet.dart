@@ -5,6 +5,8 @@ import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../sharing/domain/vin_partage.dart';
+import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../data/envies_repository.dart';
 import '../domain/envie_vin.dart';
 import 'ajouter_une_envie_sheet.dart';
@@ -147,7 +149,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                   return ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      for (final e in actives) _tuile(context, e, theme),
+                      for (final e in actives) _tuile(context, ref, e, theme),
                       if (achetees.isNotEmpty) ...[
                         const SizedBox(height: 14),
                         Text(
@@ -155,7 +157,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                           style: theme.textTheme.labelMedium?.copyWith(color: Colors.grey),
                         ),
                         const SizedBox(height: 6),
-                        for (final e in achetees) _tuile(context, e, theme),
+                        for (final e in achetees) _tuile(context, ref, e, theme),
                       ],
                     ],
                   );
@@ -168,7 +170,7 @@ class ListeEnviesSheet extends ConsumerWidget {
     );
   }
 
-  Widget _tuile(BuildContext context, EnvieVin e, ThemeData theme) {
+  Widget _tuile(BuildContext context, WidgetRef ref, EnvieVin e, ThemeData theme) {
     final sous = [
       if ((e.producteur ?? '').isNotEmpty) e.producteur!,
       if ((e.region ?? '').isNotEmpty) e.region!,
@@ -205,6 +207,27 @@ class ListeEnviesSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
+              key: Key('envie_partager_${e.id}'),
+              visualDensity: VisualDensity.compact,
+              tooltip: tr('Partager ce vin avec un ami', 'Share this wine with a friend'),
+              icon: const Icon(Icons.share_outlined, size: 19),
+              onPressed: () => PartagerVinSheet.montrer(
+                context,
+                ref,
+                vin: VinPartage(
+                  nom: e.nomLibre,
+                  producteur: e.producteur,
+                  millesime: e.millesime,
+                  type: VinPartage.normaliserType(e.couleur),
+                  region: e.region,
+                  message: e.note,
+                  prixEstime: e.prixCible,
+                  devise: e.devise,
+                ),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: e.estAchete ? tr('Remettre en envie', 'Move back to wishlist') : tr('Marquer acheté', 'Mark as bought'),
               icon: Icon(e.estAchete ? Icons.undo : Icons.shopping_bag_outlined, size: 20),
               onPressed: () async {
@@ -219,6 +242,7 @@ class ListeEnviesSheet extends ConsumerWidget {
               },
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: tr('Supprimer', 'Delete'),
               icon: const Icon(Icons.delete_outline, size: 20),
               onPressed: () async {

@@ -1,5 +1,6 @@
 import '../../../../shared/utils/sans_accents.dart';
 import 'aop_europe.dart';
+import 'gi_monde.dart';
 import 'regions_europe.dart';
 import 'regions_france.dart';
 import 'regions_iberie.dart';
@@ -8,6 +9,8 @@ import 'regions_nouveau_monde.dart';
 import 'wine_world_model.dart';
 
 export 'aop_europe.dart';
+export 'classements_officiels.dart';
+export 'gi_monde.dart';
 export 'wine_world_model.dart';
 
 /// La base des régions viticoles — une seule, pour tous les usages.
@@ -69,6 +72,10 @@ class WineWorld {
       ),
   ];
   static final Map<RegionVin, _RegionNormee> _parRegion = {for (final n in _normees) n.region: n};
+  static final Map<String, RegionVin> _parId = {for (final r in regions) r.id: r};
+
+  /// La région par son identifiant (`us_napa`, `cl_colchagua`…), ou nulle.
+  static RegionVin? regionParId(String? id) => id == null ? null : _parId[id];
 
   /// Les réponses déjà données : la base ne change pas, les mêmes vins reviennent à
   /// chaque écran. Bornées, pour ne pas grossir sans fin.
@@ -121,6 +128,12 @@ class WineWorld {
         if (ici(n) && n.aliasEnMots.any((a) => _contient(mots, a))) return n.region;
       }
     }
+    // 2 bis. Indications géographiques officielles hors UE (AVAs US, GIs AU/NZ, DO Chili, IG Argentine, WO ZA, AOC Suisse).
+    final gi = GiMonde.trouver(appellation: app, region: reg, pays: pays.isEmpty ? null : pays);
+    if (gi != null) {
+      final mere = _parId[gi.regionId];
+      if (mere != null) return mere;
+    }
     // 3. Le cépage, qui trahit souvent l'origine à défaut de mieux.
     for (final n in _normees) {
       if (ceps.isEmpty) break;
@@ -140,7 +153,8 @@ class WineWorld {
   static bool appellationDansLeNom(String? nom, {String? pays}) {
     final r = region(appellation: nom, pays: pays);
     if (r != null && memePays(r.pays, pays)) return true;
-    return AopEurope.appellationLueDans(nom, pays: pays) != null;
+    return AopEurope.appellationLueDans(nom, pays: pays) != null ||
+        GiMonde.appellationLueDans(nom, pays: pays) != null;
   }
 
   /// L'appellation telle que le nom l'écrit, et elle seule : « Côte-Rôtie » dans
@@ -150,7 +164,9 @@ class WineWorld {
   static String? appellationLueDans(String? nom, {String? pays}) {
     final r = region(appellation: nom, pays: pays);
     if (nom == null) return null;
-    if (r == null || !memePays(r.pays, pays)) return AopEurope.appellationLueDans(nom, pays: pays);
+    if (r == null || !memePays(r.pays, pays)) {
+      return AopEurope.appellationLueDans(nom, pays: pays) ?? GiMonde.appellationLueDans(nom, pays: pays);
+    }
     final mots = _mots.allMatches(nom).toList();
     final normes = [for (final m in mots) _norm(m.group(0))];
     final n = _parRegion[r]!;
@@ -169,7 +185,7 @@ class WineWorld {
         if (lue == null || texte.length > lue.length) lue = texte;
       }
     }
-    return lue ?? AopEurope.appellationLueDans(nom, pays: pays);
+    return lue ?? AopEurope.appellationLueDans(nom, pays: pays) ?? GiMonde.appellationLueDans(nom, pays: pays);
   }
 
   /// Le pays d'une appellation ou d'une région nommée, quand le nom ne laisse aucun doute :
@@ -202,7 +218,8 @@ class WineWorld {
       if (trouves.length == 1) return trouves.single;
       if (trouves.length > 1) return null;
     }
-    return AopEurope.paysDe(appellation: appellation, region: region);
+    return AopEurope.paysDe(appellation: appellation, region: region) ??
+        GiMonde.paysDe(appellation: appellation, region: region);
   }
 
   static const _aliasPartages = {'cremant', 'vin mousseux', 'central valley'};
@@ -304,11 +321,17 @@ class WineWorld {
 
     final parLeNom = _chercherDans(n, p);
     if (coherente(parLeNom)) return parLeNom;
-    // Le domaine et le vin ensemble : « Grange » de Penfolds, quand le nom seul ne dit que « Grange ».
-    final ensemble = _chercherDans(_norm('${producteur ?? ''} ${nom ?? ''}'), p);
+    // La cuvée ou parcelle portée dans `cuvee_parcel` (« Monte Bello » chez Ridge, « Clos Sainte Hune »).
+    final cNorm = _norm(cuvee);
+    if (cNorm.isNotEmpty) {
+      final parLaCuvee = _chercherDans(cNorm, p);
+      if (coherente(parLaCuvee)) return parLaCuvee;
+    }
+    // Le domaine, le vin et la cuvée ensemble : « Grange » de Penfolds, « Ridge Monte Bello ».
+    final ensemble = _chercherDans(_norm('${producteur ?? ''} ${nom ?? ''} ${cuvee ?? ''}'), p);
     if (coherente(ensemble)) return ensemble;
     // Le second vin d'un cru nommé (« Carillon de l'Angélus », Château Angélus) n'est pas le cru.
-    if (_estUnSecondVin(n)) return null;
+    if (_estUnSecondVin(n) || _estUnSecondVin(cNorm)) return null;
     final parLeDomaine = _chercherDans(_norm(producteur), p);
     return coherente(parLeDomaine) ? parLeDomaine : null;
   }
@@ -327,15 +350,19 @@ class WineWorld {
   /// et le Bordeaux générique n'ont pas la même garde.
   static bool _memeFamille(RegionVin a, RegionVin b) {
     const familles = [
+      {'fr_chablis_grand_cru', 'fr_chablis'},
+      {'fr_alsace_grand_cru', 'fr_alsace'},
       {'fr_rhone_nord_village', 'fr_rhone_nord'},
       {'fr_chateauneuf', 'fr_gigondas', 'fr_crus_rhone_sud', 'fr_rhone_villages', 'fr_tavel'},
       {'fr_bandol', 'fr_provence', 'fr_igp'},
       {'fr_languedoc', 'fr_roussillon', 'fr_igp'},
       {'it_barolo', 'it_barbaresco', 'it_langhe_nebbiolo', 'it_piemonte_autres'},
       {'it_rosso_montalcino', 'it_brunello'},
-      {'it_chianti_classico', 'it_chianti'},
+      {'it_chianti_classico', 'it_chianti', 'it_bolgheri'},
+      {'it_amarone', 'it_veneto'},
       {'es_priorat', 'es_montsant'},
-      {'pt_vintage_port', 'pt_porto'},
+      {'pt_vintage_port', 'pt_porto', 'pt_douro'},
+      {'au_barossa', 'au_coonawarra', 'au_margaret_victoria', 'au_generique'},
     ];
     return familles.any((f) => f.contains(a.id) && f.contains(b.id));
   }
@@ -345,9 +372,13 @@ class WineWorld {
     return _memoise(_memoReference, '$texte|$pays', () => _chercher(texte, pays));
   }
 
+  static bool _aUnProfil(ReferenceVin r) =>
+      r.longevite != null || r.longevitesParCouleur != null || r.elevage != null;
+
   static ReferenceVin? _chercher(String texte, String pays) {
     ReferenceVin? meilleure;
     var meilleureLongueur = 0;
+    var meilleureCalibree = false;
     final mots = _enMots(texte);
     final connu = _paysConnus.contains(_pays[pays] ?? pays) ? (_pays[pays] ?? pays) : '';
     for (final n in _normees) {
@@ -363,10 +394,14 @@ class WineWorld {
             (_autreCruDuNom(mots.substring(0, ou)) || _autreCruDuNom(mots.substring(ou + c.length)))) {
           continue;
         }
-        // À champ égal, le libellé le plus long reste le plus précis :
-        // « Penfolds Grange » avant « Penfolds ».
-        if (c.length > meilleureLongueur) {
+        // Une cuvée calibrée (longevite ou élevage propre) prime sur un simple domaine sans profil
+        // (« Clos Windsbuhl » avant « Domaine Zind-Humbrecht ») ; à niveau égal, le libellé le plus long.
+        final calibree = _aUnProfil(ref);
+        final mieux = (calibree && !meilleureCalibree) ||
+            (calibree == meilleureCalibree && c.length > meilleureLongueur);
+        if (mieux) {
           meilleureLongueur = c.length;
+          meilleureCalibree = calibree;
           meilleure = ref;
         }
       }
@@ -400,6 +435,10 @@ class WineWorld {
     'pagodes de', 'dame de montrose', 'sarget de', 'fiefs de lagrange', 'tourelles de longueville',
     'croix de beaucaillou', 'blason d issan', 'alter ego', 'segla', 'connetable',
     'marquis de calon', 'la parde de', 'benjamin de', 'echo de', 'aile d argent', 'y d yquem',
+    'amiral de beychevelle', 'lacoste borie', 'moulin de duhart', 'pastourelle de clerc',
+    'duluc de branaire', 'brio de cantenac', 'sirene de giscours', 'baron de brane',
+    'dame de gaffeliere', 'croix canon', 'virginie de valandraud', 'dragon de quintus',
+    'guidalberto', 'le difese', 'le serre nuove', 'le volte', 'flor de pingus',
   ];
 
   static bool _estUnSecondVin(String nom) {

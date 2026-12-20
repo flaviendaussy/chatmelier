@@ -15,6 +15,9 @@ final atlasGeometriesProvider = FutureProvider<AtlasGeometries>((ref) {
 /// Filtre optionnel par couleur de vin (`null` = tous, `'red'`, `'white'`, `'rose'`, `'sparkling'`, `'sweet'`).
 final atlasCouleurFiltreProvider = StateProvider<String?>((ref) => null);
 
+/// Filtre optionnel par note minimale sur 10 (`null` = tous, `8.0`, `9.0`).
+final atlasNoteMinProvider = StateProvider<double?>((ref) => null);
+
 /// Ambiance visuelle choisie pour la mappemonde (`auto` suit le thème clair/sombre de l'app).
 final atlasAmbianceProvider = StateProvider<AtlasAmbiance>((ref) => AtlasAmbiance.auto);
 
@@ -24,6 +27,7 @@ final atlasSnapshotProvider = Provider<AsyncValue<AtlasSnapshot>>((ref) {
   final bottlesAsync = ref.watch(bottlesProvider(null));
   final tastingsAsync = ref.watch(mesDegustationsProvider);
   final filtreCouleur = ref.watch(atlasCouleurFiltreProvider);
+  final noteMin = ref.watch(atlasNoteMinProvider);
 
   return geomAsync.when(
     loading: () => const AsyncValue.loading(),
@@ -38,6 +42,7 @@ final atlasSnapshotProvider = Provider<AsyncValue<AtlasSnapshot>>((ref) {
           paysGeoms: geom.pays,
           aopEuGeoms: geom.aopEu,
           filtreCouleur: filtreCouleur,
+          noteMin: noteMin,
         ),
       );
     },

@@ -3,9 +3,10 @@ import 'bandeau_a_noter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../domain/tasting_entry.dart';
+import '../../sharing/domain/vin_partage.dart';
+import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_image_service.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
@@ -290,26 +291,21 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
 
   void _shareTasting({bool isFr = true}) {
     final entry = _entree;
-    final wineTitle = '${entry.wineName ?? trSi(isFr, 'Vin', 'Wine')}${entry.vintage != null ? " ${entry.vintage}" : ""}';
-    final ratingStr = _formatRatingScore(_noteAffichee);
-    final buffer = StringBuffer();
-    buffer.writeln(trSi(isFr, '🍷 Souvenir de Dégustation : {wineTitle}', '🍷 Tasting Memory: {wineTitle}', {'wineTitle': wineTitle}));
-    buffer.writeln(trSi(isFr, '⭐ Note : {ratingStr} ({v1})', '⭐ Rating: {ratingStr} ({v1})', {'ratingStr': ratingStr, 'v1': _getSommelierVerdict(_noteAffichee, isFr: isFr)}));
-    if (entry.locationName != null && entry.locationName!.isNotEmpty) {
-      buffer.writeln(trSi(isFr, '📍 Lieu : {locationName}', '📍 Location: {locationName}', {'locationName': entry.locationName}));
-    }
-    if (entry.coTasters.isNotEmpty) {
-      buffer.writeln(trSi(isFr, '👥 Partagé avec : {v1}', '👥 Shared with: {v1}', {'v1': entry.coTasters.join(", ")}));
-    }
-    if (entry.foodPaired != null && entry.foodPaired!.isNotEmpty) {
-      buffer.writeln(trSi(isFr, '🍽️ Accord : {foodPaired}', '🍽️ Pairing: {foodPaired}', {'foodPaired': entry.foodPaired}));
-    }
-    if (entry.tastingNotes != null && entry.tastingNotes!.isNotEmpty) {
-      buffer.writeln(trSi(isFr, '📝 Notes : {tastingNotes}', '📝 Notes: {tastingNotes}', {'tastingNotes': entry.tastingNotes}));
-    }
-    buffer.writeln(trSi(isFr, '\nPartagé depuis Chatmelier 🍇', '\nShared from Chatmelier 🍇'));
-
-    Share.share(buffer.toString(), subject: trSi(isFr, 'Dégustation : {wineTitle}', 'Tasting: {wineTitle}', {'wineTitle': wineTitle}));
+    final parts = <String>[
+      if ((entry.tastingNotes ?? '').trim().isNotEmpty) entry.tastingNotes!.trim(),
+      if ((entry.foodPaired ?? '').trim().isNotEmpty)
+        trSi(isFr, 'Accord : {plat}', 'Pairing: {plat}', {'plat': entry.foodPaired!.trim()}),
+    ];
+    PartagerVinSheet.montrer(
+      context,
+      ref,
+      vin: VinPartage.depuisDegustation(
+        entry,
+        vinComplet: _wine,
+        noteOverride: _noteAffichee,
+        messageOverride: parts.isEmpty ? null : parts.join(' · '),
+      ),
+    );
   }
 
   @override

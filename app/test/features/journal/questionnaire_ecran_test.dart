@@ -218,10 +218,11 @@ void main() {
         partage: partage);
 
     expect(find.text('Commencer (2)'), findsOneWidget);
-    await _toucher(tester, find.text('Inviter Flavien à noter sur son téléphone'));
+    await _toucher(tester, find.byKey(const Key('btn_inviter_noter_flavien')));
 
     expect(partage.invitations.single, ('u-flavien', 'Chablis'));
-    expect(find.text('✓ Demandé : Flavien note sur son téléphone.'), findsOneWidget);
+    expect(find.byKey(const Key('invite_envoye_flavien')), findsOneWidget);
+    expect(find.text('Flavien note sur son téléphone.'), findsOneWidget);
     // Il note lui-même : il n'est plus parmi ceux à qui l'on répond.
     expect(find.text('Commencer (1)'), findsOneWidget);
     expect(palais.recus, isEmpty);

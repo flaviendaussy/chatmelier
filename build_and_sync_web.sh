@@ -38,6 +38,16 @@ printf "window.CHATMELIER_CONFIG = { supabaseUrl: '%s', supabaseKey: '%s' };\n" 
 sed -i -E "s#(href|src)=\"(table\.css|config\.js|table\.js)\"#\1=\"\2?v=${VERSION}-${BUILD_TIME}\"#g" build/web/table/index.html
 grep -q "table.js?v=" build/web/table/index.html || { echo "❌ version absente des adresses de la page invité." >&2; exit 1; }
 
+# La page légère « Vin partagé » (web/vin/, 1.29.0) : affiche le vin à un ami sans l'app + liens stores/webapp.
+if [ ! -f build/web/vin/index.html ]; then
+  echo "❌ build/web/vin/ absent : la page de partage de vin ne serait pas publiée." >&2
+  exit 1
+fi
+printf "window.CHATMELIER_CONFIG = { supabaseUrl: '%s', supabaseKey: '%s' };\n" \
+  "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > build/web/vin/config.js
+sed -i -E "s#(href|src)=\"(vin\.css|config\.js|vin\.js)\"#\1=\"\2?v=${VERSION}-${BUILD_TIME}\"#g" build/web/vin/index.html
+grep -q "vin.js?v=" build/web/vin/index.html || { echo "❌ version absente des adresses de la page vin." >&2; exit 1; }
+
 # Plus de copie à la racine du dépôt (08/10, PROD_MIGRATION.md · Nettoyage) : le site est
 # servi depuis Chatmelier/chatmelier.github.io, et le Pages de ce dépôt par son workflow.
 # La racine recevait main.dart.js (10 Mo) et le reste à chaque publication, pour rien.

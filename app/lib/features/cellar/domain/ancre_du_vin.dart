@@ -60,6 +60,13 @@ class AncreDuVin {
       sortie['aop_eu_id'] = aopEu.pdoId;
       sortie['aop_eu_nom'] = aopEu.nom;
       if (aopEu.rendementMaxHl != null) sortie['aop_eu_rendement_max_hl'] = aopEu.rendementMaxHl;
+    } else {
+      final giMonde = GiMonde.trouver(appellation: appellation, nom: nom, region: region, pays: pays);
+      if (giMonde != null) {
+        sortie['gi_hors_ue_id'] = giMonde.id;
+        sortie['gi_hors_ue_nom'] = giMonde.nom;
+        sortie['gi_hors_ue_type'] = giMonde.type;
+      }
     }
     if (trouve != null) {
       sortie['cuvee'] = trouve.vin.nom;

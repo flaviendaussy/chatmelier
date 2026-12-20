@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_localizations.dart';
+import '../utils/langue.dart';
 
 enum ChatmelierLoaderType {
   detective,
@@ -38,16 +40,16 @@ class ChatmelierLoader extends StatelessWidget {
   const ChatmelierLoader.detective({
     super.key,
     this.size = 180,
-    this.title = 'Chatmelier examine l\'étiquette...',
-    this.subtitle = 'Identification du cru, cépages et millésime',
+    this.title,
+    this.subtitle,
     this.showCardBackground = false,
   }) : type = ChatmelierLoaderType.detective;
 
   const ChatmelierLoader.sommelier({
     super.key,
     this.size = 180,
-    this.title = 'Chatmelier est en pleine réflexion...',
-    this.subtitle = 'Accords mets-vins & conseils sur-mesure',
+    this.title,
+    this.subtitle,
     this.showCardBackground = false,
   }) : type = ChatmelierLoaderType.sommelier;
 
@@ -95,15 +97,31 @@ class ChatmelierLoader extends StatelessWidget {
       ),
     );
 
+    final loc = Localizations.maybeLocaleOf(context);
+    final appL10n = AppLocalizations.of(context);
+    final isFr = appL10n != null ? (loc?.languageCode ?? appL10n.localeName) == 'fr' : Langue.estFr;
+    final resolvedTitle = title ??
+        switch (type) {
+          ChatmelierLoaderType.detective => trSi(isFr, 'Chatmelier examine l\'étiquette...', 'Chatmelier is examining the label...'),
+          ChatmelierLoaderType.sommelier => trSi(isFr, 'Chatmelier est en pleine réflexion...', 'Chatmelier is thinking...'),
+          _ => null,
+        };
+    final resolvedSubtitle = subtitle ??
+        switch (type) {
+          ChatmelierLoaderType.detective => trSi(isFr, 'Identification du cru, cépages et millésime', 'Identifying estate, grapes and vintage'),
+          ChatmelierLoaderType.sommelier => trSi(isFr, 'Accords mets-vins & conseils sur-mesure', 'Tailored pairings & sommelier advice'),
+          _ => null,
+        };
+
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         imageWidget,
-        if (title != null) ...[
+        if (resolvedTitle != null) ...[
           const SizedBox(height: 18),
           Text(
-            title!,
+            resolvedTitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
@@ -111,10 +129,10 @@ class ChatmelierLoader extends StatelessWidget {
             ),
           ),
         ],
-        if (subtitle != null) ...[
+        if (resolvedSubtitle != null) ...[
           const SizedBox(height: 6),
           Text(
-            subtitle!,
+            resolvedSubtitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: isDark ? Colors.white70 : Colors.black54,

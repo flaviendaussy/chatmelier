@@ -6,6 +6,7 @@ import 'package:chatmelier/features/atlas/domain/atlas_aggregator.dart';
 import 'package:chatmelier/features/atlas/domain/atlas_models.dart';
 import 'package:chatmelier/features/atlas/domain/atlas_projection.dart';
 import 'package:chatmelier/features/atlas/presentation/atlas_painter.dart';
+import 'package:chatmelier/features/atlas/presentation/atlas_poster_renderer.dart';
 import 'package:chatmelier/features/atlas/presentation/atlas_preview_card.dart';
 import 'package:chatmelier/features/atlas/presentation/atlas_screen.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
@@ -99,15 +100,106 @@ void main() {
   });
 
   group('AtlasGranulariteX.pourZoom (hystérésis)', () {
-    test('suit la progression continent → pays → région → AOP → domaine sans clignoter', () {
-      expect(AtlasGranulariteX.pourZoom(1.0), AtlasGranularite.continent);
-      expect(AtlasGranulariteX.pourZoom(2.2), AtlasGranularite.pays);
-      expect(AtlasGranulariteX.pourZoom(5.0), AtlasGranularite.region);
-      expect(AtlasGranulariteX.pourZoom(9.5), AtlasGranularite.appellation);
-      expect(AtlasGranulariteX.pourZoom(18.0), AtlasGranularite.domaine);
-      // Hystérésis : légèrement au-dessus du seuil (1.65) depuis continent reste en continent
-      expect(AtlasGranulariteX.pourZoom(1.75, precedent: AtlasGranularite.continent), AtlasGranularite.continent);
-      expect(AtlasGranulariteX.pourZoom(1.95, precedent: AtlasGranularite.continent), AtlasGranularite.pays);
+    test('suit la progression continent → pays → région → AOP → domaine sans retour arrière', () {
+      expect(AtlasGranulariteX.pourZoom(0.80), AtlasGranularite.continent);
+      expect(AtlasGranulariteX.pourZoom(1.0), AtlasGranularite.pays);
+      expect(AtlasGranulariteX.pourZoom(1.15, precedent: AtlasGranularite.pays), AtlasGranularite.pays);
+      expect(AtlasGranulariteX.pourZoom(4.2), AtlasGranularite.region);
+      expect(AtlasGranulariteX.pourZoom(8.5), AtlasGranularite.appellation);
+      expect(AtlasGranulariteX.pourZoom(15.0), AtlasGranularite.domaine);
+      // Hystérésis : légèrement au-dessus du seuil (0.92) depuis continent reste en continent
+      expect(AtlasGranulariteX.pourZoom(0.98, precedent: AtlasGranularite.continent), AtlasGranularite.continent);
+      expect(AtlasGranulariteX.pourZoom(1.10, precedent: AtlasGranularite.continent), AtlasGranularite.pays);
+    });
+  });
+
+  group('AtlasRegions & filtres inclusifs (anti-bugs sélection)', () {
+    test('Bourgogne ne collide jamais avec Côtes de Bourg (Bordeaux)', () {
+      final bourg = AtlasRegions.trouver(region: 'Bourgogne', appellation: 'Bourgogne', codePays: 'FR');
+      expect(bourg?.id, 'fr_bourgogne');
+      final cotesDeBourg = AtlasRegions.trouver(region: 'Bordeaux', appellation: 'Côtes de Bourg', codePays: 'FR');
+      expect(cotesDeBourg?.id, 'fr_bordeaux');
+    });
+
+    test('correspondAuFiltre inclut lesDeux pour En cave et Goûté (jamais Goûté (0) sur carte goûtée)', () {
+      expect(AtlasStatut.lesDeux.correspondAuFiltre(AtlasStatut.enCave), isTrue);
+      expect(AtlasStatut.lesDeux.correspondAuFiltre(AtlasStatut.goute), isTrue);
+      expect(AtlasStatut.lesDeux.correspondAuFiltre(AtlasStatut.lesDeux), isTrue);
+      expect(AtlasStatut.enCave.correspondAuFiltre(AtlasStatut.goute), isFalse);
+      expect(AtlasStatut.goute.correspondAuFiltre(AtlasStatut.enCave), isFalse);
+    });
+
+    test('detecterToucher ne prétend jamais qu\'un territoire exploré est inexploré sous filtre actif', () async {
+      final geom = await AtlasGeometries.charger();
+      final snapshot = AtlasAggregator.construire(
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+        bottles: [
+          _bouteille('b1', name: 'Pichon Baron', producer: 'Pichon', country: 'France', region: 'Bordeaux', appellation: 'Pauillac'),
+        ],
+        tastings: const [],
+      );
+      final frCentre = geom.paysParCode['FR']!.centre;
+      final hit = AtlasMapPainter.detecterToucher(
+        normPos: frCentre,
+        geom: geom,
+        snapshot: snapshot,
+        niveau: AtlasGranularite.pays,
+        largeurCarte: 400,
+        zoom: 1.0,
+        filtreStatut: AtlasStatut.goute,
+      );
+      expect(hit, isA<AtlasSelectionTerritoire>());
+      final stats = (hit as AtlasSelectionTerritoire).stats;
+      expect(stats.id, 'FR');
+      expect(stats.statut, AtlasStatut.enCave);
+      expect(stats.nbBouteillesCave, 1);
+    });
+
+    test('Atlas V2 : filtre noteMin, recherche multi-niveaux et poster HD PNG', () async {
+      final geom = await AtlasGeometries.charger();
+      final snapshot = AtlasAggregator.construire(
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+        bottles: [
+          _bouteille('b1', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape'),
+        ],
+        tastings: [
+          _degustation('t1', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape', rating: 9.5),
+          _degustation('t2', name: 'Vin simple', producer: 'Coop', country: 'Espagne', region: 'Rioja', appellation: 'Rioja', rating: 6.5),
+        ],
+        noteMin: 9.0,
+      );
+      expect(snapshot.pays.containsKey('FR'), isTrue);
+      expect(snapshot.pays.containsKey('ES'), isFalse);
+
+      // Recherche rapide (insensible aux accents) trouve terroirs explorés et AOP EU non explorées
+      final resRayas = AtlasAggregator.rechercher(
+        requete: 'rayas',
+        snapshot: snapshot,
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+      );
+      expect(resRayas.any((r) => r.niveau == AtlasGranularite.domaine && r.nom == 'Château Rayas'), isTrue);
+
+      final resBarolo = AtlasAggregator.rechercher(
+        requete: 'barolo',
+        snapshot: snapshot,
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+      );
+      expect(resBarolo.any((r) => r.niveau == AtlasGranularite.appellation && r.nom == 'Barolo'), isTrue);
+
+      // Poster HD PNG valide
+      final png = await AtlasPosterRenderer.rendrePng(
+        geom: geom,
+        snapshot: snapshot,
+        palette: AtlasPalette.ardoise,
+        filtreLibelle: 'Coups de cœur ≥ 9/10',
+      );
+      expect(png, isNotNull);
+      expect(png!.length, greaterThan(5000));
+      expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
     });
   });
 

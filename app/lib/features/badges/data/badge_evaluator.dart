@@ -5,6 +5,7 @@ import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/wine.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../domain/badge.dart';
+import '../domain/fetes_calendrier.dart';
 import 'badge_catalog.dart';
 
 /// Évalue l'ensemble des 64 badges de Chatmelier côté client (aucune table SQL).
@@ -459,6 +460,24 @@ class BadgeEvaluator {
           t,
     ];
     setFamily('neg_plantage', sommelierMisses.length, [for (final t in sommelierMisses.take(25)) _fromTasting(t)]);
+
+    // 26–31. Fêtes & Saisons (Noël, Nouvel An, Saint-Valentin, Pâques, Halloween, Beaujolais Nouveau)
+    final fetesItems = <String, List<BadgeContributor>>{
+      FetesCalendrier.noel: [],
+      FetesCalendrier.nouvelAn: [],
+      FetesCalendrier.saintValentin: [],
+      FetesCalendrier.paques: [],
+      FetesCalendrier.halloween: [],
+      FetesCalendrier.beaujolais: [],
+    };
+    for (final t in tastings) {
+      for (final fam in FetesCalendrier.famillesPourDate(t.consumedAt)) {
+        fetesItems[fam]?.add(_fromTasting(t));
+      }
+    }
+    for (final entry in fetesItems.entries) {
+      setFamily(entry.key, entry.value.length, entry.value.take(25).toList());
+    }
 
     return [
       for (final badge in BadgeCatalog.allBadges)

@@ -45,6 +45,7 @@ import '../shared/providers/supabase_provider.dart';
 export 'navigator_keys.dart';
 import 'navigator_keys.dart';
 import '../features/ce_soir/presentation/ce_soir_screen.dart';
+import '../features/atlas/presentation/atlas_screen.dart';
 
 /// Extrait en toute sécurité une carte clé/valeur depuis `GoRouterState.extra`.
 /// Après restauration d'état iOS/Android ou passage par le navigateur, `extra` peut revenir
@@ -477,6 +478,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/friends',
         builder: (context, state) => const FriendsScreen(),
+      ),
+      GoRoute(
+        path: '/atlas',
+        builder: (context, state) => const AtlasScreen(),
       ),
     ],
   );

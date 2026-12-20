@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/decor_noel.dart';
 import '../../../shared/widgets/accord_des_conditions.dart';
 import '../../../shared/widgets/message_de_moderation.dart';
 import '../../menu_scan/presentation/join_table_sheet.dart';
@@ -375,12 +376,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Logo & App Name
-                  Center(
+                  const Center(
                     child: Hero(
                       tag: 'app_logo',
-                      child: Image.asset(
-                        'assets/images/logo_transparent.png',
-                        height: 110,
+                      child: ChatmelierSeasonalLogo(
+                        size: 110,
                         fit: BoxFit.contain,
                       ),
                     ),

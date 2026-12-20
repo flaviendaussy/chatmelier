@@ -7,6 +7,8 @@ import 'package:chatmelier/features/badges/data/badge_unlock_tracker.dart';
 import 'package:chatmelier/features/badges/data/badges_provider.dart';
 import 'package:chatmelier/features/badges/data/compteur_de_scans.dart';
 import 'package:chatmelier/features/badges/domain/badge.dart';
+import 'package:chatmelier/features/badges/domain/fetes_calendrier.dart';
+import 'package:chatmelier/shared/theme/saison_festive.dart';
 import 'package:chatmelier/features/badges/presentation/badge_unlock_celebration_dialog.dart';
 import 'package:chatmelier/features/badges/presentation/badges_gallery_sheet.dart';
 import 'package:chatmelier/features/badges/presentation/widgets/badges_profile_card.dart';
@@ -133,9 +135,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('BadgeCatalog — intégrité & assets', () {
-    test('contient exactement 64 paliers répartis sur 25 familles aux IDs uniques', () {
-      expect(BadgeCatalog.allBadges.length, 64);
-      expect(BadgeCatalog.familyIds.length, 25);
+    test('contient exactement 76 paliers répartis sur 31 familles aux IDs uniques', () {
+      expect(BadgeCatalog.allBadges.length, 76);
+      expect(BadgeCatalog.familyIds.length, 31);
 
       final ids = BadgeCatalog.allBadges.map((b) => b.id).toSet();
       expect(ids.length, BadgeCatalog.allBadges.length);
@@ -300,7 +302,7 @@ void main() {
       final map = _byId(progress);
       final families = BadgeEvaluator.groupByFamily(progress);
 
-      expect(families.length, 25);
+      expect(families.length, 31);
       expect(map['cave_stock_argent']!.isUnlocked, isTrue); // 18 + 10 = 28 bouteilles en stock
       expect(map['cave_rangement_argent']!.isUnlocked, isTrue); // 18 + 10 = 28 rangées
       expect(map['cave_grands_formats_or']!.isUnlocked, isTrue); // 1.5L magnum
@@ -478,13 +480,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Badges'), findsOneWidget);
-      expect(find.text('0 / 64'), findsOneWidget);
+      expect(find.text('0 / 76'), findsOneWidget);
 
       await container.read(badgesVisiblesProvider.notifier).definir(false);
       await tester.pump();
 
       expect(find.text('Badges'), findsNothing);
-      expect(find.text('0 / 64'), findsNothing);
+      expect(find.text('0 / 76'), findsNothing);
     });
 
     testWidgets('BadgesGallerySheet filtre sur Autodérision et ouvre le détail des paliers', (tester) async {
@@ -517,9 +519,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mes Badges'), findsOneWidget);
-      expect(find.text('1 / 64'), findsOneWidget);
+      expect(find.text('1 / 76'), findsOneWidget);
 
-      await tester.drag(find.byType(ListView).first, const Offset(-350, 0));
+      await tester.scrollUntilVisible(
+        find.text('Autodérision'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Autodérision'));
       await tester.pumpAndSettle();
@@ -530,6 +536,56 @@ void main() {
 
       expect(find.text('Paliers'), findsOneWidget);
       expect(find.text('Promo du Rayon Bas'), findsOneWidget);
+    });
+  });
+
+  group('Fêtes & Saisons + Thème léger Noël', () {
+    test('FetesCalendrier détecte Noël, Nouvel An, Saint-Valentin, Pâques, Halloween et Beaujolais Nouveau', () {
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 12, 24)), {FetesCalendrier.noel});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 12, 25)), {FetesCalendrier.noel});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 12, 26)), {FetesCalendrier.noel});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 12, 31)), {FetesCalendrier.nouvelAn});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2027, 1, 1)), {FetesCalendrier.nouvelAn});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 2, 14)), {FetesCalendrier.saintValentin});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 10, 31)), {FetesCalendrier.halloween});
+      // Pâques : 5–6 avril 2026, 20–21 avril 2025, 28–29 mars 2027
+      expect(FetesCalendrier.dimancheDePaques(2025), DateTime(2025, 4, 20));
+      expect(FetesCalendrier.dimancheDePaques(2026), DateTime(2026, 4, 5));
+      expect(FetesCalendrier.dimancheDePaques(2027), DateTime(2027, 3, 28));
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 4, 5)), {FetesCalendrier.paques});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 4, 6)), {FetesCalendrier.paques});
+      // Beaujolais Nouveau 2026 : 3e jeudi de novembre = 19 nov (+ 20, 21)
+      expect(FetesCalendrier.jeudiBeaujolaisNouveau(2026), DateTime(2026, 11, 19));
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 11, 19)), {FetesCalendrier.beaujolais});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 11, 21)), {FetesCalendrier.beaujolais});
+      // Jour ordinaire : aucune fête
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 7, 10)), isEmpty);
+    });
+
+    test('BadgeEvaluator débloque les badges festifs dès la première dégustation', () {
+      final res = _byId(BadgeEvaluator.evaluate(
+        bottles: const [],
+        tastings: [
+          _tasting(id: 'n1', consumedAt: DateTime(2026, 12, 25, 20, 0)),
+          _tasting(id: 'h1', consumedAt: DateTime(2026, 10, 31, 22, 0)),
+        ],
+      ));
+      expect(res['fete_noel_bronze']!.isUnlocked, isTrue);
+      expect(res['fete_noel_or']!.isUnlocked, isFalse);
+      expect(res['fete_halloween_bronze']!.isUnlocked, isTrue);
+      expect(res['fete_saint_valentin_bronze']!.isUnlocked, isFalse);
+    });
+
+    test('SaisonFestive active Noël du 15 décembre au 6 janvier et bascule les assets chameau', () {
+      expect(SaisonFestive.estPeriodeNoel(DateTime(2026, 12, 14)), isFalse);
+      expect(SaisonFestive.estPeriodeNoel(DateTime(2026, 12, 15)), isTrue);
+      expect(SaisonFestive.estPeriodeNoel(DateTime(2026, 12, 25)), isTrue);
+      expect(SaisonFestive.estPeriodeNoel(DateTime(2027, 1, 6)), isTrue);
+      expect(SaisonFestive.estPeriodeNoel(DateTime(2027, 1, 7)), isFalse);
+      expect(SaisonFestive.logoTransparent(noel: true, taille: 128), 'assets/images/logo_noel_128.png');
+      expect(SaisonFestive.iconeApp(noel: true), 'assets/icons/app_icon_noel_512.png');
+      expect(File('assets/icons/app_icon_noel_512.png').existsSync(), isTrue);
+      expect(File('assets/images/logo_noel_transparent.png').existsSync(), isTrue);
     });
   });
 }

@@ -25,6 +25,8 @@ import 'cellar_food_pairing_sheet.dart';
 import 'choisir_ensemble.dart';
 import 'create_cellar_dialog.dart';
 import 'shelf_grid_view_sheet.dart';
+import '../../../shared/theme/saison_festive.dart';
+import '../../../shared/widgets/decor_noel.dart';
 import '../data/favorite_wines_service.dart';
 import 'cellar_proximity_banner.dart';
 import '../../../shared/widgets/offline_sync_banner.dart';
@@ -667,6 +669,10 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (ref.watch(estNoelActifProvider)) ...[
+                      const ChatmelierSeasonalLogo(size: 28),
+                      const SizedBox(width: 6),
+                    ],
                     Flexible(
                       child: Text(
                         currentDisplayName,
@@ -700,6 +706,13 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
         actions: [
           // Notification Bell with live badge
           const NotificationBellButton(),
+          // Mon Atlas (planisphère à gratter cave + dégustations)
+          IconButton(
+            key: const Key('cellar_atlas_button'),
+            icon: const Icon(Icons.public_rounded, color: Color(0xFFD4AF37)),
+            tooltip: trSi(isFr, 'Mon Atlas', 'My Atlas'),
+            onPressed: () => context.push('/atlas'),
+          ),
           // Mode Shelves (Meubles & Rayonnages)
           IconButton(
             icon: const Icon(Icons.shelves, color: Color(0xFFD4AF37)),

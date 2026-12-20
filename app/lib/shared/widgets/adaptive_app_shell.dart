@@ -18,6 +18,7 @@ import '../../features/auth/presentation/nettoyage_des_aversions.dart';
 import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
 import '../../features/notifications/presentation/active_aeration_timer_banner.dart';
+import 'decor_noel.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
   final Widget child;
@@ -89,8 +90,8 @@ class AdaptiveAppShell extends ConsumerWidget {
           }
         }
       },
-      // Le guide au premier lancement, ensuite « Le saviez-vous ? » (R10).
-      child: PriseEnMainAuDemarrage(child: shell),
+      // Le guide au premier lancement, ensuite « Le saviez-vous ? » (R10) + habillage léger de Noël.
+      child: PriseEnMainAuDemarrage(child: DecorNoelOverlay(child: shell)),
     );
   }
 }
@@ -350,10 +351,9 @@ class _TabletAppShell extends ConsumerWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/icons/app_icon_512.png',
-                        width: 44,
-                        height: 44,
+                      child: const ChatmelierSeasonalLogo(
+                        size: 44,
+                        squareIcon: true,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -492,10 +492,9 @@ class _DesktopAppShell extends ConsumerWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.asset(
-                            'assets/icons/app_icon_512.png',
-                            width: 42,
-                            height: 42,
+                          child: const ChatmelierSeasonalLogo(
+                            size: 42,
+                            squareIcon: true,
                             fit: BoxFit.cover,
                           ),
                         ),

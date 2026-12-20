@@ -251,6 +251,9 @@ class NotificationsPush {
         'activite_cave': p.sharedCellarActivityEnabled,
         'amis': p.friendRequestsEnabled,
         'degustations': p.friendRequestsEnabled,
+        'admin_feedback': p.adminFeedbackEnabled,
+        'admin_bug': p.adminBugEnabled,
+        'admin_inscription': p.adminSignupEnabled,
         'heures_calmes': p.quietHoursEnabled,
         // Les mêmes heures calmes que les rappels de l'app (22 h – 8 h 30), en heures.
         'calme_debut': NotificationAntiSpamPolicy.defaultQuietStartHour,

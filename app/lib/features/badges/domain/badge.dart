@@ -52,6 +52,7 @@ enum BadgeCategory {
   cave,
   degustation,
   exploration,
+  fetes,
   autoderision,
 }
 
@@ -60,6 +61,7 @@ extension BadgeCategoryX on BadgeCategory {
         BadgeCategory.cave => tr('Cave & Scans', 'Cellar & Scans'),
         BadgeCategory.degustation => tr('Dégustation', 'Tasting'),
         BadgeCategory.exploration => tr('Terroirs & Garde', 'Terroirs & Aging'),
+        BadgeCategory.fetes => tr('Fêtes & Saisons', 'Holidays & Seasons'),
         BadgeCategory.autoderision => tr('Autodérision', 'Self-Deprecation'),
       };
 
@@ -67,6 +69,7 @@ extension BadgeCategoryX on BadgeCategory {
         BadgeCategory.cave => Icons.shelves,
         BadgeCategory.degustation => Icons.wine_bar,
         BadgeCategory.exploration => Icons.public,
+        BadgeCategory.fetes => Icons.celebration_rounded,
         BadgeCategory.autoderision => Icons.sentiment_very_dissatisfied,
       };
 
@@ -74,6 +77,7 @@ extension BadgeCategoryX on BadgeCategory {
         BadgeCategory.cave => const Color(0xFF8B1E3F),
         BadgeCategory.degustation => const Color(0xFFD4AF37),
         BadgeCategory.exploration => const Color(0xFF2E7D32),
+        BadgeCategory.fetes => const Color(0xFFB45309),
         BadgeCategory.autoderision => const Color(0xFF6A4C93),
       };
 }

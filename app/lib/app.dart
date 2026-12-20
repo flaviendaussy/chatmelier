@@ -20,6 +20,7 @@ import 'features/feedback/data/shake_feedback_service.dart';
 import 'features/friends/data/friends_repository.dart';
 import 'features/notifications/data/notifications_push.dart';
 import 'features/notifications/presentation/notifications_inbox_sheet.dart';
+import 'shared/providers/auth_provider.dart';
 import 'shared/providers/cellar_provider.dart';
 import 'features/config/porte_de_l_age.dart';
 import 'shared/utils/app_logger.dart';
@@ -137,21 +138,25 @@ void _demarrer(BuildContext context, WidgetRef ref) {
   // Les notifications push (lot N) : rien n'est demandé ici, le téléphone s'inscrit seulement si
   // les notifications sont déjà permises.
   unawaited(NotificationsPush.demarrer(
-    ouvrir: (ouvrir, caveId) => _ouvrirDepuisUnPush(ref, ouvrir, caveId),
+    ouvrir: (ouvrir, caveId) => unawaited(_ouvrirDepuisUnPush(ref, ouvrir, caveId)),
     alerte: (titre, texte, ouvrir, caveId) => _alerteDuPush(ref, titre, texte, ouvrir, caveId),
   ));
 }
 
 /// Une notification push touchée : l'écran qu'elle annonce (lot N). La cave concernée
 /// devient la cave affichée ; les demandes et invitations s'ouvrent dans la boîte.
-void _ouvrirDepuisUnPush(WidgetRef ref, String ouvrir, String? caveId) {
+Future<void> _ouvrirDepuisUnPush(WidgetRef ref, String ouvrir, String? caveId) async {
   refreshFriendsAndNotifications(ref);
   final ctx = rootNavigatorKey.currentContext;
   if (ctx == null) return;
   if (caveId != null) ref.read(currentCellarIdProvider.notifier).state = caveId;
+  final estAdmin = ouvrir == '/admin/console'
+      ? await ref.read(isAdminProvider.future).catchError((_) => false)
+      : (ref.read(isAdminProvider).value ?? false);
+  if (!ctx.mounted) return;
   // Une destination que cette version ne connaît pas (un serveur plus récent) ouvre la boîte, où
   // la notification se lit, au lieu d'un écran d'erreur.
-  if (ouvrir == 'boite' || !GardeDesRoutes.destinationDUnPush(ouvrir)) {
+  if (ouvrir == 'boite' || !GardeDesRoutes.destinationDUnPush(ouvrir, estAdmin: estAdmin)) {
     unawaited(NotificationsInboxSheet.show(ctx));
     return;
   }
@@ -167,6 +172,9 @@ void _alerteDuPush(WidgetRef ref, String titre, String texte, String ouvrir, Str
   ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(
     content: Text(texte.isEmpty ? titre : texte),
     duration: const Duration(seconds: 6),
-    action: SnackBarAction(label: tr('Voir', 'View'), onPressed: () => _ouvrirDepuisUnPush(ref, ouvrir, caveId)),
+    action: SnackBarAction(
+      label: tr('Voir', 'View'),
+      onPressed: () => unawaited(_ouvrirDepuisUnPush(ref, ouvrir, caveId)),
+    ),
   ));
 }

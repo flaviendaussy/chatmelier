@@ -29,6 +29,13 @@ class BadgeCatalog {
   static const _exploGrandsCrusTitle = Phrase('Grands Crus & Prestiges', 'Grands Crus & Prestige');
   static const _exploBullesTitle = Phrase('Roi des Bulles', 'King of Bubbles');
 
+  static const _feteNoelTitle = Phrase('Cuvée de Noël', 'Christmas Vintage');
+  static const _feteNouvelAnTitle = Phrase('Douze Coups', 'Midnight Toast');
+  static const _feteSaintValentinTitle = Phrase('Accord Parfait', 'Perfect Pairing');
+  static const _fetePaquesTitle = Phrase('Chasse aux Grands Crus', 'Easter Cellar Hunt');
+  static const _feteHalloweenTitle = Phrase('Nuit Pourpre', 'Crimson Night');
+  static const _feteBeaujolaisTitle = Phrase('Le Nouveau est Arrivé', 'Beaujolais Nouveau');
+
   static const _negPiquetteTitle = Phrase('Chasseur de Piquette', 'Bargain Bin Hunter');
   static const _negFiascoTitle = Phrase('Palais Martyr', 'Wounded Palate');
   static const _negBouchonneTitle = Phrase('Malédiction du Liège', 'Curse of the Cork');
@@ -1044,9 +1051,198 @@ class BadgeCatalog {
         'Your palate stubbornly refuses to fit in a box — and honestly, fair enough.',
       ),
     ),
+
+    // =========================================================================
+    // 5. FÊTES & SAISONS (6 médaillons · 12 paliers)
+    // =========================================================================
+    WineBadge(
+      id: 'fete_noel_bronze',
+      familyId: 'fete_noel',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_noel.webp',
+      requiredCount: 1,
+      familyTitle: _feteNoelTitle,
+      title: Phrase('Verre au Pied du Sapin', 'Glass by the Tree'),
+      description: Phrase('Noter une dégustation pendant Noël (24–26 décembre).', 'Log a tasting during Christmas (Dec 24–26).'),
+      lore: Phrase(
+        'Le Chatmelier sort son bonnet et sa barbe blanche pour célébrer votre table de Noël.',
+        'Chatmelier puts on his Santa hat and white beard to toast your Christmas table.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_noel_or',
+      familyId: 'fete_noel',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_noel.webp',
+      requiredCount: 3,
+      familyTitle: _feteNoelTitle,
+      title: Phrase('Père Noël Sommelier', 'Santa Sommelier'),
+      description: Phrase('Noter au moins 3 dégustations pendant Noël.', 'Log at least 3 tastings during Christmas.'),
+      lore: Phrase(
+        'Trois belles bouteilles partagées sous le sapin : la magie des fêtes coule à merveille.',
+        'Three memorable bottles shared under the tree: holiday magic poured to perfection.',
+      ),
+    ),
+
+    WineBadge(
+      id: 'fete_nouvel_an_bronze',
+      familyId: 'fete_nouvel_an',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_nouvel_an.webp',
+      requiredCount: 1,
+      familyTitle: _feteNouvelAnTitle,
+      title: Phrase('Premier Toast de l\'An', 'First Toast of the Year'),
+      description: Phrase('Noter une dégustation à la Saint-Sylvestre ou au Nouvel An (31 déc.–1er jan.).', 'Log a tasting on New Year\'s Eve or New Year\'s Day (Dec 31–Jan 1).'),
+      lore: Phrase(
+        'À minuit tapant, la meilleure résolution reste une belle bouteille bien accompagnée.',
+        'At the stroke of midnight, the finest resolution is a great bottle in good company.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_nouvel_an_or',
+      familyId: 'fete_nouvel_an',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_nouvel_an.webp',
+      requiredCount: 3,
+      familyTitle: _feteNouvelAnTitle,
+      title: Phrase('Maître du Réveillon', 'Master of Midnight'),
+      description: Phrase('Noter au moins 3 dégustations de Nouvel An.', 'Log at least 3 New Year tastings.'),
+      lore: Phrase(
+        'Les années passent, les bulles et grands millésimes restent gravés dans votre journal.',
+        'Years roll by, yet great bubbles and vintages stay etched in your tasting journal.',
+      ),
+    ),
+
+    WineBadge(
+      id: 'fete_saint_valentin_bronze',
+      familyId: 'fete_saint_valentin',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_saint_valentin.webp',
+      requiredCount: 1,
+      familyTitle: _feteSaintValentinTitle,
+      title: Phrase('Tête-à-Tête', 'Candlelit Toast'),
+      description: Phrase('Noter une dégustation le jour de la Saint-Valentin (14 février).', 'Log a tasting on Valentine\'s Day (Feb 14).'),
+      lore: Phrase(
+        'Deux verres, une lueur de bougie et une cuvée choisie avec cœur.',
+        'Two glasses, warm candlelight, and a cuvée chosen from the heart.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_saint_valentin_or',
+      familyId: 'fete_saint_valentin',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_saint_valentin.webp',
+      requiredCount: 3,
+      familyTitle: _feteSaintValentinTitle,
+      title: Phrase('Coup de Foudre en Cave', 'Cellar Romance'),
+      description: Phrase('Noter au moins 3 dégustations de Saint-Valentin.', 'Log at least 3 Valentine\'s Day tastings.'),
+      lore: Phrase(
+        'Une tradition de 14 février que le Chatmelier approuve avec une rose au sabot.',
+        'A February 14 tradition Chatmelier salutes with a crimson rose in hoof.',
+      ),
+    ),
+
+    WineBadge(
+      id: 'fete_paques_bronze',
+      familyId: 'fete_paques',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_paques.webp',
+      requiredCount: 1,
+      familyTitle: _fetePaquesTitle,
+      title: Phrase('Table de Printemps', 'Spring Feast'),
+      description: Phrase('Noter une dégustation le dimanche ou le lundi de Pâques.', 'Log a tasting on Easter Sunday or Easter Monday.'),
+      lore: Phrase(
+        'Printemps, grande tablée et belle bouteille : la meilleure des chasses aux trésors.',
+        'Springtime, a lively table, and a fine bottle: the finest treasure hunt of all.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_paques_or',
+      familyId: 'fete_paques',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_paques.webp',
+      requiredCount: 3,
+      familyTitle: _fetePaquesTitle,
+      title: Phrase('Panier de Grands Crus', 'Grand Cru Basket'),
+      description: Phrase('Noter au moins 3 dégustations de Pâques.', 'Log at least 3 Easter tastings.'),
+      lore: Phrase(
+        'Chaque printemps, votre cave ressort ses plus belles pépites pour célébrer Pâques.',
+        'Every spring, your cellar brings out its brightest gems for Easter.',
+      ),
+    ),
+
+    WineBadge(
+      id: 'fete_halloween_bronze',
+      familyId: 'fete_halloween',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_halloween.webp',
+      requiredCount: 1,
+      familyTitle: _feteHalloweenTitle,
+      title: Phrase('Philtre Pourpre', 'Crimson Elixir'),
+      description: Phrase('Noter une dégustation le soir d\'Halloween (31 octobre).', 'Log a tasting on Halloween (Oct 31).'),
+      lore: Phrase(
+        'Même les vampires préfèrent un grand rouge soyeux au clair de lune du 31 octobre.',
+        'Even vampires prefer a silky red poured beneath the October 31 moon.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_halloween_or',
+      familyId: 'fete_halloween',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_halloween.webp',
+      requiredCount: 3,
+      familyTitle: _feteHalloweenTitle,
+      title: Phrase('Sommelier de Minuit', 'Midnight Sommelier'),
+      description: Phrase('Noter au moins 3 dégustations d\'Halloween.', 'Log at least 3 Halloween tastings.'),
+      lore: Phrase(
+        'Citrouilles, bougies et cuvées ensorcelantes : Halloween a trouvé son maître de chai.',
+        'Pumpkins, candlelight, and spellbinding cuvées: Halloween has found its cellar master.',
+      ),
+    ),
+
+    WineBadge(
+      id: 'fete_beaujolais_bronze',
+      familyId: 'fete_beaujolais',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.bronze,
+      assetPath: 'assets/images/badges/fete_beaujolais.webp',
+      requiredCount: 1,
+      familyTitle: _feteBeaujolaisTitle,
+      title: Phrase('Esprit Primeur', 'Primeur Spirit'),
+      description: Phrase('Noter une dégustation lors de la fête du Beaujolais Nouveau (3ᵉ jeudi de nov.).', 'Log a tasting during Beaujolais Nouveau weekend (3rd Thursday of Nov).'),
+      lore: Phrase(
+        'Le 3ᵉ jeudi de novembre, le verre se lève pour célébrer la nouvelle récolte.',
+        'On the third Thursday of November, glasses rise to celebrate the new harvest.',
+      ),
+    ),
+    WineBadge(
+      id: 'fete_beaujolais_or',
+      familyId: 'fete_beaujolais',
+      category: BadgeCategory.fetes,
+      tier: BadgeTier.or,
+      assetPath: 'assets/images/badges/fete_beaujolais.webp',
+      requiredCount: 3,
+      familyTitle: _feteBeaujolaisTitle,
+      title: Phrase('Ambassadeur du 3ᵉ Jeudi', 'Third-Thursday Ambassador'),
+      description: Phrase('Noter au moins 3 dégustations lors du Beaujolais Nouveau.', 'Log at least 3 tastings during Beaujolais Nouveau.'),
+      lore: Phrase(
+        'Béret vissé, verre levé : aucun mois de novembre ne passe sans célébrer le vin nouveau.',
+        'Beret tilted, glass raised: no November passes without toasting the new vintage.',
+      ),
+    ),
   ];
 
-  /// Identifiants ordonnés des 25 familles de badges.
+  /// Identifiants ordonnés des 31 familles de badges.
   static List<String> get familyIds {
     final vus = <String>{};
     return [for (final b in allBadges) if (vus.add(b.familyId)) b.familyId];

@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../data/notifications_push.dart';
 import '../data/local_notification_service.dart';
 import '../data/notification_preferences_service.dart';
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/langue.dart';
 
 /// Modal bottom sheet allowing the user to configure on-device system notifications.
@@ -108,6 +109,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
     final isDark = theme.brightness == Brightness.dark;
     final prefs = ref.watch(notificationPreferencesProvider);
     final notifier = ref.read(notificationPreferencesProvider.notifier);
+    final isAdmin = ref.watch(isAdminProvider).value ?? false;
 
     return Container(
       constraints: BoxConstraints(
@@ -349,6 +351,57 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
                   value: prefs.plafondAntiSaturation,
                   onChanged: (val) => notifier.updatePreference(plafondAntiSaturation: val),
                 ),
+
+                if (isAdmin) ...[
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Color(0xFFD4AF37)),
+                        const SizedBox(width: 8),
+                        Text(
+                          tr('ALERTES ADMINISTRATEUR', 'ADMIN ALERTS'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                            color: isDark ? const Color(0xFFD4AF37) : const Color(0xFF8B1E3F),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildSwitchTile(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    iconColor: const Color(0xFFD4AF37),
+                    title: tr('Retours utilisateurs', 'User feedback'),
+                    subtitle: tr('Notification immédiate dès qu\'une personne envoie un retour ou un signalement.',
+                        'Instant alert whenever someone sends feedback or a report.'),
+                    value: prefs.adminFeedbackEnabled,
+                    onChanged: (val) => notifier.updatePreference(adminFeedbackEnabled: val),
+                  ),
+                  const Divider(),
+                  _buildSwitchTile(
+                    icon: Icons.bug_report_outlined,
+                    iconColor: Colors.redAccent,
+                    title: tr('Erreurs & bugs en production', 'Production errors & bugs'),
+                    subtitle: tr('Alerte groupée (anti-spam 30 min par catégorie, max 6/h) dès qu\'une erreur remonte.',
+                        'Throttled alert (30 min cooldown per category, max 6/hr) when an error is logged.'),
+                    value: prefs.adminBugEnabled,
+                    onChanged: (val) => notifier.updatePreference(adminBugEnabled: val),
+                  ),
+                  const Divider(),
+                  _buildSwitchTile(
+                    icon: Icons.person_add_alt_1_outlined,
+                    iconColor: const Color(0xFF10B981),
+                    title: tr('Nouvelles inscriptions', 'New sign-ups'),
+                    subtitle: tr('Être prévenu lorsqu\'un nouveau compte rejoint Chatmelier.',
+                        'Get notified when a new account joins Chatmelier.'),
+                    value: prefs.adminSignupEnabled,
+                    onChanged: (val) => notifier.updatePreference(adminSignupEnabled: val),
+                  ),
+                ],
                 const SizedBox(height: 12),
 
                 // Test Notification Button

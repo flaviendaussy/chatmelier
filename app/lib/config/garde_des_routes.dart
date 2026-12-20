@@ -68,9 +68,16 @@ class GardeDesRoutes {
       suiteSure(suite) == null ? chemin : '$chemin?suite=${Uri.encodeComponent(suite!)}';
 
   /// Ce qu'une notification peut ouvrir.
-  static bool destinationDUnPush(String ouvrir) {
+  ///
+  /// La console d'administration (`/admin/console`) n'est ouverte depuis un push que si
+  /// l'utilisateur connecté est vérifié administrateur (`estAdmin: true`).
+  static bool destinationDUnPush(String ouvrir, {bool estAdmin = false}) {
     final chemin = Uri.tryParse(ouvrir)?.path ?? '';
-    const ecrans = {'/', '/cellar', '/ce-soir', '/journal', '/stats', '/profile', '/friends', '/invites', '/chat'};
+    if (estAdmin && chemin == '/admin/console') return true;
+    const ecrans = {
+      '/', '/cellar', '/ce-soir', '/journal', '/stats', '/profile',
+      '/friends', '/invites', '/chat', '/atlas',
+    };
     return ecrans.contains(chemin) ||
         RegExp(r'^/(cellar|bottle|invite|sharing)/[A-Za-z0-9-]+$').hasMatch(chemin) ||
         chemin == '/table';

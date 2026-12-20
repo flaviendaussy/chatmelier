@@ -53,6 +53,8 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/message_de_moderation.dart';
 import '../../../shared/widgets/onglets.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
+import '../../../shared/theme/saison_festive.dart';
+import '../../../shared/widgets/decor_noel.dart';
 import 'widgets/carte_des_terroirs_card.dart';
 import '../../prise_en_main/presentation/le_saviez_vous.dart';
 import '../../prise_en_main/presentation/cibles_du_projecteur.dart';
@@ -1470,6 +1472,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ],
         ),
+        if (SaisonFestive.estPeriodeNoel()) ...[
+          const SizedBox(height: 10),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const ChatmelierSeasonalLogo(size: 28),
+            title: Text(
+              tr('Habillage festif de Noël', 'Festive Christmas look'),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            subtitle: Text(
+              tr('Chameau Père Noël et flocons dorés discrets', 'Santa camel and subtle golden snowflakes'),
+              style: const TextStyle(fontSize: 12),
+            ),
+            value: ref.watch(saisonFestivePreferenceProvider),
+            onChanged: (val) => ref.read(saisonFestivePreferenceProvider.notifier).definir(val),
+          ),
+        ],
         const Divider(height: 28),
 
         // Notifications

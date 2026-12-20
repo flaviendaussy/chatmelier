@@ -20,6 +20,11 @@ class NotificationPreferences {
   /// 11/10 : « que le plafond anti saturation ne soit qu'une option, pré-sélectionnée »).
   final bool plafondAntiSaturation;
 
+  /// Alertes push réservées aux comptes administrateurs (`profiles.is_admin = true`).
+  final bool adminFeedbackEnabled;
+  final bool adminBugEnabled;
+  final bool adminSignupEnabled;
+
   const NotificationPreferences({
     this.postTastingEnabled = true,
     this.apogeeAlertsEnabled = true,
@@ -30,6 +35,9 @@ class NotificationPreferences {
     this.quietHoursEnabled = true,
     this.batchMultipleTastingsEnabled = true,
     this.plafondAntiSaturation = true,
+    this.adminFeedbackEnabled = true,
+    this.adminBugEnabled = true,
+    this.adminSignupEnabled = true,
   });
 
   NotificationPreferences copyWith({
@@ -42,6 +50,9 @@ class NotificationPreferences {
     bool? quietHoursEnabled,
     bool? batchMultipleTastingsEnabled,
     bool? plafondAntiSaturation,
+    bool? adminFeedbackEnabled,
+    bool? adminBugEnabled,
+    bool? adminSignupEnabled,
   }) {
     return NotificationPreferences(
       postTastingEnabled: postTastingEnabled ?? this.postTastingEnabled,
@@ -53,6 +64,9 @@ class NotificationPreferences {
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       batchMultipleTastingsEnabled: batchMultipleTastingsEnabled ?? this.batchMultipleTastingsEnabled,
       plafondAntiSaturation: plafondAntiSaturation ?? this.plafondAntiSaturation,
+      adminFeedbackEnabled: adminFeedbackEnabled ?? this.adminFeedbackEnabled,
+      adminBugEnabled: adminBugEnabled ?? this.adminBugEnabled,
+      adminSignupEnabled: adminSignupEnabled ?? this.adminSignupEnabled,
     );
   }
 
@@ -80,6 +94,9 @@ class NotificationPreferencesService {
   static const keyQuietHours = '${_keyPrefix}quiet_hours';
   static const keyBatchTastings = '${_keyPrefix}batch_tastings';
   static const keyPlafond = '${_keyPrefix}plafond';
+  static const keyAdminFeedback = '${_keyPrefix}admin_feedback';
+  static const keyAdminBug = '${_keyPrefix}admin_bug';
+  static const keyAdminSignup = '${_keyPrefix}admin_signup';
   static const keyPermissionPrompted = '${_keyPrefix}permission_prompted';
 
   final SharedPreferences _prefs;
@@ -97,6 +114,9 @@ class NotificationPreferencesService {
       quietHoursEnabled: _prefs.getBool(keyQuietHours) ?? true,
       batchMultipleTastingsEnabled: _prefs.getBool(keyBatchTastings) ?? true,
       plafondAntiSaturation: _prefs.getBool(keyPlafond) ?? true,
+      adminFeedbackEnabled: _prefs.getBool(keyAdminFeedback) ?? true,
+      adminBugEnabled: _prefs.getBool(keyAdminBug) ?? true,
+      adminSignupEnabled: _prefs.getBool(keyAdminSignup) ?? true,
     );
   }
 
@@ -110,6 +130,9 @@ class NotificationPreferencesService {
     await _prefs.setBool(keyQuietHours, prefs.quietHoursEnabled);
     await _prefs.setBool(keyBatchTastings, prefs.batchMultipleTastingsEnabled);
     await _prefs.setBool(keyPlafond, prefs.plafondAntiSaturation);
+    await _prefs.setBool(keyAdminFeedback, prefs.adminFeedbackEnabled);
+    await _prefs.setBool(keyAdminBug, prefs.adminBugEnabled);
+    await _prefs.setBool(keyAdminSignup, prefs.adminSignupEnabled);
   }
 
   bool hasPromptedPermission() {
@@ -151,6 +174,9 @@ class NotificationPreferencesNotifier extends StateNotifier<NotificationPreferen
     bool? quietHoursEnabled,
     bool? batchMultipleTastingsEnabled,
     bool? plafondAntiSaturation,
+    bool? adminFeedbackEnabled,
+    bool? adminBugEnabled,
+    bool? adminSignupEnabled,
   }) async {
     final updated = state.copyWith(
       postTastingEnabled: postTastingEnabled,
@@ -162,6 +188,9 @@ class NotificationPreferencesNotifier extends StateNotifier<NotificationPreferen
       quietHoursEnabled: quietHoursEnabled,
       batchMultipleTastingsEnabled: batchMultipleTastingsEnabled,
       plafondAntiSaturation: plafondAntiSaturation,
+      adminFeedbackEnabled: adminFeedbackEnabled,
+      adminBugEnabled: adminBugEnabled,
+      adminSignupEnabled: adminSignupEnabled,
     );
     state = updated;
     _prefs ??= await SharedPreferences.getInstance();

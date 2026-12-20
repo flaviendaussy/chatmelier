@@ -36,15 +36,15 @@ final monIdentifiantProvider = Provider<String?>((ref) {
 ///
 /// Ferme par défaut : toute erreur, absence de session ou profil manquant donne `false`.
 final isAdminProvider = FutureProvider<bool>((ref) async {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) return false;
+  final userId = ref.watch(monIdentifiantProvider);
+  if (userId == null) return false;
 
   try {
     final row = await ref
         .watch(supabaseProvider)
         .from('profiles')
         .select('is_admin')
-        .eq('id', user.id)
+        .eq('id', userId)
         .maybeSingle();
     return row?['is_admin'] == true;
   } catch (_) {

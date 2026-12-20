@@ -1,7 +1,7 @@
 name: chatmelier
 description: A wine cellar management app.
 publish_to: 'none'
-version: 1.27.0+103
+version: 1.28.0+104
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -82,3 +82,4 @@ flutter:
     - assets/images/badges/frames/
     - assets/icons/
     - assets/animations/
+    - assets/data/

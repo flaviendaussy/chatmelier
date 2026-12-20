@@ -1,0 +1,231 @@
+import 'package:chatmelier/features/atlas/data/atlas_geometries.dart';
+import 'package:chatmelier/features/atlas/data/atlas_providers.dart';
+import 'package:chatmelier/features/atlas/domain/atlas_aggregator.dart';
+import 'package:chatmelier/features/atlas/domain/atlas_models.dart';
+import 'package:chatmelier/features/atlas/domain/atlas_projection.dart';
+import 'package:chatmelier/features/atlas/presentation/atlas_painter.dart';
+import 'package:chatmelier/features/atlas/presentation/atlas_screen.dart';
+import 'package:chatmelier/features/cellar/domain/bottle.dart';
+import 'package:chatmelier/features/cellar/domain/wine.dart';
+import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
+import 'package:chatmelier/shared/providers/cellar_provider.dart';
+import 'package:chatmelier/features/journal/presentation/journal_screen.dart';
+import 'package:chatmelier/shared/utils/langue.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Bottle _bouteille(
+  String id, {
+  required String name,
+  String? producer,
+  String type = 'red',
+  String country = 'France',
+  String region = 'Bordeaux',
+  String? appellation,
+  int? vintage,
+  int quantity = 1,
+}) =>
+    Bottle(
+      id: id,
+      cellarId: 'c1',
+      wineId: 'w-$id',
+      addedBy: 'u1',
+      ownerId: 'u1',
+      createdAt: DateTime(2026, 12, 1),
+      quantity: quantity,
+      status: 'in_cellar',
+      wine: Wine(
+        id: 'w-$id',
+        name: name,
+        producer: producer,
+        type: type,
+        country: country,
+        region: region,
+        appellation: appellation,
+        vintage: vintage,
+      ),
+    );
+
+TastingEntry _degustation(
+  String id, {
+  required String name,
+  String? producer,
+  String wineType = 'red',
+  String country = 'France',
+  String region = 'Vallée du Rhône',
+  String? appellation,
+  double rating = 8.5,
+}) =>
+    TastingEntry(
+      id: id,
+      wineId: 'tw-$id',
+      wineName: name,
+      producer: producer,
+      wineType: wineType,
+      country: country,
+      region: region,
+      appellation: appellation,
+      rating: rating,
+      consumedAt: DateTime(2026, 12, 10),
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => Langue.code = 'fr');
+
+  group('AtlasProjection (Equal Earth)', () {
+    test('projection aller-retour fidèle sur plusieurs continents', () {
+      for (final (lon, lat) in [(-0.75, 45.20), (4.84, 44.08), (-68.92, -33.18), (173.45, -41.95), (18.98, -33.82)]) {
+        final norm = AtlasProjection.project(lon, lat);
+        expect(norm.dx, inInclusiveRange(0.0, 1.0));
+        expect(norm.dy, inInclusiveRange(0.0, 1.0));
+        final retour = AtlasProjection.unproject(norm);
+        expect(retour.lon, closeTo(lon, 0.01));
+        expect(retour.lat, closeTo(lat, 0.01));
+      }
+    });
+
+    test('pointInPolygon détecte intérieur et extérieur', () {
+      const carre = [Offset(0, 0), Offset(1, 0), Offset(1, 1), Offset(0, 1)];
+      expect(AtlasProjection.pointInPolygon(const Offset(0.5, 0.5), carre), isTrue);
+      expect(AtlasProjection.pointInPolygon(const Offset(1.5, 0.5), carre), isFalse);
+    });
+  });
+
+  group('AtlasGranulariteX.pourZoom (hystérésis)', () {
+    test('suit la progression continent → pays → région → AOP → domaine sans clignoter', () {
+      expect(AtlasGranulariteX.pourZoom(1.0), AtlasGranularite.continent);
+      expect(AtlasGranulariteX.pourZoom(2.2), AtlasGranularite.pays);
+      expect(AtlasGranulariteX.pourZoom(5.0), AtlasGranularite.region);
+      expect(AtlasGranulariteX.pourZoom(9.5), AtlasGranularite.appellation);
+      expect(AtlasGranulariteX.pourZoom(18.0), AtlasGranularite.domaine);
+      // Hystérésis : légèrement au-dessus du seuil (1.65) depuis continent reste en continent
+      expect(AtlasGranulariteX.pourZoom(1.75, precedent: AtlasGranularite.continent), AtlasGranularite.continent);
+      expect(AtlasGranulariteX.pourZoom(1.95, precedent: AtlasGranularite.continent), AtlasGranularite.pays);
+    });
+  });
+
+  group('AtlasGeometries & AtlasAggregator (176 pays + 1 177 AOP européennes)', () {
+    test('charge les assets locaux (monde + 1 177 AOP EU) et agrège les 3 états sur 5 niveaux', () async {
+      final geom = await AtlasGeometries.charger();
+      expect(geom.pays.length, greaterThanOrEqualTo(170));
+      expect(geom.paysParCode['FR'], isNotNull);
+      expect(geom.aopEu.length, greaterThanOrEqualTo(1150));
+
+      final snapshot = AtlasAggregator.construire(
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+        bottles: [
+          _bouteille('b1', name: 'Pichon Baron', producer: 'Château Pichon Baron', country: 'France', region: 'Bordeaux', appellation: 'Pauillac', vintage: 2018, quantity: 3),
+          _bouteille('b2', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape', vintage: 2016, quantity: 2),
+          _bouteille('b3', name: 'Cannubi', producer: 'Giacomo Fenocchio', country: 'Italie', region: 'Piémont', appellation: 'Barolo', vintage: 2019, quantity: 1),
+        ],
+        tastings: [
+          _degustation('t1', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape', rating: 9.5),
+          _degustation('t2', name: 'Catena Zapata', producer: 'Catena Zapata', country: 'Argentine', region: 'Mendoza', appellation: 'Mendoza', rating: 8.8),
+        ],
+      );
+
+      // Continents : Europe (lesDeux) + Amérique du Sud (goute)
+      expect(snapshot.continents['europe']?.statut, AtlasStatut.lesDeux);
+      expect(snapshot.continents['amerique_sud']?.statut, AtlasStatut.goute);
+
+      // Pays : FR = lesDeux, IT = enCave, AR = goute
+      expect(snapshot.pays['FR']?.statut, AtlasStatut.lesDeux);
+      expect(snapshot.pays['IT']?.statut, AtlasStatut.enCave);
+      expect(snapshot.pays['AR']?.statut, AtlasStatut.goute);
+
+      // Régions viticoles : Bordeaux = enCave, Vallée du Rhône = lesDeux, Piémont = enCave, Mendoza = goute
+      expect(snapshot.regions['fr_bordeaux']?.statut, AtlasStatut.enCave);
+      expect(snapshot.regions['fr_rhone']?.statut, AtlasStatut.lesDeux);
+      expect(snapshot.regions['it_piemont']?.statut, AtlasStatut.enCave);
+      expect(snapshot.regions['ar_mendoza']?.statut, AtlasStatut.goute);
+
+      // Appellations réelles EU PDO matchées (Châteauneuf-du-Pape = lesDeux, Pauillac = enCave, Barolo = enCave)
+      final cdp = snapshot.appellations.values.where((a) => a.nom == 'Châteauneuf-du-Pape').firstOrNull;
+      expect(cdp, isNotNull);
+      expect(cdp!.statut, AtlasStatut.lesDeux);
+      expect(cdp.nbBouteillesCave, 2);
+      expect(cdp.nbDegustations, 1);
+
+      final pauillac = snapshot.appellations.values.where((a) => a.nom == 'Pauillac').firstOrNull;
+      expect(pauillac?.statut, AtlasStatut.enCave);
+
+      final barolo = snapshot.appellations.values.where((a) => a.nom == 'Barolo').firstOrNull;
+      expect(barolo?.statut, AtlasStatut.enCave);
+
+      // Domaines : Rayas = lesDeux, Fenocchio = enCave, Catena Zapata = goute
+      expect(snapshot.domaines.any((d) => d.nom == 'Château Rayas' && d.statut == AtlasStatut.lesDeux), isTrue);
+      expect(snapshot.domaines.any((d) => d.nom == 'Catena Zapata' && d.statut == AtlasStatut.goute), isTrue);
+
+      // Filtre couleur : filtrer par blanc exclut nos rouges
+      final blancs = AtlasAggregator.construire(
+        paysGeoms: geom.pays,
+        aopEuGeoms: geom.aopEu,
+        bottles: [
+          _bouteille('b1', name: 'Pichon Baron', type: 'red', country: 'France', region: 'Bordeaux', appellation: 'Pauillac'),
+        ],
+        tastings: const [],
+        filtreCouleur: 'white',
+      );
+      expect(blancs.pays, isEmpty);
+    });
+
+    test('regrouperDomaines fusionne les domaines superposés au dézoom et les sépare au fort zoom', () {
+      const p1 = AtlasDomainePoint(
+        id: 'd1', nom: 'Domaine A', statut: AtlasStatut.enCave, nbBouteillesCave: 2, nbDegustations: 0,
+        lon: 4.95, lat: 47.22, position: Offset(0.51, 0.25),
+      );
+      const p2 = AtlasDomainePoint(
+        id: 'd2', nom: 'Domaine B', statut: AtlasStatut.goute, nbBouteillesCave: 0, nbDegustations: 1,
+        lon: 4.96, lat: 47.23, position: Offset(0.5105, 0.2505),
+      );
+      final dezoome = AtlasMapPainter.regrouperDomaines([p1, p2], 400, 1.0);
+      expect(dezoome, hasLength(1));
+      expect(dezoome.first.domaines, hasLength(2));
+      expect(dezoome.first.statutDominant, AtlasStatut.lesDeux);
+
+      final zoome = AtlasMapPainter.regrouperDomaines([p1, p2], 400, 120.0);
+      expect(zoome, hasLength(2));
+    });
+  });
+
+  testWidgets('AtlasScreen s\'affiche avec ses 5 granularités et sa légende interactive', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final geom = await AtlasGeometries.charger();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          atlasGeometriesProvider.overrideWith((_) async => geom),
+          bottlesProvider(null).overrideWith((_) async => [
+                _bouteille('b1', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape', quantity: 2),
+              ]),
+          mesDegustationsProvider.overrideWith((_) async => [
+                _degustation('t1', name: 'Rayas', producer: 'Château Rayas', country: 'France', region: 'Vallée du Rhône', appellation: 'Châteauneuf-du-Pape', rating: 9.5),
+              ]),
+        ],
+        child: const MaterialApp(home: AtlasScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mon Atlas'), findsOneWidget);
+    expect(find.text('Auto ✦'), findsOneWidget);
+    expect(find.text('Continent'), findsOneWidget);
+    expect(find.text('Pays'), findsOneWidget);
+    expect(find.text('Région'), findsOneWidget);
+    expect(find.text('AOP'), findsOneWidget);
+    expect(find.text('Domaine'), findsOneWidget);
+    expect(find.text('Les deux (1)'), findsOneWidget);
+
+    // Verrouiller sur AOP puis basculer l'ambiance
+    await tester.tap(find.text('AOP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Les deux (1)'), findsOneWidget);
+  });
+}

@@ -86,6 +86,24 @@ const TEXTES: Record<string, Record<Langue, [string, string]>> = {
     es: ['Tu bodega compartida', '{nom} ha añadido {n} {bouteilles} a «{cave}».'],
     it: ['La tua cantina condivisa', '{nom} ha aggiunto {n} {bouteilles} a «{cave}».'],
   },
+  admin_feedback: {
+    fr: ['Nouveau retour ({version})', '{apercu}'],
+    en: ['New feedback ({version})', '{apercu}'],
+    es: ['Nuevo comentario ({version})', '{apercu}'],
+    it: ['Nuovo feedback ({version})', '{apercu}'],
+  },
+  admin_bug: {
+    fr: ['Bug prod · {tag} ({version})', '{apercu}'],
+    en: ['Prod bug · {tag} ({version})', '{apercu}'],
+    es: ['Error prod · {tag} ({version})', '{apercu}'],
+    it: ['Bug prod · {tag} ({version})', '{apercu}'],
+  },
+  admin_inscription: {
+    fr: ['Nouvel utilisateur', '{nom} vient de rejoindre Chatmelier.'],
+    en: ['New user', '{nom} just joined Chatmelier.'],
+    es: ['Nuevo usuario', '{nom} se acaba de unir a Chatmelier.'],
+    it: ['Nuovo utente', '{nom} si è appena unito a Chatmelier.'],
+  },
 }
 
 const BOUTEILLES: Record<Langue, [string, string]> = {
@@ -103,6 +121,10 @@ const FAMILLE: Record<string, string> = {
   degustation_a_accepter: 'degustations',
   invitation_a_noter: 'degustations',
   activite_cave: 'activite_cave',
+  admin_feedback: 'admin_feedback',
+  signalement: 'admin_feedback',
+  admin_bug: 'admin_bug',
+  admin_inscription: 'admin_inscription',
 }
 
 export function langueDe(code: string | null | undefined): Langue {
@@ -127,6 +149,10 @@ export function rediger(n: Notification, nomActeur: string, langue: Langue): { t
     cave: texte(d['cellar_name']) || (langue === 'fr' ? 'votre cave' : langue === 'es' ? 'tu bodega' : langue === 'it' ? 'la tua cantina' : 'your cellar'),
     n: String(nombre),
     bouteilles: BOUTEILLES[langue][nombre > 1 ? 1 : 0],
+    tag: texte(d['tag']) || 'APP',
+    version: texte(d['version']) || '?',
+    plateforme: texte(d['platform']) || '?',
+    apercu: texte(d['apercu']) || n.body || '…',
   }
   const remplir = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => valeurs[k] ?? '')
   return { titre: remplir(modele[0]), corps: remplir(modele[1]) }

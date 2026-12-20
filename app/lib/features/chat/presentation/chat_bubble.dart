@@ -7,6 +7,7 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/decor_noel.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../envies/data/envies_repository.dart';
@@ -80,8 +81,8 @@ class ChatBubble extends StatelessWidget {
                 width: 1.2,
               ),
             ),
-            child: Image.asset(
-              'assets/images/logo_transparent_64.png',
+            child: const ChatmelierSeasonalLogo(
+              size: 30,
               fit: BoxFit.contain,
             ),
           ),

@@ -18,6 +18,7 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/utils/pays.dart';
 import '../../../shared/widgets/onglets.dart';
+import '../../atlas/presentation/atlas_preview_card.dart';
 
 final statsDisplayCurrencyProvider = StateProvider<String>((ref) => 'EUR');
 
@@ -243,7 +244,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     _buildSommelierInsightCard(context, theme, stats, isDark, isFr),
                     const SizedBox(height: 20),
 
-                    // Embedded Terroirs Map Full Width
+                    // Embedded Terroirs Map Full Width (Mon Atlas)
+                    const AtlasPreviewCard(),
                     const SizedBox(height: 20),
 
                     // Charts Row 1: Wine Colors + Drinking Window
@@ -343,7 +345,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     _buildValuationCard(context, theme, stats, displayCurrency, l10n, isFr),
                     const SizedBox(height: 16),
 
-                    // 2. EMBEDDED INTERACTIVE SCRATCH MAP
+                    // 2. EMBEDDED INTERACTIVE SCRATCH MAP (Mon Atlas)
+                    const AtlasPreviewCard(),
                     const SizedBox(height: 16),
 
                     // 3. Sommelier KPI Counters Grid

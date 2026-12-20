@@ -110,7 +110,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final user = ref.read(currentUserProvider);
       if (user != null) {
         final repo = ref.read(authRepositoryProvider);
-        final profile = await repo.getProfile(user.id).timeout(const Duration(seconds: 2));
+        final profile = await repo.getProfile(user.id).timeout(const Duration(seconds: 8));
         if (mounted && profile != null) {
           setState(() {
             _displayName = profile.displayName;
@@ -124,6 +124,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       AppLogger.warning('PROFILE', 'Could not load user profile', e);
     }
 
+    if (!mounted) return;
     try {
       final tasteService = ref.read(tasteProfileServiceProvider);
       final tp = await tasteService.getPrimaryProfile();

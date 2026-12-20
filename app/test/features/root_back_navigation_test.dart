@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:chatmelier/features/admin/presentation/admin_dashboard_screen.dart';
+import 'package:chatmelier/features/admin/data/admin_metrics_service.dart';
+import 'package:chatmelier/features/admin/data/admin_personnes_service.dart';
 import 'package:chatmelier/shared/widgets/adaptive_app_shell.dart';
 import 'package:chatmelier/config/navigator_keys.dart';
 
@@ -231,5 +234,77 @@ void main() {
     // L'app d'essai parle anglais (pas de traductions chargées).
     expect(find.text('Add a bottle'), findsOneWidget, reason: 'le menu, pas l\'appareil photo d\'emblée');
     expect(find.text('Import File (Excel / CSV)'), findsOneWidget);
+  });
+
+  testWidgets('retour Android depuis /admin/console (ouvert depuis Profil ou directement par push) reste dans l\'app sur Profil',
+      (tester) async {
+    final testRouter = GoRouter(
+      navigatorKey: rootNavigatorKey,
+      initialLocation: '/profile',
+      routes: [
+        ShellRoute(
+          navigatorKey: shellNavigatorKey,
+          builder: (context, state, child) => AdaptiveAppShell(child: child),
+          routes: [
+            GoRoute(
+              path: '/',
+              pageBuilder: (_, __) => const NoTransitionPage(child: Scaffold(body: Text('Screen: Cave'))),
+            ),
+            GoRoute(
+              path: '/profile',
+              pageBuilder: (_, __) => NoTransitionPage(
+                child: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      onPressed: () => ctx.push('/admin/console'),
+                      child: const Text('Ouvrir Console'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/admin/console',
+          builder: (_, __) => const AdminDashboardScreen(),
+        ),
+      ],
+    );
+
+    final overrides = [
+      adminTableauProvider.overrideWith((_) async => throw Exception('offline test')),
+      adminNominatifProvider.overrideWith((_) async => false),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp.router(routerConfig: testRouter),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Ouvert depuis Profil via context.push('/admin/console') -> Retour ramène sur /profile (pas Cave, pas sortie)
+    await tester.tap(find.text('Ouvrir Console'));
+    await tester.pumpAndSettle();
+    expect(find.text('Console'), findsOneWidget);
+
+    final handledFromPush = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(handledFromPush, isTrue);
+    expect(testRouter.state.matchedLocation, equals('/profile'));
+    expect(find.text('Ouvrir Console'), findsOneWidget);
+
+    // 2. Ouvert directement sans pile en dessous (ex. démarrage à froid depuis un push) -> Retour ramène sur /profile, ne quitte pas l'app
+    testRouter.go('/admin/console');
+    await tester.pumpAndSettle();
+    expect(find.text('Console'), findsOneWidget);
+    expect(testRouter.canPop(), isFalse);
+
+    final handledFromCold = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(handledFromCold, isTrue);
+    expect(testRouter.state.matchedLocation, equals('/profile'));
   });
 }

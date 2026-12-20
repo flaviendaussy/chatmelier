@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/admin_console_service.dart';
 import '../data/admin_metrics_service.dart';
@@ -30,10 +31,35 @@ class AdminDashboardScreen extends ConsumerWidget {
     final jours = ref.watch(adminPeriodeProvider);
     final async = ref.watch(adminTableauProvider);
 
-    return DefaultTabController(
+    final router = GoRouter.maybeOf(context);
+    final peutRevenir = router?.canPop() ?? Navigator.of(context).canPop();
+    void quitterConsole() {
+      if (router != null) {
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go('/profile');
+        }
+      } else {
+        Navigator.of(context).maybePop();
+      }
+    }
+
+    return PopScope(
+      canPop: peutRevenir,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        quitterConsole();
+      },
+      child: DefaultTabController(
       length: 8,
       child: Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const BackButtonIcon(),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: quitterConsole,
+        ),
         title: const Text('Console'),
         actions: [
           IconButton(
@@ -93,6 +119,7 @@ class AdminDashboardScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
       ),
       ),
     );

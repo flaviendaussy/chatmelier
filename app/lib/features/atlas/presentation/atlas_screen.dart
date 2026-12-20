@@ -290,7 +290,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                                 children: [
                                   Text(
                                     tr('Mon Atlas', 'My Atlas'),
-                                    style: GoogleFonts.playfairDisplay(
+                                    style: GoogleFonts.playfairDisplay().copyWith(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w700,
                                       color: palette.texteLabel,
@@ -635,7 +635,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                   children: [
                     Text(
                       s.nom,
-                      style: GoogleFonts.playfairDisplay(
+                      style: GoogleFonts.playfairDisplay().copyWith(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: palette.texteLabel,
@@ -771,7 +771,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                   children: [
                     Text(
                       d.nom,
-                      style: GoogleFonts.playfairDisplay(
+                      style: GoogleFonts.playfairDisplay().copyWith(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: palette.texteLabel,

@@ -1165,17 +1165,29 @@ class CellarRepository {
             if (fillLevel != null) 'fill_level': fillLevel,
           };
 
+    // `public.bottles` n'a pas de colonne `photo_url` (les photos vivent dans `bottle_photos`
+    // et `wines.image_url`). On ne garde `photo_url` que dans le cache local pour éviter un
+    // PGRST204 systématique et une action hors-ligne inutile.
+    final remoteUpdates = Map<String, dynamic>.from(updates)..remove('photo_url');
+
+    if (updates.containsKey('photo_url') && remoteUpdates.isEmpty) {
+      await _offlineStorage?.applyOfflineUpdateBottle(bottleId, updates);
+      return;
+    }
+
     try {
-      if (updates.isNotEmpty) {
-        await _client.from('bottles').update(updates).eq('id', bottleId);
+      if (remoteUpdates.isNotEmpty) {
+        await _client.from('bottles').update(remoteUpdates).eq('id', bottleId);
         await _offlineStorage?.applyOfflineUpdateBottle(bottleId, updates);
       }
     } catch (e) {
       await _offlineStorage?.applyOfflineUpdateBottle(bottleId, updates);
-      await _offlineStorage?.enqueueAction(OfflineAction(
-        type: OfflineActionType.updateBottle,
-        data: {'bottle_id': bottleId, ...updates},
-      ));
+      if (remoteUpdates.isNotEmpty) {
+        await _offlineStorage?.enqueueAction(OfflineAction(
+          type: OfflineActionType.updateBottle,
+          data: {'bottle_id': bottleId, ...remoteUpdates},
+        ));
+      }
     }
   }
 

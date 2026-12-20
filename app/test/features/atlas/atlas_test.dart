@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:chatmelier/features/atlas/data/atlas_geometries.dart';
 import 'package:chatmelier/features/atlas/data/atlas_providers.dart';
 import 'package:chatmelier/features/atlas/domain/atlas_aggregator.dart';
 import 'package:chatmelier/features/atlas/domain/atlas_models.dart';
 import 'package:chatmelier/features/atlas/domain/atlas_projection.dart';
 import 'package:chatmelier/features/atlas/presentation/atlas_painter.dart';
+import 'package:chatmelier/features/atlas/presentation/atlas_preview_card.dart';
 import 'package:chatmelier/features/atlas/presentation/atlas_screen.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
@@ -14,6 +17,7 @@ import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 Bottle _bouteille(
   String id, {
@@ -227,5 +231,38 @@ void main() {
     await tester.tap(find.text('AOP'));
     await tester.pumpAndSettle();
     expect(find.text('Les deux (1)'), findsOneWidget);
+  });
+
+  test('aucun appel GoogleFonts dans lib/ ne demande une graisse non embarquée (PlayfairDisplay-Bold…)', () {
+    // Seuls PlayfairDisplay-Regular.ttf et Inter-Regular.ttf sont embarqués avec allowRuntimeFetching=false.
+    final interdit = RegExp(r'GoogleFonts\.(playfairDisplay|inter)\s*\([^)]*(fontWeight|fontStyle)\s*:');
+    final coupables = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final contenu = entity.readAsStringSync();
+      if (interdit.hasMatch(contenu)) coupables.add(entity.path);
+    }
+    expect(coupables, isEmpty, reason: 'Utiliser GoogleFonts.playfairDisplay().copyWith(fontWeight: ...) pour éviter le crash hors ligne');
+  });
+
+  testWidgets('AtlasPreviewCard se rend sans exception quand allowRuntimeFetching est false', (tester) async {
+    final prev = GoogleFonts.config.allowRuntimeFetching;
+    GoogleFonts.config.allowRuntimeFetching = false;
+    addTearDown(() => GoogleFonts.config.allowRuntimeFetching = prev);
+
+    final geom = await AtlasGeometries.charger();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          atlasGeometriesProvider.overrideWith((_) async => geom),
+          bottlesProvider(null).overrideWith((_) async => const []),
+          mesDegustationsProvider.overrideWith((_) async => const []),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AtlasPreviewCard())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mon Atlas à gratter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

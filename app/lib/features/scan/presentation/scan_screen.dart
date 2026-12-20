@@ -33,6 +33,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   bool _hasCameraError = false;
   bool _isFlashOn = false;
   bool _isCapturing = false;
+  bool _isPickingImage = false;
 
   /// L'éclair du déclenchement (03/12).
   bool _flash = false;
@@ -206,6 +207,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   }
 
   Future<void> _pickNativeCamera() async {
+    if (_isPickingImage) return;
+    _isPickingImage = true;
     try {
       final picker = ImagePicker();
       final image = await picker.pickImage(
@@ -222,10 +225,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       }
     } catch (e) {
       AppLogger.warning('SCAN_SCREEN', 'Error picking native camera: $e');
+    } finally {
+      _isPickingImage = false;
     }
   }
 
   Future<void> _pickGallery() async {
+    if (_isPickingImage) return;
+    _isPickingImage = true;
     try {
       final picker = ImagePicker();
       final image = await picker.pickImage(
@@ -241,6 +248,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       }
     } catch (e) {
       AppLogger.warning('SCAN_SCREEN', 'Error picking gallery image: $e');
+    } finally {
+      _isPickingImage = false;
     }
   }
 

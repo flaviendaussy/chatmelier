@@ -160,7 +160,22 @@ Future<void> _ouvrirDepuisUnPush(WidgetRef ref, String ouvrir, String? caveId) a
     unawaited(NotificationsInboxSheet.show(ctx));
     return;
   }
-  GoRouter.of(ctx).go(ouvrir == '/cellar' ? '/' : ouvrir);
+  final cible = ouvrir == '/cellar' ? '/' : ouvrir;
+  final router = GoRouter.of(ctx);
+  const ongletsRacine = {'/', '/ce-soir', '/journal', '/stats', '/profile'};
+  if (ongletsRacine.contains(cible)) {
+    router.go(cible);
+    return;
+  }
+  // Écran secondaire (ex. `/admin/console`, `/atlas`, `/cellar/:id`, `/friends`) : on empile
+  // par-dessus l'écran courant pour que « Retour » sur Android ramène dans l'app au lieu de
+  // quitter vers l'écran d'accueil du téléphone.
+  final actuel = router.routeInformationProvider.value.uri.toString();
+  if (actuel == cible) return;
+  if (!router.canPop() && !ongletsRacine.contains(router.state.matchedLocation)) {
+    router.go('/');
+  }
+  unawaited(router.push(cible));
 }
 
 /// App ouverte : pas de bannière du système, un bandeau avec « Voir », et les listes à jour.

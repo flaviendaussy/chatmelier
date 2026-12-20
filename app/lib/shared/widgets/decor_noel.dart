@@ -24,11 +24,14 @@ class _DecorNoelOverlayState extends ConsumerState<DecorNoelOverlay> with Single
     return _Flocon(
       xBase: rng.nextDouble(),
       phaseY: rng.nextDouble(),
-      vitesse: 0.45 + rng.nextDouble() * 0.55,
-      rayon: 1.4 + rng.nextDouble() * 2.1,
-      amplitudeX: 0.015 + rng.nextDouble() * 0.025,
+      vitesse: 0.40 + rng.nextDouble() * 0.48,
+      rayon: 4.5 + rng.nextDouble() * 4.5,
+      amplitudeX: 0.014 + rng.nextDouble() * 0.022,
       estDore: i % 3 == 0,
-      opacite: 0.22 + rng.nextDouble() * 0.30,
+      opacite: 0.28 + rng.nextDouble() * 0.30,
+      angleInit: rng.nextDouble() * math.pi * 2,
+      vitesseRot: (rng.nextBool() ? 1.0 : -1.0) * (0.4 + rng.nextDouble() * 0.8),
+      doubleRameau: i.isEven,
     );
   });
 
@@ -70,7 +73,7 @@ class _DecorNoelOverlayState extends ConsumerState<DecorNoelOverlay> with Single
           top: 0,
           left: 0,
           right: 0,
-          height: 150,
+          height: 175,
           child: IgnorePointer(
             child: figer || _ctrl == null
                 ? CustomPaint(
@@ -99,6 +102,9 @@ class _Flocon {
   final double amplitudeX;
   final bool estDore;
   final double opacite;
+  final double angleInit;
+  final double vitesseRot;
+  final bool doubleRameau;
 
   const _Flocon({
     required this.xBase,
@@ -108,6 +114,9 @@ class _Flocon {
     required this.amplitudeX,
     required this.estDore,
     required this.opacite,
+    required this.angleInit,
+    required this.vitesseRot,
+    required this.doubleRameau,
   });
 }
 
@@ -118,27 +127,104 @@ class _FloconsPainter extends CustomPainter {
 
   const _FloconsPainter({required this.flocons, required this.t, required this.isDark});
 
+  static const double _step60 = math.pi / 3.0;
+  static const double _chevronAngle = 0.72; // ~41°, cristaux hexagonaux naturels
+
+  void _dessinerCristal(Canvas canvas, Offset centre, double r, double rotation, bool doubleRameau, Paint trait) {
+    final cx = centre.dx;
+    final cy = centre.dy;
+
+    for (var i = 0; i < 6; i++) {
+      final a = rotation + i * _step60;
+      final ca = math.cos(a);
+      final sa = math.sin(a);
+
+      // Branche principale
+      canvas.drawLine(
+        Offset(cx, cy),
+        Offset(cx + ca * r, cy + sa * r),
+        trait,
+      );
+
+      // Rameau extérieur (V cristallin à 62 % du rayon)
+      final bx1 = cx + ca * (r * 0.62);
+      final by1 = cy + sa * (r * 0.62);
+      final len1 = r * 0.34;
+      canvas.drawLine(
+        Offset(bx1, by1),
+        Offset(bx1 + math.cos(a + _chevronAngle) * len1, by1 + math.sin(a + _chevronAngle) * len1),
+        trait,
+      );
+      canvas.drawLine(
+        Offset(bx1, by1),
+        Offset(bx1 + math.cos(a - _chevronAngle) * len1, by1 + math.sin(a - _chevronAngle) * len1),
+        trait,
+      );
+
+      // Second rameau intérieur pour les cristaux dendritiques plus grands
+      if (doubleRameau && r >= 5.6) {
+        final bx2 = cx + ca * (r * 0.34);
+        final by2 = cy + sa * (r * 0.34);
+        final len2 = r * 0.24;
+        canvas.drawLine(
+          Offset(bx2, by2),
+          Offset(bx2 + math.cos(a + _chevronAngle) * len2, by2 + math.sin(a + _chevronAngle) * len2),
+          trait,
+        );
+        canvas.drawLine(
+          Offset(bx2, by2),
+          Offset(bx2 + math.cos(a - _chevronAngle) * len2, by2 + math.sin(a - _chevronAngle) * len2),
+          trait,
+        );
+      }
+    }
+
+    // Petit cœur hexagonal pour les flocons étoiles
+    if (!doubleRameau && r >= 5.2) {
+      final hr = r * 0.28;
+      final hex = Path();
+      for (var i = 0; i < 6; i++) {
+        final a = rotation + i * _step60;
+        final pt = Offset(cx + math.cos(a) * hr, cy + math.sin(a) * hr);
+        if (i == 0) {
+          hex.moveTo(pt.dx, pt.dy);
+        } else {
+          hex.lineTo(pt.dx, pt.dy);
+        }
+      }
+      hex.close();
+      canvas.drawPath(hex, trait);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final trait = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+
     for (final f in flocons) {
       final yNorm = (f.phaseY + t * f.vitesse) % 1.0;
       // Fondu progressif vers le bas pour ne jamais gêner la lecture du contenu.
       final fadeBas = (1.0 - yNorm).clamp(0.0, 1.0);
       final alpha = f.opacite * fadeBas;
-      if (alpha <= 0.02) continue;
+      if (alpha <= 0.025) continue;
 
       final x = (f.xBase + math.sin((yNorm * 2.0 * math.pi) + f.phaseY * 6.0) * f.amplitudeX) * size.width;
       final y = yNorm * size.height;
 
       final couleur = f.estDore
-          ? const Color(0xFFD4AF37)
-          : (isDark ? const Color(0xFFFFF8EE) : const Color(0xFF9E2A4A));
-      canvas.drawCircle(
-        Offset(x, y),
-        f.rayon,
-        Paint()..color = couleur.withValues(alpha: alpha),
-      );
+          ? (isDark ? const Color(0xFFE6C35C) : const Color(0xFFC59B27))
+          : (isDark ? const Color(0xFFFFF8EE) : const Color(0xFFA86475));
+
+      trait
+        ..color = couleur.withValues(alpha: alpha)
+        ..strokeWidth = math.max(0.85, f.rayon * 0.14);
+
+      final rotation = f.angleInit + t * math.pi * 2.0 * f.vitesseRot;
+      _dessinerCristal(canvas, Offset(x, y), f.rayon, rotation, f.doubleRameau, trait);
     }
   }
 

@@ -554,26 +554,47 @@ void main() {
       expect(FetesCalendrier.dimancheDePaques(2027), DateTime(2027, 3, 28));
       expect(FetesCalendrier.famillesPourDate(DateTime(2026, 4, 5)), {FetesCalendrier.paques});
       expect(FetesCalendrier.famillesPourDate(DateTime(2026, 4, 6)), {FetesCalendrier.paques});
-      // Beaujolais Nouveau 2026 : 3e jeudi de novembre = 19 nov (+ 20, 21)
+      // Beaujolais Nouveau : ne se déclenche plus sur la seule date du 3ᵉ jeudi de nov.
       expect(FetesCalendrier.jeudiBeaujolaisNouveau(2026), DateTime(2026, 11, 19));
-      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 11, 19)), {FetesCalendrier.beaujolais});
-      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 11, 21)), {FetesCalendrier.beaujolais});
+      expect(FetesCalendrier.famillesPourDate(DateTime(2026, 11, 19)), isEmpty);
+      expect(FetesCalendrier.estBeaujolaisNouveau(nom: 'Beaujolais Nouveau'), isTrue);
+      expect(FetesCalendrier.estBeaujolaisNouveau(nom: 'Georges Duboeuf', appellation: 'Beaujolais-Villages Nouveau'), isTrue);
+      expect(FetesCalendrier.estBeaujolaisNouveau(nom: 'Cuvée Primeur', region: 'Beaujolais'), isTrue);
+      expect(FetesCalendrier.estBeaujolaisNouveau(nom: 'Morgon Côte du Py', region: 'Beaujolais'), isFalse);
+      expect(FetesCalendrier.estBeaujolaisNouveau(nom: 'Château Margaux', region: 'Bordeaux'), isFalse);
       // Jour ordinaire : aucune fête
       expect(FetesCalendrier.famillesPourDate(DateTime(2026, 7, 10)), isEmpty);
     });
 
-    test('BadgeEvaluator débloque les badges festifs dès la première dégustation', () {
-      final res = _byId(BadgeEvaluator.evaluate(
+    test('BadgeEvaluator débloque les badges festifs dès la première dégustation (et Beaujolais Nouveau uniquement sur un vin primeur)', () {
+      final resSansPrimeur = _byId(BadgeEvaluator.evaluate(
         bottles: const [],
         tastings: [
           _tasting(id: 'n1', consumedAt: DateTime(2026, 12, 25, 20, 0)),
           _tasting(id: 'h1', consumedAt: DateTime(2026, 10, 31, 22, 0)),
+          // Un Bordeaux ou un Morgon bu le 3ᵉ jeudi de novembre ne doit PAS débloquer le badge Beaujolais Nouveau.
+          _tasting(id: 'b1', wineName: 'Château Margaux', region: 'Bordeaux', consumedAt: DateTime(2026, 11, 19, 20, 0)),
+          _tasting(id: 'm1', wineName: 'Morgon Côte du Py', region: 'Beaujolais', consumedAt: DateTime(2026, 11, 19, 21, 0)),
         ],
       ));
-      expect(res['fete_noel_bronze']!.isUnlocked, isTrue);
-      expect(res['fete_noel_or']!.isUnlocked, isFalse);
-      expect(res['fete_halloween_bronze']!.isUnlocked, isTrue);
-      expect(res['fete_saint_valentin_bronze']!.isUnlocked, isFalse);
+      expect(resSansPrimeur['fete_noel_bronze']!.isUnlocked, isTrue);
+      expect(resSansPrimeur['fete_noel_or']!.isUnlocked, isFalse);
+      expect(resSansPrimeur['fete_halloween_bronze']!.isUnlocked, isTrue);
+      expect(resSansPrimeur['fete_saint_valentin_bronze']!.isUnlocked, isFalse);
+      expect(resSansPrimeur['fete_beaujolais_bronze']!.isUnlocked, isFalse);
+
+      final resAvecPrimeur = _byId(BadgeEvaluator.evaluate(
+        bottles: const [],
+        tastings: [
+          _tasting(
+            id: 'bn1',
+            wineName: 'Beaujolais-Villages Nouveau',
+            region: 'Beaujolais',
+            consumedAt: DateTime(2026, 11, 22, 13, 0),
+          ),
+        ],
+      ));
+      expect(resAvecPrimeur['fete_beaujolais_bronze']!.isUnlocked, isTrue);
     });
 
     test('SaisonFestive active Noël du 15 décembre au 6 janvier et bascule les assets chameau', () {

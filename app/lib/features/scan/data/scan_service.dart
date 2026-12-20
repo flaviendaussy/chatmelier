@@ -138,7 +138,7 @@ class ScanService {
     final lecture = r1.donnees!;
     final lu = ScanResult.fromJson(lecture);
     final suite = lecture['suite'];
-    if (lecture['complete'] != false || suite is! String) {
+    if (lecture['complete'] != false || suite is! String || lu.name.trim().isEmpty) {
       _journaliser(lu, lecture, debut, 'lue par le serveur');
       return (lu, true);
     }

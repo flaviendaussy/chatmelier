@@ -1219,7 +1219,7 @@ class BadgeCatalog {
       requiredCount: 1,
       familyTitle: _feteBeaujolaisTitle,
       title: Phrase('Esprit Primeur', 'Primeur Spirit'),
-      description: Phrase('Noter une dégustation lors de la fête du Beaujolais Nouveau (3ᵉ jeudi de nov.).', 'Log a tasting during Beaujolais Nouveau weekend (3rd Thursday of Nov).'),
+      description: Phrase('Déguster un Beaujolais Nouveau (ou Beaujolais-Villages Nouveau / Primeur).', 'Taste a Beaujolais Nouveau (or Beaujolais-Villages Nouveau / Primeur).'),
       lore: Phrase(
         'Le 3ᵉ jeudi de novembre, le verre se lève pour célébrer la nouvelle récolte.',
         'On the third Thursday of November, glasses rise to celebrate the new harvest.',
@@ -1234,7 +1234,7 @@ class BadgeCatalog {
       requiredCount: 3,
       familyTitle: _feteBeaujolaisTitle,
       title: Phrase('Ambassadeur du 3ᵉ Jeudi', 'Third-Thursday Ambassador'),
-      description: Phrase('Noter au moins 3 dégustations lors du Beaujolais Nouveau.', 'Log at least 3 tastings during Beaujolais Nouveau.'),
+      description: Phrase('Déguster au moins 3 vins Beaujolais Nouveau.', 'Taste at least 3 Beaujolais Nouveau wines.'),
       lore: Phrase(
         'Béret vissé, verre levé : aucun mois de novembre ne passe sans célébrer le vin nouveau.',
         'Beret tilted, glass raised: no November passes without toasting the new vintage.',

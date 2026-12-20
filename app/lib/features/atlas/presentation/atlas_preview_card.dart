@@ -58,7 +58,7 @@ class AtlasPreviewCard extends ConsumerWidget {
                       children: [
                         Text(
                           tr('Mon Atlas à gratter', 'My Scratch-Off Atlas'),
-                          style: GoogleFonts.playfairDisplay(
+                          style: GoogleFonts.playfairDisplay().copyWith(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                             color: palette.texteLabel,

@@ -39,7 +39,10 @@ class FetesCalendrier {
 
   static bool _memeJour(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// Retourne les identifiants de familles de badges festifs correspondant à [date].
+  /// Retourne les identifiants de familles de badges festifs déclenchés par la date [date].
+  ///
+  /// Note : `fete_beaujolais` n'est pas déclenché par la date seule — il exige une
+  /// dégustation d'un vin explicitement identifié comme Beaujolais Nouveau ([estBeaujolaisNouveau]).
   static Set<String> famillesPourDate(DateTime date) {
     final d = DateTime(date.year, date.month, date.day);
     final resultat = <String>{};
@@ -71,13 +74,30 @@ class FetesCalendrier {
       resultat.add(halloween);
     }
 
-    // Beaujolais Nouveau : 3ᵉ jeudi de novembre (+ vendredi et samedi de fête).
-    final beauj = jeudiBeaujolaisNouveau(d.year);
-    final diffBeauj = d.difference(beauj).inDays;
-    if (diffBeauj >= 0 && diffBeauj <= 2) {
-      resultat.add(beaujolais);
-    }
-
     return resultat;
+  }
+
+  /// Indique si le vin dégusté est bien un **Beaujolais Nouveau** (ou Beaujolais-Villages
+  /// Nouveau / Beaujolais Primeur). Un autre vin — même bu le 3ᵉ jeudi de novembre, ou un
+  /// cru du Beaujolais classique (Morgon, Fleurie, Brouilly…) — renvoie `false`.
+  static bool estBeaujolaisNouveau({
+    String? nom,
+    String? producteur,
+    String? appellation,
+    String? region,
+    String? cuvee,
+    String? classification,
+  }) {
+    final texte = [nom, producteur, appellation, region, cuvee, classification]
+        .whereType<String>()
+        .join(' ')
+        .toLowerCase()
+        .replaceAll('é', 'e')
+        .replaceAll('è', 'e')
+        .replaceAll('ê', 'e')
+        .replaceAll('-', ' ')
+        .replaceAll("'", ' ');
+    if (!texte.contains('beaujolais')) return false;
+    return RegExp(r'\b(nouveau|nouveaux|primeur|primeurs)\b').hasMatch(texte);
   }
 }

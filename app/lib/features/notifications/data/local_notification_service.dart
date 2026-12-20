@@ -297,7 +297,12 @@ class LocalNotificationService {
       );
       AppLogger.info('NOTIF', 'Notification $id scheduled in ${delay.inMinutes} minutes ($scheduledDate)');
     } catch (e) {
-      AppLogger.warning('NOTIF', 'Failed to schedule notification: $e');
+      final msg = e.toString();
+      if (msg.contains('not authorized') || msg.contains('Error 2003')) {
+        AppLogger.info('NOTIF', 'Notification locale ignorée (autorisation système refusée) : $e');
+      } else {
+        AppLogger.warning('NOTIF', 'Failed to schedule notification: $e');
+      }
     }
   }
 

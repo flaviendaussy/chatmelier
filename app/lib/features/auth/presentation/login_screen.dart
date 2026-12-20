@@ -325,11 +325,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
     setState(() => _isLoading = true);
     try {
       await ref.read(authRepositoryProvider).signInWithApple();
-    } on SignInWithAppleAuthorizationException catch (e, stack) {
-      // La feuille d'Apple elle-même a refusé (l'abandon, lui, ne remonte pas) : un avis qui reste,
-      // pas l'exception d'Apple dans un bandeau qui s'efface.
-      AppLogger.error('AUTH', 'Apple login failed', e, stack);
-      if (mounted) setState(() => _appleEchoue = true);
+    } on SignInWithAppleAuthorizationException catch (e) {
+      // La feuille d'Apple elle-même a refusé (souvent error 1000 sur simulateur / review /
+      // appareil sans compte Apple configuré — ce n'est pas un crash de l'app).
+      if (e.code == AuthorizationErrorCode.canceled) {
+        AppLogger.info('AUTH', 'Apple login canceled by user');
+      } else {
+        AppLogger.warning('AUTH', 'Apple login unavailable on device (${e.code.name}): ${e.message}');
+        if (mounted) setState(() => _appleEchoue = true);
+      }
     } catch (e, stack) {
       AppLogger.error('AUTH', 'Apple login failed', e, stack);
       if (mounted) {

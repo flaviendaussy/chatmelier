@@ -107,6 +107,7 @@ class FonctionsIa {
       return const ReponseIa._(erreur: 'sans_accord');
     }
     var dejaRejoue = false;
+    var dejaRejoueServeur = false;
     while (true) {
       try {
         final brut = await _invoquer(fonction, corps).timeout(delai);
@@ -121,6 +122,16 @@ class FonctionsIa {
           dejaRejoue = true;
           final moi = await _assurerUneSession();
           if (moi != null) continue;
+        }
+        // Rejeu unique uniquement sur une panne de passerelle (502/503/504 sans corps d'erreur
+        // applicatif) — pas quand la fonction a déjà essayé tous les modèles et renvoyé un `error`.
+        final estPannePasserelle = (e.status == 502 || e.status == 503 || e.status == 504) &&
+            (details['error'] == null || details['error'].toString().isEmpty);
+        if (estPannePasserelle && !dejaRejoueServeur) {
+          dejaRejoueServeur = true;
+          AppLogger.info('IA', '$fonction : HTTP ${e.status} passerelle, seconde tentative');
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+          continue;
         }
         if (e.status == 429 && details['error'] == 'limite_du_jour') {
           AppLogger.info('IA', '$fonction : limite du jour atteinte');

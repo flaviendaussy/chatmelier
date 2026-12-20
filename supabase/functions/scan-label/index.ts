@@ -1494,8 +1494,14 @@ Never guess. Copy what the label shows. For country, region and appellation, use
     }
 
     // Lu, et à décrire : avec `etape: 'lecture'`, le vin lu part tout de suite, avec sa
-    // suite signée ; la description viendra au second appel.
+    // suite signée ; la description viendra au second appel. Si l'étiquette est vide (aucun
+    // nom lisible — photo blanche, floue ou hors sujet), inutile d'émettre une suite qui
+    // serait rejetée en 403 `suite_invalide` par `lireLaSuite`.
     if (etape === 'lecture' && personne) {
+      const nomLu = typeof extracted?.name === 'string' ? extracted.name.trim() : ''
+      if (!nomLu) {
+        return reponse({ ...extracted, from_cache: false, complete: true, couts, etapes: { ...etapes, description: 'ignorée (étiquette vide)' } })
+      }
       const suite = await signerLaSuite(extracted, personne.id)
       if (suite) {
         return reponse({ ...extracted, from_cache: false, complete: false, suite, couts, etapes: { ...etapes, description: 'à suivre' } })

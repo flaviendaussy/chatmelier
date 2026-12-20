@@ -474,6 +474,27 @@ class BadgeEvaluator {
       for (final fam in FetesCalendrier.famillesPourDate(t.consumedAt)) {
         fetesItems[fam]?.add(_fromTasting(t));
       }
+      final linkedWine = t.bottleId != null ? bottlesById[t.bottleId!]?.wine : null;
+      final estBeaujolais = FetesCalendrier.estBeaujolaisNouveau(
+            nom: t.wineName,
+            producteur: t.producer,
+            appellation: t.appellation,
+            region: t.region,
+            cuvee: t.cuveeParcel,
+            classification: t.classification,
+          ) ||
+          (linkedWine != null &&
+              FetesCalendrier.estBeaujolaisNouveau(
+                nom: linkedWine.name,
+                producteur: linkedWine.producer,
+                appellation: linkedWine.appellation,
+                region: linkedWine.region,
+                cuvee: linkedWine.cuveeParcel,
+                classification: linkedWine.classification,
+              ));
+      if (estBeaujolais) {
+        fetesItems[FetesCalendrier.beaujolais]?.add(_fromTasting(t));
+      }
     }
     for (final entry in fetesItems.entries) {
       setFamily(entry.key, entry.value.length, entry.value.take(25).toList());

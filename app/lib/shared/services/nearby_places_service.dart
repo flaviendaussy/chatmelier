@@ -297,7 +297,7 @@ class NearbyPlacesService {
         }
       }
     } catch (e) {
-      AppLogger.warning('NEARBY_PLACES', 'Overpass fetch error, trying Nominatim fallback: $e');
+      AppLogger.info('NEARBY_PLACES', 'Overpass indisponible, repli Nominatim : $e');
       try {
         final fallbackPlaces = await _fetchNominatimNearby(lat, lon);
         for (final place in fallbackPlaces) {

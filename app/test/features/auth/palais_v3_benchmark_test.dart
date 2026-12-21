@@ -124,7 +124,7 @@ void main() {
       expect(familleV3De('white', appellation: 'Sauternes', nom: 'Château Rieussec'), FamilleV3.doux);
       expect(familleV3De('fortified', appellation: 'Banyuls', nom: 'Rimage'), FamilleV3.doux);
       expect(familleV3De('white', appellation: 'Chablis', nom: 'Chablis 1er Cru'), FamilleV3.blancSec);
-      expect(familleV3De('rose', appellation: 'Côtes de Provence'), FamilleV3.blancSec);
+      expect(familleV3De('rose', appellation: 'Côtes de Provence'), FamilleV3.rose);
       expect(familleV3De('red', appellation: 'Pauillac'), FamilleV3.rouge);
       expect(familleV3De('whisky', nom: 'Lagavulin 16'), isNull);
       expect(familleV3De('spirit', nom: 'Gin'), isNull);
@@ -399,9 +399,9 @@ void main() {
         oak: 5.2,
       );
       final res = modele.evaluerMenuWine(candidat, le: refDate)!;
-      final somme = ModelePalaisV3.depart + res.raisons.fold<double>(0.0, (s, r) => s + r.points);
+      final somme = res.baseDepart + res.raisons.fold<double>(0.0, (s, r) => s + r.points);
       expect(somme, closeTo(res.brut, 1e-9));
-      expect(res.score, res.brut.clamp(35.0, 99.0).roundToDouble());
+      expect(res.score, res.brut.clamp(ModelePalaisV3.plancher, ModelePalaisV3.plafond).roundToDouble());
       expect(res.raisons.any((r) => r.phrase.contains('Saint-Joseph')), isTrue);
     });
 

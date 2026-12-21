@@ -26,6 +26,7 @@ import '../domain/menu_flight_engine.dart';
 import '../domain/explication_du_score.dart';
 import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/v3/auto_calibration.dart';
 import '../../auth/domain/v3/bradley_terry.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
@@ -145,6 +146,29 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   /// Le palais principal, gardé pour le parcours qui apprend (V2.3 · J4).
   TasteProfile? _palais;
 
+  /// Modulateur de contexte ponctuel (Apéro / À table / Découverte · Palais V4 Vague 3).
+  ContexteDegustation _contexte = ContexteDegustation.neutre;
+
+  void _appliquerContexte(ContexteDegustation nouveau) {
+    if (_contexte == nouveau) return;
+    final principal = _palais;
+    final modeleV3 = ref.read(modelePalaisV3Provider);
+    final rescores = principal == null
+        ? _menu.wines
+        : [
+            for (final w in _menu.wines)
+              if (ExplicationDuScore.expliquerAvecModele(w, principal, modeleV3, contexte: nouveau)?.score
+                  case final score?)
+                w.copyWith(userMatchScore: score)
+              else
+                w.copyWith(sansScore: true),
+          ];
+    setState(() {
+      _contexte = nouveau;
+      _menu = _menu.copie(wines: rescores);
+    });
+  }
+
   /// Un palais encore deviné (V2.3 · K5) : ses pourcentages s'affichent « ≈ 73 % » et le
   /// sommelier ne prend « sans doute » que tel vin. Même seuil qu'à table.
   bool get _palaisDevine => (_palais?.overallConfidence ?? 1.0) < GuestProfile.seuilAxeObserve;
@@ -243,7 +267,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
       // d'aujourd'hui (Palais V3 quand renseigné, repli V2 sinon).
       final rescores = [
         for (final w in _menu.wines)
-          if (ExplicationDuScore.expliquerAvecModele(w, principal, modeleV3)?.score case final score?)
+          if (ExplicationDuScore.expliquerAvecModele(w, principal, modeleV3, contexte: _contexte)?.score
+              case final score?)
             w.copyWith(userMatchScore: score)
           else
             w.copyWith(sansScore: true),
@@ -869,6 +894,33 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 ),
               ),
 
+              // 3b. Intention de dégustation (Palais V4 · CARS léger sans polluer le palais)
+              if (_palais != null)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  child: Row(
+                    children: [
+                      Text(
+                        trSi(isFr, 'Envie : ', 'Mood: '),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+                      ),
+                      for (final ctx in ContexteDegustation.values)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6.0),
+                          child: ChoiceChip(
+                            key: ValueKey('menu-contexte-${ctx.name}'),
+                            label: Text(ctx.libelle, style: const TextStyle(fontSize: 12)),
+                            selected: _contexte == ctx,
+                            selectedColor: const Color(0xFFD4AF37).withValues(alpha: 0.25),
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => _appliquerContexte(ctx),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
               // 4. Sensory Tags Filter Chips
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -1145,6 +1197,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         selectionne: _selectedWineIds.contains(wine.id),
         onComparer: (retenu) => setState(() => retenu ? _selectedWineIds.add(wine.id) : _selectedWineIds.remove(wine.id)),
         carte: carteDeLaSoiree(_menu),
+        contexte: _contexte,
       );
 
   Widget _buildCompactWineCard(

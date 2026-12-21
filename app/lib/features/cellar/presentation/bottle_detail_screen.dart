@@ -45,6 +45,9 @@ import '../../scan/data/scan_service.dart';
 import '../../notifications/presentation/active_aeration_timer_banner.dart';
 import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
+import '../../terroir/domain/carnet_terroir_resolver.dart';
+import '../../terroir/presentation/carnet_terroir_sheet.dart';
+import '../../terroir/presentation/widgets/terroir_resume_card.dart';
 import 'terroir_map_view.dart';
 import 'delete_bottle_dialog.dart';
 import 'sommelier_table_mode_sheet.dart';
@@ -1451,6 +1454,40 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 status: bottleObj.statutEn(DateTime.now().year, storageCondition: storageCondition),
                               ),
                             ],
+                            if (!wine.isSpirit)
+                              Builder(
+                                builder: (context) {
+                                  final carnet = CarnetTerroirResolver.resoudrePourVin(wine);
+                                  if (carnet == null) return const SizedBox.shrink();
+                                  return Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (carnet.aDonneesAppellation)
+                                        PiluleInfoInline(
+                                          label: carnet.titreAppellation,
+                                          onTap: () => CarnetTerroirSheet.montrer(
+                                            context,
+                                            vin: wine,
+                                            fiche: carnet,
+                                            ongletInitial: OngletCarnetTerroir.appellation,
+                                          ),
+                                        ),
+                                      if ((wine.producer ?? '').trim().isNotEmpty)
+                                        PiluleInfoInline(
+                                          label: wine.producer!.trim(),
+                                          accentOr: false,
+                                          onTap: () => CarnetTerroirSheet.montrer(
+                                            context,
+                                            vin: wine,
+                                            fiche: carnet,
+                                            ongletInitial: OngletCarnetTerroir.domaine,
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
                           ],
                         ),
                       ),
@@ -2320,6 +2357,22 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               wineName: wine.name,
                               producer: wine.producer,
                             ),
+                            if (!wine.isSpirit)
+                              Builder(
+                                builder: (context) {
+                                  final carnet = CarnetTerroirResolver.resoudrePourVin(wine);
+                                  if (carnet == null) return const SizedBox.shrink();
+                                  return ResumeTerroirCaveCard(
+                                    fiche: carnet,
+                                    onOuvrirCarnet: () => CarnetTerroirSheet.montrer(
+                                      context,
+                                      vin: wine,
+                                      fiche: carnet,
+                                      ongletInitial: OngletCarnetTerroir.appellation,
+                                    ),
+                                  );
+                                },
+                              ),
                           ],
                         ),
                       ),

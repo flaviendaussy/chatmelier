@@ -605,8 +605,9 @@ const List<RegionVin> regionsFrance = [
     alias: ['chablis grand cru', 'chablis les clos', 'chablis valmur', 'chablis vaudesir',
       'chablis blanchot', 'chablis bougros', 'chablis grenouilles', 'chablis preuses'],
     cepages: ['Chardonnay'],
+    // Base pré-rang : rangDe renvoie sommet (× 1,45) sur tout Grand Cru -> ~16 ans classique, ~18 ans grande année.
     longevites: {'white': AgingProfile(id: 'chablis_gc', libelle: 'Chablis Grand Cru',
-        debut: 2, picDebut: 5, picFin: 10, fin: 15)},
+        debut: 2, picDebut: 4, picFin: 8, fin: 11)},
   ),
   RegionVin(
     id: 'fr_chablis',
@@ -1485,7 +1486,6 @@ const List<RegionVin> regionsFrance = [
     id: 'fr_igp',
     pays: 'France',
     nom: 'IGP & Vin de France',
-    elevages: {'*': Elevage(ContenantElevage.inox, 6)},
     alias: ['vin de france', 'vin de table', 'vin de pays', 'mont-caume', 'mont caume',
       'igp mediterranee', 'mediterranee', 'bouches-du-rhone', 'bouches du rhone',
       'var', 'vaucluse', 'alpes de haute provence', 'alpes hautes provence',

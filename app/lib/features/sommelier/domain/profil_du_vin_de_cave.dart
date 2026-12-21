@@ -149,13 +149,7 @@ class ProfilDuVinDeCave {
     final deLaFicheContenant = _contenantDeLaFiche(wine);
     final contenant = deLaFicheContenant ?? duReferentiel?.contenant;
     final mois = wine.elevageMois ?? (deLaFicheContenant == null ? duReferentiel?.mois : null);
-    if (contenant == ContenantElevage.barrique) {
-      p.oak = _max(p.oak, 5.0 + ((mois ?? 12).clamp(0, 24) / 24) * 2.5);
-    } else if (contenant == ContenantElevage.foudre) {
-      p.oak = _max(p.oak, 3.5);
-    } else if (contenant != null && contenant != ContenantElevage.bouteille) {
-      p.oak = _min(p.oak, 1.0);
-    }
+    p.oak = _ajusterBoiseElevage(wine, contenant: contenant, mois: mois, oakActuel: p.oak);
     // Ce que l'étiquette dit de l'élevage, quand la fiche n'en dit rien (28/10).
     if (deLaFicheContenant == null) {
       switch (mentionDElevage(wine)) {
@@ -288,6 +282,58 @@ class ProfilDuVinDeCave {
     (RegExp(r'\binox\b|\bsteel\b|\bcuves?\b|\bacciaio\b|\bacero\b|\btanks?\b'), ContenantElevage.inox),
     (RegExp(r'\bbouteilles?\b|\bbottles?\b'), ContenantElevage.bouteille),
   ];
+
+  /// Distingue le bois neuf / toasté / vanillé du vieux bois neutre (foudre, demi-muid,
+  /// vieilles barriques) : 18 mois en vieux foudres de Bandol ≠ 18 mois en 100 % barriques neuves.
+  static final _reBoisNeutre = RegExp(
+    r'\b(vieux futs?|vieilles? barriques?|barriques? anciennes?|futs? anciens?|futs? neutres?|'
+    r'bois neutre|sans bois neuf|no new oak|neutral (oak|barrels?|wood|foudres?)|old (oak|barrels?|casks?)|'
+    r'used (oak|barrels?)|grandi botti|botti|demi muids?|foudres? anciens?|foudres? neutres?|stockinger)\b',
+  );
+  static final _reBoisNeuf = RegExp(
+    r'\b(barriques? neuves?|futs? neufs?|bois neuf|new (french |american |slavonian )?oak|'
+    r'new barrels?|chene americain|american oak|toastee?s?|toasted|vanill\w*|fortement boise|heavy oak)\b',
+  );
+  static final _rePctBoisNeuf = RegExp(r'(\d{1,3})\s*%\s*(de\s+)?(barriques?\s+neuves?|futs?\s+neufs?|bois\s+neuf|new\s+(french\s+|american\s+)?oak|neuf)');
+
+  static double _ajusterBoiseElevage(
+    Wine wine, {
+    required ContenantElevage? contenant,
+    required int? mois,
+    required double oakActuel,
+  }) {
+    final texte = ' ${_norm('${wine.elevageType ?? ''} ${wine.barrelAging ?? ''} ${wine.vinificationMethod ?? ''}')} ';
+    final estNeutre = _reBoisNeutre.hasMatch(texte);
+    final estNeuf = _reBoisNeuf.hasMatch(texte);
+    final mPct = _rePctBoisNeuf.firstMatch(texte);
+    final pctNeuf = mPct != null ? (int.tryParse(mPct.group(1) ?? '')?.clamp(0, 100)) : null;
+
+    if (contenant == ContenantElevage.barrique) {
+      if (estNeutre && !estNeuf && (pctNeuf == null || pctNeuf <= 15)) {
+        // Vieilles barriques / demi-muids neutres : patine oxydative fine, pas d'empreinte vanillée.
+        return _min(_max(oakActuel, 2.8), 3.8);
+      }
+      final base = 5.0 + ((mois ?? 12).clamp(0, 24) / 24.0) * 2.5;
+      if (pctNeuf != null) {
+        // Modulation continue selon la part de bois neuf : 0 % -> ~3.3, 50 % -> ~6.3, 100 % -> ~8.6.
+        final cible = (3.2 + (pctNeuf / 100.0) * 5.4).clamp(2.8, 8.8);
+        return _max(oakActuel, cible);
+      }
+      if (estNeuf) {
+        return _max(oakActuel, (base + 1.3).clamp(7.0, 8.8));
+      }
+      return _max(oakActuel, base);
+    }
+    if (contenant == ContenantElevage.foudre) {
+      return _min(_max(oakActuel, estNeutre ? 2.8 : 3.4), 4.0);
+    }
+    if (contenant != null && contenant != ContenantElevage.bouteille) {
+      return _min(oakActuel, 1.0);
+    }
+    if (estNeuf) return _max(oakActuel, 7.4);
+    if (estNeutre) return _min(_max(oakActuel, 2.8), 3.8);
+    return oakActuel;
+  }
 
   static ContenantElevage? _contenantDeLaFiche(Wine wine) {
     final t = ' ${_norm('${wine.elevageType ?? ''} ${wine.barrelAging ?? ''}')} ';
@@ -646,6 +692,7 @@ class _Axes {
         'red' => _Axes(6.0, 6.5, 3.0, 6.5, 3.0, 5.0, 5.0, 5.5),
         'white' => _Axes(0.5, 4.5, 3.0, 5.0, 3.0, 7.0, 5.0, 7.0),
         'rose' => _Axes(1.0, 4.0, 1.5, 5.0, 2.5, 7.5, 5.5, 6.5),
+        'orange' => _Axes(4.0, 5.5, 2.2, 5.5, 4.0, 5.5, 6.5, 6.8),
         'sparkling' => _Axes(0.5, 4.0, 3.0, 5.0, 3.0, 7.2, 8.0, 8.5),
         'dessert' => _Axes(0.5, 7.0, 3.0, 8.0, 4.0, 4.0, 4.5, 6.5),
         _ => _Axes(3.0, 5.0, 3.0, 5.0, 3.0, 6.0, 5.0, 5.5),

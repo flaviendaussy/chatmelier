@@ -288,6 +288,14 @@ class QualiteMillesime {
     return list;
   }
 
+  /// Millésimes précoces ou délicats recensés pour cette zone (pour la frise du Carnet Terroir).
+  static List<int> anneesPrecoces(String? regionId, {String? couleur}) {
+    final zone = _zoneEffective(regionId, couleur: couleur);
+    if (zone == null) return const [];
+    final list = _table[zone]!.$2.toList()..sort();
+    return list;
+  }
+
   static String? _zoneEffective(String? regionId, {String? couleur}) {
     var zone = zoneDe(regionId);
     if (regionId == 'fr_sauternes' ||

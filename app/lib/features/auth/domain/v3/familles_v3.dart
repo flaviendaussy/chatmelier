@@ -11,15 +11,14 @@ import '../../../menu_scan/domain/menu_wine.dart';
 import '../../../sommelier/domain/profil_du_vin.dart';
 import '../palais.dart';
 
-/// Les 4 familles œnologiques du Palais V3 (Cycle 2 · v1.23).
+/// Les 5 familles œnologiques du Palais (V3 → V4).
 ///
-/// Contrairement à la V2 (2 familles rouge / blanc) qui mêlait Champagne extra-brut,
-/// Chablis sec et Sauternes liquoreux dans le même vecteur, V3 isole `bulles` et `doux`
-/// tout en partageant l'information transversale par *partial pooling* quand une famille
-/// est encore peu renseignée ($n_f < 3$).
+/// Isole `rouge`, `blancSec`, `rose`, `bulles` et `doux` afin qu'un rosé peu apprécié
+/// ne contamine jamais un blanc sec (et inversement), ni un Sauternes un Chablis.
 enum FamilleV3 {
   rouge,
   blancSec,
+  rose,
   bulles,
   doux;
 
@@ -27,9 +26,13 @@ enum FamilleV3 {
   String get cleSql => switch (this) {
         rouge => 'rouge',
         blancSec => 'blanc_sec',
+        rose => 'rose',
         bulles => 'bulles',
         doux => 'doux',
       };
+
+  /// Identifiant compatible avec l'ancienne contrainte SQL 4-familles (`tasting_comparisons`).
+  String get cleSqlCompat => this == rose ? 'blanc_sec' : cleSql;
 
   /// Correspondance vers la famille V2 (`rouge` / `blanc`) pour compatibilité ascendante.
   String get familleV2 => this == rouge ? FamillesDeVins.rouge : FamillesDeVins.blanc;
@@ -37,7 +40,8 @@ enum FamilleV3 {
   /// Libellé complet localisé (onglets Radar, fiches).
   String get nom => switch (this) {
         rouge => tr('Rouges', 'Reds'),
-        blancSec => tr('Blancs & Rosés', 'Whites & Rosés'),
+        blancSec => tr('Blancs secs', 'Dry whites'),
+        rose => tr('Rosés', 'Rosés'),
         bulles => tr('Bulles', 'Sparkling'),
         doux => tr('Doux & Liquoreux', 'Sweet & Dessert'),
       };
@@ -46,6 +50,7 @@ enum FamilleV3 {
   String get nomCourt => switch (this) {
         rouge => tr('Rouges', 'Reds'),
         blancSec => tr('Blancs', 'Whites'),
+        rose => tr('Rosés', 'Rosés'),
         bulles => tr('Bulles', 'Sparkling'),
         doux => tr('Doux', 'Sweet'),
       };
@@ -53,6 +58,7 @@ enum FamilleV3 {
   static FamilleV3? depuisCleSql(String? cle) => switch (cle?.trim().toLowerCase()) {
         'rouge' => rouge,
         'blanc_sec' || 'blanc' => blancSec,
+        'rose' || 'rosé' => rose,
         'bulles' || 'sparkling' => bulles,
         'doux' || 'dessert' => doux,
         _ => null,
@@ -69,14 +75,14 @@ final _motsDoux = RegExp(
 
 final _motsSecExplicit = RegExp(r'\b(sec|dry|brut|extra brut|nature|zero dosage|trocken|furmint)\b');
 
-/// Résout la famille V3 d'un vin, ou `null` pour un spiritueux / hors-vin.
+/// Résout la famille œnologique d'un vin, ou `null` pour un spiritueux / hors-vin.
 ///
 /// L'ordre compte :
 /// 1. Spiritueux → `null`.
-/// 2. Bulles détectées avant `blanc` (un « Champagne Blanc de Blancs » est une bulle).
+/// 2. Bulles détectées avant `blanc` / `rose` (un « Champagne Rosé » ou « Blanc de Blancs » est une bulle).
 /// 3. Doux / liquoreux / mutés doux (Sauternes, Banyuls, Porto Vintage…) → `doux`
 ///    (ou `douceurSur10 >= 4.5` sur un blanc/rosé).
-/// 4. Rouge → `rouge`, Blanc / Rosé / Orange → `blancSec`.
+/// 4. Rouge → `rouge`, Rosé → `rose`, Blanc / Orange → `blancSec`.
 FamilleV3? familleV3De(
   String? typeVin, {
   String? appellation,
@@ -95,8 +101,6 @@ FamilleV3? familleV3De(
       (_motsDoux.hasMatch(texte) || RegExp(r'\b(jurancon|maury)\b').hasMatch(texte));
   final estMuteDoux = typesMutes.contains(brutType) || estDouxParNom;
 
-  // Un Champagne / Crémant sec est une bulle ; un Moscato d'Asti très doux reste une bulle douce
-  // mais un Sauternes / Banyuls / Porto va en `doux`.
   if (_motsBulles.hasMatch(texte) && !_motsDoux.hasMatch(sansAccents(typeVin ?? ''))) {
     return FamilleV3.bulles;
   }
@@ -108,14 +112,18 @@ FamilleV3? familleV3De(
     if (douceurSur10 != null && douceurSur10 >= 5.5) return FamilleV3.doux;
     return FamilleV3.rouge;
   }
-  if (c == 'white' || c == 'rose' || c == 'orange') {
+  if (c == 'rose') {
+    if (douceurSur10 != null && douceurSur10 >= 4.5) return FamilleV3.doux;
+    return FamilleV3.rose;
+  }
+  if (c == 'white' || c == 'orange') {
     if (douceurSur10 != null && douceurSur10 >= 4.5) return FamilleV3.doux;
     return FamilleV3.blancSec;
   }
   return null;
 }
 
-/// Axes actifs pour une famille V3 : les tanins ne s'appliquent qu'aux rouges.
+/// Axes actifs pour une famille : les tanins ne s'appliquent qu'aux rouges.
 List<String> axesDeFamilleV3(FamilleV3 famille) => [
       for (final a in AxesDuPalais.tous)
         if (a != AxesDuPalais.tanins || famille == FamilleV3.rouge) a,
@@ -126,7 +134,7 @@ List<int> indicesActifsDeFamilleV3(FamilleV3 famille) => famille == FamilleV3.ro
     ? const [0, 1, 2, 3, 4, 5]
     : const [0, 1, 2, 4, 5];
 
-/// Valeur neutre (0–10) par famille V3 et par axe quand rien n'est encore appris.
+/// Valeur neutre (0–10) par famille et par axe quand rien n'est encore appris.
 double neutreDeFamilleV3(FamilleV3 famille, String axe) => switch ((famille, axe)) {
       (FamilleV3.rouge, AxesDuPalais.douceur) => 0.5,
       (FamilleV3.rouge, AxesDuPalais.corps) => 6.0,
@@ -139,6 +147,11 @@ double neutreDeFamilleV3(FamilleV3 famille, String axe) => switch ((famille, axe
       (FamilleV3.blancSec, AxesDuPalais.fraicheur) => 6.5,
       (FamilleV3.blancSec, AxesDuPalais.boise) => 3.0,
       (FamilleV3.blancSec, AxesDuPalais.evolution) => 3.5,
+      (FamilleV3.rose, AxesDuPalais.douceur) => 1.2,
+      (FamilleV3.rose, AxesDuPalais.corps) => 4.0,
+      (FamilleV3.rose, AxesDuPalais.fraicheur) => 6.5,
+      (FamilleV3.rose, AxesDuPalais.boise) => 1.5,
+      (FamilleV3.rose, AxesDuPalais.evolution) => 2.0,
       (FamilleV3.bulles, AxesDuPalais.douceur) => 1.5,
       (FamilleV3.bulles, AxesDuPalais.corps) => 4.0,
       (FamilleV3.bulles, AxesDuPalais.fraicheur) => 7.8,
@@ -152,25 +165,26 @@ double neutreDeFamilleV3(FamilleV3 famille, String axe) => switch ((famille, axe
       _ => 5.0,
     };
 
-/// Onglets affichés sur le Radar du palais : toujours Rouges + Blancs & Rosés ;
-/// ajout dynamique de Bulles (dès ≥ 2 dégustations) et Doux (dès ≥ 2 dégustations).
+/// Onglets affichés sur le Radar du palais : toujours Rouges + Blancs ;
+/// ajout dynamique de Rosés, Bulles et Doux dès ≥ 2 dégustations.
 List<FamilleV3> ongletsVisibles(Map<FamilleV3, int> comptes) => [
       FamilleV3.rouge,
       FamilleV3.blancSec,
+      if ((comptes[FamilleV3.rose] ?? 0) >= 2) FamilleV3.rose,
       if ((comptes[FamilleV3.bulles] ?? 0) >= 2) FamilleV3.bulles,
       if ((comptes[FamilleV3.doux] ?? 0) >= 2) FamilleV3.doux,
     ];
 
-/// Partage hiérarchique (*partial pooling*) entre familles sur les 3 axes transversaux.
+/// Partage hiérarchique (*partial pooling*) entre familles sur les axes transversaux.
 ///
-/// `tanins` et `douceur` ne sont jamais partagés entre familles : aimer le Sauternes doux
-/// ne doit jamais déplacer la préférence de douceur des Chablis secs.
+/// `tanins`, `douceur` et **`boise`** ne sont jamais transférés d'une famille à l'autre :
+/// aimer les rouges boisés (ou le Sauternes doux) ne doit jamais tirer le prior des blancs
+/// ou des rosés vers le bois ou le sucre.
 class PartialPoolingV3 {
   PartialPoolingV3._();
 
   static const Set<String> axesTransversaux = {
     AxesDuPalais.fraicheur,
-    AxesDuPalais.boise,
     AxesDuPalais.evolution,
   };
 
@@ -335,22 +349,31 @@ class VecteurVinV3 {
     );
   }
 
-  /// Construit le vecteur 6D d'une [TastingEntry] en privilégiant le snapshot figé au jour J,
-  /// complété par `ProfilDuVin.deLaCave(entry.enVin, le: entry.consumedAt)`.
+  /// Construit le vecteur 6D d'une [TastingEntry] en fusionnant le snapshot figé au jour J
+  /// et le profil frais `ProfilDuVin.deLaCave(entry.enVin, le: entry.consumedAt)`.
+  ///
+  /// Un axe non marqué sûr dans le snapshot (`!sursSnap.contains(a)`) ne bloque jamais une
+  /// information devenue certaine sur la fiche vin (ex. `elevage_type = barrique` enrichi après coup).
   static VecteurVinV3? depuisDegustation(TastingEntry entry) {
     final snap = entry.wineVectorSnapshot;
     Map<String, double> axesSnap = const {};
+    Set<String>? sursSnap;
     if (snap != null && snap['axes'] is Map) {
       axesSnap = {
         for (final e in (snap['axes'] as Map).entries)
           if (e.value is num && (e.value as num).isFinite) e.key.toString(): (e.value as num).toDouble(),
       };
+      if (snap['surs'] is List) {
+        sursSnap = {for (final s in snap['surs'] as List) s.toString()};
+      }
     }
 
     final vin = entry.enVin;
     final profil = ProfilDuVin.deLaCave(vin, le: entry.consumedAt);
-    final douceurSur10 = axesSnap[AxesDuPalais.douceur] ??
+    final douceurSnapSure = sursSnap == null || sursSnap.contains(AxesDuPalais.douceur);
+    final douceurSur10 = (douceurSnapSure ? axesSnap[AxesDuPalais.douceur] : null) ??
         profil.sur10(AxesDuPalais.douceur) ??
+        axesSnap[AxesDuPalais.douceur] ??
         DouceurDuVin.estimer(
           type: entry.wineType ?? 'red',
           nom: entry.wineName ?? '',
@@ -376,8 +399,22 @@ class VecteurVinV3 {
       for (final a in AxesDuPalais.tous)
         if (profil.sur10(a) case final val?) a: val,
       AxesDuPalais.douceur: douceurSur10,
-      ...axesSnap,
     };
+    final aElevageConnu = (entry.elevageType != null && entry.elevageType!.trim().isNotEmpty) ||
+        (entry.barrelAging != null && entry.barrelAging!.trim().isNotEmpty) ||
+        entry.elevageMois != null;
+    for (final e in axesSnap.entries) {
+      final axe = e.key;
+      final snapEstSur = sursSnap == null || sursSnap.contains(axe) || axe == AxesDuPalais.evolution;
+      final fraisPlusFiable = profil.surs.contains(axe) || (axe == AxesDuPalais.boise && aElevageConnu);
+      // Le snapshot prime s'il était certain (ou s'il ne s'oppose pas à une fiche nouvellement renseignée).
+      if (snapEstSur || !fraisPlusFiable) {
+        fusion[axe] = e.value;
+      }
+    }
+    if (vin.sensoryVector != null) {
+      fusion.addAll(vin.sensoryVector!);
+    }
     return VecteurVinV3.depuisMap(famille, fusion);
   }
 

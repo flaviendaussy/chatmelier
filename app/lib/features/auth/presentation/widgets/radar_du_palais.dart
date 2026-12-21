@@ -136,12 +136,12 @@ class ChoixDeLaVue extends StatelessWidget {
   }
 }
 
-/// Rouges, blancs — et dynamiquement Bulles / Doux dès ≥ 2 dégustations (Palais V3).
+/// Rouges, blancs — et dynamiquement Rosés / Bulles / Doux dès ≥ 2 dégustations (Palais V4).
 class ChoixDeFamille extends StatelessWidget {
   final String famille;
   final ValueChanged<String> onChanged;
 
-  /// Familles V3 supplémentaires débloquées (ex. `bulles`, `doux`). Vide : 2 onglets classiques.
+  /// Familles V3/V4 supplémentaires débloquées (`rose`, `bulles`, `doux`). Vide : 2 onglets classiques.
   final List<FamilleV3>? famillesV3;
 
   const ChoixDeFamille({
@@ -155,7 +155,10 @@ class ChoixDeFamille extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget libelle(String texte) =>
         FittedBox(fit: BoxFit.scaleDown, child: Text(texte, maxLines: 1, softWrap: false));
-    final extras = famillesV3?.where((f) => f == FamilleV3.bulles || f == FamilleV3.doux).toList() ?? const [];
+    final extras = famillesV3
+            ?.where((f) => f == FamilleV3.rose || f == FamilleV3.bulles || f == FamilleV3.doux)
+            .toList() ??
+        const [];
     final aExtras = extras.isNotEmpty;
     final segments = <ButtonSegment<String>>[
       ButtonSegment(value: FamillesDeVins.rouge, label: libelle(tr('Rouges', 'Reds'))),

@@ -12,6 +12,7 @@ import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/auto_calibration.dart';
 import '../../auth/presentation/taste_profiles_dialog.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../envies/data/envies_repository.dart';
@@ -43,7 +44,17 @@ class FicheDuVinDeLaCarte extends ConsumerStatefulWidget {
   /// depuis cette fiche : « j'aimerais pouvoir faire une dégustation live depuis ça »).
   final CarteDeLaSoiree? carte;
 
-  const FicheDuVinDeLaCarte({super.key, required this.vin, this.selectionne = false, this.onComparer, this.carte});
+  /// Contexte ponctuel sélectionné sur la carte (Apéro / À table / Découverte · Palais V4).
+  final ContexteDegustation contexte;
+
+  const FicheDuVinDeLaCarte({
+    super.key,
+    required this.vin,
+    this.selectionne = false,
+    this.onComparer,
+    this.carte,
+    this.contexte = ContexteDegustation.neutre,
+  });
 
   static Future<void> montrer(
     BuildContext context, {
@@ -51,12 +62,19 @@ class FicheDuVinDeLaCarte extends ConsumerStatefulWidget {
     bool selectionne = false,
     ValueChanged<bool>? onComparer,
     CarteDeLaSoiree? carte,
+    ContexteDegustation contexte = ContexteDegustation.neutre,
   }) =>
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
-        builder: (_) => FicheDuVinDeLaCarte(vin: vin, selectionne: selectionne, onComparer: onComparer, carte: carte),
+        builder: (_) => FicheDuVinDeLaCarte(
+          vin: vin,
+          selectionne: selectionne,
+          onComparer: onComparer,
+          carte: carte,
+          contexte: contexte,
+        ),
       );
 
   @override
@@ -370,7 +388,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
   /// Pourquoi il vous va, ou non : le calcul du pourcentage, raison par raison.
   Widget _pourVous(ThemeData theme, bool isDark, TasteProfile? palais, {required bool enCours}) {
     final modeleV3 = ref.watch(modelePalaisV3Provider);
-    final e = ExplicationDuScore.expliquerAvecModele(_vin, palais, modeleV3);
+    final e = ExplicationDuScore.expliquerAvecModele(_vin, palais, modeleV3, contexte: widget.contexte);
     final gris = isDark ? Colors.white60 : Colors.black54;
     if (e == null) {
       return Column(
@@ -413,7 +431,9 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
-              tr('{n} %', '{n}%', {'n': '${devine ? '≈' : ''}${e.score.round()}'}),
+              e.confiance != null
+                  ? e.scoreAffiche
+                  : tr('{n} %', '{n}%', {'n': '${devine ? '≈' : ''}${e.score.round()}'}),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: _bordeaux,
@@ -427,7 +447,27 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
             ),
           ],
         ),
-        if (devine)
+        if (e.notePredite != null || e.detailFiabilite != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (e.notePredite != null)
+                  Text(
+                    tr(
+                      'Note attendue : ~{n}/10',
+                      'Expected rating: ~{n}/10',
+                      {'n': e.notePredite!.toStringAsFixed(1)},
+                    ),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                  ),
+                if (e.detailFiabilite != null)
+                  Text(e.detailFiabilite!, style: TextStyle(fontSize: 12, color: gris, height: 1.3)),
+              ],
+            ),
+          )
+        else if (devine)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
@@ -476,8 +516,14 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           padding: const EdgeInsets.only(top: 6),
           child: Text(
             [
-              tr('Chaque vin part de 70 % ; ces raisons l\'en rapprochent ou l\'en éloignent.',
-                  'Every wine starts at 70%; these reasons move it up or down.'),
+              e.confiance != null
+                  ? tr(
+                      'Base estimée pour cette famille : {base} % ; ces éléments l\'ajustent jusqu\'à {score} %.',
+                      'Estimated baseline for this style: {base}%; these factors adjust it to {score}%.',
+                      {'base': e.baseDepart.round(), 'score': e.score.round()},
+                    )
+                  : tr('Chaque vin part de 70 % ; ces raisons l\'en rapprochent ou l\'en éloignent.',
+                      'Every wine starts at 70%; these reasons move it up or down.'),
               if (e.borne && e.brut > ExplicationDuScore.plafond)
                 tr('La somme dépasse 99 % : le pourcentage s\'arrête là.', 'The total goes past 99%: the percentage stops there.'),
               if (e.borne && e.brut < ExplicationDuScore.plancher)

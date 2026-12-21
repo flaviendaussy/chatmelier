@@ -16,9 +16,11 @@ import '../domain/aversion.dart';
 import '../domain/mots_du_palais.dart';
 import '../domain/palais.dart';
 import '../domain/taste_profile.dart';
+import '../domain/v3/auto_calibration.dart';
 import '../domain/v3/critique_jumeau.dart';
 import '../domain/v3/familles_v3.dart';
 import '../domain/v3/modele_palais_v3.dart';
+import '../domain/v3/poles_de_plaisir.dart';
 import 'widgets/bouteilles_qui_apprendraient.dart';
 import 'widgets/radar_du_palais.dart';
 import 'widgets/radar_legende.dart';
@@ -82,9 +84,11 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   String? _compareProfileId1;
   String? _compareProfileId2;
 
-  /// La famille regardée (V2.6) : celle qu'on a choisie, sinon la mieux connue du palais
-  /// affiché.
+  /// La famille regardée (V2.6 → V4) : celle qu'on a choisie, sinon la mieux connue du palais affiché.
   String? _famille;
+
+  /// Index du pôle multimodal sélectionné dans les Facettes du palais (`null` = tous les pôles).
+  int? _poleSelectionne;
   String _familleDe(TasteProfile p) => _famille ?? p.familleDominante;
 
   String _familleV2De(TasteProfile p) {
@@ -99,7 +103,10 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           famillesV3: famillesV3,
           onChanged: (f) {
             HapticFeedback.selectionClick();
-            setState(() => _famille = f);
+            setState(() {
+              _famille = f;
+              _poleSelectionne = null;
+            });
           },
         ),
       );
@@ -336,26 +343,31 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     final ongletsV3 = modeleV3?.ongletsRadarVisibles;
 
     var famille = _familleDe(currentProfile);
-    if ((famille == 'bulles' || famille == 'doux') &&
+    if ((famille == 'rose' || famille == 'bulles' || famille == 'doux') &&
         (!currentProfile.isPrimary ||
             modeleV3 == null ||
             !(ongletsV3?.any((f) => f.cleSql == famille) ?? false))) {
       famille = FamillesDeVins.blanc;
     }
     // Calculé APRÈS l'éventuel repli sur `FamillesDeVins.blanc` (évite d'afficher un écran vide sur un profil ami).
-    final estFamilleV3Dediee = famille == 'bulles' || famille == 'doux';
+    final estFamilleV3Dediee = famille == 'rose' || famille == 'bulles' || famille == 'doux';
     final familleV2 = famille == FamillesDeVins.rouge ? FamillesDeVins.rouge : FamillesDeVins.blanc;
-    final familleV3Enum = FamilleV3.depuisCleSql(famille);
+    final familleV3Enum = FamilleV3.depuisCleSql(famille) ??
+        (famille == FamillesDeVins.rouge ? FamilleV3.rouge : FamilleV3.blancSec);
     final blancsSeparesV3 = !estFamilleV3Dediee &&
         famille == FamillesDeVins.blanc &&
         currentProfile.isPrimary &&
         modeleV3 != null &&
         (ongletsV3?.length ?? 2) > 2;
-    final palais = (estFamilleV3Dediee && modeleV3 != null && familleV3Enum != null)
+    final palais = (estFamilleV3Dediee && modeleV3 != null)
         ? modeleV3.palaisDeFamillePour(familleV3Enum)
         : (blancsSeparesV3
             ? modeleV3.palaisDeFamillePour(FamilleV3.blancSec)
             : currentProfile.palaisPour(familleV2));
+    final poles = (currentProfile.isPrimary && modeleV3 != null)
+        ? modeleV3.polesDeFamille(familleV3Enum)
+        : const <PoleDePlaisir>[];
+    final poleActifIdx = (_poleSelectionne != null && _poleSelectionne! < poles.length) ? _poleSelectionne : null;
     final couleur = kRadarPalette[profiles.indexOf(currentProfile) % kRadarPalette.length];
     final carte = estFamilleV3Dediee ? null : _carteDe(currentProfile, familleV2);
 
@@ -431,18 +443,34 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         ),
         const SizedBox(height: 10),
 
-        // Radar Chart. Pour son propre palais, la carte des goûts (28/10) : le long de chaque
-        // axe, la densité dit le plaisir tiré du journal, et les vins goûtés s'y placent.
+        // Radar Chart. Si l'utilisateur a plusieurs pôles de plaisir distincts (ex. sans bois ET très boisé),
+        // la vue simple superpose ses facettes (ou isole la facette choisie) au lieu d'écraser une moyenne au milieu.
         Center(
           child: WineTasteRadarChart(
             size: 270,
             customAxisLabels: RadarDuPalais.libelles(familleV2),
             datasets: [
-              estFamilleV3Dediee
-                  ? RadarDuPalais.depuisPalais(palais, label: currentProfile.name, color: couleur, avecConfiance: _detaillee)
-                  : (_detaillee
-                      ? RadarDuPalais.jeu(currentProfile, familleV2, label: currentProfile.name, color: couleur, carte: carte)
-                      : RadarDuPalais.forme(currentProfile, familleV2, label: currentProfile.name, color: couleur)),
+              if (poleActifIdx != null && modeleV3 != null)
+                RadarDuPalais.depuisPalais(
+                  modeleV3.palaisDuPole(poles[poleActifIdx]),
+                  label: poles[poleActifIdx].libelle,
+                  color: kRadarPalette[(poleActifIdx + 1) % kRadarPalette.length],
+                  avecConfiance: false,
+                )
+              else if (!_detaillee && poles.length >= 2 && modeleV3 != null)
+                for (var i = 0; i < poles.length; i++)
+                  RadarDuPalais.depuisPalais(
+                    modeleV3.palaisDuPole(poles[i]),
+                    label: poles[i].libelle,
+                    color: i == 0 ? couleur : kRadarPalette[i % kRadarPalette.length],
+                    avecConfiance: false,
+                  )
+              else if (estFamilleV3Dediee)
+                RadarDuPalais.depuisPalais(palais, label: currentProfile.name, color: couleur, avecConfiance: _detaillee)
+              else
+                (_detaillee
+                    ? RadarDuPalais.jeu(currentProfile, familleV2, label: currentProfile.name, color: couleur, carte: carte)
+                    : RadarDuPalais.forme(currentProfile, familleV2, label: currentProfile.name, color: couleur)),
             ],
             // Toucher un axe ouvre son détail, comme sa tuile plus bas (audit 1.3).
             surAxe: (i) {
@@ -455,6 +483,10 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
             },
           ),
         ),
+        if (poles.length >= 2) ...[
+          const SizedBox(height: 10),
+          _facettesDuPalais(theme, isDark, poles, couleur, poleActifIdx),
+        ],
         const SizedBox(height: 6),
         if (_detaillee && !estFamilleV3Dediee)
           LegendeDuRadar(
@@ -527,9 +559,15 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         ),
         const SizedBox(height: 20),
 
-        // Critique jumeau (corrélation Spearman sur ≥ 5 vins communs, Palais V3).
+        // Critique jumeau (corrélation Spearman sur ≥ 5 vins communs, Palais V3/V4).
         if (currentProfile.isPrimary && critiques.any((c) => c.estJumeau)) ...[
           _carteCritiqueJumeau(theme, isDark, critiques.where((c) => c.estJumeau).take(2).toList()),
+          const SizedBox(height: 16),
+        ],
+
+        // Précision réelle mesurée sur les prédictions enregistrées (Palais V4 · Vague 3).
+        if (currentProfile.isPrimary && modeleV3 != null && modeleV3.autoCalibration.estAffichee) ...[
+          _carteAutoCalibration(theme, isDark, modeleV3.autoCalibration),
           const SizedBox(height: 20),
         ],
 
@@ -657,6 +695,135 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   }
 
   /// Carte « Votre critique jumeau » quand ≥ 5 vins communs donnent une corrélation Spearman ≥ 0,45.
+  /// Carte « Facettes de votre palais » (Palais V4) affichée dès ≥ 2 pôles de plaisir distincts.
+  Widget _facettesDuPalais(
+    ThemeData theme,
+    bool isDark,
+    List<PoleDePlaisir> poles,
+    Color couleurPrincipale,
+    int? actifIdx,
+  ) {
+    return Container(
+      key: const ValueKey('facettes-du-palais'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF221D2C) : const Color(0xFFFBF8F5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withAlpha(70)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(
+              'Vos {n} styles favoris dans cette famille',
+              'Your {n} favourite styles in this family',
+              {'n': poles.length},
+            ),
+            style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                label: Text(tr('Tous', 'All'), style: const TextStyle(fontSize: 12)),
+                selected: actifIdx == null,
+                onSelected: (_) => setState(() => _poleSelectionne = null),
+                visualDensity: VisualDensity.compact,
+              ),
+              for (var i = 0; i < poles.length; i++)
+                ChoiceChip(
+                  avatar: CircleAvatar(
+                    radius: 5,
+                    backgroundColor: i == 0 ? couleurPrincipale : kRadarPalette[i % kRadarPalette.length],
+                  ),
+                  label: Text(poles[i].libelle, style: const TextStyle(fontSize: 12)),
+                  selected: actifIdx == i,
+                  onSelected: (_) => setState(() => _poleSelectionne = actifIdx == i ? null : i),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+          if (actifIdx != null && poles[actifIdx].exemples.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              tr(
+                'Repères : {ex}',
+                'Examples: {ex}',
+                {'ex': poles[actifIdx].exemples.join(' · ')},
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Carte « Précision de vos prédictions » (auto-calibration fermée · Palais V4 Vague 3).
+  Widget _carteAutoCalibration(ThemeData theme, bool isDark, AutoCalibrationPalais cal) {
+    final taux = cal.tauxReussiteRecommandes;
+    final phrase = (taux != null && cal.nbRecommandesForts >= 3)
+        ? tr(
+            'Sur vos {n} bouteilles annoncées à 78 % ou plus, vous en avez aimé {k} ({pct} %).',
+            'Out of {n} bottles predicted at 78% or higher, you enjoyed {k} ({pct}%).',
+            {
+              'n': cal.nbRecommandesForts,
+              'k': cal.nbRecommandesAimes,
+              'pct': (taux * 100).round(),
+            },
+          )
+        : tr(
+            '{n} dégustations suivies avec prédiction pour affiner la calibration de votre palais.',
+            '{n} tastings tracked with predictions to refine your palate calibration.',
+            {'n': cal.nbPredictionsSuivies},
+          );
+    return Container(
+      key: const ValueKey('carte-auto-calibration'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF221D2C) : const Color(0xFFFBF8F5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF2E7D32).withAlpha(110)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_outlined, size: 18, color: Color(0xFF2E7D32)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Fiabilité sur vos dégustations', 'Accuracy on your tastings'),
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (cal.estActive)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2E7D32).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    tr('Auto-calibré', 'Auto-calibrated'),
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF2E7D32)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(phrase, style: theme.textTheme.bodySmall?.copyWith(height: 1.35)),
+        ],
+      ),
+    );
+  }
+
   Widget _carteCritiqueJumeau(ThemeData theme, bool isDark, List<AffiniteCritique> jumeaux) {
     return Container(
       key: const Key('carte_critique_jumeau'),

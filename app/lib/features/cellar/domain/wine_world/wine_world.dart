@@ -258,6 +258,16 @@ class WineWorld {
     'morocco': 'maroc', 'marruecos': 'maroc',
     'uruguay': 'uruguay',
     'canada': 'canada',
+    // Pays viticoles supplémentaires & synonymes italiens/anglais/espagnols (20/12).
+    'japan': 'japon', 'giappone': 'japon',
+    'brazil': 'bresil', 'brasil': 'bresil', 'brasile': 'bresil',
+    'mexico': 'mexique', 'messico': 'mexique',
+    'china': 'chine', 'cina': 'chine',
+    'israele': 'israel',
+    'spagna': 'espagne', 'germania': 'allemagne', 'portogallo': 'portugal',
+    'ungheria': 'hongrie', 'regno unito': 'angleterre', 'inghilterra': 'angleterre',
+    'stati uniti': 'etats unis', 'nuova zelanda': 'nouvelle zelande',
+    'cile': 'chili', 'marocco': 'maroc',
     'united states of america': 'etats unis', 'u s a': 'etats unis',
     'scotland': 'angleterre', 'wales': 'angleterre',
     // Pays viticoles UE de l'inventaire AOP européen (Candiago 2022 / eAmbrosia).

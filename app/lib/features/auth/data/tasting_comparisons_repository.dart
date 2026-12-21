@@ -64,10 +64,10 @@ class TastingComparisonsRepository {
         for (final c in lot)
           {
             'user_id': userId,
-            'famille': c.famille.cleSql,
+            'famille': c.famille.cleSqlCompat,
             if (c.winnerWineId != null) 'winner_wine_id': c.winnerWineId,
             if (c.loserWineId != null) 'loser_wine_id': c.loserWineId,
-            'winner_vector': c.winnerVector.toJson(),
+            'winner_vector': c.winnerVectorJson,
             'loser_vector': c.loserVector.toJson(),
             'context': c.context,
             'weight': double.parse(c.weight.clamp(0.05, 3.0).toStringAsFixed(2)),

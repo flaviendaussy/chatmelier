@@ -156,22 +156,29 @@ class _PalaisDeDepartSheetState extends ConsumerState<PalaisDeDepartSheet> {
     _paireCourante = paire;
   }
 
-  void _choisirDuel(ArchetypeVinV3 gagnant, ArchetypeVinV3 perdant) {
+  void _choisirDuel(
+    ArchetypeVinV3 a,
+    ArchetypeVinV3 b, {
+    IssueDuel issue = IssueDuel.aGagne,
+  }) {
     setState(() {
-      _pairesPosees.add(ModeleBradleyTerry.cleDePaire(gagnant.id, perdant.id));
+      _pairesPosees.add(ModeleBradleyTerry.cleDePaire(a.id, b.id));
       final comp = ComparaisonV3(
-        famille: gagnant.famille,
-        winnerVector: gagnant.vecteur,
-        loserVector: perdant.vecteur,
+        famille: a.famille,
+        winnerVector: a.vecteur,
+        loserVector: b.vecteur,
         context: 'onboarding_duel',
         weight: 1.0,
         createdAt: DateTime.now(),
+        issue: issue,
       );
       _duelsEnregistres.add(comp);
-      if (gagnant.famille == FamilleV3.rouge) {
-        _btRouge = _btRouge.mettreAJour(gagnant.vecteur, perdant.vecteur);
-      } else {
-        _btBlanc = _btBlanc.mettreAJour(gagnant.vecteur, perdant.vecteur);
+      if (issue == IssueDuel.aGagne) {
+        if (a.famille == FamilleV3.rouge) {
+          _btRouge = _btRouge.mettreAJour(a.vecteur, b.vecteur);
+        } else {
+          _btBlanc = _btBlanc.mettreAJour(a.vecteur, b.vecteur);
+        }
       }
       if (_duelsEnregistres.length < _nbDuelsCible) {
         _preparerProchainDuel();
@@ -375,6 +382,36 @@ class _PalaisDeDepartSheetState extends ConsumerState<PalaisDeDepartSheet> {
           ),
           const SizedBox(height: 8),
           _carteDuel(paire.$2, () => _choisirDuel(paire.$2, paire.$1)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('duel-les-deux'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFD4AF37),
+                    side: BorderSide(color: const Color(0xFFD4AF37).withAlpha(110)),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                  onPressed: () => _choisirDuel(paire.$1, paire.$2, issue: IssueDuel.lesDeux),
+                  child: Text(trSi(fr, 'J\'aime les deux', 'I like both'), style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('duel-aucun'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Colors.white24),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                  onPressed: () => _choisirDuel(paire.$1, paire.$2, issue: IssueDuel.aucun),
+                  child: Text(trSi(fr, 'Aucun des deux', 'Neither'), style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
         ] else ...[
           Container(

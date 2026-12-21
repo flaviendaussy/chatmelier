@@ -289,8 +289,10 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
 
   // Prédiction et vecteur du vin figés AVANT l'apprentissage (Cycle 1 · W3 / Palais V3)
   double? _predictedMatchScore;
+  double? _predictedNote;
   Map<String, dynamic>? _wineVectorSnapshot;
   String? _surpriseReason;
+  String? _surpriseDetail;
   bool _envieAjoutee = false;
   bool _ajoutEnvieEnCours = false;
 
@@ -599,11 +601,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     // du vin STRICTEMENT AVANT que cette dégustation ne modifie le palais du principal.
     if (profile.isPrimary) {
       _wineVectorSnapshot ??= SignauxDeDegustation.snapshotVin(vinPourApprendre);
-      _predictedMatchScore ??= ExplicationDuScore.scorePreditAvecModele(
+      final expPredite = ExplicationDuScore.pourUnVinAvecModele(
         vinPourApprendre,
         profile,
         conteneur.read(modelePalaisV3Provider),
       );
+      _predictedMatchScore ??= expPredite?.score;
+      _predictedNote ??= expPredite?.notePredite;
     }
     try {
       if (_defaut != null) {
@@ -2149,15 +2153,26 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     if (_defaut != null || _predictedMatchScore == null) return null;
     final principal = _resultatDuMaitreDeCave();
     if (principal == null) return null;
-    final ecart = ((_predictedMatchScore! / 10.0) - principal.noteOutOf10).abs();
-    if (ecart < 2.2) return null;
+    final noteAttendue = _predictedNote ?? (_predictedMatchScore! / 10.0);
+    final ecart = (noteAttendue - principal.noteOutOf10).abs();
+    if (ecart < 1.8) return null;
 
-    final plusHautQuePredit = principal.noteOutOf10 > (_predictedMatchScore! / 10.0);
+    final plusHautQuePredit = principal.noteOutOf10 > noteAttendue;
+    final estRouge = couleurDuQuestionnaire(widget.wineType) == 'red';
     final choix = [
+      ('style_aromes', tr('Le style / les arômes', 'The style / aromas')),
       ('accord_plat', tr('Le plat', 'The food pairing')),
       ('contexte_prix', tr('Le moment / le prix', 'Context / price')),
       ('age_evolution', tr('L\'âge / l\'évolution', 'Age / evolution')),
       ('autre', tr('Autre', 'Other')),
+    ];
+    // Micro-question d'apprentissage actif quand l'utilisateur indique le style/les arômes
+    // sur une déception : résout en 1 tap une ambiguïté (ex. bois trop vanillé vs manque de fraîcheur).
+    final detailsStyle = <(String cle, String libelle, String axe, String dir)>[
+      ('bois_marque', tr('Bois trop marqué / vanillé', 'Oak too heavy / oaky'), 'oak', 'trop'),
+      ('manque_fraicheur', tr('Manque de fraîcheur', 'Lacked freshness'), 'acidity', 'pas_assez'),
+      if (estRouge) ('tanins_fermes', tr('Tanins trop fermes', 'Tannins too firm'), 'tannin', 'trop'),
+      ('trop_riche', tr('Trop riche / lourd', 'Too rich / heavy'), 'body', 'trop'),
     ];
 
     return Container(
@@ -2198,9 +2213,69 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 ),
             ],
           ),
+          if (!plusHautQuePredit && _surpriseReason == 'style_aromes') ...[
+            const SizedBox(height: 10),
+            Text(
+              tr('Préciser pour affiner votre palais :', 'Pinpoint to sharpen your palate:'),
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (cle, libelle, axe, dir) in detailsStyle)
+                  ChoiceChip(
+                    key: ValueKey('surprise-detail-$cle'),
+                    label: Text(libelle, style: const TextStyle(fontSize: 11.5)),
+                    selected: _surpriseDetail == cle,
+                    onSelected: (sel) => _enregistrerDetailSurprise(
+                      detail: sel ? cle : null,
+                      axe: sel ? axe : null,
+                      direction: sel ? dir : null,
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _enregistrerDetailSurprise({
+    required String? detail,
+    required String? axe,
+    required String? direction,
+  }) async {
+    setState(() => _surpriseDetail = detail);
+    if (detail == null || axe == null || direction == null) return;
+    final principal = _resultatDuMaitreDeCave();
+    final cibleId = (widget.tastingLogId ?? '').isNotEmpty ? widget.tastingLogId! : _tastingId;
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final signaux = principal != null
+        ? Map<String, dynamic>.from(SignauxDeDegustation.depuisQuestionnaire(principal))
+        : <String, dynamic>{'v': SignauxDeDegustation.version};
+    final jugements = Map<String, String>.from(
+      signaux['jugements'] is Map ? (signaux['jugements'] as Map).map((k, v) => MapEntry('$k', '$v')) : const {},
+    );
+    jugements[axe] = direction;
+    signaux['jugements'] = jugements;
+    signaux['surprise_detail'] = detail;
+    try {
+      final supabase = conteneur.read(supabaseProvider);
+      if (supabase.auth.currentUser != null) {
+        await supabase.from('tasting_log').update({
+          'surprise_reason': 'style_aromes',
+          'sensory_signals': signaux,
+        }).eq('id', cibleId);
+      }
+    } catch (e) {
+      AppLogger.warning('QUESTIONNAIRE', 'surprise_detail différé hors-ligne : $e');
+    }
+    conteneur.invalidate(mesDegustationsProvider);
+    conteneur.invalidate(tastingLogProvider);
+    conteneur.invalidate(modelePalaisV3Provider);
   }
 
   Future<void> _enregistrerRaisonSurprise(String? raison) async {

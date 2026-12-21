@@ -1,6 +1,7 @@
 import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/auto_calibration.dart';
 import '../../auth/domain/v3/modele_palais_v3.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../cellar/domain/wine.dart';
@@ -36,15 +37,127 @@ class ExplicationDuScore {
   /// Le pourcentage, borné et arrondi.
   final double score;
 
-  /// La somme avant bornes : au-delà de 99 ou en deçà de 35, le pourcentage est ramené.
+  /// La somme avant bornes : au-delà du plafond ou en deçà du plancher, le pourcentage est ramené.
   final double brut;
 
   /// Les raisons, de la plus lourde à la plus légère ; celles qui ne pèsent rien n'y sont pas.
   final List<RaisonDuScore> raisons;
 
-  const ExplicationDuScore({required this.score, required this.brut, required this.raisons});
+  /// Base de départ réelle du calcul (70 % en V2, taux calibré de la famille en Palais V4).
+  final double baseDepart;
+
+  /// Fiabilité globale dans `[0, 1]` (épistémique + aléatoire). Nulle en V2.
+  final double? confiance;
+
+  /// Borne basse de la fourchette crédible (Option B, 5..99), nulle en V2.
+  final double? scoreMin;
+
+  /// Borne haute de la fourchette crédible (Option B, 5..99), nulle en V2.
+  final double? scoreMax;
+
+  /// Note attendue sur 10 (Palais V4), nulle en V2.
+  final double? notePredite;
+
+  /// Désaccord local des notes dans ce style (incertitude aléatoire, >= 0).
+  final double? incertitudeAleatoire;
+
+  /// Nombre effectif de vins proches renseignant la prédiction.
+  final int? nbVinsProches;
+
+  /// Libellé du pôle de plaisir multimodal qui correspond le mieux (si pertinent).
+  final String? libellePole;
+
+  const ExplicationDuScore({
+    required this.score,
+    required this.brut,
+    required this.raisons,
+    this.baseDepart = depart,
+    this.confiance,
+    this.scoreMin,
+    this.scoreMax,
+    this.notePredite,
+    this.incertitudeAleatoire,
+    this.nbVinsProches,
+    this.libellePole,
+  });
 
   bool get borne => brut != score && (brut > plafond || brut < plancher);
+
+  /// Vrai quand le style a des notes très contrastées dans le journal (incertitude aléatoire).
+  bool get styleVariable => (incertitudeAleatoire ?? 0.0) >= 0.90 && (nbVinsProches ?? 0) >= 2;
+
+  /// Option B : affiche une fourchette quand la fiabilité est faible, le style variable, ou la fourchette large.
+  bool get estIncertain =>
+      confiance != null &&
+      scoreMin != null &&
+      scoreMax != null &&
+      (confiance! < 0.55 || styleVariable || (scoreMax! - scoreMin!) >= 16.0);
+
+  /// Pourcentage affiché selon l'Option B : chiffre net si fiable (« 86 % »),
+  /// fourchette crédible si incertain (« 58–78 % »).
+  String get scoreAffiche {
+    if (estIncertain) {
+      final lo = scoreMin!.round();
+      final hi = scoreMax!.round();
+      if (hi > lo) {
+        return tr('{min}–{max} %', '{min}–{max}%', {'min': lo, 'max': hi});
+      }
+    }
+    return tr('{p} %', '{p}%', {'p': score.round()});
+  }
+
+  /// Courte étiquette de fiabilité (uniquement quand elle apporte une nuance utile).
+  String? get badgeFiabilite {
+    final c = confiance;
+    if (c == null) return null;
+    if (styleVariable) return tr('Style variable', 'Mixed history');
+    if (estIncertain) {
+      return (nbVinsProches ?? 0) == 0
+          ? tr('Découverte', 'Discovery')
+          : tr('Peu de repères', 'Early estimate');
+    }
+    if (c >= 0.75) return tr('Fiabilité élevée', 'High confidence');
+    return tr('Fiabilité moyenne', 'Moderate confidence');
+  }
+
+  /// Phrase de fiabilité complète pour la feuille de détail.
+  String? get detailFiabilite {
+    final c = confiance;
+    if (c == null) return null;
+    final n = nbVinsProches ?? 0;
+    if (styleVariable) {
+      return tr(
+        'Style irrégulier dans votre journal ({n} vins proches avec des avis partagés).',
+        'Mixed ratings in your journal ({n} nearby wines with varying scores).',
+        {'n': n},
+      );
+    }
+    if (estIncertain) {
+      if (n == 0) {
+        return tr(
+          'Piste à explorer : aucun vin vraiment proche goûté pour l\'instant.',
+          'Discovery pick: no closely matching wine tasted yet.',
+        );
+      }
+      return tr(
+        'Estimation prudente : encore peu de repères proches ({n} vins) dans ce style.',
+        'Early estimate: still few nearby references ({n} wines) in this style.',
+        {'n': n},
+      );
+    }
+    if (c >= 0.75) {
+      return tr(
+        'Fiabilité élevée, appuyée sur {n} dégustations proches.',
+        'High confidence, backed by {n} closely matching tastings.',
+        {'n': n < 1 ? 1 : n},
+      );
+    }
+    return tr(
+      'Fiabilité correcte ({n} vins proches) : se précisera encore avec vos prochaines notes.',
+      'Moderate confidence ({n} nearby wines): will sharpen with upcoming tastings.',
+      {'n': n < 1 ? 1 : n},
+    );
+  }
 
   /// Le verdict en quelques mots, du même seuil que le drapeau « Taillé pour vous ».
   static String verdict(double score) {
@@ -82,30 +195,36 @@ class ExplicationDuScore {
   static double? scorePreditPourVin(Wine vin, TasteProfile? profil, {int? annee}) =>
       pourUnVin(vin, profil, annee: annee)?.score;
 
-  /// Évaluation unifiée Palais V3 sur un [MenuWine] dès que [modeleV3] dispose de signaux V3
+  /// Évaluation unifiée Palais V4 sur un [MenuWine] dès que [modeleV3] dispose de signaux V3/V4
   /// (journal, duels, repères boissons ou prior cave), avec repli transparent sur [expliquer] sinon.
   static ExplicationDuScore? expliquerAvecModele(
     MenuWine wine,
     TasteProfile? profile,
-    ModelePalaisV3? modeleV3,
-  ) {
+    ModelePalaisV3? modeleV3, {
+    ContexteDegustation contexte = ContexteDegustation.neutre,
+  }) {
     if (modeleV3 != null && modeleV3.aDesSignauxV3) {
-      final res = modeleV3.evaluerMenuWine(wine);
+      final res = modeleV3.evaluerMenuWine(wine, contexte: contexte);
       if (res != null) return res.versExplicationDuScore();
     }
     return expliquer(wine, profile);
   }
 
-  /// Évaluation unifiée Palais V3 sur un [Wine] (y compris vins mutés : Porto, Sherry, VDN),
+  /// Évaluation unifiée Palais V4 sur un [Wine] (y compris vins mutés : Porto, Sherry, VDN),
   /// avec repli transparent sur [pourUnVin].
   static ExplicationDuScore? pourUnVinAvecModele(
     Wine vin,
     TasteProfile? profil,
     ModelePalaisV3? modeleV3, {
     int? annee,
+    ContexteDegustation contexte = ContexteDegustation.neutre,
   }) {
     if (modeleV3 != null && modeleV3.aDesSignauxV3) {
-      final res = modeleV3.evaluerWine(vin, le: annee != null ? DateTime(annee, 6, 1) : null);
+      final res = modeleV3.evaluerWine(
+        vin,
+        le: annee != null ? DateTime(annee, 6, 1) : null,
+        contexte: contexte,
+      );
       if (res != null) return res.versExplicationDuScore();
     }
     if (!TypeDeVin.estUnVin(vin.type)) return null;

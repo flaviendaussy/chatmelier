@@ -3,6 +3,30 @@ import 'dart:typed_data';
 
 import 'familles_v3.dart';
 
+/// Issue d'un duel de démarrage ou de préférence (Palais V4 : autorise les goûts multimodaux).
+enum IssueDuel {
+  /// Le vin `winner` est préféré au vin `loser`.
+  aGagne,
+
+  /// Les deux styles plaisent (ancre multimodale : les deux deviennent des repères positifs).
+  lesDeux,
+
+  /// Aucun des deux styles n'attire (les deux deviennent des repoussoirs modérés).
+  aucun;
+
+  String get cle => switch (this) {
+        aGagne => 'winner',
+        lesDeux => 'both',
+        aucun => 'neither',
+      };
+
+  static IssueDuel depuisCle(String? raw) => switch (raw?.trim().toLowerCase()) {
+        'both' => lesDeux,
+        'neither' => aucun,
+        _ => aGagne,
+      };
+}
+
 /// Une comparaison relative persistée (`public.tasting_comparisons`).
 class ComparaisonV3 {
   final String? id;
@@ -17,6 +41,9 @@ class ComparaisonV3 {
   final double weight;
   final DateTime createdAt;
 
+  /// Issue du duel : `aGagne` (classique), `lesDeux` (multimodal) ou `aucun`.
+  final IssueDuel issue;
+
   const ComparaisonV3({
     this.id,
     required this.famille,
@@ -27,7 +54,14 @@ class ComparaisonV3 {
     required this.context,
     this.weight = 1.0,
     required this.createdAt,
+    this.issue = IssueDuel.aGagne,
   });
+
+  /// JSON du `winner_vector` incluant l'issue multimodale (`_outcome`) si différente de `aGagne`.
+  Map<String, dynamic> get winnerVectorJson => {
+        ...winnerVector.toJson(),
+        if (issue != IssueDuel.aGagne) '_outcome': issue.cle,
+      };
 
   Map<String, dynamic> toJson({String? userId}) => {
         if (id != null) 'id': id,
@@ -35,7 +69,7 @@ class ComparaisonV3 {
         'famille': famille.cleSql,
         if (winnerWineId != null) 'winner_wine_id': winnerWineId,
         if (loserWineId != null) 'loser_wine_id': loserWineId,
-        'winner_vector': winnerVector.toJson(),
+        'winner_vector': winnerVectorJson,
         'loser_vector': loserVector.toJson(),
         'context': context,
         'weight': double.parse(weight.clamp(0.05, 3.0).toStringAsFixed(2)),
@@ -48,16 +82,19 @@ class ComparaisonV3 {
     final winRaw = json['winner_vector'];
     final loseRaw = json['loser_vector'];
     if (winRaw is! Map || loseRaw is! Map) return null;
+    final winMap = Map<String, dynamic>.from(winRaw);
+    final issue = IssueDuel.depuisCle(winMap['_outcome']?.toString());
     return ComparaisonV3(
       id: json['id']?.toString(),
       famille: fam,
       winnerWineId: json['winner_wine_id']?.toString(),
       loserWineId: json['loser_wine_id']?.toString(),
-      winnerVector: VecteurVinV3.fromJson(fam, Map<String, dynamic>.from(winRaw)),
+      winnerVector: VecteurVinV3.fromJson(fam, winMap),
       loserVector: VecteurVinV3.fromJson(fam, Map<String, dynamic>.from(loseRaw)),
       context: (json['context'] ?? 'onboarding_duel').toString(),
       weight: ((json['weight'] as num?)?.toDouble() ?? 1.0).clamp(0.05, 3.0),
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}') ?? DateTime.now(),
+      issue: issue,
     );
   }
 }
@@ -93,10 +130,11 @@ class ModeleBradleyTerry {
         nbDuels: 0,
       );
 
-  /// Entraîne un modèle à partir d'une suite ordonnée de comparaisons d'une même famille.
+  /// Entraîne un modèle à partir d'une suite ordonnée de comparaisons directionnelles d'une même famille.
   factory ModeleBradleyTerry.entrainer(Iterable<ComparaisonV3> comparaisons) {
     var m = ModeleBradleyTerry.initial();
     for (final c in comparaisons) {
+      if (c.issue != IssueDuel.aGagne) continue;
       m = m.mettreAJour(
         c.winnerVector,
         c.loserVector,

@@ -8,6 +8,7 @@ import '../../../cellar/domain/vins_connus/vins_connus.dart';
 import '../../../cellar/domain/wine.dart';
 import '../palais.dart';
 import 'familles_v3.dart';
+import 'poles_de_plaisir.dart';
 import 'signatures_stylistiques.dart';
 
 /// Un des 16 vins archétypes du Cold Start V3 (8 rouges + 8 blancs/bulles/doux),
@@ -170,16 +171,22 @@ class VinAncrePropose {
 }
 
 /// Prior faible issu de la cave (actif dès ≥ 4 bouteilles achetées/en cave, cadeaux exclus).
+///
+/// Palais V4 : en plus de la moyenne par famille, extrait jusqu'à 3 **clusters multimodaux**
+/// par famille afin qu'une cave contenant à la fois des blancs sans bois et des blancs très
+/// boisés ne s'écrase plus en une moyenne centrale.
 class PriorDeCave {
   static const int seuilBouteilles = 4;
 
   final int nbBouteillesEligibles;
   final Map<FamilleV3, VecteurVinV3> moyennesParFamille;
+  final Map<FamilleV3, List<VecteurVinV3>> clustersParFamille;
   final Map<FamilleV3, int> comptesParFamille;
 
   const PriorDeCave({
     required this.nbBouteillesEligibles,
     required this.moyennesParFamille,
+    this.clustersParFamille = const {},
     required this.comptesParFamille,
   });
 
@@ -188,6 +195,7 @@ class PriorDeCave {
   static const vide = PriorDeCave(
     nbBouteillesEligibles: 0,
     moyennesParFamille: {},
+    clustersParFamille: {},
     comptesParFamille: {},
   );
 
@@ -201,6 +209,7 @@ class PriorDeCave {
     final sommes = <FamilleV3, Float64List>{};
     final poids = <FamilleV3, double>{};
     final comptes = <FamilleV3, int>{};
+    final pointsParFamille = <FamilleV3, List<(VecteurVinV3, double)>>{};
     var totalEligibles = 0;
 
     for (final b in bouteilles) {
@@ -219,6 +228,7 @@ class PriorDeCave {
       comptes[f] = (comptes[f] ?? 0) + b.quantity;
       // Plafond à 3 bouteilles par ligne pour éviter qu'une caisse de 12 n'écrase toute la cave.
       final p = math.min(b.quantity, 3).toDouble();
+      (pointsParFamille[f] ??= []).add((vec, p));
       final acc = sommes[f] ??= Float64List(6);
       for (var i = 0; i < 6; i++) {
         acc[i] += vec[i] * p;
@@ -230,11 +240,13 @@ class PriorDeCave {
       return PriorDeCave(
         nbBouteillesEligibles: totalEligibles,
         moyennesParFamille: const {},
+        clustersParFamille: const {},
         comptesParFamille: comptes,
       );
     }
 
     final moyennes = <FamilleV3, VecteurVinV3>{};
+    final clusters = <FamilleV3, List<VecteurVinV3>>{};
     for (final entry in sommes.entries) {
       final wTot = poids[entry.key] ?? 0.0;
       if (wTot <= 0) continue;
@@ -243,11 +255,15 @@ class PriorDeCave {
         avg[i] = (entry.value[i] / wTot).clamp(0.0, 10.0);
       }
       moyennes[entry.key] = VecteurVinV3(famille: entry.key, valeurs: avg);
+      final pts = pointsParFamille[entry.key] ?? const <(VecteurVinV3, double)>[];
+      final cl = ExtracteurDePoles.clustersDeCave(entry.key, pts, maxClusters: 3);
+      clusters[entry.key] = cl.isNotEmpty ? cl : [moyennes[entry.key]!];
     }
 
     return PriorDeCave(
       nbBouteillesEligibles: totalEligibles,
       moyennesParFamille: moyennes,
+      clustersParFamille: clusters,
       comptesParFamille: comptes,
     );
   }

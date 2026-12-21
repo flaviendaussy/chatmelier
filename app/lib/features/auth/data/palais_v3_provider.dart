@@ -46,6 +46,7 @@ final modelePalaisV3Provider = Provider<ModelePalaisV3?>((ref) {
   // Multi-caves + filtrage strict par `ownerId == monId` (évite la contamination en cave partagée).
   final bouteilles = ref.watch(bouteillesDeMesCavesProvider).valueOrNull ?? const <Bottle>[];
   final reperes = ref.watch(reperesBoissonsProvider).valueOrNull ?? moi?.reperesBoissons;
+  final critiques = ref.watch(critiquesJumeauxProvider);
 
   final modele = ModelePalaisV3.entrainer(
     profil: moi,
@@ -53,6 +54,7 @@ final modelePalaisV3Provider = Provider<ModelePalaisV3?>((ref) {
     comparaisons: comparaisons,
     bouteillesCave: bouteilles,
     reperesBoissons: reperes,
+    critiquesJumeaux: critiques,
     ownerId: monId,
   );
   return modele.estRenseigne ? modele : null;

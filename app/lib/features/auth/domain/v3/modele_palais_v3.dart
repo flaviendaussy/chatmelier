@@ -13,20 +13,23 @@ import '../apprentissage_du_palais.dart';
 import '../aversion.dart';
 import '../palais.dart';
 import '../taste_profile.dart';
+import 'auto_calibration.dart';
 import 'bradley_terry.dart';
 import 'calibration_utilisateur.dart';
 import 'cold_start_v3.dart';
+import 'critique_jumeau.dart';
 import 'familles_v3.dart';
+import 'poles_de_plaisir.dart';
 import 'signatures_stylistiques.dart';
 
-/// État d'une aversion réversible et progressive dans le Palais V3.
+/// État d'une aversion réversible et progressive dans le Palais V3/V4.
 class AversionAttenuee {
   final Aversion aversion;
 
   /// `true` si déclarée manuellement (`beta0 = 6`), `false` si apprise automatiquement (`beta0 = 3`).
   final bool declaree;
 
-  /// Cumul pondéré $C_a = \sum_{i : \text{part}_a(x_i) \ge 0.6 \land z_i \ge 0.8} w_i$.
+  /// Cumul pondéré $C_a = \sum_{i : \text{part}_a(x_i) \ge 0.6 \land v_i \ge 0.8} w_i$.
   final double contradictions;
 
   /// Nombre réel de vins contradictoires (pour l'affichage UI « X vins »).
@@ -51,32 +54,58 @@ class AversionAttenuee {
   bool get proposerAssouplissement => contradictions >= seuilDeContradiction;
 }
 
-/// Résultat complet d'une évaluation Palais V3 sur un vin candidat.
+/// Résultat complet d'une évaluation Palais V4 sur un vin candidat.
 ///
-/// Respecte strictement l'invariant d'explicabilité :
-/// `70.0 + sum(raisons.map((r) => r.points)) == brut` et `score == brut.clamp(35, 99).roundToDouble()`.
+/// Respecte strictement l'invariant d'explicabilité probabiliste :
+/// `baseDepart + sum(raisons.map((r) => r.points)) == brut` (à $10^{-9}$ près),
+/// avec probabilité calibrée `score`, fourchette crédible `[scoreMin, scoreMax]` (Option B),
+/// note attendue `notePredite` et certitude décomposée (épistémique + aléatoire).
 class ResultatV3 {
   final double score;
   final double brut;
+  final double baseDepart;
+  final double scoreMin;
+  final double scoreMax;
   final double notePredite;
   final double confiance;
+  final double incertitudeEpistemique;
+  final double incertitudeAleatoire;
+  final int nbVinsProches;
+  final PoleDePlaisir? poleMatch;
   final List<RaisonDuScore> raisons;
 
   const ResultatV3({
     required this.score,
     required this.brut,
+    this.baseDepart = ExplicationDuScore.depart,
+    double? scoreMin,
+    double? scoreMax,
     required this.notePredite,
     required this.confiance,
+    this.incertitudeEpistemique = 0.0,
+    this.incertitudeAleatoire = 0.0,
+    this.nbVinsProches = 0,
+    this.poleMatch,
     required this.raisons,
-  });
+  })  : scoreMin = scoreMin ?? score,
+        scoreMax = scoreMax ?? score;
 
   /// Écart fort entre prédiction calibrée et ressenti (`>= 2,2 pts` sur 10) : déclenche la puce « surprise ? ».
   bool estSurprise(double noteReelle) => (noteReelle - notePredite).abs() >= 2.2;
 
-  /// Conversion directe vers [ExplicationDuScore] pour tous les écrans existants.
+  /// Conversion directe vers [ExplicationDuScore] en exposant la certitude, la fourchette Option B
+  /// et la note attendue pour tous les écrans existants.
   ExplicationDuScore versExplicationDuScore() => ExplicationDuScore(
         score: score,
         brut: brut,
+        baseDepart: baseDepart,
+        confiance: confiance,
+        scoreMin: scoreMin,
+        scoreMax: scoreMax,
+        notePredite: notePredite,
+        incertitudeAleatoire: incertitudeAleatoire,
+        nbVinsProches: nbVinsProches,
+        libellePole: poleMatch?.libelle,
         raisons: raisons,
       );
 }
@@ -84,15 +113,12 @@ class ResultatV3 {
 class _SignalJar {
   final VecteurVinV3 vecteur;
   final int axeIndex;
-
-  /// Tous les axes critiqués sur cette même dégustation (exclus du noyau des autres axes
-  /// pour récompenser un vin qui corrige simultanément plusieurs critiques JAR).
   final Set<int> axesExclus;
 
   /// `-1` pour `'trop'`, `+1` pour `'pas_assez'`, `0` pour `'juste'`.
   final int direction;
   final double poids;
-  final double zReel;
+  final double valenceReelle;
 
   const _SignalJar({
     required this.vecteur,
@@ -100,13 +126,18 @@ class _SignalJar {
     required this.axesExclus,
     required this.direction,
     required this.poids,
-    required this.zReel,
+    required this.valenceReelle,
   });
 }
 
 class _ObservationV3 {
   final VecteurVinV3 vecteur;
-  final double z;
+
+  /// Valence d'appréciation ancrée sur `calibration.seuilAime` (corrige le biais bon acheteur).
+  final double valence;
+
+  /// Z-score relatif conservé pour les comparaisons internes éventuelles.
+  final double zRelatif;
   final double poids;
   final String? titre;
   final double? noteReelle;
@@ -120,7 +151,8 @@ class _ObservationV3 {
 
   const _ObservationV3({
     required this.vecteur,
-    required this.z,
+    required this.valence,
+    required this.zRelatif,
     required this.poids,
     this.titre,
     this.noteReelle,
@@ -134,79 +166,117 @@ class _ObservationV3 {
   });
 }
 
-class _StatsBetaBinomial {
-  double s = 0.0;
-  double n = 0.0;
+/// Accumulateur Empirical Bayes robuste sur résidus LOO (Stage 2, anti-double-comptage).
+///
+/// Applique un écrêtage lisse de Huber sur les résidus (pour qu'un seul mauvais vin après
+/// 8 réussites n'écrase jamais un cépage ou un domaine) et garantit la cohérence de signe
+/// avec l'historique réel de la personne.
+class _StatsResidu {
+  double sumWr = 0.0;
+  double sumWv = 0.0;
+  double sumW = 0.0;
 
-  void ajouter(double poids, double z) {
-    final sig = 1.0 / (1.0 + math.exp(-(1.5 * z).clamp(-20.0, 20.0)));
-    s += poids * sig;
-    n += poids;
+  static double _huber(double r) {
+    const c = 1.3;
+    final x = (r / c).clamp(-8.0, 8.0);
+    final e2x = math.exp(2.0 * x);
+    return c * ((e2x - 1.0) / (e2x + 1.0));
   }
 
-  /// Espérance a posteriori $p_t = \frac{2 + S_t}{4 + N_t} \in (0, 1)$.
-  double get probabilite => (2.0 + s) / (4.0 + n);
+  void ajouter(double poids, double residu, double valenceDirecte) {
+    if (poids <= 0) return;
+    sumWr += poids * _huber(residu);
+    sumWv += poids * valenceDirecte;
+    sumW += poids;
+  }
+
+  /// Effet résiduel rétracté vers 0, cohérent en signe avec l'historique direct.
+  double effet(double lambda) {
+    if (sumW <= 0) return 0.0;
+    final effRes = sumWr / (lambda + sumW);
+    final moyDir = sumWv / sumW;
+    final plancherDir = 0.28 * (sumWv / (lambda + sumW));
+    if (moyDir > 0.25) {
+      return math.max(effRes, plancherDir);
+    }
+    if (moyDir < -0.25) {
+      return math.min(effRes, plancherDir);
+    }
+    return effRes;
+  }
 }
 
-/// Moteur scientifique **Palais V3** (Cycle 2 · v1.23).
+/// Moteur prédictif du Palais (V3 → V4) — 100 % Dart pur, rapide (< 5 ms), déterministe.
 ///
-/// Remplace le modèle additif indépendant par :
-/// 1. 4 familles œnologiques (`rouge`, `blancSec`, `bulles`, `doux`) + *partial pooling*
-///    sur les 3 axes transversaux (`acidity`, `oak`, `evolution`) quand $n_f < 3$,
-/// 2. Calibration bayésienne personnelle $(\hat{\mu}_u, \hat{\sigma}_u)$ + pondération
-///    (temps 540 j, aveugle, favori/rachat, accord plat, surprise),
-/// 3. Noyau RBF conjoint 6D + contre-exemples virtuels JAR (`trop` / `juste` / `pas_assez`),
-/// 4. 4 termes d'équilibre d'interaction (`sucre_mou`, `bois_lourd`, `tanin_vert`, `corps_mou`),
-/// 5. Lissage Beta-Binomial sur les 7 signatures stylistiques, cépages, régions et producteurs,
-/// 6. Aversions progressives réversibles ($\gamma_a = \beta_0 / (\beta_0 + C_a)$),
-/// 7. Fusion naturelle avec Bradley-Terry, 3 repères boissons débutant (effacés dès 3 dégustations)
-///    et prior cave ($\ge 4$ bouteilles hors cadeaux).
+/// Architecture en 2 étages probabilistes et multimodaux :
+/// 1. **5 familles œnologiques dédiées** (`rouge`, `blancSec`, `rose`, `bulles`, `doux`) +
+///    calibration ancrée sans biais de sélection (`seuilAime` $\in [6{,}0 ; 7{,}5]$).
+/// 2. **Étage 1 — Structure & Multimodalité** : noyau RBF conjoint local + **Pôles de Plaisir**
+///    (clusters multimodaux agrégés par Log-Sum-Exp pour aimer à la fois très boisé ET sans bois) +
+///    signaux JAR directionnels + 4 termes d'équilibre + priors multimodaux (cave, duels « les deux »).
+/// 3. **Étage 2 — Effets résiduels hiérarchiques (anti-double-comptage)** : signatures stylistiques,
+///    cépages, régions/appellations et producteurs appris uniquement sur les résidus LOO de l'étage 1.
+/// 4. **Probabilité calibrée + Contraction bayésienne de MacKay + Incertitude Option B** :
+///    sépare l'incertitude épistémique (distance aux vins goûtés) et aléatoire (désaccord local),
+///    et expose une fourchette crédible `[scoreMin, scoreMax]` dès que la fiabilité est faible.
 class ModelePalaisV3 {
   static const double depart = ExplicationDuScore.depart;
-  static const double plancher = ExplicationDuScore.plancher;
-  static const double plafond = ExplicationDuScore.plafond;
+  static const double plancher = 10.0;
+  static const double plafond = 98.0;
 
   /// Longueurs de corrélation $\ell_a$ du noyau RBF conjoint 6D, alignées sur [VecteurVinV3.ordreAxes] :
-  /// `[acidity: 2.2, sweetness: 1.5, body: 2.2, tannin: 2.0, oak: 2.2, evolution: 2.5]`.
-  static const List<double> longueursRbf = [2.2, 1.5, 2.2, 2.0, 2.2, 2.5];
+  /// `[acidity: 2.1, sweetness: 1.5, body: 2.2, tannin: 2.0, oak: 2.1, evolution: 2.6]`.
+  static const List<double> longueursRbf = [2.1, 1.5, 2.2, 2.0, 2.1, 2.6];
 
   final TasteProfile? profil;
   final CalibrationUtilisateur calibration;
   final Map<FamilleV3, int> comptesParFamille;
+  final Map<FamilleV3, double> _tauxBaseParFamille;
   final Map<FamilleV3, List<_ObservationV3>> _observationsParFamille;
+  final Map<FamilleV3, List<PoleDePlaisir>> _polesParFamille;
   final Map<FamilleV3, List<_SignalJar>> _jarParFamille;
   final Map<FamilleV3, ModeleBradleyTerry> _bradleyTerryParFamille;
   final Map<FamilleV3, Map<String, double>> _moyennesGlobalesTransversales;
   final List<double> _betasEquilibre; // [sucre_mou, bois_lourd, tanin_vert, corps_mou]
   final List<bool> _betasActifs;
-  final Map<SignatureStylistique, _StatsBetaBinomial> _statsSignatures;
-  final Map<String, _StatsBetaBinomial> _statsCepages;
-  final Map<String, _StatsBetaBinomial> _statsRegions;
-  final Map<String, _StatsBetaBinomial> _statsProducteurs;
+  final Map<SignatureStylistique, _StatsResidu> _statsSignatures;
+  final Map<String, _StatsResidu> _statsCepages;
+  final Map<String, _StatsResidu> _statsRegions;
+  final Map<String, _StatsResidu> _statsProducteurs;
   final Map<Aversion, AversionAttenuee> aversions;
+  final Map<(Aversion, FamilleV3), AversionAttenuee> _aversionsParFamille;
   final PriorDeCave priorCave;
   final ReperesBoissons? reperesBoissons;
   final int nbVraiesDegustations;
+  final List<AffiniteCritique> critiquesJumeaux;
+  final AutoCalibrationPalais autoCalibration;
 
   ModelePalaisV3._({
     required this.profil,
     required this.calibration,
     required this.comptesParFamille,
+    required Map<FamilleV3, double> tauxBaseParFamille,
     required Map<FamilleV3, List<_ObservationV3>> observationsParFamille,
+    required Map<FamilleV3, List<PoleDePlaisir>> polesParFamille,
     required Map<FamilleV3, List<_SignalJar>> jarParFamille,
     required Map<FamilleV3, ModeleBradleyTerry> bradleyTerryParFamille,
     required Map<FamilleV3, Map<String, double>> moyennesGlobalesTransversales,
     required List<double> betasEquilibre,
     required List<bool> betasActifs,
-    required Map<SignatureStylistique, _StatsBetaBinomial> statsSignatures,
-    required Map<String, _StatsBetaBinomial> statsCepages,
-    required Map<String, _StatsBetaBinomial> statsRegions,
-    required Map<String, _StatsBetaBinomial> statsProducteurs,
+    required Map<SignatureStylistique, _StatsResidu> statsSignatures,
+    required Map<String, _StatsResidu> statsCepages,
+    required Map<String, _StatsResidu> statsRegions,
+    required Map<String, _StatsResidu> statsProducteurs,
     required this.aversions,
+    required Map<(Aversion, FamilleV3), AversionAttenuee> aversionsParFamille,
     required this.priorCave,
     required this.reperesBoissons,
     required this.nbVraiesDegustations,
-  })  : _observationsParFamille = observationsParFamille,
+    required this.critiquesJumeaux,
+    required this.autoCalibration,
+  })  : _tauxBaseParFamille = tauxBaseParFamille,
+        _observationsParFamille = observationsParFamille,
+        _polesParFamille = polesParFamille,
         _jarParFamille = jarParFamille,
         _bradleyTerryParFamille = bradleyTerryParFamille,
         _moyennesGlobalesTransversales = moyennesGlobalesTransversales,
@@ -215,20 +285,22 @@ class ModelePalaisV3 {
         _statsSignatures = statsSignatures,
         _statsCepages = statsCepages,
         _statsRegions = statsRegions,
-        _statsProducteurs = statsProducteurs;
+        _statsProducteurs = statsProducteurs,
+        _aversionsParFamille = aversionsParFamille;
 
-  /// Vrai dès que le modèle dispose d'au moins un signal propre à V3
-  /// (dégustation notée, duel Bradley-Terry, repères boissons ou prior cave ≥ 4).
+  /// Vrai dès que le modèle dispose d'au moins un signal propre à V3/V4
+  /// (dégustation notée, duel, repères boissons ou prior cave ≥ 4).
   bool get aDesSignauxV3 =>
       nbVraiesDegustations > 0 ||
       _bradleyTerryParFamille.values.any((m) => m.nbDuels > 0) ||
+      _observationsParFamille.values.any((l) => l.isNotEmpty) ||
       (reperesBoissons?.estRenseigne ?? false) ||
       priorCave.actif;
 
-  /// Vrai si cette [famille] précise dispose d'au moins un signal exploitable (évite de renvoyer
-  /// un 70 % neutre vide pour une famille totalement vierge).
+  /// Vrai si cette [famille] précise dispose d'au moins un signal exploitable.
   bool aDesSignauxPourFamille(FamilleV3 famille) {
     if ((comptesParFamille[famille] ?? 0) > 0) return true;
+    if ((_observationsParFamille[famille]?.isNotEmpty ?? false)) return true;
     if ((_bradleyTerryParFamille[famille]?.nbDuels ?? 0) > 0) return true;
     if (reperesBoissons != null && reperesBoissons!.poidsEffectif(nbVraiesDegustations) > 0) {
       if (reperesBoissons!.priorAxes(famille).isNotEmpty) return true;
@@ -240,14 +312,22 @@ class ModelePalaisV3 {
     return false;
   }
 
-  /// Vrai dès que le modèle dispose d'un signal exploitable (journal, duels, aversions, profil ou cave).
+  /// Vrai dès que le modèle dispose d'un signal exploitable.
   bool get estRenseigne =>
       aDesSignauxV3 ||
       aversions.isNotEmpty ||
       (profil?.isWellProvided ?? false);
 
-  /// Onglets à afficher dans le Radar du palais (`Rouges`, `Blancs & Rosés`, + `Bulles` / `Doux` si ≥ 2).
+  /// Onglets à afficher dans le Radar du palais (`Rouges`, `Blancs`, + `Rosés` / `Bulles` / `Doux` si ≥ 2).
   List<FamilleV3> get ongletsRadarVisibles => ongletsVisibles(comptesParFamille);
+
+  /// Pôles de plaisir multimodaux découverts pour une [famille] (ex. 2 pôles en blanc : sans bois + boisé).
+  List<PoleDePlaisir> polesDeFamille(FamilleV3 famille) =>
+      List.unmodifiable(_polesParFamille[famille] ?? const <PoleDePlaisir>[]);
+
+  /// Taux de base d'appréciation estimé pour une [famille] (`0.18..0.90`).
+  double tauxBasePourFamille(FamilleV3 famille) =>
+      _tauxBaseParFamille[famille] ?? calibration.tauxAimeBase;
 
   /// Aversions dont les contradictions positives atteignent le seuil de proposition d'assouplissement ($C_a \ge 3$).
   List<AversionAttenuee> get aversionsAAssouplir => [
@@ -271,7 +351,7 @@ class ModelePalaisV3 {
   }
 
   /// Construit un [PalaisDeFamille] (0–10) pour afficher n'importe quelle [FamilleV3]
-  /// (y compris `bulles` et `doux`) sur le radar existant.
+  /// (y compris `rose`, `bulles` et `doux`) sur le radar existant, avec zones multimodales.
   PalaisDeFamille palaisDeFamillePour(FamilleV3 famille) {
     final obs = _observationsParFamille[famille] ?? const <_ObservationV3>[];
     final reelles = [for (final o in obs) if (!o.estVirtuel) o];
@@ -280,19 +360,19 @@ class ModelePalaisV3 {
     final confiance = <String, double>{};
     final connus = <String>{};
 
-    // Si profil V2 possède déjà une valeur pour rouge/blanc, l'utiliser comme repli de départ.
     final v2 = profil?.palaisPour(famille.familleV2);
     final bt = _bradleyTerryParFamille[famille];
     final btDepart = bt != null && bt.nbDuels > 0 ? bt.versPalaisDeDepart(famille) : const <String, double>{};
+    final poles = _polesParFamille[famille] ?? const <PoleDePlaisir>[];
 
     for (final axe in axesDeFamilleV3(famille)) {
       final idx = VecteurVinV3.indexDeLAxe(axe);
-      // Moyenne pondérée des vins aimés (z > 0) dans cette famille.
+      // Moyenne pondérée des vins appréciés (valence > 0, donc inclut un 8,0/10 même si mu = 8,5 !).
       var num = 0.0;
       var den = 0.0;
       for (final o in reelles) {
-        if (o.z <= 0) continue;
-        final w = o.poids * o.z;
+        if (o.valence <= 0) continue;
+        final w = o.poids * o.valence;
         num += w * o.vecteur[idx];
         den += w;
       }
@@ -304,13 +384,11 @@ class ModelePalaisV3 {
         confiance[axe] = (1.0 - math.exp(-nF / 4.0)).clamp(0.0, 1.0);
         connus.add(axe);
       } else if (nF > 0) {
-        // Cas où toutes les dégustations de cette famille ont z <= 0 : éviter « inconnu » sur un onglet débloqué.
-        // On s'écarte doucement de la moyenne des vins peu aimés depuis le prior de famille.
         final prior = priorAxe(famille, axe);
         var numNeg = 0.0;
         var denNeg = 0.0;
         for (final o in reelles) {
-          final w = o.poids * math.max(0.2, -o.z);
+          final w = o.poids * math.max(0.2, -o.valence);
           numNeg += w * o.vecteur[idx];
           denNeg += w;
         }
@@ -334,24 +412,43 @@ class ModelePalaisV3 {
       }
     }
 
+    final zonesPoles = ExtracteurDePoles.zonesDepuisPoles(famille, poles);
     return PalaisDeFamille(
       famille: famille.familleV2,
       valeurs: valeurs,
       confiance: confiance,
       connus: connus,
-      zones: (famille == FamilleV3.rouge || famille == FamilleV3.blancSec)
-          ? (v2?.zones ?? const {})
-          : const {},
+      zones: zonesPoles.isNotEmpty
+          ? zonesPoles
+          : ((famille == FamilleV3.rouge || famille == FamilleV3.blancSec)
+              ? (v2?.zones ?? const {})
+              : const {}),
     );
   }
 
-  /// Entraîne l'ensemble du modèle Palais V3 de façon pure et déterministe (< 1 ms pour 500 dégustations).
+  /// Construit un [PalaisDeFamille] ciblé sur un [PoleDePlaisir] particulier (affichage Facettes sur le radar).
+  PalaisDeFamille palaisDuPole(PoleDePlaisir pole) {
+    final axes = axesDeFamilleV3(pole.famille);
+    final valeurs = <String, double>{
+      for (final axe in axes) axe: pole.centre.surAxe(axe),
+    };
+    final conf = (1.0 - math.exp(-pole.masse / 2.2)).clamp(0.25, 1.0);
+    return PalaisDeFamille(
+      famille: pole.famille.familleV2,
+      valeurs: valeurs,
+      confiance: {for (final axe in axes) axe: conf},
+      connus: axes.toSet(),
+    );
+  }
+
+  /// Entraîne le modèle complet Palais V4 en une passe (< 5 ms).
   factory ModelePalaisV3.entrainer({
     TasteProfile? profil,
     List<TastingEntry> journal = const [],
     List<ComparaisonV3> comparaisons = const [],
     List<Bottle> bouteillesCave = const [],
     ReperesBoissons? reperesBoissons,
+    List<AffiniteCritique> critiquesJumeaux = const [],
     String? ownerId,
     DateTime? maintenant,
   }) {
@@ -360,7 +457,7 @@ class ModelePalaisV3 {
       for (final e in journal)
         if (e.isUsableForTasteModel && e.displayRating != null) e,
     ];
-    final calibration = CalibrationUtilisateur.calculer(utilisables);
+    final calibration = CalibrationUtilisateur.calculer(utilisables, maintenant: ref);
 
     final obsParFamille = <FamilleV3, List<_ObservationV3>>{
       for (final f in FamilleV3.values) f: <_ObservationV3>[],
@@ -372,24 +469,21 @@ class ModelePalaisV3 {
       for (final f in FamilleV3.values) f: 0,
     };
 
-    final statsSignatures = <SignatureStylistique, _StatsBetaBinomial>{};
-    final statsCepages = <String, _StatsBetaBinomial>{};
-    final statsRegions = <String, _StatsBetaBinomial>{};
-    final statsProducteurs = <String, _StatsBetaBinomial>{};
-
     final toutesReelles = <_ObservationV3>[];
 
     for (final e in utilisables) {
       final vec = VecteurVinV3.depuisDegustation(e);
       if (vec == null) continue;
-      final z = calibration.zScorePour(e);
+      final v = calibration.valencePour(e);
+      final zRel = calibration.zScorePour(e);
       final w = CalibrationUtilisateur.poidsObservation(e, maintenant: ref);
       final sigs = SignatureStylistique.depuisDegustation(e, evolutionSur10: vec.evolution);
 
       final titre = _titreDegustation(e);
       final obs = _ObservationV3(
         vecteur: vec,
-        z: z,
+        valence: v,
+        zRelatif: zRel,
         poids: w,
         titre: titre,
         noteReelle: e.displayRating,
@@ -406,32 +500,7 @@ class ModelePalaisV3 {
       comptes[vec.famille] = (comptes[vec.famille] ?? 0) + 1;
       toutesReelles.add(obs);
 
-      // Accumulateurs Beta-Binomial.
-      for (final s in sigs) {
-        statsSignatures.putIfAbsent(s, _StatsBetaBinomial.new).ajouter(w, z);
-      }
-      final vusCep = <String>{};
-      for (final c in obs.cepages) {
-        final cle = _cleTexte(c);
-        if (cle.isNotEmpty && vusCep.add(cle)) {
-          statsCepages.putIfAbsent(cle, _StatsBetaBinomial.new).ajouter(w, z);
-        }
-      }
-      final vusReg = <String>{};
-      for (final r in [obs.region, obs.appellation]) {
-        final cle = _cleTexte(r);
-        if (cle.isNotEmpty && vusReg.add(cle)) {
-          statsRegions.putIfAbsent(cle, _StatsBetaBinomial.new).ajouter(w, z);
-        }
-      }
-      final cleProd = _cleTexte(obs.producteur);
-      if (cleProd.isNotEmpty) {
-        statsProducteurs.putIfAbsent(cleProd, _StatsBetaBinomial.new).ajouter(w, z);
-      }
-
-      // Signaux directionnels JAR (`trop` / `juste` / `pas_assez`) stockés séparément des observations
-      // réelles : n'inversent jamais la note du vin goûté, ne gonflent pas la confiance, ne fuient pas
-      // dans la LOO, et décroissent proportionnellement au poids temporel `w` (sans plancher 0.4).
+      // Signaux directionnels JAR (`trop` / `juste` / `pas_assez`).
       final jugements = _extraireJugements(e.sensorySignals);
       final critiquesDeg = <(int, int)>[];
       for (final j in jugements.entries) {
@@ -457,12 +526,79 @@ class ModelePalaisV3 {
           axesExclus: dir == 0 ? const <int>{} : axesCritiques,
           direction: dir,
           poids: w,
-          zReel: z,
+          valenceReelle: v,
         ));
       }
     }
 
-    // Moyennes globales transversales apprises sur les autres familles (pour partial pooling).
+    // Duels multimodaux (`lesDeux` / `aucun`) → ancres virtuelles légères qui s'effacent
+    // naturellement à mesure que les vraies dégustations s'accumulent.
+    final survieAncresDuel = math.exp(-toutesReelles.length / 8.0);
+    if (survieAncresDuel >= 0.08) {
+      for (final c in comparaisons) {
+        if (c.issue == IssueDuel.lesDeux) {
+          final w = 0.70 * c.weight * survieAncresDuel;
+          obsParFamille[c.famille]!.add(_ObservationV3(
+            vecteur: c.winnerVector,
+            valence: 1.15,
+            zRelatif: 1.0,
+            poids: w,
+            estVirtuel: true,
+          ));
+          obsParFamille[c.famille]!.add(_ObservationV3(
+            vecteur: c.loserVector,
+            valence: 1.15,
+            zRelatif: 1.0,
+            poids: w,
+            estVirtuel: true,
+          ));
+        } else if (c.issue == IssueDuel.aucun) {
+          final w = 0.60 * c.weight * survieAncresDuel;
+          obsParFamille[c.famille]!.add(_ObservationV3(
+            vecteur: c.winnerVector,
+            valence: -1.0,
+            zRelatif: -1.0,
+            poids: w,
+            estVirtuel: true,
+          ));
+          obsParFamille[c.famille]!.add(_ObservationV3(
+            vecteur: c.loserVector,
+            valence: -1.0,
+            zRelatif: -1.0,
+            poids: w,
+            estVirtuel: true,
+          ));
+        }
+      }
+    }
+
+    // Taux de base d'appréciation par famille (rétracté vers le taux de base utilisateur).
+    final tauxBaseParFamille = <FamilleV3, double>{};
+    for (final f in FamilleV3.values) {
+      final reellesF = [
+        for (final o in obsParFamille[f]!)
+          if (!o.estVirtuel) (o.poids, o.valence),
+      ];
+      tauxBaseParFamille[f] = calibration.tauxAimePourFamille(reellesF);
+    }
+
+    // Extraction des Pôles de Plaisir multimodaux par famille (sur observations positives).
+    final polesParFamille = <FamilleV3, List<PoleDePlaisir>>{};
+    for (final f in FamilleV3.values) {
+      final positives = [
+        for (final o in obsParFamille[f]!)
+          if (o.valence > 0.10)
+            ObservationPole(
+              vecteur: o.vecteur,
+              poids: o.poids,
+              valence: o.valence,
+              titre: o.titre,
+            ),
+      ];
+      polesParFamille[f] = ExtracteurDePoles.extraire(f, positives, maxPoles: 4);
+    }
+
+    // Moyennes globales transversales (uniquement fraîcheur & évolution — jamais boisé/tanins/douceur).
     final moyennesTransversales = <FamilleV3, Map<String, double>>{};
     for (final cible in FamilleV3.values) {
       final parAxe = <String, double>{};
@@ -472,8 +608,8 @@ class ModelePalaisV3 {
         var den = 0.0;
         for (final o in toutesReelles) {
           if (o.vecteur.famille == cible) continue;
-          if (o.z <= 0) continue;
-          final poids = o.poids * o.z;
+          if (o.valence <= 0) continue;
+          final poids = o.poids * o.valence;
           num += poids * o.vecteur[idx];
           den += poids;
         }
@@ -484,18 +620,26 @@ class ModelePalaisV3 {
       moyennesTransversales[cible] = parAxe;
     }
 
-    // 4 termes d'équilibre (régression ridge 1D sur résidus leave-one-out).
+    // Stage 2 : calcul des résidus LOO de l'étage 1 pour :
+    // (a) 4 termes d'équilibre (régression ridge 1D),
+    // (b) effets résiduels Signatures, Cépages, Régions/Appellations et Producteurs (anti-double-comptage).
     final betas = List<double>.filled(4, 0.0);
     final betasActifs = List<bool>.filled(4, false);
     final numK = List<double>.filled(4, 0.0);
     final denK = List<double>.filled(4, 0.0);
+
+    final statsSignatures = <SignatureStylistique, _StatsResidu>{};
+    final statsCepages = <String, _StatsResidu>{};
+    final statsRegions = <String, _StatsResidu>{};
+    final statsProducteurs = <String, _StatsResidu>{};
 
     for (final fam in FamilleV3.values) {
       final liste = obsParFamille[fam]!;
       for (var idxObs = 0; idxObs < liste.length; idxObs++) {
         final obs = liste[idxObs];
         if (obs.estVirtuel) continue;
-        // Prédiction de voisinage leave-one-out pour obtenir un résidu non biaisé.
+
+        // Prédiction LOO de voisinage de l'étage 1.
         var numV = 0.0;
         var mV = 0.0;
         for (var j = 0; j < liste.length; j++) {
@@ -504,71 +648,122 @@ class ModelePalaisV3 {
           final k = noyauRbf(obs.vecteur, autre.vecteur);
           if (k < 1e-4) continue;
           mV += autre.poids * k;
-          numV += autre.poids * k * autre.z;
+          numV += autre.poids * k * autre.valence;
         }
-        final deltaLoo = numV / (0.8 + mV);
-        final residu = obs.z - deltaLoo;
-        final interactions = termesEquilibre(obs.vecteur);
+        final predLoo = numV / (0.45 + mV);
+        final residu = (obs.valence - predLoo).clamp(-2.5, 2.5);
+
+        final t = termesEquilibre(obs.vecteur);
         for (var k = 0; k < 4; k++) {
-          final ik = interactions[k];
-          if (ik <= 0.0) continue;
-          numK[k] += obs.poids * ik * residu;
-          denK[k] += obs.poids * ik * ik;
+          if (t[k] <= 0.0) continue;
+          numK[k] += obs.poids * t[k] * residu;
+          denK[k] += obs.poids * t[k] * t[k];
+        }
+
+        // Accumulateurs résiduels hiérarchiques (zéro double-comptage avec l'étage 1).
+        for (final s in obs.signatures) {
+          statsSignatures.putIfAbsent(s, _StatsResidu.new).ajouter(obs.poids, residu, obs.valence);
+        }
+        final vusCep = <String>{};
+        for (final c in obs.cepages) {
+          final cle = _normaliserCepage(c);
+          if (cle.isNotEmpty && vusCep.add(cle)) {
+            statsCepages.putIfAbsent(cle, _StatsResidu.new).ajouter(obs.poids, residu, obs.valence);
+          }
+        }
+        final vusReg = <String>{};
+        for (final r in [obs.region, obs.appellation]) {
+          final cle = _cleTexte(r);
+          if (cle.isNotEmpty && vusReg.add(cle)) {
+            statsRegions.putIfAbsent(cle, _StatsResidu.new).ajouter(obs.poids, residu, obs.valence);
+          }
+        }
+        final cleProd = _cleTexte(obs.producteur);
+        if (cleProd.isNotEmpty) {
+          statsProducteurs.putIfAbsent(cleProd, _StatsResidu.new).ajouter(obs.poids, residu, obs.valence);
         }
       }
     }
-    const double lambdaRidge = 0.5;
+    const lambdaRidge = 2.0;
     for (var k = 0; k < 4; k++) {
-      if (denK[k] >= 0.5) {
-        betas[k] = (numK[k] / (lambdaRidge + denK[k])).clamp(-1.2, 0.4);
+      if (denK[k] >= 0.25) {
+        betas[k] = (numK[k] / (denK[k] + lambdaRidge)).clamp(-2.5, 1.5);
         betasActifs[k] = true;
       }
     }
 
-    // Aversions progressives réversibles.
-    final declarees = profil != null ? Aversion.lire(profil.dislikedCharacteristics) : const <Aversion>{};
+    // Aversions progressives réversibles (globales + par famille pour le boisé).
     final aversionsMap = <Aversion, AversionAttenuee>{};
-    for (final a in declarees) {
-      var contradictions = 0.0;
-      var nbVins = 0;
-      for (final o in toutesReelles) {
-        if (o.z < 0.8) continue;
+    final aversionsParFamille = <(Aversion, FamilleV3), AversionAttenuee>{};
+    final declarees = profil != null ? Aversion.lire(profil.dislikedCharacteristics) : const <Aversion>{};
+
+    for (final av in declarees) {
+      const beta0 = 6.0;
+      var contradictionsGlobales = 0.0;
+      var nbVinsGlob = 0;
+      final contraParFam = <FamilleV3, double>{};
+      final nbParFam = <FamilleV3, int>{};
+
+      for (final obs in toutesReelles) {
+        if (obs.valence < 0.75) continue;
         // Un liquoreux/muté aimé (Sauternes, Porto) ne doit jamais éroder une aversion au sucre sur les secs.
-        if (a == Aversion.douceur && o.vecteur.famille == FamilleV3.doux) continue;
-        final part = _partAversionPourVecteur(a, o.vecteur, alcoholPct: o.alcoholPct);
+        if (av == Aversion.douceur && obs.vecteur.famille == FamilleV3.doux) continue;
+        final part = _partAversionPourVecteur(av, obs.vecteur, alcoholPct: obs.alcoholPct);
         if (part >= 0.6) {
-          contradictions += o.poids;
-          nbVins++;
+          contradictionsGlobales += obs.poids;
+          nbVinsGlob++;
+          contraParFam[obs.vecteur.famille] = (contraParFam[obs.vecteur.famille] ?? 0.0) + obs.poids;
+          nbParFam[obs.vecteur.famille] = (nbParFam[obs.vecteur.famille] ?? 0) + 1;
         }
       }
-      const beta0 = 6.0;
-      aversionsMap[a] = AversionAttenuee(
-        aversion: a,
+
+      aversionsMap[av] = AversionAttenuee(
+        aversion: av,
         declaree: true,
-        contradictions: contradictions,
-        nbVinsContradictoires: nbVins,
-        // Nettement contredite (le seuil où le Profil propose de l'assouplir) : elle ne compte plus. Trois Bandol
-        // et Syrah notés 9,5 laissaient encore les deux tiers du malus « tanins » (Flavien, 12/12).
-        facteurAttenuation: contradictions >= AversionAttenuee.seuilDeContradiction ? 0.0 : beta0 / (beta0 + contradictions),
+        contradictions: contradictionsGlobales,
+        nbVinsContradictoires: nbVinsGlob,
+        facteurAttenuation: contradictionsGlobales >= AversionAttenuee.seuilDeContradiction
+            ? 0.0
+            : beta0 / (beta0 + contradictionsGlobales),
       );
+
+      // Pour le boisé, l'atténuation est suivie par famille (aimer les rouges boisés lève
+      // le malus bois sur les rouges sans imposer le bois sur les blancs).
+      if (av == Aversion.boise) {
+        for (final f in FamilleV3.values) {
+          final cf = contraParFam[f] ?? 0.0;
+          final nf = nbParFam[f] ?? 0;
+          aversionsParFamille[(av, f)] = AversionAttenuee(
+            aversion: av,
+            declaree: true,
+            contradictions: cf,
+            nbVinsContradictoires: nf,
+            facteurAttenuation: cf >= AversionAttenuee.seuilDeContradiction ? 0.0 : beta0 / (beta0 + cf),
+          );
+        }
+      }
     }
 
-    // Bradley-Terry par famille.
+    // Bradley-Terry directionnel par famille (les issues `lesDeux` / `aucun` sont déjà en ancres multimodales).
     final btParFamille = <FamilleV3, ModeleBradleyTerry>{};
     for (final f in FamilleV3.values) {
-      final comps = [for (final c in comparaisons) if (c.famille == f) c];
+      final comps = [for (final c in comparaisons) if (c.famille == f && c.issue == IssueDuel.aGagne) c];
       if (comps.isNotEmpty) {
         btParFamille[f] = ModeleBradleyTerry.entrainer(comps);
       }
     }
 
     final priorCave = PriorDeCave.depuisBouteilles(bouteillesCave, maintenant: ref, ownerId: ownerId);
+    final autoCal = AutoCalibrationPalais.calculer(utilisables, seuilAime: calibration.seuilAime);
+    final jumeauxActifs = [for (final c in critiquesJumeaux) if (c.estJumeau) c];
 
     return ModelePalaisV3._(
       profil: profil,
       calibration: calibration,
       comptesParFamille: comptes,
+      tauxBaseParFamille: tauxBaseParFamille,
       observationsParFamille: obsParFamille,
+      polesParFamille: polesParFamille,
       jarParFamille: jarParFamille,
       bradleyTerryParFamille: btParFamille,
       moyennesGlobalesTransversales: moyennesTransversales,
@@ -579,9 +774,12 @@ class ModelePalaisV3 {
       statsRegions: statsRegions,
       statsProducteurs: statsProducteurs,
       aversions: aversionsMap,
+      aversionsParFamille: aversionsParFamille,
       priorCave: priorCave,
       reperesBoissons: reperesBoissons ?? profil?.reperesBoissons,
       nbVraiesDegustations: toutesReelles.length,
+      critiquesJumeaux: jumeauxActifs,
+      autoCalibration: autoCal,
     );
   }
 
@@ -609,8 +807,23 @@ class ModelePalaisV3 {
     return [i1, i2, i3, i4];
   }
 
+  static double _sigmoid(double x) {
+    if (x >= 20) return 1.0;
+    if (x <= -20) return 0.0;
+    return 1.0 / (1.0 + math.exp(-x));
+  }
+
+  static double _logit(double p) {
+    final pc = p.clamp(0.02, 0.98);
+    return math.log(pc / (1.0 - pc));
+  }
+
   /// Évalue un [MenuWine] (carte de restaurant ou cave présentée à table).
-  ResultatV3? evaluerMenuWine(MenuWine wine, {DateTime? le}) {
+  ResultatV3? evaluerMenuWine(
+    MenuWine wine, {
+    DateTime? le,
+    ContexteDegustation contexte = ContexteDegustation.neutre,
+  }) {
     if (!estRenseigne) return null;
     final vec = VecteurVinV3.depuisVinDeCarte(wine, le: le);
     if (vec == null || !aDesSignauxPourFamille(vec.famille)) return null;
@@ -623,11 +836,16 @@ class ModelePalaisV3 {
       appellation: wine.appellation,
       producteur: wine.producer,
       alcoholPct: wine.alcoholPct,
+      contexte: contexte,
     );
   }
 
   /// Évalue un [Wine] de cave ou scanné (inclut les vins mutés / fortifiés comme Porto & Sherry).
-  ResultatV3? evaluerWine(Wine wine, {DateTime? le}) {
+  ResultatV3? evaluerWine(
+    Wine wine, {
+    DateTime? le,
+    ContexteDegustation contexte = ContexteDegustation.neutre,
+  }) {
     if (!estRenseigne) return null;
     final menuWine = CarteDeLaCave.depuisLeVin(wine, id: wine.id, annee: le?.year);
     final vec = VecteurVinV3.depuisVin(wine, le: le) ?? VecteurVinV3.depuisVinDeCarte(menuWine, le: le);
@@ -641,22 +859,27 @@ class ModelePalaisV3 {
       appellation: wine.appellation,
       producteur: wine.producer,
       alcoholPct: wine.alcoholPct,
+      criticScores: wine.criticScores,
+      contexte: contexte,
     );
   }
 
-  /// Noyau RBF sur tous les axes actifs SAUF [axeExclu] (pour les signaux directionnels JAR).
+  /// Noyau RBF sur tous les axes actifs SAUF [axesExclus] (pour les signaux directionnels JAR).
   static double _noyauRbfAutresAxes(VecteurVinV3 a, VecteurVinV3 b, Set<int> axesExclus) {
     final actifs = indicesActifsDeFamilleV3(a.famille);
     var dist2 = 0.0;
+    var comptes = 0;
     for (final idx in actifs) {
       if (axesExclus.contains(idx)) continue;
       final d = (a[idx] - b[idx]) / longueursRbf[idx];
       dist2 += d * d;
+      comptes++;
     }
+    if (comptes == 0) return 1.0;
     return math.exp(-0.5 * dist2);
   }
 
-  /// Évaluation cœur sur un [VecteurVinV3] et ses métadonnées.
+  /// Évaluation probabiliste calibrée & multimodale sur un vecteur candidat et ses métadonnées.
   ResultatV3 evaluer({
     required VecteurVinV3 vecteur,
     Set<SignatureStylistique> signatures = const {},
@@ -665,32 +888,39 @@ class ModelePalaisV3 {
     String? appellation,
     String? producteur,
     double? alcoholPct,
+    List<CriticScore> criticScores = const [],
+    ContexteDegustation contexte = ContexteDegustation.neutre,
   }) {
-    final raisons = <RaisonDuScore>[];
-
-    double arrondirDemi(double x) => (x * 2.0).round() / 2.0;
-
-    void compter(double rawPoints, String phrase) {
-      final pts = arrondirDemi(rawPoints);
-      if (pts == 0.0) return;
-      raisons.add(RaisonDuScore(phrase, pts));
+    // Chaque contribution est accumulée en log-odds `deltaEta` puis projetée exactement
+    // sur les points de pourcentage (via le théorème des accroissements finis de la sigmoïde).
+    final contribsEta = <(String phrase, double deltaEta)>[];
+    void compterEta(double deltaEta, String phrase) {
+      if (deltaEta.abs() < 0.03) return;
+      contribsEta.add((phrase, deltaEta));
     }
 
-    // ── 1. Noyau RBF conjoint 6D (observations réelles uniquement → confiance & LOO propres) ──
+    // ── 1. Étage 1 : Voisinage RBF local + variance aléatoire locale ─────────
     final obsFamille = _observationsParFamille[vecteur.famille] ?? const <_ObservationV3>[];
     var masse = 0.0;
+    var masseReelle = 0.0;
     var numVoisin = 0.0;
-    // (observation, signe +1/-1 de o.z, score de pertinence pour citation « Proche de {vin} »)
+    var nbProches = 0;
     final topVoisins = <(_ObservationV3, double, double)>[];
     final typeCand = _typePourFamille(vecteur.famille);
     final cepagesCand = _cepagesEffectifs(cepages, appellation: appellation, region: region, type: typeCand);
+    final poidsLocaux = <(double wk, double val)>[];
 
     for (final o in obsFamille) {
       final k = noyauRbf(vecteur, o.vecteur);
       if (k < 1e-4) continue;
       final wk = o.poids * k;
       masse += wk;
-      numVoisin += wk * o.z;
+      if (!o.estVirtuel) {
+        masseReelle += wk;
+        if (k >= 0.25) nbProches++;
+        poidsLocaux.add((wk, o.valence));
+      }
+      numVoisin += wk * o.valence;
       if (o.titre != null && o.titre!.isNotEmpty) {
         final affinite = _affinitePourCitation(
           k: k,
@@ -701,31 +931,65 @@ class ModelePalaisV3 {
           typeFamille: typeCand,
         );
         if (affinite > 0) {
-          topVoisins.add((o, wk * o.z, affinite * k * k * o.poids * o.z.abs()));
+          topVoisins.add((o, wk * o.valence, affinite * k * k * o.poids * o.valence.abs()));
         }
       }
     }
 
-    final confiance = 1.0 - math.exp(-masse / 1.8);
-    final deltaVoisin = obsFamille.isEmpty ? 0.0 : numVoisin / (0.8 + masse);
+    final confEpistemique = 1.0 - math.exp(-masse / 1.8);
+    final deltaVoisin = obsFamille.isEmpty ? 0.0 : numVoisin / (0.45 + masse);
+
+    // Incertitude aléatoire : variance locale pondérée des valences dans le voisinage.
+    var varAlea = 0.35; // bruit de base d'une dégustation
+    if (masseReelle > 0.25 && poidsLocaux.length >= 2) {
+      final moyLoc = poidsLocaux.fold<double>(0.0, (s, p) => s + p.$1 * p.$2) / masseReelle;
+      var sumSq = 0.0;
+      for (final (wk, val) in poidsLocaux) {
+        final d = val - moyLoc;
+        sumSq += wk * d * d;
+      }
+      // Rétraction bayésienne vers le bruit de base (force 1.0).
+      varAlea = (1.0 * 0.35 + sumSq) / (1.0 + masseReelle);
+    }
+    final sigmaAlea = math.sqrt(varAlea);
+
+    // ── 1a. Pôles de Plaisir multimodaux (Log-Sum-Exp) ───────────────────────
+    final poles = _polesParFamille[vecteur.famille] ?? const <PoleDePlaisir>[];
+    final evalPoles = ExtracteurDePoles.evaluerLogSumExp(vecteur, poles);
+    final poleMatch = evalPoles.affiniteMax >= 0.48 ? evalPoles.meilleur : null;
 
     if (masse > 0.05) {
-      final ptsVoisin = (22.0 * deltaVoisin).clamp(-30.0, 26.0);
+      // Conversion valence -> log-odds (pente calibrée 1.80, contraction épistémique assurée par MacKay).
+      final etaVoisin = (1.80 * deltaVoisin).clamp(-3.2, 2.8);
       topVoisins.sort((a, b) => b.$3.compareTo(a.$3));
-      final phraseVoisin = _phraseVoisinage(topVoisins, ptsVoisin >= 0);
-      compter(ptsVoisin, phraseVoisin);
+      final phraseVoisin = _phraseVoisinage(topVoisins, etaVoisin >= 0, poleMatch: poleMatch);
+      compterEta(etaVoisin, phraseVoisin);
+    }
+
+    // Généralisation multimodale en zone clairsemée : si un pôle de plaisir correspond bien
+    // et que le voisinage local n'est pas mitigé/négatif, comble le déficit de densité en 6D sans double-compter.
+    if (poleMatch != null && evalPoles.valence > 0.25 && deltaVoisin >= 0.05 && confEpistemique < 0.78) {
+      final etaPole = (0.65 * evalPoles.valence * (1.0 - confEpistemique)).clamp(0.0, 0.95);
+      if (etaPole >= 0.08) {
+        compterEta(
+          etaPole,
+          tr(
+            'Dans votre style « {style} »',
+            'Matches your "{style}" style',
+            {'style': poleMatch.libelle},
+          ),
+        );
+      }
     }
 
     // ── 1b. Ajustement directionnel JAR (`trop` / `juste` / `pas_assez`) ────
-    // Déplace la préférence dans la direction indiquée sans jamais inverser la note du vin goûté.
     final jars = _jarParFamille[vecteur.famille] ?? const <_SignalJar>[];
     if (jars.isNotEmpty) {
       var numJar = 0.0;
       var denJar = 0.0;
       for (final j in jars) {
         if (j.direction == 0) {
-          // `'juste'` ne renforce un profil que si le vin n'a pas été globalement rejeté.
-          if (j.zReel < -0.3) continue;
+          if (j.valenceReelle < -0.3) continue;
           final k = noyauRbf(vecteur, j.vecteur);
           if (k < 0.05) continue;
           numJar += j.poids * k * 0.45;
@@ -733,18 +997,14 @@ class ModelePalaisV3 {
         } else {
           final kAutres = _noyauRbfAutresAxes(vecteur, j.vecteur, j.axesExclus);
           if (kAutres < 0.08) continue;
-          // `dir == -1` ('trop') : on veut MOINS sur cet axe ; `dir == +1` ('pas_assez') : PLUS.
           final dx = vecteur[j.axeIndex] - j.vecteur[j.axeIndex];
-          final aligne = dx * j.direction; // > 0 si candidat va dans le sens souhaité
+          final aligne = dx * j.direction;
           double signal;
           if (aligne > 0.3) {
-            // Candidat corrigé dans le sens souhaité → bonus net (pic autour de 1.5–2.5 pts d'axe).
             signal = 1.45 * math.min(1.0, aligne / 2.0) * math.exp(-math.max(0.0, aligne - 3.0) / 3.5);
           } else if (aligne < -0.3) {
-            // Candidat encore plus excessif dans le mauvais sens → malus clair.
             signal = -1.45 * math.min(1.0, (-aligne) / 2.0);
           } else {
-            // Même niveau exact que la bouteille critiquée : légère retenue (-0.25), jamais inversion de note.
             signal = -0.25;
           }
           numJar += j.poids * kAutres * signal;
@@ -752,11 +1012,12 @@ class ModelePalaisV3 {
         }
       }
       if (denJar > 0.05) {
-        final ptsJar = (11.0 * (numJar / (0.8 + denJar))).clamp(-9.0, 9.0);
-        if (ptsJar.abs() >= 0.5) {
-          compter(
-            ptsJar,
-            ptsJar > 0
+        final deltaJar = (numJar / (0.8 + denJar)).clamp(-0.9, 0.9);
+        final etaJar = (0.95 * deltaJar).clamp(-0.95, 0.95);
+        if (etaJar.abs() >= 0.05) {
+          compterEta(
+            etaJar,
+            etaJar > 0
                 ? tr('Mieux dosé selon vos retours de dégustation', 'Better balanced for your tasting feedback')
                 : tr('Un peu trop marqué selon vos retours de dégustation', 'A bit too pronounced for your tasting feedback'),
           );
@@ -764,24 +1025,26 @@ class ModelePalaisV3 {
       }
     }
 
-    // ── 2. Prior (Bradley-Terry + palais déclaré/partial pooling + boissons + cave) ──
-    final poidsPrior = (1.0 - confiance).clamp(0.0, 1.0);
+    // ── 2. Prior (Bradley-Terry + palais déclaré/partial pooling + boissons + cave multimodale) ──
+    final poidsPrior = (1.0 - confEpistemique).clamp(0.0, 1.0);
+    var massePrior = 0.0;
     if (poidsPrior > 0.08) {
-      var ptsPriorTotal = 0.0;
+      var etaPriorBrut = 0.0;
 
-      // 2a. Bradley-Terry (duels de démarrage & comparaisons).
+      // 2a. Bradley-Terry directionnel.
       final bt = _bradleyTerryParFamille[vecteur.famille];
       final aBt = bt != null && bt.nbDuels > 0;
       if (aBt) {
         final uBt = bt.utiliteRelative(vecteur);
-        ptsPriorTotal += (16.0 * uBt).clamp(-14.0, 14.0);
+        etaPriorBrut += (1.35 * uBt).clamp(-1.3, 1.3);
+        massePrior += math.min(1.2, bt.nbDuels * 0.25);
       }
 
-      // 2b. Palais déclaré pur (`palaisDeDepart` manuel uniquement, jamais le journal V2)
-      //     ou partial pooling transversal.
-      ptsPriorTotal += _scorePriorAxes(vecteur, ignorerPalaisDeDepart: aBt);
+      // 2b. Palais déclaré manuel (`palaisDeDepart`) ou partial pooling transversal (fraîcheur/évolution).
+      final ptsAxes = _scorePriorAxes(vecteur, ignorerPalaisDeDepart: aBt);
+      etaPriorBrut += (ptsAxes / 10.0).clamp(-1.0, 0.9);
 
-      // 2c. 3 repères boissons débutant (borné m = 1.5, s'efface à 3 dégustations).
+      // 2c. 3 repères boissons débutant (borné m = 1.5, effacé dès 3 dégustations).
       if (reperesBoissons != null) {
         final wBoiss = reperesBoissons!.poidsEffectif(nbVraiesDegustations);
         if (wBoiss > 0) {
@@ -792,39 +1055,48 @@ class ModelePalaisV3 {
               final ecart = (vecteur.surAxe(e.key) - e.value).abs();
               acc += (2.5 - ecart) * 0.9;
             }
-            ptsPriorTotal += (acc * (wBoiss / ReperesBoissons.poidsMax)).clamp(-6.0, 6.0);
+            etaPriorBrut += ((acc * (wBoiss / ReperesBoissons.poidsMax)).clamp(-6.0, 6.0)) / 10.0;
+            massePrior += 0.3 * (wBoiss / ReperesBoissons.poidsMax);
           }
         }
       }
 
-      // 2d. Prior cave (≥ 4 bouteilles non-cadeaux appartenant à l'utilisateur).
+      // 2d. Prior cave multimodal (compare au cluster de cave le plus proche, jamais à une moyenne écrasée !).
       if (priorCave.actif) {
-        final moyCave = priorCave.moyennesParFamille[vecteur.famille];
-        if (moyCave != null) {
-          final kCave = noyauRbf(vecteur, moyCave);
-          ptsPriorTotal += ((kCave - 0.45) * 8.0).clamp(-4.0, 4.5);
+        final clustersCave = priorCave.clustersParFamille[vecteur.famille];
+        if (clustersCave != null && clustersCave.isNotEmpty) {
+          var kMaxCave = 0.0;
+          for (final c in clustersCave) {
+            final kc = noyauRbf(vecteur, c);
+            if (kc > kMaxCave) kMaxCave = kc;
+          }
+          etaPriorBrut += ((kMaxCave - 0.40) * 0.85).clamp(-0.40, 0.50);
+          massePrior += 0.35 * kMaxCave;
         }
       }
 
-      final ptsPriorPondere = (ptsPriorTotal * poidsPrior).clamp(-14.0, 14.0);
-      if (ptsPriorPondere.abs() >= 0.5) {
-        compter(
-          ptsPriorPondere,
-          ptsPriorPondere >= 0
+      final etaPriorPondere = (etaPriorBrut * poidsPrior).clamp(-1.35, 1.35);
+      if (etaPriorPondere.abs() >= 0.05) {
+        compterEta(
+          etaPriorPondere,
+          etaPriorPondere >= 0
               ? tr('Dans la lignée de votre profil de départ', 'Matches your taste profile')
               : tr('Éloigné de votre profil de départ', 'Further from your taste profile'),
         );
       }
     }
 
-    // ── 2e. Couleurs préférées déclarées (`profil.favoriteTypes`, cohérent avec V2) ──
+    // ── 2e. Couleurs préférées déclarées (`profil.favoriteTypes`) ────────────
     if (profil case final p? when p.favoriteTypes.isNotEmpty) {
       final famillesAimees = <FamilleV3>{};
       for (final ft in p.favoriteTypes) {
         final t = sansAccents(ft).trim();
         if (t.contains('rouge') || t.contains('red')) famillesAimees.add(FamilleV3.rouge);
-        if (t.contains('blanc') || t.contains('white') || t.contains('rose') || t.contains('orange')) {
+        if (t.contains('blanc') || t.contains('white') || t.contains('orange')) {
           famillesAimees.add(FamilleV3.blancSec);
+        }
+        if (t.contains('rose') || t.contains('rosad') || t.contains('rosat')) {
+          famillesAimees.add(FamilleV3.rose);
         }
         if (t.contains('champ') || t.contains('bull') || t.contains('sparkl') || t.contains('efferv')) {
           famillesAimees.add(FamilleV3.bulles);
@@ -835,14 +1107,14 @@ class ModelePalaisV3 {
       }
       if (famillesAimees.isNotEmpty && famillesAimees.length < FamilleV3.values.length) {
         if (famillesAimees.contains(vecteur.famille)) {
-          compter(2.5, tr('Dans vos couleurs préférées', 'Among your favourite wine styles'));
+          compterEta(0.22 * (0.35 + 0.65 * poidsPrior), tr('Dans vos couleurs préférées', 'Among your favourite wine styles'));
         } else if ((comptesParFamille[vecteur.famille] ?? 0) == 0) {
-          compter(-3.5, tr('Hors de vos couleurs habituelles', 'Outside your usual wine styles'));
+          compterEta(-0.35, tr('Hors de vos couleurs habituelles', 'Outside your usual wine styles'));
         }
       }
     }
 
-    // ── 3. 4 termes d'équilibre (interactions) ───────────────────────────────
+    // ── 3. 4 termes d'équilibre (appris sur résidus LOO) ─────────────────────
     final interactions = termesEquilibre(vecteur);
     String phraseEquilibre(int k, bool negatif) => switch ((k, negatif)) {
           (0, true) => tr('Douceur peu soutenue par la fraîcheur', 'Sweetness with little balancing acidity'),
@@ -856,56 +1128,56 @@ class ModelePalaisV3 {
         };
     for (var k = 0; k < 4; k++) {
       if (!_betasActifs[k] || interactions[k] <= 0.05) continue;
-      final ptsK = (12.0 * _betasEquilibre[k] * interactions[k]).clamp(-10.0, 4.0);
-      if (ptsK.abs() >= 0.5) {
-        compter(ptsK, phraseEquilibre(k, ptsK < 0));
+      final etaK = (1.15 * _betasEquilibre[k] * interactions[k]).clamp(-1.05, 0.45);
+      if (etaK.abs() >= 0.05) {
+        compterEta(etaK, phraseEquilibre(k, etaK < 0));
       }
     }
 
-    // ── 4. 7 Signatures stylistiques (Beta-Binomial, plafond cumulé [-10, +8]) ──
+    // ── 4. Étage 2 : Signatures stylistiques (résiduelles, anti-double-comptage) ──
     if (signatures.isNotEmpty) {
       var cumulSig = 0.0;
       SignatureStylistique? principale;
       var meilleurAbs = 0.0;
       for (final s in signatures) {
         final st = _statsSignatures[s];
-        if (st == null || st.n <= 0) continue;
-        final contrib = 10.0 * (st.probabilite - 0.5);
+        if (st == null || st.sumW <= 0) continue;
+        final contrib = (0.65 * st.effet(3.0)).clamp(-0.55, 0.45);
         cumulSig += contrib;
         if (contrib.abs() > meilleurAbs) {
           meilleurAbs = contrib.abs();
           principale = s;
         }
       }
-      final ptsSig = cumulSig.clamp(-10.0, 8.0);
-      if (principale != null && ptsSig.abs() >= 0.5) {
+      final etaSig = cumulSig.clamp(-0.85, 0.65);
+      if (principale != null && etaSig.abs() >= 0.05) {
         final lib = principale.libelle;
-        compter(
-          ptsSig,
-          ptsSig > 0
+        compterEta(
+          etaSig,
+          etaSig > 0
               ? tr('Style « {style} » souvent apprécié', '"{style}" style you often enjoy', {'style': lib})
               : tr('Style « {style} » moins dans vos habitudes', '"{style}" style less to your taste', {'style': lib}),
         );
       }
     }
 
-    // ── 5. Cépage, Région / Appellation et Producteur (Beta-Binomial) ────────
-    // Cépage (max [-6, +6])
-    double? meilleurCepPts;
+    // ── 5. Étage 2 : Cépage, Région / Appellation et Producteur (résiduels) ──
+    // Cépage
+    double? meilleurCepEta;
     String? meilleurCepNom;
     for (final c in cepages) {
-      final st = _statsCepages[_cleTexte(c)];
-      if (st == null || st.n <= 0) continue;
-      final pts = (10.0 * (st.probabilite - 0.5)).clamp(-6.0, 6.0);
-      if (meilleurCepPts == null || pts.abs() > meilleurCepPts.abs()) {
-        meilleurCepPts = pts;
+      final st = _statsCepages[_normaliserCepage(c)];
+      if (st == null || st.sumW <= 0) continue;
+      final eta = (0.65 * st.effet(3.5)).clamp(-0.55, 0.55);
+      if (meilleurCepEta == null || eta.abs() > meilleurCepEta.abs()) {
+        meilleurCepEta = eta;
         meilleurCepNom = c.trim();
       }
     }
-    if (meilleurCepPts != null && meilleurCepNom != null && meilleurCepPts.abs() >= 0.5) {
-      compter(
-        meilleurCepPts,
-        meilleurCepPts > 0
+    if (meilleurCepEta != null && meilleurCepNom != null && meilleurCepEta.abs() >= 0.05) {
+      compterEta(
+        meilleurCepEta,
+        meilleurCepEta > 0
             ? tr('{cepage}, un cépage qui vous réussit', '{cepage}, a grape you often enjoy', {'cepage': meilleurCepNom})
             : tr('{cepage}, moins souvent à votre goût', '{cepage}, less often to your taste', {'cepage': meilleurCepNom}),
       );
@@ -914,29 +1186,30 @@ class ModelePalaisV3 {
         final propre = fav.trim();
         if (propre.isEmpty) continue;
         if (cepages.any((c) => _cleTexte(c).contains(_cleTexte(propre)))) {
-          compter(3.0, tr('{cepage}, l\'un de vos cépages préférés', '{cepage}, one of your favourite grapes', {'cepage': propre}));
+          compterEta(0.25 * (0.4 + 0.6 * poidsPrior),
+              tr('{cepage}, l\'un de vos cépages préférés', '{cepage}, one of your favourite grapes', {'cepage': propre}));
           break;
         }
       }
     }
 
-    // Région / Appellation (max [-5, +5])
-    double? meilleurRegPts;
+    // Région / Appellation
+    double? meilleurRegEta;
     String? meilleurRegNom;
     for (final r in [appellation, region]) {
       if (r == null || r.trim().isEmpty) continue;
       final st = _statsRegions[_cleTexte(r)];
-      if (st == null || st.n <= 0) continue;
-      final pts = (10.0 * (st.probabilite - 0.5)).clamp(-5.0, 5.0);
-      if (meilleurRegPts == null || pts.abs() > meilleurRegPts.abs()) {
-        meilleurRegPts = pts;
+      if (st == null || st.sumW <= 0) continue;
+      final eta = (0.60 * st.effet(3.5)).clamp(-0.50, 0.50);
+      if (meilleurRegEta == null || eta.abs() > meilleurRegEta.abs()) {
+        meilleurRegEta = eta;
         meilleurRegNom = r.trim();
       }
     }
-    if (meilleurRegPts != null && meilleurRegNom != null && meilleurRegPts.abs() >= 0.5) {
-      compter(
-        meilleurRegPts,
-        meilleurRegPts > 0
+    if (meilleurRegEta != null && meilleurRegNom != null && meilleurRegEta.abs() >= 0.05) {
+      compterEta(
+        meilleurRegEta,
+        meilleurRegEta > 0
             ? tr('{region}, un terroir qui vous réussit', '{region}, a region you often enjoy', {'region': meilleurRegNom})
             : tr('{region}, moins souvent à votre goût', '{region}, less often to your taste', {'region': meilleurRegNom}),
       );
@@ -946,22 +1219,23 @@ class ModelePalaisV3 {
         final propre = fav.trim();
         if (propre.isEmpty) continue;
         if (regTexte.contains(_cleTexte(propre))) {
-          compter(3.0, tr('{region}, l\'une de vos régions préférées', '{region}, one of your favourite regions', {'region': propre}));
+          compterEta(0.25 * (0.4 + 0.6 * poidsPrior),
+              tr('{region}, l\'une de vos régions préférées', '{region}, one of your favourite regions', {'region': propre}));
           break;
         }
       }
     }
 
-    // Producteur (actif dès N_p >= 1.5, max [-6, +7])
+    // Producteur (actif dès sumW >= 1.5)
     if (producteur != null && producteur.trim().isNotEmpty) {
       final st = _statsProducteurs[_cleTexte(producteur)];
-      if (st != null && st.n >= 1.5) {
-        final pts = (12.0 * (st.probabilite - 0.5)).clamp(-6.0, 7.0);
-        if (pts.abs() >= 0.5) {
+      if (st != null && st.sumW >= 1.5) {
+        final eta = (0.80 * st.effet(2.5)).clamp(-0.65, 0.70);
+        if (eta.abs() >= 0.05) {
           final nom = producteur.trim();
-          compter(
-            pts,
-            pts > 0
+          compterEta(
+            eta,
+            eta > 0
                 ? tr('{domaine}, un domaine que vous appréciez', '{domaine}, a producer you enjoy', {'domaine': nom})
                 : tr('{domaine}, moins convaincant dans votre journal', '{domaine}, less convincing in your journal', {'domaine': nom}),
           );
@@ -969,18 +1243,21 @@ class ModelePalaisV3 {
       }
     }
 
-    // ── 6. Aversions progressives réversibles ────────────────────────────────
-    for (final att in aversions.values) {
+    // ── 6. Aversions progressives réversibles (par famille pour le boisé) ────
+    for (final av in aversions.keys) {
+      final att = av == Aversion.boise
+          ? (_aversionsParFamille[(av, vecteur.famille)] ?? aversions[av]!)
+          : aversions[av]!;
       final part = _partAversionPourVecteur(att.aversion, vecteur, alcoholPct: alcoholPct);
       if (part <= 0.0) continue;
-      final plafondAversion = switch (att.aversion) {
-        Aversion.tanins || Aversion.boise => 25.0,
-        Aversion.acidite || Aversion.douceur => 20.0,
-        Aversion.alcool => 15.0,
+      final plafondEta = switch (att.aversion) {
+        Aversion.tanins || Aversion.boise => 2.2,
+        Aversion.acidite || Aversion.douceur => 1.8,
+        Aversion.alcool => 1.35,
       };
-      final malus = -plafondAversion * part * att.facteurAttenuation;
-      if (malus <= -0.5) {
-        compter(malus, _phraseAversion(att.aversion, part));
+      final malusEta = -plafondEta * part * att.facteurAttenuation;
+      if (malusEta <= -0.05) {
+        compterEta(malusEta, _phraseAversion(att.aversion, part));
       }
     }
 
@@ -992,42 +1269,148 @@ class ModelePalaisV3 {
       final survie = ReperesBoissons.facteurSurvie(nbVraiesDegustations);
       if (survie > 0) {
         final part = Aversion.tanins.partDansLeVin(vecteur.tanins, rouge: true);
-        final malusDoux = -5.0 * part * reperesBoissons!.soupconAversionTanins * survie;
-        if (malusDoux <= -0.5) {
-          compter(malusDoux, tr('Tanins un peu fermes par rapport à vos repères de départ', 'Firm tannins relative to your starting preferences'));
+        final malusDoux = -0.45 * part * reperesBoissons!.soupconAversionTanins * survie;
+        if (malusDoux <= -0.05) {
+          compterEta(malusDoux, tr('Tanins un peu fermes par rapport à vos repères de départ', 'Firm tannins relative to your starting preferences'));
         }
       }
     }
 
-    // Fusionner les raisons identiques tout en préservant l'invariant exact `70 + sum == brut`.
-    final parPhrase = <String, double>{};
-    for (final r in raisons) {
-      parPhrase[r.phrase] = (parPhrase[r.phrase] ?? 0.0) + r.points;
+    // ── 6b. Qualité intrinsèque via Critique Jumeau (Palais V4 · Vague 3) ────
+    if (critiquesJumeaux.isNotEmpty && criticScores.isNotEmpty) {
+      AffiniteCritique? meilleurJumeau;
+      CriticScore? meilleureNote;
+      double? noteNorm;
+      for (final cs in criticScores) {
+        final nomCrit = CritiqueJumeau.normaliserNomCritique(cs.source);
+        if (nomCrit.isEmpty) continue;
+        final note = CritiqueJumeau.normaliserNoteCritique(cs.score);
+        if (note == null) continue;
+        for (final jum in critiquesJumeaux) {
+          if (jum.critique == nomCrit) {
+            if (meilleurJumeau == null || jum.spearmanRho > meilleurJumeau.spearmanRho) {
+              meilleurJumeau = jum;
+              meilleureNote = cs;
+              noteNorm = note;
+            }
+          }
+        }
+      }
+      if (meilleurJumeau != null && meilleureNote != null && noteNorm != null) {
+        final deltaQualite = ((noteNorm - 88.0) / 6.0).clamp(-1.2, 1.5);
+        final poidsJumeau = ((meilleurJumeau.spearmanRho - 0.35) / 0.65).clamp(0.15, 1.0) *
+            math.min(1.0, meilleurJumeau.vinsCommuns / 10.0);
+        final etaCrit = (0.55 * poidsJumeau * deltaQualite).clamp(-0.55, 0.70);
+        if (etaCrit.abs() >= 0.08) {
+          compterEta(
+            etaCrit,
+            etaCrit > 0
+                ? tr(
+                    'Votre critique jumeau ({critique}) le note {note}',
+                    'Your twin critic ({critique}) rates it {note}',
+                    {'critique': meilleurJumeau.critique, 'note': meilleureNote.score},
+                  )
+                : tr(
+                    'Note modeste de votre critique jumeau ({critique} : {note})',
+                    'Modest score from your twin critic ({critique}: {note})',
+                    {'critique': meilleurJumeau.critique, 'note': meilleureNote.score},
+                  ),
+          );
+        }
+      }
     }
-    final fusionnees = [
-      for (final e in parPhrase.entries)
-        if (e.value != 0.0) RaisonDuScore(e.key, e.value),
+
+    // ── 6c. Modulateur de contexte d'intention (Apéro / Table / Découverte) ──
+    final masseEff = masse + 0.55 * massePrior + (poleMatch != null ? 0.35 * evalPoles.affiniteMax : 0.0);
+    final incertitudeEpi = (1.0 - (1.0 - math.exp(-masseEff / 1.8))).clamp(0.0, 1.0);
+    if (contexte != ContexteDegustation.neutre) {
+      final modCtx = ModulateurContexte.evaluer(
+        contexte,
+        vecteur,
+        alcoholPct: alcoholPct,
+        incertitudeEpistemique: incertitudeEpi,
+        deltaVoisin: deltaVoisin,
+      );
+      if (modCtx.deltaEta.abs() >= 0.08 && modCtx.phrase != null) {
+        compterEta(modCtx.deltaEta, modCtx.phrase!);
+      }
+    }
+
+    // ── 7. Probabilité calibrée (MacKay) + Auto-calibration + Incertitude Option B ──
+    final p0 = tauxBasePourFamille(vecteur.famille);
+    final eta0 = (_logit(p0) + (autoCalibration.estActive ? autoCalibration.biaisLogOdds : 0.0)) /
+        (autoCalibration.estActive ? autoCalibration.temperature : 1.0);
+
+    // Fusionner les contributions de même phrase avant projection.
+    final tempScale = autoCalibration.estActive ? autoCalibration.temperature : 1.0;
+    final etaParPhrase = <String, double>{};
+    for (final (phrase, dEta) in contribsEta) {
+      etaParPhrase[phrase] = (etaParPhrase[phrase] ?? 0.0) + (dEta / tempScale);
+    }
+    final sommeDeltaEta = etaParPhrase.values.fold<double>(0.0, (s, v) => s + v);
+    final etaTotal = eta0 + sommeDeltaEta;
+
+    // Incertitude épistémique + aléatoire.
+    final varEpi = 1.10 / (1.0 + masseEff);
+    final varTotale = varEpi + 0.55 * math.max(0.0, varAlea - 0.25);
+
+    // Contraction bayésienne probit-logistique (MacKay) : évite toute surconfiance en zone inconnue ou instable.
+    final kappa = 1.0 / math.sqrt(1.0 + (math.pi / 8.0) * varTotale);
+    final probBase = _sigmoid(kappa * eta0);
+    final probFinale = _sigmoid(kappa * etaTotal);
+
+    final baseDepartPct = double.parse((probBase * 100.0).toStringAsFixed(2));
+    final brutExact = probFinale * 100.0;
+    final scoreFinal = brutExact.clamp(plancher, plafond).roundToDouble();
+
+    // Intervalle crédible Option B (~68 % de la distribution postérieure du log-odds).
+    final sigmaBand = math.sqrt(varEpi + 0.55 * math.max(0.0, varAlea - 0.25));
+    final deltaBand = 0.72 * sigmaBand;
+    final scoreMin = (_sigmoid(kappa * etaTotal - deltaBand) * 100.0).clamp(5.0, scoreFinal).roundToDouble();
+    final scoreMax = (_sigmoid(kappa * etaTotal + deltaBand) * 100.0).clamp(scoreFinal, 99.0).roundToDouble();
+
+    // Fiabilité globale combinant densité de voisins ET cohérence locale des notes.
+    final penaliteAlea = 1.0 / (1.0 + 0.85 * math.max(0.0, sigmaAlea - 0.55));
+    final confianceGlobale = ((1.0 - math.exp(-masseEff / 1.8)) * penaliteAlea).clamp(0.0, 1.0);
+
+    // Attribution exacte en points de pourcentage : `baseDepartPct + sum(raisons) == brutExact`.
+    final echellePts = sommeDeltaEta.abs() > 1e-4
+        ? (brutExact - baseDepartPct) / sommeDeltaEta
+        : 100.0 * kappa * probBase * (1.0 - probBase);
+    final fusionnees = <RaisonDuScore>[
+      for (final e in etaParPhrase.entries)
+        if ((e.value * echellePts).abs() >= 0.35) RaisonDuScore(e.key, e.value * echellePts),
     ]..sort((a, b) => b.points.abs().compareTo(a.points.abs()));
 
-    // Recalculer brut directement sur `fusionnees` pour garantie absolue de somme exacte.
-    final brutExact = fusionnees.fold<double>(depart, (s, r) => s + r.points);
-    final scoreFinal = brutExact.clamp(plancher, plafond).roundToDouble();
-    final zHat = ((brutExact - depart) / 16.0).clamp(-2.5, 2.5);
-    final notePredite = double.parse(calibration.noteDepuisZ(zHat).toStringAsFixed(1));
+    // Ajuster le reliquat des micro-raisons filtrées (< 0.35 pt) pour préserver l'invariant exact.
+    final brutAvecRaisons = baseDepartPct + fusionnees.fold<double>(0.0, (s, r) => s + r.points);
+    final reliquat = brutExact - brutAvecRaisons;
+    if (fusionnees.isNotEmpty && reliquat.abs() > 1e-9) {
+      fusionnees[0] = RaisonDuScore(fusionnees[0].phrase, fusionnees[0].points + reliquat);
+    }
+
+    // Note attendue strictement cohérente avec la probabilité calibrée (`score >= 50% <=> note >= seuilAime`).
+    final valenceEquivalente = ((kappa * etaTotal) / 2.35).clamp(-2.5, 2.5);
+    final noteBrute = calibration.noteDepuisValence(valenceEquivalente);
+    final notePredite = double.parse(noteBrute.clamp(1.0, 10.0).toStringAsFixed(1));
 
     return ResultatV3(
       score: scoreFinal,
       brut: brutExact,
+      baseDepart: baseDepartPct,
+      scoreMin: scoreMin,
+      scoreMax: scoreMax,
       notePredite: notePredite,
-      confiance: confiance,
+      confiance: confianceGlobale,
+      incertitudeEpistemique: incertitudeEpi,
+      incertitudeAleatoire: sigmaAlea,
+      nbVinsProches: nbProches,
+      poleMatch: poleMatch,
       raisons: fusionnees,
     );
   }
 
   double _scorePriorAxes(VecteurVinV3 vecteur, {bool ignorerPalaisDeDepart = false}) {
-    // Ne jamais lire V2 `profil.palaisPour(...)` ici : V2 mélange blancs secs + bulles + liquoreux
-    // dans `'blanc'` et double-compterait le journal déjà modélisé par le noyau RBF (Section 1).
-    // On lit uniquement les déclarations manuelles pures (`palaisDeDepart`) ou le partial pooling transversal.
     final departManuel = (!ignorerPalaisDeDepart &&
             (vecteur.famille == FamilleV3.rouge || vecteur.famille == FamilleV3.blancSec))
         ? (profil?.palaisDeDepart ?? const <String, double>{})
@@ -1067,13 +1450,24 @@ class ModelePalaisV3 {
     return a.partDansLeVin(val, rouge: v.famille == FamilleV3.rouge);
   }
 
-  static String _phraseVoisinage(List<(_ObservationV3, double, double)> top, bool positif) {
+  static String _phraseVoisinage(
+    List<(_ObservationV3, double, double)> top,
+    bool positif, {
+    PoleDePlaisir? poleMatch,
+  }) {
     final pertinents = [
       for (final t in top)
         if ((positif && t.$2 > 0) || (!positif && t.$2 < 0)) t.$1,
     ].take(2).toList();
 
     if (pertinents.isEmpty) {
+      if (positif && poleMatch != null) {
+        return tr(
+          'Dans votre style « {style} »',
+          'Matches your "{style}" style',
+          {'style': poleMatch.libelle},
+        );
+      }
       return positif
           ? tr('Proche des vins que vous notez le mieux', 'Close to the wines you rate highest')
           : tr('Proche de profils moins bien notés dans votre journal', 'Close to styles you rated lower');
@@ -1168,6 +1562,7 @@ class ModelePalaisV3 {
   static String _typePourFamille(FamilleV3 f) => switch (f) {
         FamilleV3.rouge => 'red',
         FamilleV3.blancSec => 'white',
+        FamilleV3.rose => 'rose',
         FamilleV3.bulles => 'sparkling',
         FamilleV3.doux => 'dessert',
       };
@@ -1209,12 +1604,6 @@ class ModelePalaisV3 {
     return a == b || a.contains(b) || b.contains(a);
   }
 
-  /// Filtre œnologique pour citer un vin nommément dans « Proche de {vin} » (Flavien, 13/12).
-  ///
-  /// Le noyau RBF reste libre d'estimer le score à partir de tout le journal (deux rouges structurés
-  /// partagent un équilibre), mais dire qu'une Côte-Rôtie (100 % Syrah, Rhône) est « Proche de Bandol »
-  /// (Mourvèdre, Provence) sonne faux pour un amateur. Retourne `0.0` si le voisin ne doit pas être cité
-  /// par son nom, sinon un poids d'affinité (`> 0`) pour classer les exemples les plus justes en tête.
   static double _affinitePourCitation({
     required double k,
     required Set<String> cepagesCand,
@@ -1246,11 +1635,9 @@ class ModelePalaisV3 {
     if (memeApp) return 2.2;
     if (memeCep && memeReg) return 2.0;
     if (memeCep) return k >= 0.45 ? 1.5 : 0.0;
-    // Régions (ou appellations sans région) différentes sans cépage commun : jamais « Proche de {vin} ».
     if (regionsDifferentes || appellationsDifferentes) return 0.0;
     if (memeReg && !cepagesDistincts) return 1.4;
     if (memeReg && cepagesDistincts) return k >= 0.65 ? 1.0 : 0.0;
-    // Aucune métadonnée d'origine/cépage connue d'un côté au moins : on exige une vraie proximité structurale.
     return k >= 0.55 ? 1.0 : 0.0;
   }
 }

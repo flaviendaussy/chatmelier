@@ -79,17 +79,45 @@ class EstCePourMoi extends ConsumerWidget {
         children: [
           if (e != null) ...[
             Semantics(
-              label: tr('Pour votre palais : {p} %', 'For your palate: {p}%', {'p': e.score.round()}),
+              label: tr('Pour votre palais : {p}', 'For your palate: {p}', {'p': e.scoreAffiche}),
               excludeSemantics: true,
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: tr('Pour votre palais : ', 'For your palate: ')),
-                  TextSpan(
-                    text: tr('{p} %', '{p}%', {'p': e.score.round()}),
-                    style: TextStyle(color: couleur, fontWeight: FontWeight.w900),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: tr('Pour votre palais : ', 'For your palate: ')),
+                      TextSpan(
+                        text: e.scoreAffiche,
+                        style: TextStyle(color: couleur, fontWeight: FontWeight.w900),
+                      ),
+                    ]),
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                ]),
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  if ((e.estIncertain || e.styleVariable) && e.badgeFiabilite != null)
+                    Container(
+                      key: const ValueKey('badge-fiabilite-palais'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (e.styleVariable ? const Color(0xFFE65100) : const Color(0xFF1565C0))
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        e.badgeFiabilite!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: accentLisible(
+                            context,
+                            e.styleVariable ? const Color(0xFFE65100) : const Color(0xFF1565C0),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 4),

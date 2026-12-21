@@ -32,6 +32,9 @@ import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
+import '../../terroir/domain/carnet_terroir_resolver.dart';
+import '../../terroir/presentation/carnet_terroir_sheet.dart';
+import '../../terroir/presentation/widgets/terroir_resume_card.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../journal/presentation/tasting_entry_detail_screen.dart';
@@ -426,6 +429,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
     final vin = _vin;
     final gris = theme.colorScheme.onSurfaceVariant;
     final unVin = TypeDeVin.estUnVin(l.wineType);
+    final carnet = unVin ? CarnetTerroirResolver.resoudrePourVin(vin) : null;
     final lieu = [l.appellation, l.region, l.country].where((s) => (s ?? '').trim().isNotEmpty).toSet().join(' · ');
     final prixSource = l.estimatedMarketValue != null && l.sourcesVerified.isNotEmpty;
     return ListView(
@@ -456,6 +460,36 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
                     ],
                   ),
                   if (lieu.isNotEmpty) Text(lieu, style: theme.textTheme.bodySmall?.copyWith(color: gris)),
+                  if (carnet != null) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (carnet.aDonneesAppellation)
+                          PiluleInfoInline(
+                            label: carnet.titreAppellation,
+                            onTap: () => CarnetTerroirSheet.montrer(
+                              context,
+                              vin: vin,
+                              fiche: carnet,
+                              ongletInitial: OngletCarnetTerroir.appellation,
+                            ),
+                          ),
+                        if ((l.producer ?? '').trim().isNotEmpty)
+                          PiluleInfoInline(
+                            label: l.producer!.trim(),
+                            accentOr: false,
+                            onTap: () => CarnetTerroirSheet.montrer(
+                              context,
+                              vin: vin,
+                              fiche: carnet,
+                              ongletInitial: OngletCarnetTerroir.domaine,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Wrap(spacing: 6, runSpacing: 4, children: [
                     Chip(
@@ -508,6 +542,24 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
         ),
         if (_apogeeVerifiee?['suggestions_google'] != null)
           GoogleSearchSuggestionsBar(suggestionsGoogle: _apogeeVerifiee!['suggestions_google']),
+        if (carnet != null && carnet.aDonneesAppellation) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PiluleCarnetTerroir(
+              sousLibelle: [
+                carnet.titreAppellation,
+                if ((carnet.solDetail ?? '').isNotEmpty) carnet.solDetail!,
+              ].join(' · '),
+              onTap: () => CarnetTerroirSheet.montrer(
+                context,
+                vin: vin,
+                fiche: carnet,
+                ongletInitial: OngletCarnetTerroir.appellation,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         // Le profil et le service.
         if (l.grapes.isNotEmpty) GrapeChart(grapes: l.grapes, wine: vin),
@@ -642,14 +694,41 @@ class _Verdict extends ConsumerWidget {
                 ),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: tr('Pour votre palais : ', 'For your palate: ')),
-                  TextSpan(
-                      text: tr('{p} %', '{p}%', {'p': e.score.round()}),
-                      style: TextStyle(color: couleur, fontWeight: FontWeight.w900)),
-                ]),
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: tr('Pour votre palais : ', 'For your palate: ')),
+                      TextSpan(
+                          text: e.scoreAffiche,
+                          style: TextStyle(color: couleur, fontWeight: FontWeight.w900)),
+                    ]),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  if ((e.estIncertain || e.styleVariable) && e.badgeFiabilite != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (e.styleVariable ? const Color(0xFFE65100) : const Color(0xFF1565C0))
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        e.badgeFiabilite!,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentLisible(
+                            context,
+                            e.styleVariable ? const Color(0xFFE65100) : const Color(0xFF1565C0),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(ExplicationDuScore.verdict(e.score), style: theme.textTheme.bodyMedium),

@@ -18,6 +18,7 @@ import '../../features/auth/presentation/nettoyage_des_aversions.dart';
 import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
 import '../../features/notifications/presentation/active_aeration_timer_banner.dart';
+import '../../features/offline/presentation/bandeau_hors_ligne.dart';
 import 'decor_noel.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
@@ -47,27 +48,29 @@ class AdaptiveAppShell extends ConsumerWidget {
     final currentIndex = indexDeLOnglet(GoRouterState.of(context).matchedLocation, onglets);
     void naviguer(int i) => _onNavigate(context, onglets[i].chemin);
 
+    final contenu = AvecBandeauHorsLigne(child: child);
+
     final Widget shell;
     if (formFactor == FormFactor.desktop) {
       shell = _DesktopAppShell(
         onglets: onglets,
         currentIndex: currentIndex,
         onNavigate: naviguer,
-        child: child,
+        child: contenu,
       );
     } else if (formFactor == FormFactor.tablet) {
       shell = _TabletAppShell(
         onglets: onglets,
         currentIndex: currentIndex,
         onNavigate: naviguer,
-        child: child,
+        child: contenu,
       );
     } else {
       shell = _MobileAppShell(
         onglets: onglets,
         currentIndex: currentIndex,
         onNavigate: naviguer,
-        child: child,
+        child: contenu,
       );
     }
 

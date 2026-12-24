@@ -4,6 +4,7 @@ import '../domain/offline_action.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/cellar_furniture.dart';
+import '../../../shared/services/nettoyage_de_session.dart';
 
 class OfflineStorageService {
   static const String _kSyncQueueKey = 'chatmelier_offline_sync_queue';
@@ -12,10 +13,15 @@ class OfflineStorageService {
   static const String _kPendingResolutionWinesKey = 'chatmelier_pending_resolution_wines';
   static const String _kLastSelectedCellarIdKey = 'chatmelier_last_selected_cellar_id';
   static const String _kTastingsCacheKey = 'chatmelier_cached_tastings';
+  static const String _kRolesCacheKey = 'chatmelier_cached_roles';
+  static const String _kFurniturePrefix = 'chatmelier_cached_furniture_';
 
   final SharedPreferences _prefs;
 
   OfflineStorageService(this._prefs);
+
+  /// Le compte à qui sont les copies de ce téléphone.
+  String? get compteDesCopies => _prefs.getString(NettoyageDeSession.cleCompte);
 
   // ---------------------------------------------------------------------------
   // Active Cellar Persistence
@@ -160,6 +166,32 @@ class OfflineStorageService {
     await _ecrireSiChange(_kCellarsCacheKey, raw);
   }
 
+  /// Le rôle dans chaque cave : sans lui, une cave partagée en lecture s'ouvrait en « admin ».
+  Map<String, String> getCachedRoles() {
+    try {
+      final lu = jsonDecode(_prefs.getString(_kRolesCacheKey) ?? '{}') as Map;
+      return {for (final e in lu.entries) '${e.key}': '${e.value}'};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> saveCachedRoles(Map<String, String> roles) => _ecrireSiChange(_kRolesCacheKey, jsonEncode(roles));
+
+  /// Les meubles d'une cave ; `null` si elle n'a jamais été lue ici.
+  List<CellarFurniture>? getCachedFurniture(String cellarId) {
+    final raw = _prefs.getString('$_kFurniturePrefix$cellarId');
+    if (raw == null) return null;
+    try {
+      return [for (final m in jsonDecode(raw) as List) CellarFurniture.fromJson(Map<String, dynamic>.from(m as Map))];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveCachedFurniture(String cellarId, List<CellarFurniture> meubles) =>
+      _ecrireSiChange('$_kFurniturePrefix$cellarId', jsonEncode([for (final m in meubles) m.toJson()]));
+
   /// N'écrit que ce qui a changé (V2.5 · E7). Sur Android, chaque écriture réécrit tout le
   /// fichier des préférences (450 Ko le 17/10 : la cave seule en pèse 170) ; la cave, son
   /// journal et ses caves se réenregistraient à chaque rechargement, identiques.
@@ -171,6 +203,9 @@ class OfflineStorageService {
   // ---------------------------------------------------------------------------
   // Bottles Cache per Cellar
   // ---------------------------------------------------------------------------
+
+  /// Vrai si cette cave a déjà été lue sur ce téléphone, même vide.
+  bool aDesBouteillesGardees(String cellarId) => _prefs.containsKey('$_kBottlesPrefix$cellarId');
 
   List<Bottle> getCachedBottles(String cellarId) {
     final raw = _prefs.getString('$_kBottlesPrefix$cellarId');
@@ -362,6 +397,9 @@ class OfflineStorageService {
   // ---------------------------------------------------------------------------
   // Tasting Log Cache
   // ---------------------------------------------------------------------------
+
+  /// Vrai si le journal a déjà été lu sur ce téléphone, même vide.
+  bool get aUnJournalGarde => _prefs.containsKey(_kTastingsCacheKey);
 
   List<Map<String, dynamic>> getCachedTastings() {
     final raw = _prefs.getString(_kTastingsCacheKey);

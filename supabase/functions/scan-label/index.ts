@@ -1050,6 +1050,19 @@ function apresLaReponse(tache: Promise<unknown>): Promise<unknown> {
   return tache
 }
 
+const COULEURS_DEMANDEES = ['red', 'white', 'rosé']
+const sansAccent = (t: unknown) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+
+// Une couleur de vin tranquille que l'étiquette ne dit pas. Le modèle dit sur quoi il s'appuie, la règle est
+// ici : un rouge se reconnaît à travers le verre, un vin pâle non. Le Bandol blanc du 23/12 était en verre
+// clair, doré sous la lampe, et lu rosé.
+function couleurADemander(lu: any): boolean {
+  if (typeof lu?.name !== 'string' || lu.name.trim() === '') return false
+  const couleur = sansAccent(lu.wine_type)
+  if (!COULEURS_DEMANDEES.some((c) => sansAccent(c) === couleur)) return false
+  return lu.wine_type_evidence === 'guess' || (lu.wine_type_evidence === 'glass' && couleur !== 'red')
+}
+
 // La fiche du catalogue, s'il en a une, pour ce vin lu.
 async function ficheDuCatalogue(supabase: any, lue: any): Promise<any> {
   const { data: lignes } = await supabase.rpc('find_cached_wine', {
@@ -1427,12 +1440,18 @@ serve(avecLesCouts(async (req) => {
       if (!personne) return reponse({ error: 'session_requise' }, 401)
       const suite = await lireLaSuite(body.suite, personne.id)
       if (!suite) return reponse({ error: 'suite_invalide' }, 403)
+      // La couleur que la personne a donnée, quand l'étiquette ne la disait pas : seule chose qui change
+      // dans la suite signée, et dans une liste fermée.
+      const couleurDite = COULEURS_DEMANDEES.includes(body.couleur) ? body.couleur as string : null
+      if (couleurDite) suite.lue.wine_type = couleurDite
       const cleGemini = Deno.env.get('GEMINI_API_KEY')
       if (!cleGemini) return reponse({ error: 'service_indisponible' }, 503)
       const etapesDeLaSuite: Record<string, string> = { lecture: 'faite', catalogue: 'absent', description: 'non faite' }
       let ficheConnue: any = null
       try {
         ficheConnue = await ficheDuCatalogue(supabase, suite.lue)
+        // Le même nom dans l'autre couleur est un autre vin.
+        if (couleurDite && ficheConnue?.wine_type && sansAccent(ficheConnue.wine_type) !== sansAccent(couleurDite)) ficheConnue = null
         if (ficheConnue) etapesDeLaSuite.catalogue = 'fiche pauvre'
       } catch (_) {
         etapesDeLaSuite.catalogue = 'indisponible'
@@ -1481,6 +1500,7 @@ Return strictly a valid JSON object matching this schema:
   "vintage": number | null,
   "cuvee_parcel": string | null,
   "wine_type": "red" | "white" | "rosé" | "sparkling" | "dessert" | "fortified" | "orange" | "liqueur" | "spirit" | "grappa" | "eau-de-vie" | "whisky" | "gin" | "rum" | "vodka" | "tequila" | "cognac" | "vermouth",
+  "wine_type_evidence": "label" | "single_colour" | "glass" | "guess",
   "country": string | null,
   "region": string | null,
   "sub_region": string | null,
@@ -1489,12 +1509,15 @@ Return strictly a valid JSON object matching this schema:
   "alcohol_pct": number | null
 }
 Spirits, grappas, digestifs and herbal liqueurs (Grappa, Marc, Bénédictine, Chartreuse, Cointreau, Amaretto, Gin, Rum, Whisky, Vodka, Pastis…) take their spirit type, or "liqueur" / "spirit": never red, white, fortified or dessert. "fortified" is only for true fortified wines (Port, Sherry, Banyuls, Madeira, Marsala).
+"wine_type_evidence" says what "wine_type" rests on: "label" when words on the label give the colour or the type; "single_colour" when the appellation allows one colour only, or this exact cuvée exists in one colour only (Bandol, Chinon or Côtes de Provence allow several); "glass" when you only see the wine through the bottle; "guess" otherwise. Prefer "guess" when in doubt.
 Never guess. Copy what the label shows. For country, region and appellation, use what the label states, or your certain knowledge of this exact producer; otherwise null. Never deduce them from the language of the label or the style of the wine.`
     const lecture = await appelerPourLaFiche(apiKey, [{ role: 'user', parts: [...imageParts, { text: extractPrompt }] }],
       reglages.scan_etiquette_lecture)
     couts.push({ fonction: 'scan_vision', modele: lecture.modele, usageMetadata: lecture.usage, recherche: false, reflexion: lecture.reflexion })
     if (lecture.illisible) throw new Error('Lecture de l\'étiquette illisible')
     const extracted = lecture.resultat
+    const couleurIncertaine = couleurADemander(extracted)
+    if (extracted) delete extracted.wine_type_evidence
 
     // Ce que chaque étape a fait, rendu à l'app qui l'écrit au journal (17/10) : le 16/10,
     // un vin est revenu presque vide sans que rien ne dise pourquoi.
@@ -1502,6 +1525,18 @@ Never guess. Copy what the label shows. For country, region and appellation, use
       lecture: extracted?.name ? 'ok' : 'sans nom',
       catalogue: 'non consulté',
       description: 'non faite',
+    }
+
+    // Un blanc lu rosé parce que l'étiquette n'en disait rien (La Rouvière, 23/12 : « quand t'es pas sur,
+    // demande ») : l'app pose la question avant la description, qui se paie une fois et sur la bonne
+    // couleur. Avant le catalogue aussi : il ne connaît peut-être que l'autre couleur de ce vin. Seulement
+    // pour les versions qui savent demander ; les autres gardent la meilleure estimation.
+    if (etape === 'lecture' && body.demandeCouleur === true && couleurIncertaine && personne) {
+      const suite = await signerLaSuite(extracted, personne.id)
+      if (suite) {
+        etapes.lecture = 'ok, couleur à demander'
+        return reponse({ ...extracted, couleur_incertaine: true, from_cache: false, complete: false, suite, couts, etapes: { ...etapes, description: 'à suivre' } })
+      }
     }
 
     // 2. Le catalogue d'abord : un vin déjà décrit ne se redécrit pas. C'est une économie,

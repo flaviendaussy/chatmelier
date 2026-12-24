@@ -35,6 +35,7 @@ import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../badges/data/compteur_de_scans.dart';
 import '../../../shared/widgets/tous_les_lieux_sheet.dart';
+import '../../scan/presentation/demander_la_couleur.dart';
 
 class ExternalTastingDialog extends ConsumerStatefulWidget {
   final String? initialWineName;
@@ -321,6 +322,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
               ),
             );
           },
+          demanderLaCouleur: (lu) async => mounted ? DemanderLaCouleur.montrer(context, lu) : null,
         );
         final noms = [for (final g in result.grapes) if (g.name.trim().isNotEmpty) g.name.trim()];
         if (!cepages.isCompleted) cepages.complete(noms);

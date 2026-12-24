@@ -19,6 +19,7 @@ import '../../offline/data/connectivity_service.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../data/scan_service.dart';
 import '../domain/scan_result.dart';
+import 'demander_la_couleur.dart';
 
 /// Comment une lecture d'étiquette s'est terminée.
 enum IssueDeLecture {
@@ -64,6 +65,8 @@ class LectureDEtiquette {
     // pourrait fermer (le contournement que l'écran d'ajout ferme déjà).
     var videoValidee = true;
     ScanResult? luEnAttente;
+    // La question de la couleur attend la fin de la vidéo : rien ne s'affiche dessous.
+    final finDeLaVideo = Completer<void>();
     Future<ScanResult> lecture() => ScanService(supabase).analyzeBottleImage(
           imagePath: imagePath,
           imageBytes: imageBytes,
@@ -75,6 +78,10 @@ class LectureDEtiquette {
             } else {
               luEnAttente = lu;
             }
+          },
+          demanderLaCouleur: (lu) async {
+            if (!videoValidee) await finDeLaVideo.future;
+            return interrompue || !context.mounted ? null : DemanderLaCouleur.montrer(context, lu);
           },
         );
 
@@ -121,11 +128,12 @@ class LectureDEtiquette {
       );
       if (!montree) finir();
       await fin.future;
+      if (!interrompue) videoValidee = true;
+      finDeLaVideo.complete();
       if (interrompue) {
         unawaited(enCours.then((_) {}, onError: (_) {}));
         return (resultat: null, issue: IssueDeLecture.interrompue, erreur: null);
       }
-      videoValidee = true;
       if (luEnAttente != null) onLecture?.call(luEnAttente!);
       final r = await enCours;
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));

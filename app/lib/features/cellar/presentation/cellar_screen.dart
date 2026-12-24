@@ -39,6 +39,7 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/onglets.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/messages_devant.dart';
+import '../../offline/presentation/chatmelier_offline_antenna_widget.dart';
 
 enum CellarViewMode { grid, list }
 
@@ -566,6 +567,16 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
   static double _hauteurDesCartes(BuildContext context) =>
       CellarScreen.hauteurDesCartes((MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 3.0));
 
+  /// Rien sur le téléphone, et le serveur ne répond pas : une cave jamais ouverte ici.
+  Widget _pasDeReseau(VoidCallback reessayer) => SingleChildScrollView(
+        child: ChatmelierOfflineAntennaWidget(
+          title: tr('Chatmelier cherche du réseau…', 'Chatmelier is looking for a connection…'),
+          message: tr('Cette cave n\'a pas encore été ouverte sur ce téléphone : il faut du réseau une première fois. Ensuite, elle reste là, même sans connexion.',
+              'This cellar hasn\'t been opened on this phone yet: it needs a connection the first time. After that it stays here, even offline.'),
+          onRetry: reessayer,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -818,29 +829,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
           if (!cellarsAsync.hasValue)
             Expanded(
               child: cellarsAsync.hasError
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.cloud_off_outlined, size: 48, color: Colors.grey),
-                            const SizedBox(height: 12),
-                            Text(
-                              trSi(isFr, 'Vos caves n\'ont pas pu être chargées. Vérifiez la connexion.',
-                                  'Your cellars could not be loaded. Check your connection.'),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.refresh),
-                              label: Text(trSi(isFr, 'Réessayer', 'Try again')),
-                              onPressed: () => ref.invalidate(userCellarsProvider),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
+                  ? _pasDeReseau(() => ref.invalidate(userCellarsProvider))
                   // Les caves arrivent : la forme de la liste, pas un rond (03/12) ; le même squelette continue
                   // pendant que les bouteilles arrivent, sans second rond.
                   : const SqueletteDeListe(),
@@ -1175,7 +1164,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                   );
                 },
                 loading: () => const SqueletteDeListe(),
-                error: (err, _) => Center(child: Text(trSi(isFr, 'Erreur : {err}', 'Error: {err}', {'err': err}))),
+                error: (_, __) => _pasDeReseau(() => ref.invalidate(bottlesProvider(activeCellarId))),
               ),
             ),
           ],

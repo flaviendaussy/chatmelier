@@ -1717,7 +1717,7 @@ const List<RegionVin> regionsFrance = [
           longevite: AgingProfile(id: 'salon', libelle: 'Salon Le Mesnil',
               debut: 10, picDebut: 15, picFin: 30, fin: 42),
           elevage: Elevage(ContenantElevage.bouteille, 120),
-          source: 'https://www.salondelamotte.com/',
+          source: 'https://www.champagne-salon.fr/',
           revuLe: '2026-12-20'),
       ReferenceVin(nom: 'Cristal', alias: ['roederer cristal'],
           certitude: Certitude.verifiee, couleurs: {'sparkling'},

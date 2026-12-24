@@ -409,7 +409,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesEuropeSuite = [
       'Gentle whole-cluster ferments in large neutral foudres yielding juicy, crisp, age-worthy Bobals including ungrafted Pie Franco.',
     ),
     millesimesMarquants: [2022, 2021, 2020, 2019, 2018],
-    urlSiteOfficiel: 'https://www.bodegasyvinedosponce.es/',
+    urlSiteOfficiel: 'https://bodegasponce.es/',
     source: 'Site officiel Bodegas y Viñedos Ponce',
     verifieLe: '2026-12-20',
   ),

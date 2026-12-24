@@ -11,6 +11,7 @@ import '../domain/chroniques_millesimes.dart';
 import '../domain/fiche_terroir_models.dart';
 import '../domain/fiches_cuvees_resolver.dart';
 import '../domain/fiches_domaines_resolver.dart';
+import '../../../shared/utils/usage.dart';
 import 'widgets/coupe_geologique_card.dart';
 
 /// Onglets du Carnet Terroir (Proposition 2 — Atlas Visuel).
@@ -92,6 +93,7 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
   @override
   void initState() {
     super.initState();
+    Usage.trace('carnet_terroir');
     // Couche 1 instantanée hors-ligne (0 ms, 0 €) : si le domaine est dans la base vérifiée
     // embarquée, on pré-remplit immédiatement sans aucun appel réseau.
     final embarquee = FichesDomainesResolver.trouverPourVin(widget.vin);
@@ -837,12 +839,17 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.verified_outlined, size: 15, color: Color(0xFF00897B)),
+                      // Sans site officiel, rien ne permet de la vérifier d'ici : elle ne se dit pas vérifiée.
+                      Icon((d.urlSiteDomaine ?? '').isNotEmpty ? Icons.verified_outlined : Icons.menu_book_outlined,
+                          size: 15, color: const Color(0xFF00897B)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          tr('Base vérifiée · Fiche domaine officielle',
-                              'Verified database · Official estate profile'),
+                          (d.urlSiteDomaine ?? '').isNotEmpty
+                              ? tr('Base vérifiée · Fiche domaine officielle',
+                                  'Verified database · Official estate profile')
+                              : tr('Fiche Chatmelier · sans site officiel pour la vérifier',
+                                  'Chatmelier profile · no official website to check it against'),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

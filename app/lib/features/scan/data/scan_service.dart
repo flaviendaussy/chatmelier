@@ -56,12 +56,16 @@ class ScanService {
   /// Avec [onLecture], en deux temps (23/10) : le vin lu arrive dès que l'étiquette est
   /// lue (cinq secondes), la description — notes, cépages, garde — ensuite ; le résultat
   /// rendu est complet. Sans, d'un seul tenant, comme avant.
+  ///
+  /// [demanderLaCouleur] répond quand l'étiquette ne dit pas si le vin est rouge, blanc ou rosé
+  /// (23/12) : la description attend la réponse. `null` : on garde la meilleure estimation.
   Future<ScanResult> analyzeBottleImage({
     String? imagePath,
     Uint8List? imageBytes,
     File? imageFile,
     String languageCode = 'fr',
     void Function(ScanResult lu)? onLecture,
+    Future<String?> Function(ScanResult lu)? demanderLaCouleur,
   }) async {
     final startTime = DateTime.now();
     final effectivePath = imagePath ?? imageFile?.path ?? '';
@@ -101,7 +105,8 @@ class ScanService {
         await ScanCacheService().cacheResult(sha256Hash, resultat);
         return resultat;
       }
-      final (resultat, complet) = await _analyserEnDeuxTemps(base64Image, mimeType, languageCode, onLecture, startTime);
+      final (resultat, complet) = await _analyserEnDeuxTemps(
+          base64Image, mimeType, languageCode, onLecture, startTime, demanderLaCouleur);
       // Une description manquée ne se garde pas : la même photo la redemandera.
       if (complet) await ScanCacheService().cacheResult(sha256Hash, resultat);
       return resultat;
@@ -122,12 +127,13 @@ class ScanService {
   /// La lecture, puis la description avec la suite signée que la lecture a rendue. Une
   /// fonction serveur d'avant la 88 rend tout d'un coup : la lecture est alors complète.
   Future<(ScanResult, bool)> _analyserEnDeuxTemps(String base64Image, String mimeType, String languageCode,
-      void Function(ScanResult) onLecture, DateTime debut) async {
+      void Function(ScanResult) onLecture, DateTime debut, Future<String?> Function(ScanResult lu)? demanderLaCouleur) async {
     final r1 = await _ia.appeler('scan-label', {
       'imageBase64': base64Image,
       'mimeType': mimeType,
       'languageCode': languageCode,
       'etape': 'lecture',
+      if (demanderLaCouleur != null) 'demandeCouleur': true,
     }, delai: const Duration(seconds: 40));
     if (!r1.ok) {
       if (r1.aDire != null) throw ErreurDite(r1.aDire!);
@@ -135,7 +141,13 @@ class ScanService {
           'Analyse de l\'étiquette impossible. Vérifiez votre connexion ou saisissez les informations manuellement.',
           'The label couldn\'t be analysed. Check your connection or enter the details manually.'));
     }
-    final lecture = r1.donnees!;
+    final lecture = {...r1.donnees!};
+    String? couleur;
+    if (lecture['couleur_incertaine'] == true && demanderLaCouleur != null) {
+      couleur = await demanderLaCouleur(ScanResult.fromJson(lecture));
+      AppLogger.info('SCAN_AI', 'Couleur demandée : ${couleur ?? 'sans réponse'} (devinée : ${lecture['wine_type']})');
+      if (couleur != null) lecture['wine_type'] = couleur;
+    }
     final lu = ScanResult.fromJson(lecture);
     final suite = lecture['suite'];
     if (lecture['complete'] != false || suite is! String || lu.name.trim().isEmpty) {
@@ -148,6 +160,7 @@ class ScanService {
       'etape': 'description',
       'suite': suite,
       'languageCode': languageCode,
+      if (couleur != null) 'couleur': couleur,
     }, delai: const Duration(seconds: 50));
     if (!r2.ok) {
       AppLogger.warning('SCAN_AI', 'Description de l\'étiquette manquée (${r2.erreur}) : le vin lu reste');

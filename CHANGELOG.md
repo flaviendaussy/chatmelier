@@ -2,6 +2,46 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.31.0+108] — 2026-12-24 — L'app s'ouvre sans réseau, et demande quand elle ne sait pas
+
+> Retours du 22 et du 23/12 : démarrage lent et écrans vides sans réseau, blanc lu rosé, vin choisi à la carte sans moyen de le dire.
+
+### 🍷 Ce qui change pour vous
+- **La cave et le journal tout de suite** : ils s'affichent depuis le téléphone, le serveur les met à jour derrière. Sans réseau, un bandeau le dit une fois pour tous les onglets, et rien n'est perdu.
+- **« Rouge, blanc ou rosé ? »** : quand l'étiquette ne dit pas la couleur, Chatmelier la demande avant de décrire le vin.
+- **« Je prends celui-ci »** dans l'aide au choix et le comparatif d'une carte : le vin rejoint « Mes verres », prêt à être noté.
+- **« Au verre »** : un filtre sur la carte, avec des budgets comptés au verre.
+- **Carnet Terroir** : pilote Bandol et Provence (cuvées, chroniques de millésimes, garde par parcellaire) ; seize sites de domaines corrigés, six liens morts retirés, et une fiche sans site officiel ne se dit plus « vérifiée ».
+
+### 🔧 Sous le capot
+- `copiePuisServeur` et `LecturesDuServeur` : la copie d'abord, 12 s au plus pour le serveur, reprise au retour du réseau ; une copie périmée ne réécrit aucune fiche en base.
+- `scan-label` : `demandeCouleur` et `couleur_incertaine` à l'étape de lecture, `couleur` (liste fermée) à la description ; les versions installées gardent leur comportement.
+- Traces d'usage : Atlas, Carnet Terroir, badges, liste d'envies. Banc `tool/essai_scan` remis à la règle du 14/12 sur les cépages.
+
+## [v1.30.0+107] — 2026-12-21 — Carnet Terroir & Palais V4
+
+### 🍷 Ce qui change pour vous
+- **Carnet Terroir** : 362 appellations et 698 domaines, coupes géologiques, règles d'appellation et grandes années, depuis le scan et la cave.
+- **Palais V4** : goûts multiples (avec et sans bois), famille Rosé à part, duels nuancés, contextes de dégustation (Apéro, À table, Découverte) et fourchettes de certitude.
+
+## [v1.29.0+106] — 2026-12-20 — Import Vivino, partage d'envies & Mon Atlas V2
+
+### 🍷 Ce qui change pour vous
+- **Import Vivino** (.zip RGPD et .csv), avec un guide pas à pas.
+- **Partage d'un vin** à un ami, vers sa liste d'envies, avec une page web.
+- **Mon Atlas V2** : zoom fluide, régions enrichies, affiche en haute définition.
+- **Apogées** : grands crus de Bourgogne et d'Alsace, classements de Bordeaux, 149 appellations hors d'Europe, 46 zones de millésimes.
+
+## [v1.28.1+105] — 2026-12-20 — Finitions des Fêtes
+
+- Flocons cristallins, badge du Beaujolais Nouveau, retour vers la console et tri des erreurs et avertissements des journaux.
+
+## [v1.28.0+104] — 2026-12-20 — Mon Atlas & habillage de Noël
+
+### 🍷 Ce qui change pour vous
+- **Mon Atlas** : une carte viticole à gratter (en cave, goûté ou les deux), du continent au domaine.
+- **Habillage de Noël**, à désactiver dans le profil, et six badges des Fêtes.
+
 ## [v1.27.0+103] — 2026-12-18 — 1 177 AOP européennes & radar 100 % cave
 
 > Couverture viticole étendue à 1 177 appellations européennes protégées (AOP), suggestions du radar strictement limitées aux bouteilles de votre cave, et finitions multilingues sur les cartes de préférences.

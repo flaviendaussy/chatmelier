@@ -197,7 +197,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesEuropeTerroirs = [
       'Pairs Nero d\'Avola and Frappato from red calcareous sands in an ethereal, fragrant, low-extraction style.',
     ),
     millesimesMarquants: [2021, 2020, 2019, 2018, 2016],
-    urlSiteOfficiel: 'https://www.cosvit.it/',
+    urlSiteOfficiel: 'https://www.cosvittoria.it/',
     source: 'Site officiel Azienda Agricola COS',
     verifieLe: '2026-12-20',
   ),

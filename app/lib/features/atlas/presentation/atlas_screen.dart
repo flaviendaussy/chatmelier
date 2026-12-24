@@ -14,6 +14,7 @@ import '../data/atlas_providers.dart';
 import '../domain/atlas_aggregator.dart';
 import '../domain/atlas_models.dart';
 import '../domain/atlas_projection.dart';
+import '../../../shared/utils/usage.dart';
 import 'atlas_painter.dart';
 import 'atlas_poster_renderer.dart';
 
@@ -54,6 +55,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
+    Usage.trace('atlas');
     _animCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 420))
       ..addListener(() {
         if (_matrixAnim != null) {

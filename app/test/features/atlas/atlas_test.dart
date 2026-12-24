@@ -293,7 +293,8 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    final geom = await AtlasGeometries.charger();
+    // Lue pour de vrai (runAsync) : seul, cet essai se figeait, faute d'un autre pour l'avoir chargée avant lui.
+    final geom = (await tester.runAsync(AtlasGeometries.charger))!;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -342,7 +343,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     addTearDown(() => GoogleFonts.config.allowRuntimeFetching = prev);
 
-    final geom = await AtlasGeometries.charger();
+    final geom = (await tester.runAsync(AtlasGeometries.charger))!;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

@@ -23,13 +23,16 @@ class CellarRepository {
   // Cellars Management
   // ---------------------------------------------------------------------------
 
-  Future<List<Map<String, dynamic>>> getUserCellarsWithRole() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      final cached = _offlineStorage?.getCachedCellars() ?? [];
-      return cached.map((c) => {
+  /// La copie du téléphone est-elle celle du compte connecté ? Pendant un changement de compte,
+  /// elle est encore à l'autre le temps du rangement (`NettoyageDeSession`).
+  bool get _copieDeCeCompte {
+    final moi = _client.auth.currentUser?.id;
+    return moi != null && _offlineStorage?.compteDesCopies == moi;
+  }
+
+  static Map<String, dynamic> _ligneDeCave(Cellar c, String role) => {
         'cellar_id': c.id,
-        'role': 'admin',
+        'role': role,
         'cellars': {
           'id': c.id,
           'name': c.name,
@@ -45,88 +48,65 @@ class CellarRepository {
           'storage_condition': c.storageCondition,
           if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
         },
-      }).toList();
-    }
+      };
 
+  List<Map<String, dynamic>> _cavesGardees() {
+    final roles = _offlineStorage?.getCachedRoles() ?? const <String, String>{};
+    return [
+      for (final c in _offlineStorage?.getCachedCellars() ?? const <Cellar>[]) _ligneDeCave(c, roles[c.id] ?? 'admin'),
+    ];
+  }
+
+  /// Les caves gardées sur le téléphone ; `null` s'il n'y en a pas pour ce compte.
+  List<Map<String, dynamic>>? copieDesCaves() {
+    if (!_copieDeCeCompte) return null;
+    final gardees = _cavesGardees();
+    return gardees.isEmpty ? null : gardees;
+  }
+
+  Future<List<Map<String, dynamic>>> getUserCellarsWithRole() async {
+    if (_client.auth.currentUser == null) return _cavesGardees();
     try {
-      Future<List<Map<String, dynamic>>> lire() async => List<Map<String, dynamic>>.from(await _client
-          .from('cellar_members')
-          .select('cellar_id, role, cellars(*)')
-          .eq('user_id', user.id)
-          .order('invited_at'));
-
-      var list = await lire();
-      // Aucune cave : le compte est peut-être né incomplet (30/11). Réparé, on relit.
-      if (list.isEmpty && (await CompteComplet.assurer(_client)).caveCreee) list = await lire();
-      
-      // Deduplicate by cellar_id (keeping highest privilege role)
-      final Map<String, Map<String, dynamic>> uniqueCellars = {};
-      for (final item in list) {
-        final cMap = item['cellars'] as Map<String, dynamic>?;
-        final cId = (cMap != null && cMap['id'] != null)
-            ? cMap['id'].toString()
-            : item['cellar_id']?.toString() ?? '';
-        if (cId.isEmpty) continue;
-        if (!uniqueCellars.containsKey(cId) || item['role'] == 'admin') {
-          uniqueCellars[cId] = item;
-        }
-      }
-      final deduplicated = uniqueCellars.values.toList();
-
-      // Save cellars in local cache
-      final cellars = deduplicated.map((item) {
-        final cMap = Map<String, dynamic>.from(item['cellars'] as Map);
-        return Cellar.fromJson(cMap);
-      }).toList();
-
-      final provisoires = _cavesProvisoires();
-      await _offlineStorage?.saveCachedCellars([...cellars, ...provisoires]);
-      return [
-        ...deduplicated,
-        for (final c in provisoires)
-          {
-            'cellar_id': c.id,
-            'role': 'admin',
-            'cellars': {
-              'id': c.id,
-              'name': c.name,
-              'nickname': c.nickname,
-              'location_name': c.locationName,
-              'latitude': c.latitude,
-              'longitude': c.longitude,
-              'description': c.description,
-              'wifi_ssid': c.wifiSsid,
-              'radius_meters': c.radiusMeters,
-              'owner_id': c.ownerId,
-              'created_at': c.createdAt.toIso8601String(),
-              'storage_condition': c.storageCondition,
-              if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
-            },
-          },
-      ];
+      return await cavesDuServeur();
     } catch (e) {
       debugPrint('CellarRepository.getUserCellars error, falling back to cache: $e');
-      final cached = _offlineStorage?.getCachedCellars() ?? [];
-      return cached.map((c) => {
-        'cellar_id': c.id,
-        'role': 'admin',
-        'cellars': {
-          'id': c.id,
-          'name': c.name,
-          'nickname': c.nickname,
-          'location_name': c.locationName,
-          'latitude': c.latitude,
-          'longitude': c.longitude,
-          'description': c.description,
-          'wifi_ssid': c.wifiSsid,
-          'radius_meters': c.radiusMeters,
-          'owner_id': c.ownerId,
-          'created_at': c.createdAt.toIso8601String(),
-          'storage_condition': c.storageCondition,
-          if (c.storageTempC != null) 'storage_temp_c': c.storageTempC,
-        },
-      }).toList();
+      return _cavesGardees();
     }
+  }
+
+  /// Les caves lues au serveur, et gardées. Lève si le serveur ne répond pas.
+  Future<List<Map<String, dynamic>>> cavesDuServeur() async {
+    final moi = _client.auth.currentUser?.id;
+    if (moi == null) return _cavesGardees();
+    Future<List<Map<String, dynamic>>> lire() async => List<Map<String, dynamic>>.from(await _client
+        .from('cellar_members')
+        .select('cellar_id, role, cellars(*)')
+        .eq('user_id', moi)
+        .order('invited_at')
+        .timeout(const Duration(seconds: 12)));
+
+    var list = await lire();
+    // Aucune cave : le compte est peut-être né incomplet (30/11). Réparé, on relit.
+    if (list.isEmpty && (await CompteComplet.assurer(_client)).caveCreee) list = await lire();
+
+    // Une cave une fois, sous le rôle le plus large.
+    final uniqueCellars = <String, Map<String, dynamic>>{};
+    for (final item in list) {
+      final cMap = item['cellars'] as Map<String, dynamic>?;
+      final cId = (cMap != null && cMap['id'] != null) ? cMap['id'].toString() : item['cellar_id']?.toString() ?? '';
+      if (cId.isEmpty) continue;
+      if (!uniqueCellars.containsKey(cId) || item['role'] == 'admin') uniqueCellars[cId] = item;
+    }
+
+    final cellars = [
+      for (final item in uniqueCellars.values) Cellar.fromJson(Map<String, dynamic>.from(item['cellars'] as Map)),
+    ];
+    final provisoires = _cavesProvisoires();
+    await _offlineStorage?.saveCachedCellars([...cellars, ...provisoires]);
+    await _offlineStorage?.saveCachedRoles({
+      for (final e in uniqueCellars.entries) e.key: e.value['role']?.toString() ?? 'admin',
+    });
+    return [...uniqueCellars.values, for (final c in provisoires) _ligneDeCave(c, 'admin')];
   }
 
   Future<Cellar> createCellar({
@@ -480,34 +460,44 @@ class CellarRepository {
   // Bottles Listing & Retrieval
   // ---------------------------------------------------------------------------
 
+  /// Les bouteilles gardées sur le téléphone ; `null` si cette cave n'y a jamais été lue.
+  List<Bottle>? copieDesBouteilles(String cellarId) => _copieDeCeCompte && (_offlineStorage?.aDesBouteillesGardees(cellarId) ?? false)
+      ? _offlineStorage!.getCachedBottles(cellarId)
+      : null;
+
   Future<List<Bottle>> getBottles(String cellarId) async {
-    final cached = _offlineStorage?.getCachedBottles(cellarId) ?? [];
     try {
-      final res = await _client
-          .from('bottles')
-          .select('*, wines(*), bottle_photos(storage_path)')
-          .eq('cellar_id', cellarId)
-          .order('created_at', ascending: false)
-          .timeout(const Duration(seconds: 12));
-
-      final serverBottles = (res as List).map((json) => Bottle.fromJson(json as Map<String, dynamic>)).toList();
-      
-      // Les bouteilles ajoutées hors ligne restent tant que leur envoi attend, et pas plus : une
-      // coupure juste après l'envoi laissait la provisoire à côté de la vraie, pour toujours.
-      final attendues = {
-        for (final a in _offlineStorage?.getQueue() ?? const <OfflineAction>[])
-          if (a.type == OfflineActionType.addBottle && a.status != OfflineActionStatus.completed) a.data['temp_bottle_id'],
-      };
-      final pendingOfflineBottles = cached.where((b) => b.id.startsWith('temp_') && attendues.contains(b.id)).toList();
-      final mergedBottles = [...pendingOfflineBottles, ...serverBottles];
-
-      // Save in cache
-      await _offlineStorage?.saveCachedBottles(cellarId, mergedBottles);
-      return mergedBottles;
+      return await bouteillesDuServeur(cellarId);
     } catch (e) {
       debugPrint('CellarRepository.getBottles offline fallback: $e');
-      return cached;
+      return _offlineStorage?.getCachedBottles(cellarId) ?? [];
     }
+  }
+
+  /// Les bouteilles lues au serveur, et gardées. Lève si le serveur ne répond pas.
+  Future<List<Bottle>> bouteillesDuServeur(String cellarId) async {
+    final res = await _client
+        .from('bottles')
+        .select('*, wines(*), bottle_photos(storage_path)')
+        .eq('cellar_id', cellarId)
+        .order('created_at', ascending: false)
+        .timeout(const Duration(seconds: 12));
+
+    final serverBottles = (res as List).map((json) => Bottle.fromJson(json as Map<String, dynamic>)).toList();
+
+    // Les bouteilles ajoutées hors ligne restent tant que leur envoi attend, et pas plus : une
+    // coupure juste après l'envoi laissait la provisoire à côté de la vraie, pour toujours.
+    final attendues = {
+      for (final a in _offlineStorage?.getQueue() ?? const <OfflineAction>[])
+        if (a.type == OfflineActionType.addBottle && a.status != OfflineActionStatus.completed) a.data['temp_bottle_id'],
+    };
+    final gardees = _offlineStorage?.getCachedBottles(cellarId) ?? const <Bottle>[];
+    final mergedBottles = [
+      ...gardees.where((b) => b.id.startsWith('temp_') && attendues.contains(b.id)),
+      ...serverBottles,
+    ];
+    await _offlineStorage?.saveCachedBottles(cellarId, mergedBottles);
+    return mergedBottles;
   }
 
   Future<Bottle> getBottleById(String id) async {
@@ -1506,18 +1496,30 @@ class CellarRepository {
   // Cellar Furniture (Mode Shelves)
   // ---------------------------------------------------------------------------
 
+  /// Les meubles gardés sur le téléphone ; `null` si cette cave n'y a jamais été lue.
+  List<CellarFurniture>? copieDesMeubles(String cellarId) =>
+      _copieDeCeCompte ? _offlineStorage?.getCachedFurniture(cellarId) : null;
+
   Future<List<CellarFurniture>> getCellarFurniture(String cellarId) async {
     try {
-      final res = await _client
-          .from('cellar_furniture')
-          .select()
-          .eq('cellar_id', cellarId)
-          .order('created_at', ascending: true);
-      return (res as List).map((row) => CellarFurniture.fromJson(row)).toList();
+      return await meublesDuServeur(cellarId);
     } catch (e) {
       AppLogger.warning('CELLAR', 'getCellarFurniture error: $e');
-      return [];
+      return _offlineStorage?.getCachedFurniture(cellarId) ?? [];
     }
+  }
+
+  /// Les meubles lus au serveur, et gardés : hors ligne, les étagères disparaissaient (22/12).
+  Future<List<CellarFurniture>> meublesDuServeur(String cellarId) async {
+    final res = await _client
+        .from('cellar_furniture')
+        .select()
+        .eq('cellar_id', cellarId)
+        .order('created_at', ascending: true)
+        .timeout(const Duration(seconds: 12));
+    final meubles = (res as List).map((row) => CellarFurniture.fromJson(row)).toList();
+    await _offlineStorage?.saveCachedFurniture(cellarId, meubles);
+    return meubles;
   }
 
   Future<CellarFurniture> createFurniture({

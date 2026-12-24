@@ -38,6 +38,7 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../badges/data/compteur_de_scans.dart';
 import '../../monetization/domain/reglages_de_la_pub.dart';
+import 'demander_la_couleur.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
   final String imagePath;
@@ -167,6 +168,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   /// Regardée jusqu'au bout : elle vaut pour cette photo, même si la lecture échoue et se rejoue.
   bool _videoCreditee = false;
 
+  /// Tant qu'une vidéo passe, la question de la couleur attend.
+  Completer<void>? _videoEnCours;
+  void _videoFinie() {
+    if (_videoEnCours?.isCompleted == false) _videoEnCours!.complete();
+  }
+
   /// La lecture partie avec une vidéo abandonnée : déjà payée, rendue si la personne change d'avis.
   Future<ScanResult?>? _lectureMiseDeCote;
 
@@ -212,6 +219,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     // 🚀 UX Optimization: Parallelize AI image analysis in background WHILE the ad plays
     // User experiences ~0 seconds perceived waiting time after closing the video!
+    _videoEnCours = Completer<void>();
     final deCote = _lectureMiseDeCote;
     _lectureMiseDeCote = null;
     _videoAbandonnee = false;
@@ -223,6 +231,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     Future<void> finir({bool creditee = false}) async {
       _videoCreditee = creditee;
+      _videoFinie();
       final res = await analysisFuture;
       if (res == null || !mounted) return;
       if (deCote != null) {
@@ -247,8 +256,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // Sans ceci, elle était traitée comme une vidéo abandonnée.
       onAdFailedToShow: () => unawaited(finir()),
       onAdDismissed: () {
-        if (!mounted) return;
         _videoAbandonnee = true;
+        _videoFinie();
+        if (!mounted) return;
         _lectureMiseDeCote = analysisFuture;
         debugPrint('[ReviewScreen] Rewarded ad dismissed without reward. Setting the analysis aside.');
         setState(() {
@@ -333,6 +343,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             _isAnalyzing = false;
           });
           if (runPrompts) unawaited(_runPostAnalysisPrompts(lu));
+        },
+        demanderLaCouleur: (lu) async {
+          await _videoEnCours?.future;
+          return mounted && !_videoAbandonnee ? DemanderLaCouleur.montrer(context, lu) : null;
         },
       );
       if (!description.isCompleted) description.complete(result);
@@ -912,6 +926,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   @override
   void dispose() {
+    _videoFinie();
     _nameCtrl.dispose();
     _producerCtrl.dispose();
     _vintageCtrl.dispose();

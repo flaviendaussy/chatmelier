@@ -9,6 +9,7 @@ import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../domain/envie_vin.dart';
+import '../../../shared/utils/usage.dart';
 
 /// Persistance locale + synchronisation Supabase (`public.envies_vins`) avec file d'attente
 /// hors-ligne (les ajouts, achats et suppressions faits hors réseau sont rejoués au retour
@@ -185,6 +186,7 @@ class EnviesRepository {
     double? prixCible,
     String devise = 'EUR',
   }) async {
+    Usage.trace('envie_ajoutee');
     final id = const Uuid().v4();
     final validWineId = (wineId != null && _uuidRegex.hasMatch(wineId)) ? wineId : null;
     final cleanNom = _tronquer(nomLibre, 200);

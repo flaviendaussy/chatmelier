@@ -183,7 +183,7 @@ def main():
             vues.add(fr)
             entrees.append({'fr': fr, 'en': en, langue: anciennes.get(fr, ''), 'ou': ou})
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(json.dumps(entrees, ensure_ascii=False, indent=1) + '\n')
+    chemin.write_text(json.dumps(entrees, ensure_ascii=False, indent=2) + '\n')
     faites = sum(1 for e in entrees if e[langue])
     print(f'{len(entrees)} phrases, {faites} déjà traduites en {langue}, {len(entrees) - faites} à traduire')
 

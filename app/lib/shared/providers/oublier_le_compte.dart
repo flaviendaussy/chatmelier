@@ -24,6 +24,7 @@ import '../../features/notifications/presentation/noter_une_invitation.dart';
 import '../../features/offline/presentation/sync_provider.dart';
 import 'auth_provider.dart';
 import 'cellar_provider.dart';
+import 'copie_puis_serveur.dart';
 import 'premium_provider.dart';
 
 /// Tout ce que les écrans avaient lu pour un compte, oublié : le téléphone a changé de mains, ou
@@ -34,6 +35,7 @@ void oublierLeCompte(ProviderContainer c) {
   MenuTableConsensusSheet.oublierLesTablesOuvertes();
   DernierMeubleUtilise.reinitialiserMemoire();
   for (final p in <ProviderOrFamily>[
+    lecturesDuServeurProvider,
     userCellarsProvider,
     bottlesProvider,
     bottleDetailProvider,

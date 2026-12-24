@@ -68,6 +68,34 @@ regler 'decrit=Ungrafted%20Cinsault'
 DECRITE=$(statut "$JWT" "{\"etape\": \"description\", \"suite\": \"$SUITE2\"}")
 JOURNAL=$(curl -s "http://127.0.0.1:$PORT_FAUX/journal")
 
+# La couleur que l'étiquette ne dit pas (23/12) : demandée aux versions qui savent, jamais aux autres.
+lire_champ() { python3 -c "import json,sys; print(json.loads(sys.argv[1].rsplit(chr(10),1)[0]).get(sys.argv[2],''))" "$1" "$2"; }
+IMAGE_MUETTE=$(printf '\xff\xd8\xff\xe0MUETTE' | base64)
+MUETTE=$(appel "{\"imageBase64\": \"$IMAGE_MUETTE\", \"etape\": \"lecture\", \"demandeCouleur\": true}")
+MUETTE_ROUGE=$(appel "{\"etape\": \"description\", \"suite\": \"$(lire_champ "$MUETTE" suite)\", \"couleur\": \"red\"}")
+MUETTE2=$(appel "{\"imageBase64\": \"$IMAGE_MUETTE\", \"etape\": \"lecture\", \"demandeCouleur\": true}")
+MUETTE_BLANC=$(appel "{\"etape\": \"description\", \"suite\": \"$(lire_champ "$MUETTE2" suite)\", \"couleur\": \"white\"}")
+MUETTE_ANCIENNE=$(appel "{\"imageBase64\": \"$IMAGE_MUETTE\", \"etape\": \"lecture\"}")
+IMAGE_ROUGE=$(printf '\xff\xd8\xff\xe0MUETTE ROUGEVU' | base64)
+ROUGE_VU=$(appel "{\"imageBase64\": \"$IMAGE_ROUGE\", \"etape\": \"lecture\", \"demandeCouleur\": true}")
+SURE=$(appel "{\"imageBase64\": \"$IMAGE\", \"etape\": \"lecture\", \"demandeCouleur\": true}")
+python3 - "$MUETTE" "$MUETTE_ROUGE" "$MUETTE_BLANC" "$MUETTE_ANCIENNE" "$SURE" "$ROUGE_VU" <<'PY'
+import json, sys
+muette, rouge, blanc, ancienne, sure, rouge_vu = (json.loads(x.rsplit('\n', 1)[0]) for x in sys.argv[1:7])
+def ok(cond, msg, vu=None):
+    print('✅' if cond else '❌', msg)
+    if not cond:
+        print(json.dumps(vu, ensure_ascii=False)[:1500]); sys.exit(1)
+ok(muette.get('couleur_incertaine') is True and muette.get('complete') is False and muette.get('suite') and 'wine_type_evidence' not in muette,
+   "un vin pâle en verre clair, étiquette muette : l'app est priée de demander, avant le catalogue", muette)
+ok(rouge.get('wine_type') == 'red' and rouge.get('from_cache') is True, 'rouge : la fiche rouge du catalogue, sans rien repayer', rouge)
+ok(blanc.get('wine_type') == 'white' and blanc.get('from_cache') is False and blanc.get('tasting_notes'),
+   'blanc : décrit en blanc, pas la fiche rouge du même nom', blanc)
+ok('couleur_incertaine' not in ancienne and ancienne.get('complete') is True, 'une version qui ne sait pas demander : comme avant', ancienne)
+ok('couleur_incertaine' not in sure, 'une couleur sûre : pas de question', sure)
+ok('couleur_incertaine' not in rouge_vu and rouge_vu.get('wine_type') == 'red', 'un rouge vu à travers le verre : pas de question', rouge_vu)
+PY
+
 python3 - "$TOUT" "$LECTURE" "$DESCRIPTION" "$FAUSSE" "$INVENTEE" "$CONNUE" "$JOURNAL" "$REJOUEE" "$VOLEE" "$ANONYME" "$ANONYME_FACULTATIF" "$DECRITE" <<'PY'
 import json, sys
 def lire(x):
@@ -153,13 +181,13 @@ r1 = c1['resultat']
 ok(r1['cepages'] == [{'name': 'Cinsault', 'pct': 100}] and r1['methode'] == 'recherche' and r1['source'].startswith('https://'),
    f"un vin inconnu : cherché sur le web, avec sa source ({t1:.1f} s)")
 ok(c1['couts'] and c1['couts'][0]['recherche'] is True, 'la recherche se compte, et se dit')
-ok(c2['resultat']['cepages'] == r1['cepages'] and c2['resultat']['methode'] == 'cache',
-   f"le suivant (même vin, autre casse, autres espaces) : le cache, sans rien payer ({t2:.1f} s)")
-ok(c2['couts'] == [], 'rien de payé pour le suivant')
+# Depuis le 14/12 (conditions de Google) : ce qu'une recherche a trouvé reste à qui l'a demandée.
+ok(c2['resultat']['cepages'] == r1['cepages'] and c2['resultat']['methode'] == 'recherche',
+   f"le suivant (même vin, autre casse, autres espaces) : cherché pour lui, rien de repris d'un autre ({t2:.1f} s)")
 ok(c3['resultat']['methode'] == 'catalogue' and c3['resultat']['cepages'] == [{'name': 'Syrah', 'pct': 100}],
    'un vin que le catalogue décrit déjà : ses cépages, sans recherche')
 ok(c4['resultat']['cepages'] == [] and c4['resultat']['methode'] == 'inconnu', "pas trouvé : on ne devine pas les cépages de la région")
-ok(c5['resultat']['methode'] == 'cache' and c5['resultat']['cepages'] == [], 'pas trouvé hier : pas recherché de nouveau aujourd\'hui')
+ok(c5['resultat']['methode'] == 'inconnu' and c5['resultat']['cepages'] == [], 'pas trouvé non plus la fois d\'après : toujours rien d\'inventé')
 (c6, _), (c7, _), (c8, _), (c9, _) = (lire(x) for x in sys.argv[8:12])
 ok(c6['resultat']['cepages'] == [] and c6['resultat']['methode'] == 'inconnu',
    "sans recherche, les cépages de la région (du Baga dans un Alentejo) ne sont pas gardés")
@@ -171,14 +199,12 @@ ok(c8['resultat']['methode'] == 'connaissance' and c8['resultat']['cepages'] == 
 geminis = [j for j in journal if j.get('gemini') == 'cepages']
 ok(all(g['recherche'] for g in geminis) and all(g['reflexion'] == 'medium' for g in geminis),
    f"l'outil de recherche toujours joint, réflexion « medium » même après une tâche en « low » : {[g['reflexion'] for g in geminis]}")
-ok([g['insiste'] for g in geminis] == [False, False, False, True, False, True, False, True, False],
+ok([g['insiste'] for g in geminis] == [False] * 5 + [True, False, True, False, True, False],
    f"on n'insiste qu'après une réponse sans recherche : {[g['insiste'] for g in geminis]}")
 quotas = [j['quota'] for j in journal if 'quota' in j]
-ok(quotas == ['cepages'] * 6, f"le quota compte une recherche par vin, insistance comprise : {quotas}")
-ecrits = {j['cache_ecrit']: (j['methode'], j['recherche_faite']) for j in journal if 'cache_ecrit' in j}
-ok(ecrits == {'de martino|ungrafted cinsault': ('recherche', True), 'personne|vin introuvable': ('inconnu', True),
-              'exopto|el bernate rioja blanco': ('recherche', True)} | {k: v for k, v in ecrits.items() if 'piege' in k},
-   f"dans le cache commun, seulement ce qu'une recherche a lu : {ecrits}")
+ok(quotas == ['cepages'] * 8, f"le quota compte une recherche par vin, insistance comprise : {quotas}")
+ecrits = [j['cache_ecrit'] for j in journal if 'cache_ecrit' in j]
+ok(ecrits == ['domaine temoin|clos connu'] or ecrits == [], f"dans le cache commun, jamais un résultat de recherche : {ecrits}")
 piege = geminis[-1]['consigne']; donnees = piege[piege.index('<wine_data>') + 11:piege.index('</wine_data>')]
 ok('\n' not in donnees and 'https' not in donnees and '`' not in donnees and '<' not in donnees and json.loads(donnees)['producer'] == 'Ligne 1 Ligne 2'
    and '[' not in json.loads(donnees)['region'], f"une consigne glissée dans un nom reste une donnée : {donnees}")

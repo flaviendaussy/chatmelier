@@ -5,6 +5,7 @@ import '../../../shared/utils/langue.dart';
 import '../data/badge_preferences.dart';
 import '../data/badges_provider.dart';
 import '../domain/badge.dart';
+import '../../../shared/utils/usage.dart';
 import 'widgets/badge_medallion.dart';
 
 /// Galerie complète des 25 familles / 64 paliers de badges, filtrable par catégorie,
@@ -13,6 +14,7 @@ class BadgesGallerySheet extends ConsumerStatefulWidget {
   const BadgesGallerySheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    Usage.trace('badges');
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

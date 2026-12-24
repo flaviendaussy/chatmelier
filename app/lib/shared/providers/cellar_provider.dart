@@ -9,6 +9,7 @@ import '../../features/offline/presentation/sync_provider.dart';
 import '../../features/offline/data/offline_storage_service.dart';
 import '../../features/offline/data/sync_service.dart';
 import 'auth_provider.dart';
+import 'copie_puis_serveur.dart';
 import 'supabase_provider.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/cellar/domain/apogee.dart';
@@ -83,9 +84,11 @@ final currentCellarRoleProvider = Provider<String>((ref) {
 });
 
 final userCellarsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  ref.watch(monIdentifiantProvider);
+  // Sans compte, rien à demander au serveur : ce que garde le téléphone.
+  final moi = ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
-  return repo.getUserCellarsWithRole();
+  if (moi == null) return repo.getUserCellarsWithRole();
+  return copiePuisServeur(ref, cle: 'caves', copie: repo.copieDesCaves, serveur: repo.cavesDuServeur);
 });
 
 final cellarVersionProvider = StateProvider<int>((ref) => 0);
@@ -117,7 +120,13 @@ final cellarFurnitureProvider = FutureProvider.family<List<CellarFurniture>, Str
   ref.watch(cellarVersionProvider);
   ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
-  return repo.getCellarFurniture(cellarId);
+  return copiePuisServeur(
+    ref,
+    cle: 'meubles:$cellarId',
+    copie: () => repo.copieDesMeubles(cellarId),
+    serveur: () => repo.meublesDuServeur(cellarId),
+    aDefaut: () => const [],
+  );
 });
 
 final bottlesProvider = FutureProvider.family<List<Bottle>, String?>((ref, cellarId) async {
@@ -138,21 +147,33 @@ Future<List<Bottle>> _chargerLesBouteilles(Ref ref, String? cellarId) async {
   // Un autre compte sur ce téléphone : une autre cave.
   ref.watch(monIdentifiantProvider);
   final repo = ref.watch(cellarRepositoryProvider);
-  if (cellarId == null) {
-    final storage = ref.watch(offlineStorageServiceProvider);
-    final lastCellarId = storage.getLastSelectedCellarId();
-    if (lastCellarId != null && lastCellarId.isNotEmpty) {
-      return repo.getBottles(lastCellarId);
-    }
-    final cellars = await repo.getUserCellarsWithRole();
-    if (cellars.isNotEmpty) {
-      final firstCellar = cellars.first['cellars'];
-      final id = firstCellar is Map ? firstCellar['id']?.toString() : cellars.first['cellar_id']?.toString();
-      if (id != null) return repo.getBottles(id);
-    }
-    return [];
-  }
-  return repo.getBottles(cellarId);
+  final cave = cellarId ?? await _caveParDefaut(ref);
+  if (cave == null) return [];
+  return copiePuisServeur(
+    ref,
+    cle: _cleDesBouteilles(cave),
+    lecteur: cellarId == null ? 'par défaut' : '',
+    copie: () => repo.copieDesBouteilles(cave),
+    serveur: () => repo.bouteillesDuServeur(cave),
+  );
+}
+
+String _cleDesBouteilles(String cave) => 'bouteilles:$cave';
+
+/// La dernière cave ouverte, sinon la première.
+Future<String?> _caveParDefaut(Ref ref) async {
+  final derniere = ref.watch(offlineStorageServiceProvider).getLastSelectedCellarId();
+  if (derniere != null && derniere.isNotEmpty) return derniere;
+  final premiere = (await ref.watch(userCellarsProvider.future)).firstOrNull;
+  final cave = premiere?['cellars'];
+  return cave is Map ? cave['id']?.toString() : premiere?['cellar_id']?.toString();
+}
+
+/// Vrai si les bouteilles de la cave par défaut viennent du serveur. Réécrire une fiche d'après la
+/// copie du téléphone effacerait une correction faite depuis, ailleurs.
+Future<bool> _caveLueAuServeur(Ref ref) async {
+  final cave = await _caveParDefaut(ref);
+  return cave != null && ref.read(lecturesDuServeurProvider).dejaLue(_cleDesBouteilles(cave));
 }
 
 /// Réécrit en base les apogées que la correction juge fausses.
@@ -175,7 +196,7 @@ final apogeeBackfillProvider = FutureProvider<int>((ref) async {
     // Pas un vin encore sur le téléphone (temp_) : il n'existe pas en base (05/12).
     if (w != null && w.id.isNotEmpty && !w.id.startsWith('temp_')) vins[w.id] = w;
   }
-  if (vins.isEmpty) return 0;
+  if (vins.isEmpty || !await _caveLueAuServeur(ref)) return 0;
 
   final corrections = ApogeeBackfill.aCorriger(vins.values.toList());
   if (corrections.isEmpty) return 0;
@@ -222,7 +243,7 @@ final elevageBackfillProvider = FutureProvider<int>((ref) async {
     final w = b.wine;
     if (w != null && w.id.isNotEmpty) vins[w.id] = w;
   }
-  if (vins.isEmpty) return 0;
+  if (vins.isEmpty || !await _caveLueAuServeur(ref)) return 0;
 
   final corrections = ElevageBackfill.aCompleter(vins.values.toList());
   if (corrections.isEmpty) return 0;
@@ -269,12 +290,11 @@ final statsSelectedCellarIdProvider = StateProvider<String?>((ref) => 'overall')
 final statsBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
   ref.watch(cellarVersionProvider);
   ref.watch(monIdentifiantProvider);
-  final repo = ref.watch(cellarRepositoryProvider);
   final selected = ref.watch(statsSelectedCellarIdProvider);
 
   // If a specific cellar is selected (and not 'overall')
   if (selected != null && selected != 'overall') {
-    return repo.getBottles(selected);
+    return ref.watch(bottlesProvider(selected).future);
   }
 
   // Overall: aggregate bottles from ALL cellars belonging to the user
@@ -282,7 +302,7 @@ final statsBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
   if (cellars.isEmpty) {
     final currentCellarId = ref.watch(currentCellarIdProvider);
     if (currentCellarId != null) {
-      return repo.getBottles(currentCellarId);
+      return ref.watch(bottlesProvider(currentCellarId).future);
     }
     return [];
   }
@@ -296,7 +316,7 @@ final statsBottlesProvider = FutureProvider<List<Bottle>>((ref) async {
         : item['cellar_id']?.toString();
     if (id != null && id.isNotEmpty && !loadedCellarIds.contains(id)) {
       loadedCellarIds.add(id);
-      final bottles = await repo.getBottles(id);
+      final bottles = await ref.watch(bottlesProvider(id).future);
       allBottles.addAll(bottles);
     }
   }

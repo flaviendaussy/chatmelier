@@ -68,7 +68,8 @@ class NettoyageDeSession {
     'digest_apogee_calcule_le',
   ];
 
-  static const _cleCompte = 'chatmelier_compte_du_telephone';
+  /// Le compte à qui est ce que garde ce téléphone.
+  static const cleCompte = 'chatmelier_compte_du_telephone';
   static const _cleCoffres = 'chatmelier_coffres_v1';
 
   /// Au plus trois comptes gardent un coffre sur un téléphone : au-delà, le plus ancien part.
@@ -139,13 +140,13 @@ class NettoyageDeSession {
   /// qui arrive retrouve ce qu'il avait laissé. Rend vrai si le téléphone a changé de mains.
   static Future<bool> auCompte(SharedPreferences prefs, String? compte) async {
     if (compte == null) return false;
-    final avant = prefs.getString(_cleCompte);
+    final avant = prefs.getString(cleCompte);
     if (avant == compte) return false;
     if (avant != null) {
       AppLogger.info('SESSION', 'Autre compte sur ce téléphone : le précédent est rangé');
       await ranger(prefs, avant);
     }
-    await prefs.setString(_cleCompte, compte);
+    await prefs.setString(cleCompte, compte);
     await _rendre(prefs, compte);
     if (avant != null) _nettoyages.add(null);
     return avant != null;
@@ -158,7 +159,7 @@ class NettoyageDeSession {
     } else {
       await _effacer(prefs);
     }
-    await prefs.remove(_cleCompte);
+    await prefs.remove(cleCompte);
     _nettoyages.add(null);
   }
 
@@ -170,7 +171,7 @@ class NettoyageDeSession {
     for (final cle in prefs.getKeys().toList()) {
       if (cle.endsWith('_$compte') || cle.contains(compte)) await prefs.remove(cle);
     }
-    await prefs.remove(_cleCompte);
+    await prefs.remove(cleCompte);
     _nettoyages.add(null);
   }
 

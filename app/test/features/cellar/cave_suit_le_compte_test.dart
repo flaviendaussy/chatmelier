@@ -11,6 +11,12 @@ class _Caves extends Fake implements CellarRepository {
   int lectures = 0;
 
   @override
+  List<Map<String, dynamic>>? copieDesCaves() => null;
+
+  @override
+  Future<List<Map<String, dynamic>>> cavesDuServeur() => getUserCellarsWithRole();
+
+  @override
   Future<List<Map<String, dynamic>>> getUserCellarsWithRole() async {
     lectures++;
     return [

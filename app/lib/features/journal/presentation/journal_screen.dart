@@ -16,6 +16,7 @@ import '../../auth/data/zones_du_palais_sync.dart';
 import 'external_tasting_dialog.dart';
 import 'feuille_des_filtres.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'bandeau_a_noter.dart';
 import '../domain/degustations_a_noter.dart';
 import 'tasting_entry_detail_screen.dart';
@@ -33,6 +34,7 @@ import '../../friends/domain/user_notification.dart';
 import '../domain/note_masquee.dart';
 import '../../friends/domain/friend.dart';
 import '../../monetization/presentation/annonce_native.dart';
+import '../../../shared/providers/copie_puis_serveur.dart';
 import '../../../shared/utils/usage.dart';
 
 final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
@@ -42,71 +44,22 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
   ref.watch(currentUserProvider);
   final user = supabase.auth.currentUser;
 
-  final List<TastingEntry> entries = [];
-
-  // 1. Load from local cache first for instantaneous and reliable offline access
-  final cached = offlineStorage.getCachedTastings();
-  for (final raw in cached) {
+  final lignes = user == null
+      ? offlineStorage.getCachedTastings()
+      : await copiePuisServeur(
+          ref,
+          cle: 'journal',
+          copie: () => offlineStorage.compteDesCopies == user.id && offlineStorage.aUnJournalGarde
+              ? offlineStorage.getCachedTastings()
+              : null,
+          serveur: () => _journalDuServeur(supabase, offlineStorage),
+          aDefaut: offlineStorage.getCachedTastings,
+        );
+  final entries = <TastingEntry>[];
+  for (final ligne in lignes) {
     try {
-      entries.add(TastingEntry.fromJson(raw));
+      entries.add(TastingEntry.fromJson(ligne));
     } catch (_) {}
-  }
-
-  // 2. Fetch from Supabase if online and update cache
-  if (user != null) {
-    try {
-      final res = await supabase
-          .from('tasting_log')
-          .select('*, wines(*)')
-          .order('consumed_at', ascending: false)
-          .timeout(const Duration(seconds: 5));
-
-      // Supprimées hors ligne : elles ne reviennent pas le temps que la suppression parte.
-      final supprimees = {
-        for (final a in offlineStorage.getQueue())
-          if (a.type == OfflineActionType.deleteTasting) a.data['tasting_id']?.toString(),
-      };
-      final remoteMaps = (res as List<dynamic>)
-          .map((j) => Map<String, dynamic>.from(j as Map))
-          .where((m) => !supprimees.contains(m['id']?.toString()))
-          .toList();
-
-      {
-        // Un journal vide au serveur est une réponse comme une autre : le cache la suit, sinon les
-        // dégustations d'un autre compte ou d'une cave quittée restaient affichées.
-        //
-        // Fusionner le serveur avec les dégustations encore en attente de synchronisation.
-        //
-        // Une entrée du cache absente du serveur peut signifier deux choses opposées :
-        // « pas encore partie » ou « supprimée ailleurs ». L'ancienne version supposait
-        // toujours la première, si bien qu'une dégustation effacée en base restait
-        // affichée indéfiniment — constaté sur appareil. Seul le marqueur tranche.
-        //
-        // Transition : les entrées mises en cache par une version antérieure n'ont pas le
-        // marqueur. On garde celles dont l'identifiant est horodaté plutôt qu'un UUID,
-        // preuve qu'elles ont été fabriquées localement et n'ont jamais atteint la base.
-        final existingCached = offlineStorage.getCachedTastings();
-        final remoteIds = remoteMaps.map((m) => m['id']?.toString()).whereType<String>().toSet();
-        final localOnly = existingCached.where((m) {
-          final id = m['id']?.toString();
-          if (id == null || id.isEmpty || remoteIds.contains(id)) return false;
-          if (m[OfflineStorageService.pendingSyncKey] == true) return true;
-          return !_looksLikeUuid(id);
-        }).toList();
-
-        final mergedMaps = [...remoteMaps, ...localOnly];
-        await offlineStorage.saveCachedTastings(mergedMaps);
-
-        entries.clear();
-        for (final raw in mergedMaps) {
-          try {
-            entries.add(TastingEntry.fromJson(raw));
-          } catch (_) {}
-        }
-      }
-    } catch (e) {
-      debugPrint('Tasting log remote fetch notice: $e');
-    }
   }
 
   // Fusionner avec les actions hors-ligne de consommation
@@ -182,6 +135,49 @@ final tastingLogProvider = FutureProvider<List<TastingEntry>>((ref) async {
   return entries;
 });
 
+/// Le journal lu au serveur, et gardé. Lève si le serveur ne répond pas.
+Future<List<Map<String, dynamic>>> _journalDuServeur(SupabaseClient supabase, OfflineStorageService offlineStorage) async {
+  final res = await supabase
+      .from('tasting_log')
+      .select('*, wines(*)')
+      .order('consumed_at', ascending: false)
+      .timeout(const Duration(seconds: 12));
+
+  // Supprimées hors ligne : elles ne reviennent pas le temps que la suppression parte.
+  final supprimees = {
+    for (final a in offlineStorage.getQueue())
+      if (a.type == OfflineActionType.deleteTasting) a.data['tasting_id']?.toString(),
+  };
+  final remoteMaps = (res as List<dynamic>)
+      .map((j) => Map<String, dynamic>.from(j as Map))
+      .where((m) => !supprimees.contains(m['id']?.toString()))
+      .toList();
+
+  // Un journal vide au serveur est une réponse comme une autre : le cache la suit, sinon les
+  // dégustations d'un autre compte ou d'une cave quittée restaient affichées.
+  //
+  // Fusionner le serveur avec les dégustations encore en attente de synchronisation.
+  //
+  // Une entrée du cache absente du serveur peut signifier deux choses opposées :
+  // « pas encore partie » ou « supprimée ailleurs ». L'ancienne version supposait
+  // toujours la première, si bien qu'une dégustation effacée en base restait
+  // affichée indéfiniment — constaté sur appareil. Seul le marqueur tranche.
+  //
+  // Transition : les entrées mises en cache par une version antérieure n'ont pas le
+  // marqueur. On garde celles dont l'identifiant est horodaté plutôt qu'un UUID,
+  // preuve qu'elles ont été fabriquées localement et n'ont jamais atteint la base.
+  final remoteIds = remoteMaps.map((m) => m['id']?.toString()).whereType<String>().toSet();
+  final localOnly = offlineStorage.getCachedTastings().where((m) {
+    final id = m['id']?.toString();
+    if (id == null || id.isEmpty || remoteIds.contains(id)) return false;
+    if (m[OfflineStorageService.pendingSyncKey] == true) return true;
+    return !_looksLikeUuid(id);
+  });
+
+  final toutes = [...remoteMaps, ...localOnly];
+  await offlineStorage.saveCachedTastings(toutes);
+  return toutes;
+}
 
 /// Mes dégustations : les miennes seules, parmi celles d'une cave partagée.
 ///

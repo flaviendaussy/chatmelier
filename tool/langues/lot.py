@@ -44,7 +44,7 @@ def main():
                 refus += 1
                 continue
             e[langue] = texte
-        chemin.write_text(json.dumps(entrees, ensure_ascii=False, indent=1) + '\n')
+        chemin.write_text(json.dumps(entrees, ensure_ascii=False, indent=2) + '\n')
         restantes = sum(1 for e in entrees if not e.get(langue))
         print(f'{len(traductions) - refus} traductions appliquées, {refus} refusées ; {restantes} restent à traduire')
 

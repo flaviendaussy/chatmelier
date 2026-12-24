@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../domain/radar_de_comparaison.dart';
+import '../data/verres_de_la_soiree_store.dart' show CarteDeLaSoiree;
 import '../domain/menu_wine.dart';
+import 'je_prends_celui_ci.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
@@ -9,16 +11,19 @@ import '../../../shared/widgets/wine_type_badge.dart';
 class MenuWineCompareSheet extends StatefulWidget {
   final List<MenuWine> selectedWines;
 
-  const MenuWineCompareSheet({super.key, required this.selectedWines});
+  /// La carte ouverte : sans elle, pas de « Je prends celui-ci ».
+  final CarteDeLaSoiree? carte;
 
-  static Future<void> show(BuildContext context, List<MenuWine> wines) {
+  const MenuWineCompareSheet({super.key, required this.selectedWines, this.carte});
+
+  static Future<void> show(BuildContext context, List<MenuWine> wines, {CarteDeLaSoiree? carte}) {
     // Trace d'usage : la console d'administration compte ce qui ne laisse rien en base.
     AppLogger.info('USAGE', 'comparaison_de_vins');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => MenuWineCompareSheet(selectedWines: wines),
+      builder: (_) => MenuWineCompareSheet(selectedWines: wines, carte: carte),
     );
   }
 
@@ -267,56 +272,64 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.5), width: 1.5),
       ),
-      child: Row(
+      child: Column(
         children: [
-          // La couleur du vin sur le radar.
-          Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(wine.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 3),
-                // Sa couleur de vin : blanc, rosé, bulles, moelleux, muté.
-                WineTypeBadge(type: wine.wineType),
-                const SizedBox(height: 3),
-                Text(details, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                if (wine.tags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4.0),
-                    child: Text(
-                      wine.tags.map((t) => '#$t').join(' '),
-                      style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Row(
             children: [
-              if (priceLabel.isNotEmpty) Text(priceLabel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              if (wine.userMatchScore != null)
-                Container(
-                  margin: const EdgeInsets.only(top: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2E7D32).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${wine.userMatchScore!.round()}% Match',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
-                  ),
+              // La couleur du vin sur le radar.
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(wine.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 3),
+                    // Sa couleur de vin : blanc, rosé, bulles, moelleux, muté.
+                    WineTypeBadge(type: wine.wineType),
+                    const SizedBox(height: 3),
+                    Text(details, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    if (wine.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4.0),
+                        child: Text(
+                          wine.tags.map((t) => '#$t').join(' '),
+                          style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (priceLabel.isNotEmpty) Text(priceLabel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  if (wine.userMatchScore != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2E7D32).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${wine.userMatchScore!.round()}% Match',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
+          if (widget.carte case final carte?) ...[
+            const SizedBox(height: 10),
+            JePrendsCeluiCi(vin: wine, carte: carte),
+          ],
         ],
       ),
     );

@@ -1,6 +1,6 @@
 // GÉNÉRÉ par tool/reference/compiler_ancre.py depuis app/lib/features/cellar/domain/ancre_du_vin.dart : ne pas modifier à la main.
 // Pose globalThis.ancreDuVin(json) → json : les repères de la base de Chatmelier pour un vin lu.
-// empreinte des sources : 6954d5d342fb890056ba05b9024f1814eb804a38a2e8ebb2048d7ed165d1895d (27 fichiers)
+// empreinte des sources : 6359f53e4e5b77f564ca8fe7b30a39daae11c1c60d90708072a935cd5c545956 (27 fichiers)
 (function dartProgram(){function copyProperties(a,b){var t=Object.keys(a)
 for(var s=0;s<t.length;s++){var r=t[s]
 b[r]=a[r]}}function mixinPropertiesHard(a,b){var t=Object.keys(a)

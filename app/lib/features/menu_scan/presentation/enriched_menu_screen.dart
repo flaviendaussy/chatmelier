@@ -86,6 +86,9 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   /// l'autre.
   MenuWineFlagType? _filtreDrapeau;
 
+  /// Seulement ce qui se sert au verre (22/12).
+  bool _auVerre = false;
+
   /// Ne montrer que les vins que la cave ou le journal reconnaissent.
   bool _seulementConnus = false;
   bool _isCompactView = true; // High density compact mode for viewing many wines simultaneously
@@ -455,6 +458,35 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     ];
   }
 
+  /// Ce qui se sert au verre (22/12) : proposé dès que la carte mêle verres et bouteilles.
+  List<Widget> _puceAuVerre(bool isDark) {
+    final n = _menu.wines.where((w) => w.hasGlassPrice).length;
+    if (n == 0 || n == _menu.wines.length) return const [];
+    const couleur = Color(0xFF8B1E3F);
+    return [
+      FilterChip(
+        key: const ValueKey('filtre-au-verre'),
+        avatar: Icon(Icons.wine_bar, size: 15, color: accentLisible(context, couleur)),
+        label: Text(tr('Au verre ({n})', 'By the glass ({n})', {'n': n}),
+            style: TextStyle(fontWeight: _auVerre ? FontWeight.bold : FontWeight.w600)),
+        selected: _auVerre,
+        showCheckmark: false,
+        selectedColor: couleur.withValues(alpha: 0.2),
+        side: BorderSide(color: _auVerre ? couleur : (isDark ? Colors.white24 : Colors.grey.shade300)),
+        // Le budget choisi ne se compare plus : il était à la bouteille, ou l'inverse.
+        onSelected: (val) => setState(() {
+          _auVerre = val;
+          _maxPrice = null;
+        }),
+      ),
+      const SizedBox(width: 8),
+    ];
+  }
+
+  /// Au verre, un budget se compte au verre.
+  double? _prixRetenu(MenuWine w) =>
+      _auVerre ? w.primaryGlassPrice ?? w.bottlePrice : w.bottlePrice ?? w.primaryGlassPrice;
+
   /// Trois plafonds de prix, tirés de la carte elle-même.
   ///
   /// Des seuils fixes (20/50/100 €) seraient absurdes sur une carte de bistrot comme sur
@@ -462,7 +494,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   /// carte en trois tiers qui veulent dire quelque chose ici.
   List<double> get _plafondsDePrix {
     final prix = _menu.wines
-        .map((w) => w.bottlePrice ?? w.primaryGlassPrice)
+        .where((w) => !_auVerre || w.hasGlassPrice)
+        .map(_prixRetenu)
         .whereType<double>()
         .where((p) => p > 0)
         .toList()
@@ -471,7 +504,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
     double quantile(double q) => prix[(prix.length * q).floor().clamp(0, prix.length - 1)];
     final seuils = <double>[];
     for (final q in const [0.33, 0.66]) {
-      final v = (quantile(q) / 5).ceil() * 5.0;
+      final pas = _auVerre ? 1.0 : 5.0;
+      final v = (quantile(q) / pas).ceil() * pas;
       if (v > 0 && !seuils.contains(v)) seuils.add(v);
     }
     return seuils;
@@ -501,6 +535,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         return false;
       }
 
+      if (_auVerre && !wine.hasGlassPrice) return false;
+
       // 1. Text Search
       if (_searchQuery.isNotEmpty) {
         final query = _searchQuery.toLowerCase();
@@ -529,7 +565,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
 
       // 4. Max Price filter
       if (_maxPrice != null) {
-        final effectivePrice = wine.bottlePrice ?? wine.primaryGlassPrice ?? 999.0;
+        final effectivePrice = _prixRetenu(wine) ?? 999.0;
         if (effectivePrice > _maxPrice!) return false;
       }
 
@@ -802,6 +838,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     // Une puce par nature de drapeau, et seulement si la carte en contient.
                     // Un menu sans bonne affaire n'affiche pas de puce « Bons plans » : mieux
                     // vaut un filtre de moins qu'un filtre qui ne filtre rien.
+                    ..._puceAuVerre(isDark),
                     ..._puceDeDrapeau(MenuWineFlagType.deal, '💎',
                         trSi(isFr, 'Bons plans', 'Deals'), isDark),
                     ..._puceDeDrapeau(MenuWineFlagType.gem, '✨',
@@ -994,6 +1031,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                           onPressed: () {
                             setState(() {
                               _filtreDrapeau = null;
+                              _auVerre = false;
                               _seulementConnus = false;
                               _selectedColor = 'all';
                               _selectedTag = null;
@@ -1089,7 +1127,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     ? () {
                         final selected =
                             _menu.wines.where((w) => _selectedWineIds.contains(w.id)).toList();
-                        MenuWineCompareSheet.show(context, selected);
+                        MenuWineCompareSheet.show(context, selected, carte: carteDeLaSoiree(_menu));
                       }
                     : null,
                 icon: const Icon(Icons.radar, size: 16),
@@ -1114,7 +1152,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 ),
                 onPressed: () {
                   final pool = filteredWines.isNotEmpty ? filteredWines : _menu.wines;
-                  MenuMatchmakerSheet.show(context, pool, profile: _palais);
+                  MenuMatchmakerSheet.show(context, pool, profile: _palais, carte: carteDeLaSoiree(_menu));
                 },
                 icon: const Icon(Icons.style_outlined, size: 16, color: Color(0xFFD4AF37)),
                 label: Text(

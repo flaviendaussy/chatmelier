@@ -5,6 +5,8 @@ import '../../auth/domain/taste_profile.dart';
 import '../domain/explication_du_score.dart';
 import '../domain/menu_table_matcher_engine.dart';
 import '../domain/menu_wine.dart';
+import '../data/verres_de_la_soiree_store.dart' show CarteDeLaSoiree;
+import 'je_prends_celui_ci.dart';
 import 'menu_wine_compare_sheet.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
@@ -16,16 +18,19 @@ class MenuMatchmakerSheet extends StatefulWidget {
   /// Reste optionnel pour conserver le widget testable sans `ProviderScope`.
   final TasteProfile? profile;
 
-  const MenuMatchmakerSheet({super.key, required this.allWines, this.profile});
+  /// La carte ouverte : sans elle, pas de « Je prends celui-ci ».
+  final CarteDeLaSoiree? carte;
 
-  static Future<void> show(BuildContext context, List<MenuWine> wines, {TasteProfile? profile}) {
+  const MenuMatchmakerSheet({super.key, required this.allWines, this.profile, this.carte});
+
+  static Future<void> show(BuildContext context, List<MenuWine> wines, {TasteProfile? profile, CarteDeLaSoiree? carte}) {
     // Trace d'usage : la console d'administration compte ce qui ne laisse rien en base.
     AppLogger.info('USAGE', 'matchmaker');
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => MenuMatchmakerSheet(allWines: wines, profile: profile),
+      builder: (_) => MenuMatchmakerSheet(allWines: wines, profile: profile, carte: carte),
     );
   }
 
@@ -1189,6 +1194,10 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                       ],
                     ),
                   ),
+                  if (widget.carte case final carte?) ...[
+                    const SizedBox(height: 10),
+                    JePrendsCeluiCi(vin: wine, carte: carte),
+                  ],
                 ],
               ),
             );
@@ -1203,7 +1212,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              onPressed: () => MenuWineCompareSheet.show(context, winners),
+              onPressed: () => MenuWineCompareSheet.show(context, winners, carte: widget.carte),
               icon: const Icon(Icons.compare_arrows),
               label: Text(trSi(isFr, 'Comparer les {winners_length} finalistes', 'Compare the {winners_length} finalists', {'winners_length': winners.length})),
             ),

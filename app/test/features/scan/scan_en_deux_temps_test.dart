@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:chatmelier/features/scan/data/scan_service.dart';
 import 'package:chatmelier/features/scan/domain/scan_result.dart';
+import 'package:chatmelier/features/scan/presentation/demander_la_couleur.dart';
 import 'package:chatmelier/features/sommelier/data/cepages_du_vin.dart';
 import 'package:chatmelier/shared/services/fonctions_ia.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -82,6 +84,88 @@ void main() {
       expect(r.name, 'Rosy');
       await service.analyzeBottleImage(imageBytes: photo, onLecture: (_) {});
       expect(descriptions, 2, reason: 'un résultat sans description n\'est pas gardé en cache');
+    });
+  });
+
+  // La Rouvière, 23/12 : un Bandol blanc lu rosé, faute d'une couleur sur l'étiquette.
+  group('la couleur que l\'étiquette ne dit pas', () {
+    late List<Map<String, dynamic>> appels;
+    ScanService service({bool incertaine = true}) {
+      appels = [];
+      return ScanService(
+        SupabaseClient('http://localhost:1', 'cle-de-test'),
+        ia: FonctionsIa.pourEssai((f, corps) async {
+          appels.add(corps);
+          if (corps['etape'] == 'lecture') {
+            return {'name': 'Château La Rouvière', 'vintage': 2024, 'wine_type': 'rosé', 'complete': false, 'suite': 's',
+              if (incertaine) 'couleur_incertaine': true};
+          }
+          return {'name': 'Château La Rouvière', 'grapes': [{'name': 'Clairette', 'pct': 60}], 'complete': true};
+        }),
+      );
+    }
+
+    test('la réponse passe avant la description, qui se fait dans la bonne couleur', () async {
+      final ordre = <String>[];
+      final r = await service().analyzeBottleImage(
+        imageBytes: _photo(60),
+        onLecture: (lu) => ordre.add('lu ${lu.wineType}'),
+        demanderLaCouleur: (lu) async {
+          ordre.add('demandé pour ${lu.name}, ${appels.length} appel');
+          return 'white';
+        },
+      );
+      expect(ordre, ['demandé pour Château La Rouvière, 1 appel', 'lu white']);
+      expect(appels.first['demandeCouleur'], isTrue);
+      expect(appels.last['couleur'], 'white');
+      expect(r.wineType, 'white', reason: 'la couleur dite reste, quand la description n\'en parle pas');
+    });
+
+    test('« Je ne sais pas » : la meilleure estimation, sans couleur imposée au serveur', () async {
+      final r = await service().analyzeBottleImage(
+          imageBytes: _photo(100), onLecture: (_) {}, demanderLaCouleur: (_) async => null);
+      expect(r.wineType, startsWith('ros'));
+      expect(appels.last.containsKey('couleur'), isFalse);
+    });
+
+    test('une couleur sûre ne se demande pas', () async {
+      var demandes = 0;
+      await service(incertaine: false).analyzeBottleImage(imageBytes: _photo(140), onLecture: (_) {}, demanderLaCouleur: (_) async {
+        demandes++;
+        return 'white';
+      });
+      expect(demandes, 0);
+    });
+
+    test('un écran qui ne sait pas demander ne l\'annonce pas au serveur', () async {
+      await service().analyzeBottleImage(imageBytes: _photo(180), onLecture: (_) {});
+      expect(appels.first.containsKey('demandeCouleur'), isFalse);
+    });
+
+    testWidgets('trois couleurs et « Je ne sais pas »', (tester) async {
+      String? reponse = 'rien encore';
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => reponse = await DemanderLaCouleur.montrer(
+                context, const ScanResult(
+                    name: 'Château La Rouvière', vintage: 2024, wineType: 'rosé', country: 'France', region: 'Provence')),
+            child: const Text('ouvrir'),
+          ),
+        ),
+      ));
+      for (final (cible, attendu) in [
+        (find.byKey(const ValueKey('couleur-white')), 'white'),
+        (find.byKey(const ValueKey('couleur-rosé')), 'rosé'),
+        (find.text('Je ne sais pas'), null),
+      ]) {
+        await tester.tap(find.text('ouvrir'));
+        await tester.pumpAndSettle();
+        expect(find.text('L\'étiquette de « Château La Rouvière 2024 » ne dit pas sa couleur.'), findsOneWidget);
+        await tester.tap(cible);
+        await tester.pumpAndSettle();
+        expect(reponse, attendu);
+      }
     });
   });
 

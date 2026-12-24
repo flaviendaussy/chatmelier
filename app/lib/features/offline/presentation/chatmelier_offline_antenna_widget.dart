@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/chatmelier_loader.dart';
 
@@ -25,7 +28,29 @@ class ChatmelierOfflineAntennaWidget extends StatefulWidget {
   State<ChatmelierOfflineAntennaWidget> createState() => _ChatmelierOfflineAntennaWidgetState();
 }
 
-class _ChatmelierOfflineAntennaWidgetState extends State<ChatmelierOfflineAntennaWidget> {
+class _ChatmelierOfflineAntennaWidgetState extends State<ChatmelierOfflineAntennaWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ondes = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Qui a coupé les animations voit les ondes, immobiles.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ondes
+        ..stop()
+        ..value = 0.7;
+    } else if (!_ondes.isAnimating) {
+      _ondes.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ondes.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -39,7 +64,15 @@ class _ChatmelierOfflineAntennaWidgetState extends State<ChatmelierOfflineAntenn
           children: [
             // Le Chatmelier animé, comme sur les autres écrans d'attente (16/10), à la place du
             // dessin du chat à l'antenne.
-            ChatmelierLoader(type: ChatmelierLoaderType.reseau, size: widget.compact ? 120 : 170, title: null, subtitle: null),
+            // Des ondes partent de lui : il cherche du réseau (Flavien, 22/12).
+            CustomPaint(
+              foregroundPainter: _OndesDeRecherche(_ondes),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 34),
+                child: ChatmelierLoader(
+                    type: ChatmelierLoaderType.reseau, size: widget.compact ? 120 : 170, title: null, subtitle: null),
+              ),
+            ),
             const SizedBox(height: 16),
 
             // Title
@@ -47,7 +80,7 @@ class _ChatmelierOfflineAntennaWidgetState extends State<ChatmelierOfflineAntenn
               widget.title,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF8B1E3F),
+                color: accentLisible(context, const Color(0xFF8B1E3F)),
               ),
               textAlign: TextAlign.center,
             ),
@@ -85,4 +118,35 @@ class _ChatmelierOfflineAntennaWidgetState extends State<ChatmelierOfflineAntenn
       ),
     );
   }
+}
+
+/// Trois ondes qui montent du chameau, l'une après l'autre, puis s'effacent : le signe du Wi-Fi, qui cherche.
+class _OndesDeRecherche extends CustomPainter {
+  final Animation<double> avance;
+  _OndesDeRecherche(this.avance) : super(repaint: avance);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final foyer = Offset(size.width / 2, 40);
+    canvas.drawCircle(foyer, 3.5, Paint()..color = const Color(0xFFD4AF37));
+    for (var i = 0; i < 3; i++) {
+      final depuis = (avance.value - i * 0.2).clamp(0.0, 1.0);
+      final force = depuis <= 0 ? 0.0 : (depuis < 0.2 ? depuis / 0.2 : 1 - ((depuis - 0.2) / 0.6).clamp(0.0, 1.0));
+      if (force <= 0) continue;
+      canvas.drawArc(
+        Rect.fromCircle(center: foyer, radius: 12.0 + i * 10),
+        -math.pi * 0.75,
+        math.pi / 2,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFD4AF37).withValues(alpha: force),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OndesDeRecherche ancien) => false;
 }

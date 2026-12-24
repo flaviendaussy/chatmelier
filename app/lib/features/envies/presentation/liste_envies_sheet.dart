@@ -9,6 +9,7 @@ import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../data/envies_repository.dart';
 import '../domain/envie_vin.dart';
+import '../../../shared/utils/usage.dart';
 import 'ajouter_une_envie_sheet.dart';
 
 /// Feuille de consultation et gestion de la liste d'envies (`public.envies_vins` · Cycle 3).
@@ -16,6 +17,7 @@ class ListeEnviesSheet extends ConsumerWidget {
   const ListeEnviesSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    Usage.trace('envies');
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

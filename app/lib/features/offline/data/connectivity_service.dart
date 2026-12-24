@@ -8,6 +8,7 @@ import '../presentation/sync_provider.dart';
 import '../../../config/constants.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
+import '../../../shared/providers/copie_puis_serveur.dart';
 
 class ConnectivityService {
   final Ref _ref;
@@ -123,6 +124,7 @@ class ConnectivityService {
       AppLogger.info('CONNECTIVITE', 'De nouveau en ligne');
       _ref.read(isOnlineProvider.notifier).state = true;
     }
+    _ref.read(lecturesDuServeurProvider).reprendre();
     _triggerAutoSyncIfPending();
   }
 

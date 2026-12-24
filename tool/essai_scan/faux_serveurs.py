@@ -32,9 +32,10 @@ CONVERSATIONS = {
 }
 
 FICHE_RICHE = {
-    'id': 'fiche-clos-connu', 'name': 'Clos Connu', 'producer': 'Domaine Témoin', 'vintage': 2019,
+    'id': 'fiche-clos-connu', 'name': 'Clos Connu', 'producer': 'Domaine Témoin', 'vintage': 2019, 'wine_type': 'red',
     'grapes': [{'name': 'Syrah', 'pct': 100}], 'tasting_notes': 'Fruits noirs, poivre, tanins fins et frais.',
-    'peak_drinking_start': 2024, 'ideal_drinking_start': 2022, 'decrite_par_serveur': True,
+    'ideal_drinking_start': 2022, 'ideal_drinking_end': 2031, 'peak_drinking_start': 2024, 'peak_drinking_end': 2028,
+    'decrite_par_serveur': True,
 }
 
 
@@ -161,6 +162,12 @@ class Gestion(BaseHTTPRequestHandler):
                 etat['journal'].append({'gemini': 'lecture'})
                 images = [base64.b64decode(p['inlineData']['data']) for p in parts if 'inlineData' in p]
                 nom = 'Clos Connu' if any(b'CONNU' in i for i in images) else 'Ungrafted Cinsault'
+                # Une étiquette qui ne dit pas la couleur (La Rouvière, 23/12 : verre clair, blanc doré lu rosé), sur
+                # un vin que le catalogue a en rouge. ROUGEVU : le même, mais on voit du rouge à travers le verre.
+                if any(b'MUETTE' in i for i in images):
+                    return self._repondre(200, gemini_texte(json.dumps({
+                        'producer': 'Domaine Témoin', 'name': 'Clos Connu', 'vintage': 2025,
+                        'wine_type': 'red' if any(b'ROUGEVU' in i for i in images) else 'rosé', 'wine_type_evidence': 'glass', 'country': 'France', 'region': 'Provence', 'appellation': 'Bandol'})))
                 return self._repondre(200, gemini_texte(json.dumps({
                     'producer': 'De Martino' if nom != 'Clos Connu' else 'Domaine Témoin', 'name': nom, 'vintage': 2025,
                     'cuvee_parcel': None, 'wine_type': 'red', 'country': 'Chile', 'region': 'Itata', 'sub_region': None,

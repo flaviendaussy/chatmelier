@@ -6,6 +6,7 @@ import '../../cellar/domain/qualite_millesime.dart';
 import '../../cellar/domain/terroir_geo_data.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_world/wine_world.dart';
+import 'chroniques_millesimes.dart';
 import 'fiche_terroir_models.dart';
 import 'fiches_appellations_europe.dart';
 import 'fiches_appellations_europe_v6.dart';
@@ -13,6 +14,7 @@ import 'fiches_appellations_france.dart';
 import 'fiches_appellations_france_v6.dart';
 import 'fiches_appellations_monde.dart';
 import 'fiches_appellations_monde_v6.dart';
+import 'fiches_cuvees_resolver.dart';
 import 'fiches_domaines_resolver.dart';
 
 /// Résolveur unifié et strictement factuel du Carnet Terroir.
@@ -107,6 +109,7 @@ class CarnetTerroirResolver {
     return resoudre(
       nom: vin.name,
       producteur: vin.producer,
+      cuvee: vin.cuveeParcel,
       appellation: vin.appellation,
       region: vin.region,
       sousRegion: vin.subRegion,
@@ -120,6 +123,7 @@ class CarnetTerroirResolver {
   static FicheTerroirResolue? resoudre({
     String? nom,
     String? producteur,
+    String? cuvee,
     String? appellation,
     String? region,
     String? sousRegion,
@@ -180,6 +184,16 @@ class CarnetTerroirResolver {
 
     final grandes = QualiteMillesime.grandesAnnees(regionId, couleur: couleur).reversed.toList();
     final precoces = QualiteMillesime.anneesPrecoces(regionId, couleur: couleur).reversed.toList();
+    final zoneMil = QualiteMillesime.zoneEffectiveDe(regionId, couleur: couleur);
+    final chroniques = ChroniquesMillesimesResolver.toutesPourZone(zoneMil);
+    final chroniqueVin = ChroniquesMillesimesResolver.trouver(zoneMil, millesime);
+    final cuveeVerifiee = FichesCuveesResolver.trouver(
+      nom: nom,
+      producteur: producteur,
+      cuvee: cuvee,
+      pays: pays ?? fiche?.pays ?? aopFinal?.pays ?? gi?.pays,
+      type: type,
+    );
     String? qualMil;
     if (millesime != null && millesime >= 1900 && regionId != null) {
       final f = QualiteMillesime.facteur(regionId, millesime, couleur: couleur);
@@ -227,6 +241,9 @@ class CarnetTerroirResolver {
         grandesAnnees: grandes,
         anneesPrecoces: precoces,
         qualiteMillesimeVin: qualMil,
+        chroniqueMillesimeVin: chroniqueVin,
+        chroniquesMillesimes: chroniques,
+        cuveeVerifiee: cuveeVerifiee,
       );
     }
 
@@ -322,6 +339,9 @@ class CarnetTerroirResolver {
         grandesAnnees: grandes,
         anneesPrecoces: precoces,
         qualiteMillesimeVin: qualMil,
+        chroniqueMillesimeVin: chroniqueVin,
+        chroniquesMillesimes: chroniques,
+        cuveeVerifiee: cuveeVerifiee,
       );
     }
 

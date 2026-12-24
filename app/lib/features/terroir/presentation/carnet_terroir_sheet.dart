@@ -7,7 +7,9 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/google_search_suggestions_bar.dart';
 import '../data/fiche_domaine_service.dart';
 import '../domain/carnet_terroir_resolver.dart';
+import '../domain/chroniques_millesimes.dart';
 import '../domain/fiche_terroir_models.dart';
+import '../domain/fiches_cuvees_resolver.dart';
 import '../domain/fiches_domaines_resolver.dart';
 import 'widgets/coupe_geologique_card.dart';
 
@@ -82,6 +84,8 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
   bool _domaineDemande = false;
   FicheDomaineCulture? _ficheDomaine;
   String? _erreurDomaine;
+  FicheCuveeEmbarquee? _cuveeVerifiee;
+  int? _anneeInspectee;
 
   bool get _aProducteur => (widget.vin.producer ?? '').trim().isNotEmpty;
 
@@ -95,6 +99,7 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
       _ficheDomaine = embarquee.versFicheCulture();
       _domaineDemande = true;
     }
+    _cuveeVerifiee = widget.fiche.cuveeVerifiee ?? FichesCuveesResolver.trouverPourVin(widget.vin);
     _onglets = [
       if (widget.fiche.aDonneesAppellation) OngletCarnetTerroir.appellation,
       if (widget.fiche.aOngletSolClimat) OngletCarnetTerroir.solClimat,
@@ -704,9 +709,14 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
     }
 
     final d = _ficheDomaine;
+    final cuvee = _cuveeVerifiee;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (cuvee != null) ...[
+          _carteCuveeVerifiee(cuvee, isDark, encre, encreDouce, bord),
+          const SizedBox(height: 14),
+        ],
         // Carte identité du domaine
         Container(
           padding: const EdgeInsets.all(14),
@@ -996,6 +1006,76 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
     );
   }
 
+  Widget _carteCuveeVerifiee(
+    FicheCuveeEmbarquee cuvee,
+    bool isDark,
+    Color encre,
+    Color encreDouce,
+    Color bord,
+  ) {
+    Widget ligne(IconData icone, String label, String valeur) => Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icone, size: 15, color: _or),
+              const SizedBox(width: 8),
+              Expanded(
+                child: RichText(
+                  text: TextSpan(
+                    style: TextStyle(fontSize: 12.8, height: 1.4, color: encre),
+                    children: [
+                      TextSpan(text: '$label : ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      TextSpan(text: valeur),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      key: const ValueKey('carnet-carte-cuvee-verifiee'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _or.withValues(alpha: isDark ? 0.13 : 0.11),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _or.withValues(alpha: isDark ? 0.5 : 0.65)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, size: 16, color: _or),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('CETTE CUVÉE · {c}', 'THIS CUVÉE · {c}', {'c': cuvee.nomCuvee}).toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: _or,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(cuvee.style.texte, style: TextStyle(fontSize: 13.5, height: 1.45, color: encre)),
+          ligne(Icons.eco_outlined, tr('Cépages', 'Grapes'), cuvee.cepages.texte),
+          ligne(Icons.terrain_outlined, tr('Parcelle & terroir', 'Parcel & terroir'), cuvee.parcelleTerroir.texte),
+          ligne(Icons.inventory_2_outlined, tr('Élevage', 'Ageing'), cuvee.elevage.texte),
+          ligne(Icons.hourglass_bottom_rounded, tr('Potentiel de garde', 'Cellaring potential'), cuvee.gardeIndicative.texte),
+          const SizedBox(height: 8),
+          _piedSource(cuvee.source, encreDouce),
+        ],
+      ),
+    );
+  }
+
   // ═══════════════════ ONGLET 4 : GRANDES ANNÉES ═══════════════════
   Widget _ongletGrandesAnnees(bool isDark, Color encre, Color encreDouce, Color bord) {
     final f = widget.fiche;
@@ -1003,6 +1083,9 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
     final fen = (widget.vin.drinkStart != null && widget.vin.drinkEnd != null)
         ? '${widget.vin.drinkStart}–${widget.vin.drinkEnd}'
         : null;
+    final chroniqueVin = f.chroniqueMillesimeVin;
+    final chroniqueInspectee =
+        _anneeInspectee != null ? f.chroniquesMillesimes[_anneeInspectee!] : null;
 
     String verdictMillesime() => switch (f.qualiteMillesimeVin) {
           'grande_garde' => tr('Grande année de garde', 'Great ageing vintage'),
@@ -1021,43 +1104,69 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: _bordeaux.withValues(alpha: isDark ? 0.55 : 0.25)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 18,
-                  color: isDark ? const Color(0xFFF3B2BF) : _bordeaux,
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('Votre bouteille : {m} · {v}', 'Your bottle: {m} · {v}', {
-                          'm': mil,
-                          'v': verdictMillesime(),
-                        }),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? const Color(0xFFF8DCE2) : _bordeaux,
-                        ),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 18,
+                      color: isDark ? const Color(0xFFF3B2BF) : _bordeaux,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('Votre bouteille : {m} · {v}', 'Your bottle: {m} · {v}', {
+                              'm': mil,
+                              'v': verdictMillesime(),
+                            }),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? const Color(0xFFF8DCE2) : _bordeaux,
+                            ),
+                          ),
+                          if (fen != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              tr('Fenêtre indicative : {f}', 'Indicative window: {f}', {'f': fen}),
+                              style: TextStyle(fontSize: 12.2, color: encreDouce),
+                            ),
+                          ],
+                        ],
                       ),
-                      if (fen != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          tr('Fenêtre indicative : {f}', 'Indicative window: {f}', {'f': fen}),
-                          style: TextStyle(fontSize: 12.2, color: encreDouce),
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                if (chroniqueVin != null) ...[
+                  const SizedBox(height: 10),
+                  _badgeClimatMillesime(chroniqueVin, isDark),
+                  const SizedBox(height: 6),
+                  Text(
+                    chroniqueVin.resume.texte,
+                    style: TextStyle(fontSize: 12.8, height: 1.45, color: encre),
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(height: 18),
+        ],
+        if (f.chroniquesMillesimes.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              tr(
+                'Touchez une année pour consulter sa météo et son profil dans le verre.',
+                'Tap any vintage to read its weather profile and style in the glass.',
+              ),
+              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: encreDouce),
+            ),
+          ),
         ],
         if (f.grandesAnnees.isNotEmpty) ...[
           Row(
@@ -1073,7 +1182,16 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
             runSpacing: 8,
             children: [
               for (final a in f.grandesAnnees)
-                _piluleAnnee(a, grande: true, estDuVin: a == mil),
+                _piluleAnnee(
+                  a,
+                  grande: true,
+                  estDuVin: a == mil,
+                  estSelectionnee: a == _anneeInspectee,
+                  aChronique: f.chroniquesMillesimes.containsKey(a),
+                  onTap: f.chroniquesMillesimes.containsKey(a)
+                      ? () => setState(() => _anneeInspectee = _anneeInspectee == a ? null : a)
+                      : null,
+                ),
             ],
           ),
           const SizedBox(height: 18),
@@ -1086,7 +1204,16 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: _piluleAnnee(mil, grande: false, estDuVin: true),
+            child: _piluleAnnee(
+              mil,
+              grande: false,
+              estDuVin: true,
+              estSelectionnee: mil == _anneeInspectee,
+              aChronique: f.chroniquesMillesimes.containsKey(mil),
+              onTap: f.chroniquesMillesimes.containsKey(mil)
+                  ? () => setState(() => _anneeInspectee = _anneeInspectee == mil ? null : mil)
+                  : null,
+            ),
           ),
           const SizedBox(height: 18),
         ],
@@ -1098,10 +1225,53 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
             runSpacing: 8,
             children: [
               for (final a in f.anneesPrecoces)
-                _piluleAnnee(a, grande: false, estDuVin: a == mil),
+                _piluleAnnee(
+                  a,
+                  grande: false,
+                  estDuVin: a == mil,
+                  estSelectionnee: a == _anneeInspectee,
+                  aChronique: f.chroniquesMillesimes.containsKey(a),
+                  onTap: f.chroniquesMillesimes.containsKey(a)
+                      ? () => setState(() => _anneeInspectee = _anneeInspectee == a ? null : a)
+                      : null,
+                ),
             ],
           ),
           const SizedBox(height: 18),
+        ],
+        if (chroniqueInspectee != null) ...[
+          Container(
+            key: ValueKey('chronique-millesime-${chroniqueInspectee.annee}'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _or.withValues(alpha: 0.6)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      tr('Millésime {a}', 'Vintage {a}', {'a': chroniqueInspectee.annee}),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: encre),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(child: _badgeClimatMillesime(chroniqueInspectee, isDark)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  chroniqueInspectee.resume.texte,
+                  style: TextStyle(fontSize: 13.2, height: 1.45, color: encre),
+                ),
+                const SizedBox(height: 8),
+                _piedSource(chroniqueInspectee.source, encreDouce),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
         ],
         Container(
           padding: const EdgeInsets.all(12),
@@ -1118,8 +1288,8 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
               Expanded(
                 child: Text(
                   tr(
-                    'Consensus large des interprofessions et guides œnologiques (1981–2024). Un grand domaine peut toujours réussir un millésime réputé plus délicat.',
-                    'Broad consensus across interprofessions and wine charts (1981–2024). Top estates can always shine even in trickier years.',
+                    'Consensus large des interprofessions, archives de domaines et guides œnologiques. Un grand domaine peut toujours réussir un millésime réputé plus délicat.',
+                    'Broad consensus across interprofessions, estate archives and wine charts. Top estates can always shine even in trickier years.',
                   ),
                   style: TextStyle(fontSize: 12.2, height: 1.4, color: encreDouce),
                 ),
@@ -1128,6 +1298,42 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _badgeClimatMillesime(ChroniqueMillesime c, bool isDark) {
+    final (icone, couleur) = switch (c.climat) {
+      ProfilClimatMillesime.solaire => (Icons.wb_sunny_rounded, const Color(0xFFC56B1E)),
+      ProfilClimatMillesime.equilibre => (Icons.balance_rounded, const Color(0xFF2E7D32)),
+      ProfilClimatMillesime.frais => (Icons.air_rounded, const Color(0xFF256F85)),
+      ProfilClimatMillesime.pluvieux => (Icons.water_drop_rounded, const Color(0xFF3A5FA0)),
+      ProfilClimatMillesime.gelGrele => (Icons.ac_unit_rounded, const Color(0xFF7B4B94)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: isDark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: couleur.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icone, size: 13, color: isDark ? Colors.white : couleur),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              c.badge.texte,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.2,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : couleur,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1171,21 +1377,30 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
         ),
       );
 
-  Widget _piluleAnnee(int annee, {required bool grande, required bool estDuVin}) {
+  Widget _piluleAnnee(
+    int annee, {
+    required bool grande,
+    required bool estDuVin,
+    bool estSelectionnee = false,
+    bool aChronique = false,
+    VoidCallback? onTap,
+  }) {
     final fond = grande
         ? _or
         : (estDuVin ? _bordeaux.withValues(alpha: 0.12) : const Color(0xFFE7DFD3));
-    final bord = estDuVin ? _bordeaux : (grande ? _or : const Color(0xFFD7CCBC));
+    final bord = (estDuVin || estSelectionnee)
+        ? _bordeaux
+        : (grande ? _or : const Color(0xFFD7CCBC));
     final texte = grande
         ? Colors.white
         : (estDuVin ? _bordeaux : const Color(0xFF4F443E));
 
-    return Container(
+    final contenu = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: fond,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: bord, width: estDuVin ? 2.0 : 1.0),
+        border: Border.all(color: bord, width: (estDuVin || estSelectionnee) ? 2.0 : 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1202,8 +1417,23 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
               color: texte,
             ),
           ),
+          if (aChronique && onTap != null) ...[
+            const SizedBox(width: 4),
+            Icon(
+              estSelectionnee ? Icons.expand_less_rounded : Icons.info_outline_rounded,
+              size: 13,
+              color: texte.withValues(alpha: 0.85),
+            ),
+          ],
         ],
       ),
+    );
+    if (onTap == null) return contenu;
+    return InkWell(
+      key: ValueKey('pilule-annee-$annee'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: contenu,
     );
   }
 

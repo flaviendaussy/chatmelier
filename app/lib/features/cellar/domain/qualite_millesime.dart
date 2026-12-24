@@ -88,9 +88,13 @@ class QualiteMillesime {
       {2013, 2021, 2024},
     ),
     // Provence & Bandol (rouges uniquement : un millésime solaire n'allonge pas la garde d'un rosé).
+    // Pilote historique étendu 1970–2024 (consensus Vins de Bandol, Domaine Tempier, Pibarnon, RVF).
     'provence': (
-      {1998, 2001, 2006, 2007, 2010, 2016, 2020, 2022},
-      {2002, 2008, 2013, 2014},
+      {
+        1970, 1978, 1979, 1982, 1983, 1985, 1988, 1989, 1990, 1995, 1996, 1998,
+        2001, 2005, 2006, 2007, 2010, 2015, 2016, 2019, 2020, 2022,
+      },
+      {1984, 1987, 1991, 1992, 1993, 2002, 2008, 2013, 2014},
     ),
     'corse': (
       {2010, 2015, 2016, 2019, 2020, 2022},
@@ -295,6 +299,11 @@ class QualiteMillesime {
     final list = _table[zone]!.$2.toList()..sort();
     return list;
   }
+
+  /// Zone effective (tenant compte de la couleur : blanc, doux, rouge…), exposée pour
+  /// associer exactement les chroniques météo/style des millésimes du Carnet Terroir.
+  static String? zoneEffectiveDe(String? regionId, {String? couleur}) =>
+      _zoneEffective(regionId, couleur: couleur);
 
   static String? _zoneEffective(String? regionId, {String? couleur}) {
     var zone = zoneDe(regionId);

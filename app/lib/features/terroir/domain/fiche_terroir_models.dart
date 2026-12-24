@@ -1,4 +1,6 @@
 import '../../../shared/utils/langue.dart';
+import 'chroniques_millesimes.dart';
+import 'fiches_cuvees_resolver.dart';
 
 /// Archétype géologique dominant d'une appellation.
 ///
@@ -218,6 +220,15 @@ class FicheTerroirResolue {
   /// Qualification du millésime précis de la bouteille (`grande_garde` / `classique` / `precoce` / null).
   final String? qualiteMillesimeVin;
 
+  /// Chronique météo et style du millésime précis de la bouteille, si documenté.
+  final ChroniqueMillesime? chroniqueMillesimeVin;
+
+  /// Toutes les chroniques climatiques documentées pour cette zone (clé = année).
+  final Map<int, ChroniqueMillesime> chroniquesMillesimes;
+
+  /// Fiche vérifiée de la cuvée / du parcellaire exact si reconnu (ex. « Saint-Ferréol »).
+  final FicheCuveeEmbarquee? cuveeVerifiee;
+
   const FicheTerroirResolue({
     required this.niveau,
     required this.titreAppellation,
@@ -242,6 +253,9 @@ class FicheTerroirResolue {
     this.grandesAnnees = const [],
     this.anneesPrecoces = const [],
     this.qualiteMillesimeVin,
+    this.chroniqueMillesimeVin,
+    this.chroniquesMillesimes = const {},
+    this.cuveeVerifiee,
   });
 
   bool get aOngletSolClimat =>

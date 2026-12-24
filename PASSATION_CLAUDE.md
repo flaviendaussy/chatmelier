@@ -1,116 +1,117 @@
-# Passation Antigravity → Claude (18/12/2026)
+# Passation Antigravity → Claude (23/12/2026)
 
-Antigravity repasse la main à Claude Code. Ce fichier résume exactement tout ce qui s'est passé
-depuis ta passation du 12/12 (`de85008`, `PASSATION_ANTIGRAVITY.md`), l'état déployé en production
-au 18/12, les nouveaux pièges découverts et les pistes ouvertes.
+Antigravity repasse la main à Claude Code. Ce fichier résume l'état exact déployé en production
+(`1.30.0+107`), le **pilote témoin déjà prêt et validé dans l'arbre de travail (non commité)**,
+les pièges techniques importants et la **feuille de route validée avec Flavien** (Chantiers 1 & 2).
 
 À lire en complément :
-1. `CLAUDE.md` et `HANDOVER.md` (inchangés dans leurs règles de fond).
-2. `~/Documents/Chatmelier/JOURNAL_AUTONOME.md` — tenu à jour jusqu'à l'entrée **`AH`** (18/12).
-3. `~/Documents/Chatmelier/BASE_VINS_ETAPES_1_3_2026-12-13.md` et `MESURE_LOT_C_DOMAINES_2026-12-13.md`
-   (mesures détaillées sur le référentiel vins et les fiches domaines).
-
-Le dépôt reste **public** : zéro secret, zéro identifiant d'utilisateur, zéro donnée de production.
+- `CLAUDE.md` et `HANDOVER.md` (règles de fond, déploiement, sécurité).
+- `CHANGELOG.md` (historique des versions).
+- **Dépôt public** : zéro secret, zéro identifiant utilisateur, zéro donnée de production.
 
 ---
 
-## 1. État exact au 18/12/2026
+## 1. État exact au 23/12/2026
 
-**Code**
-- `master` = **`680c219`** + ce fichier de passation, synchronisé avec `origin/master` (16 commits de code/release depuis `de85008`).
-- Arbre propre, aucune modification en suspens.
+### Production : `1.30.0+107` (`56b0575`) déployé 5/5 au vert ✅
 
-**App déployée partout en `1.27.0+103`**
-
-| Plateforme | État | Runs / Commits |
+| Plateforme | État | Détails / Runs |
 |---|---|---|
-| **Web officiel** (`chatmelier.github.io`) | ✅ En ligne (`1.27.0+103`) | `50517fb` (`./build_and_sync_web.sh`) |
-| **Miroir GitHub Pages** (`flaviendaussy.github.io/chatmelier`) | ✅ En ligne (`1.27.0+103-pages`) | `deploy.yml` sur `680c219` (`2m16`) |
-| **Android Play Store — tests fermés** | ✅ Promu à tous les testeurs | Build `50360099809` (`18m37`) → Promo `50363601188` (`14s`) |
-| **iPhone TestFlight — testeurs externes** | ✅ Promu à tous les testeurs | Build signé `50362956223` (`13m28`) → Promo `50365489714` (`4m18`) |
-| **App Store / Play production** | ⏸️ Non soumis | Toujours uniquement sur feu vert explicite de Flavien (`A_FAIRE.md` § 6) |
+| **Git `origin/master`** | ✅ `56b0575` | `Version 1.30.0+107 : Carnet Terroir vérifié (362 AOC, 698 domaines) & Palais V4` |
+| **Supabase (prod)** | ✅ Déployé (`#50798833134`) | Migration `20261224100000_palais_v4_famille_rose.sql` appliquée + `scan-label` & `taches-ia` à jour |
+| **Web officiel** (`chatmelier.github.io`) | ✅ En ligne | Commit `780a56a` |
+| **GitHub Pages** | ✅ En ligne (`#50798800498`) | `deploy.yml` vert |
+| **Android Play Store (interne)** | ✅ Publié (`#50798838843`) | `1.30.0+107` |
+| **iPhone TestFlight** | ✅ Publié (`#50810348382`) | Relancé après annulation file macOS (`#50798844444`) → **success** |
 
-**Serveur Supabase (production à jour)**
-- **Migration SQL appliquée** (`49386899295`, après dry-run `49386753934`) :
-  - `supabase/migrations/20261222100000_console_fondateur_perf.sql` — index couvrant `idx_logs_console_couvrant` + `idx_logs_user_created_at`, réécriture `GROUP BY` en 1 passage des RPC admin (`admin_metriques_quotidiennes`, `admin_erreurs_par_jour`, `admin_resume`, `admin_repartitions`). Vérifiée sur `base_jetable.sh`, `base_fidele.sh` et `verifier_droits_des_tables.py`.
-  - Mesuré en prod (`EXPLAIN ANALYZE`) : `Index Only Scan` en **19,9 ms** (vs 1 774 ms avant, **×90**).
-- **Edge Functions déployées** :
-  - `scan-label` (`49388844223`, 14/12) : `ancre_du_vin.js` recompilé (**517 Ko**, 25 sources dont les **1 177 AOP européennes**), Lot B conforme Google Search, Lot C `fiche_domaine.ts` en tâche de fond (`waitUntil`).
-  - `taches-ia` (`49182165617`, 14/12) : Lot B/C conformes (`verifier_apogee` et `recit_source` ne stockent/partagent plus Google Search et renvoient `suggestions_google` ; `cepages` lit catalogue + `fiche_domaine.ts` sans écrire de résultat Google Search dans `cepages_des_vins`).
-  - `update-wine-values` (`49180153009`, 13/12) : Lot B conforme (n'écrit plus de résultat Google Search dans le catalogue partagé).
-- **Nettoyage prod Lot B exécuté** (`recalcul-apogees.yml -f nettoyage_lot_b=true -f apply=true`, run `49182169168`) : 12/12 anciennes fiches `sources_web` recalculées par `ancre_du_vin.js`, 1 récit purgé de `recits_des_vins`.
-
-**Suite de vérification (18/12 sur `680c219`)**
-- `flutter analyze --no-pub` : **0 issue**.
-- `flutter test --no-pub` : **2 208 tests verts** (+3 bench sautés, 0 échec).
-- Catalogues ES/IT : **5 232 / 5 232** (`python3 tool/langues/convertir.py app/lib --essai` = 0).
-- 5 suites Node vertes : `tool/fonctions/essais_apogee.mjs`, `tool/fonctions/essais_lot_b.mjs`, `tool/reference/essais_reperes.mjs`, `tool/reference/essais_page_domaine.mjs`, `tool/reference/essais_lot_c_serveur.mjs`.
+### Ce qui a été livré depuis l'ancienne passation (`680c219` → `56b0575`)
+- **`1.28.0+104` & `1.28.1+105` (`8614faf`)** : Mode **Mon Atlas** (carte du monde à gratter cave/dégustés/les deux, granularités continent → domaine), thème léger Noël (flocons cristallins, badges fêtes dont Beaujolais Nouveau strict), notifications admins sur retours/bugs, correctif bouton retour console sur Android, audit global erreurs/warnings.
+- **`1.29.0+106` (`3e064ca`)** : Enrichissement massif base apogées V2 (avec snapshot témoin), **import Vivino** multi-langues testé sur export réel, **partage d'un vin vers Wishlist** (fallback webapp + lien téléchargement si sans app), **Mon Atlas V2** + retours Lot 1.
+- **`1.30.0+107` (`56b0575`)** :
+  - **Carnet Terroir vérifié (vagues 1 à 6)** : **362 appellations** sourcées (`FichesAppellations`), **698 domaines vérifiés** embarqués (0 appel réseau, dont 100 % Bandol, 100 % Cassis, Ouest Var hors Bandol, Vallée du Rhône complète + grands domaines du monde), 6 coupes géologiques WebP, couche 2 paresseuse anti-hallucination (`taches-ia` action `fiche_domaine_culture` exigeant des sources réelles).
+  - **Palais V4 (Vagues 1 à 3)** : profil **multi-modal** par famille (`red` / `white` / `rose` / `sparkling` / `sweet`) — permet d'aimer *à la fois* un vin très boisé et un vin sans bois sans les moyenner ; nouvelle famille `rose` en base (`20261224100000_palais_v4_famille_rose.sql`) ; scoring & probabilités calibrés.
 
 ---
 
-## 2. Ce qui a été livré depuis ta passation (`de85008` → `680c219`)
+## 2. Arbre de travail actuel (NON COMMITÉ — Pilote témoin Bandol 100 % vert)
 
-### `1.24.0+100` (12–13/12 : `e3b95cc`, `fece1c8`, `fc5dd94`)
-- Correctifs retours 12/12 : écran gris après dégustation (désérialisation sûre `GoRouter extra` + `router_extra_test.dart`), mémorisation du dernier meuble de cave, multi-casiers.
-- **Badges V2** : 64 paliers, 25 médailles sculptées, opt-out complet dans les réglages, plus nouvelle animation de scan de menu.
+Flavien a validé le résultat (« *C'est parfait mais tu continueras plus tard* »). **Rien n'est encore commité ni déployé** : tu peux soit commiter ce pilote à part, soit directement enchaîner le rollout des autres régions dessus.
 
-### `1.25.0+101` (13–14/12 : `de011bb`, `6b05cf6`, `30e650f`, `5753215`, `100eea9`, `629aff4`, `6de677a`)
-- **Dab 10/10** : sur toute dégustation parfaite (`10/10` sans défaut), animation WebP 360×360 (`app/assets/animations/chatmelier_dab_square.webp`) où le Chatmelier présente son verre, le jette derrière son épaule et fait un dab (`PerfectTastingDabDialog`, file coordonnée avec `BadgeUnlockTracker`, respecte `disableAnimations`).
-- **Plan complet de la base de vins (étapes 1 à 5 de `PASSATION_ANTIGRAVITY.md § 5`)** :
-  1. **Jeu de vérité (131 vins réels)** : `app/test/features/cellar/jeu_de_verite_apogees.json` + `jeu_de_verite_test.dart` (fenêtres lues directement sur `bbr.com`, zéro grounding). Erreur moyenne fin **8,9 → 6,8 ans (−24 %)**, P90 **20 → 16 ans (−20 %)**, max **63 → 33 ans (−48 %)**.
-  2. **Provenance obligatoire** : `source` + `revuLe` sur `ReferenceVin` et `RegionVin` (`60/60` entrées renseignées + test bloquant).
-  3. **25 zones millésimes** (`qualite_millesime.dart`, +12 zones : Loire, Alsace, Beaujolais, Provence, Languedoc, Douro/Porto, Autriche, Mendoza, Chili, Afrique du Sud…), couverture IGP/Suisse/Maroc/Uruguay/Canada (**100 %** sur `public.wines`), correctifs seconds vins (`Sassicaia`/`Pingus`/`_estUnSecondVin`), `Egon Müller`, rangs `GG`/`Smaragd`/`Erste Lage`.
-  4. **Boucle écarts utilisateurs** : `./tool/feedback.sh --ecarts-apogees` + `tool/reference/ecarts_apogees.mjs` (lecture seule, zéro PII).
-  5. **Conformité Lot B (Google Search)** : zéro écriture/partage en catalogue commun (`public.wines`, `cepages_des_vins`, `recits_des_vins`), barre `GoogleSearchSuggestionsBar` branchée sur `BottleDetailScreen`, `ConsultationVinScreen` et `SommelierStorytellerDialog`.
-  6. **Fiches officielles domaines (Lot C)** : `fiche_domaine.ts` (SSRF strict, `robots.txt` RFC 9309, vérification d'identité, faits textuels + URL canonique) dans `scan-label` et `taches-ia`, lien cliquable « Fiche vérifiée sur le site du domaine » sur `BottleDetailScreen` (`Wine.ficheDomaineUrl`).
-
-### `1.26.0+102` (14/12 : `f869ee3`, `4fcc758`)
-- **Chrono d'aération persistant** (retour Flavien 13/12) : `ActiveAerationTimer` + `ActiveAerationTimerNotifier` (`SharedPreferences`, alerte `zonedSchedule` qui sonne même si la notif est balayée, isolé par compte dans `NettoyageDeSession` & `oublierLeCompte`), bandeau persistant `ActiveAerationTimerBanner` dans `AdaptiveAppShell` avec bouton « Rafficher la notification » + `BottleAerationTimerControl` dans `BottleDetailScreen`.
-- **Acuité sensorielle expliquée** (retour Flavien 13/12) : `TastingPedagogyEngine` (`DetailAcuite` **Nez /60 + Bouche /40 = /100**), suppression des pénalités cachées sur champs non collectés et note de plaisir, affichage axe par axe dans `TastingQuestionnaireSheet._acuite`.
-- **Voisinage Palais V3** (retour Flavien 13/12) : recalibrage `cote rotie` vs `bandol` dans `ProfilDuVinDeCave` + filtre œnologique `ModelePalaisV3._affinitePourCitation` (ne cite plus « Proche de Bandol » pour une Côte-Rôtie 100 % Syrah).
-- **Stabilité & perf** : capture avant `await` dans `LectureDEtiquette.lire` (fin crash `SCAN_LECTURE` `ref` disposé) + migration SQL `20261222100000_console_fondateur_perf.sql` (×90) + réessai unique sur `57014` dans `AdminMetricsService`.
-
-### `1.27.0+103` (14–18/12 : `fbbafb4`, `5aac076`, `680c219`)
-- **1 177 AOP viticoles européennes** (`fbbafb4`) : générateur `tool/reference/generer_aop_europe.py` (Candiago et al. 2022 **CC0** + 92 transcriptions latines officielles eAmbrosia BG/GR/CY **CC BY 4.0** dans `tool/reference/transcriptions_eambrosia.json`) → `aop_europe.g.dart` + `aop_europe.dart`, branché en repli (sans jamais écraser nos 483 appellations calibrées) dans `WineWorld`, `VinsConnus`, `AgingReference`, `AncreDuVin` et `scan-label/ancre_du_vin.js` (`app/test/features/aop_europe_test.dart`).
-- **Retour Flavien 18/12 + 3 finitions capture (`5aac076`)** :
-  - Section *« Dans votre cave, pour préciser votre carte »* (`ExplorationDeLaCarte.proposer`, `aExplorerProvider`) restreinte **strictement aux bouteilles en cave** (`enCave == true`, jusqu'à 3 d'appellations distinctes ; suppression de `_vinsConnusPlacesProvider` et de son `compute` de 2 000 vins hors cave).
-  - Fin du doublon producteur/nom dans `ExplorationDeLaCarte._detail` (ex. `Château Mayne Laborie · Bordeaux`).
-  - `valeurs_rangees.dart` : ajout des 24 traductions manquantes (aversions apprises de `TasteProfileService`, styles, régions françaises dont `Vallée de la Loire`), ajout de `valeursAfficheesUniques` (déduplique après traduction et synonymes `Val de Loire` / `Vallée de la Loire`) appliqué sur `TasteProfileRadarScreen`, `TasteProfilesDialog` et `FriendTasteCardSheet`, et titre « Vos préférences » / « Your preferences » sur le profil principal.
+### Ce qui a été bâti (architecture systémique + pilote Bandol & Environs)
+1. **Remontée historique avant 1998 + chroniques météo/style interactives** :
+   - `app/lib/features/cellar/domain/qualite_millesime.dart` : zone `'provence'` étendue jusqu'à **1970** (`1970–2024`) + méthode publique `QualiteMillesime.zoneEffectiveDe(...)`.
+   - `app/lib/features/terroir/domain/chroniques_millesimes.dart` *(nouveau)* : modèle générique `ProfilClimatMillesime` (`solaire`, `canicule`, `equilibre`, `frais`, `pluvieux`, `contraste`), `ChroniqueMillesime`, `ChroniquesMillesimesResolver`.
+   - `app/lib/features/terroir/domain/chroniques_millesimes_provence.dart` *(nouveau)* : **36 millésimes sourcés (1970–2024)** pour Bandol/Provence.
+2. **Système générique Grandes Cuvées & Parcellaires (garde + culture + anti-homonymie)** :
+   - `app/lib/features/cellar/domain/wine_world/wine_world_model.dart` : nouveaux champs `estCuvee` (`bool`) et `requisDomaine` (`List<String>`) sur `ReferenceVin`.
+   - `app/lib/features/cellar/domain/wine_world/wine_world.dart` : une cuvée/parcellaire calibrée prime sur le domaine générique (via `nom` ou `cuvee_parcel`), tout en préservant **100 % l'invariant de monotonie** (`producteur` n'écrase jamais un match déjà trouvé par `nom`) et en restreignant `exclus` sur `producteur` au cas où `producteur` mentionne bien le domaine (sinon `'Domaine de La Bastide Blanche'` excluait `'Jean-Louis Chave'` à cause du mot `'blanche'`).
+   - `app/lib/features/cellar/domain/wine_world/regions_france.dart` : 25+ domaines et parcellaires de Bandol & environs calibrés en garde et élevage.
+   - `app/lib/features/terroir/domain/fiches_cuvees_resolver.dart` *(nouveau)* + `app/lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart` *(nouveau)* : **23 parcellaires & grandes cuvées vérifiées** (Bandol, Cassis, Palette, Côtes de Provence, Alpilles).
+   - `supabase/functions/{scan-label,taches-ia}/ancre_du_vin.js` : recompilés (**581 Ko, 27 sources**).
+3. **UI Carnet Terroir** :
+   - `app/lib/features/terroir/domain/fiche_terroir_models.dart` & `carnet_terroir_resolver.dart` : résolution de `chroniqueMillesimeVin`, `chroniquesMillesimes`, `cuveeVerifiee`.
+   - `app/lib/features/terroir/presentation/carnet_terroir_sheet.dart` :
+     - Onglet 3 « Le domaine » : carte dédiée **`CETTE CUVÉE · …`** (`Key('carnet-carte-cuvee-verifiee')`) au-dessus du domaine (0 appel réseau).
+     - Onglet 4 « Grandes années » : badge climat + résumé météo automatique pour le millésime de la bouteille + **chaque pastille d'année est cliquable** (`Key('pilule-annee-$annee')` → déplie `Key('chronique-millesime-$annee')`).
+4. **Cas témoin validé (avant/après)** : *Domaine de la Tour du Bon — Bandol Rouge Saint-Ferréol 2002* → résout `fr_cuvee_tour_du_bon_saint_ferreol` (même avec faute « Saint Féréol »), apogée calibrée **2006–2023** (`5–25 ans × 0,85` sur 2002), badge `Pluies de septembre`, pastilles cliquables jusqu'en **1970**, carte `CETTE CUVÉE · SAINT-FERRÉOL`.
+5. **Traductions & tests (100 % verts au 21/12)** :
+   - `app/l10n_catalogues/{es,it}.json` et `app/lib/shared/langues/catalogue_{es,it}.g.dart` : **11 098 / 11 098** chaînes (`+201` nouvelles chaînes traduites, 0 manquante).
+   - `app/test/features/terroir/carnet_terroir_test.dart` (`15/15`) + `app/test/features/wine_world_invariants_test.dart` (nouvel invariant anti-homonymie `requisDomaine` inclus) + `catalogue_es_test` + `catalogue_it_test` + `ancre_du_vin_js_test` + `jeu_de_verite_test` + `aging_reference_test` + `elevage_test` : **tous verts**.
+   - `flutter analyze --no-pub lib/features/terroir/ lib/features/cellar/domain/ test/features/terroir/ test/features/wine_world_invariants_test.dart` : **0 issue**.
 
 ---
 
-## 3. Santé production au 18/12 (dernier tour prod 14–18/12)
+## 3. Feuille de route validée avec Flavien (à faire ensuite)
 
-- **Stabilité `1.26.0+102`** : **0 erreur** sur 5 jours (14–18/12).
-  - Timeout console fondateur (`57014`) : **0** depuis la migration du 14/12.
-  - Crash `SCAN_LECTURE` : **0** sur `1.26.0+102`.
-  - Bruit résiduel à ignorer : quelques `AUTH: Apple login failed` (`utc_offset ±480`) viennent uniquement d'anciennes builds (`1.21`–`1.25`) ou de sessions de review Apple.
-- **Coûts IA (7 j, 11–18/12)** : **0,36 € au total** (41 appels).
-  - `scan_enrichment` (`gemini-4-hydrogen`, `grounded = f`) : **0,0146 €/appel** (divisé par 2 depuis la coupure du réglage recherche sur l'étiquette par Flavien !). Scan photo complet ≈ **0,020 €**.
-  - `vin_depuis_texte` : **0,0083 €/appel** (~8,5–9 s).
-- **Catalogue `public.wines`** : **402 vins**, **0** `sources_web`, **0** `is_verified_online` (Lot B 100 % propre).
-- **Lot C (`fiche_domaine`)** : encore **0** entrée en prod au 18/12 simplement parce qu'aucun scan photo n'a encore tourné sur `1.26.0+102` (uniquement 2 recherches texte `vin_depuis_texte`). À vérifier après les premiers scans photo sur `1.27.0+103`.
+### Chantier 1 — Étendre le pilote Bandol à toutes les grandes régions du monde
+En suivant exactement la même architecture (règle **zéro bullshit** : uniquement des données vérifiées/sourcées) :
+1. **Millésimes historiques pré-1998** dans `qualite_millesime.dart` :
+   - **1945–2024** là où la garde a un sens réel : Bordeaux (rive gauche / droite / Sauternes), Bourgogne (rouge & blanc), Champagne, Porto Vintage, Piémont (Barolo/Barbaresco), Toscane (Brunello).
+   - **1970–2024** : Rhône Nord & Sud, Loire (Chenin / Cabernet Franc), Alsace, Jura, Rioja / Ribera del Duero, Mosel / Rheingau, Napa / Barossa.
+2. **Chroniques météo/style sourcées** (`chroniques_millesimes_<zone>.dart`) raccordées dans `ChroniquesMillesimesResolver` (pluie, canicule, gel, millésime frais/tendu, solaire, classique…).
+3. **Grandes cuvées & parcellaires phares** (calibrage `WineWorld` + fiches `FichesCuveesResolver`) : ex. Guigal *La-La's*, Jamet *Côte Brune*, Rayas / Pignan, Bonneau *Célestins*, Trimbach *Clos Sainte Hune*, Krug *Clos du Mesnil*, Giacomo Conterno *Monfortino*, Vega Sicilia *Unico*, López de Heredia *Viña Tondonia Gran Reserva*, etc.
+4. Recompiler `ancre_du_vin.js`, traduire ES/IT, passer tous les tests, puis **commit + push + release** (quand Flavien le demande).
+
+### Chantier 2 — « Vos prochaines découvertes » (Passeport Sommelier) + Wishlist étendue
+Validé avec Flavien (spécification complète dans le brief de la conversation) :
+1. **Moteur 100 % local / déterministe (0 coût IA)** exploitant **Palais V4 multi-modal** + **362 appellations** + **698 domaines vérifiés** dans 35+ pays :
+   - Table de profils sensoriels vérifiés par appellation/région (`profils_sensoriels_appellations.dart`).
+   - Scoring contre les **clusters réels** du `PalateProfile` (par famille : rouge/blanc/rosé/bulles/doux) → si l'utilisateur aime à la fois les blancs vifs sans bois *et* les blancs riches boisés, proposer les **deux pistes séparément**.
+   - **Ponts gustatifs concrets ancrés sur les vrais vins aimés par l'utilisateur** : ex. *« Dão DOC (Portugal) — Proche de vos Bandols rouges (ex. Domaine de la Tour du Bon) et de vos Syrahs du Rhône Nord : fraîcheur d'altitude, tanins fins mais structurés, fruit noir épicé sans bois dominant. Domaines vérifiés à guetter : Quinta dos Roques, Niepoort… »*.
+   - Priorité aux appellations **pas encore goûtées / pas encore grattées dans Mon Atlas**.
+   - Garde-fou d'honnêteté : pas de faux pourcentage si < 3 vins notés dans une couleur.
+2. **Expérience utilisateur** :
+   - Section/onglet **« À découvrir » dans le Profil Palais** : sélecteur de **pays** (idéal en voyage : ex. Portugal, Italie, Espagne, Grèce, Autriche…), filtre couleur, curseur **Valeur sûre vs Pas de côté**.
+   - **Mode « Mémo Voyage » hors-ligne par pays** : 3–5 appellations à viser + cépages locaux à reconnaître sur une carte de resto + domaines vérifiés.
+   - **Passerelle depuis « Mon Atlas »** : toucher un pays/région encore vierge propose les 2–3 meilleures appellations locales pour son palais.
+3. **Wishlist étendue aux Appellations & Domaines** (idée validée par Flavien) :
+   - 3 types d'entrées dans la Wishlist (`kind: 'wine' | 'domain' | 'appellation'`, avec `terroir_id` / `domain_id` optionnels), filtrables par puces (*Tous · Vins · Domaines · Appellations* + pays).
+   - Ajout 1-clic depuis *À découvrir*, *Carnet Terroir* et *Mon Atlas*.
+   - **Synergie scan bouteille & carte de restaurant** : si un vin scanné correspond à un **domaine** ou une **appellation** de la Wishlist, badge immédiat **« Sur votre Wishlist ! »** (même sans avoir noté cette cuvée exacte), puis proposition de cocher comme goûté après dégustation / mise en cave.
+   - Compatible avec le partage Wishlist entre amis.
 
 ---
 
-## 4. Nouveaux pièges découverts (à garder en tête)
+## 4. Règles & commandes essentielles à garder en tête
 
-1. **`ios.yml` : TOUJOURS passer `-f envoyer=true`** — par défaut `envoyer` vaut `false` (compile sans signer ni déposer sur TestFlight). Commande exacte :
-   `gh workflow run -R flaviendaussy/chatmelier ios.yml -f envoyer=true`
-   (et si le runner Mac `xcode-27` répond *« The job was not acquired by Runner of type hosted »*, relancer simplement le workflow).
-2. **`ActiveAerationTimerNotifier.lazy` et D-Bus en test** — ne jamais lire `localNotificationServiceProvider` de façon avide au montage d'`AdaptiveAppShell` : `flutter_local_notifications_linux` ouvre une socket D-Bus qui empêche `flutter test` de rendre la main après les tests widget. Le constructeur lazy règle le problème.
-3. **SQL `NULL = ANY(v_admins)` (logique ternaire)** — dans toute requête/RPC admin qui filtre `p_exclure_admins = true` sur une colonne nullable (`user_id`), écrire `coalesce(col = ANY(v_admins), false)`, jamais `NOT (col = ANY(v_admins))`.
-4. **AOP européennes et `scan-label`** :
-   - `aop_europe.dart` / `aop_europe.g.dart` doivent rester 100 % Dart pur (compilés dans `ancre_du_vin.js`).
-   - Après toute modification du référentiel vins, recompiler `python3 tool/reference/compiler_ancre.py` et vérifier `node tool/reference/essais_reperes.mjs` + `flutter test test/outils/ancre_du_vin_js_test.dart`.
-   - Dans `supabase/functions/scan-label/index.ts`, garder `&& !r.appellation_generique` dans `niveauDesReperes` pour que les grandes AOP régionales (`Bordeaux`, etc.) restent `'catégorie'` et non `'appellation'`.
-   - En Python (`generer_aop_europe.py`), `unicodedata.normalize('NFKD', 'ß')` laisse `ß` intact : faire `.replace('ß', 'ss')` avant NFKD.
-5. **Caches locaux hors dépôt** : `/home/flavien-daussy/.cache/chatmelier/` conserve `candiago/` (CSVs CC0 + transcriptions eAmbrosia), `captures/` (captures feedback récentes) et `schema_prod.sql`.
-
----
-
-## 5. Pistes ouvertes / prochains sujets possibles
-
-- **Suivi `1.27.0+103` en prod** : au prochain tour (`./tool/feedback.sh`), vérifier les premiers vrais retours sur les 1 177 AOP UE, l'alimentation réelle de `external_links->'fiche_domaine'` (Lot C sur scans photo) et la nouvelle section radar 100 % cave.
-- **Lot C sur `vin_depuis_texte` (optionnel)** : `vin_depuis_texte` dans `taches-ia/index.ts` utilise encore `recherche: true` (sans écrire dans le catalogue partagé) et ne sonde pas `fiche_domaine.ts`. Laissé intact volontairement pour ne pas alourdir sa latence ; à évaluer avec Flavien si le besoin se présente.
-- **Sujets toujours chez Flavien** : soumission App Store / Play production (`A_FAIRE.md` § 6, `APP_STORE_VOS_ETAPES.md`), rotation mot de passe keystore (`HANDOVER.md`), réactivation éventuelle de la pub (`tool/pub_ios.py activer`).
+- **`wine_world/` et `qualite_millesime.dart` doivent rester 100 % Dart pur** (zéro import Flutter/UI) pour que `python3 tool/reference/compiler_ancre.py` compile `ancre_du_vin.js` dans `supabase/functions/{scan-label,taches-ia}/`.
+- **Règle zéro bullshit** : jamais de donnée inventée (millésime, domaine, cépage, élevage, règle AOC). Si une info n'est pas sourcée, laisser `null` / omettre.
+- **Traductions ES & IT** :
+  ```bash
+  python3 tool/langues/extraire.py es && python3 tool/langues/extraire.py it
+  # remplir app/l10n_catalogues/{es,it}.json (en italien : toujours "cantina"/"tenuta", JAMAIS "bodega" !)
+  python3 tool/langues/generer.py es && python3 tool/langues/generer.py it
+  ```
+- **Vérification rapide après modif Terroir / WineWorld** :
+  ```bash
+  python3 tool/reference/compiler_ancre.py
+  cd app && flutter test --no-pub \
+    test/features/terroir/carnet_terroir_test.dart \
+    test/features/wine_world_invariants_test.dart \
+    test/shared/catalogue_es_test.dart \
+    test/shared/catalogue_it_test.dart \
+    test/outils/ancre_du_vin_js_test.dart \
+    test/features/cellar/ancre_du_vin_test.dart \
+    test/features/cellar/jeu_de_verite_test.dart
+  ```
+- **Note pour le déploiement futur** : ne pas oublier que `scan-label` et `taches-ia` doivent être redéployées dès que `ancre_du_vin.js` change, et vérifier le versioning (`VERSIONING_AND_RELEASE_RULES.md`) avant toute release.

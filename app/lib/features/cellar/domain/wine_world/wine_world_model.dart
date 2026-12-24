@@ -121,6 +121,16 @@ class ReferenceVin {
   /// Date de dernière revue de la fiche, au format ISO `YYYY-MM-DD`.
   final String? revuLe;
 
+  /// Vrai quand cette référence désigne une cuvée précise ou un parcellaire (ex. « Saint-Ferréol »,
+  /// « La Migoua », « Cabassaou », « En Sol ») plutôt que le domaine entier. Une cuvée calibrée
+  /// prime toujours sur la fiche générique de son domaine quand les deux apparaissent sur l'étiquette.
+  final bool estCuvee;
+
+  /// Mots-clés du domaine exigés dans le texte combiné (`producteur + nom + cuvée`) pour valider
+  /// cette cuvée quand le nom de lieu-dit peut exister chez d'autres producteurs (ex. « Saint-Ferréol »,
+  /// « Les Restanques »). Vide = nom de cuvée suffisamment distinctif seul.
+  final List<String> requisDomaine;
+
   const ReferenceVin({
     required this.nom,
     this.alias = const [],
@@ -133,6 +143,8 @@ class ReferenceVin {
     this.exclus = const [],
     this.source,
     this.revuLe,
+    this.estCuvee = false,
+    this.requisDomaine = const [],
   });
 
   /// La longévité de ce domaine pour un vin de cette couleur, s'il en a une.

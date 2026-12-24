@@ -314,13 +314,33 @@ class WineWorld {
     // faire perdre au profit du nom de domaine donnait une réponse fausse.
     final p = _norm(pays);
     final n = _norm(nom);
-    final tout = _enMots(_norm('${producteur ?? ''} ${nom ?? ''} ${cuvee ?? ''}'));
+    final cNorm = _norm(cuvee);
+    final pNorm = _norm(producteur);
+    final nEtC = _enMots(_norm('${nom ?? ''} ${cuvee ?? ''}'));
+    final pMots = _enMots(pNorm);
+    final toutNorm = _norm('${producteur ?? ''} ${nom ?? ''} ${cuvee ?? ''}');
+    final tout = _enMots(toutNorm);
     final parAppellation = (appellation ?? '').trim().isEmpty ? null : WineWorld.region(appellation: appellation, pays: pays, parCepage: false);
     final parRegion = WineWorld.region(appellation: appellation, region: region, pays: pays, parCepage: false);
+    bool prodMentionne(ReferenceVin ref) {
+      if (pNorm.isEmpty) return false;
+      for (final cle in [ref.nom, ...ref.alias]) {
+        final c = _norm(cle);
+        if (c.isNotEmpty && _contient(pMots, _enMots(c))) return true;
+      }
+      return false;
+    }
+
     bool coherente(ReferenceVin? ref) {
       if (ref == null) return false;
       for (final e in ref.exclus) {
-        if (_contient(tout, _enMots(_norm(e)))) return false;
+        final eMots = _enMots(_norm(e));
+        if (_contient(nEtC, eMots)) return false;
+        if (prodMentionne(ref) && _contient(pMots, eMots)) return false;
+      }
+      if (ref.requisDomaine.isNotEmpty &&
+          !ref.requisDomaine.any((req) => _contient(tout, _enMots(_norm(req))))) {
+        return false;
       }
       final sienne = _regionDeLaReference[ref];
       if (sienne == null) return true;
@@ -329,20 +349,29 @@ class WineWorld {
       return true;
     }
 
-    final parLeNom = _chercherDans(n, p);
+    // 1. Le NOM du vin (et la CUVÉE dédiée) priment sur le producteur :
+    //    - Si `nom` ou `cuvee` porte une cuvée/parcellaire calibrée, elle affine ou remplace un domaine générique.
+    //    - Si `nom` trouve déjà une référence cohérente (sans cuvée explicite), `producteur` ne peut jamais
+    //      dégrader cette réponse (invariant de monotonie).
+    final parLeNom = _chercherDans(n, p, toutMots: tout);
+    final parLaCuvee = cNorm.isEmpty ? null : _chercherDans(cNorm, p, toutMots: tout);
+    final nomEtCuvee = cNorm.isEmpty ? null : _chercherDans(_norm('${nom ?? ''} ${cuvee ?? ''}'), p, toutMots: tout);
+
+    if (parLeNom != null && parLeNom.estCuvee && coherente(parLeNom)) return parLeNom;
+    if (parLaCuvee != null && parLaCuvee.estCuvee && coherente(parLaCuvee)) return parLaCuvee;
+    if (nomEtCuvee != null && nomEtCuvee.estCuvee && coherente(nomEtCuvee)) return nomEtCuvee;
+
     if (coherente(parLeNom)) return parLeNom;
-    // La cuvée ou parcelle portée dans `cuvee_parcel` (« Monte Bello » chez Ridge, « Clos Sainte Hune »).
-    final cNorm = _norm(cuvee);
-    if (cNorm.isNotEmpty) {
-      final parLaCuvee = _chercherDans(cNorm, p);
-      if (coherente(parLaCuvee)) return parLaCuvee;
-    }
-    // Le domaine, le vin et la cuvée ensemble : « Grange » de Penfolds, « Ridge Monte Bello ».
-    final ensemble = _chercherDans(_norm('${producteur ?? ''} ${nom ?? ''} ${cuvee ?? ''}'), p);
-    if (coherente(ensemble)) return ensemble;
+    if (coherente(parLaCuvee)) return parLaCuvee;
+    if (coherente(nomEtCuvee)) return nomEtCuvee;
+
+    // 2. Sinon : texte combiné (en excluant les seconds vins non modélisés), puis producteur.
+    final ensemble = _chercherDans(toutNorm, p, toutMots: tout);
+    if (ensemble != null && ensemble.estCuvee && coherente(ensemble)) return ensemble;
     // Le second vin d'un cru nommé (« Carillon de l'Angélus », Château Angélus) n'est pas le cru.
     if (_estUnSecondVin(n) || _estUnSecondVin(cNorm)) return null;
-    final parLeDomaine = _chercherDans(_norm(producteur), p);
+    if (coherente(ensemble)) return ensemble;
+    final parLeDomaine = _chercherDans(_norm(producteur), p, toutMots: tout);
     return coherente(parLeDomaine) ? parLeDomaine : null;
   }
 
@@ -377,18 +406,19 @@ class WineWorld {
     return familles.any((f) => f.contains(a.id) && f.contains(b.id));
   }
 
-  static ReferenceVin? _chercherDans(String texte, String pays) {
+  static ReferenceVin? _chercherDans(String texte, String pays, {String? toutMots}) {
     if (texte.isEmpty) return null;
-    return _memoise(_memoReference, '$texte|$pays', () => _chercher(texte, pays));
+    final contexte = toutMots ?? _enMots(texte);
+    return _memoise(_memoReference, '$texte|$pays|$contexte', () => _chercher(texte, pays, contexte));
   }
 
   static bool _aUnProfil(ReferenceVin r) =>
       r.longevite != null || r.longevitesParCouleur != null || r.elevage != null;
 
-  static ReferenceVin? _chercher(String texte, String pays) {
+  static ReferenceVin? _chercher(String texte, String pays, String toutMots) {
     ReferenceVin? meilleure;
     var meilleureLongueur = 0;
-    var meilleureCalibree = false;
+    var meilleurePriorite = -1;
     final mots = _enMots(texte);
     final connu = _paysConnus.contains(_pays[pays] ?? pays) ? (_pays[pays] ?? pays) : '';
     for (final n in _normees) {
@@ -398,20 +428,28 @@ class WineWorld {
         // oui, dans « Lotte » non ; « grange » dans « Lagrange » non plus.
         final ou = mots.indexOf(c);
         if (ou < 0 || c.length <= 2) continue;
+        // Contrôle d'appartenance au domaine pour les noms de lieux-dits partagés.
+        if (ref.requisDomaine.isNotEmpty &&
+            !ref.requisDomaine.any((req) => _contient(toutMots, _enMots(_norm(req))))) {
+          continue;
+        }
         // Un cru bordelais suivi d'un autre nom n'est pas le cru : « Petrus Desbois », « Mouton Cadet »
         // (04/12) ; précédé d'autre chose non plus (« Carruades de Lafite »).
         if (_bordeaux.contains(n.region.id) &&
             (_autreCruDuNom(mots.substring(0, ou)) || _autreCruDuNom(mots.substring(ou + c.length)))) {
           continue;
         }
-        // Une cuvée calibrée (longevite ou élevage propre) prime sur un simple domaine sans profil
-        // (« Clos Windsbuhl » avant « Domaine Zind-Humbrecht ») ; à niveau égal, le libellé le plus long.
+        // Priorité stricte :
+        //  2 = cuvée/parcellaire calibré (« Saint-Ferréol », « La Migoua », « En Sol »)
+        //  1 = domaine calibré (« Domaine de La Tour du Bon », « Domaine Tempier »)
+        //  0 = simple reconnaissance nominale ; à niveau égal, le libellé le plus long.
         final calibree = _aUnProfil(ref);
-        final mieux = (calibree && !meilleureCalibree) ||
-            (calibree == meilleureCalibree && c.length > meilleureLongueur);
+        final priorite = calibree ? (ref.estCuvee ? 2 : 1) : 0;
+        final mieux = priorite > meilleurePriorite ||
+            (priorite == meilleurePriorite && c.length > meilleureLongueur);
         if (mieux) {
           meilleureLongueur = c.length;
-          meilleureCalibree = calibree;
+          meilleurePriorite = priorite;
           meilleure = ref;
         }
       }

@@ -31923,169 +31923,661 @@
     "fr": "Reconnue en {a}",
     "en": "Recognised {a}",
     "es": "Reconocida en {a}",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:203"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:217"
   },
   {
     "fr": "Catégories officielles autorisées : {c}",
     "en": "Official authorised categories: {c}",
     "es": "Categorías oficiales autorizadas: {c}",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:241"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:258"
   },
   {
     "fr": "Rendement maximal du cahier des charges : {r} hl/ha",
     "en": "Statutory maximum yield: {r} hl/ha",
     "es": "Rendimiento máximo del pliego de condiciones: {r} hl/ha",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:249"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:266"
   },
   {
     "fr": "Indication géographique officielle ({t}) — {p}",
     "en": "Official geographical indication ({t}) — {p}",
     "es": "Indicación geográfica oficial ({t}) — {p}",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:254"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:271"
   },
   {
     "fr": "Encépagement typique / officiel : {c}",
     "en": "Typical / official grape varieties: {c}",
     "es": "Variedades típicas / oficiales: {c}",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:265"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:282"
   },
   {
     "fr": "Élevage minimal imposé par l'appellation : {e}",
     "en": "Minimum ageing required by the appellation: {e}",
     "es": "Crianza mínima exigida por la denominación: {e}",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:272"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:289"
   },
   {
     "fr": "Registre officiel européen eAmbrosia ({id})",
     "en": "Official EU eAmbrosia register ({id})",
     "es": "Registro oficial europeo eAmbrosia ({id})",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:296"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:313"
   },
   {
     "fr": "Registre officiel des indications géographiques ({id})",
     "en": "Official Geographical Indications register ({id})",
     "es": "Registro oficial de indicaciones geográficas ({id})",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:299"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:316"
   },
   {
     "fr": "Référentiel viticole Chatmelier",
     "en": "Chatmelier wine reference",
     "es": "Referencial vitivinícola Chatmelier",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:301"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:318"
   },
   {
     "fr": "AOP UE",
     "en": "EU PDO",
     "es": "DOP UE",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:310"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:327"
   },
   {
     "fr": "Vin tranquille",
     "en": "Still wine",
     "es": "Vino tranquilo",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:367"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:387"
   },
   {
     "fr": "Doux / liquoreux",
     "en": "Sweet",
     "es": "Dulce / licoroso",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:369"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:389"
   },
   {
     "fr": "Vin de liqueur / muté",
     "en": "Fortified",
     "es": "Vino de licor / encabezado",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:370"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:390"
   },
   {
     "fr": "barrique",
     "en": "oak barrel",
     "es": "barrica de roble",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:376"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:396"
   },
   {
     "fr": "foudre",
     "en": "large oak cask",
     "es": "gran tonel de roble",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:377"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:397"
   },
   {
     "fr": "sur lattes en bouteille",
     "en": "in bottle on lees",
     "es": "sobre rimas en botella",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:378"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:398"
   },
   {
     "fr": "mois",
     "en": "months",
     "es": "meses",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:384"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:404"
   },
   {
     "fr": "eAmbrosia UE",
     "en": "EU eAmbrosia",
     "es": "eAmbrosia UE",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:245"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:262"
   },
   {
     "fr": "Imposé",
     "en": "Mandatory",
     "es": "Obligatorio",
-    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:277"
+    "ou": "lib/features/terroir/domain/carnet_terroir_resolver.dart:294"
+  },
+  {
+    "fr": "Grand classique historique",
+    "en": "Historic classic",
+    "es": "Gran clásico histórico",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:14"
+  },
+  {
+    "fr": "Cycle méditerranéen régulier et vendanges saines : rouges charpentés et équilibrés ayant démontré la capacité de garde multi-décennale du Mourvèdre à Bandol.",
+    "en": "Even Mediterranean season and healthy harvest: structured, poised reds that proved Bandol Mourvèdre's multi-decade ageing potential.",
+    "es": "Ciclo mediterráneo regular y vendimia sana: tintos estructurados y equilibrados que demostraron la capacidad de guarda de varias décadas de la Mourvèdre en Bandol.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:15"
+  },
+  {
+    "fr": "Équilibre & fraîcheur",
+    "en": "Poised & fresh",
+    "es": "Equilibrio y frescura",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:24"
+  },
+  {
+    "fr": "Saison classique à arrière-saison lumineuse préservant une belle acidité : grands Bandols droits, serrés et d'une remarquable longévité.",
+    "en": "Classic growing season with a bright late autumn preserving natural acidity: linear, tightly wound Bandols of remarkable longevity.",
+    "es": "Ciclo clásico con un final de temporada luminoso que preservó una excelente acidez: grandes Bandol lineales, compactos y de notable longevidad.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:25"
+  },
+  {
+    "fr": "Automne frais & racé",
+    "en": "Cool refined autumn",
+    "es": "Otoño fresco y con raza",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:34"
+  },
+  {
+    "fr": "Automne long et tempéré permettant une maturation lente du Mourvèdre : l'un des millésimes les plus élégants et aromatiques des années 1970.",
+    "en": "Long, temperate autumn allowing unhurried Mourvèdre ripening: one of the most refined, aromatic Bandol vintages of the 1970s.",
+    "es": "Otoño largo y templado que permitió una maduración lenta de la Mourvèdre: una de las añadas más elegantes y aromáticas de los años 70.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:35"
+  },
+  {
+    "fr": "Été chaud & vendanges saines",
+    "en": "Warm summer & healthy harvest",
+    "es": "Verano cálido y vendimia sana",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:44"
+  },
+  {
+    "fr": "Été chaud, ensoleillé et vendanges sereines : millésime généreux, structuré et harmonieux ayant révélé Bandol sur la scène internationale.",
+    "en": "Warm, sunny summer and clean harvest: generous, structured, long-lived reds that helped bring Bandol global acclaim.",
+    "es": "Verano cálido y soleado con vendimia serena: añada generosa, estructurada y armoniosa que proyectó a Bandol en la escena internacional.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:45"
+  },
+  {
+    "fr": "Tannique & de très longue garde",
+    "en": "Firm & built to age",
+    "es": "Tánico y de muy larga guarda",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:54"
+  },
+  {
+    "fr": "Année de caractère donnant des Mourvèdres sombres, denses et austères dans leur jeunesse, qui s'épanouissent sur le cuir, la truffe et la garrigue après deux décennies.",
+    "en": "Characterful vintage yielding dark, stern young Mourvèdres that unfurl leather, truffle and garrigue complexity over decades.",
+    "es": "Añada de carácter que da tintos de Mourvèdre oscuros, densos y austeros en su juventud, que se despliegan hacia el cuero, la trufa y la garriga tras dos décadas.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:55"
+  },
+  {
+    "fr": "Frais & humide",
+    "en": "Cool & damp",
+    "es": "Fresco y húmedo",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:64"
+  },
+  {
+    "fr": "Saison fraîche et tardive en Provence limitant la pleine maturité phénolique du Mourvèdre : vins plus légers et vifs, à maturité rapide.",
+    "en": "Cool, late Provençal season limiting full Mourvèdre ripeness: lighter, brisker reds built for earlier drinking.",
+    "es": "Temporada fresca y tardía en Provenza que limitó la plena madurez fenólica de la Mourvèdre: vinos más ligeros y vivos, de evolución rápida.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:65"
+  },
+  {
+    "fr": "Solaire & harmonieux",
+    "en": "Sunlit & harmonious",
+    "es": "Solar y armonioso",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:74"
+  },
+  {
+    "fr": "Grand millésime provençal combinant maturité solaire, tanins veloutés et fraîcheur calcaire : équilibre souverain et grande aptitude au vieillissement.",
+    "en": "Great Provençal vintage uniting ripe warmth, velvety tannins and limestone lift: seamless balance and decades of cellar life.",
+    "es": "Gran añada provenzal que combina madurez solar, taninos aterciopelados y frescura caliza: equilibrio soberano y gran capacidad de envejecimiento.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:75"
+  },
+  {
+    "fr": "Classique & serré",
+    "en": "Classic & tightly wound",
+    "es": "Clásico y compacto",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:84"
+  },
+  {
+    "fr": "Cycle plus frais donnant des vins droits, tendus et longuement charpentés, exigeant beaucoup de patience en cave.",
+    "en": "Cooler growing season yielding linear, tightly knit traditional Bandols requiring extended cellaring.",
+    "es": "Ciclo más fresco que da vinos lineales, tensos y de sólida estructura, que exigen mucha paciencia en bodega.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:85"
+  },
+  {
+    "fr": "Chaud, sec & monumental",
+    "en": "Hot, dry & monumental",
+    "es": "Cálido, seco y monumental",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:94"
+  },
+  {
+    "fr": "Année chaude et très sèche en Provence : raisins sains et concentrés livrant des Bandols puissants, profonds et d'une garde exceptionnelle.",
+    "en": "Hot, very dry Provençal year: healthy concentrated fruit producing deep, powerful Bandols of immense cellar longevity.",
+    "es": "Año cálido y muy seco en Provenza: uvas sanas y concentradas que ofrecen unos Bandol potentes, profundos y de guarda excepcional.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:95"
+  },
+  {
+    "fr": "Millésime solaire d'exception",
+    "en": "Exceptional warm vintage",
+    "es": "Añada solar excepcional",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:106"
+  },
+  {
+    "fr": "Deuxième année solaire consécutive après 1989 : maturité aboutie, tanins mûrs et richesse ample sans perte d'équilibre — un sommet historique à Bandol.",
+    "en": "Second consecutive warm season after 1989: full ripeness, polished tannins and plush depth without heaviness — a Bandol landmark.",
+    "es": "Segundo año solar consecutivo tras 1989: madurez plena, taninos maduros y amplia riqueza sin pérdida de equilibrio —un hito histórico en Bandol.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:107"
+  },
+  {
+    "fr": "Automne pluvieux",
+    "en": "Rainy autumn",
+    "es": "Otoño lluvioso",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:116"
+  },
+  {
+    "fr": "Pluies automnales compliquant les vendanges tardives du Mourvèdre : tri nécessaire et vins plus souples, à boire plus tôt.",
+    "en": "Autumn rains complicated late Mourvèdre picking, requiring sorting and producing lighter, earlier-maturing reds.",
+    "es": "Lluvias otoñales que complicaron la vendimia tardía de la Mourvèdre: selección imprescindible y vinos más suaves, para beber antes.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:117"
+  },
+  {
+    "fr": "Vendanges humides",
+    "en": "Wet harvest",
+    "es": "Vendimia húmeda",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:126"
+  },
+  {
+    "fr": "Orages et pluies marqués sur le littoral méditerranéen à l'approche des récoltes : profils légers et dilués hors domaines très sélectifs.",
+    "en": "Heavy Mediterranean harvest rains diluted yields, producing lighter, early-drinking styles outside strict selections.",
+    "es": "Tormentas y lluvias intensas en el litoral mediterráneo en vísperas de la cosecha: perfiles ligeros y diluidos salvo en bodegas muy selectivas.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:127"
+  },
+  {
+    "fr": "Équilibre & charpente",
+    "en": "Balanced & structured",
+    "es": "Equilibrio y estructura",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:136"
+  },
+  {
+    "fr": "Été lumineux sans excès caniculaire et vendanges saines : millésime classique et droit, mariant tension acide et tanins de longue garde.",
+    "en": "Bright summer without extreme heat and clean harvest: classic, straight-backed reds balancing brisk acidity with cellar tannins.",
+    "es": "Verano luminoso sin excesos de calor y vendimia sana: añada clásica y vertical, que aúna tensión ácida y taninos de larga guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:137"
+  },
+  {
+    "fr": "Tendu & de grande garde",
+    "en": "Taut & age-worthy",
+    "es": "Tenso y de gran guarda",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:146"
+  },
+  {
+    "fr": "Saison plutôt fraîche préservant une acidité tranchante et une ossature tannique solide : millésime très racé sur les meilleurs terroirs calcaires.",
+    "en": "Cooler season preserving vibrant acidity and firm tannic spine: poised, long-lived wines on top limestone slopes.",
+    "es": "Temporada más bien fresca que preservó una acidez incisiva y una sólida armazón tánica: añada con mucha raza en los mejores terruños calizos.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:147"
+  },
+  {
+    "fr": "Grand millésime puissant",
+    "en": "Powerful benchmark year",
+    "es": "Gran añada potente",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:156"
+  },
+  {
+    "fr": "Conditions idéales en Provence et Vallée du Rhône Sud : Mourvèdres profonds, épicés et serrés, taillés pour 20 ans et plus.",
+    "en": "Ideal southern French conditions: deep, spiced, tightly structured Mourvèdres built for 20+ years of cellaring.",
+    "es": "Condiciones ideales en Provenza y el Valle del Ródano Sur: Mourvèdre profundos, especiados y compactos, concebidos para 20 años o más.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:157"
+  },
+  {
+    "fr": "Généreux & équilibré",
+    "en": "Generous & balanced",
+    "es": "Generoso y equilibrado",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:166"
+  },
+  {
+    "fr": "Saison régulière et agréable offrant des vins charnus, expressifs et accessibles plus vite que 1998 tout en gardant une belle tenue.",
+    "en": "Steady, even season yielding fleshy, expressive reds approachable earlier than 1998 while holding cleanly.",
+    "es": "Temporada regular y benigna que ofrece vinos carnosos, expresivos y accesibles antes que 1998, manteniendo un excelente porte.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:167"
+  },
+  {
+    "fr": "Chaleureux & rond",
+    "en": "Warm & supple",
+    "es": "Cálido y redondo",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:178"
+  },
+  {
+    "fr": "Millésime chaud et généreux en Provence : fruit noir mûr, tanins souples et profil gourmand plus vite ouvert que 2001.",
+    "en": "Warm, generous Provençal year: ripe black fruit, supple tannins and earlier charm than structured 2001.",
+    "es": "Añada cálida y generosa en Provenza: fruta negra madura, taninos suaves y perfil goloso que se abre antes que 2001.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:179"
+  },
+  {
+    "fr": "Maturation lente idéale",
+    "en": "Ideal slow ripening",
+    "es": "Maduración lenta ideal",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:188"
+  },
+  {
+    "fr": "Été tempéré suivi d'une arrière-saison sèche et ventée par le mistral : maturation lente parfaite du Mourvèdre, donnant l'un des plus grands Bandols modernes.",
+    "en": "Temperate summer followed by a dry, Mistral-swept autumn: unhurried Mourvèdre ripening producing one of modern Bandol's finest vintages.",
+    "es": "Verano templado seguido de un final de temporada seco y ventilado por el mistral: maduración lenta perfecta de la Mourvèdre, dando lugar a uno de los mayores Bandol modernos.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:189"
+  },
+  {
+    "fr": "Pluies de septembre",
+    "en": "September storms",
+    "es": "Lluvias de septiembre",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:198"
+  },
+  {
+    "fr": "Été frais marqué par de violents orages début septembre dans le Sud-Est : vendanges exigeant un tri strict. Les meilleurs domaines ont sorti des rouges fins, frais et délicats, mais plus précoces que les grands millésimes.",
+    "en": "Cooler summer disrupted by heavy early-September storms across southern France: strict sorting yielded delicate, savoury, lighter-framed reds meant to drink earlier than blockbuster years.",
+    "es": "Verano fresco marcado por fuertes tormentas a principios de septiembre en el sureste francés: vendimia que exigió una selección estricta. Las mejores bodegas elaboraron tintos finos, frescos y delicados, aunque de evolución más precoz que en las grandes añadas.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:199"
+  },
+  {
+    "fr": "Canicule historique",
+    "en": "Historic heatwave",
+    "es": "Ola de calor histórica",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:208"
+  },
+  {
+    "fr": "Canicule européenne exceptionnelle et sécheresse estivale : très faibles rendements, raisins très mûrs donnant des vins riches, solaires et opulents (équilibre variable selon la fraîcheur des parcelles).",
+    "en": "Historic European heatwave and drought: tiny yields and ultra-ripe fruit yielding rich, opulent, warm reds varying with site coolness.",
+    "es": "Ola de calor europea excepcional y sequía estival: rendimientos muy bajos y uvas muy maduras que dieron vinos ricos, solares y opulentos (equilibrio variable según la frescura de las parcelas).",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:209"
+  },
+  {
+    "fr": "Retour au classicisme",
+    "en": "Return to classic poise",
+    "es": "Vuelta al clasicismo",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:218"
+  },
+  {
+    "fr": "Températures modérées et ensoleillement régulier après l'extrême 2003 : vins droits, frais, salins et très digestes sur le fruit pur.",
+    "en": "Moderate temperatures and steady sunshine after 2003: linear, fresh, saline reds of classic Provençal poise.",
+    "es": "Temperaturas moderadas e insolación regular tras el extremo 2003: vinos lineales, frescos, salinos y muy fluidos, centrados en la fruta pura.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:219"
+  },
+  {
+    "fr": "Équilibre magistral",
+    "en": "Masterful balance",
+    "es": "Equilibrio magistral",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:228"
+  },
+  {
+    "fr": "Été chaud aux nuits fraîches et vendanges idéales : fruit concentré, acidité intacte et tanins fins — millésime d'envergure taillé pour deux décennies.",
+    "en": "Warm summer with cool nights and pristine harvest: concentrated fruit, intact acidity and fine tannins built for two decades.",
+    "es": "Verano cálido de noches frescas y vendimia ideal: fruta concentrada, acidez intacta y taninos finos —añada de gran envergadura concebida para dos décadas.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:229"
+  },
+  {
+    "fr": "Frais, pur & structuré",
+    "en": "Fresh, pure & structured",
+    "es": "Fresco, puro y estructurado",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:238"
+  },
+  {
+    "fr": "Bel équilibre climatique préservant la tension aromatique : rouges fermes, précis (réglisse, garrigue, mûre fraîche) et de longue garde.",
+    "en": "Balanced growing season preserving aromatic lift: firm, focused reds of liquorice, garrigue and fresh dark fruit built to age.",
+    "es": "Buen equilibrio climático que preservó la tensión aromática: tintos firmes, precisos (regaliz, garriga, mora fresca) y de larga guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:239"
+  },
+  {
+    "fr": "Puissant & concentré",
+    "en": "Powerful & concentrated",
+    "es": "Potente y concentrado",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:248"
+  },
+  {
+    "fr": "Année chaude, ventée et très saine en Provence : maturité phénolique exceptionnelle livrant des Bandols denses, profonds et de très grande garde.",
+    "en": "Warm, windy, healthy Provençal season: exceptional phenolic ripeness delivering dense, profound, long-aging Bandols.",
+    "es": "Año cálido, ventilado y muy sano en Provenza: madurez fenólica excepcional que brinda unos Bandol densos, profundos y de muy larga guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:249"
+  },
+  {
+    "fr": "Printemps humide & frais",
+    "en": "Wet, cool spring",
+    "es": "Primavera húmeda y fresca",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:258"
+  },
+  {
+    "fr": "Printemps frais et humide suivi d'un été nuancé : vins plus tendus, herbacés et vifs, moins opulents que 2007, à l'évolution plus rapide hors très grands terroirs.",
+    "en": "Cool, damp spring followed by a variable summer: tauter, higher-acid, classic herbal reds with less flesh than 2007.",
+    "es": "Primavera fresca y húmeda seguida de un verano variable: vinos más tensos, herbáceos y vivos, menos opulentos que 2007 y de evolución más rápida salvo en los grandes terruños.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:259"
+  },
+  {
+    "fr": "Solaire & velouté",
+    "en": "Warm & velvety",
+    "es": "Solar y aterciopelado",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:268"
+  },
+  {
+    "fr": "Été chaud et sec sans blocage hydrique excessif : Mourvèdres charnus, mûrs et soyeux, charmeurs tôt tout en gardant un beau fond.",
+    "en": "Warm, dry summer without severe stress: plush, ripe, velvety Mourvèdres with early charm and solid depth.",
+    "es": "Verano cálido y seco sin bloqueo hídrico excesivo: Mourvèdre carnosos, maduros y sedosos, seductores desde jóvenes pero con muy buen fondo.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:269"
+  },
+  {
+    "fr": "Équilibre absolu",
+    "en": "Textbook perfection",
+    "es": "Equilibrio absoluto",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:280"
+  },
+  {
+    "fr": "Millésime de référence absolu en Provence : fraîcheur nocturne et maturité lente idéale sans excès thermique, livrant des Bandols racés taillés pour 20 à 30 ans.",
+    "en": "Benchmark modern Provençal vintage: cool nights and unhurried ripeness without heat spikes, producing regal Bandols built for 20–30 years.",
+    "es": "Añada de referencia absoluta en Provenza: frescura nocturna y maduración lenta ideal sin excesos térmicos, ofreciendo unos Bandol con raza concebidos para 20 a 30 años.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:281"
+  },
+  {
+    "fr": "Classique & tendu",
+    "en": "Classic & taut",
+    "es": "Clásico y tenso",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:290"
+  },
+  {
+    "fr": "Saison modérée donnant des vins structurés, droits et un peu réservés jeunes, évoluant sereinement sur les épices et le cuir fin.",
+    "en": "Moderate season yielding classically structured, restrained reds evolving gracefully toward spice and fine leather.",
+    "es": "Temporada moderada que da vinos estructurados, lineales y algo reservados en su juventud, que evolucionan con serenidad hacia las especias y el cuero fino.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:291"
+  },
+  {
+    "fr": "Fin & équilibré",
+    "en": "Refined & balanced",
+    "es": "Fino y equilibrado",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:300"
+  },
+  {
+    "fr": "Saison plutôt sage et rendements modérés : rouges élégants, frais, aux notes de garrigue et d'acidité équilibrée.",
+    "en": "Restrained season with moderate yields: poised, balanced reds highlighting wild garrigue and clean acidity.",
+    "es": "Temporada más bien contenida y rendimientos moderados: tintos elegantes y frescos, con notas de garriga y una acidez equilibrada.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:301"
+  },
+  {
+    "fr": "Printemps froid & tardif",
+    "en": "Cold, late spring",
+    "es": "Primavera fría y tardía",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:310"
+  },
+  {
+    "fr": "Printemps très frais et humide retardant floraison et véraison : superbes rosés et blancs vifs ; rouges plus fins, légers et acides, à ouvrir plus tôt.",
+    "en": "Cold, damp spring delaying flowering and ripening: vibrant rosés and whites; leaner, crisper, lighter reds ready earlier.",
+    "es": "Primavera muy fresca y húmeda que retrasó la floración y el envero: magníficos rosados y blancos vivos; tintos más finos, ligeros y frescos en acidez, para abrir antes.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:311"
+  },
+  {
+    "fr": "Pluies estivales & tri",
+    "en": "Summer rains & sorting",
+    "es": "Lluvias estivales y selección",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:320"
+  },
+  {
+    "fr": "Épisodes pluvieux marqués imposant un tri rigoureux à la vigne : vins frais, digestes et moyennement corsés, privilégiant le fruit rouge croquant à la puissance.",
+    "en": "Notable summer rainfall demanded strict vineyard sorting: lively, medium-bodied, bright red-fruited Bandols for mid-term drinking.",
+    "es": "Episodios de lluvia intensos que impusieron una selección rigurosa en viña: vinos frescos, fluidos y de cuerpo medio, que priorizan la fruta roja crujiente sobre la potencia.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:321"
+  },
+  {
+    "fr": "Chaud, ample & généreux",
+    "en": "Warm, lush & structured",
+    "es": "Cálido, amplio y generoso",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:330"
+  },
+  {
+    "fr": "Été chaud et ensoleillé avec pluies salutaires fin août : raisins sains donnant des Bandols charnus, profonds et structurés de belle garde.",
+    "en": "Warm, sunny summer aided by timely late-August showers: healthy fruit producing plush, deeply structured, cellar-worthy Bandols.",
+    "es": "Verano cálido y soleado con lluvias benéficas a finales de agosto: uvas sanas que dan unos Bandol carnosos, profundos y estructurados, con gran potencial de guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:331"
+  },
+  {
+    "fr": "Fraîcheur & grande garde",
+    "en": "Freshness & grand stature",
+    "es": "Frescura y gran guarda",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:340"
+  },
+  {
+    "fr": "Été sec tempéré par des nuits fraîches en fin de saison : alliance remarquable de densité, de finesse tannique et de fraîcheur — un grand classique de garde.",
+    "en": "Dry summer tempered by crisp late-summer nights: rare harmony of concentration, noble tannins and freshness — a standout ageing vintage.",
+    "es": "Verano seco atemperado por noches frescas al final de la temporada: notable alianza de densidad, finura tánica y frescura —un gran clásico de guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:341"
+  },
+  {
+    "fr": "Sécheresse sévère",
+    "en": "Severe drought",
+    "es": "Sequía severa",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:350"
+  },
+  {
+    "fr": "Sécheresse méditerranéenne historique réduisant fortement les rendements : raisins petits, sains et concentrés donnant des rouges expressifs et profonds sur vieilles vignes.",
+    "en": "Severe Mediterranean drought cut yields sharply: small, healthy berries yielding expressive, rich reds especially from deep-rooted old vines.",
+    "es": "Sequía mediterránea histórica que redujo drásticamente los rendimientos: uvas pequeñas, sanas y concentradas que dan tintos expresivos y profundos en viñas viejas.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:351"
+  },
+  {
+    "fr": "Printemps humide & mildiou",
+    "en": "Wet spring & mildew",
+    "es": "Primavera húmeda y mildiu",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:360"
+  },
+  {
+    "fr": "Printemps très pluvieux causant une forte pression mildiou (volumes réduits), suivi d'un bel été chaud : millésime hétérogène mais réussi et profond chez les domaines exigeants.",
+    "en": "Very wet spring brought heavy mildew pressure and small crops before a sunny late summer: uneven overall, yet deep and savoury at top estates.",
+    "es": "Primavera muy lluviosa con fuerte presión de mildiu (volúmenes reducidos), seguida de un magnífico verano cálido: añada heterogénea, pero muy lograda y profunda en las bodegas exigentes.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:361"
+  },
+  {
+    "fr": "Solaire, dense & intense",
+    "en": "Sunlit, dense & intense",
+    "es": "Solar, denso e intenso",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:370"
+  },
+  {
+    "fr": "Saison chaude et sèche offrant un état sanitaire irréprochable : Bandols puissants, riches en fruits noirs et dotés d'une trame taillée pour durer.",
+    "en": "Hot, dry season with immaculate fruit health: powerful, dark-fruited Bandols backed by serious ageing architecture.",
+    "es": "Temporada cálida y seca con un estado sanitario impecable: unos Bandol potentes, ricos en fruta negra y dotados de una trama concebida para perdurar.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:371"
+  },
+  {
+    "fr": "Complet & de longue garde",
+    "en": "Complete & long-lived",
+    "es": "Completo y de larga guarda",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:380"
+  },
+  {
+    "fr": "Printemps doux, été chaud ventilé et vendanges sereines : maturité accomplie du Mourvèdre mariant profondeur, fraîcheur saline et potentiel de grande garde.",
+    "en": "Mild spring, breezy warm summer and unhurried harvest: complete Mourvèdre ripeness uniting depth, saline freshness and long cellar life.",
+    "es": "Primavera suave, verano cálido y ventilado y vendimia serena: madurez plena de la Mourvèdre que aúna profundidad, frescura salina y potencial de gran guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:381"
+  },
+  {
+    "fr": "Gel printanier & fraîcheur",
+    "en": "Spring frost & cool poise",
+    "es": "Heladas primaverales y frescura",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:390"
+  },
+  {
+    "fr": "Gelées d'avril réduisant la récolte suivies d'un été modéré : retour à des Bandols plus frais, floraux, tendus et digestes, à l'alcool plus sage.",
+    "en": "April frost trimmed yields before a moderate summer: a welcome return to fresher, floral, classically scaled Bandols with lower alcohol.",
+    "es": "Heladas de abril que mermaron la cosecha seguidas de un verano moderado: vuelta a unos Bandol más frescos, florales, tensos y fluidos, con un grado alcohólico más contenido.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:391"
+  },
+  {
+    "fr": "Chaleur & sécheresse",
+    "en": "Heat & drought",
+    "es": "Calor y sequía",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:400"
+  },
+  {
+    "fr": "Été très chaud et sec en Provence : grâce aux racines profondes dans le calcaire, le Mourvèdre livre des rouges mûrs, musclés et veloutés de belle garde.",
+    "en": "Very hot, dry summer: deep-rooted Mourvèdre on limestone weathered the drought to yield dense, muscular, velvety cellar reds.",
+    "es": "Verano muy cálido y seco en Provenza: gracias a sus raíces profundas en la roca caliza, la Mourvèdre entrega tintos maduros, musculosos y aterciopelados de gran guarda.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:401"
+  },
+  {
+    "fr": "Sec puis pluies tardives",
+    "en": "Dry then late rains",
+    "es": "Seco con lluvias tardías",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:410"
+  },
+  {
+    "fr": "Sécheresse estivale suivie d'épisodes pluvieux à l'approche des vendanges : profils plus souples, fruités et accessibles plus tôt que 2022.",
+    "en": "Summer drought followed by pre-harvest rain: juicier, lighter-footed reds approachable earlier than muscular 2022.",
+    "es": "Sequía estival seguida de episodios lluviosos al acercarse la vendimia: perfiles más suaves, afrutados y accesibles antes que 2022.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:411"
+  },
+  {
+    "fr": "Printemps pluvieux, gel & été sec",
+    "en": "Wet spring, frost & dry summer",
+    "es": "Primavera lluviosa, heladas y verano seco",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:420"
+  },
+  {
+    "fr": "Hiver et printemps très arrosés rechargeant les sols, gel localisé en avril et grêle en mai, puis été sec et lumineux : faibles volumes mais vins nets, frais et équilibrés.",
+    "en": "Wet winter/spring recharged soil moisture, with localized April frost and May hail before a dry sunny summer: small crop, bright and balanced wines.",
+    "es": "Invierno y primavera muy lluviosos que recargaron los suelos, heladas localizadas en abril y granizo en mayo, seguidos de un verano seco y luminoso: volúmenes cortos, pero vinos nítidos, frescos y equilibrados.",
+    "ou": "lib/features/terroir/domain/chroniques_millesimes_provence.dart:421"
   },
   {
     "fr": "Sols volcaniques stratifiés",
     "en": "Stratified volcanic soils",
     "es": "Suelos volcánicos estratificados",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:39"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:41"
   },
   {
     "fr": "Coteaux & restanques calcaires",
     "en": "Coastal limestone terraces",
     "es": "Laderas y bancales calcáreos",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:40"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:42"
   },
   {
     "fr": "Craie & marnes calcaires marines",
     "en": "Chalk & marine limestone marl",
     "es": "Creta y margas calcáreas marinas",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:41"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:43"
   },
   {
     "fr": "Terrasses escarpées de schistes",
     "en": "Steep slate & schist terraces",
     "es": "Terrazas escarpadas de pizarra y esquistos",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:42"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:44"
   },
   {
     "fr": "Galets roulés sur argile rouge",
     "en": "Rolled cobbles over red clay",
     "es": "Cantos rodados sobre arcilla roja",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:43"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:45"
   },
   {
     "fr": "Croupes de graves filtrantes",
     "en": "Draining alluvial gravel mounds",
     "es": "Lomas de gravas drenantes",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:44"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:46"
   },
   {
     "fr": "Coteaux granitiques & arène",
     "en": "Granite slopes & granitic sand",
     "es": "Laderas graníticas y arena granítica",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:45"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:47"
   },
   {
     "fr": "Marnes & coteaux argilo-calcaires",
     "en": "Clay-limestone & marl hills",
     "es": "Margas y laderas arcillo-calcáreas",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:46"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:48"
   },
   {
     "fr": "Cônes alluviaux de vallée & piémont",
     "en": "Alluvial valley & benchland fans",
     "es": "Conos aluviales de valle y piedemonte",
-    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:47"
+    "ou": "lib/features/terroir/domain/fiche_terroir_models.dart:49"
   },
   {
     "fr": "Surnommé « le roi des vins », né au XIXe siècle sur onze communes des Langhe autour d'Alba ; ses lieux-dits officiels (MGA) distinguent des terroirs très contrastés.",
@@ -47776,6 +48268,684 @@
     "en": "Old vines on the Martinborough Terrace evolve gracefully toward truffle and exotic spice.",
     "es": "Las viñas viejas de la terraza de Martinborough evolucionan hacia la trufa y las especias orientales.",
     "ou": "lib/features/terroir/domain/fiches_appellations_monde_v6.dart:310"
+  },
+  {
+    "fr": "Mourvèdre très majoritaire (~90 %, vieilles vignes 1960–1970) complété d'une touche de Carignan",
+    "en": "Old-vine Mourvèdre dominant (~90%, planted 1960s–1970s) with a touch of Carignan",
+    "es": "Mourvèdre muy mayoritaria (~90 %, viñas viejas de 1960–1970) completada con un toque de Cariñena",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:19"
+  },
+  {
+    "fr": "Lieu-dit Saint-Ferréol sur les hauteurs calcaires et sableuses du Brûlat du Castellet (biodynamie)",
+    "en": "Saint-Ferréol parcel on the high limestone and sandy slopes of Le Brûlat du Castellet (biodynamic)",
+    "es": "Paraje de Saint-Ferréol en las laderas altas calizas y arenosas de Le Brûlat du Castellet (biodinámica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:21"
+  },
+  {
+    "fr": "18 à 24 mois en anciens foudres de chêne (sans marquage bois neuf)",
+    "en": "18–24 months in seasoned oak foudres (no new-oak imprint)",
+    "es": "18 a 24 meses en foudres antiguos de roble (sin aporte de madera nueva)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:23"
+  },
+  {
+    "fr": "15 à 25 ans (produite uniquement dans les millésimes jugés aptes)",
+    "en": "15–25 years (bottled only in vintages suited to long ageing)",
+    "es": "15 a 25 años (elaborada únicamente en las añadas consideradas aptas)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:25"
+  },
+  {
+    "fr": "Puissant, profond et floral à la fois ; évolue vers la truffe, le cuir noble, le tabac blond et la garrigue.",
+    "en": "Deep yet floral Mourvèdre evolving toward truffle, fine leather, blond tobacco and wild garrigue.",
+    "es": "Potente, profundo y floral a la vez; evoluciona hacia la trufa, el cuero noble, el tabaco rubio y la garriga.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:27"
+  },
+  {
+    "fr": "100 % Mourvèdre (déclassé en IGP Méditerranée car monocépage sans élevage bois)",
+    "en": "100% Mourvèdre (IGP Méditerranée due to single-varietal composition and unoaked ageing)",
+    "es": "100 % Mourvèdre (desclasificado en IGP Méditerranée por ser monovarietal sin crianza en madera)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:41"
+  },
+  {
+    "fr": "Parcelles du Brûlat du Castellet en biodynamie, vendangées à juste maturité",
+    "en": "Biodynamic Le Brûlat du Castellet parcels picked for tension and fruit purity",
+    "es": "Parcelas de Le Brûlat du Castellet en biodinámica, vendimiadas en su justa madurez",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:43"
+  },
+  {
+    "fr": "Élevage sans bois en jarres / amphores de terre cuite (tinajas) et grès",
+    "en": "Unoaked maturation in terracotta tinajas and sandstone amphorae",
+    "es": "Crianza sin madera en tinajas de barro cocido y ánforas de gres",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:45"
+  },
+  {
+    "fr": "3 à 15 ans (accessible plus tôt que les Bandols sous bois)",
+    "en": "3–15 years (approachable far earlier than foudre-aged Bandols)",
+    "es": "3 a 15 años (accesible antes que los Bandol criados en madera)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:47"
+  },
+  {
+    "fr": "Expression nue, fraîche et croquante du Mourvèdre pur : mûre fraîche, poivre noir et tanins poudrés.",
+    "en": "Naked, crisp expression of pure Mourvèdre: fresh blackberry, black pepper and powdery tannins.",
+    "es": "Expresión desnuda, fresca y crujiente de la Mourvèdre pura: mora fresca, pimienta negra y taninos empolvados.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:49"
+  },
+  {
+    "fr": "92 à 95 % Mourvèdre (vieilles vignes ≥ 60 ans), complété de Syrah et Cinsault",
+    "en": "92–95% Mourvèdre (60+ year-old vines), with touches of Syrah and Cinsault",
+    "es": "92 a 95 % Mourvèdre (viñas viejas ≥ 60 años), completada con Syrah y Cinsault",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:62"
+  },
+  {
+    "fr": "Petites restanques en amphithéâtre chaud et abrité du mistral, sous La Tourtine (argilo-calcaire santonien)",
+    "en": "Sheltered warm amphitheatre of small stone terraces below La Tourtine (Santonian clay-limestone)",
+    "es": "Pequeñas restanques en anfiteatro cálido y resguardado del mistral, bajo La Tourtine (arcillo-calcáreo del Santoniense)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:64"
+  },
+  {
+    "fr": "≥ 18 mois exclusivement en grands foudres de chêne anciens (non collé, non filtré)",
+    "en": "≥ 18 months solely in large seasoned oak foudres (unfined, unfiltered)",
+    "es": "≥ 18 meses exclusivamente en grandes foudres antiguos de roble (sin clarificar ni filtrar)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:66"
+  },
+  {
+    "fr": "15 à 30+ ans (la plus rare et la plus monumentale des parcellaires de Tempier)",
+    "en": "15–30+ years (Tempier's rarest and most monumental single vineyard)",
+    "es": "15 a 30+ años (la más escasa y monumental de las cuvées parcelarias de Tempier)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:68"
+  },
+  {
+    "fr": "Noir, dense, serré et d'une profondeur remarquable ; nécessite de la patience pour révéler truffe, figue et épices.",
+    "en": "Inky, tightly wound and profound; demands cellar patience to unfold truffle, fig and spice.",
+    "es": "Oscuro, denso, compacto y de una profundidad notable; requiere paciencia para revelar trufa, higo y especias.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:70"
+  },
+  {
+    "fr": "~80 à 85 % Mourvèdre (vignes ~45–50 ans), Grenache (~10 %) et Cinsault",
+    "en": "~80–85% Mourvèdre (45–50 yr vines), Grenache (~10%) and Cinsault",
+    "es": "~80 a 85 % Mourvèdre (viñas de ~45–50 años), Garnacha (~10 %) y Cinsault",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:84"
+  },
+  {
+    "fr": "Haut de coteau plein sud très ventilé près du Castellet (marnes calcaires et grès argileux)",
+    "en": "Windswept south-facing ridge near Le Castellet (limestone marls and clayey sandstone)",
+    "es": "Parte alta de ladera orientada al sur y muy ventilada cerca de Le Castellet (margas calizas y areniscas arcillosas)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:86"
+  },
+  {
+    "fr": "≥ 18 mois en grands foudres de chêne anciens, levures indigènes",
+    "en": "≥ 18 months in large seasoned oak foudres, native yeasts",
+    "es": "≥ 18 meses en grandes foudres antiguos de roble, levaduras autóctonas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:88"
+  },
+  {
+    "fr": "10 à 25 ans",
+    "en": "10–25 years",
+    "es": "10 a 25 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:90"
+  },
+  {
+    "fr": "Allie stature puissante et grande élégance tendue grâce aux vents marins du haut de coteau.",
+    "en": "Combines commanding structure with windswept elegance and lifted mineral poise.",
+    "es": "Combina porte potente y gran elegancia tensa gracias a las brisas marinas de lo alto de la ladera.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:91"
+  },
+  {
+    "fr": "Assemblage plus ouvert : ~55 % Mourvèdre, ~25 % Cinsault, ~15 % Grenache et pointe de Syrah",
+    "en": "More varied blend: ~55% Mourvèdre, ~25% Cinsault, ~15% Grenache and a touch of Syrah",
+    "es": "Ensamblaje más abierto: ~55 % Mourvèdre, ~25 % Cinsault, ~15 % Garnacha y un toque de Syrah",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:104"
+  },
+  {
+    "fr": "Coteau d'altitude sauvage sur le massif du Beausset-Vieux (sols triasiques complexes, argiles rouges et calcaires)",
+    "en": "High, wild hillside on Beausset-Vieux (complex Triassic red clays and limestone)",
+    "es": "Ladera agreste de altitud en el macizo de Beausset-Vieux (suelos triásicos complejos, arcillas rojas y calizas)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:106"
+  },
+  {
+    "fr": "≥ 18 mois en grands foudres de chêne anciens",
+    "en": "≥ 18 months in large seasoned oak foudres",
+    "es": "≥ 18 meses en grandes foudres antiguos de roble",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:108"
+  },
+  {
+    "fr": "Ample, parfumé et frais (garrigue sauvage, prune, fleurs séchées) avec un toucher plus souple que Cabassaou.",
+    "en": "Broad, fragrant and fresh (wild garrigue, plum, dried flowers) with a more supple touch than Cabassaou.",
+    "es": "Amplio, perfumado y fresco (garriga silvestre, ciruela, flores secas), con un tacto más suave que Cabassaou.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:111"
+  },
+  {
+    "fr": "~70 % Mourvèdre et ~30 % Grenache (jeunes vignes du cirque de Pibarnon)",
+    "en": "~70% Mourvèdre and ~30% Grenache (younger vines of Pibarnon's amphitheatre)",
+    "es": "~70 % Mourvèdre y ~30 % Garnacha (viñas jóvenes del anfiteatro de Pibarnon)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:125"
+  },
+  {
+    "fr": "Terrasses calcaires et marnes bleues du Trias à 300 m d'altitude (La Cadière-d'Azur)",
+    "en": "Triassic blue-marl and limestone terraces at 300 m (La Cadière-d'Azur)",
+    "es": "Terrazas calizas y margas azules del Triásico a 300 m de altitud (La Cadière-d'Azur)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:127"
+  },
+  {
+    "fr": "18 mois en foudres de chêne",
+    "en": "18 months in oak foudres",
+    "es": "18 meses en foudres de roble",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:129"
+  },
+  {
+    "fr": "4 à 12 ans (second vin pensé pour s'ouvrir plus tôt que le Grand Vin)",
+    "en": "4–12 years (second wine crafted for earlier accessibility than the Grand Vin)",
+    "es": "4 a 12 años (segundo vino concebido para abrirse antes que el Grand Vin)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:130"
+  },
+  {
+    "fr": "Fruit noir croquant, épices douces et fraîcheur calcaire dans un registre plus souple dès 3–4 ans.",
+    "en": "Crisp dark fruit, sweet spice and limestone lift in a more approachable frame from 3–4 years.",
+    "es": "Fruta negra crujiente, especias dulces y frescura caliza en un registro más suave desde los 3–4 años.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:132"
+  },
+  {
+    "fr": "Mourvèdre très largement majoritaire (vieilles vignes à très petits rendements ~21 hl/ha) + pointe de Grenache",
+    "en": "Old-vine Mourvèdre dominant (tiny yields ~21 hl/ha) with a touch of Grenache",
+    "es": "Mourvèdre ampliamente mayoritaria (viñas viejas de rendimientos muy bajos ~21 hl/ha) + un toque de Garnacha",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:146"
+  },
+  {
+    "fr": "Parcelle exposée en altitude (> 400 m, point culminant de Bandol) sur calcaires et grès, biodynamie",
+    "en": "High-altitude parcel (> 400 m, Bandol's summit) on limestone and sandstone, biodynamic",
+    "es": "Parcela expuesta en altitud (> 400 m, punto culminante de Bandol) sobre calizas y areniscas, en biodinámica",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:148"
+  },
+  {
+    "fr": "~18–20 mois en foudres de chêne anciens",
+    "en": "18–20 months in seasoned oak foudres",
+    "es": "~18–20 meses en foudres antiguos de roble",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:150"
+  },
+  {
+    "fr": "12 à 25+ ans",
+    "en": "12–25+ years",
+    "es": "12 a 25+ años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:151"
+  },
+  {
+    "fr": "Alliance rare entre concentration noire de vieilles vignes et tension fraîche d'altitude.",
+    "en": "Rare union of old-vine black-fruit concentration and high-altitude cool-night tension.",
+    "es": "Excepcional alianza entre la concentración oscura de viñas viejas y la tensión fresca de altitud.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:152"
+  },
+  {
+    "fr": "90 à 95 % Mourvèdre et 5 à 10 % Grenache (fait rarissime pour un rosé !)",
+    "en": "90–95% Mourvèdre and 5–10% Grenache (extraordinarily rare for a rosé)",
+    "es": "90 a 95 % Mourvèdre y 5 a 10 % Garnacha (¡algo rarísimo en un rosado!)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:166"
+  },
+  {
+    "fr": "Grès ferrugineux sur ciment calcaire à plus de 400 m d'altitude (biodynamie)",
+    "en": "Ferruginous sandstone over limestone bedrock above 400 m (biodynamic)",
+    "es": "Areniscas ferruginosas sobre matriz caliza a más de 400 m de altitud (biodinámica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:168"
+  },
+  {
+    "fr": "Pressurage lent, levures indigènes, élevage sur lies fines en cuve inox avec bâtonnages",
+    "en": "Slow press, native yeasts, extended fine-lees ageing in stainless steel with lees stirring",
+    "es": "Prensado lento, levaduras autóctonas, crianza sobre lías finas en depósito de acero inoxidable con bâtonnage",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:170"
+  },
+  {
+    "fr": "5 à 14 ans (rosé gastronomique conçu pour défier le temps)",
+    "en": "5–14 years (gastronomic rosé explicitly crafted to age)",
+    "es": "5 a 14 años (rosado gastronómico concebido para desafiar al tiempo)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:172"
+  },
+  {
+    "fr": "Vineux, salin, complexe (agrumes confits, épices, pierre chaude) : un grand vin de table autant qu'un rosé.",
+    "en": "Vinous, saline and complex (candied citrus, spice, warm stone): a true fine table wine in rosé dress.",
+    "es": "Vinoso, salino y complejo (cítricos confitados, especias, piedra caliente): tanto un gran vino gastronómico como un rosado.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:174"
+  },
+  {
+    "fr": "~90 % Mourvèdre complété de Grenache (et pointe de Carignan)",
+    "en": "~90% Mourvèdre with Grenache (and a touch of Carignan)",
+    "es": "~90 % Mourvèdre completada con Garnacha (y un toque de Cariñena)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:188"
+  },
+  {
+    "fr": "Parcelles de marnes et calcaires à Sainte-Anne-du-Castellet (bio & biodynamie)",
+    "en": "Marl and limestone parcels in Sainte-Anne-du-Castellet (organic & biodynamic)",
+    "es": "Parcelas de margas y calizas en Sainte-Anne-du-Castellet (ecológico y biodinámico)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:190"
+  },
+  {
+    "fr": "18 mois en foudres de chêne (34 hl)",
+    "en": "18 months in 34-hl oak foudres",
+    "es": "18 meses en foudres de roble (34 hl)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:192"
+  },
+  {
+    "fr": "12 à 24 ans",
+    "en": "12–24 years",
+    "es": "12 a 24 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:193"
+  },
+  {
+    "fr": "Profond, racé et épicé, combinant densité du Mourvèdre et fraîcheur minérale calcaire.",
+    "en": "Deep, poised and spiced, marrying Mourvèdre concentration with chalky mineral freshness.",
+    "es": "Profundo, con raza y especiado, combinando la densidad de la Mourvèdre con una frescura mineral caliza.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:194"
+  },
+  {
+    "fr": "90 à 95 % Mourvèdre, 5 à 10 % Grenache",
+    "en": "90–95% Mourvèdre, 5–10% Grenache",
+    "es": "90 a 95 % Mourvèdre, 5 a 10 % Garnacha",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:208"
+  },
+  {
+    "fr": "Terroir frais orienté nord / est-nord-est sur argiles rouges et cailloutis calcaires",
+    "en": "Cool north / east-northeast-facing site on red clay and limestone scree",
+    "es": "Terruño fresco orientado al norte / este-noreste sobre arcillas rojas y gravas calizas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:209"
+  },
+  {
+    "fr": "18 mois en foudres de chêne (26 hl)",
+    "en": "18 months in 26-hl oak foudres",
+    "es": "18 meses en foudres de roble (26 hl)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:211"
+  },
+  {
+    "fr": "Plus tendu, poivré et minéral grâce à l'exposition fraîche qui préserve une finale ciselée.",
+    "en": "Tauter, more peppery and mineral thanks to its cool aspect preserving a crisp finish.",
+    "es": "Más tenso, apimentado y mineral gracias a su exposición fresca, que preserva un final cincelado.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:213"
+  },
+  {
+    "fr": "~95 % Mourvèdre issu d'une petite parcelle de très vieilles vignes",
+    "en": "~95% Mourvèdre from a tiny parcel of very old vines",
+    "es": "~95 % Mourvèdre procedente de una pequeña parcela de viñas muy viejas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:227"
+  },
+  {
+    "fr": "Coteaux argilo-calcaires de La Cadière-d'Azur exposés plein sud",
+    "en": "South-facing clay-limestone hills of La Cadière-d'Azur",
+    "es": "Laderas arcillo-calcáreas de La Cadière-d'Azur de plena orientación sur",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:229"
+  },
+  {
+    "fr": "18 mois en foudres anciens",
+    "en": "18 months in seasoned oak foudres",
+    "es": "18 meses en foudres antiguos",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:231"
+  },
+  {
+    "fr": "12 à 25 ans",
+    "en": "12–25 years",
+    "es": "12 a 25 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:232"
+  },
+  {
+    "fr": "Charnu, sombre et terrien (fruits noirs, graphite, épices, notes giboyeuses avec l'âge).",
+    "en": "Fleshy, dark and earthy (black fruit, graphite, spice, savoury game notes with age).",
+    "es": "Carnoso, oscuro y terroso (frutas negras, grafito, especias, notas de caza con la edad).",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:233"
+  },
+  {
+    "fr": "~95 % Mourvèdre et ~5 % vieux Carignan",
+    "en": "~95% Mourvèdre and ~5% old-vine Carignan",
+    "es": "~95 % Mourvèdre y ~5 % Cariñena vieja",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:247"
+  },
+  {
+    "fr": "Vieilles vignes sur coteaux argilo-calcaires de La Cadière-d'Azur",
+    "en": "Old vines on clay-limestone slopes of La Cadière-d'Azur",
+    "es": "Viñas viejas en laderas arcillo-calcáreas de La Cadière-d'Azur",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:248"
+  },
+  {
+    "fr": "~21 mois en foudres de chêne, mis en bouteille sans collage ni filtration",
+    "en": "~21 months in oak foudres, bottled unfined and unfiltered",
+    "es": "~21 meses en foudres de roble, embotellado sin clarificar ni filtrar",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:250"
+  },
+  {
+    "fr": "10 à 22 ans",
+    "en": "10–22 years",
+    "es": "10 a 22 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:252"
+  },
+  {
+    "fr": "Concentré, réglissé et structuré ; gagne en velouté après quelques heures de carafe ou une décennie en cave.",
+    "en": "Concentrated, liquorice-scented and structured; rewards decanting or a decade in cellar.",
+    "es": "Concentrado, con notas de regaliz y estructurado; gana en tacto aterciopelado tras unas horas de decantación o una década en bodega.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:253"
+  },
+  {
+    "fr": "Très vieilles vignes de Mourvèdre très majoritaire",
+    "en": "Very old-vine Mourvèdre dominant",
+    "es": "Viñas muy viejas con amplia mayoría de Mourvèdre",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:267"
+  },
+  {
+    "fr": "Terroirs frais et pierreux de Sainte-Anne-d'Évenos (pionnier bio depuis les années 1970)",
+    "en": "Cool stony limestone slopes of Sainte-Anne-d'Évenos (organic pioneer since the 1970s)",
+    "es": "Terruños frescos y pedregosos de Sainte-Anne-d'Évenos (pionero de la agricultura ecológica desde los años 70)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:268"
+  },
+  {
+    "fr": "~24 mois en vieux foudres, vinifications peu interventionnistes",
+    "en": "~24 months in old oak foudres, low-intervention vinification",
+    "es": "~24 meses en foudres viejos, vinificaciones poco intervencionistas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:270"
+  },
+  {
+    "fr": "15 à 28+ ans",
+    "en": "15–28+ years",
+    "es": "15 a 28+ años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:272"
+  },
+  {
+    "fr": "Pur, austère jeune et d'une longévité hors norme, évoluant sur le santal, la truffe et la rose fanée.",
+    "en": "Pure, taut when young and extraordinarily long-lived, unfolding sandalwood, truffle and dried rose.",
+    "es": "Puro, austero en su juventud y de una longevidad fuera de lo común, evolucionando hacia el sándalo, la trufa y la rosa marchita.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:273"
+  },
+  {
+    "fr": "Clairette, Marsanne et Ugni Blanc (vieilles vignes en sélection parcellaire)",
+    "en": "Old-vine Clairette, Marsanne and Ugni Blanc (single-site selection)",
+    "es": "Clairette, Marsanne y Ugni Blanc (viñas viejas en selección parcelaria)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:289"
+  },
+  {
+    "fr": "Restanques calcaires et gréseuses du coteau de Bel-Arme face au Cap Canaille, balayées par les embruns",
+    "en": "Limestone and sandstone terraces on the Bel-Arme slope facing Cap Canaille, swept by sea spray",
+    "es": "Restanques calizas y de arenisca en la ladera de Bel-Arme frente al Cap Canaille, azotadas por la brisa marina",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:291"
+  },
+  {
+    "fr": "Élevage prolongé sur lies fines en œufs béton et cuves (sans bois neuf)",
+    "en": "Extended fine-lees ageing in concrete eggs and vats (unoaked)",
+    "es": "Crianza prolongada sobre lías finas en huevos de hormigón y depósitos (sin madera nueva)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:293"
+  },
+  {
+    "fr": "3 à 12 ans (un des plus grands blancs de garde de Provence)",
+    "en": "3–12 years (one of Provence's finest age-worthy dry whites)",
+    "es": "3 a 12 años (uno de los mayores blancos de guarda de Provenza)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:295"
+  },
+  {
+    "fr": "Ample, iodé et d'une salinité marine vibrante (agrumes mûrs, fenouil sauvage, pierre chaude).",
+    "en": "Textural, briny and electric with sea-spray salinity (ripe citrus, wild fennel, warm stone).",
+    "es": "Amplio, yodado y de una vibrante salinidad marina (cítricos maduros, hinojo silvestre, piedra caliente).",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:297"
+  },
+  {
+    "fr": "Vieilles parcelles de Marsanne et Clairette (complétées selon millésimes)",
+    "en": "Old-vine Marsanne and Clairette parcels",
+    "es": "Parcelas viejas de Marsanne y Clairette (completadas según la añada)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:311"
+  },
+  {
+    "fr": "Amphithéâtre calcaire maritime de Cassis (agriculture biologique)",
+    "en": "Maritime limestone amphitheatre of Cassis (certified organic)",
+    "es": "Anfiteatro calizo marítimo de Cassis (agricultura ecológica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:313"
+  },
+  {
+    "fr": "Vinification et élevage ~6 mois en barriques de chêne avec bâtonnage sur lies fines",
+    "en": "Fermented and aged ~6 months in oak barrels with fine-lees stirring",
+    "es": "Vinificación y crianza de ~6 meses en barricas de roble con bâtonnage sobre lías finas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:315"
+  },
+  {
+    "fr": "3 à 10 ans",
+    "en": "3–10 years",
+    "es": "3 a 10 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:317"
+  },
+  {
+    "fr": "Cassis blanc de gastronomie plus ample et complexe, mariant gras subtil, poire rôtie et fraîcheur iodée.",
+    "en": "Richer, gastronomic Cassis white marrying subtle creaminess, baked pear and sea-breeze salinity.",
+    "es": "Cassis blanco gastronómico más amplio y complejo, que combina untuosidad sutil, pera asada y frescura yodada.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:318"
+  },
+  {
+    "fr": "~45 % Grenache, ~30 % Mourvèdre, ~5 % Cinsault et ~20 % anciens cépages provençaux (Syrah, Castet, Manosquin, Carignan…)",
+    "en": "~45% Grenache, ~30% Mourvèdre, ~5% Cinsault and ~20% rare ancient Provençal varieties",
+    "es": "~45 % Garnacha, ~30 % Mourvèdre, ~5 % Cinsault y ~20 % variedades provenzales antiguas (Syrah, Castet, Manosquin, Cariñena…)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:332"
+  },
+  {
+    "fr": "Éboulis calcaires du Langesse orientés au nord près d'Aix-en-Provence (microclimat frais unique)",
+    "en": "North-facing Langesse limestone scree near Aix-en-Provence (unique cool microclimate)",
+    "es": "Canchales calizos de Langesse orientados al norte cerca de Aix-en-Provence (microclima fresco único)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:334"
+  },
+  {
+    "fr": "~8 mois en petits foudres puis ~12 mois en barriques anciennes (caves souterraines du XVIe s.)",
+    "en": "~8 months in small foudres then ~12 months in old barrels (16th-century cellars)",
+    "es": "~8 meses en pequeños foudres y luego ~12 meses en barricas antiguas (bodegas subterráneas del s. XVI)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:336"
+  },
+  {
+    "fr": "10 à 25+ ans",
+    "en": "10–25+ years",
+    "es": "10 a 25+ años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:338"
+  },
+  {
+    "fr": "Inimitable : épices orientales, résine de pin, fruits rouges confits et fraîcheur calcaire d'une garde exceptionnelle.",
+    "en": "Unmistakable pine resin, exotic spice, dried red fruit and cool limestone poise ageing for decades.",
+    "es": "Inimitable: especias orientales, resina de pino, frutos rojos confitados y frescura caliza de una guarda excepcional.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:339"
+  },
+  {
+    "fr": "~80 % Clairette, complétée de Grenache Blanc, Ugni Blanc, Bourboulenc et Muscat",
+    "en": "~80% Clairette, complemented by Grenache Blanc, Ugni Blanc, Bourboulenc and Muscat",
+    "es": "~80 % Clairette, completada con Garnacha Blanca, Ugni Blanc, Bourboulenc y Moscatel",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:353"
+  },
+  {
+    "fr": "Coteaux nord d'éboulis calcaires protégés des vents froids par le mont Sainte-Victoire",
+    "en": "North-facing limestone scree slopes sheltered by Mont Sainte-Victoire",
+    "es": "Laderas norte de canchales calizos protegidas de los vientos fríos por el monte Sainte-Victoire",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:355"
+  },
+  {
+    "fr": "~8 mois sur lies en petits foudres puis ~12 mois en barriques anciennes",
+    "en": "~8 months on lees in small foudres then ~12 months in old barrels",
+    "es": "~8 meses sobre lías en pequeños foudres y luego ~12 meses en barricas antiguas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:357"
+  },
+  {
+    "fr": "8 à 20+ ans (un des plus grands blancs secs de garde de France)",
+    "en": "8–20+ years (one of France's greatest age-worthy dry whites)",
+    "es": "8 a 20+ años (uno de los mayores blancos secos de guarda de Francia)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:359"
+  },
+  {
+    "fr": "Sève résineuse, fleur blanche, amande amère et allonge calcaire extraordinaire au vieillissement.",
+    "en": "Pine-needle sap, white blossom, bitter almond and extraordinary limestone persistence with age.",
+    "es": "Savia resinosa, flor blanca, almendra amarga y un recorrido calizo extraordinario con el envejecimiento.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:361"
+  },
+  {
+    "fr": "~90 % Tibouren (cépage autochtone rarissime du Var) et ~10 % Grenache",
+    "en": "~90% Tibouren (rare native Var grape) and ~10% Grenache",
+    "es": "~90 % Tibouren (variedad autóctona rarísima del Var) y ~10 % Garnacha",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:375"
+  },
+  {
+    "fr": "Schistes maritimes du Pradet (Cru Classé 1955) face à la rade de Toulon",
+    "en": "Coastal schist slopes of Le Pradet (1955 Cru Classé) overlooking Toulon harbour",
+    "es": "Esquistos marítimos de Le Pradet (Cru Classé 1955) frente a la rada de Toulon",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:377"
+  },
+  {
+    "fr": "Élevage traditionnel en foudres anciens (sous léger voile de levures « fleurette ») et barriques",
+    "en": "Traditional ageing in century-old foudres (under light yeast \"fleurette\" veil) and barrels",
+    "es": "Crianza tradicional en foudres antiguos (bajo un ligero velo de levaduras «fleurette») y barricas",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:379"
+  },
+  {
+    "fr": "3 à 10 ans (rosé de gastronomie)",
+    "en": "3–10 years (gastronomic ageing rosé)",
+    "es": "3 a 10 años (rosado gastronómico)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:381"
+  },
+  {
+    "fr": "Texture soyeuse, agrumes confits, épices douces et salinité schisteuse hors des codes des rosés estivaux.",
+    "en": "Silky texture, candied citrus, gentle spice and schist salinity far beyond summer-poolside rosés.",
+    "es": "Textura sedosa, cítricos confitados, especias dulces y salinidad de esquisto fuera de los códigos de los rosados estivales.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:382"
+  },
+  {
+    "fr": "Vieilles vignes sélectionnées de Tibouren (~90 %) et Grenache",
+    "en": "Old-vine single-selection Tibouren (~90%) and Grenache",
+    "es": "Viñas viejas seleccionadas de Tibouren (~90 %) y Garnacha",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:396"
+  },
+  {
+    "fr": "Meilleures parcelles schisteuses du Clos Cibonne au Pradet",
+    "en": "Finest old-vine schist parcels of Clos Cibonne in Le Pradet",
+    "es": "Mejores parcelas de esquisto de Clos Cibonne en Le Pradet",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:398"
+  },
+  {
+    "fr": "Élevage prolongé (18–24 mois) sous voile en foudres centenaires de chêne",
+    "en": "Extended 18–24 month ageing under fine yeast veil in century-old oak foudres",
+    "es": "Crianza prolongada (18–24 meses) bajo velo en foudres centenarios de roble",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:400"
+  },
+  {
+    "fr": "5 à 15+ ans",
+    "en": "5–15+ years",
+    "es": "5 a 15+ años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:402"
+  },
+  {
+    "fr": "Cuvée culte de complexité oxydative subtile (écorce d'orange, safran, amande grillée, embruns).",
+    "en": "Cult bottling of subtle oxidative complexity (orange peel, saffron, toasted almond, sea spray).",
+    "es": "Cuvée de culto de sutil complejidad oxidativa (piel de naranja, azafrán, almendra tostada, brisa marina).",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:403"
+  },
+  {
+    "fr": "Syrah, Grenache et vieux Carignan (selon millésimes)",
+    "en": "Syrah, Grenache and old-vine Carignan (vintage dependent)",
+    "es": "Syrah, Garnacha y Cariñena vieja (según la añada)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:417"
+  },
+  {
+    "fr": "Cirque calcaire d'altitude (~360–390 m) à Roquefort-la-Bédoule (entre Cassis et Bandol, biodynamie)",
+    "en": "High limestone amphitheatre (~360–390 m) in Roquefort-la-Bédoule between Cassis and Bandol (biodynamic)",
+    "es": "Anfiteatro calizo de altitud (~360–390 m) en Roquefort-la-Bédoule (entre Cassis y Bandol, biodinámica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:419"
+  },
+  {
+    "fr": "~12 mois en foudres anciens et cuves béton",
+    "en": "~12 months in old foudres and concrete tanks",
+    "es": "~12 meses en foudres antiguos y depósitos de hormigón",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:421"
+  },
+  {
+    "fr": "4 à 13 ans",
+    "en": "4–13 years",
+    "es": "4 a 13 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:422"
+  },
+  {
+    "fr": "Fruit noir sauvage (mûre, myrtille), poivre et fraîcheur calcaire saisissante en Provence.",
+    "en": "Wild blackberry, pepper and striking high-elevation limestone freshness in Provence.",
+    "es": "Fruta negra silvestre (mora, arándano), pimienta y una frescura caliza asombrosa en Provenza.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:423"
+  },
+  {
+    "fr": "Grenache, Syrah et Cabernet Sauvignon en biodynamie",
+    "en": "Biodynamic Grenache, Syrah and Cabernet Sauvignon",
+    "es": "Garnacha, Syrah y Cabernet Sauvignon en biodinámica",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:437"
+  },
+  {
+    "fr": "Versant nord frais des Alpilles à Saint-Rémy-de-Provence (calcaires blancs caillouteux)",
+    "en": "Cool north-facing Alpilles foothills in Saint-Rémy-de-Provence (stony white limestone)",
+    "es": "Vertiente norte fresca de las Alpilles en Saint-Rémy-de-Provence (calizas blancas pedregosas)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:439"
+  },
+  {
+    "fr": "Élevage long (~24 mois) en œufs béton, cuves et foudres anciens",
+    "en": "Extended ~24-month ageing in concrete eggs, vats and old foudres",
+    "es": "Crianza larga (~24 meses) en huevos de hormigón, depósitos y foudres antiguos",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:441"
+  },
+  {
+    "fr": "8 à 22 ans",
+    "en": "8–22 years",
+    "es": "8 a 22 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:443"
+  },
+  {
+    "fr": "Grand rouge provençal profond, épicé et ciselé, d'une fraîcheur calcaire remarquable.",
+    "en": "Deep, spiced, finely chiseled Provençal red with remarkable limestone freshness.",
+    "es": "Gran tinto provenzal profundo, especiado y cincelado, de notable frescura caliza.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:444"
+  },
+  {
+    "fr": "Clairette majoritaire, complétée de Marsanne et Roussanne",
+    "en": "Clairette dominant, supported by Marsanne and Roussanne",
+    "es": "Clairette mayoritaria, completada con Marsanne y Roussanne",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:458"
+  },
+  {
+    "fr": "Coteaux calcaires exposés nord des Alpilles (biodynamie)",
+    "en": "North-facing limestone slopes of the Alpilles (biodynamic)",
+    "es": "Laderas calizas orientadas al norte de las Alpilles (biodinámica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:460"
+  },
+  {
+    "fr": "Fermentation indigène et élevage ~12 mois en œufs béton (clin d'œil aux dolia antiques)",
+    "en": "Wild fermentation and ~12 months in concrete eggs (echoing ancient Roman dolia)",
+    "es": "Fermentación con levaduras autóctonas y crianza de ~12 meses en huevos de hormigón (guiño a los dolia antiguos)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:462"
+  },
+  {
+    "fr": "5 à 16 ans",
+    "en": "5–16 years",
+    "es": "5 a 16 años",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:464"
+  },
+  {
+    "fr": "Blanc sec racé, salin et d'une profondeur minérale impressionnante sans aucun bois neuf.",
+    "en": "Poised, saline dry white of remarkable mineral depth without a trace of new oak.",
+    "es": "Blanco seco con raza, salino y de una impresionante profundidad mineral sin rastro de madera nueva.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:465"
+  },
+  {
+    "fr": "50 % Cabernet Sauvignon et 50 % Syrah (assemblage historique ayant motivé le choix de l'IGP)",
+    "en": "50% Cabernet Sauvignon and 50% Syrah (historic blend that led the estate to embrace IGP)",
+    "es": "50 % Cabernet Sauvignon y 50 % Syrah (ensamblaje histórico que motivó la elección de la IGP)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:479"
+  },
+  {
+    "fr": "Éboulis calcaires blancs exposés au nord sur les Alpilles (Saint-Étienne-du-Grès, agriculture biologique)",
+    "en": "North-facing white limestone scree in the Alpilles (Saint-Étienne-du-Grès, organic)",
+    "es": "Canchales calizos blancos orientados al norte en las Alpilles (Saint-Étienne-du-Grès, agricultura ecológica)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:481"
+  },
+  {
+    "fr": "~24 mois en foudres et grands fûts de chêne, mis en bouteille sans collage ni filtration",
+    "en": "~24 months in large foudres and casks, bottled unfined and unfiltered",
+    "es": "~24 meses en foudres y grandes toneles de roble, embotellado sin clarificar ni filtrar",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:483"
+  },
+  {
+    "fr": "10 à 30+ ans (icône de la garde méditerranéenne)",
+    "en": "10–30+ years (icon of Mediterranean cellaring)",
+    "es": "10 a 30+ años (icono de la guarda mediterránea)",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:485"
+  },
+  {
+    "fr": "Équilibre unique entre cassis/graphite du Cabernet, poivre de la Syrah et garrigue calcaire.",
+    "en": "Unique synthesis of Cabernet cassis/graphite, Syrah pepper and limestone garrigue.",
+    "es": "Equilibrio único entre el casis/grafito del Cabernet, la pimienta de la Syrah y la garriga caliza.",
+    "ou": "lib/features/terroir/domain/fiches_cuvees_bandol_provence.dart:487"
   },
   {
     "fr": "Saint-Cyr-sur-Mer, Var",
@@ -63999,241 +65169,271 @@
     "fr": "Impossible de joindre le service pour le moment. Réessayez dans un instant.",
     "en": "Unable to reach the service right now. Please try again in a moment.",
     "es": "No es posible conectar con el servicio en este momento. Inténtalo de nuevo en unos instantes.",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:134"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:139"
   },
   {
     "fr": "L'appellation",
     "en": "Appellation",
     "es": "La denominación",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:151"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:156"
   },
   {
     "fr": "Sol & climat",
     "en": "Soil & climate",
     "es": "Suelo y clima",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:152"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:157"
   },
   {
     "fr": "Le domaine",
     "en": "Estate",
     "es": "La bodega",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:153"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:158"
   },
   {
     "fr": "Grandes années",
     "en": "Great vintages",
     "es": "Grandes añadas",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:154"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:159"
   },
   {
     "fr": "CARNET TERROIR & RÈGLES",
     "en": "TERROIR & APPELLATION GUIDE",
     "es": "CUADERNO DE TERROIR Y NORMAS",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:203"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:208"
   },
   {
     "fr": "Producteurs",
     "en": "Estates",
     "es": "Productores",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:309"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:314"
   },
   {
     "fr": "Surface",
     "en": "Area",
     "es": "Superficie",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:311"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:316"
   },
   {
     "fr": "Rendement max",
     "en": "Max yield",
     "es": "Rendimiento máx.",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:313"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:318"
   },
   {
     "fr": "L'ESSENTIEL & HISTOIRE",
     "en": "HISTORY & OVERVIEW",
     "es": "ESENCIA E HISTORIA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:359"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:364"
   },
   {
     "fr": "Fiche issue directement du registre officiel — seules les données réglementaires vérifiées sont affichées.",
     "en": "Data pulled directly from the official register — only verified regulatory facts are shown.",
     "es": "Ficha extraída directamente del registro oficial: solo se muestran datos reglamentarios verificados.",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:380"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:385"
   },
   {
     "fr": "RÈGLES DU CAHIER DES CHARGES",
     "en": "APPELLATION RULES",
     "es": "NORMAS DEL PLIEGO DE CONDICIONES",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:393"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:398"
   },
   {
     "fr": "Consulter le registre officiel eAmbrosia (UE)",
     "en": "View official EU eAmbrosia register",
     "es": "Consultar el registro oficial eAmbrosia (UE)",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:463"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:468"
   },
   {
     "fr": "SOL, GÉOLOGIE & CLIMAT →",
     "en": "SOIL, GEOLOGY & CLIMATE →",
     "es": "SUELO, GEOLOGÍA Y CLIMA →",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:488"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:493"
   },
   {
     "fr": "SOL & GÉOLOGIE",
     "en": "SOIL & GEOLOGY",
     "es": "SUELO Y GEOLOGÍA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:545"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:550"
   },
   {
     "fr": "Altitude : {a}",
     "en": "Elevation: {a}",
     "es": "Altitud: {a}",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:551"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:556"
   },
   {
     "fr": "TOPOLOGIE & RELIEF",
     "en": "TOPOLOGY & RELIEF",
     "es": "TOPOLOGÍA Y RELIEVE",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:577"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:582"
   },
   {
     "fr": "CE QUE ÇA CHANGE DANS LE VERRE",
     "en": "WHAT IT MEANS IN THE GLASS",
     "es": "CÓMO SE TRADUCE EN LA COPA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:596"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:601"
   },
   {
     "fr": "Vérification des sources publiques sur {d}…",
     "en": "Checking verified public sources on {d}…",
     "es": "Verificando fuentes públicas sobre {d}…",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:696"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:701"
   },
   {
     "fr": "Depuis {a}",
     "en": "Est. {a}",
     "es": "Desde {a}",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:745"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:755"
   },
   {
     "fr": "HISTOIRE DU DOMAINE",
     "en": "ESTATE HISTORY",
     "es": "HISTORIA DE LA BODEGA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:781"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:791"
   },
   {
     "fr": "SPÉCIFICITÉS & SAVOIR-FAIRE",
     "en": "SPECIFICS & WINEMAKING",
     "es": "ESPECIFICIDADES Y ELABORACIÓN",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:787"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:797"
   },
   {
     "fr": "PARCELLES & CUVÉES CLÉS",
     "en": "KEY PARCELS & CUVÉES",
     "es": "PARCELAS Y CUVÉES CLAVE",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:793"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:803"
   },
   {
     "fr": "MILLÉSIMES CITÉS POUR CE DOMAINE",
     "en": "STANDOUT VINTAGES CITED",
     "es": "AÑADAS DESTACADAS DE ESTA BODEGA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:806"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:816"
   },
   {
     "fr": "Base vérifiée · Fiche domaine officielle",
     "en": "Verified database · Official estate profile",
     "es": "Base verificada · Ficha oficial de bodega",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:834"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:844"
   },
   {
     "fr": "Source : {s}",
     "en": "Source: {s}",
     "es": "Fuente: {s}",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:848"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:858"
   },
   {
     "fr": "Visiter le site officiel du domaine",
     "en": "Visit official estate website",
     "es": "Visitar el sitio web oficial de la bodega",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:869"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:879"
   },
   {
     "fr": "Sources vérifiées ({n})",
     "en": "Verified sources ({n})",
     "es": "Fuentes verificadas ({n})",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:900"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:910"
   },
   {
     "fr": "Aucune fiche publique vérifiée pour ce domaine",
     "en": "No verified public profile found for this estate",
     "es": "No hay ficha pública verificada para esta bodega",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:952"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:962"
   },
   {
     "fr": "Par exigence de fiabilité, Chatmelier préfère ne rien inventer lorsqu'aucune source publique solide n'est disponible sur le producteur. Les autres onglets restent fiables pour l'appellation et le millésime.",
     "en": "To stay strictly accurate, Chatmelier avoids guessing when no solid public sources are found for this producer. The other tabs still cover the appellation and vintage.",
     "es": "Por rigor y fiabilidad, Chatmelier prefiere no inventar nada cuando no existen fuentes públicas sólidas sobre el productor. Las demás pestañas siguen siendo fiables para la denominación y la añada.",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:961"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:971"
   },
   {
     "fr": "Écouter l'histoire du vin (Storyteller)",
     "en": "Listen to the wine's story (Storyteller)",
     "es": "Escuchar la historia del vino (Storyteller)",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:987"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:997"
+  },
+  {
+    "fr": "CETTE CUVÉE · {c}",
+    "en": "THIS CUVÉE · {c}",
+    "es": "ESTA CUVÉE · {c}",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1055"
+  },
+  {
+    "fr": "Parcelle & terroir",
+    "en": "Parcel & terroir",
+    "es": "Parcela y terruño",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1069"
+  },
+  {
+    "fr": "Potentiel de garde",
+    "en": "Cellaring potential",
+    "es": "Potencial de guarda",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1071"
   },
   {
     "fr": "Grande année de garde",
     "en": "Great ageing vintage",
     "es": "Gran añada de guarda",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1008"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1091"
   },
   {
     "fr": "Millésime précoce / à boire plus tôt",
     "en": "Early-drinking vintage",
     "es": "Añada temprana / para disfrutar antes",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1009"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1092"
   },
   {
     "fr": "Millésime équilibré / classique",
     "en": "Classic balanced vintage",
     "es": "Añada equilibrada / clásica",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1010"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1093"
   },
   {
     "fr": "Votre bouteille : {m} · {v}",
     "en": "Your bottle: {m} · {v}",
     "es": "Tu botella: {m} · {v}",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1037"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1123"
   },
   {
     "fr": "Fenêtre indicative : {f}",
     "en": "Indicative window: {f}",
     "es": "Ventana orientativa: {f}",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1050"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1136"
+  },
+  {
+    "fr": "Touchez une année pour consulter sa météo et son profil dans le verre.",
+    "en": "Tap any vintage to read its weather profile and style in the glass.",
+    "es": "Toca una añada para consultar su meteorología y su perfil en copa.",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1163"
   },
   {
     "fr": "GRANDES ANNÉES DE GARDE",
     "en": "GREAT AGEING VINTAGES",
     "es": "GRANDES AÑADAS DE GUARDA",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1067"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1176"
   },
   {
     "fr": "VOTRE MILLÉSIME (CLASSIQUE)",
     "en": "YOUR VINTAGE (CLASSIC)",
     "es": "TU AÑADA (CLÁSICA)",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1085"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1203"
   },
   {
     "fr": "MILLÉSIMES PLUS PRÉCOCES / DÉLICATS",
     "en": "EARLIER-DRINKING VINTAGES",
     "es": "AÑADAS MÁS TEMPRANAS / DELICADAS",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1094"
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1221"
   },
   {
-    "fr": "Consensus large des interprofessions et guides œnologiques (1981–2024). Un grand domaine peut toujours réussir un millésime réputé plus délicat.",
-    "en": "Broad consensus across interprofessions and wine charts (1981–2024). Top estates can always shine even in trickier years.",
-    "es": "Amplio consenso de las interprofesiones y guías enológicas (1981–2024). Una gran bodega siempre puede lograr un gran vino incluso en una añada más delicada.",
-    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1120"
+    "fr": "Millésime {a}",
+    "en": "Vintage {a}",
+    "es": "Añada {a}",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1257"
+  },
+  {
+    "fr": "Consensus large des interprofessions, archives de domaines et guides œnologiques. Un grand domaine peut toujours réussir un millésime réputé plus délicat.",
+    "en": "Broad consensus across interprofessions, estate archives and wine charts. Top estates can always shine even in trickier years.",
+    "es": "Amplio consenso de las interprofesionales, archivos de bodegas y guías enológicas. Una gran bodega siempre puede brillar en una añada considerada más delicada.",
+    "ou": "lib/features/terroir/presentation/carnet_terroir_sheet.dart:1290"
   },
   {
     "fr": "Carnet terroir & règles",

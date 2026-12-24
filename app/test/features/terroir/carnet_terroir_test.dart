@@ -1,10 +1,13 @@
 import 'dart:io';
 
+import 'package:chatmelier/features/cellar/domain/estimation_locale.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/cellar/domain/wine_world/wine_world.dart';
 import 'package:chatmelier/features/terroir/data/fiche_domaine_service.dart';
 import 'package:chatmelier/features/terroir/domain/carnet_terroir_resolver.dart';
+import 'package:chatmelier/features/terroir/domain/chroniques_millesimes.dart';
 import 'package:chatmelier/features/terroir/domain/fiche_terroir_models.dart';
+import 'package:chatmelier/features/terroir/domain/fiches_cuvees_resolver.dart';
 import 'package:chatmelier/features/terroir/domain/fiches_domaines_resolver.dart';
 import 'package:chatmelier/features/terroir/presentation/carnet_terroir_sheet.dart';
 import 'package:chatmelier/features/terroir/presentation/widgets/coupe_geologique_card.dart';
@@ -1066,6 +1069,142 @@ void main() {
       expect(find.text('40 hl/ha'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('ouvrir-carnet-terroir-cave')));
       expect(ouvert, isTrue);
+    });
+
+    test('invariants ChroniquesMillesimes et FichesCuvees + témoin Tour du Bon Saint-Ferréol 2002', () {
+      // 1. Invariants zéro bullshit sur les chroniques climatiques et cuvées embarquées
+      expect(ChroniquesMillesimesResolver.nombreTotal, greaterThanOrEqualTo(35));
+      for (final (zone, c) in ChroniquesMillesimesResolver.toutes) {
+        expect(c.annee, inInclusiveRange(1945, 2026), reason: '$zone ${c.annee} absurde');
+        expect(c.badge.fr.trim(), isNotEmpty);
+        expect(c.badge.en.trim(), isNotEmpty);
+        expect(c.resume.fr.trim(), isNotEmpty);
+        expect(c.resume.en.trim(), isNotEmpty);
+        expect(c.source.trim(), isNotEmpty);
+      }
+
+      final idsCuvees = <String>{};
+      expect(FichesCuveesResolver.toutesCuvees.length, greaterThanOrEqualTo(20));
+      for (final c in FichesCuveesResolver.toutesCuvees) {
+        expect(idsCuvees.add(c.id), isTrue, reason: 'ID cuvée dupliqué : ${c.id}');
+        expect(c.alias, isNotEmpty);
+        expect(c.cepages.fr.trim(), isNotEmpty);
+        expect(c.cepages.en.trim(), isNotEmpty);
+        expect(c.parcelleTerroir.fr.trim(), isNotEmpty);
+        expect(c.elevage.fr.trim(), isNotEmpty);
+        expect(c.gardeIndicative.fr.trim(), isNotEmpty);
+        expect(c.style.fr.trim(), isNotEmpty);
+        expect(c.source.trim(), isNotEmpty);
+      }
+
+      // 2. Cas témoin exact : Domaine de la Tour du Bon — Bandol Rouge Saint-Ferréol 2002
+      final vin = _vinTest(
+        name: 'Tour du Bon Rouge Saint Féréol',
+        producer: 'Domaine de la Tour du Bon',
+        appellation: 'Bandol',
+        region: 'Provence',
+        country: 'France',
+        type: 'red',
+        vintage: 2002,
+      );
+      final fiche = CarnetTerroirResolver.resoudrePourVin(vin)!;
+      expect(fiche.cuveeVerifiee?.id, 'fr_cuvee_tour_du_bon_saint_ferreol');
+      expect(fiche.qualiteMillesimeVin, 'precoce');
+      expect(fiche.chroniqueMillesimeVin?.annee, 2002);
+      expect(fiche.chroniqueMillesimeVin?.climat, ProfilClimatMillesime.pluvieux);
+      expect(fiche.grandesAnnees, containsAll([1970, 1978, 1979, 1985, 1989, 1990, 1998, 2001, 2010, 2016, 2020]));
+
+      // Apogée calibrée par la cuvée Saint-Ferréol (5–25 ans × 0,85 sur 2002 → 2006–2023)
+      final est = EstimationLocale.detail(
+        couleur: 'red',
+        vintage: 2002,
+        country: 'France',
+        region: 'Provence',
+        appellation: 'Bandol',
+        wineName: 'Tour du Bon Rouge Saint Féréol',
+        producer: 'Domaine de la Tour du Bon',
+      );
+      expect(est.parLeDomaine, isTrue);
+      expect(est.profil.id, startsWith('tour_du_bon_saint_ferreol'));
+      expect(2002 + est.profil.fin, inInclusiveRange(2022, 2024));
+
+      // Anti-homonyme : un « Saint-Ferréol » d'un autre producteur ne reçoit PAS la cuvée de La Tour du Bon
+      final autre = FichesCuveesResolver.trouver(
+        nom: 'Cuvée Saint-Ferréol',
+        producteur: 'Domaine de la Combe',
+        pays: 'France',
+        type: 'red',
+      );
+      expect(autre, isNull);
+
+      // Anti-homonyme Pibarnon : Les Restanques de Pibarnon vs un autre Bandol « Cuvée des Restanques »
+      expect(
+        WineWorld.reference(
+          nom: 'Les Restanques de Pibarnon',
+          producteur: 'Château de Pibarnon',
+          appellation: 'Bandol',
+          pays: 'France',
+        )?.nom,
+        'Les Restanques de Pibarnon',
+      );
+      expect(
+        WineWorld.reference(
+          nom: 'Cuvée des Restanques',
+          producteur: 'Domaine de la Côte Bleue',
+          appellation: 'Bandol',
+          pays: 'France',
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('CarnetTerroirSheet affiche la carte cuvée et l\'explication interactive du millésime', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final vin = _vinTest(
+        name: 'Tour du Bon Rouge Saint Féréol',
+        producer: 'Domaine de la Tour du Bon',
+        appellation: 'Bandol',
+        region: 'Provence',
+        country: 'France',
+        type: 'red',
+        vintage: 2002,
+        drinkStart: 2006,
+        drinkEnd: 2023,
+      );
+      final fiche = CarnetTerroirResolver.resoudrePourVin(vin)!;
+      final fakeService = _FakeDomaineService(null);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CarnetTerroirSheet(
+            vin: vin,
+            fiche: fiche,
+            serviceDomaine: fakeService,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // Onglet 3 : Le domaine -> affiche la carte « CETTE CUVÉE · SAINT-FERRÉOL » (0 appel réseau)
+      await tester.tap(find.byKey(const ValueKey('onglet-domaine')));
+      await tester.pumpAndSettle();
+      expect(fakeService.appels, 0);
+      expect(find.byKey(const ValueKey('carnet-carte-cuvee-verifiee')), findsOneWidget);
+      expect(find.textContaining('SAINT-FERRÉOL'), findsWidgets);
+
+      // Onglet 4 : Grandes années -> explique automatiquement 2002 et permet d'inspecter 1989 au tap
+      await tester.tap(find.byKey(const ValueKey('onglet-grandesAnnees')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pluies de septembre'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('pilule-annee-1989')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pilule-annee-1989')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chronique-millesime-1989')), findsOneWidget);
+      expect(find.textContaining('Chaud, sec'), findsOneWidget);
     });
   });
 }

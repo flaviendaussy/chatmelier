@@ -26,10 +26,12 @@ void main() {
   group('🔁 Accessibilité — toute entrée doit pouvoir être renvoyée', () {
     test('chaque référence est retrouvée par son propre nom', () {
       // Une entrée qu'aucune recherche ne peut atteindre est une donnée morte qui donne
-      // une fausse impression de couverture.
+      // une fausse impression de couverture. Pour les cuvées liées à un domaine (`requisDomaine`),
+      // on fournit le domaine requis qui fait partie de leur contrat d'anti-homonymie.
       final introuvables = <String>[];
       for (final (_, ref) in toutes) {
-        if (WineWorld.reference(nom: ref.nom) == null) introuvables.add(ref.nom);
+        final prod = ref.requisDomaine.isNotEmpty ? ref.requisDomaine.first : null;
+        if (WineWorld.reference(nom: ref.nom, producteur: prod) == null) introuvables.add(ref.nom);
       }
       expect(introuvables, isEmpty,
           reason: 'Références inatteignables : ${introuvables.join(", ")}');
@@ -38,14 +40,30 @@ void main() {
     test('chaque alias retrouve bien sa référence', () {
       final mauvais = <String>[];
       for (final (_, ref) in toutes) {
+        final prod = ref.requisDomaine.isNotEmpty ? ref.requisDomaine.first : null;
         for (final a in ref.alias) {
-          final trouve = WineWorld.reference(nom: a);
+          final trouve = WineWorld.reference(nom: a, producteur: prod);
           if (trouve == null) {
             mauvais.add('« $a » ne trouve rien (attendu ${ref.nom})');
           }
         }
       }
       expect(mauvais, isEmpty, reason: mauvais.join('\n'));
+    });
+
+    test('chaque cuvée protégée par requisDomaine refuse un producteur tiers', () {
+      final fuites = <String>[];
+      for (final (_, ref) in toutes) {
+        if (ref.requisDomaine.isEmpty) continue;
+        final trouve = WineWorld.reference(nom: ref.nom, producteur: 'Domaine Tiers Inconnu');
+        final nomPorteDomaine = ref.requisDomaine.any(
+          (req) => ref.nom.toLowerCase().contains(req.toLowerCase()),
+        );
+        if (!nomPorteDomaine && trouve?.nom == ref.nom) {
+          fuites.add(ref.nom);
+        }
+      }
+      expect(fuites, isEmpty, reason: 'Cuvées matchées sans leur domaine requis : ${fuites.join(", ")}');
     });
 
     test('chaque région est retrouvée par ses propres alias', () {

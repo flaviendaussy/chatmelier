@@ -1255,7 +1255,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                 if (s.noteMoyenne != null)
                   _statPastille(
                     palette.liseretLesDeux,
-                    tr('Moy. {n}/10', 'Avg. {n}/10', {'n': s.noteMoyenne!.toStringAsFixed(1)}),
+                    tr('Moy. {n}/10', 'Avg. {n}/10', {'n': aUneDecimale(s.noteMoyenne!)}),
                     palette,
                   ),
               ],
@@ -1407,7 +1407,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                         : tr(
                             '{n} dégustation(s) · Moy. {m}/10',
                             '{n} tasting(s) · Avg. {m}/10',
-                            {'n': '${d.nbDegustations}', 'm': d.noteMoyenne!.toStringAsFixed(1)},
+                            {'n': '${d.nbDegustations}', 'm': aUneDecimale(d.noteMoyenne!)},
                           ),
                     style: TextStyle(fontSize: 12.5, color: palette.texteLabel),
                   ),

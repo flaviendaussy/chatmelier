@@ -93,7 +93,7 @@ class _MesFavorisScreenState extends ConsumerState<MesFavorisScreen> {
                   if ((v.lieu ?? '').isNotEmpty) v.lieu!,
                 ].join(' · ');
                 final etat = [
-                  if (v.note != null) '★ ${v.note! % 1 == 0 ? v.note!.toInt() : v.note!.toStringAsFixed(1)}/10',
+                  if (v.note != null) '★ ${auPlusUneDecimale(v.note!)}/10',
                   if (v.enCave > 0) tr('{n} en cave', '{n} in the cellar', {'n': v.enCave}),
                 ].join(' · ');
                 return Card(

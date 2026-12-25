@@ -398,7 +398,7 @@ class _MandatoryUsernameDialogState extends ConsumerState<MandatoryUsernameDialo
                                     },
                               child: Text(
                                 tr('Plus tard', 'Later'),
-                                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                             ),
                             const SizedBox(height: 4),

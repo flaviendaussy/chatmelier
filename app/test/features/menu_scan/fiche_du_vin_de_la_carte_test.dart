@@ -1,3 +1,5 @@
+import 'package:chatmelier/features/auth/presentation/widgets/courbes_de_gout.dart';
+import 'package:chatmelier/features/auth/domain/palais.dart';
 import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
@@ -88,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('toucher un vin : pourquoi il ne vous va pas, son profil face au vôtre, ses détails', (tester) async {
+  testWidgets('toucher un vin : pourquoi il ne vous va pas, sa place sur vos courbes, ses détails', (tester) async {
     await ouvrir(tester, carte());
     await tester.tap(find.text('Madiran').first);
     await tester.pumpAndSettle();
@@ -99,7 +101,12 @@ void main() {
     expect(find.text('Un boisé marqué, que vous n\'aimez pas'), findsOneWidget);
     expect(find.text('−25'), findsOneWidget);
     expect(find.text('Vous aimez les rouges'), findsOneWidget);
-    expect(find.text('SON PROFIL FACE AU VÔTRE'), findsOneWidget);
+    // Le vin se pose sur mes courbes de goût (24/12), à la place de deux radars superposés.
+    expect(find.text('CE VIN SUR VOS COURBES DE GOÛT'), findsOneWidget);
+    expect(find.text('Ce vin'), findsOneWidget);
+    final courbes = tester.widget<CourbesDeGout>(find.byType(CourbesDeGout));
+    expect(courbes.vin!.keys, containsAll([AxesDuPalais.corps, AxesDuPalais.tanins]));
+    expect(courbes.vin!.values.every((v) => v >= 0 && v <= 10), isTrue);
     expect(find.text('Tannat'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

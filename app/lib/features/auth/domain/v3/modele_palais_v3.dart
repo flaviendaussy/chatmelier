@@ -1476,8 +1476,7 @@ class ModelePalaisV3 {
     String formater(_ObservationV3 o) {
       final n = o.noteReelle;
       if (n == null) return o.titre!;
-      final noteTxt = n % 1 == 0 ? n.toInt().toString() : n.toStringAsFixed(1);
-      return '${o.titre} ($noteTxt/10)';
+      return '${o.titre} (${auPlusUneDecimale(n)}/10)';
     }
 
     if (pertinents.length == 1) {

@@ -396,7 +396,7 @@ class _ImportFactureSheetState extends ConsumerState<ImportFactureSheet> {
                         'Snap a photo of your wine receipt or paste an order email: Chatmelier extracts each wine, quantity and price in one pass.',
                       ),
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ),
                 )
@@ -430,7 +430,7 @@ class _ImportFactureSheetState extends ConsumerState<ImportFactureSheet> {
                                   children: [
                                     Text(l.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                                     if (detail.isNotEmpty)
-                                      Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
+                                      Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                                   ],
                                 ),
                               ),

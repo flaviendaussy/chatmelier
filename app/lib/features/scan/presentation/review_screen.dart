@@ -1324,7 +1324,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         height: height,
         width: width,
         fit: fit,
-        errorBuilder: (_, __, ___) => const Icon(Icons.wine_bar, size: 80, color: Colors.grey),
+        errorBuilder: (_, __, ___) => Icon(Icons.wine_bar, size: 80, color: Theme.of(context).colorScheme.onSurfaceVariant),
       );
     }
     if (widget.imagePath.isEmpty) {
@@ -1336,7 +1336,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         height: height,
         width: width,
         fit: fit,
-        errorBuilder: (_, __, ___) => const Icon(Icons.wine_bar, size: 80, color: Colors.grey),
+        errorBuilder: (_, __, ___) => Icon(Icons.wine_bar, size: 80, color: Theme.of(context).colorScheme.onSurfaceVariant),
       );
     }
     return Image.file(
@@ -1344,7 +1344,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       height: height,
       width: width,
       fit: fit,
-      errorBuilder: (_, __, ___) => const Icon(Icons.wine_bar, size: 80, color: Colors.grey),
+      errorBuilder: (_, __, ___) => Icon(Icons.wine_bar, size: 80, color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
 
@@ -1755,7 +1755,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                                   Text('$dupStock', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                                 ],
                               ),
-                              const Icon(Icons.add, size: 16, color: Colors.grey),
+                              Icon(Icons.add, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               Column(
                                 children: [
                                   Text(l10n?.reviewStockAddition ?? 'Ajout', style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold)),
@@ -1763,7 +1763,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                                   Text('+$_quantity', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37)))),
                                 ],
                               ),
-                              const Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                              Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                               Column(
                                 children: [
                                   Text(l10n?.reviewStockNewTotal ?? 'Nouveau total', style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold)),
@@ -2496,8 +2496,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               child: OutlinedButton.icon(
                 onPressed: _boireMaintenant,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF8B1E3F),
-                  side: const BorderSide(color: Color(0xFF8B1E3F), width: 1.5),
+                  foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
+                  side: BorderSide(color: accentLisible(context, const Color(0xFF8B1E3F)), width: 1.5),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 icon: const Icon(Icons.wine_bar_outlined, size: 18),
@@ -2511,10 +2511,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             Center(
               child: TextButton.icon(
                 onPressed: () => context.pop(),
-                icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 label: Text(
                   tr('Juste vérifier (fermer)', 'Just checking (close)'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 14),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
                 ),
               ),
             ),

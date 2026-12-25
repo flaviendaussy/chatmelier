@@ -140,7 +140,7 @@ class BottleListItem extends StatelessWidget {
                             style: TextStyle(
                               fontSize: isUltraCompact ? 11 : 12,
                               fontWeight: FontWeight.w800,
-                              color: theme.colorScheme.primary,
+                              color: accentLisible(context, theme.colorScheme.primary),
                             ),
                           ),
                         ),
@@ -212,7 +212,7 @@ class BottleListItem extends StatelessWidget {
                         if (wine?.appellation != null || wine?.region != null) ...[
                           Text(
                             ' • ',
-                            style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                            style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant),
                           ),
                           Flexible(
                             child: Text(
@@ -221,7 +221,7 @@ class BottleListItem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 fontSize: isUltraCompact ? 11 : 11.5,
-                                color: Colors.grey.shade600,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -250,11 +250,13 @@ class BottleListItem extends StatelessWidget {
                             style: TextStyle(
                               fontSize: isUltraCompact ? 10 : 11,
                               fontWeight: FontWeight.w600,
-                              color: bottle.fillLevel <= 20
-                                  ? Colors.red.shade600
-                                  : bottle.fillLevel <= 50
-                                      ? Colors.orange.shade700
-                                      : Colors.green.shade600,
+                              color: accentLisible(
+                                  context,
+                                  bottle.fillLevel <= 20
+                                      ? Colors.red.shade600
+                                      : bottle.fillLevel <= 50
+                                          ? Colors.orange.shade700
+                                          : Colors.green.shade600),
                             ),
                           ),
                         ] else ...[
@@ -272,19 +274,19 @@ class BottleListItem extends StatelessWidget {
                             style: TextStyle(
                               fontSize: isUltraCompact ? 10 : 11,
                               fontWeight: FontWeight.w600,
-                              color: maturityColor,
+                              color: accentLisible(context, maturityColor),
                             ),
                           ),
                         ],
                         if (bottle.hasLocation) ...[
                           const SizedBox(width: 8),
-                          Icon(Icons.location_on, size: 11, color: Colors.grey.shade600),
+                          Icon(Icons.location_on, size: 11, color: theme.colorScheme.onSurfaceVariant),
                           const SizedBox(width: 1),
                           Text(
                             bottle.getLocationSummary(isFr),
                             style: TextStyle(
                               fontSize: isUltraCompact ? 10 : 11,
-                              color: Colors.grey.shade600,
+                              color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -335,7 +337,7 @@ class BottleListItem extends StatelessWidget {
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: isUltraCompact ? 10 : 11,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

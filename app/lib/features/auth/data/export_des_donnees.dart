@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/toutes_les_lignes.dart';
 import 'taste_profile_service.dart';
 
 /// Toutes mes données, en un fichier (RGPD, droits d'accès et de portabilité, articles 15
@@ -51,16 +52,18 @@ class ExportDesDonnees {
     final caveIds = [for (final m in caves ?? const <dynamic>[]) (m as Map)['cellar_id']].whereType<String>().toList();
     final bouteilles = caveIds.isEmpty
         ? const <dynamic>[]
-        : await lire('bouteilles', () => _client.from('bottles').select('*, wines(*)').inFilter('cellar_id', caveIds));
+        : await lire('bouteilles', () => toutesLesLignes((de, a) => _client.from('bottles').select('*, wines(*)').inFilter('cellar_id', caveIds).order('id').range(de, a)));
     final degustations = await lire('degustations',
-        () => _client.from('tasting_log').select('*, wines(*)').eq('user_id', moi.id).order('consumed_at'));
+        () => toutesLesLignes((de, a) => _client.from('tasting_log').select('*, wines(*)').eq('user_id', moi.id).order('consumed_at').order('id').range(de, a)));
     final conversations = await lire(
         'conversations',
-        () => _client
+        () => toutesLesLignes((de, a) => _client
             .from('chat_messages')
             .select('cellar_id, role, content, created_at')
             .eq('user_id', moi.id)
-            .order('created_at'));
+            .order('created_at')
+            .order('id')
+            .range(de, a)));
     final amis = await lire('amis',
         () => _client.from('friendships').select('id, user_id, friend_id, status, created_at').or('user_id.eq.${moi.id},friend_id.eq.${moi.id}'));
     final palaisServeur =

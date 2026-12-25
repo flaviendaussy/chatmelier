@@ -1,6 +1,7 @@
 import 'package:chatmelier/features/auth/data/corrections_de_la_carte.dart';
 import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
 import 'package:chatmelier/features/auth/domain/carte_des_gouts.dart';
+import 'package:chatmelier/features/auth/domain/courbe_de_gout.dart';
 import 'package:chatmelier/features/auth/domain/exploration_de_la_carte.dart';
 import 'package:chatmelier/features/auth/domain/palais.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
@@ -163,22 +164,34 @@ void main() {
     PalaisDeFamille palais(Map<String, List<Plage>> zones, {double boise = 3}) => PalaisDeFamille(
           famille: FamillesDeVins.rouge,
           valeurs: {AxesDuPalais.boise: boise, AxesDuPalais.corps: 5},
-          confiance: const {},
+          confiance: const {AxesDuPalais.boise: 1},
+          connus: const {AxesDuPalais.boise},
           zones: zones,
         );
+    CourbeDeGout courbe(Map<String, List<Plage>> zones, {double boise = 3}) =>
+        CourbeDeGout.depuisLePalais(palais(zones, boise: boise), AxesDuPalais.boise);
 
     test('les plages communes, ou chacun les siennes', () {
-      final moi = palais({AxesDuPalais.boise: [(1, 4), (7, 9)]});
-      final caro = palais({AxesDuPalais.boise: [(3, 5)]});
-      expect(TerrainCommun.entre(moi, caro)[AxesDuPalais.boise], [(3.0, 4.0)]);
-      expect(TerrainCommun.phrase(AxesDuPalais.boise, moi, caro, 'Caro'), 'Boisé : 3–4 pour vous deux');
-      final julien = palais({AxesDuPalais.boise: [(6, 6.5)]});
-      expect(TerrainCommun.phrase(AxesDuPalais.boise, caro, julien, 'Julien', nomDuPremier: 'Caro'),
-          'Boisé : Caro 3–5, Julien 6–7');
+      final moi = courbe({AxesDuPalais.boise: [(1, 4), (7, 9)]});
+      final anna = courbe({AxesDuPalais.boise: [(3, 5)]});
+      final commun = TerrainCommun.entre(moi, anna);
+      expect(commun, hasLength(1));
+      expect(commun.single.$1, closeTo(3, 0.3));
+      expect(commun.single.$2, closeTo(4, 0.3));
+      expect(TerrainCommun.phrase(moi, anna, 'Anna'), 'Boisé : 3–4 pour vous deux');
+      final julien = courbe({AxesDuPalais.boise: [(6.5, 9)]});
+      expect(TerrainCommun.phrase(anna, julien, 'Julien', nomDuPremier: 'Anna'), startsWith('Boisé : Anna 3–5, Julien '));
     });
 
-    test('sans plage connue, le point préféré à un point et demi près', () {
-      expect(TerrainCommun.plages(palais(const {}, boise: 4), AxesDuPalais.boise), [(2.5, 5.5)]);
+    test('le texte dit la zone dorée : là où la plus basse des deux courbes passe la moitié', () {
+      final moi = courbe(const {}, boise: 2), anna = courbe(const {}, boise: 4);
+      final dore = CourbeDeGout.communes([moi, anna]);
+      for (final (a, b) in TerrainCommun.entre(moi, anna)) {
+        for (var x = a; x <= b; x += AxeDeLaCarte.pas) {
+          expect(dore[(x / AxeDeLaCarte.pas).round()], greaterThanOrEqualTo(0.5), reason: 'à $x');
+        }
+      }
+      expect(TerrainCommun.entre(moi, anna), isNotEmpty);
     });
   });
 

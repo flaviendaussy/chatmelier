@@ -6,6 +6,7 @@ import '../../journal/domain/tasting_entry.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'palais.dart';
 import 'taste_profile.dart';
+import 'v3/familles_v3.dart';
 
 /// Un vin goûté, vu depuis un axe : où il se place, et ce qu'on en a pensé.
 class VinSurLAxe {
@@ -40,7 +41,7 @@ class VinSurLAxe {
   });
 }
 
-/// Un axe de la carte des goûts (28/10) : le plaisir tout le long de l'axe, plutôt qu'un
+/// Un axe de la carte des goûts (28/10) : ce qu'on aime tout le long de l'axe, plutôt qu'un
 /// point.
 ///
 /// Le radar ne disait qu'une chose par axe : « vous préférez le boisé à 3 ». Il ne disait
@@ -49,7 +50,8 @@ class VinSurLAxe {
 /// n'aimer que les boisés. La courbe se lit dans les vins goûtés : chacun, à sa place sur
 /// l'axe, apporte sa note à son voisinage (un point de part et d'autre). Là où aucun vin
 /// ne renseigne, elle suit le palais appris — son point préféré — et le dit : on la dessine
-/// pâle.
+/// pâle. Entre deux endroits qu'on aime, elle fait un plateau tant que rien ne dit le contraire
+/// ([_relierLesSommets], 24/12).
 class AxeDeLaCarte {
   final String famille;
   final String axe;
@@ -75,6 +77,10 @@ class AxeDeLaCarte {
   /// accords.
   final List<Plage> zones;
 
+  /// Dans ce qui plaît, le plus large endroit où aucun vin n'a été goûté : là, le plateau est
+  /// deviné, et on le dit. Nul quand les vins goûtés se suivent d'assez près.
+  final Plage? entreDeux;
+
   const AxeDeLaCarte._({
     required this.famille,
     required this.axe,
@@ -84,6 +90,7 @@ class AxeDeLaCarte {
     required this.presence,
     required this.seuil,
     required this.zones,
+    this.entreDeux,
   });
 
   /// La grille : tous les quarts de point, de 0 à 10.
@@ -134,6 +141,8 @@ class AxeDeLaCarte {
       presence.add(1 - math.exp(-masse / 1.5));
     }
     final seuil = (m - 0.25).clamp(6.5, 8.0).toDouble();
+    _relierLesSommets(plaisir, seuil, vins);
+    final zones = _zones(plaisir, seuil);
     return AxeDeLaCarte._(
       famille: famille,
       axe: axe,
@@ -142,42 +151,116 @@ class AxeDeLaCarte {
       plaisir: plaisir,
       presence: presence,
       seuil: seuil,
-      zones: _zones(plaisir, seuil),
+      zones: zones,
+      entreDeux: _entreDeux(zones, vins),
     );
   }
 
-  static List<Plage> _zones(List<double> plaisir, double seuil) {
-    List<Plage> plagesAuDessus(double s) {
-      final brutes = <Plage>[];
-      int? debut;
-      for (var k = 0; k <= points; k++) {
-        final dedans = k < points && plaisir[k] >= s;
-        if (dedans && debut == null) debut = k;
-        if (!dedans && debut != null) {
-          brutes.add((position(debut), position(k - 1)));
-          debut = null;
-        }
+  /// Un creux se mérite (Flavien, 24/12 : « un plateau plutôt que deux gaussiennes de chaque côté »
+  /// pour qui a des goûts larges).
+  ///
+  /// Entre deux endroits aimés, la courbe redescendait dès qu'aucun vin n'y avait été goûté : le palais
+  /// appris s'y éloigne de son point préféré. Personne n'avait pourtant dit ne pas aimer l'entre-deux.
+  /// Elle relie donc les deux sommets, sauf quand des vins goûtés là ont vraiment moins plu
+  /// ([_creuxMerite]). Un seul vin moins aimé la creuse à moitié, sans couper la plage : il a pu déplaire
+  /// pour tout autre chose.
+  static void _relierLesSommets(List<double> plaisir, double seuil, List<VinSurLAxe> vins) {
+    final s = _seuilAtteint(plaisir, seuil);
+    final plages = _plagesAuDessus(plaisir, s);
+    int sommet(Plage z) {
+      var meilleur = (z.$1 / pas).round();
+      for (var k = meilleur; k <= (z.$2 / pas).round(); k++) {
+        if (plaisir[k] > plaisir[meilleur]) meilleur = k;
       }
-      // Deux plages à moins de trois quarts de point l'une de l'autre n'en font qu'une : le
-      // creux entre elles est un accident de la courbe.
-      final fusion = <Plage>[];
-      for (final p in brutes) {
-        if (fusion.isNotEmpty && p.$1 - fusion.last.$2 <= 0.75) {
-          fusion[fusion.length - 1] = (fusion.last.$1, p.$2);
-        } else {
-          fusion.add(p);
-        }
-      }
-      return fusion;
+      return meilleur;
     }
 
-    var zones = plagesAuDessus(seuil);
+    for (var i = 0; i + 1 < plages.length; i++) {
+      final (_, bas) = plages[i];
+      final (haut, _) = plages[i + 1];
+      final entre = [for (final v in vins) if (v.position > bas - pas && v.position < haut + pas) v];
+      if (_creuxMerite(entre, s)) continue;
+      final moinsAime = entre.any((v) => v.note < s);
+      final a = sommet(plages[i]);
+      final b = sommet(plages[i + 1]);
+      final (depart, arrivee) = (plaisir[a], plaisir[b]);
+      for (var k = a; k <= b; k++) {
+        final droite = depart + (arrivee - depart) * (k - a) / (b - a);
+        final relie = moinsAime ? math.max((plaisir[k] + droite) / 2, s) : droite;
+        if (relie > plaisir[k]) plaisir[k] = relie;
+      }
+    }
+  }
+
+  /// Des vins goûtés entre deux endroits aimés disent-ils vraiment qu'on y aime moins ?
+  ///
+  /// Deux vins différents au moins, et un écart qui sort du bruit : au même boisé, deux notes de la même
+  /// personne diffèrent couramment d'un point, pour tout autre chose. L'écart au seuil de tous les vins goûtés
+  /// là, rapporté à la racine de leur nombre, doit donc atteindre deux : deux vins franchement moins aimés,
+  /// ou quatre à un point sous le seuil. Ceux qui ont plu au même endroit comptent contre ; aucun ne pèse
+  /// plus d'un point et demi.
+  static bool _creuxMerite(List<VinSurLAxe> entre, double seuil) {
+    final parVin = <Object, List<double>>{};
+    for (final v in entre) {
+      (parVin[v.cle.isEmpty ? v : v.cle] ??= []).add((seuil - v.note).clamp(-1.5, 1.5).toDouble());
+    }
+    final ecarts = [for (final l in parVin.values) l.reduce((a, b) => a + b) / l.length];
+    if (ecarts.where((e) => e > 0).length < 2) return false;
+    return ecarts.reduce((a, b) => a + b) / math.sqrt(ecarts.length) >= 2;
+  }
+
+  /// Dans une plage qui plaît, le plus grand écart entre deux vins goûtés qui se suivent, dès deux points et demi.
+  static Plage? _entreDeux(List<Plage> zones, List<VinSurLAxe> vins) {
+    Plage? large;
+    for (final (a, b) in zones) {
+      final places = [for (final v in vins) if (v.position >= a - pas && v.position <= b + pas) v.position]..sort();
+      for (var i = 0; i + 1 < places.length; i++) {
+        final ecart = places[i + 1] - places[i];
+        if (ecart >= 2.5 && (large == null || ecart > large.$2 - large.$1)) large = (places[i], places[i + 1]);
+      }
+    }
+    return large;
+  }
+
+  /// Le seuil que la courbe atteint : le sien, ou trois quarts de point sous son sommet quand rien ne
+  /// le passe (qui note sévèrement).
+  static double _seuilAtteint(List<double> plaisir, double seuil) {
+    final sommet = plaisir.reduce(math.max);
+    return sommet >= seuil ? seuil : sommet - 0.75;
+  }
+
+  static List<Plage> _plagesAuDessus(List<double> plaisir, double s) {
+    final brutes = <Plage>[];
+    int? debut;
+    for (var k = 0; k <= points; k++) {
+      final dedans = k < points && plaisir[k] >= s;
+      if (dedans && debut == null) debut = k;
+      if (!dedans && debut != null) {
+        brutes.add((position(debut), position(k - 1)));
+        debut = null;
+      }
+    }
+    // Deux plages à moins de trois quarts de point l'une de l'autre n'en font qu'une : le
+    // creux entre elles est un accident de la courbe.
+    final fusion = <Plage>[];
+    for (final p in brutes) {
+      if (fusion.isNotEmpty && p.$1 - fusion.last.$2 <= 0.75) {
+        fusion[fusion.length - 1] = (fusion.last.$1, p.$2);
+      } else {
+        fusion.add(p);
+      }
+    }
+    return fusion;
+  }
+
+  static List<Plage> _zones(List<double> plaisir, double seuil) {
+    var zones = _plagesAuDessus(plaisir, seuil);
     // Une plage de moins d'un demi-point, à côté d'autres, n'est qu'une bosse.
     if (zones.length > 1) zones = [for (final z in zones) if (z.$2 - z.$1 >= 0.5) z];
     if (zones.isNotEmpty) return zones;
     // Rien ne passe le seuil (qui note sévèrement) : ce qui plaît le plus, à trois quarts
     // de point près.
-    return plagesAuDessus(plaisir.reduce(math.max) - 0.75);
+    return _plagesAuDessus(plaisir, plaisir.reduce(math.max) - 0.75);
   }
 
   /// Le plaisir attendu en [x] (0–10), entre deux points de la grille.
@@ -219,10 +302,16 @@ class AxeDeLaCarte {
   }
 
   /// Ce que la courbe dit, en une ou deux phrases.
-  String get phrase {
+  String get phrase => phrasePour(soi: true);
+
+  /// La même ; [soi] faux : la courbe d'un ami, dont on parle à la troisième personne.
+  String phrasePour({required bool soi}) {
     if (vins.isEmpty) {
-      return tr('Aucun vin goûté ne le dit encore : la courbe suit votre palais, deviné.',
-          'No wine tasted says it yet: the curve follows your palate, guessed.');
+      return soi
+          ? tr('Aucun vin goûté ne le dit encore : la courbe suit votre palais, deviné.',
+              'No wine tasted says it yet: the curve follows your palate, guessed.')
+          : tr('Aucun vin goûté ne le dit encore : la courbe suit son palais, deviné.',
+              'No wine tasted says it yet: the curve follows their palate, guessed.');
     }
     String n(double x) => '${x.round()}';
     final (bas, haut) = AxesDuPalais.bouts(axe);
@@ -242,23 +331,32 @@ class AxeDeLaCarte {
           ].reduce(math.max);
       final deux = ([...zones]..sort((a, b) => sommet(b).compareTo(sommet(a)))).take(2).toList()
         ..sort((a, b) => a.$1.compareTo(b.$1));
-      principal = tr('Deux plaisirs : de {a} à {b}, et de {c} à {d} sur 10.', 'Two sweet spots: {a} to {b}, and {c} to {d} out of 10.',
-          {'a': n(deux[0].$1), 'b': n(deux[0].$2), 'c': n(deux[1].$1), 'd': n(deux[1].$2)});
+      final bornes = {'a': n(deux[0].$1), 'b': n(deux[0].$2), 'c': n(deux[1].$1), 'd': n(deux[1].$2)};
+      principal = soi
+          ? tr('Vous aimez deux styles : de {a} à {b}, et de {c} à {d} sur 10.', 'You like two styles: {a} to {b}, and {c} to {d} out of 10.', bornes)
+          : tr('Deux styles lui plaisent : de {a} à {b}, et de {c} à {d} sur 10.', 'They like two styles: {a} to {b}, and {c} to {d} out of 10.', bornes);
     } else {
       final z = zones.first;
+      final bornes = {'a': n(z.$1), 'b': n(z.$2), 'cote': cote(z)};
       if (z.$2 - z.$1 >= 6) {
-        principal = tr('Large : de {a} à {b} sur 10, presque tout vous plaît.', 'Broad: {a} to {b} out of 10, almost anything goes.',
-            {'a': n(z.$1), 'b': n(z.$2)});
+        principal = soi
+            ? tr('Large : de {a} à {b} sur 10, presque tout vous plaît.', 'Broad: {a} to {b} out of 10, almost anything goes.', bornes)
+            : tr('Large : de {a} à {b} sur 10, presque tout lui plaît.', 'Broad: {a} to {b} out of 10, almost anything goes.', bornes);
       } else if (n(z.$1) == n(z.$2)) {
-        principal = tr('Ce qui vous plaît : autour de {a} sur 10, {cote}.', 'What you enjoy: around {a} out of 10, {cote}.',
-            {'a': n(z.$1), 'cote': cote(z)});
+        principal = soi
+            ? tr('Ce qui vous plaît : autour de {a} sur 10, {cote}.', 'What you enjoy: around {a} out of 10, {cote}.', bornes)
+            : tr('Ce qui lui plaît : autour de {a} sur 10, {cote}.', 'What they enjoy: around {a} out of 10, {cote}.', bornes);
       } else {
-        principal = tr('Ce qui vous plaît : de {a} à {b} sur 10, {cote}.', 'What you enjoy: {a} to {b} out of 10, {cote}.',
-            {'a': n(z.$1), 'b': n(z.$2), 'cote': cote(z)});
+        principal = soi
+            ? tr('Ce qui vous plaît : de {a} à {b} sur 10, {cote}.', 'What you enjoy: {a} to {b} out of 10, {cote}.', bornes)
+            : tr('Ce qui lui plaît : de {a} à {b} sur 10, {cote}.', 'What they enjoy: {a} to {b} out of 10, {cote}.', bornes);
       }
     }
     final suite = <String>[
       principal,
+      if (entreDeux case final e?)
+        tr('Entre {a} et {b}, c\'est deviné : aucun vin goûté là.', 'Between {a} and {b} it\'s a guess: no wine tasted there.',
+            {'a': n(e.$1), 'b': n(e.$2)}),
       if (moinsAime case final x?) tr('Moins aimé : autour de {x}.', 'Less enjoyed: around {x}.', {'x': n(x)}),
       if (vins.length < vinsPourLesAccords) tr('Encore peu de vins pour en être sûr.', 'Still few wines to be sure.'),
     ];
@@ -281,20 +379,27 @@ class CarteDesGouts {
 
   /// Les axes d'une famille, tirés du [journal] de la personne dont [profil] est le palais.
   /// [corrections] : les places qu'elle a données elle-même à ses vins (vin → axe → 0–10).
+  ///
+  /// [seulement] : les vins d'une seule des cinq familles du palais (les rosés, les bulles, les doux, les
+  /// blancs secs sans eux), avec le [palais] que l'on a appris d'elle.
   static Map<String, AxeDeLaCarte> pour(
     TasteProfile profil,
     String famille,
     List<TastingEntry> journal, {
     Map<String, Map<String, double>> corrections = const {},
     Set<String> favoris = const {},
+    FamilleV3? seulement,
+    PalaisDeFamille? palais,
   }) {
-    final palais = profil.palaisPour(famille);
+    final depart = palais ?? profil.palaisPour(famille);
     final notes = <({ProfilDuVin vin, double note, String nom, DateTime quand, String cle, double poids})>[];
     for (final e in journal) {
       final note = e.displayRating;
       // Une bouteille défectueuse n'apprend rien des goûts ; un vin non noté non plus.
       if (note == null || !e.isUsableForTasteModel) continue;
-      if (TasteProfile.familleDe(e.wineType) != famille) continue;
+      if (seulement != null ? VecteurVinV3.depuisDegustation(e)?.famille != seulement : TasteProfile.familleDe(e.wineType) != famille) {
+        continue;
+      }
       notes.add((
         vin: ProfilDuVin.deLaCave(e.enVin, le: e.consumedAt),
         note: note,
@@ -312,7 +417,7 @@ class CarteDesGouts {
         axe: AxeDeLaCarte.calculer(
           famille: famille,
           axe: axe,
-          prefere: palais.valeur(axe),
+          prefere: depart.valeur(axe),
           moyenne: moyenne,
           vins: [
             for (final n in notes)

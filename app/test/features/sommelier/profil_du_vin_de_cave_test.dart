@@ -43,6 +43,16 @@ void main() {
       return ProfilDuVinDeCave.duCepage(c, blanc ? [t[1], t[0]] : t);
     }
 
+    test('noir ou blanc : la pastille d\'un cépage a sa couleur (24/12)', () {
+      for (final c in ['Chardonnay', 'Grenache Blanc', 'Pinot Gris', 'Sauvignon Blanc', 'Riesling', 'Chenin Blanc']) {
+        expect(ProfilDuVinDeCave.cepageBlanc(c), isTrue, reason: c);
+      }
+      for (final c in ['Mourvèdre', 'Grenache', 'Pinot Noir', 'Cabernet Sauvignon', 'Nebbiolo', 'Syrah']) {
+        expect(ProfilDuVinDeCave.cepageBlanc(c), isFalse, reason: c);
+      }
+      expect(ProfilDuVinDeCave.cepageBlanc('Xyz'), isNull);
+    });
+
     test('chaque cépage de la base des vins connus a sa ligne', () {
       final noms = <String>{};
       for (final a in VinsConnus.appellations) {

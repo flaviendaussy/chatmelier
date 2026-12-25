@@ -233,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     // L'app d'essai parle anglais (pas de traductions chargées).
     expect(find.text('Add a bottle'), findsOneWidget, reason: 'le menu, pas l\'appareil photo d\'emblée');
-    expect(find.text('Import File (Excel / CSV)'), findsOneWidget);
+    expect(find.text('Import my list (Excel, CSV or text)'), findsOneWidget);
   });
 
   testWidgets('retour Android depuis /admin/console (ouvert depuis Profil ou directement par push) reste dans l\'app sur Profil',

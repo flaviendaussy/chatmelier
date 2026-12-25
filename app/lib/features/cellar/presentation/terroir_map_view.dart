@@ -5,6 +5,7 @@ import '../domain/cadrage_du_terroir.dart';
 import '../domain/terroir_geo_data.dart';
 import '../../../shared/utils/pays.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 /// Assombrit les tuiles d'OpenTopoMap pour l'ambiance sombre, sans en changer les couleurs.
 ///
@@ -307,8 +308,8 @@ class _TerroirMapViewState extends State<TerroirMapView> {
                             ),
                             child: Text(
                               profil.classementAffiche.split('(').first.trim(),
-                              style: const TextStyle(
-                                color: Color(0xFFD4AF37),
+                              style: TextStyle(
+                                color: accentLisible(context, const Color(0xFFD4AF37)),
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),

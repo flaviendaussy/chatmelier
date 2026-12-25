@@ -24,11 +24,12 @@ import 'titre_du_classement.dart';
 import '../../../shared/utils/langue.dart';
 import 'carte_deux_bouteilles.dart';
 import 'en_direct.dart';
-import 'radar_de_la_table.dart';
+import 'gouts_de_la_table.dart';
 import 'table_en_quatre_temps.dart';
 import '../domain/fin_de_soiree.dart';
 import 'note_d_un_geste_sheet.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import 'fond_de_table.dart';
 
 class MenuTableConsensusSheet extends ConsumerStatefulWidget {
   /// La table ouverte au serveur pour chaque carte et chaque compte (02/12, clé « compte|carte » depuis le
@@ -758,7 +759,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FondDeTable(builder: _ecran);
+
+  Widget _ecran(BuildContext context) {
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
@@ -1173,7 +1176,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Hôte seul, la grande carte « Inviter » est juste au-dessus : pas de second bouton (03/12).
-        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onRadar: _voirLeRadar, onInviter: (_choix.isEmpty && _tableGuests.length < 2) ? null : _ouvrirInviter),
+        EnTeteATable(n: _tableGuests.length, isFr: _isFr, onGouts: _voirLesGouts, onInviter: (_choix.isEmpty && _tableGuests.length < 2) ? null : _ouvrirInviter),
         const SizedBox(height: 6),
         for (final g in _tableGuests)
           LigneDeConvive(
@@ -1297,9 +1300,9 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     }
   }
 
-  void _voirLeRadar() {
+  void _voirLesGouts() {
     final premier = _top3.isEmpty ? null : _top3.first.menuWine;
-    RadarDeLaTable.show(
+    GoutsDeLaTable.show(
       context,
       convives: List.of(_tableGuests),
       idLecteur: _idHote,

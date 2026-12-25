@@ -175,7 +175,7 @@ class _RepriseDeSoireeSheetState extends ConsumerState<RepriseDeSoireeSheet> {
             Text(
               tr('Le code de reprise à huit signes obtenu en fin de soirée.',
                   'The eight-character recovery code you got at the end of the evening.'),
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
             if (r != null && r.reussi) ...[

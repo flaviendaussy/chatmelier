@@ -93,9 +93,9 @@ class _Ligne extends StatelessWidget {
             ),
             Text(
               avant == null
-                  ? '${(apres * 10).toStringAsFixed(1)}/10 · $sens'
-                  : '${(depart * 10).toStringAsFixed(1)} → ${(apres * 10).toStringAsFixed(1)} · $sens',
-              style: const TextStyle(fontSize: 11.5, color: Colors.grey, fontFeatures: [FontFeature.tabularFigures()]),
+                  ? '${aUneDecimale(apres * 10)}/10 · $sens'
+                  : '${aUneDecimale(depart * 10)} → ${aUneDecimale(apres * 10)} · $sens',
+              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ],
         ),

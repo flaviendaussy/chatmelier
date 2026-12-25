@@ -94,6 +94,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           _buildFeatureRow(
+            context,
             icon: Icons.wine_bar,
             color: const Color(0xFF8B1E3F),
             title: tr('Rappels post-dégustation', 'After-tasting reminders'),
@@ -101,6 +102,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _buildFeatureRow(
+            context,
             icon: Icons.hourglass_top,
             color: const Color(0xFFD4AF37),
             title: tr('Alertes d\'apogée', 'Peak alerts'),
@@ -108,6 +110,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _buildFeatureRow(
+            context,
             icon: Icons.people_outline,
             color: const Color(0xFF10B981),
             title: tr('Caves partagées & Amis', 'Shared cellars & friends'),
@@ -140,12 +143,12 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.tune, size: 16, color: Colors.grey),
+                Icon(Icons.tune, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     tr('Vous pouvez désactiver chaque type d\'alerte à tout moment dans votre Profil.', 'You can turn off each kind of alert at any time in your Profile.'),
-                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                    style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -160,7 +163,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
             ref.read(notificationPreferencesProvider.notifier).markPermissionPrompted();
             Navigator.of(context).pop(false);
           },
-          child: Text(tr('Plus tard', 'Later'), style: const TextStyle(color: Colors.grey)),
+          child: Text(tr('Plus tard', 'Later'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         FilledButton.icon(
           style: FilledButton.styleFrom(
@@ -191,7 +194,8 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
     );
   }
 
-  Widget _buildFeatureRow({
+  Widget _buildFeatureRow(
+    BuildContext context, {
     required IconData icon,
     required Color color,
     required String title,
@@ -220,7 +224,7 @@ class NotificationPrePermissionDialog extends ConsumerWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.25),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.25),
               ),
             ],
           ),

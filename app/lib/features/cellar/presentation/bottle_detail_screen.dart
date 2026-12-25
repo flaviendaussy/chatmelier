@@ -961,7 +961,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
             const SizedBox(height: 14),
             Text(
               trSi(isFr, '💡 Chatmelier estime cette fenêtre grâce à l\'IA à partir du domaine, de l\'appellation et du millésime. Vous pouvez la personnaliser à tout moment.', '💡 Chatmelier estimates this window using AI based on producer, appellation, and vintage. You can customize it at any time.'),
-              style: const TextStyle(fontSize: 11.5, color: Colors.grey, fontStyle: FontStyle.italic),
+              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
             ),
           ],
         ),
@@ -1605,7 +1605,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                             const SizedBox(width: 8),
                                             if (e.displayRating != null)
                                               Text(
-                                                '${e.displayRating! % 1 == 0 ? e.displayRating!.toInt() : e.displayRating!.toStringAsFixed(1)}/10',
+                                                '${auPlusUneDecimale(e.displayRating!)}/10',
                                                 style: theme.textTheme.bodySmall?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   color: accentLisible(context, const Color(0xFF8B1E3F)),
@@ -1640,7 +1640,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     Text(
                       wine.producer!,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: accentLisible(context, theme.colorScheme.primary),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1691,7 +1691,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                 : (trSi(isFr, 'Offerte à {giftedTo}', 'Given to {giftedTo}', {'giftedTo': bottleObj.giftedTo})),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF8B1E3F),
+                              color: accentLisible(context, const Color(0xFF8B1E3F)),
                             ),
                           ),
                         ),
@@ -1849,10 +1849,10 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               child: Text(
                                 trSi(isFr, '💬 Discuter de ce vin avec le Chatmelier', '💬 Chat about this wine with Chatmelier'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
-                                  color: Color(0xFFD4AF37),
+                                  color: accentLisible(context, const Color(0xFFD4AF37)),
                                 ),
                               ),
                             ),
@@ -1871,15 +1871,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     key: _serviceKey,
                     child: Builder(
                       builder: (context) {
-                        final advice = WineServiceAdvisor.computeAdvice(
-                          wineType: wine.type,
-                          vintage: wine.vintage,
-                          region: wine.region,
-                          appellation: wine.appellation,
-                          producer: wine.producer,
-                          wineName: wine.name,
-                          isFr: isFr,
-                        );
+                        final advice = WineServiceAdvisor.pour(wine, isFr: isFr);
                         return Card(
                           elevation: 1,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1919,7 +1911,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                               children: [
                                                 const Icon(Icons.thermostat, color: Color(0xFF1976D2), size: 18),
                                                 const SizedBox(width: 4),
-                                                Text(trSi(isFr, 'Température', 'Temperature'), style: const TextStyle(color: Color(0xFF1976D2), fontWeight: FontWeight.bold, fontSize: 12)),
+                                                Text(trSi(isFr, 'Température', 'Temperature'), style: const TextStyle(color: Color(0xFF0D47A1), fontWeight: FontWeight.bold, fontSize: 12)),
                                               ],
                                             ),
                                             const SizedBox(height: 4),
@@ -1947,7 +1939,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                               children: [
                                                 const Icon(Icons.hourglass_top, color: Color(0xFFD84315), size: 18),
                                                 const SizedBox(width: 4),
-                                                Text(trSi(isFr, 'Aération', 'Aeration'), style: const TextStyle(color: Color(0xFFD84315), fontWeight: FontWeight.bold, fontSize: 12)),
+                                                Text(trSi(isFr, 'Aération', 'Aeration'), style: const TextStyle(color: Color(0xFFBF360C), fontWeight: FontWeight.bold, fontSize: 12)),
                                               ],
                                             ),
                                             const SizedBox(height: 4),
@@ -2224,13 +2216,13 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                         children: [
                                           const Icon(Icons.lock_outline, size: 11, color: Colors.green),
                                           const SizedBox(width: 3),
-                                          Text(trSi(isFr, 'Personnalisé', 'Custom'), style: const TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold)),
+                                          Text(trSi(isFr, 'Personnalisé', 'Custom'), style: TextStyle(fontSize: 10, color: accentLisible(context, Colors.green), fontWeight: FontWeight.bold)),
                                         ],
                                       ),
                                     ),
                                   ],
                                   IconButton(
-                                    icon: const Icon(Icons.help_outline, size: 18, color: Colors.grey),
+                                    icon: Icon(Icons.help_outline, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     tooltip: trSi(isFr, 'Qu\'est-ce que l\'apogée ?', 'What is the peak window?'),
                                     onPressed: () => _showApogeeExplanationDialog(context),
                                   ),
@@ -2281,10 +2273,10 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                               'Verified on estate website ({hote})',
                                               {'hote': wine.ficheDomaineHote ?? ''},
                                             ),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF00897B),
+                                              color: accentLisible(context, const Color(0xFF00897B)),
                                             ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -2762,7 +2754,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        color: isViewOnly ? theme.colorScheme.onSurfaceVariant : Colors.green.shade700,
+                                        color: isViewOnly ? theme.colorScheme.onSurfaceVariant : accentLisible(context, Colors.green.shade700),
                                       ),
                                     ),
                                   ],
@@ -2832,9 +2824,11 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                       VerdictQualitePrix.auDessus => Icons.trending_up,
                                     },
                                     size: 16,
-                                    color: verdict == VerdictQualitePrix.auDessus
-                                        ? Colors.orange.shade800
-                                        : Colors.green.shade700,
+                                    color: accentLisible(
+                                        context,
+                                        verdict == VerdictQualitePrix.auDessus
+                                            ? Colors.orange.shade800
+                                            : Colors.green.shade700),
                                   ),
                                   const SizedBox(width: 6),
                                   Expanded(
@@ -2965,8 +2959,8 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                               icon: const Icon(Icons.add_location_alt_outlined, size: 18),
                               label: Text(trSi(isFr, 'Ranger dans un meuble (Mode Rayonnage)', 'Store in furniture (Shelf Mode)')),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF8B1E3F),
-                                side: const BorderSide(color: Color(0xFF8B1E3F)),
+                                foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
+                                side: BorderSide(color: accentLisible(context, const Color(0xFF8B1E3F))),
                               ),
                               onPressed: () async {
                                 await ShelfGridViewSheet.show(
@@ -3396,7 +3390,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                     Text('$initialQty', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                                   ],
                                 ),
-                                const Icon(Icons.add, size: 16, color: Colors.grey),
+                                Icon(Icons.add, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 Column(
                                   children: [
                                     Text(trSi(isFr, 'Ajout', 'Added'), style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold)),
@@ -3404,7 +3398,7 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                                     Text('+$extraQty', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37)))),
                                   ],
                                 ),
-                                const Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                                Text('=', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                 Column(
                                   children: [
                                     Text(trSi(isFr, 'Nouveau total', 'New total'), style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF8B1E3F)), fontWeight: FontWeight.bold)),

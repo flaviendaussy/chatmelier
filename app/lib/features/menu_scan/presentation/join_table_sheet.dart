@@ -226,7 +226,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
             const SizedBox(height: 4),
             Text(
               trSi(isFr, 'Le code à six caractères affiché sur le téléphone qui a scanné la carte.', 'The six-character code shown on the phone that scanned the menu.'),
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 14),
             // Le QR de l'hôte, lu par l'appareil photo (02/12) ; le code reste là pour tout le reste. Pas sur le web.
@@ -245,7 +245,7 @@ class _JoinTableSheetState extends ConsumerState<JoinTableSheet> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Center(
                 child: Text(trSi(isFr, 'ou tapez le code', 'or type the code'),
-                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ),
             ),
             ],

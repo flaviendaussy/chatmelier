@@ -237,7 +237,7 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
                         queue.length > 1
                             ? trSi(isFr, '{n} actions dans la file locale', '{n} actions in local queue', {'n': queue.length})
                             : trSi(isFr, '{n} action dans la file locale', '{n} action in local queue', {'n': queue.length}),
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -306,7 +306,7 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
                   Text(
                     trSi(isFr, 'Toutes vos modifications sont à jour sur le serveur.', 'All your changes are up to date on the server.'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
                 ],
               ),
@@ -358,7 +358,7 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
                                   const Spacer(),
                                   Text(
                                     DateFormat('HH:mm - d MMM', trSi(isFr, 'fr_FR', 'en_US')).format(action.createdAt),
-                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -406,7 +406,7 @@ class _PendingActionsSheetState extends ConsumerState<PendingActionsSheet> {
                           )
                         else
                           IconButton(
-                            icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                            icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             tooltip: trSi(isFr, 'Supprimer cette action', 'Delete this action'),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),

@@ -223,7 +223,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFFD4AF37),
+          labelColor: accentLisible(context, const Color(0xFFD4AF37)),
           indicatorColor: const Color(0xFFD4AF37),
           tabs: [
             Tab(icon: const Icon(Icons.people_alt), text: tr('Mes Amis', 'My friends')),
@@ -252,7 +252,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               padding: const EdgeInsets.all(16),
               children: [
                 Text(tr('Vos amis ne se chargent pas pour le moment. Vérifiez votre connexion.', 'Your friends can\'t be loaded right now. Check your connection.'),
-                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                    textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
                 _proches(),
               ],
@@ -314,7 +314,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               Text(
                 tr('Invitez vos proches par pseudo, téléphone ou email pour découvrir leurs goûts et partager vos caves !', 'Invite people you know by username, phone or email to discover their tastes and share your cellars!'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
@@ -541,7 +541,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
             children: [
               Text(
                 tr('Choisissez les droits d\'accès pour cette personne :', 'Choose what this person can do:'),
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               RadioGroup<String>(
@@ -629,7 +629,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.notifications_none, size: 48, color: Colors.grey),
+              Icon(Icons.notifications_none, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(height: 12),
               Text(
                 tr('Aucune demande en attente', 'No pending requests'),
@@ -639,7 +639,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               Text(
                 tr('Vous recevrez ici les demandes d\'amis et les demandes d\'accès à vos caves.', 'Friend requests and requests to access your cellars will show up here.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -700,13 +700,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                   Text(friend.displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   Text(friend.handle, style: TextStyle(color: accentLisible(context, const Color(0xFF8B1E3F)), fontSize: 12)),
                   const SizedBox(height: 2),
-                  Text(tr('Souhaite devenir votre ami', 'Would like to be your friend'), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  Text(tr('Souhaite devenir votre ami', 'Would like to be your friend'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
             // Une demande d'inconnu se signale ou se bloque sans l'accepter (29/10).
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+              icon: Icon(Icons.more_vert, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: tr('Plus', 'More'),
               onSelected: (val) => val == 'signaler'
                   ? SignalerOuBloquer.signaler(context, cible: friend.friendUserId, nom: friend.displayName)
@@ -717,7 +717,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               ],
             ),
             IconButton(
-              icon: const Icon(Icons.close, color: Colors.grey),
+              icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: tr('Décliner', 'Decline'),
               onPressed: () => _declineFriend(friend),
             ),
@@ -760,7 +760,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
                       Text(req.requesterName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                       Text(
                         tr('Demande l\'accès à "{v1}"', 'Asks for access to "{v1}"', {'v1': req.cellarName ?? tr('Ma Cave', 'My cellar')}),
-                        style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -835,7 +835,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
               children: [
                 Text(notif.titreLu, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 const SizedBox(height: 2),
-                Text(notif.corpsLu, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(notif.corpsLu, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -899,7 +899,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with SingleTicker
         else if (_searchResults.isEmpty && _searchController.text.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(tr('Aucun utilisateur trouvé.', 'No one found.'), style: const TextStyle(color: Colors.grey)),
+            child: Text(tr('Aucun utilisateur trouvé.', 'No one found.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           )
         else
           Expanded(

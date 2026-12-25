@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/wine.dart';
@@ -396,7 +397,7 @@ class BadgeEvaluator {
       final p = b.purchasePrice;
       if (p != null && p > 0 && p < 5.0) {
         cheapCount += b.quantity > 0 ? b.quantity : 1;
-        cheapItems.add(_fromBottle(b, subtitle: '${p.toStringAsFixed(2)} ${b.currency}'));
+        cheapItems.add(_fromBottle(b, subtitle: CurrencyHelper.formatPrice(p, currency: b.currency, decimals: 2)));
       }
     }
     setFamily('neg_piquette', cheapCount, cheapItems.take(25).toList());

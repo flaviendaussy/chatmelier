@@ -199,7 +199,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
                       Text(
                         tr('{lieu} · {n} notés sur {total}', '{lieu} · {n} of {total} rated',
                             {'lieu': s.lieu, 'n': s.notes, 'total': s.verres.length}),
-                        style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                        style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -217,7 +217,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
                 const SizedBox(height: 8),
                 if (candidats.isEmpty)
                   Text(tr('Seul, ou ajoutez des amis depuis votre profil.', 'On your own, or add friends from your profile.'),
-                      style: const TextStyle(fontSize: 12.5, color: Colors.grey))
+                      style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant))
                 else
                   Wrap(
                     spacing: 8,
@@ -272,7 +272,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
                 if (s.verres.isEmpty)
                   Text(
                     tr('Touchez le verre d\'un vin de la carte pour l\'ajouter ici.', 'Tap the glass on a wine in the list to add it here.'),
-                    style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                    style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 for (final v in s.verres) _ligne(v),
               ],
@@ -296,7 +296,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
           Text(
             v.defaut != null
                 ? tr('Défaut', 'Faulty')
-                : (v.note == null ? tr('Noté', 'Rated') : '${v.note! % 1 == 0 ? v.note!.toInt() : v.note!.toStringAsFixed(1)}/10'),
+                : (v.note == null ? tr('Noté', 'Rated') : '${auPlusUneDecimale(v.note!)}/10'),
             style: TextStyle(
                 fontWeight: FontWeight.bold, color: v.defaut != null ? Colors.orange.shade800 : const Color(0xFF2E7D32)),
           ),
@@ -334,7 +334,7 @@ class _MesVerresSheetState extends ConsumerState<MesVerresSheet> {
                   Text('${v.nom}${v.millesime != null ? ' ${v.millesime}' : ''}',
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                   if (v.producteur != null)
-                    Text(v.producteur!, style: const TextStyle(fontSize: 12, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(v.producteur!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),

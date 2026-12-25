@@ -321,8 +321,8 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
                         ),
                         TextButton.icon(
                           onPressed: _resetProfile,
-                          icon: const Icon(Icons.refresh, size: 16, color: Colors.grey),
-                          label: Text(tr('Réinitialiser', 'Reset'), style: const TextStyle(color: Colors.grey)),
+                          icon: Icon(Icons.refresh, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          label: Text(tr('Réinitialiser', 'Reset'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ),
                       ],
                     ),
@@ -437,7 +437,7 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
                                 child: Text(
                                   tr('Activez pour dire vous-même ce que vous aimez : un point de départ, que vos dégustations corrigeront.',
                                       'Turn on to say what you like yourself: a starting point your tastings will correct.'),
-                                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                                 ),
                               )
                             else ...[
@@ -445,7 +445,7 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
                               Text(
                                 tr('Un point de départ : vos dégustations le corrigeront. Un curseur pâle ne dit rien.',
                                     'A starting point: your tastings will correct it. A faded slider says nothing.'),
-                                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                               ),
                               const SizedBox(height: 8),
                               for (final (axe, bas, haut) in PalaisSaisi.curseurs(Langue.estFr)) ...[
@@ -613,7 +613,7 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            if (dit) Text('${value.toStringAsFixed(1)} / 10', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            if (dit) Text('${aUneDecimale(value)} / 10', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
           ],
         ),
         Slider(
@@ -627,8 +627,8 @@ class _TasteProfileEditSheetState extends ConsumerState<TasteProfileEditSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(leftLabel, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            Text(rightLabel, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            Text(leftLabel, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(rightLabel, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ],

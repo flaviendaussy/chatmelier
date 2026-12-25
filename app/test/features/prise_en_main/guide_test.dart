@@ -73,7 +73,7 @@ void main() {
     expect(find.text('Noter un vin'), findsOneWidget);
     await tester.tap(find.text('😍'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('9.5 / 10'), findsOneWidget);
+    expect(find.textContaining('9,5 / 10'), findsOneWidget);
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.sms_rounded));

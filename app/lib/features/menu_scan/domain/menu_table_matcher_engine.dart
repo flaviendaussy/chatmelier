@@ -287,17 +287,17 @@ class MenuTableMatcherEngine {
     final tanins = part(Aversion.tanins, radar.tannins);
     score -= 35.0 * tanins;
     if (tanins >= 0.75) {
-      alerts.add(trSi(isFr, '{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).', '{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).', {'guest_name': guest.name, 'v1': radar.tannins.toStringAsFixed(1)}));
+      alerts.add(trSi(isFr, '{guest_name} a une aversion pour les tanins durs : ce vin est très charpenté ({v1}/10).', '{guest_name} dislikes firm tannins: this wine is very structured ({v1}/10).', {'guest_name': guest.name, 'v1': aUneDecimale(radar.tannins)}));
     }
     final acidite = part(Aversion.acidite, radar.acidity);
     score -= 30.0 * acidite;
     if (acidite >= 0.75) {
-      alerts.add(trSi(isFr, '{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).', '{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).', {'guest_name': guest.name, 'v1': radar.acidity.toStringAsFixed(1)}));
+      alerts.add(trSi(isFr, '{guest_name} redoute la forte acidité : ce vin est très tranchant ({v1}/10).', '{guest_name} avoids high acidity: this wine is very sharp ({v1}/10).', {'guest_name': guest.name, 'v1': aUneDecimale(radar.acidity)}));
     }
     final boise = part(Aversion.boise, radar.oak);
     score -= 25.0 * boise;
     if (boise >= 0.75) {
-      alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': radar.oak.toStringAsFixed(1)}));
+      alerts.add(trSi(isFr, '{guest_name} n\'apprécie pas le boisé marqué : élevage puissant ({v1}/10).', '{guest_name} dislikes heavy oak: strong barrel ageing ({v1}/10).', {'guest_name': guest.name, 'v1': aUneDecimale(radar.oak)}));
     }
     // V2.6 : la douceur est un axe, et une aversion qu'on peut dire à table.
     final douceur = part(Aversion.douceur, ProfilDuVin.douceurDeLaCarte(wine));
@@ -315,7 +315,7 @@ class MenuTableMatcherEngine {
           isFr,
           '{guest_name} évite les vins trop alcoolisés ({v1} %).',
           '{guest_name} avoids high-alcohol wines ({v1}%).',
-          {'guest_name': guest.name, 'v1': wine.alcoholPct!.toStringAsFixed(1)},
+          {'guest_name': guest.name, 'v1': aUneDecimale(wine.alcoholPct!)},
         ));
       }
     }

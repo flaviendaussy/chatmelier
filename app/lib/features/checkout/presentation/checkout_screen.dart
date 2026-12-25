@@ -41,6 +41,7 @@ import '../../../shared/utils/langue.dart';
 import '../../cellar/domain/type_de_vin.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/toutes_les_lignes.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -139,21 +140,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
         if (cellarId != null) {
           try {
-            final res = await supabase
+            _cellarBottles = await toutesLesLignes((de, a) => supabase
                 .from('bottles')
                 .select('*, wines(*), profiles!bottles_owner_id_fkey(display_name)')
-                .eq('cellar_id', cellarId)
+                .eq('cellar_id', cellarId!)
                 .eq('status', 'in_cellar')
-                .order('created_at', ascending: false);
-            _cellarBottles = List<Map<String, dynamic>>.from(res);
+                .order('created_at', ascending: false)
+                .order('id')
+                .range(de, a));
           } catch (_) {
-            final res = await supabase
+            _cellarBottles = await toutesLesLignes((de, a) => supabase
                 .from('bottles')
                 .select('*, wines(*)')
-                .eq('cellar_id', cellarId)
+                .eq('cellar_id', cellarId!)
                 .eq('status', 'in_cellar')
-                .order('created_at', ascending: false);
-            _cellarBottles = List<Map<String, dynamic>>.from(res);
+                .order('created_at', ascending: false)
+                .order('id')
+                .range(de, a));
           }
         } else {
           try {
@@ -200,7 +203,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             Text(
               l10n?.checkoutAddGuestDialogDesc ??
                   tr('Ajoutez un proche ou membre de la famille présent à cette dégustation (ex: Papa, Maman, Sophie...).', 'Add a friend or family member who shared this bottle (e.g. Dad, Mum, Sophie...).'),
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -640,15 +643,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final wineType = wineMap?['type'] as String?;
 
         final isFr = Localizations.localeOf(context).languageCode == 'fr';
-        final advice = WineServiceAdvisor.computeAdvice(
-          wineType: wineType,
-          vintage: vintage,
-          region: region,
-          appellation: wineMap?['appellation'] as String?,
-          producer: producer,
-          wineName: wineName,
-          isFr: isFr,
-        );
+        final advice = WineServiceAdvisor.pour(Wine.fromJson(wineMap ?? const {}), isFr: isFr);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -722,6 +717,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             backgroundColor: const Color(0xFF8B1E3F),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 7),
+            persist: false,
           ),
         );
         context.go('/');
@@ -1066,7 +1062,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         ),
                         Text(
                           l10n?.checkoutDelayedSheetSubtitle ?? tr('Quand souhaitez-vous recevoir un rappel pour vos impressions ?', 'When would you like a reminder to note your impressions?'),
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -1551,16 +1547,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final profilesData = _selectedBottle!['profiles'] as Map<String, dynamic>?;
     final ownerDisplayName = profilesData?['display_name'] as String?;
 
-    final vInt = int.tryParse(vintage);
-    final advice = WineServiceAdvisor.computeAdvice(
-      wineType: wineType,
-      vintage: vInt,
-      region: region,
-      appellation: wine['appellation'] as String?,
-      producer: producer,
-      wineName: wineName,
-      isFr: isFr,
-    );
+    final advice = WineServiceAdvisor.pour(Wine.fromJson(wine), isFr: isFr);
 
     return Scaffold(
       appBar: AppBar(
@@ -1802,7 +1789,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             const SizedBox(height: 4),
             Text(
               l10n?.checkoutWhoTastedSubtitle ?? tr('Les goûts de chaque participant seront automatiquement enrichis dans son profil.', 'Each person\'s palate profile will learn from this tasting automatically.'),
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -1936,7 +1923,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           ),
                           Text(
                             l10n?.checkoutRatingSubtitle ?? tr('Attribuez votre note globale après dégustation', 'Give your overall rating after tasting'),
-                            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
                           ),
                         ],
                       ),
@@ -1953,7 +1940,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             const Icon(Icons.star, size: 16, color: Color(0xFF2B1D0E)),
                             const SizedBox(width: 4),
                             Text(
-                              _noteTouchee ? '${_rating.toStringAsFixed(1)} / 10' : '— / 10',
+                              _noteTouchee ? '${aUneDecimale(_rating)} / 10' : '— / 10',
                               style: const TextStyle(color: Color(0xFF2B1D0E), fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ],
@@ -1968,7 +1955,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     max: 10.0,
                     divisions: 18,
                     activeColor: const Color(0xFFD4AF37),
-                    label: '${_rating.toStringAsFixed(1)} / 10',
+                    label: '${aUneDecimale(_rating)} / 10',
                     onChanged: (val) {
                       setState(() {
                         _rating = val;
@@ -1979,7 +1966,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('1.0', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text('1.0', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       Text(
                         !_noteTouchee
                             ? tr('Touchez le curseur pour noter', 'Move the slider to rate')
@@ -1994,7 +1981,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                         : (l10n?.ratingPassable ?? tr('Passable', 'Fair'))))),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFFD4AF37))),
                       ),
-                      const Text('10.0', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text('10.0', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ],
                   ),
                 ],
@@ -2018,7 +2005,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     child: Text(
                       l10n?.checkoutJournalArchivedNotice ??
                           tr('Rassurez-vous : cette bouteille sera précieusement archivée dans votre Journal de Dégustation avec vos photos et notes.', 'Don\'t worry: this bottle will be kept safe in your tasting journal, with your photos and notes.'),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.3),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.3),
                     ),
                   ),
                 ],
@@ -2315,15 +2302,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final l10n = AppLocalizations.of(context);
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     final vInt = int.tryParse(vintage);
-    final advice = WineServiceAdvisor.computeAdvice(
-      wineType: wineType,
-      vintage: vInt,
-      region: region,
-      appellation: wine['appellation'] as String?,
-      producer: producer,
-      wineName: wineName,
-      isFr: isFr,
-    );
+    final advice = WineServiceAdvisor.pour(Wine.fromJson(wine), isFr: isFr);
 
     return Container(
       decoration: BoxDecoration(
@@ -2394,7 +2373,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           const SizedBox(height: 8),
           Text(
             advice.decantingAdvice,
-            style: const TextStyle(fontSize: 11.5, height: 1.35, color: Colors.grey),
+            style: TextStyle(fontSize: 11.5, height: 1.35, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           if (advice.carafeMinutes > 0) ...[
             const SizedBox(height: 10),
@@ -2404,7 +2383,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   backgroundColor: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
-                  foregroundColor: const Color(0xFF8B1E3F),
+                  foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
                 ),
                 onPressed: () {
                   ref.read(activeAerationTimerProvider.notifier).start(
@@ -2566,7 +2545,7 @@ class _WineStorytellingSheetState extends ConsumerState<_WineStorytellingSheet> 
                     ),
                     Text(
                       l10n?.checkoutStorySubtitle ?? tr('Anecdotes captivantes à raconter à table', 'Stories worth telling at the table'),
-                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),

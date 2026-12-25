@@ -486,12 +486,12 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
       } else if (b.furnitureSlot != null && b.furnitureSlot!.isNotEmpty) {
         loc = '📍 ${CellarFurniture.describeSlotCode(b.furnitureSlot!, isFr)}';
       } else if (b.rack != null && b.rack!.isNotEmpty) {
-        loc = isLa ? '📍 Loculamentum ${b.rack}' : (trSi(isFr, '📍 Casier {rack}', '📍 Rack {rack}', {'rack': b.rack}));
+        loc = isLa ? '📍 Loculamentum ${b.rack}' : '📍 ${Bottle.nomDuCasier(b.rack!, isFr)}';
         if (b.shelf != null && b.shelf!.isNotEmpty) {
-          loc += isLa ? ' • Tabula ${b.shelf}' : (trSi(isFr, ' • Tablette {shelf}', ' • Shelf {shelf}', {'shelf': b.shelf}));
+          loc += isLa ? ' • Tabula ${b.shelf}' : ' • ${Bottle.nomDeLaTablette(b.shelf!, isFr)}';
         }
       } else if (b.shelf != null && b.shelf!.isNotEmpty) {
-        loc = isLa ? '📍 Tabula ${b.shelf}' : (trSi(isFr, '📍 Tablette {shelf}', '📍 Shelf {shelf}', {'shelf': b.shelf}));
+        loc = isLa ? '📍 Tabula ${b.shelf}' : '📍 ${Bottle.nomDeLaTablette(b.shelf!, isFr)}';
       }
       locations[loc] = (locations[loc] ?? 0) + b.quantity;
     }
@@ -568,6 +568,20 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
       CellarScreen.hauteurDesCartes((MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 3.0));
 
   /// Rien sur le téléphone, et le serveur ne répond pas : une cave jamais ouverte ici.
+  /// Le nom de la cave passe avant le décor : le chameau de Noël ne se montre que s'il tient à côté.
+  static bool _leNomTientAvecLeChameau(BuildContext context, String nom, double largeur) {
+    final texte = TextPainter(
+      text: TextSpan(text: nom, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    // Les marges, la flèche et le chameau avec leurs écarts.
+    final besoin = texte.width + 8 + 28 + 34;
+    texte.dispose();
+    return besoin <= largeur;
+  }
+
   Widget _pasDeReseau(VoidCallback reessayer) => SingleChildScrollView(
         child: ChatmelierOfflineAntennaWidget(
           title: tr('Chatmelier cherche du réseau…', 'Chatmelier is looking for a connection…'),
@@ -668,7 +682,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 16,
-        title: InkWell(
+        title: LayoutBuilder(builder: (context, place) => InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => CellarSwitcherSheet.show(context),
           child: Padding(
@@ -680,7 +694,8 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (ref.watch(estNoelActifProvider)) ...[
+                    // Le chameau de Noël, seulement s'il laisse la place du nom (« Ma C… », 24/12).
+                    if (ref.watch(estNoelActifProvider) && _leNomTientAvecLeChameau(context, currentDisplayName, place.maxWidth)) ...[
                       const ChatmelierSeasonalLogo(size: 28),
                       const SizedBox(width: 6),
                     ],
@@ -713,8 +728,9 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               ],
             ),
           ),
-        ),
+        )),
         actions: [
+          _GestesSerres(gestes: [
           // Notification Bell with live badge
           const NotificationBellButton(),
           // Mon Atlas (planisphère à gratter cave + dégustations)
@@ -770,6 +786,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               ),
             ],
           ),
+          ]),
         ],
       ),
       body: Column(
@@ -919,7 +936,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                                 TextButton.icon(
                                   style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                                   icon: const Icon(Icons.table_chart_outlined, size: 18),
-                                  label: Text(trSi(isFr, 'Ou importer un fichier Excel / CSV', 'Or import an Excel / CSV file')),
+                                  label: Text(trSi(isFr, 'Ou importer ma liste (Excel, CSV, texte)', 'Or import my list (Excel, CSV, text)')),
                                   onPressed: () {
                                     context.push('/cellar/import-excel?cellarId=${currentCellarId ?? ""}');
                                   },
@@ -1033,7 +1050,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold,
-                                                  color: _activeTabIndex == 0 ? Colors.white : const Color(0xFF8B1E3F),
+                                                  color: _activeTabIndex == 0 ? Colors.white : accentLisible(context, const Color(0xFF8B1E3F)),
                                                 ),
                                               ),
                                             ),
@@ -1064,7 +1081,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold,
-                                                  color: _activeTabIndex == 1 ? Colors.white : const Color(0xFF8B1E3F),
+                                                  color: _activeTabIndex == 1 ? Colors.white : accentLisible(context, const Color(0xFF8B1E3F)),
                                                 ),
                                               ),
                                             ),
@@ -1524,18 +1541,18 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
           value: sb,
           child: Row(
             children: [
-              Icon(sb.icon, size: 18, color: isSelected ? const Color(0xFFD4AF37) : null),
+              Icon(sb.icon, size: 18, color: isSelected ? accentLisible(context, const Color(0xFFD4AF37)) : null),
               const SizedBox(width: 10),
               Text(
                 sb.localizedLabel(lang),
                 style: TextStyle(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFFD4AF37) : null,
+                  color: isSelected ? accentLisible(context, const Color(0xFFD4AF37)) : null,
                 ),
               ),
               if (isSelected) ...[
                 const Spacer(),
-                const Icon(Icons.check, size: 16, color: Color(0xFFD4AF37)),
+                Icon(Icons.check, size: 16, color: accentLisible(context, const Color(0xFFD4AF37))),
               ]
             ],
           ),
@@ -1560,7 +1577,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             Icon(
               _sortBy.icon,
               size: 14,
-              color: _sortBy != CellarSortBy.recentlyAdded ? const Color(0xFFD4AF37) : theme.colorScheme.onSurfaceVariant,
+              color: _sortBy != CellarSortBy.recentlyAdded ? accentLisible(context, const Color(0xFFD4AF37)) : theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 4),
             Text(
@@ -1568,14 +1585,14 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: _sortBy != CellarSortBy.recentlyAdded ? FontWeight.bold : FontWeight.w500,
-                color: _sortBy != CellarSortBy.recentlyAdded ? const Color(0xFFD4AF37) : theme.colorScheme.onSurfaceVariant,
+                color: _sortBy != CellarSortBy.recentlyAdded ? accentLisible(context, const Color(0xFFD4AF37)) : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 2),
             Icon(
               Icons.arrow_drop_down,
               size: 14,
-              color: _sortBy != CellarSortBy.recentlyAdded ? const Color(0xFFD4AF37) : theme.colorScheme.onSurfaceVariant,
+              color: _sortBy != CellarSortBy.recentlyAdded ? accentLisible(context, const Color(0xFFD4AF37)) : theme.colorScheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -1595,18 +1612,18 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
           value: gb,
           child: Row(
             children: [
-              Icon(gb.icon, size: 18, color: isSelected ? const Color(0xFF8B1E3F) : null),
+              Icon(gb.icon, size: 18, color: isSelected ? accentLisible(context, const Color(0xFF8B1E3F)) : null),
               const SizedBox(width: 10),
               Text(
                 gb.localizedLabel(lang),
                 style: TextStyle(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFF8B1E3F) : null,
+                  color: isSelected ? accentLisible(context, const Color(0xFF8B1E3F)) : null,
                 ),
               ),
               if (isSelected) ...[
                 const Spacer(),
-                const Icon(Icons.check, size: 16, color: Color(0xFF8B1E3F)),
+                Icon(Icons.check, size: 16, color: accentLisible(context, const Color(0xFF8B1E3F))),
               ]
             ],
           ),
@@ -1631,7 +1648,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
             Icon(
               _groupBy != CellarGroupBy.none ? _groupBy.icon : Icons.folder_copy_outlined,
               size: 14,
-              color: _groupBy != CellarGroupBy.none ? const Color(0xFF8B1E3F) : theme.colorScheme.onSurfaceVariant,
+              color: _groupBy != CellarGroupBy.none ? accentLisible(context, const Color(0xFF8B1E3F)) : theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 4),
             Text(
@@ -1639,14 +1656,14 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: _groupBy != CellarGroupBy.none ? FontWeight.bold : FontWeight.w500,
-                color: _groupBy != CellarGroupBy.none ? const Color(0xFF8B1E3F) : theme.colorScheme.onSurfaceVariant,
+                color: _groupBy != CellarGroupBy.none ? accentLisible(context, const Color(0xFF8B1E3F)) : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 2),
             Icon(
               Icons.arrow_drop_down,
               size: 14,
-              color: _groupBy != CellarGroupBy.none ? const Color(0xFF8B1E3F) : theme.colorScheme.onSurfaceVariant,
+              color: _groupBy != CellarGroupBy.none ? accentLisible(context, const Color(0xFF8B1E3F)) : theme.colorScheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -1780,10 +1797,10 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                             : (sortedList.length > 1
                                 ? trSi(isFr, '{n} références', '{n} references', {'n': sortedList.length})
                                 : trSi(isFr, '{n} référence', '{n} reference', {'n': sortedList.length})),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF8B1E3F),
+                          color: accentLisible(context, const Color(0xFF8B1E3F)),
                         ),
                       ),
                       Text(
@@ -1793,7 +1810,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF8B1E3F).withValues(alpha: 0.85),
+                          color: accentLisible(context, const Color(0xFF8B1E3F)),
                         ),
                       ),
                     ],
@@ -1896,10 +1913,10 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               isLa
                   ? 'Pretium totale aestimatum : ${CurrencyHelper.formatPrice(totalValue, currency: _devise)} ($totalBottles amp. • $totalReferences ref.)'
                   : (trSi(isFr, 'Coût total estimé : {v1} ({totalBottles} btl • {totalReferences} réf.)', 'Estimated total value: {v1} ({totalBottles} btl • {totalReferences} ref.)', {'v1': CurrencyHelper.formatPrice(totalValue, currency: _devise), 'totalBottles': totalBottles, 'totalReferences': totalReferences})),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
-                color: Color(0xFFD4AF37),
+                color: accentLisible(context, const Color(0xFFD4AF37)),
               ),
             ),
           ),
@@ -1961,10 +1978,10 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                           : (sections.length > 1
                               ? trSi(isFr, '{n} groupes', '{n} groups', {'n': sections.length})
                               : trSi(isFr, '{n} groupe', '{n} group', {'n': sections.length})),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF8B1E3F),
+                        color: accentLisible(context, const Color(0xFF8B1E3F)),
                       ),
                     ),
                     Text(
@@ -1974,7 +1991,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF8B1E3F).withValues(alpha: 0.85),
+                        color: accentLisible(context, const Color(0xFF8B1E3F)),
                       ),
                     ),
                   ],
@@ -1995,10 +2012,10 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                       const SizedBox(width: 3),
                       Text(
                         CurrencyHelper.formatPrice(grandTotalValue, currency: _devise),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFD4AF37),
+                          color: accentLisible(context, const Color(0xFFD4AF37)),
                         ),
                       ),
                     ],
@@ -2020,16 +2037,16 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                 icon: Icon(
                   allCollapsed ? Icons.unfold_more : Icons.unfold_less,
                   size: 15,
-                  color: const Color(0xFFD4AF37),
+                  color: accentLisible(context, const Color(0xFFD4AF37)),
                 ),
                 label: Text(
                   allCollapsed
                       ? (l10n?.cellarExpandAll ?? (trSi(isFr, 'Tout déplier', 'Expand all')))
                       : (l10n?.cellarCollapseAll ?? (trSi(isFr, 'Tout replier', 'Collapse all'))),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFFD4AF37),
+                    color: accentLisible(context, const Color(0xFFD4AF37)),
                   ),
                 ),
                 onPressed: () {
@@ -2114,7 +2131,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                     if (section.emoji.isNotEmpty)
                       Text(section.emoji, style: const TextStyle(fontSize: 18))
                     else if (section.icon != null)
-                      Icon(section.icon, size: 18, color: section.color ?? const Color(0xFF8B1E3F)),
+                      Icon(section.icon, size: 18, color: accentLisible(context, section.color ?? const Color(0xFF8B1E3F))),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -2135,7 +2152,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: section.color ?? const Color(0xFF8B1E3F),
+                          color: accentLisible(context, section.color ?? const Color(0xFF8B1E3F)),
                         ),
                       ),
                     ),
@@ -2149,7 +2166,7 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
                         ),
                         child: Text(
                           CurrencyHelper.formatPrice(section.valeurEn(_devise), currency: _devise),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD4AF37)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFD4AF37))),
                         ),
                       ),
                     ],
@@ -2238,4 +2255,30 @@ class _VueDeLaCave {
     required this.valeur,
     required this.sections,
   });
+}
+
+/// Les cinq gestes de la barre de la cave. Sur un téléphone, ils se serrent un peu : à 48 px chacun, il ne restait
+/// que « Ma… » du nom de la cave sur un écran de 360 px (24/12).
+class _GestesSerres extends StatelessWidget {
+  final List<Widget> gestes;
+  const _GestesSerres({required this.gestes});
+
+  @override
+  Widget build(BuildContext context) {
+    final rangee = Row(mainAxisSize: MainAxisSize.min, children: gestes);
+    final largeur = MediaQuery.sizeOf(context).width;
+    if (largeur >= 600) return rangee;
+    final cote = Size(largeur < 390 ? 40 : 44, 48);
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: (IconButtonTheme.of(context).style ?? const ButtonStyle()).copyWith(
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          minimumSize: WidgetStatePropertyAll(cote),
+          maximumSize: WidgetStatePropertyAll(cote),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+      child: rangee,
+    );
+  }
 }

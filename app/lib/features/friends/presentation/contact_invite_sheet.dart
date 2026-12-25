@@ -174,7 +174,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                       const SizedBox(height: 2),
                       Text(
                         tr('Retrouvez vos proches ou partagez votre lien d\'invitation', 'Find people you know, or share your invitation link'),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -235,7 +235,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(tr('Lien d\'invitation direct', 'Invitation link'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                        Text(tr('Partagez par SMS, WhatsApp ou Mail', 'Share it by text, WhatsApp or email'), style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                        Text(tr('Partagez par SMS, WhatsApp ou Mail', 'Share it by text, WhatsApp or email'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -291,7 +291,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                           ),
                         ),
                         title: Text(user.displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                        subtitle: Text(user.handle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                        subtitle: Text(user.handle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                         trailing: isAlreadyFriend
                             ? Chip(
                                 label: Text(tr('Ami ✓', 'Friend ✓'), style: const TextStyle(fontSize: 11, color: Colors.green)),
@@ -325,7 +325,7 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                       tr('Tapez un @pseudo, un nom, un numéro ou un e-mail pour retrouver quelqu\'un sur Chatmelier.',
                           'Type a @username, name, phone number or email to find someone on Chatmelier.'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   )
                 else if (_matchedUsers.isEmpty && !_isSearching)
@@ -334,12 +334,12 @@ class _ContactInviteSheetState extends ConsumerState<ContactInviteSheet> {
                     child: Center(
                       child: Column(
                         children: [
-                          const Icon(Icons.person_search, size: 40, color: Colors.grey),
+                          Icon(Icons.person_search, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           const SizedBox(height: 8),
                           Text(
                             tr('Personne sur Chatmelier ne correspond à « {query} ».', 'No one on Chatmelier matches "{query}".', {'query': query}),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.grey),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(

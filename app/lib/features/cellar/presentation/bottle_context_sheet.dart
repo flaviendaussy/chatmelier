@@ -146,7 +146,7 @@ class BottleContextSheet extends ConsumerWidget {
                               if (bottle.rack != null && bottle.rack!.isNotEmpty) ...[
                                 const SizedBox(width: 8),
                                 Text(
-                                  trSi(isFr, 'Casier {rack}', 'Rack {rack}', {'rack': bottle.rack}),
+                                  Bottle.nomDuCasier(bottle.rack!, isFr),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),

@@ -400,7 +400,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           Text(
             tr('On ne connaît pas son élevage : votre réponse le place sur votre carte des goûts.',
                 'Its ageing is unknown: your answer places it on your taste map.'),
-            style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+            style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1302,7 +1302,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               children: [
                 Text(titre, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: choisi ? bordeaux : null)),
                 const SizedBox(height: 3),
-                Text(detail, style: const TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.25)),
+                Text(detail, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.25)),
               ],
             ),
           ),
@@ -1349,7 +1349,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         const SizedBox(height: 6),
         Text(
           l10n.tastingWhoTastedSubtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
 
@@ -1379,7 +1379,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 const SizedBox(height: 10),
                 Text(
                   l10n.tastingEachTurnDesc,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -1493,7 +1493,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                           if (profile.questionnairesCompleted > 0)
                             Text(
                               l10n.tastingQuestionnairesCompletedCount(profile.questionnairesCompleted),
-                              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                             ),
                           Wrap(
                             spacing: 6,
@@ -1597,7 +1597,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         const SizedBox(height: 6),
         Text(
           l10n.tastingStepImpressionSubtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         if (_isBlindTasting) ...[
           const SizedBox(height: 12),
@@ -1684,7 +1684,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         ),
         Center(
           child: Text(
-            '${_r.note.toStringAsFixed(1)} / 10',
+            '${aUneDecimale(_r.note)} / 10',
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: const Color(0xFF8B1E3F),
@@ -1749,7 +1749,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           const SizedBox(height: 2),
           Text(
             l10n.tastingFaultSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11.5),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11.5),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1802,7 +1802,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         const SizedBox(height: 6),
         Text(
           l10n.tastingStepNezSubtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
 
@@ -1894,7 +1894,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         // apprenait pas assez à Flavien, quatre en disaient trop à Caro).
         Text(
           tr('Pour vous, ce vin est…', 'For you, this wine is…'),
-          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
         if (pourVous != null) pourVous,
@@ -1905,7 +1905,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         Text(
           tr('Pour votre journal : sa vivacité, sa structure, sa longueur. Facultatif.',
               'For your journal: its crispness, structure, length. Optional.'),
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
         ..._curseursDeDescription(l10n, theme.textTheme.titleSmall),
@@ -2105,7 +2105,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              foregroundColor: const Color(0xFF8B1E3F),
+              foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
               side: BorderSide(color: const Color(0xFF8B1E3F).withValues(alpha: 0.4)),
             ),
             onPressed: _pickTastingPhoto,
@@ -2134,7 +2134,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   ),
                 ),
                 IconButton(tooltip: tr('Fermer', 'Close'), 
-                  icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                  icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   onPressed: () => setState(() => _tastingPhoto = null),
                 ),
               ],
@@ -2198,7 +2198,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               'En un geste (facultatif), qu\'est-ce qui a joué ?',
               'In one tap (optional), what made the difference?',
             ),
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -2363,7 +2363,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           Text(
             tr('Enregistrée dans votre journal.', 'Saved to your journal.'),
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         // Le défaut, en tête et en grand (Flavien, 22/10 : « ça doit être bien plus visible
         // que le vin a un défaut ») : il n'était qu'une ligne orange au bas de chaque carte,
@@ -2549,7 +2549,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                             ),
                             Text(
                               personaSubtitle,
-                              style: const TextStyle(fontSize: 11, color: Colors.grey),
+                              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                             if (res != null && _defaut == null) ...[
                               const SizedBox(height: 2),
@@ -2561,7 +2561,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${res.noteOutOf10.toStringAsFixed(1)} / 10',
+                                    '${aUneDecimale(res.noteOutOf10)} / 10',
                                     style: const TextStyle(
                                       color: Color(0xFFD4AF37),
                                       fontWeight: FontWeight.bold,
@@ -2697,7 +2697,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                 title: Text(tr('D\'où viennent ses goûts', 'Where its flavours come from'),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 subtitle: Text(tr('Les cépages, le terroir, l\'élevage.', 'Grapes, terroir, ageing.'),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 children: [_buildFlavorOriginsCard(wineObj, l10n)],
               ),
             ),
@@ -2900,7 +2900,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                     ),
                     Text(
                       l10n.tastingFlavorOriginsSubtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
                     ),
                   ],
                 ),
@@ -3014,7 +3014,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             Text(
               l10n.tastingAnswersSavedTurn(_profileDisplayName(nextProfile)),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 32),
             FilledButton.icon(
@@ -3225,7 +3225,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           const SizedBox(height: 4),
           Text(
             l10n.tastingBlindMakePredictionsPrompt,
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
 
@@ -3456,7 +3456,9 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                                 Navigator.of(context).pop();
                                 ScaffoldMessenger.of(parentContext).showSnackBar(
                                   SnackBar(
-                                    content: Text('${l10n.tastingAromaAppliedByAI} (${parsed?.noteOutOf10.toStringAsFixed(1)}/10) !'),
+                                    content: Text(parsed == null
+                                        ? tr('Rien de reconnu dans ce texte.', 'Nothing recognised in this text.')
+                                        : '${l10n.tastingAromaAppliedByAI} (${aUneDecimale(parsed.noteOutOf10)}/10) !'),
                                     backgroundColor: const Color(0xFF8B1E3F),
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -3820,7 +3822,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      '${_r.note.toStringAsFixed(1)} / 10',
+                      '${aUneDecimale(_r.note)} / 10',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),

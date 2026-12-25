@@ -146,7 +146,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                               value: id,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.storefront, size: 18, color: Colors.grey),
+                                  Icon(Icons.storefront, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
@@ -260,7 +260,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         const SizedBox(width: 16),
                         Expanded(
                           child: stats.byWindowStatus.isNotEmpty
-                              ? _buildDrinkingWindowCard(theme, isDark, stats, isFr)
+                              ? _buildDrinkingWindowCard(context, theme, isDark, stats, isFr)
                               : const SizedBox.shrink(),
                         ),
                       ],
@@ -377,7 +377,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
                     // 8. Bar Chart: Drinking Window Maturity
                     if (stats.byWindowStatus.isNotEmpty) ...[
-                      _buildDrinkingWindowCard(theme, isDark, stats, isFr),
+                      _buildDrinkingWindowCard(context, theme, isDark, stats, isFr),
                       const SizedBox(height: 20),
                     ],
 
@@ -462,8 +462,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       border: Border.all(color: gainColor.withValues(alpha: 0.4)),
                     ),
                     child: Text(
-                      '${isGain ? "+" : ""}${stats.unrealizedGainPct.toStringAsFixed(1)}% (${isGain ? "+" : ""}${CurrencyHelper.formatPrice(stats.unrealizedGainAmount, currency: currency)})',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: gainColor),
+                      '${isGain ? "+" : ""}${aUneDecimale(stats.unrealizedGainPct)}% (${isGain ? "+" : ""}${CurrencyHelper.formatPrice(stats.unrealizedGainAmount, currency: currency)})',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, gainColor)),
                     ),
                   ),
               ],
@@ -473,7 +473,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               CurrencyHelper.formatPrice(stats.totalEstimatedMarketValue, currency: currency),
               style: theme.textTheme.headlineLarge?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
+                color: accentLisible(context, theme.colorScheme.primary),
               ),
             ),
             const SizedBox(height: 6),
@@ -489,7 +489,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               Text(
                 trSi(isFr, 'Prix d\'achat non renseigné pour vos bouteilles', 'Purchase price not specified for your bottles'),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
+                  color: theme.colorScheme.onSurfaceVariant,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -951,7 +951,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   // ================= 8. BAR CHART: DRINKING WINDOW MATURITY =================
-  Widget _buildDrinkingWindowCard(ThemeData theme, bool isDark, CellarStats stats, bool isFr) {
+  Widget _buildDrinkingWindowCard(BuildContext context, ThemeData theme, bool isDark, CellarStats stats, bool isFr) {
     final statusData = [
       {'label': trSi(isFr, 'En garde & Jeune ⏳', 'Aging & Young ⏳'), 'count': (stats.byWindowStatus[DrinkWindowStatus.aging] ?? 0) + (stats.byWindowStatus[DrinkWindowStatus.tooYoung] ?? 0), 'color': const Color(0xFF38BDF8)},
       {'label': trSi(isFr, 'À l\'apogée ✨', 'At Peak ✨'), 'count': stats.byWindowStatus[DrinkWindowStatus.inPeak] ?? 0, 'color': const Color(0xFF10B981)},
@@ -993,7 +993,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                        Text('$count btl (${(pct * 100).toStringAsFixed(0)}%)', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+                        Text('$count btl (${(pct * 100).toStringAsFixed(0)}%)', style: TextStyle(color: accentLisible(context, color), fontWeight: FontWeight.bold)),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1108,7 +1108,7 @@ class _StatKpiCard extends StatelessWidget {
                 color: color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: color, size: 24),
+              child: Icon(icon, color: accentLisible(context, color), size: 24),
             ),
             const SizedBox(width: 12),
             Expanded(

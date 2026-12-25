@@ -151,20 +151,6 @@ class _VivinoImportScreenState extends ConsumerState<VivinoImportScreen> {
     }
   }
 
-  Future<String?> _resoudreCellarId() async {
-    if (widget.cellarId.isNotEmpty) return widget.cellarId;
-    final actif = ref.read(currentCellarIdProvider);
-    if (actif != null && actif.isNotEmpty) return actif;
-    final cellars = await ref.read(userCellarsProvider.future).catchError((_) => const <Map<String, dynamic>>[]);
-    if (cellars.isEmpty) return null;
-    final first = cellars.first;
-    final direct = first['cellar_id']?.toString();
-    if (direct != null && direct.isNotEmpty) return direct;
-    final nested = first['cellars'];
-    if (nested is Map) return nested['id']?.toString();
-    return null;
-  }
-
   Future<void> _lancerImport() async {
     final res = _resultat;
     if (res == null || _importEnCours) return;
@@ -180,7 +166,7 @@ class _VivinoImportScreenState extends ConsumerState<VivinoImportScreen> {
 
     String? cellarId;
     if (bouteilles.isNotEmpty) {
-      cellarId = await _resoudreCellarId();
+      cellarId = await caveOuRanger(ref, widget.cellarId);
       if (cellarId == null || cellarId.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

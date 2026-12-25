@@ -31,6 +31,21 @@ class WineServiceAdvice {
 }
 
 class WineServiceAdvisor {
+  /// Le conseil d'un vin de l'app (24/12) : la fiche, la table, la sortie de cave et la feuille de température
+  /// donnent la même réponse, depuis la garde que la fiche affiche. Flavien, sur un bandol 2019 : « là il dit
+  /// 20 min de carafe alors qu'il dit 45 sur la page précédente ».
+  static WineServiceAdvice pour(Wine vin, {bool? isFr}) => computeAdvice(
+        wineType: vin.type,
+        vintage: vin.vintage,
+        region: vin.region,
+        appellation: vin.appellation,
+        producer: vin.producer,
+        wineName: vin.name,
+        fenetre: vin.sansFenetreDeGarde ? null : vin.fenetreEffective,
+        isFr: isFr ?? Langue.estFr,
+      );
+
+  /// [fenetre] : la garde connue du vin ; sans elle, celle de son appellation.
   static WineServiceAdvice computeAdvice({
     required String? wineType,
     required int? vintage,
@@ -38,6 +53,7 @@ class WineServiceAdvisor {
     required String? appellation,
     required String? producer,
     required String? wineName,
+    WineDrinkingWindowData? fenetre,
     bool isFr = true,
   }) {
     final currentYear = DateTime.now().year;
@@ -76,6 +92,71 @@ class WineServiceAdvisor {
       );
     }
 
+    // Les mutés (24/12) : un porto vintage servi à 8 °C, comme un sauternes, n'avait plus de goût.
+    if (type.contains('fortified') || type.contains('porto') || type.contains('mut')) {
+      final texte = '$app $name';
+      if (RegExp(r'\bfino\b|manzanilla').hasMatch(texte)) {
+        return WineServiceAdvice(
+          minTemp: 7,
+          maxTemp: 9,
+          tempLabel: '7°C - 9°C',
+          carafeMinutes: 0,
+          carafeLabel: trSi(isFr, 'Service direct frais', 'Direct chilled service'),
+          decantingAdvice: trSi(isFr, 'Bien frais, dans un verre à blanc plutôt qu\'un petit verre à liqueur. Une fois ouvert, il se boit en quelques jours.', 'Well chilled, in a white wine glass rather than a small liqueur glass. Once open, drink it within a few days.'),
+          glasswareType: trSi(isFr, 'Verre à blanc élancé', 'Slender white wine glass'),
+          detailedTip: trSi(isFr, 'Une belle fraîcheur fait ressortir les notes d\'agrumes et la vivacité minérale.', 'Crisp coolness highlights citrus zest and mineral vitality.'),
+        );
+      }
+      if (RegExp(r'muscat|moscatel|samos').hasMatch(texte)) {
+        return WineServiceAdvice(
+          minTemp: 8,
+          maxTemp: 10,
+          tempLabel: '8°C - 10°C',
+          carafeMinutes: 0,
+          carafeLabel: trSi(isFr, 'Service direct frais', 'Direct chilled service'),
+          decantingAdvice: trSi(isFr, 'Bien frais et sans carafe, pour garder au muscat son parfum de raisin et de fleur.', 'Well chilled and not decanted, to keep the grape and flower scent of the muscat.'),
+          glasswareType: trSi(isFr, 'Petit verre tulipe ou verre à digestif', 'Small tulip or dessert wine glass'),
+          detailedTip: trSi(isFr, 'Idéal pour préserver le croquant du fruit et la vivacité florale.', 'Ideal to preserve crisp berry fruit and floral brightness.'),
+        );
+      }
+      if (vintage != null && !Apogee.muteOxydatif(texte)) {
+        return WineServiceAdvice(
+          minTemp: 16,
+          maxTemp: 18,
+          tempLabel: '16°C - 18°C',
+          carafeMinutes: 60,
+          carafeLabel: trSi(isFr, '1h en carafe', '1h in decanter'),
+          decantingAdvice: trSi(isFr, 'Décanter une heure avant le service, lentement : un muté millésimé laisse un dépôt au fond de la bouteille.', 'Decant slowly one hour before serving: a vintage fortified wine throws a sediment.'),
+          glasswareType: trSi(isFr, 'Verre à vin tulipe, peu rempli', 'Tulip wine glass, lightly filled'),
+          detailedTip: trSi(isFr, 'Versez lentement, en laissant le dépôt au fond de la bouteille.', 'Pour slowly, leaving the sediment in the bottle.'),
+        );
+      }
+      return WineServiceAdvice(
+        minTemp: 12,
+        maxTemp: 14,
+        tempLabel: '12°C - 14°C',
+        carafeMinutes: 0,
+        carafeLabel: trSi(isFr, 'Service direct au verre', 'Direct pour by the glass'),
+        decantingAdvice: trSi(isFr, 'Légèrement rafraîchi et sans carafe : le frais équilibre l\'alcool et le sucre.', 'Slightly chilled and not decanted: the coolness balances the alcohol and the sugar.'),
+        glasswareType: trSi(isFr, 'Petit verre tulipe ou verre à digestif', 'Small tulip or dessert wine glass'),
+        detailedTip: trSi(isFr, 'Servir à température de cave fraîche.', 'Serve at cool cellar temperature.'),
+      );
+    }
+
+    // Un liquoreux avant les blancs : un « blanc liquoreux » se sert à 8 °C.
+    if (type.contains('sweet') || type.contains('liquoreux') || type.contains('moelleux') || type.contains('doux')) {
+      return WineServiceAdvice(
+        minTemp: 7,
+        maxTemp: 9,
+        tempLabel: '7°C - 9°C',
+        carafeMinutes: 15,
+        carafeLabel: trSi(isFr, '15 min d\'aération fraîche', '15 min cool aeration'),
+        decantingAdvice: trSi(isFr, 'Servir très frais. Le froid compense la richesse en sucres et sublime la fraîcheur acidulée.', 'Serve very cold. Chill balances residual sweetness and brings forward refreshing acidity.'),
+        glasswareType: trSi(isFr, 'Verre à vin tulipe, peu rempli', 'Tulip wine glass, lightly filled'),
+        detailedTip: trSi(isFr, 'Laissez le vin tempérer lentement dans le verre pour libérer les arômes de miel, d\'abricot et d\'épices.', 'Let wine warm gently in the glass to release intoxicating aromas of honey, candied apricot, and saffron.'),
+      );
+    }
+
     // 1. Red Wines
     if (type.contains('red') || type.contains('rouge')) {
       final isPowerfulRed = reg.contains('bordeaux') ||
@@ -100,8 +181,31 @@ class WineServiceAdvisor {
           name.contains('syrah') ||
           name.contains('malbec');
 
-      if (isPowerfulRed) {
-        if (age != null && age >= 20) {
+      final isDelicateRed = !isPowerfulRed &&
+          (reg.contains('bourgogne') ||
+              reg.contains('burgundy') ||
+              reg.contains('loire') ||
+              reg.contains('beaujolais') ||
+              reg.contains('jura') ||
+              reg.contains('alsace') ||
+              name.contains('pinot') ||
+              name.contains('gamay') ||
+              name.contains('trouss') ||
+              name.contains('plouss'));
+
+      // La garde du vin (24/12), sinon celle de l'appellation : un vin a l'âge que lui donne sa fenêtre.
+      final connue = vintage != null && fenetre != null && !fenetre.sansMillesime;
+      final garde = connue
+          ? null
+          : AgingReference.chercher(region: region, appellation: appellation, type: wineType)
+              ?.pourRang(AgingReference.rangDe(nom: wineName, appellation: appellation, producteur: producer));
+      final int pic = connue ? fenetre.peakStart - vintage : garde?.picDebut ?? 2;
+      final int fin = connue ? fenetre.drinkEnd - vintage : garde?.fin ?? 9;
+      final avantLApogee = age != null && age < pic;
+
+      if (!isDelicateRed) {
+        // À vingt ans un grand vin encore avant son apogée se carafe ; passé sa garde, plus aucun.
+        if (age != null && !avantLApogee && (age >= 20 || age > fin)) {
           return WineServiceAdvice(
             minTemp: 17,
             maxTemp: 18,
@@ -110,7 +214,7 @@ class WineServiceAdvisor {
             carafeLabel: trSi(isFr, 'Pas de carafage', 'No decanting needed'),
             decantingAdvice: trSi(isFr, 'Débouchage délicat 30-45 min avant le service. Éviter le carafage pour ne pas épuiser ses arômes tertiaires fragiles.', 'Delicate uncorking 30-45 min before service. Avoid decanting to preserve fragile tertiary aromas.'),
             glasswareType: trSi(isFr, 'Grand verre Bordeaux / Verre tulipe généreux', 'Large Bordeaux glass / Generous tulip glass'),
-            detailedTip: trSi(isFr, 'Un grand vin ancien a besoin de douceur. Versez lentement en laissant le dépôt au fond de la bouteille.', 'A great mature wine requires gentleness. Pour slowly, leaving the fine sediment in the bottle.'),
+            detailedTip: trSi(isFr, 'Versez lentement, en laissant le dépôt au fond de la bouteille.', 'Pour slowly, leaving the sediment in the bottle.'),
           );
         }
 
@@ -120,11 +224,10 @@ class WineServiceAdvisor {
         // carafé comme lui, comme tout rouge du Rhône ou de Bordeaux de moins de huit ans.
         // Deux heures pour un grand vin de garde encore jeune ; une heure pour un vin de
         // garde moyenne avant son apogée ; une aération pour un vin fait pour être bu jeune.
-        final garde = AgingReference.chercher(region: region, appellation: appellation, type: wineType)?.pourRang(
-            AgingReference.rangDe(nom: wineName, appellation: appellation, producteur: producer));
-        final avantLApogee = age == null || garde == null || age < garde.picDebut;
-        final longue = (garde?.fin ?? 0) >= 15;
-        if (longue && avantLApogee) {
+        // À un an ou deux de l'apogée, une heure aussi (24/12, un bandol 2019).
+        final longue = fin >= 15;
+        final encoreFerme = age != null && pic - age >= 3;
+        if (longue && encoreFerme) {
           return WineServiceAdvice(
             minTemp: 16,
             maxTemp: 17,
@@ -136,7 +239,7 @@ class WineServiceAdvisor {
             detailedTip: trSi(isFr, 'L\'oxygénation intensive va réveiller les arômes de fruits noirs et fondre la trame tannique.', 'Intensive aeration awakens dark fruit aromas and melts the youthful tannic structure.'),
           );
         }
-        if (longue || (age != null && age >= 8)) {
+        if (age != null && !avantLApogee && (longue || age >= 8)) {
           return WineServiceAdvice(
             minTemp: 16,
             maxTemp: 18,
@@ -148,7 +251,8 @@ class WineServiceAdvisor {
             detailedTip: trSi(isFr, 'Laissez respirer à température ambiante fraîche (16-17°C).', 'Let it breathe at a cool room temperature (16-17°C).'),
           );
         }
-        if ((garde?.fin ?? 0) >= 8 && avantLApogee) {
+        // Un vin de garde dont on ne sait pas le millésime prend le temps du milieu.
+        if (longue || (fin >= 8 && avantLApogee)) {
           return WineServiceAdvice(
             minTemp: 16,
             maxTemp: 17,
@@ -172,68 +276,61 @@ class WineServiceAdvisor {
         );
       }
 
-      final isDelicateRed = reg.contains('bourgogne') ||
-          reg.contains('burgundy') ||
-          reg.contains('loire') ||
-          reg.contains('beaujolais') ||
-          reg.contains('jura') ||
-          reg.contains('alsace') ||
-          name.contains('pinot') ||
-          name.contains('gamay') ||
-          name.contains('trouss') ||
-          name.contains('plouss');
-
-      if (isDelicateRed) {
-        if (age != null && age >= 15) {
-          return WineServiceAdvice(
-            minTemp: 15,
-            maxTemp: 16,
-            tempLabel: '15°C - 16°C',
-            carafeMinutes: 0,
-            carafeLabel: trSi(isFr, 'Service direct au verre', 'Direct pour by the glass'),
-            decantingAdvice: trSi(isFr, 'Ouvrir 30 min avant sans carafer. Le Pinot Noir âgé révèle sa complexité directement dans un grand calice.', 'Open 30 min ahead without decanting. Mature Pinot Noir reveals its complexity directly in a large bowl glass.'),
-            glasswareType: trSi(isFr, 'Grand verre Bourgogne (forme ballon)', 'Large Burgundy glass (balloon bowl)'),
-            detailedTip: trSi(isFr, 'La délicatesse du sous-bois et de la truffe s\'exprime pleinement sans passage en carafe.', 'Delicate forest floor and truffle notes express themselves best without decanting.'),
-          );
-        } else {
-          return WineServiceAdvice(
-            minTemp: 14,
-            maxTemp: 16,
-            tempLabel: '14°C - 16°C',
-            carafeMinutes: 30,
-            carafeLabel: trSi(isFr, '30 min d\'aération', '30 min aeration'),
-            decantingAdvice: trSi(isFr, 'Aération douce 30 minutes en bouteille ou carafe étroite pour libérer la pureté du fruit rouge.', 'Gentle aeration 30 minutes in bottle or slender decanter to release vibrant red fruit purity.'),
-            glasswareType: trSi(isFr, 'Verre Bourgogne ballon', 'Burgundy balloon glass'),
-            detailedTip: trSi(isFr, 'Température idéale légèrement fraîche pour préserver l\'éclat et la tension aromatique.', 'Ideal slightly cool temperature to preserve brightness and aromatic tension.'),
-          );
-        }
+      if (age != null && (age >= 15 || age > fin)) {
+        return WineServiceAdvice(
+          minTemp: 15,
+          maxTemp: 16,
+          tempLabel: '15°C - 16°C',
+          carafeMinutes: 0,
+          carafeLabel: trSi(isFr, 'Service direct au verre', 'Direct pour by the glass'),
+          decantingAdvice: trSi(isFr, 'Ouvrir 30 min avant, sans carafer : à cet âge, le vin se révèle directement dans un grand verre.', 'Open 30 min ahead without decanting: at this age the wine shows itself directly in a large glass.'),
+          glasswareType: trSi(isFr, 'Grand verre Bourgogne (forme ballon)', 'Large Burgundy glass (balloon bowl)'),
+          detailedTip: trSi(isFr, 'La délicatesse du sous-bois et de la truffe s\'exprime pleinement sans passage en carafe.', 'Delicate forest floor and truffle notes express themselves best without decanting.'),
+        );
       }
-
       return WineServiceAdvice(
-        minTemp: 15,
-        maxTemp: 17,
-        tempLabel: '15°C - 17°C',
-        carafeMinutes: 45,
-        carafeLabel: trSi(isFr, '45 min en carafe', '45 min in decanter'),
-        decantingAdvice: trSi(isFr, 'Ouvrir 45 min à 1h avant la dégustation.', 'Uncork 45 min to 1 hour before serving.'),
-        glasswareType: trSi(isFr, 'Verre à vin rouge standard ou tulipe', 'Standard red wine or tulip glass'),
-        detailedTip: trSi(isFr, 'Servir légèrement rafraîchi pour sublimer l\'équilibre.', 'Serve slightly cool to enhance balance and freshness.'),
+        minTemp: 14,
+        maxTemp: 16,
+        tempLabel: '14°C - 16°C',
+        carafeMinutes: 30,
+        carafeLabel: trSi(isFr, '30 min d\'aération', '30 min aeration'),
+        decantingAdvice: trSi(isFr, 'Aération douce 30 minutes en bouteille ou carafe étroite pour libérer la pureté du fruit rouge.', 'Gentle aeration 30 minutes in bottle or slender decanter to release vibrant red fruit purity.'),
+        glasswareType: trSi(isFr, 'Verre Bourgogne ballon', 'Burgundy balloon glass'),
+        detailedTip: trSi(isFr, 'Température idéale légèrement fraîche pour préserver l\'éclat et la tension aromatique.', 'Ideal slightly cool temperature to preserve brightness and aromatic tension.'),
       );
     }
 
     // 2. White Wines
     if (type.contains('white') || type.contains('blanc')) {
-      final isRichWhite = reg.contains('bourgogne') ||
-          reg.contains('burgundy') ||
-          reg.contains('rhône') ||
-          reg.contains('rhone') ||
-          app.contains('meursault') ||
-          app.contains('montrachet') ||
-          app.contains('corton') ||
-          app.contains('hermitage') ||
-          app.contains('pessac') ||
-          name.contains('chardonnay') ||
-          name.contains('viognier');
+      // Le vin jaune (24/12) se servait à 9 °C, débouché à la minute : c'est l'inverse.
+      if (RegExp(r'vin jaune|ch[âa]teau[- ]chalon').hasMatch('$app $name')) {
+        return WineServiceAdvice(
+          minTemp: 13,
+          maxTemp: 15,
+          tempLabel: '13°C - 15°C',
+          carafeMinutes: 120,
+          carafeLabel: trSi(isFr, '2h d\'aération', '2h aeration'),
+          decantingAdvice: trSi(isFr, 'Ouvrir au moins deux heures avant, la veille si possible : le vin jaune aime l\'air, et une bouteille entamée se garde des semaines.', 'Open it at least two hours ahead, the day before if you can: vin jaune loves air, and an open bottle keeps for weeks.'),
+          glasswareType: trSi(isFr, 'Verre grand blanc / Bourgogne blanc', 'Large white wine / White Burgundy glass'),
+          detailedTip: trSi(isFr, 'Servir à température de cave fraîche.', 'Serve at cool cellar temperature.'),
+        );
+      }
+      // Vifs et sans bois, un chablis, un aligoté ou un saint-bris se servent frais et sans carafe (24/12 : on leur
+      // prêtait des notes de brioche). Leurs grands crus, eux, gagnent à respirer.
+      final vif = ['chablis', 'aligot', 'bouzeron', 'saint-bris'].any((a) => '$app $name'.contains(a)) &&
+          !RegExp(r'grand cru|premier cru|1er cru').hasMatch('$app $name');
+      final isRichWhite = !vif &&
+          (reg.contains('bourgogne') ||
+              reg.contains('burgundy') ||
+              reg.contains('rhône') ||
+              reg.contains('rhone') ||
+              app.contains('meursault') ||
+              app.contains('montrachet') ||
+              app.contains('corton') ||
+              app.contains('hermitage') ||
+              app.contains('pessac') ||
+              name.contains('chardonnay') ||
+              name.contains('viognier'));
 
       if (isRichWhite) {
         return WineServiceAdvice(
@@ -262,6 +359,18 @@ class WineServiceAdvisor {
 
     // 3. Sparkling / Champagne
     if (type.contains('sparkling') || type.contains('champagne') || type.contains('effervescent') || type.contains('bulles')) {
+      if (age != null && (age >= 8 || '$reg $app'.contains('champagne'))) {
+        return WineServiceAdvice(
+          minTemp: 10,
+          maxTemp: 12,
+          tempLabel: '10°C - 12°C',
+          carafeMinutes: 0,
+          carafeLabel: trSi(isFr, 'Service direct frais', 'Direct chilled service'),
+          decantingAdvice: trSi(isFr, 'Un peu moins froid qu\'un brut sans année : trop glacé, il cache ses arômes.', 'Slightly less cold than a non-vintage brut: iced, it hides its aromas.'),
+          glasswareType: trSi(isFr, 'Verre tulipe à Champagne (éviter les flûtes trop étroites ou coupes)', 'Champagne tulip glass (avoid overly narrow flutes or saucers)'),
+          detailedTip: trSi(isFr, 'Pour un grand millésimé vineux, servez plutôt à 10-11°C pour révéler toute son ampleur.', 'For a rich vintage Champagne, serve slightly warmer at 10-11°C to unlock full complexity.'),
+        );
+      }
       return WineServiceAdvice(
         minTemp: 8,
         maxTemp: 10,
@@ -285,20 +394,6 @@ class WineServiceAdvisor {
         decantingAdvice: trSi(isFr, 'Servir bien frais directement au seau à glace.', 'Serve well chilled directly from the wine bucket.'),
         glasswareType: trSi(isFr, 'Verre à vin blanc universel', 'Universal white wine glass'),
         detailedTip: trSi(isFr, 'Idéal pour préserver le croquant du fruit et la vivacité florale.', 'Ideal to preserve crisp berry fruit and floral brightness.'),
-      );
-    }
-
-    // 5. Sweet / Fortified (Sauternes, Port, Tokaji)
-    if (type.contains('sweet') || type.contains('liquoreux') || type.contains('porto') || type.contains('fortified')) {
-      return WineServiceAdvice(
-        minTemp: 7,
-        maxTemp: 9,
-        tempLabel: '7°C - 9°C',
-        carafeMinutes: 15,
-        carafeLabel: trSi(isFr, '15 min d\'aération fraîche', '15 min cool aeration'),
-        decantingAdvice: trSi(isFr, 'Servir très frais. Le froid compense la richesse en sucres et sublime la fraîcheur acidulée.', 'Serve very cold. Chill balances residual sweetness and brings forward refreshing acidity.'),
-        glasswareType: trSi(isFr, 'Petit verre tulipe ou verre à digestif', 'Small tulip or dessert wine glass'),
-        detailedTip: trSi(isFr, 'Laissez le vin tempérer lentement dans le verre pour libérer les arômes de miel, d\'abricot et d\'épices.', 'Let wine warm gently in the glass to release intoxicating aromas of honey, candied apricot, and saffron.'),
       );
     }
 

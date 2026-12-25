@@ -5,6 +5,7 @@ import '../../domain/bottle.dart';
 import '../../domain/cellar_furniture.dart';
 import '../shelf_grid_view_sheet.dart';
 import '../../../../shared/utils/langue.dart';
+import '../../../../shared/utils/accent_lisible.dart';
 
 /// A visual and written representation of a bottle's location in cellar furniture.
 /// Supports both rigid grid racks (with slot codes like A7) and loose cupboards
@@ -92,7 +93,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF8B1E3F).withValues(alpha: 0.12),
-                      foregroundColor: const Color(0xFF8B1E3F),
+                      foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
                     ),
                     onPressed: () async {
                       await ShelfGridViewSheet.show(
@@ -157,7 +158,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final String furnitureName = furniture?.name ?? (bottle.rack != null ? (trSi(isFr, 'Casier {rack}', 'Rack {rack}', {'rack': bottle.rack})) : (trSi(isFr, 'Emplacement en cave', 'Cellar location')));
+    final String furnitureName = furniture?.name ?? (bottle.rack != null ? Bottle.nomDuCasier(bottle.rack!, isFr) : (trSi(isFr, 'Emplacement en cave', 'Cellar location')));
     final String shapeTypeLabel = furniture != null ? furniture.getShapeTypeName(isFr) : (trSi(isFr, 'Emplacement manuel', 'Manual location'));
 
     String detailedLocationText = '';
@@ -463,7 +464,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
                   child: Text(
                     String.fromCharCode(65 + c),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 );
               }),
@@ -482,7 +483,7 @@ class FurnitureGraphicCard extends ConsumerWidget {
                     child: Text(
                       '${r + 1}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                   ...List.generate(furniture.columns, (c) {

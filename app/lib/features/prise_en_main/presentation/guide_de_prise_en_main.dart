@@ -250,7 +250,7 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
               ],
             ),
           ),
-        // Fidèle à l'app (03/12) : on note un vin en ouvrant une bouteille de sa cave, ou par « Noter un vin »
+        // Fidèle à l'app (03/12) : on note un vin en ouvrant une bouteille de sa cave, ou par « Une bouteille »
         // pour un vin bu ailleurs ; la dégustation demande un visage (les mêmes cinq, les mêmes mots), puis
         // une note sur 10 que le visage préremplit.
         4 => _page(
@@ -258,8 +258,8 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
             emoji: '📓',
             titre: tr('Noter un vin', 'Rate a wine'),
             texte: tr(
-                'Après une bouteille de votre cave, ou un vin bu ailleurs (« Noter un vin », dans Ce soir), Chatmelier demande votre ressenti : un visage, puis une note sur 10. Votre palais apprend, et les conseils vous ressemblent de plus en plus.',
-                'After a bottle from your cellar, or a wine had elsewhere (“Rate a wine”, in Tonight), Chatmelier asks how you felt: a face, then a score out of 10. Your palate learns, and the advice fits you better and better.'),
+                'Après une bouteille de votre cave, ou un vin bu ailleurs (« Une bouteille », dans Ce soir), Chatmelier demande votre ressenti : un visage, puis une note sur 10. Votre palais apprend, et les conseils vous ressemblent de plus en plus.',
+                'After a bottle from your cellar, or a wine had elsewhere (“A bottle”, in Tonight), Chatmelier asks how you felt: a face, then a score out of 10. Your palate learns, and the advice fits you better and better.'),
             enfant: Builder(builder: (context) {
               final mots = TastingQuestionnaireResult.getEmojiDescriptions(AppLocalizations.of(context));
               return Wrap(
@@ -276,7 +276,7 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
                             i,
                             tr('{visage} : {note} / 10. Dans l\'app, le curseur l\'affine au demi-point ; ici, rien n\'est écrit dans votre journal.',
                                 '{visage}: {note} / 10. In the app, the slider fine-tunes it by half a point; here, nothing is written to your journal.',
-                                {'visage': mots[i], 'note': TastingQuestionnaireResult.notesDesVisages[i].toStringAsFixed(1)})),
+                                {'visage': mots[i], 'note': aUneDecimale(TastingQuestionnaireResult.notesDesVisages[i])})),
                         child: SizedBox(
                           width: 58,
                           child: Column(

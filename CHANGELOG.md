@@ -2,6 +2,32 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.32.0+109] — 2026-12-24 — Vos courbes de goût, la recherche dans « Ce soir », et toute une cave importée d'un fichier
+
+> Maquettes choisies par Flavien le 24/12 : une courbe par trait à la place du radar, et « Ce soir » qui commence par une recherche.
+> L'import d'une liste est refait le même jour : celle d'un testeur, un vrai fichier de tableur, n'avait pas été lue.
+
+### 🍷 Ce qui change pour vous
+- **Vos courbes de goût** : une courbe par trait (corps, tanins, boisé, fraîcheur, évolution, sucre). Plus c'est haut, plus vous aimez ; des goûts larges dessinent un plateau ; pâle, c'est encore une supposition. Les vins que vous avez notés s'y posent, et les mêmes courbes servent pour un ami, une table et la page web des invités.
+- **Chercher un vin** en haut de « Ce soir » : un vin, un domaine, une appellation ou un cépage. Votre cave, votre journal et vos envies répondent d'abord, puis des milliers de vins connus, même sans réseau ; la fiche dit s'il est pour vous.
+- **Importer toute une cave** : un fichier Excel, LibreOffice, Google Sheets ou CSV, ou une liste collée, est lu en entier et toutes feuilles comprises. L'app reconnaît les colonnes, retrouve domaine, appellation, région et couleur, puis montre tout avant de ranger ; ce dont elle doute, elle le demande. Cinq cents vins entrent en quelques secondes, et un import se retire d'un geste.
+- **« Ce soir » plus simple** : une bouteille, une carte des vins, votre plat, à plusieurs. Les cartes déjà lues se rouvrent sans rescanner.
+- **Un vin sans millésime** donne sa garde habituelle et propose de préciser l'année.
+- **Plus juste au service** : un chablis ou un aligoté se sert frais et sans carafe ; les appellations de rosé et de blanc gardent leur couleur ; les cépages portent celle de leur raisin.
+- **Un seul minuteur, un seul conseil** : le temps de carafe est le même partout, le minuteur de fraîcheur continue quand on ferme sa page, et les temps au réfrigérateur ou au seau suivent des mesures publiées (ils étaient deux à trois fois trop courts).
+- **Les bandeaux se ferment** : seuls, ou d'une croix.
+- **Lisible en clair comme en sombre** : prix, domaines, notes, étiquettes, liens et boutons ; sur une carte des vins, le nom s'affiche en entier. La table reste sombre pour tout le monde.
+- **Espagnol et italien** : l'app tutoie partout (43 phrases reprises).
+
+### 🔧 Sous le capot
+- `CourbeDeGout` (domaine) remplace les trois radars du palais ; le radar d'un vin seul reste dans le comparatif.
+- `RechercheDeVin` : cave, journal, envies, `VinsConnus`, appellations et domaines du Carnet Terroir, sans appel réseau ; route `/recherche`, traces `recherche_vin` et `recherche_fiche`.
+- `LecteurDeClasseur` (xlsx, ods, xls en HTML ou XML, csv, texte) et `ListeDeCave` lisent la liste sur l'appareil ; le serveur ne voit plus que les lignes restées sans vin, sur demande. L'ancien lecteur ne reconnaissait les textes d'un tableur que si `r` précédait `t` dans chaque case, ce que ni Excel, ni LibreOffice, ni Google n'écrivent.
+- `rangerUnLot` : cinquante fiches et cinquante bouteilles par envoi, sans doublon si le même lot repart.
+- `toutesLesLignes` : la cave, l'export et le choix d'une bouteille se lisent page par page ; au-delà de mille lignes, le serveur coupait sans le dire.
+- `WineServiceAdvisor.pour` : la seule source du service (température, carafe, verre), d'après la garde du vin ; `WineThermalEngine` s'y accorde.
+- `accentLisible` et `AppTheme` : quatre et demi de contraste au moins pour un texte de couleur, dans les deux thèmes, vérifié par des essais. Mesuré sur 32 écrans : les prix d'une carte étaient à 1,8 en sombre, ceux de la cave à 1,7 en clair.
+
 ## [v1.31.0+108] — 2026-12-24 — L'app s'ouvre sans réseau, et demande quand elle ne sait pas
 
 > Retours du 22 et du 23/12 : démarrage lent et écrans vides sans réseau, blanc lu rosé, vin choisi à la carte sans moyen de le dire.

@@ -22,30 +22,18 @@ import '../domain/v3/familles_v3.dart';
 import '../domain/v3/modele_palais_v3.dart';
 import '../domain/v3/poles_de_plaisir.dart';
 import 'widgets/bouteilles_qui_apprendraient.dart';
-import 'widgets/radar_du_palais.dart';
-import 'widgets/radar_legende.dart';
-import 'widgets/wine_taste_radar_chart.dart';
+import 'widgets/choix_de_famille.dart';
+import 'widgets/courbes_de_gout.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider, vinsGoutesDUnAmiProvider;
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/utils/usage.dart';
 import '../../cellar/data/favorite_wines_service.dart';
-
-/// 🎨 Distinct Vibrant Color Palette for Multi-Guest Overlays
-const List<Color> kRadarPalette = [
-  Color(0xFF8B1E3F), // Wine Burgundy (Primary / Moi)
-  Color(0xFFD4AF37), // Gold
-  Color(0xFF2E7D32), // Emerald Green
-  Color(0xFF1E88E5), // Royal Blue
-  Color(0xFFFB8C00), // Amber Orange
-  Color(0xFF8E24AA), // Deep Purple
-  Color(0xFF00ACC1), // Cyan
-  Color(0xFFD81B60), // Rose Pink
-];
 
 enum RadarViewMode {
   individual,
@@ -87,8 +75,6 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   /// La famille regardée (V2.6 → V4) : celle qu'on a choisie, sinon la mieux connue du palais affiché.
   String? _famille;
 
-  /// Index du pôle multimodal sélectionné dans les Facettes du palais (`null` = tous les pôles).
-  int? _poleSelectionne;
   String _familleDe(TasteProfile p) => _famille ?? p.familleDominante;
 
   String _familleV2De(TasteProfile p) {
@@ -103,10 +89,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           famillesV3: famillesV3,
           onChanged: (f) {
             HapticFeedback.selectionClick();
-            setState(() {
-              _famille = f;
-              _poleSelectionne = null;
-            });
+            setState(() => _famille = f);
           },
         ),
       );
@@ -166,8 +149,8 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    // Effet de bord : réaligne l'inventaire de cépages sur la cave avant de dessiner le
-    // radar, qui pondère cet inventaire. Sans cet appel, `cellarGrapes` restait vide et
+    // Effet de bord : réaligne l'inventaire de cépages sur la cave avant de dessiner les
+    // courbes, qui pondèrent cet inventaire. Sans cet appel, `cellarGrapes` restait vide et
     // toute une branche du calcul ne s'exécutait jamais.
     ref.watch(cellarGrapeSyncProvider);
     ref.watch(zonesDuPalaisSyncProvider);
@@ -242,7 +225,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                         color: const Color(0xFF8B1E3F).withAlpha(30),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.radar, color: Color(0xFF8B1E3F), size: 22),
+                      child: Icon(Icons.area_chart_outlined, color: accentLisible(context, const Color(0xFF8B1E3F)), size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -250,12 +233,12 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('Radar des goûts', 'Taste radar'),
+                            tr('Courbes de goût', 'Taste curves'),
                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            tr('Profils gustatifs de vous et vos invités', 'Taste profiles of you and your guests'),
-                            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                            tr('Plus c\'est haut, plus vous aimez', 'The higher, the more you like it'),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -278,22 +261,15 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SegmentedButton<RadarViewMode>(
+                  // Sans icônes ni coche : « Comparaison » se coupait en deux sur un téléphone de 390 points.
+                  showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(
-                      value: RadarViewMode.individual,
-                      icon: const Icon(Icons.person, size: 16),
-                      label: Text(tr('Individuel', 'Individual'), style: const TextStyle(fontSize: 12)),
-                    ),
-                    ButtonSegment(
-                      value: RadarViewMode.overlay,
-                      icon: const Icon(Icons.layers, size: 16),
-                      label: Text(tr('Ensemble', 'Together'), style: const TextStyle(fontSize: 12)),
-                    ),
-                    ButtonSegment(
-                      value: RadarViewMode.comparison,
-                      icon: const Icon(Icons.compare_arrows, size: 16),
-                      label: Text(tr('Comparaison', 'Comparison'), style: const TextStyle(fontSize: 12)),
-                    ),
+                    for (final (mode, nom) in [
+                      (RadarViewMode.individual, tr('Individuel', 'Individual')),
+                      (RadarViewMode.overlay, tr('Ensemble', 'Together')),
+                      (RadarViewMode.comparison, tr('Comparaison', 'Comparison')),
+                    ])
+                      ButtonSegment(value: mode, label: FittedBox(fit: BoxFit.scaleDown, child: Text(nom, style: const TextStyle(fontSize: 13)))),
                   ],
                   selected: {_mode},
                   onSelectionChanged: (set) {
@@ -367,9 +343,11 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     final poles = (currentProfile.isPrimary && modeleV3 != null)
         ? modeleV3.polesDeFamille(familleV3Enum)
         : const <PoleDePlaisir>[];
-    final poleActifIdx = (_poleSelectionne != null && _poleSelectionne! < poles.length) ? _poleSelectionne : null;
-    final couleur = kRadarPalette[profiles.indexOf(currentProfile) % kRadarPalette.length];
-    final carte = estFamilleV3Dediee ? null : _carteDe(currentProfile, familleV2);
+    final couleur = CouleursDesConvives.de(context, profiles.indexOf(currentProfile));
+    // Les rosés, les bulles, les doux, et les blancs quand on les en sépare : leurs vins à eux seuls.
+    final aPart = estFamilleV3Dediee || blancsSeparesV3;
+    final carte = _carteDe(currentProfile, familleV2, seulement: aPart ? familleV3Enum : null, palais: aPart ? palais : null);
+    final jeu = JeuDeCourbes.duProfil(currentProfile, familleV2, nom: currentProfile.name, couleur: couleur, carte: carte, palais: aPart ? palais : null);
 
     return Column(
       children: [
@@ -383,7 +361,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
             itemBuilder: (context, index) {
               final p = profiles[index];
               final isSelected = p.id == currentProfile.id;
-              final color = kRadarPalette[index % kRadarPalette.length];
+              final color = CouleursDesConvives.de(context, index);
 
               return FilterChip(
                 avatar: CircleAvatar(
@@ -397,10 +375,10 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                 label: Text(_profileLabel(p)),
                 selected: isSelected,
                 selectedColor: color.withAlpha(40),
-                checkmarkColor: color,
+                showCheckmark: false,
                 labelStyle: TextStyle(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? color : null,
+                  color: isSelected ? accentLisible(context, color) : null,
                 ),
                 onSelected: (val) {
                   HapticFeedback.selectionClick();
@@ -419,16 +397,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               onPressed: () => _retirer(currentProfile),
             ),
           ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            _choixDeFamille(famille, famillesV3: ongletsV3),
-            // La même bascule que le radar de la table (03/12) : la forme d'abord, le détail sur demande.
-            ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
-          ],
-        ),
+        _choixDeFamille(famille, famillesV3: ongletsV3),
         const SizedBox(height: 10),
         // À quel point ce palais est connu (Flavien, 24/10).
         Center(
@@ -438,62 +407,31 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                 : tr('Palais des {famille} connu à {n} %', 'Your palate for {famille}: {n}% known',
                     {'famille': MotsDuPalais.familleAuPluriel(famille), 'n': (palais.connaissance * 100).round()}),
             key: const Key('palais_connu_a'),
-            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: couleur),
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: accentLisible(context, couleur)),
           ),
+        ),
+        const SizedBox(height: 14),
+
+        // Les courbes de goût (24/12, à la place du radar et de ses tuiles) : une par axe, pleine largeur. Toucher
+        // une courbe : ce que les vins goûtés en disent. Aimer deux styles s'y voit, sans moyenne au milieu.
+        CourbesDeGout(
+          jeux: [jeu],
+          avecNombreDeVins: true,
+          surAxe: carte == null
+              ? null
+              : (axe) {
+                  final deLaCarte = carte[axe];
+                  if (deLaCarte == null) return;
+                  Usage.trace('carte_des_gouts_axe');
+                  DetailDeLAxeSheet.show(context, deLaCarte, couleur, courbe: jeu.courbes[axe], modifiable: currentProfile.isPrimary);
+                },
         ),
         const SizedBox(height: 10),
-
-        // Radar Chart. Si l'utilisateur a plusieurs pôles de plaisir distincts (ex. sans bois ET très boisé),
-        // la vue simple superpose ses facettes (ou isole la facette choisie) au lieu d'écraser une moyenne au milieu.
-        Center(
-          child: WineTasteRadarChart(
-            size: 270,
-            customAxisLabels: RadarDuPalais.libelles(familleV2),
-            datasets: [
-              if (poleActifIdx != null && modeleV3 != null)
-                RadarDuPalais.depuisPalais(
-                  modeleV3.palaisDuPole(poles[poleActifIdx]),
-                  label: poles[poleActifIdx].libelle,
-                  color: kRadarPalette[(poleActifIdx + 1) % kRadarPalette.length],
-                  avecConfiance: false,
-                )
-              else if (!_detaillee && poles.length >= 2 && modeleV3 != null)
-                for (var i = 0; i < poles.length; i++)
-                  RadarDuPalais.depuisPalais(
-                    modeleV3.palaisDuPole(poles[i]),
-                    label: poles[i].libelle,
-                    color: i == 0 ? couleur : kRadarPalette[i % kRadarPalette.length],
-                    avecConfiance: false,
-                  )
-              else if (estFamilleV3Dediee)
-                RadarDuPalais.depuisPalais(palais, label: currentProfile.name, color: couleur, avecConfiance: _detaillee)
-              else
-                (_detaillee
-                    ? RadarDuPalais.jeu(currentProfile, familleV2, label: currentProfile.name, color: couleur, carte: carte)
-                    : RadarDuPalais.forme(currentProfile, familleV2, label: currentProfile.name, color: couleur)),
-            ],
-            // Toucher un axe ouvre son détail, comme sa tuile plus bas (audit 1.3).
-            surAxe: (i) {
-              final axes = AxesDuPalais.duRadar(familleV2);
-              if (i >= axes.length) return;
-              final deLaCarte = carte?[axes[i]];
-              if (deLaCarte == null || deLaCarte.vins.isEmpty) return;
-              Usage.trace('carte_des_gouts_axe');
-              DetailDeLAxeSheet.show(context, deLaCarte, couleur, modifiable: currentProfile.isPrimary);
-            },
-          ),
-        ),
+        Align(alignment: Alignment.centerLeft, child: LegendeDesCourbes(jeux: [jeu])),
         if (poles.length >= 2) ...[
-          const SizedBox(height: 10),
-          _facettesDuPalais(theme, isDark, poles, couleur, poleActifIdx),
+          const SizedBox(height: 14),
+          _stylesFavoris(theme, isDark, poles),
         ],
-        const SizedBox(height: 6),
-        if (_detaillee && !estFamilleV3Dediee)
-          LegendeDuRadar(
-            color: couleur,
-            plages: RadarDuPalais.aDesPlages(currentProfile, familleV2),
-            densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
-          ),
         const SizedBox(height: 20),
 
         // Proposition d'assouplissement d'une aversion contredite par ≥ 3 vins appréciés (Palais V3).
@@ -502,62 +440,13 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
           const SizedBox(height: 16),
         ],
 
-        // Les bouteilles de la cave qui trancheraient ce que le radar devine (V2.5 · F3).
+        // Les bouteilles de la cave qui trancheraient ce que les courbes devinent (V2.5 · F3).
         if (!estFamilleV3Dediee)
           BouteillesQuiApprendraient(
             profil: currentProfile,
             couleur: couleur,
             famille: familleV2,
           ),
-
-        // Le détail des axes de la famille (V2.6 : cinq par famille, et non huit). Avec la
-        // carte des goûts, chaque tuile dit ce qui plaît (« 1–4 · 7–9 »), et s'ouvre sur ce
-        // que les vins goûtés en disent.
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Le palais des {famille}, axe par axe', 'The {famille} palate, axis by axis',
-                  {'famille': MotsDuPalais.familleAuPluriel(famille)}),
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            // Des tuiles à leur hauteur naturelle (03/12) : la grille au rapport fixe (2,6) coupait les
-            // libellés en grands caractères.
-            LayoutBuilder(builder: (context, contraintes) {
-              final largeur = (contraintes.maxWidth - 10) / 2;
-              final tuiles = <Widget>[
-                for (final axe in AxesDuPalais.duRadar(familleV2))
-                  if (carte?[axe] case final deLaCarte? when deLaCarte.vins.isNotEmpty)
-                    _buildMetricTile(
-                      AxesDuPalais.nom(axe),
-                      palais.valeur(axe),
-                      _iconeDe(axe),
-                      _couleurDe(axe),
-                      vins: deLaCarte.vins.length,
-                      plages: deLaCarte.plagesEnBref,
-                      onTap: () {
-                        Usage.trace('carte_des_gouts_axe');
-                        DetailDeLAxeSheet.show(context, deLaCarte, couleur, modifiable: currentProfile.isPrimary);
-                      },
-                    )
-                  else
-                    _buildMetricTile(
-                      AxesDuPalais.nom(axe),
-                      palais.valeur(axe),
-                      _iconeDe(axe),
-                      _couleurDe(axe),
-                      observations: estFamilleV3Dediee
-                          ? (modeleV3?.comptesParFamille[familleV3Enum] ?? 0)
-                          : currentProfile.observationsSur(familleV2, axe),
-                      bout: _boutDe(axe, palais.valeur(axe)),
-                    ),
-              ];
-              return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in tuiles) SizedBox(width: largeur, child: t)]);
-            }),
-          ],
-        ),
-        const SizedBox(height: 20),
 
         // Critique jumeau (corrélation Spearman sur ≥ 5 vins communs, Palais V3/V4).
         if (currentProfile.isPrimary && critiques.any((c) => c.estJumeau)) ...[
@@ -572,7 +461,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         ],
 
         // Ce que la carte propose de goûter (28/10) : là où elle ne sait pas encore.
-        // « À goûter pour préciser votre carte » : pour la sienne seulement (03/12), pas sur le radar d'un ami.
+        // « À goûter pour préciser votre carte » : pour la sienne seulement (03/12), pas sur celle d'un ami.
         if (carte != null && currentProfile.isPrimary) _aExplorer(theme, familleV2, couleur),
 
         // Les arômes : des étiquettes, plus des axes (V2.6). La minéralité en est une.
@@ -694,17 +583,11 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     );
   }
 
-  /// Carte « Votre critique jumeau » quand ≥ 5 vins communs donnent une corrélation Spearman ≥ 0,45.
-  /// Carte « Facettes de votre palais » (Palais V4) affichée dès ≥ 2 pôles de plaisir distincts.
-  Widget _facettesDuPalais(
-    ThemeData theme,
-    bool isDark,
-    List<PoleDePlaisir> poles,
-    Color couleurPrincipale,
-    int? actifIdx,
-  ) {
+  /// Ses styles favoris dans la famille (Palais V4), dès qu'elle en a deux de distincts : chacun en mots, avec les vins
+  /// qui le montrent. Les courbes, elles, disent axe par axe ce qui plaît.
+  Widget _stylesFavoris(ThemeData theme, bool isDark, List<PoleDePlaisir> poles) {
     return Container(
-      key: const ValueKey('facettes-du-palais'),
+      key: const ValueKey('styles-favoris'),
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -716,47 +599,17 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr(
-              'Vos {n} styles favoris dans cette famille',
-              'Your {n} favourite styles in this family',
-              {'n': poles.length},
-            ),
+            tr('Vos {n} styles favoris dans cette famille', 'Your {n} favourite styles in this family', {'n': poles.length}),
             style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              ChoiceChip(
-                label: Text(tr('Tous', 'All'), style: const TextStyle(fontSize: 12)),
-                selected: actifIdx == null,
-                onSelected: (_) => setState(() => _poleSelectionne = null),
-                visualDensity: VisualDensity.compact,
+          for (final p in poles) ...[
+            const SizedBox(height: 8),
+            Text(p.libelle, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3)),
+            if (p.exemples.isNotEmpty)
+              Text(
+                tr('Repères : {ex}', 'Examples: {ex}', {'ex': p.exemples.join(' · ')}),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.3),
               ),
-              for (var i = 0; i < poles.length; i++)
-                ChoiceChip(
-                  avatar: CircleAvatar(
-                    radius: 5,
-                    backgroundColor: i == 0 ? couleurPrincipale : kRadarPalette[i % kRadarPalette.length],
-                  ),
-                  label: Text(poles[i].libelle, style: const TextStyle(fontSize: 12)),
-                  selected: actifIdx == i,
-                  onSelected: (_) => setState(() => _poleSelectionne = actifIdx == i ? null : i),
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
-          if (actifIdx != null && poles[actifIdx].exemples.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              tr(
-                'Repères : {ex}',
-                'Examples: {ex}',
-                {'ex': poles[actifIdx].exemples.join(' · ')},
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
           ],
         ],
       ),
@@ -853,7 +706,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               'Basé sur vos notes communes avec les guides œnologiques :',
               'Based on your shared ratings with wine critics:',
             ),
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
           for (final j in jumeaux)
@@ -880,15 +733,14 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     );
   }
 
-  /// Vue simple (par défaut) ou détaillée (03/12).
-  bool _detaillee = false;
-
-  /// La carte des goûts d'une famille, calculée une fois par journal, profil et famille.
-  (Object?, Object?, Object?, Object?, String, Map<String, AxeDeLaCarte>)? _carte;
+  /// Sa carte des goûts, calculée une fois par journal, profil et famille.
+  (Object?, Object?, Object?, Object?, Object?, String, FamilleV3?, Map<String, AxeDeLaCarte>)? _carte;
 
   /// Sa carte des goûts, tirée du journal ; pour un ami, de ses vins goûtés que le serveur partage entre
   /// amis (03/12) ; nulle pour un proche sans compte (ses notes ne sont nulle part).
-  Map<String, AxeDeLaCarte>? _carteDe(TasteProfile profil, String famille) {
+  ///
+  /// [seulement] : les vins d'une seule des cinq familles du palais, avec le [palais] appris d'elle.
+  Map<String, AxeDeLaCarte>? _carteDe(TasteProfile profil, String famille, {FamilleV3? seulement, PalaisDeFamille? palais}) {
     if (!profil.isPrimary) {
       final compte = profil.friendUserId;
       if (compte == null || compte.isEmpty) return null;
@@ -898,17 +750,21 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
     final corrections = ref.watch(correctionsDeLaCarteProvider).valueOrNull ?? const <String, Map<String, double>>{};
     final favoris = ref.watch(favoriteWineIdsProvider);
+    final modele = seulement == null ? null : ref.watch(modelePalaisV3Provider);
     final deja = _carte;
     if (deja != null &&
         identical(deja.$1, journal) &&
         identical(deja.$2, profil) &&
         identical(deja.$3, corrections) &&
         identical(deja.$4, favoris) &&
-        deja.$5 == famille) {
-      return deja.$6;
+        identical(deja.$5, modele) &&
+        deja.$6 == famille &&
+        deja.$7 == seulement) {
+      return deja.$8;
     }
-    return (_carte = (journal, profil, corrections, favoris, famille,
-        CarteDesGouts.pour(profil, famille, journal, corrections: corrections, favoris: favoris))).$6;
+    return (_carte = (journal, profil, corrections, favoris, modele, famille, seulement,
+        CarteDesGouts.pour(profil, famille, journal,
+            corrections: corrections, favoris: favoris, seulement: seulement, palais: palais))).$8;
   }
 
   /// Jusqu'à trois vins de votre cave à goûter pour préciser la carte : ils devraient
@@ -957,139 +813,26 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     );
   }
 
-  /// [observations] : dégustations qui ont renseigné cet axe. Sous cinq, la valeur est
-  /// devinée et le dit (mêmes seuils que le radar).
-  Widget _buildMetricTile(String label, double value, IconData icon, Color color,
-      {int? observations, String? bout, int? vins, String? plages, VoidCallback? onTap}) {
-    final devine = observations != null && observations < 5;
-    final tuile = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withAlpha(15),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withAlpha(50)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  bout == null ? label : '$label · $bout',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      // Avec la carte des goûts, ce qui plaît (« 1–4 · 7–9 ») plutôt qu'un point.
-                      plages ?? '${value.toStringAsFixed(1)} / 10',
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.bold, color: devine ? color.withAlpha(150) : color),
-                    ),
-                    if (vins != null) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          vins == 1 ? tr('1 vin', '1 wine') : tr('{n} vins', '{n} wines', {'n': vins}),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: Colors.grey),
-                        ),
-                      ),
-                    ],
-                    if (observations != null) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(context)?.radarAxisTastings(observations) ??
-                              (observations == 0 ? '?' : '$observations'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey,
-                            fontStyle: devine ? FontStyle.italic : FontStyle.normal,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: color.withAlpha(160)),
-        ],
-      ),
-    );
-    if (onTap == null) return tuile;
-    return InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: tuile);
-  }
-
-  static IconData _iconeDe(String axe) => switch (axe) {
-        AxesDuPalais.fraicheur => Icons.bolt_rounded,
-        AxesDuPalais.douceur => Icons.water_drop_outlined,
-        AxesDuPalais.corps => Icons.fitness_center_rounded,
-        AxesDuPalais.tanins => Icons.grain_rounded,
-        AxesDuPalais.boise => Icons.forest_rounded,
-        _ => Icons.hourglass_bottom_rounded,
-      };
-
-  static Color _couleurDe(String axe) => switch (axe) {
-        AxesDuPalais.fraicheur => const Color(0xFF1E88E5),
-        AxesDuPalais.douceur => const Color(0xFFD4A017),
-        AxesDuPalais.corps => const Color(0xFF8B1E3F),
-        AxesDuPalais.tanins => const Color(0xFF795548),
-        AxesDuPalais.boise => const Color(0xFF8D6E63),
-        _ => const Color(0xFF6D4C9F),
-      };
-
-  /// Le bout de l'axe vers lequel penche la valeur, ou rien au milieu.
-  static String? _boutDe(String axe, double v) {
-    final (bas, haut) = AxesDuPalais.bouts(axe);
-    if (v >= 6.5) return haut;
-    if (v <= 3.5) return bas;
-    return null;
-  }
-
   // =========================================================================
   // MODE 2: OVERLAY (TOUS LES CONVIVES SUPERPOSÉS)
   // =========================================================================
   Widget _buildOverlayView(ThemeData theme, bool isDark, List<TasteProfile> profiles) {
     final famille = _familleV2De(profiles.firstWhere((p) => p.isPrimary, orElse: () => profiles.first));
-    final datasets = <RadarChartDataset>[];
-    for (int i = 0; i < profiles.length; i++) {
-      final p = profiles[i];
-      final isVis = _overlayVisibility[p.id] ?? true;
-      datasets.add(RadarDuPalais.jeu(
-        p,
-        famille,
-        label: p.name,
-        color: kRadarPalette[i % kRadarPalette.length],
-        isVisible: isVis,
-        avecConfiance: false,
-      ));
-    }
+    final affiches = [
+      for (final (i, p) in profiles.indexed)
+        if (_overlayVisibility[p.id] ?? true)
+          JeuDeCourbes.duProfil(p, famille,
+              nom: p.isPrimary ? tr('Moi', 'Me') : p.name, couleur: CouleursDesConvives.de(context, i), carte: _carteDe(p, famille)),
+    ];
 
     return Column(
       children: [
         _choixDeFamille(famille),
         const SizedBox(height: 16),
-        // Multi-layer Radar Chart
-        Center(
-          child: WineTasteRadarChart(
-            size: 280,
-            customAxisLabels: RadarDuPalais.libelles(famille),
-            datasets: datasets,
-          ),
-        ),
+        // Un trait par personne ; en doré, ce qui plaît à tous.
+        CourbesDeGout(jeux: affiches),
+        const SizedBox(height: 10),
+        LegendeDesCourbes(jeux: affiches),
         const SizedBox(height: 20),
 
         // Interactive Legend & Visibility Toggles
@@ -1109,7 +852,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                 children: [
                   Text(
                     tr('Convives affichés ({n}/{total})', 'Guests shown ({n}/{total})',
-                        {'n': datasets.where((d) => d.isVisible).length, 'total': profiles.length}),
+                        {'n': affiches.length, 'total': profiles.length}),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   TextButton.icon(
@@ -1137,7 +880,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                 children: profiles.asMap().entries.map((entry) {
                   final idx = entry.key;
                   final p = entry.value;
-                  final color = kRadarPalette[idx % kRadarPalette.length];
+                  final color = CouleursDesConvives.de(context, idx);
                   final isVis = _overlayVisibility[p.id] ?? true;
 
                   return FilterChip(
@@ -1152,10 +895,10 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                     label: Text(_profileLabel(p)),
                     selected: isVis,
                     selectedColor: color.withAlpha(35),
-                    checkmarkColor: color,
+                    showCheckmark: false,
                     labelStyle: TextStyle(
                       fontWeight: isVis ? FontWeight.bold : FontWeight.normal,
-                      color: isVis ? color : null,
+                      color: isVis ? accentLisible(context, color) : null,
                     ),
                     onSelected: (val) {
                       HapticFeedback.selectionClick();
@@ -1181,7 +924,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  tr('Astuce Sommelier : Les zones où les polygones se chevauchent représentent le profil de vin idéal qui plaira à toute la table.', 'Sommelier Tip: Overlapping polygon zones represent the ideal wine profile that will please everyone at the table.'),
+                  tr('En doré, ce qui plaît à tous : un vin placé là met la table d\'accord.', 'In gold, what everyone likes: a wine placed there suits the whole table.'),
                   style: const TextStyle(fontSize: 12, height: 1.35),
                 ),
               ),
@@ -1226,11 +969,21 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     final p1 = profiles.firstWhere((p) => p.id == _compareProfileId1, orElse: () => profiles.first);
     final p2 = profiles.firstWhere((p) => p.id == _compareProfileId2, orElse: () => profiles[1]);
 
-    final color1 = kRadarPalette[profiles.indexOf(p1) % kRadarPalette.length];
-    final color2 = kRadarPalette[profiles.indexOf(p2) % kRadarPalette.length];
+    final color1 = CouleursDesConvives.de(context, profiles.indexOf(p1));
+    final color2 = CouleursDesConvives.de(context, profiles.indexOf(p2));
 
     final famille = _familleV2De(p1);
     final affinite = AffiniteDesPalais.comparer(p1, p2, famille);
+    final jeux = [
+      for (final (p, c) in [(p1, color1), (p2, color2)])
+        JeuDeCourbes.duProfil(p, famille, nom: p.isPrimary ? tr('Moi', 'Me') : p.name, couleur: c, carte: _carteDe(p, famille)),
+    ];
+    // Les traits où ils se retrouvent, parmi ceux que l'on connaît des deux.
+    final communs = [
+      for (final axe in jeux.first.courbes.keys)
+        if (p1.palaisPour(famille).connait(axe) && p2.palaisPour(famille).connait(axe))
+          if (TerrainCommun.entre(jeux[0].courbes[axe]!, jeux[1].courbes[axe]!).isNotEmpty) MotsDuPalais.nomDe(axe),
+    ];
     final pourcentage = affinite.pourcentage;
 
     return Column(
@@ -1253,7 +1006,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                     items: profiles.map((p) {
                       return DropdownMenuItem(
                         value: p.id,
-                        child: Text(_profileLabel(p), style: TextStyle(fontWeight: FontWeight.bold, color: color1)),
+                        child: Text(_profileLabel(p), style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, color1))),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -1282,7 +1035,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                     items: profiles.map((p) {
                       return DropdownMenuItem(
                         value: p.id,
-                        child: Text(_profileLabel(p), style: TextStyle(fontWeight: FontWeight.bold, color: color2)),
+                        child: Text(_profileLabel(p), style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, color2))),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -1297,28 +1050,19 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         _choixDeFamille(famille),
         const SizedBox(height: 16),
 
-        // Dual Spider Chart
-        Center(
-          child: WineTasteRadarChart(
-            size: 280,
-            customAxisLabels: RadarDuPalais.libelles(famille),
-            datasets: [
-              RadarDuPalais.jeu(p1, famille, label: p1.name, color: color1, avecConfiance: false),
-              RadarDuPalais.jeu(p2, famille, label: p2.name, color: color2, avecConfiance: false),
-            ],
-          ),
-        ),
+        // Deux traits, et en doré ce qui plaît aux deux ; puis la même chose en chiffres (28/10).
+        CourbesDeGout(jeux: jeux),
+        const SizedBox(height: 10),
+        LegendeDesCourbes(jeux: jeux),
         const SizedBox(height: 16),
-
-        // Là où vous vous retrouvez, axe par axe (28/10) : ce qui plaît à l'un et à l'autre.
         Text(tr('Là où vous vous retrouvez', 'Where you meet'),
             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        for (final axe in AxesDuPalais.duRadar(famille))
+        for (final axe in jeux.first.courbes.keys)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Text(
-              TerrainCommun.phrase(axe, p1.palaisPour(famille), p2.palaisPour(famille), _profileLabel(p2),
+              TerrainCommun.phrase(jeux[0].courbes[axe]!, jeux[1].courbes[axe]!, _profileLabel(p2),
                   nomDuPremier: p1.isPrimary ? null : _profileLabel(p1)),
               style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
             ),
@@ -1380,7 +1124,12 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      affinite.phraseEnCommun,
+                      // « Pas de goût franc en commun » contredisait la zone dorée quand les courbes se recoupent.
+                      affinite.enCommun.isEmpty && communs.isNotEmpty
+                          ? (p1.isPrimary || p2.isPrimary
+                              ? tr('Vos goûts se recoupent sur {traits}.', 'Your tastes overlap on {traits}.', {'traits': MotsDuPalais.liste(communs)})
+                              : tr('Leurs goûts se recoupent sur {traits}.', 'Their tastes overlap on {traits}.', {'traits': MotsDuPalais.liste(communs)}))
+                          : affinite.phraseEnCommun,
                       style: const TextStyle(fontSize: 12.5, height: 1.35),
                     ),
                   ),
@@ -1448,7 +1197,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, color)),
       ),
     );
   }

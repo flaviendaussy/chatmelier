@@ -189,7 +189,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Radar des goûts'), findsOneWidget);
+      expect(find.text('Courbes de goût'), findsOneWidget);
       expect(find.text('Individuel'), findsOneWidget);
       expect(find.text('Ensemble'), findsOneWidget);
       expect(find.text('Comparaison'), findsOneWidget);

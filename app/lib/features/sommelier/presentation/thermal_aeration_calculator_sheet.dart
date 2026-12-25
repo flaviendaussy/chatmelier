@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../notifications/data/active_aeration_timer.dart';
+import '../../notifications/presentation/active_aeration_timer_banner.dart';
 import '../../cellar/domain/cellar.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/bottle.dart';
 import '../domain/wine_thermal_engine.dart';
 import '../../../shared/utils/langue.dart';
 
-class ThermalAerationCalculatorSheet extends StatefulWidget {
+class ThermalAerationCalculatorSheet extends ConsumerStatefulWidget {
   final Wine? wine;
   final Bottle? bottle;
   final Cellar? cellar;
@@ -32,81 +36,74 @@ class ThermalAerationCalculatorSheet extends StatefulWidget {
   }
 
   @override
-  State<ThermalAerationCalculatorSheet> createState() => _ThermalAerationCalculatorSheetState();
+  ConsumerState<ThermalAerationCalculatorSheet> createState() => _ThermalAerationCalculatorSheetState();
 }
 
-class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculatorSheet> {
+class _ThermalAerationCalculatorSheetState extends ConsumerState<ThermalAerationCalculatorSheet> {
   late double _bottleTemp;
   double _fridgeTemp = WineThermalEngine.defaultFridgeTemp;
   double _roomTemp = WineThermalEngine.defaultRoomTemp;
   bool _useIceBucket = false;
   bool _showAdvancedSettings = false;
 
-  // Minuteur actif
-  Timer? _countdownTimer;
-  int? _timerSecondsRemaining;
-  bool _timerRunning = false;
+  // Le minuteur est celui de l'app : il continue feuille fermée et téléphone endormi (24/12). Ici, seul l'affichage bat.
+  Timer? _battement;
 
   Wine? get _effectiveWine => widget.wine ?? widget.bottle?.wine;
+
+  String get _nomDuVin => _effectiveWine?.name ?? tr('Bouteille sélectionnée', 'Selected bottle');
+
+  /// Le minuteur en cours, s'il est à ce vin.
+  ActiveAerationTimer? _leMien(ActiveAerationTimer? t) =>
+      t != null && !t.isStale() && t.concerne(bottleId: widget.bottle?.id, wineName: _nomDuVin, vintage: _effectiveWine?.vintage) ? t : null;
 
   @override
   void initState() {
     super.initState();
     // Température initiale réaliste selon la condition de stockage de la cave (12 / 13 / 20 °C).
     _bottleTemp = WineThermalEngine.temperatureInitialePourCave(widget.cellar);
+    _reprendre(ref.read(activeAerationTimerProvider));
+    // Au premier accès, le minuteur se relit sur le téléphone juste après.
+    ref.listenManual(activeAerationTimerProvider, (avant, t) {
+      if (avant == null && t != null && mounted) setState(() => _reprendre(t));
+    });
+    _battement = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _leMien(ref.read(activeAerationTimerProvider)) != null) setState(() {});
+    });
+  }
+
+  /// Rouverte pendant que la bouteille refroidit, la feuille repart de la température où elle en est.
+  void _reprendre(ActiveAerationTimer? t) {
+    final mien = _leMien(t);
+    final maintenant = mien?.temperature();
+    if (mien == null || maintenant == null) return;
+    _bottleTemp = (maintenant * 2).round() / 2;
+    _useIceBucket = mien.genre == GenreDeMinuteur.seau;
+    if (mien.genre == GenreDeMinuteur.refrigerateur) _fridgeTemp = mien.milieu!;
+    if (mien.genre == GenreDeMinuteur.piece) _roomTemp = mien.milieu!;
   }
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
+    _battement?.cancel();
     super.dispose();
   }
 
-  void _startTimer(int minutes) {
-    _countdownTimer?.cancel();
-    setState(() {
-      _timerSecondsRemaining = minutes * 60;
-      _timerRunning = true;
-    });
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_timerSecondsRemaining != null && _timerSecondsRemaining! > 0) {
-        setState(() {
-          _timerSecondsRemaining = _timerSecondsRemaining! - 1;
-        });
-      } else {
-        timer.cancel();
-        setState(() {
-          _timerRunning = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFD4AF37),
-            content: Text(
-              tr('🍷 Température de service atteinte ! Dégustez votre vin.', '🍷 Serving temperature reached! Enjoy your bottle.'),
-              style: const TextStyle(color: Color(0xFF1E1A24), fontWeight: FontWeight.bold),
-            ),
-          ),
-        );
-      }
-    });
-  }
-
-  void _stopTimer() {
-    _countdownTimer?.cancel();
-    setState(() {
-      _timerRunning = false;
-    });
-  }
-
-  String _formatTimer(int totalSeconds) {
-    final minutes = totalSeconds ~/ 60;
-    final seconds = totalSeconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  void _lancer(ThermalPlanResult plan) {
+    HapticFeedback.mediumImpact();
+    unawaited(ref.read(activeAerationTimerProvider.notifier).start(
+          bottleId: widget.bottle?.id,
+          wineName: _nomDuVin,
+          vintage: _effectiveWine?.vintage,
+          durationSeconds: plan.durationMinutes * 60,
+          genre: switch (plan.action) {
+            ThermalAction.putInFridge => GenreDeMinuteur.refrigerateur,
+            ThermalAction.iceBucket => GenreDeMinuteur.seau,
+            _ => GenreDeMinuteur.piece,
+          },
+          depart: plan.initialTemp,
+          milieu: plan.envTemp,
+        ));
   }
 
   @override
@@ -119,7 +116,8 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
       useIceBucket: _useIceBucket,
     );
 
-    final wineTitle = _effectiveWine?.name ?? tr('Bouteille sélectionnée', 'Selected bottle');
+    final wineTitle = _nomDuVin;
+    final minuteur = _leMien(ref.watch(activeAerationTimerProvider));
     final vintage = _effectiveWine?.vintage != null ? '${_effectiveWine!.vintage}' : '';
 
     return Container(
@@ -200,7 +198,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
               padding: const EdgeInsets.all(20),
               children: [
                 // Carte Résumé Recommandation
-                _buildRecommendationCard(plan),
+                _buildRecommendationCard(plan, enCours: minuteur != null),
                 if (plan.warmRoomWarning != null) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -238,8 +236,8 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                 const SizedBox(height: 18),
 
                 // Minuteur actif si lancé
-                if (_timerSecondsRemaining != null) ...[
-                  _buildLiveTimerCard(plan),
+                if (minuteur != null) ...[
+                  _buildLiveTimerCard(minuteur),
                   const SizedBox(height: 18),
                 ],
 
@@ -269,21 +267,24 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                         color: _useIceBucket ? Colors.cyanAccent.withValues(alpha: 0.6) : Colors.white10,
                       ),
                     ),
-                    child: SwitchListTile(
-                      activeThumbColor: Colors.cyanAccent,
-                      title: Row(
-                        children: [
-                          const Icon(Icons.ac_unit_rounded, color: Colors.cyanAccent, size: 20),
-                          const SizedBox(width: 8),
-                          Text(tr('Option Seau à glace express', 'Quick ice bucket'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-                        ],
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        activeThumbColor: Colors.cyanAccent,
+                        title: Row(
+                          children: [
+                            const Icon(Icons.ac_unit_rounded, color: Colors.cyanAccent, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(tr('Option Seau à glace express', 'Quick ice bucket'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600))),
+                          ],
+                        ),
+                        subtitle: Text(
+                          tr('Eau et glaçons : environ quatre fois plus vite qu\'au réfrigérateur', 'Water and ice: about four times faster than the fridge'),
+                          style: const TextStyle(color: Colors.white60, fontSize: 11),
+                        ),
+                        value: _useIceBucket,
+                        onChanged: (val) => setState(() => _useIceBucket = val),
                       ),
-                      subtitle: Text(
-                        tr('Eau + glaçons : refroidissement 4x plus rapide (loi thermique k=0.090)', 'Water + ice: chills 4x faster'),
-                        style: const TextStyle(color: Colors.white60, fontSize: 11),
-                      ),
-                      value: _useIceBucket,
-                      onChanged: (val) => setState(() => _useIceBucket = val),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -312,7 +313,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
     );
   }
 
-  Widget _buildRecommendationCard(ThermalPlanResult plan) {
+  Widget _buildRecommendationCard(ThermalPlanResult plan, {required bool enCours}) {
     IconData actionIcon;
     Color accentColor;
 
@@ -390,26 +391,26 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
           const Divider(color: Colors.white10),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildStatBadge(
                 label: tr('Cible idéale', 'Ideal'),
-                value: '${plan.targetTemp.toStringAsFixed(1)}°C',
+                value: '${auPlusUneDecimale(plan.targetTemp)}°C',
                 color: const Color(0xFFD4AF37),
               ),
               _buildStatBadge(
                 label: tr('Temps requis', 'Time needed'),
-                value: plan.durationMinutes == 0 ? tr('Immédiat', 'Now') : '${plan.durationMinutes} min',
+                value: plan.durationMinutes == 0 ? tr('Immédiat', 'Now') : dureeEnClair(plan.durationMinutes),
                 color: accentColor,
               ),
               _buildStatBadge(
-                label: tr('Carafage', 'Decanting'),
-                value: plan.decantingMinutes == 0 ? tr('Sans', 'None') : '${plan.decantingMinutes} min',
-                color: Colors.pinkAccent,
+                label: tr('Aération', 'Aeration'),
+                value: plan.decantingMinutes == 0 ? tr('Sans', 'None') : dureeEnClair(plan.decantingMinutes),
+                color: const Color(0xFFFF9DBB),
               ),
             ],
           ),
-          if (plan.durationMinutes > 0 && !_timerRunning) ...[
+          if (plan.durationMinutes > 0 && !enCours) ...[
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -422,11 +423,17 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                 ),
                 icon: const Icon(Icons.timer_outlined, size: 20),
                 label: Text(
-                  tr('Lancer le minuteur ({durationMinutes} min)', 'Start the timer ({durationMinutes} min)', {'durationMinutes': plan.durationMinutes}),
+                  tr('Lancer le minuteur ({duree})', 'Start the timer ({duree})', {'duree': dureeEnClair(plan.durationMinutes)}),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                onPressed: () => _startTimer(plan.durationMinutes),
+                onPressed: () => _lancer(plan),
               ),
+            ),
+            RemplaceLeMinuteur(
+              bottleId: widget.bottle?.id,
+              wineName: _nomDuVin,
+              vintage: _effectiveWine?.vintage,
+              couleur: Colors.white70,
             ),
           ],
         ],
@@ -439,24 +446,31 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
     required String value,
     required Color color,
   }) {
-    return Column(
-      children: [
-        Text(
-          label.toUpperCase(),
-          style: const TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.8),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-      ],
+    // Texte agrandi du téléphone : chaque valeur garde son tiers de ligne.
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            label.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 0.8),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildLiveTimerCard(ThermalPlanResult plan) {
-    final isDone = _timerSecondsRemaining == 0;
+  Widget _buildLiveTimerCard(ActiveAerationTimer minuteur) {
+    final fini = minuteur.isFinished();
+    final temperature = minuteur.temperature();
     return Container(
+      key: const ValueKey('minuteur-de-la-feuille'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF22162B),
@@ -465,47 +479,43 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
       ),
       child: Row(
         children: [
-          const Icon(Icons.hourglass_bottom_rounded, color: Color(0xFFD4AF37), size: 30),
+          Icon(fini ? Icons.check_circle_outline : Icons.hourglass_bottom_rounded, color: const Color(0xFFD4AF37), size: 30),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isDone ? tr('Temps écoulé !', 'Time\'s up!') : tr('Minuteur sommelier en cours', 'Sommelier timer running'),
+                  fini ? minuteur.genre.fini : minuteur.genre.enCours,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                 ),
-                Text(
-                  _formatTimer(_timerSecondsRemaining ?? 0),
-                  style: const TextStyle(
-                    color: Color(0xFFD4AF37),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
+                if (!fini)
+                  Text(
+                    minuteur.formattedRemaining(),
+                    style: const TextStyle(
+                      color: Color(0xFFD4AF37),
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.5,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
+                if (fini || temperature != null)
+                  Text(
+                    fini
+                        ? minuteur.genre.consigne
+                        : tr('Environ {t}°C maintenant. Vous pouvez fermer cette page.', 'About {t}°C now. You can close this page.', {'t': temperature!.round()}),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3),
+                  ),
               ],
             ),
           ),
-          IconButton(tooltip: tr('Pause', 'Pause'), 
-            icon: Icon(_timerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill, color: Colors.white),
-            onPressed: () {
-              if (_timerRunning) {
-                _stopTimer();
-              } else if (_timerSecondsRemaining != null && _timerSecondsRemaining! > 0) {
-                _startTimer(_timerSecondsRemaining! ~/ 60);
-              }
-            },
-          ),
-          IconButton(tooltip: tr('Arrêter', 'Stop'), 
-            icon: const Icon(Icons.stop_circle_outlined, color: Colors.redAccent),
-            onPressed: () {
-              _countdownTimer?.cancel();
-              setState(() {
-                _timerSecondsRemaining = null;
-                _timerRunning = false;
-              });
-            },
+          IconButton(
+            tooltip: fini ? tr('Fermer', 'Close') : tr('Arrêter', 'Stop'),
+            icon: fini
+                ? const Icon(Icons.close_rounded, color: Colors.white70)
+                : const Icon(Icons.stop_circle_outlined, color: Colors.redAccent),
+            onPressed: () => unawaited(ref.read(activeAerationTimerProvider.notifier).stop()),
           ),
         ],
       ),
@@ -574,7 +584,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
             Icon(icon, size: 20, color: selected ? const Color(0xFFD4AF37) : Colors.white60),
             const SizedBox(height: 4),
             Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-            Text(sublabel, style: TextStyle(color: selected ? const Color(0xFFD4AF37) : Colors.white38, fontSize: 10)),
+            Text(sublabel, style: TextStyle(color: selected ? const Color(0xFFD4AF37) : Colors.white60, fontSize: 10)),
           ],
         ),
       ),
@@ -588,42 +598,45 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white10),
       ),
-      child: ExpansionTile(
-        initiallyExpanded: _showAdvancedSettings,
-        onExpansionChanged: (v) => setState(() => _showAdvancedSettings = v),
-        leading: const Icon(Icons.tune_rounded, color: Color(0xFFD4AF37)),
-        title: Text(
-          tr('Ajuster mon frigo & ma pièce', 'Set my fridge & room'),
-          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(
-          tr('Frigo: {v1}°C • Pièce: {v2}°C', 'Fridge: {v1}°C • Room: {v2}°C', {'v1': _fridgeTemp.toStringAsFixed(0), 'v2': _roomTemp.toStringAsFixed(0)}),
-          style: const TextStyle(color: Colors.white54, fontSize: 12),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          const Divider(color: Colors.white10),
-          const SizedBox(height: 8),
-          _buildTemperatureSlider(
-            label: tr('Température de votre réfrigérateur', 'Your fridge temperature'),
-            value: _fridgeTemp,
-            min: 1.0,
-            max: 10.0,
-            unit: '°C',
-            color: Colors.lightBlueAccent,
-            onChanged: (val) => setState(() => _fridgeTemp = val),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          initiallyExpanded: _showAdvancedSettings,
+          onExpansionChanged: (v) => setState(() => _showAdvancedSettings = v),
+          leading: const Icon(Icons.tune_rounded, color: Color(0xFFD4AF37)),
+          title: Text(
+            tr('Ajuster mon frigo & ma pièce', 'Set my fridge & room'),
+            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 12),
-          _buildTemperatureSlider(
-            label: tr('Température ambiante de votre pièce', 'Your room temperature'),
-            value: _roomTemp,
-            min: 16.0,
-            max: 28.0,
-            unit: '°C',
-            color: Colors.orangeAccent,
-            onChanged: (val) => setState(() => _roomTemp = val),
+          subtitle: Text(
+            tr('Frigo: {v1}°C • Pièce: {v2}°C', 'Fridge: {v1}°C • Room: {v2}°C', {'v1': _fridgeTemp.toStringAsFixed(0), 'v2': _roomTemp.toStringAsFixed(0)}),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
-        ],
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            const Divider(color: Colors.white10),
+            const SizedBox(height: 8),
+            _buildTemperatureSlider(
+              label: tr('Température de votre réfrigérateur', 'Your fridge temperature'),
+              value: _fridgeTemp,
+              min: 1.0,
+              max: 10.0,
+              unit: '°C',
+              color: Colors.lightBlueAccent,
+              onChanged: (val) => setState(() => _fridgeTemp = val),
+            ),
+            const SizedBox(height: 12),
+            _buildTemperatureSlider(
+              label: tr('Température ambiante de votre pièce', 'Your room temperature'),
+              value: _roomTemp,
+              min: 16.0,
+              max: 28.0,
+              unit: '°C',
+              color: Colors.orangeAccent,
+              onChanged: (val) => setState(() => _roomTemp = val),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -643,7 +656,7 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Expanded(child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
@@ -652,8 +665,8 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                 border: Border.all(color: color.withValues(alpha: 0.4)),
               ),
               child: Text(
-                '${value.toStringAsFixed(1)}$unit',
-                style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
+                '${auPlusUneDecimale(value)}$unit',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
               ),
             ),
           ],
@@ -752,13 +765,17 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                tr('{v1}°C (Départ)', '{v1}°C (start)', {'v1': plan.initialTemp.toStringAsFixed(1)}),
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              Flexible(
+                child: Text(
+                  tr('{v1}°C (Départ)', '{v1}°C (start)', {'v1': auPlusUneDecimale(plan.initialTemp)}),
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
               ),
-              Text(
-                tr('{v1}°C (Idéal)', '{v1}°C (ideal)', {'v1': plan.targetTemp.toStringAsFixed(1)}),
-                style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 11, fontWeight: FontWeight.bold),
+              Flexible(
+                child: Text(
+                  tr('{v1}°C (Idéal)', '{v1}°C (ideal)', {'v1': auPlusUneDecimale(plan.targetTemp)}),
+                  style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 11, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -783,12 +800,12 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
                   child: Column(
                     children: [
                       Text(
-                        '${pt.key} min',
-                        style: const TextStyle(color: Colors.white38, fontSize: 10),
+                        dureeEnClair(pt.key),
+                        style: const TextStyle(color: Colors.white60, fontSize: 10),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${pt.value.toStringAsFixed(1)}°C',
+                        '${auPlusUneDecimale(pt.value)}°C',
                         style: TextStyle(
                           color: pt.key == plan.durationMinutes
                               ? const Color(0xFFD4AF37)
@@ -813,13 +830,15 @@ class _ThermalAerationCalculatorSheetState extends State<ThermalAerationCalculat
       children: [
         Icon(icon, color: const Color(0xFFD4AF37), size: 18),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.3,
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
       ],

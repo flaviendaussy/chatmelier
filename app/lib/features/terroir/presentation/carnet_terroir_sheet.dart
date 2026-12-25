@@ -35,12 +35,16 @@ class CarnetTerroirSheet extends StatefulWidget {
   final OngletCarnetTerroir ongletInitial;
   final FicheDomaineService? serviceDomaine;
 
+  /// Le domaine lui-même, quand on l'a choisi (la recherche) : pas besoin de le reconnaître.
+  final FicheDomaineEmbarquee? domaine;
+
   const CarnetTerroirSheet({
     super.key,
     required this.vin,
     required this.fiche,
     this.ongletInitial = OngletCarnetTerroir.appellation,
     this.serviceDomaine,
+    this.domaine,
   });
 
   static Future<void> montrer(
@@ -52,19 +56,38 @@ class CarnetTerroirSheet extends StatefulWidget {
   }) {
     final resolue = fiche ?? CarnetTerroirResolver.resoudrePourVin(vin);
     if (resolue == null) return Future.value();
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => CarnetTerroirSheet(
+    return _ouvrir(
+      context,
+      CarnetTerroirSheet(vin: vin, fiche: resolue, ongletInitial: ongletInitial, serviceDomaine: serviceDomaine),
+    );
+  }
+
+  /// La fiche d'un domaine choisi par son nom (24/12), sur l'onglet « Le domaine ».
+  static Future<void> montrerDomaine(BuildContext context, FicheDomaineEmbarquee d) {
+    final vin = Wine(id: 'domaine', name: d.nomOfficiel, producer: d.nomOfficiel, type: '', country: d.pays, region: d.region);
+    return _ouvrir(
+      context,
+      CarnetTerroirSheet(
         vin: vin,
-        fiche: resolue,
-        ongletInitial: ongletInitial,
-        serviceDomaine: serviceDomaine,
+        fiche: CarnetTerroirResolver.resoudrePourVin(vin) ??
+            FicheTerroirResolue(
+              niveau: NiveauDonneesTerroir.domaineSeul,
+              titreAppellation: d.nomOfficiel,
+              sousTitreLieu: [d.region, d.pays].join(' · '),
+            ),
+        ongletInitial: OngletCarnetTerroir.domaine,
+        domaine: d,
       ),
     );
   }
+
+  static Future<void> _ouvrir(BuildContext context, CarnetTerroirSheet feuille) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => feuille,
+      );
 
   @override
   State<CarnetTerroirSheet> createState() => _CarnetTerroirSheetState();
@@ -96,7 +119,7 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
     Usage.trace('carnet_terroir');
     // Couche 1 instantanée hors-ligne (0 ms, 0 €) : si le domaine est dans la base vérifiée
     // embarquée, on pré-remplit immédiatement sans aucun appel réseau.
-    final embarquee = FichesDomainesResolver.trouverPourVin(widget.vin);
+    final embarquee = widget.domaine ?? FichesDomainesResolver.trouverPourVin(widget.vin);
     if (embarquee != null) {
       _ficheDomaine = embarquee.versFicheCulture();
       _domaineDemande = true;
@@ -1379,7 +1402,8 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
           children: [
             Icon(icone, size: 14, color: _or),
             const SizedBox(width: 5),
-            Text(texte, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: encre)),
+            // Une pratique tient parfois en une phrase entière : elle passe à la ligne.
+            Flexible(child: Text(texte, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: encre))),
           ],
         ),
       );

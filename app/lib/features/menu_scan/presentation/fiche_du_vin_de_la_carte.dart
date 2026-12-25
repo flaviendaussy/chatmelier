@@ -14,6 +14,7 @@ import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/v3/auto_calibration.dart';
 import '../../auth/presentation/taste_profiles_dialog.dart';
+import '../../auth/presentation/widgets/vin_sur_mes_courbes.dart';
 import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
@@ -83,7 +84,6 @@ class FicheDuVinDeLaCarte extends ConsumerStatefulWidget {
 
 class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
   static const _bordeaux = Color(0xFF8B1E3F);
-  static const _or = Color(0xFFD4AF37);
 
   late bool _selectionne = widget.selectionne;
   bool _ajoutEnvieEnCours = false;
@@ -149,7 +149,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                   return FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: pris ? _bordeaux.withValues(alpha: 0.12) : _bordeaux,
-                      foregroundColor: pris ? _bordeaux : Colors.white,
+                      foregroundColor: pris ? accentLisible(context, _bordeaux) : Colors.white,
                       minimumSize: const Size.fromHeight(46),
                     ),
                     icon: Icon(pris ? Icons.wine_bar : Icons.wine_bar_outlined, size: 20),
@@ -165,8 +165,8 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _bordeaux,
-                    side: const BorderSide(color: _bordeaux),
+                    foregroundColor: accentLisible(context, _bordeaux),
+                    side: BorderSide(color: accentLisible(context, _bordeaux)),
                     minimumSize: const Size.fromHeight(46),
                   ),
                   icon: Icon(_selectionne ? Icons.check_box : Icons.check_box_outline_blank, size: 20),
@@ -252,7 +252,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
           Padding(
             padding: const EdgeInsets.only(top: 8, left: 19),
             child: Text(prix.join('   ·   '),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _bordeaux)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: accentLisible(context, _bordeaux))),
           ),
         // Indice de prix communautaire / marge (0 € d'IA, >= 5 membres) + Liste d'envies (Cycle 3).
         Builder(builder: (context) {
@@ -404,7 +404,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
               style: const TextStyle(fontSize: 13.5, height: 1.35),
             ),
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: _bordeaux, padding: EdgeInsets.zero),
+              style: TextButton.styleFrom(foregroundColor: accentLisible(context, _bordeaux), padding: EdgeInsets.zero),
               onPressed: () => TasteProfilesDialog.show(context),
               icon: const Icon(Icons.tune_rounded, size: 18),
               label: Text(tr('Compléter mon palais', 'Complete my palate')),
@@ -436,7 +436,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                   : tr('{n} %', '{n}%', {'n': '${devine ? '≈' : ''}${e.score.round()}'}),
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: _bordeaux,
+                color: accentLisible(context, _bordeaux),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -458,7 +458,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                     tr(
                       'Note attendue : ~{n}/10',
                       'Expected rating: ~{n}/10',
-                      {'n': e.notePredite!.toStringAsFixed(1)},
+                      {'n': aUneDecimale(e.notePredite!)},
                     ),
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                   ),
@@ -543,22 +543,27 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
 
   static String _points(double p) => p % 1 == 0 ? '${p.toInt()}' : aUneDecimale(p);
 
-  /// Son profil face au vôtre, sur les axes du palais de sa famille (V2.6) : ceux que l'on
-  /// connaît du vin. Un muté, un spiritueux n'ont pas de palais en face : leur seul profil.
+  /// Le vin sur mes courbes de goût (24/12), sur les axes que l'on connaît de lui : plus il croise haut, plus il
+  /// me va. Sans palais, ou pour un muté, un spiritueux : son seul profil, en radar.
   Widget _profil(ThemeData theme, bool isDark, TasteProfile? palais) {
     final gris = isDark ? Colors.white60 : Colors.black54;
+    final note = TextStyle(fontSize: 11.5, color: gris, height: 1.35);
     final profil = ProfilDuVin.deLaCarte(_vin);
-    final famille = profil.famille;
-    final axes = famille == null
-        ? const <String>[]
-        : [for (final a in AxesDuPalais.duRadar(famille)) if (profil.valeur(a) != null) a];
-    final face = famille != null && axes.length >= 3;
-    final vous = face && palais != null ? palais.palaisPour(famille) : null;
+    final axes = VinSurMesCourbes.axes(profil);
+    final face = VinSurMesCourbes.possible(profil);
+    if (face && palais != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _titre(tr('Ce vin sur vos courbes de goût', 'This wine on your taste curves'), isDark),
+          VinSurMesCourbes(profil: profil, palais: palais),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _titre(vous != null ? tr('Son profil face au vôtre', 'Its profile against yours') : tr('Son profil', 'Its profile'),
-            isDark),
+        _titre(tr('Son profil', 'Its profile'), isDark),
         Center(
           child: SizedBox(
             height: 270,
@@ -571,44 +576,15 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                       label: tr('Ce vin', 'This wine'), customValues: [for (final a in axes) profil.sur10(a)!], color: _bordeaux)
                 else
                   _vin.toRadarDataset(color: _bordeaux),
-                if (vous != null)
-                  RadarChartDataset(
-                    label: tr('Vous', 'You'),
-                    customValues: [for (final a in axes) vous.valeur(a)],
-                    color: _or,
-                    confidences: [for (final a in axes) vous.confianceDe(a)],
-                  ),
               ],
             ),
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _pastille(_bordeaux, tr('Ce vin', 'This wine')),
-            if (vous != null) ...[const SizedBox(width: 18), _pastille(_or, tr('Vous', 'You'))],
-          ],
-        ),
         const SizedBox(height: 8),
-        Text(
-          vous != null
-              ? tr('Le profil du vin est une estimation, d\'après ce qu\'on sait de lui ; le vôtre vient de vos dégustations, en pointillés là où je devine encore.',
-                  'The wine\'s profile is an estimate from what is known about it; yours comes from your tastings, dotted where I\'m still guessing.')
-              : tr('Une estimation, d\'après ce qu\'on sait de ce vin.', 'An estimate, from what is known about this wine.'),
-          style: TextStyle(fontSize: 11.5, color: gris, height: 1.35),
-        ),
+        Text(tr('Une estimation, d\'après ce qu\'on sait de ce vin.', 'An estimate, from what is known about this wine.'), style: note),
       ],
     );
   }
-
-  Widget _pastille(Color couleur, String libelle) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: couleur, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(libelle, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-        ],
-      );
 
   Widget _details(ThemeData theme, bool isDark) {
     final v = _vin;

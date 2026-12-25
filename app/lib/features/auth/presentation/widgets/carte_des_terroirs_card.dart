@@ -83,7 +83,7 @@ class CarteDesTerroirsCard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text('+${terroirs.length - _chipsMax}',
-                    style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                    style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
           ],
         );
@@ -130,7 +130,7 @@ class CarteDesTerroirsCard extends ConsumerWidget {
               tr('{explorees} régions approchées sur {total} : {reste} restent à découvrir.',
                   '{explorees} of {total} regions explored: {reste} left to discover.',
                   {'explorees': carte.explorees, 'total': carte.total, 'reste': reste}),
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11.5),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11.5),
             ),
             if (carte.prochaine != null) ...[
               const SizedBox(height: 8),

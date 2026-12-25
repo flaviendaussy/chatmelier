@@ -12,6 +12,7 @@ import 'maturity_colorbar.dart';
 import 'spirit_fill_bar.dart';
 import 'bottle_image_view.dart';
 import '../../shared/utils/langue.dart';
+import '../utils/accent_lisible.dart';
 
 class BottleCard extends StatelessWidget {
   final Bottle bottle;
@@ -277,7 +278,7 @@ class BottleCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
+                          color: accentLisible(context, theme.colorScheme.primary),
                           letterSpacing: 0.2,
                         ),
                         maxLines: 1,
@@ -315,7 +316,7 @@ class BottleCard extends StatelessWidget {
                                 if (hasSlot)
                                   CellarFurniture.describeSlotCode(bottle.furnitureSlot!, isFr)
                                 else if (hasRack)
-                                  trSi(isFr, 'Casier {rack}', 'Rack {rack}', {'rack': bottle.rack})
+                                  Bottle.nomDuCasier(bottle.rack!, isFr)
                                 else if (bottle.furnitureId != null && bottle.furnitureId!.isNotEmpty)
                                   trSi(isFr, 'En meuble', 'In furniture'),
                               ].join(' • '),
@@ -378,10 +379,10 @@ class BottleCard extends StatelessWidget {
                             ),
                             child: Text(
                               CurrencyHelper.formatPrice(displayPrice, currency: bottle.currency),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFFD4AF37),
+                                color: accentLisible(context, const Color(0xFFD4AF37)),
                               ),
                             ),
                           )

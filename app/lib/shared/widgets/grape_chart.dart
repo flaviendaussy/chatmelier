@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import '../../features/cellar/domain/aging_reference.dart';
 import '../../features/cellar/domain/wine.dart';
+import '../../features/sommelier/domain/profil_du_vin_de_cave.dart';
 import '../../shared/utils/langue.dart';
 
 class GrapeBlendResolver {
@@ -474,16 +476,29 @@ class GrapeChart extends StatefulWidget {
 class _GrapeChartState extends State<GrapeChart> {
   int _touchedIndex = -1;
 
-  static const List<Color> _palette = [
-    Color(0xFF722F37), // Bordeaux Wine
-    Color(0xFF4A154B), // Royal Pinot Noir
-    Color(0xFFD4AF37), // Gold Chardonnay
-    Color(0xFF2E7D32), // Emerald Sauvignon
-    Color(0xFFE57373), // Coral Rosé
-    Color(0xFF3F51B5), // Deep Indigo Syrah
-    Color(0xFF00796B), // Deep Teal Merlot
-    Color(0xFFE65100), // Amber Grenache
+  /// Un cépage noir porte un rouge, un violet ou un bleu de sa peau, un blanc un or ou un vert (24/12 : les couleurs
+  /// allaient au rang, et le chardonnay s'affichait en bordeaux).
+  static const List<Color> _noirs = [
+    Color(0xFF722F37), // bordeaux
+    Color(0xFF4A154B), // prune
+    Color(0xFFE57373), // corail
+    Color(0xFF3F51B5), // indigo
+    Color(0xFFE65100), // ambre
   ];
+  static const List<Color> _blancs = [
+    Color(0xFFD4AF37), // or
+    Color(0xFF2E7D32), // émeraude
+    Color(0xFF00796B), // sarcelle
+    Color(0xFFA1887F), // sable
+  ];
+
+  static List<Color> _couleurs(List<Grape> cepages, {required bool vinBlanc}) {
+    var noirs = 0, blancs = 0;
+    return [
+      for (final c in cepages)
+        (ProfilDuVinDeCave.cepageBlanc(c.name) ?? vinBlanc) ? _blancs[blancs++ % _blancs.length] : _noirs[noirs++ % _noirs.length],
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -500,6 +515,9 @@ class _GrapeChartState extends State<GrapeChart> {
       producer: widget.wine?.producer,
       cuveeParcel: widget.wine?.cuveeParcel,
     );
+
+    final couleurs = _couleurs(resolvedGrapes,
+        vinBlanc: const {'white', 'sweet', 'orange'}.contains(AgingReference.couleurDe(widget.wine?.type)));
 
     if (resolvedGrapes.isEmpty) {
       return Container(
@@ -570,7 +588,7 @@ class _GrapeChartState extends State<GrapeChart> {
                           final pct = grape.pct!;
 
                           return PieChartSectionData(
-                            color: _palette[idx % _palette.length],
+                            color: couleurs[idx],
                             value: pct,
                             title: pct >= 15 ? '${pct.round()}%' : '',
                             radius: radius,
@@ -615,7 +633,7 @@ class _GrapeChartState extends State<GrapeChart> {
                     final idx = entry.key;
                     final grape = entry.value;
                     final pct = grape.pct!;
-                    final color = _palette[idx % _palette.length];
+                    final color = couleurs[idx];
                     final isSelected = idx == _touchedIndex;
 
                     return Padding(
@@ -693,7 +711,7 @@ class _GrapeChartState extends State<GrapeChart> {
           children: resolvedGrapes.asMap().entries.map((entry) {
             final idx = entry.key;
             final grape = entry.value;
-            final color = _palette[idx % _palette.length];
+            final color = couleurs[idx];
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(

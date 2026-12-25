@@ -52,8 +52,13 @@ class LeSaviezVous {
         ),
       'vin_dehors' => (
           CiblesDuProjecteur.vinBuDehors,
-          tr('Ici, un vin bu chez des amis ou au restaurant entre dans votre journal, sans toucher à votre cave.',
-              'Here, a wine had at friends\' or at a restaurant goes into your journal, without touching your cellar.'),
+          tr('Photographiez la bouteille bue ailleurs, puis « Je le déguste » : elle entre dans votre journal, sans toucher à votre cave.',
+              'Take a photo of the bottle you had elsewhere, then “I\'m tasting it”: it goes into your journal, without touching your cellar.'),
+        ),
+      'recherche' => (
+          CiblesDuProjecteur.chercherUnVin,
+          tr('Tapez un vin, un domaine, une appellation ou un cépage : votre cave et votre journal répondent d\'abord.',
+              'Type a wine, an estate, an appellation or a grape: your cellar and your journal answer first.'),
         ),
       'plat' => (
           CiblesDuProjecteur.platALaMaison,
@@ -61,11 +66,9 @@ class LeSaviezVous {
               'Say what you\'re cooking: Chatmelier picks from your own bottles.'),
         ),
       'palais' => (
-          CiblesDuProjecteur.radarDuPalais,
-          // Plus de « trait plein / pointillés » (03/12) : le radar montre désormais des plages et un nuage, et le
-          // grand radar s'ouvre en vue simple.
-          tr('Votre palais : ce que vous aimez, axe par axe ; chaque vin noté le précise. Touchez-le pour le voir en grand, en vue simple ou détaillée.',
-              'Your palate: what you like, axis by axis; every wine you rate sharpens it. Tap it to see it full size, in simple or detailed view.'),
+          CiblesDuProjecteur.courbesDeGout,
+          tr('Vos courbes de goût : plus c\'est haut, plus vous aimez. Chaque vin noté les précise ; touchez-les pour les voir en grand.',
+              'Your taste curves: the higher, the more you like it. Every wine you rate sharpens them; tap them to see them full size.'),
         ),
       _ => (null, ''),
     };

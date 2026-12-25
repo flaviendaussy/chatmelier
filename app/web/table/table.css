@@ -113,7 +113,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .curseur small { color: var(--discret); font-size: 0.8rem; }
 input[type="range"] { width: 100%; accent-color: var(--or); }
 
-.radar { display: block; margin: 4px auto; }
+/* La courbe de goût d'un curseur, posée sur lui : le pouce garde huit points de chaque côté. */
+.curseur .courbe { display: block; width: calc(100% - 16px); height: 24px; margin: 0 8px -8px; pointer-events: none; }
 
 .convives { display: flex; flex-wrap: wrap; gap: 6px; }
 .convive {

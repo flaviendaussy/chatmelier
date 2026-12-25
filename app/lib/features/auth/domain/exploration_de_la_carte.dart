@@ -5,6 +5,7 @@ import '../../../shared/utils/sans_accents.dart';
 import '../../cellar/domain/wine.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'carte_des_gouts.dart';
+import 'courbe_de_gout.dart';
 import 'palais.dart';
 
 /// Un vin à goûter pour préciser la carte des goûts : tout porte à croire qu'il plaira,
@@ -222,60 +223,44 @@ class ExplorationDeLaCarte {
   static String _norm(String s) => sansAccents(s).trim();
 }
 
-/// Là où deux palais se retrouvent, axe par axe (28/10) : ce qui plaît à l'un et à l'autre.
-/// La table qui choisit une bouteille cherche là.
+/// Là où deux palais se retrouvent, axe par axe (28/10) : ce qui plaît à l'un et à l'autre, lu sur les mêmes
+/// courbes que celles qu'on montre (24/12) — le texte et la zone dorée disaient deux choses différentes.
 class TerrainCommun {
   TerrainCommun._();
 
-  /// Ce qui plaît sur un axe : les plages de la carte des goûts, sinon le point préféré à
-  /// un point et demi près.
-  static List<Plage> plages(PalaisDeFamille p, String axe) {
-    final z = p.zones[axe];
-    if (z != null && z.isNotEmpty) return z;
-    final v = p.valeur(axe);
-    return [((v - 1.5).clamp(0.0, 10.0).toDouble(), (v + 1.5).clamp(0.0, 10.0).toDouble())];
-  }
+  /// Ce qui plaît aux deux (vide : ils ne se retrouvent pas sur cet axe).
+  static List<Plage> entre(CourbeDeGout a, CourbeDeGout b) => CourbeDeGout.plagesDe(CourbeDeGout.communes([a, b]));
 
-  /// Axe → plages communes (vide : les deux palais ne se retrouvent pas sur cet axe).
-  static Map<String, List<Plage>> entre(PalaisDeFamille a, PalaisDeFamille b) => {
-        for (final axe in AxesDuPalais.duRadar(a.famille))
-          axe: [
-            for (final (a1, b1) in plages(a, axe))
-              for (final (a2, b2) in plages(b, axe))
-                if (math.min(b1, b2) - math.max(a1, a2) >= 0.5) (math.max(a1, a2), math.min(b1, b2)),
-          ],
-      };
-
-  static String _bref(List<Plage> p) => p.map((z) {
-        final a = z.$1.round(), b = z.$2.round();
-        return a == b ? '$a' : '$a–$b';
-      }).join(' · ');
+  static String _bref(List<Plage> p) => p.isEmpty
+      ? '—'
+      : p.map((z) {
+          final a = z.$1.round(), b = z.$2.round();
+          return a == b ? '$a' : '$a–$b';
+        }).join(' · ');
 
   /// La ligne d'un axe : « Boisé : 2–4 pour vous deux », ou « Boisé : vous 1–4, Caro 6–9 ».
-  /// [nomDuPremier] nul : le premier palais est celui de la personne qui lit (« vous »).
-  static String phrase(String axe, PalaisDeFamille premier, PalaisDeFamille second, String nomDuSecond,
-      {String? nomDuPremier}) {
-    final communes = entre(premier, second)[axe] ?? const [];
+  /// [nomDuPremier] nul : la première courbe est celle de la personne qui lit (« vous »).
+  static String phrase(CourbeDeGout premier, CourbeDeGout second, String nomDuSecond, {String? nomDuPremier}) {
+    final axe = AxesDuPalais.nom(premier.axe);
+    final communes = entre(premier, second);
     if (communes.isNotEmpty) {
       return nomDuPremier == null
-          ? tr('{axe} : {plages} pour vous deux', '{axe}: {plages} for you both',
-              {'axe': AxesDuPalais.nom(axe), 'plages': _bref(communes)})
-          : tr('{axe} : {plages} pour les deux', '{axe}: {plages} for both',
-              {'axe': AxesDuPalais.nom(axe), 'plages': _bref(communes)});
+          ? tr('{axe} : {plages} pour vous deux', '{axe}: {plages} for you both', {'axe': axe, 'plages': _bref(communes)})
+          : tr('{axe} : {plages} pour les deux', '{axe}: {plages} for both', {'axe': axe, 'plages': _bref(communes)});
     }
     return nomDuPremier == null
         ? tr('{axe} : vous {les_votres}, {ami} {siennes}', '{axe}: you {les_votres}, {ami} {siennes}', {
-            'axe': AxesDuPalais.nom(axe),
-            'les_votres': _bref(plages(premier, axe)),
+            'axe': axe,
+            'les_votres': _bref(premier.plages),
             'ami': nomDuSecond,
-            'siennes': _bref(plages(second, axe)),
+            'siennes': _bref(second.plages),
           })
         : tr('{axe} : {un} {siennes1}, {deux} {siennes2}', '{axe}: {un} {siennes1}, {deux} {siennes2}', {
-            'axe': AxesDuPalais.nom(axe),
+            'axe': axe,
             'un': nomDuPremier,
-            'siennes1': _bref(plages(premier, axe)),
+            'siennes1': _bref(premier.plages),
             'deux': nomDuSecond,
-            'siennes2': _bref(plages(second, axe)),
+            'siennes2': _bref(second.plages),
           });
   }
 }

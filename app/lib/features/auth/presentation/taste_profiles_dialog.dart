@@ -81,7 +81,7 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                     ),
                     Text(
                       tr('Le Chatmelier personnalise ses conseils pour vous et vos proches', 'Chatmelier tailors its advice to you and the people you drink with'),
-                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -95,16 +95,16 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
             child: FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF8B1E3F).withAlpha(20),
-                foregroundColor: const Color(0xFF8B1E3F),
+                foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              icon: const Icon(Icons.radar, color: Color(0xFF8B1E3F), size: 20),
+              icon: const Icon(Icons.area_chart_outlined, size: 20),
               label: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    tr('Radar des goûts', 'Taste radar'),
+                    tr('Courbes de goût', 'Taste curves'),
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const Icon(Icons.arrow_forward_ios, size: 12),
@@ -247,10 +247,10 @@ class _TasteProfilesDialogState extends ConsumerState<TasteProfilesDialog> {
                                 padding: const EdgeInsets.symmetric(vertical: 4),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.radar, size: 15, color: Color(0xFF8B1E3F)),
+                                    const Icon(Icons.area_chart_outlined, size: 15, color: Color(0xFF8B1E3F)),
                                     const SizedBox(width: 6),
                                     Text(
-                                      tr('Voir le radar de ce profil', 'See this profile\'s taste radar'),
+                                      tr('Voir ses courbes de goût', 'See their taste curves'),
                                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
                                     ),
                                     const Spacer(),

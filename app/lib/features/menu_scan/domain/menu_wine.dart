@@ -67,10 +67,8 @@ class MenuWineFlag {
       case MenuWineFlagType.gem:
         return trSi(fr, 'Pépite', 'Hidden gem');
       case MenuWineFlagType.tasteMatch:
-        final pct = RegExp(r'(\d+)\s*%').firstMatch(label)?.group(1);
-        return pct == null
-            ? trSi(fr, 'Taillé pour vous', 'Made for you')
-            : trSi(fr, 'Taillé pour vous · {pct} %', 'Made for you · {pct}%', {'pct': pct});
+        // Sans le chiffre : il est écrit à côté (« 92 % pour vous »), et celui-ci suit l'envie du moment (24/12).
+        return trSi(fr, 'Taillé pour vous', 'Made for you');
     }
   }
 

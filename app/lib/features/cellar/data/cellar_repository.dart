@@ -5,13 +5,16 @@ import '../domain/bottle.dart';
 import '../domain/cellar.dart';
 import '../domain/cellar_furniture.dart';
 import '../domain/apogee.dart';
+import '../domain/vin_importe.dart';
 import '../domain/wine.dart';
+import 'lignes_d_import.dart';
 import '../../auth/data/compte_complet.dart';
 import '../../journal/domain/signaux_de_degustation.dart';
 import '../../offline/data/coupure_reseau.dart';
 import '../../offline/data/offline_storage_service.dart';
 import '../../offline/domain/offline_action.dart';
 import '../../../shared/utils/app_logger.dart';
+import '../../../shared/utils/toutes_les_lignes.dart';
 
 class CellarRepository {
   final SupabaseClient _client;
@@ -476,14 +479,17 @@ class CellarRepository {
 
   /// Les bouteilles lues au serveur, et gardées. Lève si le serveur ne répond pas.
   Future<List<Bottle>> bouteillesDuServeur(String cellarId) async {
-    final res = await _client
+    // Les vins d'un même envoi ont la même heure : l'identifiant les départage d'une page à l'autre.
+    final res = await toutesLesLignes((de, a) => _client
         .from('bottles')
         .select('*, wines(*), bottle_photos(storage_path)')
         .eq('cellar_id', cellarId)
         .order('created_at', ascending: false)
-        .timeout(const Duration(seconds: 12));
+        .order('id')
+        .range(de, a)
+        .timeout(const Duration(seconds: 12)));
 
-    final serverBottles = (res as List).map((json) => Bottle.fromJson(json as Map<String, dynamic>)).toList();
+    final serverBottles = res.map(Bottle.fromJson).toList();
 
     // Les bouteilles ajoutées hors ligne restent tant que leur envoi attend, et pas plus : une
     // coupure juste après l'envoi laissait la provisoire à côté de la vraie, pour toujours.
@@ -496,7 +502,12 @@ class CellarRepository {
       ...gardees.where((b) => b.id.startsWith('temp_') && attendues.contains(b.id)),
       ...serverBottles,
     ];
-    await _offlineStorage?.saveCachedBottles(cellarId, mergedBottles);
+    try {
+      await _offlineStorage?.saveCachedBottles(cellarId, mergedBottles);
+    } catch (e) {
+      // Un navigateur garde cinq mégaoctets au plus : une copie qui n'y tient pas n'efface pas ce qui vient d'être lu.
+      AppLogger.warning('CELLAR', 'Copie locale non gardée (${mergedBottles.length} bouteilles) : $e');
+    }
     return mergedBottles;
   }
 
@@ -788,6 +799,49 @@ class CellarRepository {
 
       return offlineBottle;
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Une liste importée : des lots entiers (24/12)
+  // ---------------------------------------------------------------------------
+
+  static const _delaiDUnLot = Duration(seconds: 25);
+
+  /// Peut-on écrire par lots ? Pas sans compte, ni dans une cave qui n'existe encore que sur le téléphone : là, chaque
+  /// vin passe par [addBottle], qui sait attendre.
+  bool peutRangerParLots(String cellarId) => _client.auth.currentUser != null && !cellarId.startsWith('temp_');
+
+  /// Range un lot de vins importés en deux requêtes. Lève si le serveur ne l'a pas confirmé : le même lot peut alors
+  /// repartir tel quel, ses identifiants ne changent pas et ce qui est déjà entré est laissé tranquille.
+  Future<void> rangerUnLot(String cellarId, List<ImportedWineCandidate> lot) async {
+    final moi = _client.auth.currentUser!.id;
+    await _client
+        .from('wines')
+        .upsert([for (final v in lot) LignesDImport.fiche(v)], onConflict: 'id', ignoreDuplicates: true).timeout(_delaiDUnLot);
+    await _client.from('bottles').upsert([for (final v in lot) LignesDImport.bouteille(v, cave: cellarId, moi: moi)],
+        onConflict: 'id', ignoreDuplicates: true).timeout(_delaiDUnLot);
+    AppLogger.info('CELLAR_REPO', 'Lot importé : ${lot.length} vins');
+  }
+
+  /// Retire d'un coup des bouteilles de la cave (un import raté), et rend celles que le serveur a retirées.
+  Future<Set<String>> retirerUnLot(String cellarId, List<String> ids) async {
+    final retirees = <String>{};
+    for (var i = 0; i < ids.length; i += 100) {
+      final lignes = await _client
+          .from('bottles')
+          .delete()
+          .eq('cellar_id', cellarId)
+          .inFilter('id', ids.sublist(i, (i + 100).clamp(0, ids.length)))
+          .select('id')
+          .timeout(_delaiDUnLot);
+      retirees.addAll([for (final l in lignes) l['id'].toString()]);
+    }
+    final gardees = _offlineStorage?.getCachedBottles(cellarId);
+    if (gardees != null) {
+      await _offlineStorage?.saveCachedBottles(cellarId, [for (final b in gardees) if (!retirees.contains(b.id)) b]);
+    }
+    AppLogger.info('CELLAR_REPO', 'Lot retiré : ${retirees.length} bouteilles sur ${ids.length}');
+    return retirees;
   }
 
   // ---------------------------------------------------------------------------

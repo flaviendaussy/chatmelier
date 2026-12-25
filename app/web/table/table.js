@@ -880,34 +880,41 @@ function blocLeChoix() {
   );
 }
 
-/** Le radar des six curseurs, en SVG. */
-function radar(p) {
-  const axes = ['sweetness', 'acidity', 'body', 'tannin', 'oak'];
-  const cx = 90, cy = 90, r = 70;
-  const point = (i, v) => {
-    const a = (Math.PI * 2 * i) / axes.length - Math.PI / 2;
-    return [cx + Math.cos(a) * r * (v / 10), cy + Math.sin(a) * r * (v / 10)];
-  };
+/**
+ * La courbe de goût que raconte un curseur, en SVG (comme dans l'app, `CourbeDeGout.depuisLePalais`) : plus c'est
+ * haut, plus on aime. Pâle tant qu'on n'a pas touché le curseur.
+ */
+function courbeDeGout(prefere, dit) {
   const ns = 'http://www.w3.org/2000/svg';
+  const [l, h] = [100, 24];
+  const [sommet, pente] = dit ? [1.25, 0.8] : [0.55, 0.45];
+  const brutes = Array.from({ length: 41 }, (_, k) => 1 / (1 + Math.exp(-(sommet - pente * Math.abs(k / 4 - prefere)) / 0.6)));
+  const points = brutes.map((_, k) => {
+    // Le même lissage que l'app : un sommet arrondi, pas une pointe.
+    let [somme, total] = [0, 0];
+    [1, 4, 6, 4, 1].forEach((poids, d) => {
+      const v = brutes[k + d - 2];
+      if (v !== undefined) { somme += poids * v; total += poids; }
+    });
+    return `${(l * k / 40).toFixed(1)},${(h - 1 - (somme / total) * (h - 3)).toFixed(1)}`;
+  }).join(' ');
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 180 180');
-  svg.setAttribute('width', '180');
-  svg.setAttribute('height', '180');
-  svg.setAttribute('class', 'radar');
+  svg.setAttribute('viewBox', `0 0 ${l} ${h}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'courbe');
   svg.setAttribute('aria-hidden', 'true');
-  for (const niveau of [10, 5]) {
-    const g = document.createElementNS(ns, 'polygon');
-    g.setAttribute('points', axes.map((_, i) => point(i, niveau).join(',')).join(' '));
-    g.setAttribute('fill', 'none');
-    g.setAttribute('stroke', 'rgba(255,255,255,0.15)');
-    svg.append(g);
-  }
-  const forme = document.createElementNS(ns, 'polygon');
-  forme.setAttribute('points', axes.map((a, i) => point(i, p[a]).join(',')).join(' '));
-  forme.setAttribute('fill', 'rgba(212,175,55,0.3)');
-  forme.setAttribute('stroke', '#D4AF37');
-  forme.setAttribute('stroke-width', '2');
-  svg.append(forme);
+  const aire = document.createElementNS(ns, 'polygon');
+  aire.setAttribute('points', `0,${h} ${points} ${l},${h}`);
+  aire.setAttribute('fill', '#D4AF37');
+  aire.setAttribute('fill-opacity', dit ? '0.38' : '0.10');
+  const trait = document.createElementNS(ns, 'polyline');
+  trait.setAttribute('points', points);
+  trait.setAttribute('fill', 'none');
+  trait.setAttribute('stroke', '#D4AF37');
+  trait.setAttribute('stroke-opacity', dit ? '1' : '0.45');
+  trait.setAttribute('stroke-width', '2');
+  trait.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.append(aire, trait);
   return svg;
 }
 
@@ -1017,17 +1024,19 @@ function blocProfil() {
   const assis = lire(CLE_NOM(), '');
   // Les cinq curseurs de l'app, en mots de tous les jours ; seul celui qu'on touche est dit.
   const curseurs = T.curseurs.map(([axe, gauche, droite]) => {
+    let courbe = courbeDeGout(etat.palais[axe], etat.touches.has(axe));
     const champ = el('input', {
       type: 'range', min: 0, max: 10, step: 0.5, value: etat.palais[axe], 'aria-label': `${gauche} – ${droite}`,
       oninput: (e) => {
         etat.palais[axe] = Number(e.target.value);
         etat.touches.add(axe);
-        dessin.replaceWith(dessin = radar(etat.palais));
+        const suivante = courbeDeGout(etat.palais[axe], true);
+        courbe.replaceWith(suivante);
+        courbe = suivante;
       },
     });
-    return el('div', { class: 'curseur' }, el('div', { class: 'ligne' }, el('span', {}, gauche), el('span', {}, droite)), champ);
+    return el('div', { class: 'curseur' }, courbe, champ, el('div', { class: 'ligne' }, el('span', {}, gauche), el('span', {}, droite)));
   });
-  let dessin = radar(etat.palais);
   const puces = (ensemble, noms) => el('div', { class: 'puces' }, Object.entries(noms).map(([cle, libelle]) => el('button', {
     class: 'puce', 'aria-pressed': ensemble.has(cle) ? 'true' : 'false',
     onclick: (e) => { ensemble.has(cle) ? ensemble.delete(cle) : ensemble.add(cle); e.currentTarget.setAttribute('aria-pressed', ensemble.has(cle) ? 'true' : 'false'); },
@@ -1040,7 +1049,6 @@ function blocProfil() {
     }),
     el('h2', {}, t(assis ? 'mesGouts' : 'vosGouts')),
     el('p', { class: 'discret' }, t(estUnComptoir() ? 'vosGoutsAideComptoir' : 'vosGoutsAide')),
-    dessin,
     curseurs,
     el('details', { class: 'autres lexique' },
       el('summary', {}, T.motsDuGout),

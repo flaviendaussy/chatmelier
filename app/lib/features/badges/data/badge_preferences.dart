@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Préférence d'affichage des badges (opt-out complet demandé le 12/12).
 ///
 /// Lorsque l'utilisateur choisit « Ne plus voir les badges » (depuis une récompense ou les
-/// réglages du profil), ni la carte sous le radar ni les fenêtres de déblocage n'apparaissent.
+/// réglages du profil), ni la carte sous les courbes de goût ni les fenêtres de déblocage n'apparaissent.
 /// L'option reste réversible à tout moment dans Profil → Paramètres.
 class BadgePreferences {
   BadgePreferences._();

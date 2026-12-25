@@ -47,6 +47,7 @@ export 'navigator_keys.dart';
 import 'navigator_keys.dart';
 import '../features/ce_soir/presentation/ce_soir_screen.dart';
 import '../features/atlas/presentation/atlas_screen.dart';
+import '../features/recherche/presentation/recherche_de_vin_screen.dart';
 import '../features/sharing/presentation/vin_partage_screen.dart';
 
 /// Extrait en toute sécurité une carte clé/valeur depuis `GoRouterState.extra`.
@@ -422,6 +423,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             imageBytes: octetsDepuisExtra(m['bytes']),
             depuisLeScan: m['depuisLeScan'] == true,
             initialScanResult: scanResultDepuisExtra(m['scanResult']),
+            depuisLaRecherche: m['recherche'] == true,
           );
         },
       ),
@@ -493,6 +495,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/admin/console',
         builder: (context, state) => const AdminDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/recherche',
+        builder: (context, state) => const RechercheDeVinScreen(),
       ),
       GoRoute(
         path: '/friends',

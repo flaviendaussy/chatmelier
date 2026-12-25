@@ -10,6 +10,8 @@ import 'package:chatmelier/features/auth/domain/user_profile.dart';
 import 'package:chatmelier/features/offline/data/offline_storage_service.dart';
 import 'package:chatmelier/features/offline/presentation/sync_provider.dart';
 import 'package:chatmelier/features/friends/data/friends_repository.dart';
+import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
+import 'package:chatmelier/features/journal/presentation/journal_screen.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
 
@@ -56,6 +58,59 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ProfileScreen Zero-Scroll Structure & Tab Switching Tests', () {
+    // 24/12 : trois vins notés d'un geste dessinent déjà les courbes ; le profil les disait encore « devinées ».
+    for (final (notes, phrase) in [
+      (0, 'Je ne connais pas encore votre palais'),
+      (6, 'Dessinées par les vins que vous avez notés.'),
+    ]) {
+      testWidgets('sous les courbes, avec $notes vins notés : « $phrase »', (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.reset);
+        SharedPreferences.setMockInitialValues({'chatmelier_last_selected_cellar_id': 'cellar_1'});
+        final prefs = await SharedPreferences.getInstance();
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            sharedPreferencesInstanceProvider.overrideWithValue(prefs),
+            offlineStorageServiceProvider.overrideWithValue(OfflineStorageService(prefs)),
+            authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+            currentUserProvider.overrideWithValue(const sb.User(
+                id: 'test_user',
+                appMetadata: {},
+                userMetadata: {'display_name': 'Sommelier Testeur'},
+                aud: 'authenticated',
+                createdAt: '2026-01-01')),
+            userCellarsProvider.overrideWith((ref) async => [
+                  {'cellar_id': 'cellar_1', 'cellars': {'name': 'Cave Principale'}, 'role': 'owner'}
+                ]),
+            unreadNotificationsCountProvider.overrideWith((ref) => 0),
+            mesDegustationsProvider.overrideWith((ref) async => [
+                  for (var i = 0; i < notes; i++)
+                    TastingEntry.fromJson({
+                      'id': 't$i',
+                      'wine_id': 'w$i',
+                      'rating': 8.5,
+                      'rating_scale': 10,
+                      'consumed_at': '2026-11-0${i + 1}T20:00:00Z',
+                      'wines': {
+                        'name': 'Morgon', 'wine_type': 'red', 'region': 'Beaujolais', 'country': 'France', 'appellation': 'Morgon',
+                        'grapes': ['Gamay'], 'vintage': 2020 + i % 3,
+                      },
+                    }),
+                ]),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('fr'),
+            home: ProfileScreen(),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(phrase, findRichText: true), findsOneWidget);
+      });
+    }
+
     testWidgets('ProfileScreen renders 4 tabs and allows instant zero-scroll access to settings',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -110,8 +165,8 @@ void main() {
       expect(find.text('Outils'), findsOneWidget);
       expect(find.text('Compte'), findsOneWidget);
 
-      // Tab 0 montre le Radar des Goûts. Les badges ont été supprimés de l'app (03/12).
-      expect(find.text('Radar des Goûts'), findsOneWidget);
+      // Tab 0 montre les courbes de goût.
+      expect(find.text('Courbes de goût'), findsOneWidget);
 
       // Switch to Tab 1: Réglages
       await tester.tap(find.text('Réglages'));

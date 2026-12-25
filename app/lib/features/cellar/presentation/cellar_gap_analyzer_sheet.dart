@@ -15,6 +15,8 @@ import '../../auth/domain/taste_profile.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider;
+import '../../recherche/domain/appellation_d_un_vin_connu.dart';
+import '../../recherche/domain/region_d_une_appellation.dart';
 import '../../sommelier/domain/angle_mort_de_la_cave.dart';
 import '../../sommelier/domain/taste_frontier_engine.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -227,7 +229,7 @@ class CellarGapAnalyzerSheet extends ConsumerWidget {
             const SizedBox(height: 2),
             Padding(
               padding: const EdgeInsets.only(left: 26),
-              child: Text(sous, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              child: Text(sous, style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ),
           ],
         ],
@@ -513,7 +515,7 @@ class _CarteOpportunite extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               tr('Pour le goûter (appuyez pour garder en envie)', 'To taste it (tap to save to wishlist)'),
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -563,7 +565,7 @@ class _CarteOpportunite extends StatelessWidget {
             nomLibre: v.vin.nom,
             producteur: v.vin.de,
             couleur: groupe,
-            region: v.appellation.nom,
+            region: _origine(v),
             source: 'angle_mort',
           );
       conteneur.invalidate(enviesProvider);
@@ -582,8 +584,12 @@ class _CarteOpportunite extends StatelessWidget {
   /// « Domaine Huet · Vouvray », « Lytton Springs (Ridge) · Santa Cruz Mountains ».
   static String _libelle(VinTrouve v) {
     final de = v.vin.de == null ? '' : ' (${v.vin.de})';
-    return '${v.vin.nom}$de · ${v.appellation.nom}';
+    return '${v.vin.nom}$de · ${_origine(v)}';
   }
+
+  /// Son appellation, ou sa région quand l'app ne sait pas laquelle c'est.
+  static String _origine(VinTrouve v) =>
+      AppellationDUnVinConnu.de(v.vin, v.appellation) ?? RegionDUneAppellation.de(v.appellation.nom, v.appellation.pays) ?? v.appellation.pays;
 }
 
 /// L'angle mort du palais : l'axe que le palais ignore et qu'aucune bouteille de la cave

@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 /// PostgREST en mémoire, pour les essais hors ligne : clés primaires, clés étrangères, filtres
-/// `eq`, et les pannes qu'un vrai réseau fait subir.
+/// `eq`, mille lignes au plus par demande, et les pannes qu'un vrai réseau fait subir.
 class FauxServeur {
   final tables = <String, Map<String, Map<String, dynamic>>>{};
 
@@ -23,6 +23,10 @@ class FauxServeur {
   Future<void> Function(String methode, String table)? pendant;
 
   int ecritures = 0;
+  int lectures = 0;
+
+  /// Le `max_rows` du projet : au-delà, le serveur coupe sans le dire.
+  static const lignesAuPlus = 1000;
 
   Map<String, Map<String, dynamic>> table(String nom) => tables.putIfAbsent(nom, () => {});
 
@@ -66,7 +70,14 @@ class FauxServeur {
       return l.length == 1 ? _json(l.single, statut) : _refus('PGRST116', '${l.length} rows', 406);
     }
 
-    if (req.method == 'GET') return lignes([for (final l in _filtrer(req, nom)) _avecVin(nom, l)], 200);
+    if (req.method == 'GET') {
+      lectures++;
+      final de = int.parse(req.url.queryParameters['offset'] ?? '0');
+      final combien = int.parse(req.url.queryParameters['limit'] ?? '$lignesAuPlus');
+      return lignes([
+        for (final l in _filtrer(req, nom).skip(de).take(combien < lignesAuPlus ? combien : lignesAuPlus)) _avecVin(nom, l),
+      ], 200);
+    }
     ecritures++;
     if (refusees.contains(nom)) return _refus('42501', 'new row violates row-level security policy', 403);
     if (nom.startsWith('rpc/')) return _refus('PGRST202', 'Could not find the function', 404);

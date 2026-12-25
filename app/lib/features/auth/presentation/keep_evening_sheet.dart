@@ -223,7 +223,7 @@ class _KeepEveningSheetState extends ConsumerState<KeepEveningSheet> {
               const SizedBox(height: 12),
               Text(
                 trSi(isFr, 'Tout est gardé trente jours sur cet appareil. Ajoutez votre ' 'adresse pour le conserver, et le retrouver ailleurs.', 'Everything is kept for thirty days on this device. Add your ' 'email to keep it, and find it elsewhere.'),
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 18),
               TextField(
@@ -265,7 +265,7 @@ class _KeepEveningSheetState extends ConsumerState<KeepEveningSheet> {
                   onPressed: () => Navigator.of(context).pop(false),
                   child: Text(
                     trSi(isFr, 'Pas maintenant', 'Not now'),
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),

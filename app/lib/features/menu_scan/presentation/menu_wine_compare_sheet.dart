@@ -7,6 +7,7 @@ import 'je_prends_celui_ci.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class MenuWineCompareSheet extends StatefulWidget {
   final List<MenuWine> selectedWines;
@@ -117,7 +118,7 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
                         modeBlanc
                             ? (trSi(isFr, 'Profil Blancs (Beurré, Minéralité, Vivacité, Douceur...)', 'White Profile (Buttery, Minerality, Crispness, Sweetness...)'))
                             : (trSi(isFr, 'Profil Rouges (Tannins, Puissance, Baies, Élevage...)', 'Red Profile (Tannins, Power, Berries, Oak aging...)')),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -225,7 +226,7 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
                   ? (trSi(isFr, 'Axes Blancs : Minéralité • Vivacité • Fleurs • Beurré & Rondeur • Boisé • Douceur • Puissance', 'White Axes: Minerality • Crispness • Floral • Buttery & Round • Oak • Sweetness • Body'))
                   : (trSi(isFr, 'Axes Rouges : Tannins • Puissance • Acidité • Baies • Élevage • Minéralité • Persistance', 'Red Axes: Tannins • Body • Acidity • Berries • Oak Aging • Minerality • Finish')),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
+              style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           for (final r in remarques)
@@ -292,13 +293,13 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
                     // Sa couleur de vin : blanc, rosé, bulles, moelleux, muté.
                     WineTypeBadge(type: wine.wineType),
                     const SizedBox(height: 3),
-                    Text(details, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(details, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     if (wine.tags.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4.0),
                         child: Text(
                           wine.tags.map((t) => '#$t').join(' '),
-                          style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
+                          style: TextStyle(fontSize: 11, color: accentLisible(context, color), fontWeight: FontWeight.w600),
                         ),
                       ),
                   ],
@@ -319,7 +320,7 @@ class _MenuWineCompareSheetState extends State<MenuWineCompareSheet> {
                       ),
                       child: Text(
                         '${wine.userMatchScore!.round()}% Match',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF2E7D32), fontWeight: FontWeight.bold),
+                        style: TextStyle(fontSize: 11, color: accentLisible(context, const Color(0xFF2E7D32)), fontWeight: FontWeight.bold),
                       ),
                     ),
                 ],

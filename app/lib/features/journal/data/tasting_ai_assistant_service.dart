@@ -251,7 +251,7 @@ class TastingAiAssistantService {
     if (results.isEmpty) return 'Dégustation terminée avec succès.';
     if (results.length == 1) {
       final r = results.first;
-      return '${r.profileName} lui attribue la note de ${r.noteOutOf10.toStringAsFixed(1)}/10 (${TastingQuestionnaireResult.emojiLabels[r.emojiImpression]}).';
+      return '${r.profileName} lui attribue la note de ${aUneDecimale(r.noteOutOf10)}/10 (${TastingQuestionnaireResult.emojiLabels[r.emojiImpression]}).';
     }
 
     final avis = results.map((r) {
@@ -275,9 +275,9 @@ class TastingAiAssistantService {
     final lowest = results.reduce((a, b) => a.noteOutOf10 <= b.noteOutOf10 ? a : b);
 
     if ((highest.noteOutOf10 - lowest.noteOutOf10) <= 1.0) {
-      return 'Ce vin a fait l\'unanimité autour de la table avec une note moyenne harmonieuse de ${avg.toStringAsFixed(1)}/10 ✨';
+      return 'Ce vin a fait l\'unanimité autour de la table avec une note moyenne harmonieuse de ${aUneDecimale(avg)}/10 ✨';
     } else {
-      return 'Ce vin a suscité un beau débat à table : plébiscité par ${highest.profileName} (${highest.noteOutOf10.toStringAsFixed(1)}/10), tandis que ${lowest.profileName} l\'a trouvé plus réservé (${lowest.noteOutOf10.toStringAsFixed(1)}/10). Moyenne : ${avg.toStringAsFixed(1)}/10 🍷';
+      return 'Ce vin a suscité un beau débat à table : plébiscité par ${highest.profileName} (${aUneDecimale(highest.noteOutOf10)}/10), tandis que ${lowest.profileName} l\'a trouvé plus réservé (${aUneDecimale(lowest.noteOutOf10)}/10). Moyenne : ${aUneDecimale(avg)}/10 🍷';
     }
   }
 
@@ -446,7 +446,7 @@ class TastingAiAssistantService {
 
     return TastingNaturalParsedResult(
       profiles: {primaryName: profile},
-      summary: 'Commentaire analysé : note de ${note.toStringAsFixed(1)}/10.',
+      summary: 'Commentaire analysé : note de ${aUneDecimale(note)}/10.',
     );
   }
 }

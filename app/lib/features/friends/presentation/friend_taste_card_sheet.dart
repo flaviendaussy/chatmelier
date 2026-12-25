@@ -11,10 +11,10 @@ import '../../../l10n/app_localizations.dart';
 import '../../auth/domain/carte_des_gouts.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../auth/domain/mots_du_palais.dart';
-import '../../auth/presentation/widgets/radar_du_palais.dart';
+import '../../auth/presentation/widgets/choix_de_famille.dart';
+import '../../auth/presentation/widgets/courbes_de_gout.dart';
+import '../../auth/presentation/widgets/detail_de_l_axe_sheet.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
-import '../../auth/presentation/widgets/radar_legende.dart';
-import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
@@ -41,11 +41,8 @@ class FriendTasteCardSheet extends ConsumerStatefulWidget {
 class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
   bool _isActionLoading = false;
 
-  /// La famille de son radar (V2.6) : celle qu'on a choisie, sinon celle qu'il connaît le mieux.
+  /// La famille de ses courbes (V2.6) : celle qu'on a choisie, sinon celle qu'il connaît le mieux.
   String? _famille;
-
-  /// Vue simple par défaut ; détaillée : ses plages et le nuage de ses vins goûtés (03/12).
-  bool _detaillee = false;
 
   Future<void> _showRequestCellarAccessDialog() async {
     String selectedRole = 'viewer';
@@ -77,7 +74,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                 children: [
                   Text(
                     tr('Vous pouvez demander à {displayName} l\'accès à sa cave à vin. Une notification lui sera envoyée.', 'You can ask {displayName} for access to their wine cellar. They\'ll get a notification.', {'displayName': widget.friend.displayName}),
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 16),
                   Text(tr('Niveau d\'accès souhaité :', 'Access you\'d like:'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -486,7 +483,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                             '${PhoneDialCodeHelper.parseExisting(friend.phoneNumber).$1.flag} ${friend.phoneNumber}',
                           if (friend.email != null) friend.email
                         ].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
@@ -527,55 +524,35 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
           Expanded(
             child: ListView(
               children: [
-                // Son radar (« I want to see the spider here », 04/10) : ce qui est observé,
-                // et ce qui n'est encore que deviné.
+                // Ses courbes de goût (24/12, à la place de son radar) : ses vins goûtés, que le serveur partage
+                // entre amis (migration du 02/12), les dessinent ; toucher un axe les montre.
                 if (palais.isLoading)
                   const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
                 else if (palais.valueOrNull != null) ...[
                   Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        ChoixDeFamille(
-                          famille: _famille ?? taste.familleDominante,
-                          onChanged: (f) => setState(() => _famille = f),
-                        ),
-                        ChoixDeLaVue(detaillee: _detaillee, onChanged: (d) => setState(() => _detaillee = d)),
-                      ],
+                    child: ChoixDeFamille(
+                      famille: _famille ?? taste.familleDominante,
+                      onChanged: (f) => setState(() => _famille = f),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Builder(builder: (context) {
                     final famille = _famille ?? taste.familleDominante;
-                    // Ses vins goûtés, que le serveur partage entre amis (migration du 02/12).
-                    final journal = _detaillee
-                        ? ref.watch(vinsGoutesDUnAmiProvider(friend.friendUserId)).valueOrNull ?? const <TastingEntry>[]
-                        : const <TastingEntry>[];
+                    final journal = ref.watch(vinsGoutesDUnAmiProvider(friend.friendUserId)).valueOrNull ?? const <TastingEntry>[];
                     final carte = journal.isEmpty ? null : CarteDesGouts.pour(taste, famille, journal);
-                    return Column(
-                      children: [
-                        Center(
-                          child: WineTasteRadarChart(
-                            size: 240,
-                            customAxisLabels: RadarDuPalais.libelles(famille),
-                            datasets: [
-                              _detaillee
-                                  ? RadarDuPalais.jeu(taste, famille, label: friend.displayName, color: const Color(0xFF8B1E3F), carte: carte)
-                                  : RadarDuPalais.forme(taste, famille, label: friend.displayName, color: const Color(0xFF8B1E3F)),
-                            ],
-                          ),
-                        ),
-                        if (_detaillee) ...[
-                          const SizedBox(height: 6),
-                          LegendeDuRadar(
-                            color: const Color(0xFF8B1E3F),
-                            plages: RadarDuPalais.aDesPlages(taste, famille),
-                            densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
-                          ),
-                        ],
-                      ],
+                    final jeu = JeuDeCourbes.duProfil(taste, famille,
+                        nom: friend.displayName, couleur: CouleursDesConvives.de(context, 1), carte: carte);
+                    return CourbesDeGout(
+                      jeux: [jeu],
+                      colonnes: 2,
+                      complement: LegendeDesCourbes(jeux: [jeu]),
+                      surAxe: carte == null
+                          ? null
+                          : (axe) {
+                              final deLaCarte = carte[axe];
+                              if (deLaCarte == null) return;
+                              DetailDeLAxeSheet.show(context, deLaCarte, jeu.couleur, courbe: jeu.courbes[axe], modifiable: false);
+                            },
                     );
                   }),
                   const SizedBox(height: 16),
@@ -586,7 +563,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                       tr('{displayName} n\'a pas encore noté assez de vins pour dessiner son palais.',
                           '{displayName} hasn\'t rated enough wines yet to draw their palate.',
                           {'displayName': friend.displayName}),
-                      style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                      style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                 // Style & Notes if provided
@@ -626,7 +603,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                         .toList(),
                   )
                 else
-                  Text(tr('Aucun cépage spécifique renseigné', 'No particular grape given'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('Aucun cépage spécifique renseigné', 'No particular grape given'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
 
                 // 2. RÉGIONS & TERROIRS
@@ -641,7 +618,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                         .toList(),
                   )
                 else
-                  Text(tr('Aucune région renseignée', 'No region given'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('Aucune région renseignée', 'No region given'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
 
                 // 3. TYPES DE VINS
@@ -656,41 +633,10 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                         .toList(),
                   )
                 else
-                  Text(tr('Tous types de vins', 'All kinds of wine'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(tr('Tous types de vins', 'All kinds of wine'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
 
-                // 4. PROFIL NUMÉRIQUE DU PALAIS
-                _buildSectionHeader(tr('⚖️ Profil Palais & Sensibilités', '⚖️ Palate'), isDark),
-                const SizedBox(height: 8),
-                _buildPalateGauge(
-                  label: tr('Acidité', 'Acidity'),
-                  value: taste.avgAcidityPreference ?? 0.5,
-                  lowLabel: tr('Tendre / Ronde', 'Soft / round'),
-                  highLabel: tr('Vive / Minérale', 'Crisp / mineral'),
-                  color: Colors.lightGreen,
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 8),
-                _buildPalateGauge(
-                  label: tr('Tanins', 'Tannins'),
-                  value: taste.avgTanninPreference ?? 0.5,
-                  lowLabel: tr('Fondus / Soyeux', 'Silky / supple'),
-                  highLabel: tr('Puissants / Structurés', 'Firm / structured'),
-                  color: const Color(0xFF8B1E3F),
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 8),
-                _buildPalateGauge(
-                  label: tr('Corps & Puissance', 'Body'),
-                  value: taste.avgBodyPreference ?? 0.5,
-                  lowLabel: tr('Léger & Digest', 'Light & easy'),
-                  highLabel: tr('Ample & Corsé', 'Full & powerful'),
-                  color: Colors.deepOrange,
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 16),
-
-                // 5. AVERSIONS / À ÉVITER
+                // 4. AVERSIONS / À ÉVITER
                 if (taste.dislikedCharacteristics.isNotEmpty) ...[
                   _buildSectionHeader(tr('🚫 Ce qu\'{displayName} n\'aime pas', '🚫 What {displayName} doesn\'t like', {'displayName': friend.displayName}), isDark),
                   const SizedBox(height: 6),
@@ -704,7 +650,7 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
                   const SizedBox(height: 16),
                 ],
 
-                // 6. ARÔMES FAVORIS — les plus cités d'abord, et nommés (V2.6 : « epices douces »
+                // 5. ARÔMES FAVORIS — les plus cités d'abord, et nommés (V2.6 : « epices douces »
                 // s'affichait tel quel). La minéralité du palais d'avant en est une.
                 if (MotsDuPalais.aromesPreferes(taste, max: 6) case final aromes when aromes.isNotEmpty) ...[
                   _buildSectionHeader(tr('✨ Arômes les plus plébiscités', '✨ Favourite aromas'), isDark),
@@ -739,8 +685,8 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF8B1E3F),
-                    side: const BorderSide(color: Color(0xFF8B1E3F)),
+                    foregroundColor: accentLisible(context, const Color(0xFF8B1E3F)),
+                    side: BorderSide(color: accentLisible(context, const Color(0xFF8B1E3F))),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
@@ -766,8 +712,8 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2E7D32),
-                    side: const BorderSide(color: Color(0xFF2E7D32)),
+                    foregroundColor: accentLisible(context, const Color(0xFF2E7D32)),
+                    side: BorderSide(color: accentLisible(context, const Color(0xFF2E7D32))),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
@@ -826,53 +772,6 @@ class _FriendTasteCardSheetState extends ConsumerState<FriendTasteCardSheet> {
           fontWeight: FontWeight.w600,
           color: isDark ? Colors.white : color.darken(0.1),
         ),
-      ),
-    );
-  }
-
-  Widget _buildPalateGauge({
-    required String label,
-    required double value,
-    required String lowLabel,
-    required String highLabel,
-    required Color color,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
-              Text('${(value * 100).round()}%', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: color)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: value.clamp(0.0, 1.0),
-              minHeight: 6,
-              backgroundColor: Colors.grey.withValues(alpha: 0.2),
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(lowLabel, style: const TextStyle(fontSize: 9.5, color: Colors.grey)),
-              Text(highLabel, style: const TextStyle(fontSize: 9.5, color: Colors.grey)),
-            ],
-          ),
-        ],
       ),
     );
   }

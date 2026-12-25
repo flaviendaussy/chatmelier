@@ -42,6 +42,15 @@ class Astuces {
       destination: Destination.ceSoir,
     ),
     Astuce(
+      id: 'recherche',
+      emoji: '🔎',
+      titre: Phrase('Un vin par son nom', 'A wine by its name'),
+      texte: Phrase(
+          'En haut de Ce soir, tapez un vin, un domaine, une appellation ou un cépage : ce que vous en avez déjà, et s\'il est pour vous. Même sans réseau.',
+          'At the top of Tonight, type a wine, an estate, an appellation or a grape: what you already have, and whether it suits you. Even offline.'),
+      destination: Destination.ceSoir,
+    ),
+    Astuce(
       id: 'sommelier',
       emoji: '💬',
       titre: Phrase('Une question au sommelier', 'Ask the sommelier'),
@@ -64,8 +73,8 @@ class Astuces {
       emoji: '🥂',
       titre: Phrase('Un vin bu ailleurs', 'A wine you had elsewhere'),
       texte: Phrase(
-          'Chez des amis ou au restaurant, « Noter un vin », dans Ce soir, le garde dans votre journal, sans toucher à votre cave.',
-          'At friends\' or at a restaurant, “Rate a wine”, in Tonight, keeps it in your journal without touching your cellar.'),
+          'Chez des amis ou au restaurant, photographiez-le par « Une bouteille », dans Ce soir : votre note va au journal, sans toucher à votre cave.',
+          'At friends\' or at a restaurant, take its photo with “A bottle”, in Tonight: your rating goes to your journal, without touching your cellar.'),
       destination: Destination.ceSoir,
     ),
     Astuce(

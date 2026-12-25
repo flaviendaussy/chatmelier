@@ -169,6 +169,18 @@ Future<String?> _caveParDefaut(Ref ref) async {
   return cave is Map ? cave['id']?.toString() : premiere?['cellar_id']?.toString();
 }
 
+/// La cave où ranger : celle qu'on a nommée, sinon celle qui est ouverte, sinon la première. Nulle quand il n'y en a pas.
+Future<String?> caveOuRanger(WidgetRef ref, String nommee) async {
+  if (nommee.isNotEmpty) return nommee;
+  final ouverte = ref.read(currentCellarIdProvider);
+  if (ouverte != null && ouverte.isNotEmpty) return ouverte;
+  final caves = await ref.read(userCellarsProvider.future).catchError((_) => const <Map<String, dynamic>>[]);
+  final premiere = caves.firstOrNull;
+  final cave = premiere?['cellars'];
+  final id = premiere?['cellar_id']?.toString() ?? (cave is Map ? cave['id']?.toString() : null);
+  return id == null || id.isEmpty ? null : id;
+}
+
 /// Vrai si les bouteilles de la cave par défaut viennent du serveur. Réécrire une fiche d'après la
 /// copie du téléphone effacerait une correction faite depuis, ailleurs.
 Future<bool> _caveLueAuServeur(Ref ref) async {

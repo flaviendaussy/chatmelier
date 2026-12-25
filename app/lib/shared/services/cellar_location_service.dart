@@ -5,6 +5,7 @@ import 'package:network_info_plus/network_info_plus.dart';
 import '../../features/cellar/domain/cellar.dart';
 import '../../l10n/app_localizations.dart';
 import '../utils/app_logger.dart';
+import '../utils/langue.dart';
 
 enum ProximityMatchType { wifi, gps }
 
@@ -30,7 +31,7 @@ class CellarProximityMatch {
       } else if (matchType == ProximityMatchType.gps && distanceMeters != null) {
         final distStr = distanceMeters! < 1000
             ? '${distanceMeters!.toStringAsFixed(0)} m'
-            : '${(distanceMeters! / 1000).toStringAsFixed(1)} km';
+            : '${aUneDecimale(distanceMeters! / 1000)} km';
         return l10n.proximityGps(distStr);
       }
     }
@@ -60,7 +61,7 @@ class DistantCellarCheck {
       if (wifiSsid != null && otherCellarName != null) {
         return l10n.distantCellarWifiWarning(wifiSsid!, otherCellarName!);
       } else if (distanceKm != null && targetCellarName != null) {
-        final distStr = '${distanceKm!.toStringAsFixed(distanceKm! > 10 ? 0 : 1)} km';
+        final distStr = '${distanceKm! > 10 ? distanceKm!.round() : aUneDecimale(distanceKm!)} km';
         return l10n.distantCellarGpsWarning(distStr, targetCellarName!);
       }
     }
@@ -215,7 +216,7 @@ class CellarLocationService {
       if (closestCellar != null) {
         final distStr = closestDistance < 1000
             ? '${closestDistance.toStringAsFixed(0)} m'
-            : '${(closestDistance / 1000).toStringAsFixed(1)} km';
+            : '${aUneDecimale(closestDistance / 1000)} km';
         AppLogger.info('LOCATION', 'Matched cellar "${closestCellar.name}" by GPS ($distStr)');
         return CellarProximityMatch(
           cellar: closestCellar,

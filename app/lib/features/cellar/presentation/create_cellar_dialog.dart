@@ -190,7 +190,7 @@ class _CreateCellarDialogState extends ConsumerState<CreateCellarDialog> {
           Text(
             tr('Vous pourrez toujours le faire plus tard : touchez le nom de la cave en haut de l\'écran, puis ⋮ → Partages & Accès.',
                 'You can always do it later: tap the cellar name at the top of the screen, then ⋮ → Sharing & Access.'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ],
       ),

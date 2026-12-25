@@ -534,10 +534,10 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                         child: Text(
                                           String.fromCharCode(65 + c),
                                           textAlign: TextAlign.center,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.grey,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                                           ),
                                         ),
                                       );
@@ -555,10 +555,10 @@ class _FurnitureEditorDialogState extends ConsumerState<FurnitureEditorDialog> {
                                           child: Text(
                                             '${r + 1}',
                                             textAlign: TextAlign.center,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
-                                              color: Colors.grey,
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                                             ),
                                           ),
                                         ),

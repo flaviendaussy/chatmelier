@@ -307,7 +307,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                               if (occupantBottle.wine?.producer != null)
                                 Text(
                                   occupantBottle.wine!.producer!,
-                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                             ],
                           ),
@@ -402,7 +402,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                             if (occupantBottle.wine?.producer != null)
                               Text(
                                 occupantBottle.wine!.producer!,
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                           ],
                         ),
@@ -559,7 +559,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
               if (occupantBottle.wine?.producer != null)
                 Text(
                   occupantBottle.wine!.producer!,
-                  style: const TextStyle(fontSize: 14, color: Colors.grey),
+                  style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               if (occupantBottle.furnitureSlots.length > 1)
                 Padding(
@@ -567,7 +567,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                   child: Text(
                     trSi(isFr, 'Emplacements : {slots}', 'Slots: {slots}',
                         {'slots': occupantBottle.furnitureSlots.join(', ')}),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               const SizedBox(height: 16),
@@ -841,7 +841,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                     const SizedBox(width: 4),
                                     Text(
                                       '${b.wine!.vintage}',
-                                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                      style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
                                   ],
                                   if (b.quantity > 1) ...[
@@ -942,7 +942,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                           ),
                           title: Text(b.wine?.name ?? (trSi(isFr, 'Bouteille', 'Bottle')), style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: subtitleText.isNotEmpty ? Text(subtitleText) : null,
-                          trailing: Text(b.sizeBadgeLabel, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          trailing: Text(b.sizeBadgeLabel, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           onTap: () async {
                             Navigator.of(ctx).pop();
                             final repo = ref.read(cellarRepositoryProvider);
@@ -1235,10 +1235,10 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                   child: Text(
                                     String.fromCharCode(65 + c),
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
-                                      color: Colors.grey,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 );
@@ -1259,10 +1259,10 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                                     child: Text(
                                       '${r + 1}',
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 12,
-                                        color: Colors.grey,
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -1508,7 +1508,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
                     const SizedBox(width: 12),
                     _buildLegendDot(const Color(0xFFE88E9B), trSi(isFr, 'Rosé', 'Rosé')),
                     const SizedBox(width: 12),
-                    _buildLegendDot(const Color(0xFFD4AF37), trSi(isFr, 'Champagne', 'Sparkling')),
+                    _buildLegendDot(const Color(0xFFD4AF37), trSi(isFr, 'Bulles', 'Sparkling')),
                     const SizedBox(width: 12),
                     _buildLegendDot(const Color(0xFFC07028), trSi(isFr, 'Spiritueux', 'Spirits')),
                   ],
@@ -1531,7 +1531,7 @@ class _ShelfGridViewSheetState extends ConsumerState<ShelfGridViewSheet> with Si
           decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }

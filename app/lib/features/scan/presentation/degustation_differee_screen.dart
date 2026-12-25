@@ -360,6 +360,8 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
             : tr('{vin} est retenu. Rappel : {quand}.', '{vin} is saved. Reminder: {quand}.',
                 {'vin': v.nom, 'quand': _heureDuRappel(prevue)})),
         backgroundColor: _ambre,
+        duration: const Duration(seconds: 6),
+        persist: false,
         action: widget.depuisLeScan
             ? null
             : SnackBarAction(

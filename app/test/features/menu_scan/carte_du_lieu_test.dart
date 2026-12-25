@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
-import 'package:chatmelier/features/ce_soir/presentation/ce_soir_screen.dart';
+import 'package:chatmelier/features/menu_scan/presentation/cartes_deja_lues.dart';
 import 'package:chatmelier/features/menu_scan/domain/carte_du_lieu.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
@@ -129,7 +129,7 @@ void main() {
     });
   });
 
-  testWidgets('« Ce soir » rouvre chacune des cartes récentes, et cherche celles d\'à côté', (tester) async {
+  testWidgets('l\'écran de la photo rouvre chacune des cartes récentes, et cherche celles d\'à côté (24/12)', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -144,7 +144,14 @@ void main() {
       'chatmelier_recent_menus_v1':
           jsonEncode([carte('The Kitchin', 0).toJson(), carte('Le Petit Zinc', 2).toJson(), carte('Septime', 5).toJson()]),
     });
-    final routeur = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => const CeSoirScreen())]);
+    Object? ouverte;
+    final routeur = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const Scaffold(body: SingleChildScrollView(child: CartesDejaLues()))),
+      GoRoute(path: '/scan/menu/result', builder: (_, etat) {
+        ouverte = etat.extra;
+        return const Scaffold(body: Text('Carte'));
+      }),
+    ]);
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp.router(
         locale: const Locale('fr'),
@@ -155,16 +162,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Les cartes récentes tiennent en une ligne et une liste déroulante (P3, 11/10) : chacune
-    // reste rouvrable, plus seulement la dernière.
-    expect(find.text('Rouvrir une carte récente (3)'), findsOneWidget);
-    expect(find.text('Les cartes autour de moi'), findsOneWidget);
-    await tester.tap(find.text('Rouvrir une carte récente (3)'));
-    await tester.pumpAndSettle();
-    for (final nom in ['The Kitchin', 'Le Petit Zinc', 'Septime']) {
+    for (final nom in ['The Kitchin', 'Le Petit Zinc', 'Septime', 'Les cartes autour de moi']) {
       expect(find.text(nom), findsOneWidget, reason: nom);
     }
     expect(find.textContaining('il y a 2 jours'), findsOneWidget);
+    await tester.tap(find.text('Le Petit Zinc'));
+    await tester.pumpAndSettle();
+    expect((ouverte as ScannedMenu).restaurantName, 'Le Petit Zinc');
     expect(tester.takeException(), isNull);
   });
 }

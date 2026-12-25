@@ -155,7 +155,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
             children: [
               Text(
                 l10n.checkoutAddGuestDialogDesc,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -779,7 +779,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                       ),
                       Text(
                         l10n.externalTastingSubtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -829,7 +829,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
             const SizedBox(height: 4),
             Text(
               l10n.checkoutWhoTastedSubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -1129,7 +1129,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
           children: [
             Text(titre, style: TextStyle(fontWeight: FontWeight.bold, color: choisi ? bordeaux : null)),
             const SizedBox(height: 2),
-            Text(detail, style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+            Text(detail, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -1159,7 +1159,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
             Expanded(
               child: Text(
                 l10n.externalTastingSearchingPlaces,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -1224,7 +1224,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                       ),
                       Text(
                         l10n.externalTastingFavoritePlaceNote,
-                        style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+                        style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -1260,7 +1260,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
                       avatar: Text(place.iconEmoji, style: const TextStyle(fontSize: 14)),
                       label: Text(
                         place.distanceMeters != null
-                            ? '${place.name} (${place.distanceMeters! < 1000 ? "${place.distanceMeters!.round()}m" : "${(place.distanceMeters! / 1000).toStringAsFixed(1)}km"})'
+                            ? '${place.name} (${place.distanceMeters! < 1000 ? "${place.distanceMeters!.round()} m" : "${aUneDecimale(place.distanceMeters! / 1000)} km"})'
                             : place.name,
                         style: TextStyle(
                           fontSize: 11.5,

@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../features/cellar/domain/aging_reference.dart';
 import '../../features/cellar/domain/bottle.dart';
+import '../../features/cellar/domain/bouteille_ouverte.dart';
 import '../../features/cellar/domain/wine.dart';
 import '../../features/cellar/domain/wine_service_advisor.dart';
 import '../../shared/utils/langue.dart';
+import '../utils/accent_lisible.dart';
 
 /// La courbe de garde d'un vin (refaite le 04/12) : deux courbes sur le même axe du temps.
 ///
@@ -32,6 +35,9 @@ class GaussianDrinkingCurve extends StatelessWidget {
   /// La vérification en cours : le bouton tourne.
   final bool verificationEnCours;
 
+  /// « Préciser le millésime », quand on ne le connaît pas : nul, pas de bouton.
+  final VoidCallback? onPreciserLeMillesime;
+
   const GaussianDrinkingCurve({
     super.key,
     required this.wine,
@@ -40,6 +46,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
     this.height = 200,
     this.onVerifierEnLigne,
     this.verificationEnCours = false,
+    this.onPreciserLeMillesime,
   });
 
   /// La couleur des pointillés de l'appartement : un ambre-corail lisible sur fond clair comme sombre.
@@ -50,6 +57,27 @@ class GaussianDrinkingCurve extends StatelessWidget {
   static WineDrinkingWindowData fenetreDe(Wine wine, {Bottle? bouteille}) =>
       bouteille?.fenetreEffective ?? wine.fenetreEffective;
 
+  /// Assemblé sur plusieurs années, par métier : des bulles, un muté. Un vin tranquille, lui, a une vendange — c'est
+  /// nous qui ne la connaissons pas.
+  bool get _assemble => BouteilleOuverte.estEffervescent(wine) || wine.isFortified;
+
+  /// La garde habituelle d'un vin dont on ignore l'année (24/12), en années après sa vendange : celle d'un millésime
+  /// sans réputation particulière.
+  static AgingProfile gardeHabituelle(Wine wine) => WineOenologyAdvisor.estimationLocale(
+        couleur: AgingReference.couleurDe(wine.type),
+        vintage: DateTime.now().year,
+        country: wine.country,
+        region: wine.region,
+        subRegion: wine.subRegion,
+        appellation: wine.appellation,
+        classification: wine.classification,
+        wineName: wine.name,
+        producer: wine.producer,
+        cuveeParcel: wine.cuveeParcel,
+        grapes: [for (final g in wine.grapes) g.name],
+        wineType: wine.type,
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -59,7 +87,9 @@ class GaussianDrinkingCurve extends StatelessWidget {
     if (wine.sansFenetreDeGarde) return _sansApogee(theme);
     // Un vin sans millésime : pas de vendange à mettre sur l'axe, une garde comptée depuis l'achat.
     if (wine.vintage == null || wine.vintage == 0) {
-      return _buildNonVintageView(context, theme, isDark);
+      return bouteille == null && !_assemble && wine.gardeNmAns == null
+          ? _millesimeInconnu(theme, isDark)
+          : _buildNonVintageView(context, theme, isDark);
     }
 
     final currentYear = DateTime.now().year;
@@ -103,7 +133,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
               ),
               child: Text(
                 badgeText,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, statusColor)),
               ),
             ),
           ],
@@ -297,6 +327,50 @@ class GaussianDrinkingCurve extends StatelessWidget {
         ),
       );
 
+  /// L'année n'est pas connue : ni « prêt à boire », ni courbe. Ce qu'un vin comme lui demande d'habitude, et de quoi
+  /// préciser (24/12 : un chablis cherché par son nom s'affichait « assemblage du chef de cave »).
+  Widget _millesimeInconnu(ThemeData theme, bool isDark) {
+    final g = gardeHabituelle(wine);
+    const or = Color(0xFFD4AF37);
+    final bornes = {'debut': math.max(1, g.debut), 'fin': math.max(2, g.fin), 'p1': math.max(1, g.picDebut), 'p2': g.picFin};
+    return Container(
+      key: const ValueKey('millesime-inconnu'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1A24) : const Color(0xFFFBF8F5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: or.withValues(alpha: 0.35), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Sa garde dépend de son millésime', 'Its ageing depends on the vintage'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const SizedBox(height: 6),
+          Text(
+            bornes['p1']! < bornes['p2']!
+                ? tr('En général, il se boit de {debut} à {fin} ans après la vendange, au mieux entre {p1} et {p2} ans.',
+                    'It is usually drunk {debut} to {fin} years after the harvest, at its best between {p1} and {p2} years.', bornes)
+                : tr('En général, il se boit de {debut} à {fin} ans après la vendange, au mieux vers {p1} ans.',
+                    'It is usually drunk {debut} to {fin} years after the harvest, at its best around {p1} years.', bornes),
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+          ),
+          if (onPreciserLeMillesime != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('preciser-le-millesime'),
+              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: onPreciserLeMillesime,
+              icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+              label: Text(tr('Préciser le millésime', 'Add the vintage')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildNonVintageView(BuildContext context, ThemeData theme, bool isDark) {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     const goldColor = Color(0xFFD4AF37);
@@ -325,7 +399,7 @@ class GaussianDrinkingCurve extends StatelessWidget {
           ),
           child: Text(
             status == DrinkWindowStatus.inPeak ? tr('PRÊT À BOIRE ✨', 'READY TO DRINK ✨') : badge,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: couleurDuBadge),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, couleurDuBadge)),
           ),
         ),
         const SizedBox(height: 12),
@@ -362,10 +436,11 @@ class GaussianDrinkingCurve extends StatelessWidget {
                           key: const ValueKey('garde-sans-millesime'),
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
-                        Text(
-                          tr('Assemblage équilibré multi-années', 'Balanced multi-vintage blend'),
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
-                        ),
+                        if (_assemble)
+                          Text(
+                            tr('Assemblage équilibré multi-années', 'Balanced multi-vintage blend'),
+                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
+                          ),
                       ],
                     ),
                   ),
@@ -373,7 +448,9 @@ class GaussianDrinkingCurve extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                tr('Par définition, les champagnes et vins non millésimés sont commercialisés à leur parfait équilibre par le chef de cave. Ils sont prêts à être savourés dès aujourd\'hui sans nécessiter de garde prolongée.', 'By definition, non-vintage champagnes and wines are released at their perfect balance by the cellar master. They are ready to be enjoyed today without requiring extended cellar aging.'),
+                _assemble
+                    ? tr('Par définition, les champagnes et vins non millésimés sont commercialisés à leur parfait équilibre par le chef de cave. Ils sont prêts à être savourés dès aujourd\'hui sans nécessiter de garde prolongée.', 'By definition, non-vintage champagnes and wines are released at their perfect balance by the cellar master. They are ready to be enjoyed today without requiring extended cellar aging.')
+                    : tr('Faute de millésime, sa garde se compte depuis l\'achat. Si vous trouvez son année, ajoutez-la : l\'estimation sera bien plus juste.', 'Without a vintage, its ageing is counted from the purchase. If you find the year, add it: the estimate will be far more accurate.'),
                 style: TextStyle(fontSize: 12, height: 1.4, color: isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black87),
               ),
               const SizedBox(height: 14),

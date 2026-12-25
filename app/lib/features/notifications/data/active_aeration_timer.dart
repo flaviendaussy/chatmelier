@@ -5,12 +5,50 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../shared/utils/app_logger.dart';
+import '../../../shared/utils/langue.dart';
+import '../../sommelier/domain/wine_thermal_engine.dart';
 import 'local_notification_service.dart';
 
-/// État persistant d'un chrono d'aération en cours sur cet appareil (Flavien, 13/12).
+/// Ce que le minuteur attend (24/12) : l'air, le froid, ou la chaleur de la pièce.
+enum GenreDeMinuteur {
+  aeration,
+  refrigerateur,
+  seau,
+  piece;
+
+  /// Le début d'une ligne : « Au réfrigérateur · Bandol 2019 ».
+  String get enCours => switch (this) {
+        aeration => tr('Aération', 'Aeration'),
+        refrigerateur => tr('Au réfrigérateur', 'In the fridge'),
+        seau => tr('Au seau à glace', 'In the ice bucket'),
+        piece => tr('Se réchauffe', 'Warming up'),
+      };
+
+  /// La même ligne, le temps écoulé.
+  String get fini => switch (this) {
+        aeration => tr('Prêt à servir', 'Ready to serve'),
+        refrigerateur || seau => tr('À sortir du froid', 'Take it out of the cold'),
+        piece => tr('À bonne température', 'At the right temperature'),
+      };
+
+  /// Ce que dit l'alerte de fin.
+  String get consigne => switch (this) {
+        aeration => tr('L\'aération recommandée est terminée : le vin s\'est ouvert.', 'Aeration done: the wine has opened up.'),
+        refrigerateur => tr('Sortez la bouteille du réfrigérateur : elle est à la bonne température.', 'Take the bottle out of the fridge: it is at the right temperature.'),
+        seau => tr('Sortez la bouteille du seau : elle est à la bonne température.', 'Take the bottle out of the bucket: it is at the right temperature.'),
+        piece => tr('La bouteille est à la bonne température pour être servie.', 'The bottle is at the right temperature to serve.'),
+      };
+
+  static GenreDeMinuteur depuis(Object? nom) => values.where((g) => g.name == nom).firstOrNull ?? aeration;
+}
+
+/// État persistant du minuteur en cours sur cet appareil (Flavien, 13/12).
 ///
 /// Avant cela, seule la notification Android portait le compte à rebours : la balayer faisait
 /// disparaître le minuteur sans aucun moyen de le retrouver ni de réafficher la notification.
+///
+/// Un seul minuteur pour toute l'app (24/12). La feuille de température avait le sien, perdu dès qu'on la fermait ou
+/// que le téléphone s'endormait : « pourquoi le minuteur a recommencé ? ».
 class ActiveAerationTimer {
   final String? bottleId;
   final String wineName;
@@ -18,6 +56,11 @@ class ActiveAerationTimer {
   final int startedAtMs;
   final int targetTimestampMs;
   final int totalSeconds;
+  final GenreDeMinuteur genre;
+
+  /// D'où part la bouteille et ce qui l'entoure, en degrés ; nuls pour une aération.
+  final double? depart;
+  final double? milieu;
 
   const ActiveAerationTimer({
     this.bottleId,
@@ -26,7 +69,24 @@ class ActiveAerationTimer {
     required this.startedAtMs,
     required this.targetTimestampMs,
     required this.totalSeconds,
+    this.genre = GenreDeMinuteur.aeration,
+    this.depart,
+    this.milieu,
   });
+
+  /// Ce minuteur est-il celui de ce vin ? Par la bouteille, sinon par le nom et le millésime.
+  bool concerne({String? bottleId, String? wineName, int? vintage}) => this.bottleId != null && bottleId != null
+      ? this.bottleId == bottleId
+      : this.wineName == wineName && this.vintage == vintage;
+
+  /// La température où la bouteille en est, estimée.
+  double? temperature({DateTime? now}) {
+    if (depart == null || milieu == null) return null;
+    final fin = targetTimestampMs - (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final minutes = (targetTimestampMs - startedAtMs - (fin > 0 ? fin : 0)) / 60000;
+    return WineThermalEngine.temperatureApres(
+        depart: depart!, milieu: milieu!, minutes: minutes, seau: genre == GenreDeMinuteur.seau);
+  }
 
   /// Nom lisible du vin avec son millésime éventuel.
   String get displayTitle => vintage != null ? '$wineName $vintage' : wineName;
@@ -72,6 +132,9 @@ class ActiveAerationTimer {
         'started_at_ms': startedAtMs,
         'target_timestamp_ms': targetTimestampMs,
         'total_seconds': totalSeconds,
+        if (genre != GenreDeMinuteur.aeration) 'genre': genre.name,
+        if (depart != null) 'depart': depart,
+        if (milieu != null) 'milieu': milieu,
       };
 
   static ActiveAerationTimer? fromJson(Map<String, dynamic> json) {
@@ -87,6 +150,9 @@ class ActiveAerationTimer {
       startedAtMs: startedMs,
       targetTimestampMs: targetMs.toInt(),
       totalSeconds: totalSec.toInt(),
+      genre: GenreDeMinuteur.depuis(json['genre']),
+      depart: (json['depart'] as num?)?.toDouble(),
+      milieu: (json['milieu'] as num?)?.toDouble(),
     );
   }
 }
@@ -157,6 +223,9 @@ class ActiveAerationTimerNotifier extends StateNotifier<ActiveAerationTimer?> {
     required String wineName,
     int? vintage,
     required int durationSeconds,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
+    double? depart,
+    double? milieu,
   }) async {
     final safeSeconds = durationSeconds < 1 ? 1 : durationSeconds;
     final nowMs = _now().millisecondsSinceEpoch;
@@ -167,6 +236,9 @@ class ActiveAerationTimerNotifier extends StateNotifier<ActiveAerationTimer?> {
       startedAtMs: nowMs,
       targetTimestampMs: nowMs + safeSeconds * 1000,
       totalSeconds: safeSeconds,
+      genre: genre,
+      depart: depart,
+      milieu: milieu,
     );
     _finishedNotifSent = false;
     state = timer;
@@ -176,12 +248,14 @@ class ActiveAerationTimerNotifier extends StateNotifier<ActiveAerationTimer?> {
       vintage: vintage,
       remainingSeconds: safeSeconds,
       bottleId: bottleId,
+      genre: genre,
     );
     await _notifications.scheduleAerationFinishedNotification(
       wineName: wineName,
       vintage: vintage,
       delay: Duration(seconds: safeSeconds),
       bottleId: bottleId,
+      genre: genre,
     );
   }
 
@@ -196,6 +270,7 @@ class ActiveAerationTimerNotifier extends StateNotifier<ActiveAerationTimer?> {
       vintage: current.vintage,
       remainingSeconds: remSec,
       bottleId: current.bottleId,
+      genre: current.genre,
     );
     return true;
   }
@@ -209,6 +284,7 @@ class ActiveAerationTimerNotifier extends StateNotifier<ActiveAerationTimer?> {
     await _notifications.showAerationFinishedNotification(
       wineName: current.wineName,
       vintage: current.vintage,
+      genre: current.genre,
     );
   }
 

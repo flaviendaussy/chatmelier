@@ -666,8 +666,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.search_off,
-                                size: 48, color: Colors.grey),
+                            Icon(Icons.search_off,
+                                size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(height: 12),
                             Text(
                               trSi(isFr, 'Aucun souvenir trouvé', 'No memories found'),
@@ -679,7 +679,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                               trSi(isFr, 'Aucune dégustation ne correspond aux filtres actuels.', 'No tastings match current filters.'),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: Colors.grey),
+                                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                             ),
                             const SizedBox(height: 16),
                             OutlinedButton.icon(
@@ -1010,10 +1010,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         const SizedBox(width: 4),
                         Text(
                           masquee ? tr('après la vôtre', 'after yours') : entry.formattedRating,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFFD4AF37),
+                            color: accentLisible(context, const Color(0xFFD4AF37)),
                           ),
                         ),
                       ],
@@ -1049,8 +1049,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(trSi(isFr, '🍽️ Hors cave', '🍽️ Outside the cellar'),
-                          style: const TextStyle(
-                              fontSize: 10.5, color: Colors.deepOrange)),
+                          style: TextStyle(
+                              fontSize: 10.5, color: accentLisible(context, Colors.deepOrange))),
                     )
                   else
                     Container(
@@ -1061,8 +1061,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(trSi(isFr, '🍷 Cave', '🍷 Cellar'),
-                          style: const TextStyle(
-                              fontSize: 10.5, color: Color(0xFF8B1E3F))),
+                          style: TextStyle(
+                              fontSize: 10.5, color: accentLisible(context, const Color(0xFF8B1E3F)))),
                     ),
                   if (entry.locationName != null &&
                        entry.locationName!.isNotEmpty)
@@ -1074,8 +1074,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text('📍 ${entry.locationName}',
-                          style: const TextStyle(
-                              fontSize: 10.5, color: Colors.blueGrey)),
+                          style: TextStyle(
+                              fontSize: 10.5, color: accentLisible(context, Colors.blueGrey))),
                     ),
                   if (entry.coTasters.isNotEmpty)
                     Container(
@@ -1086,8 +1086,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text('👥 ${entry.coTasters.join(", ")}',
-                          style: const TextStyle(
-                              fontSize: 10.5, color: Colors.purple)),
+                          style: TextStyle(
+                              fontSize: 10.5, color: accentLisible(context, Colors.purple))),
                     ),
                 ],
               ),
@@ -1096,15 +1096,15 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.restaurant, size: 13, color: Colors.grey),
+                    Icon(Icons.restaurant, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         '${trSi(isFr, "Accord", "Pairing")}${deuxPoints(isFr)}${entry.foodPaired}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5,
                             fontStyle: FontStyle.italic,
-                            color: Colors.grey),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1163,7 +1163,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                   // Le quiz complète SA dégustation : sur celle d'un autre membre de la cave, il n'apparaît pas.
                   if (entry.estDe(ref.read(monIdentifiantProvider))) TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade700,
+                      foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.quiz_outlined, size: 15),

@@ -93,6 +93,39 @@ void main() {
     expect(find.byKey(const ValueKey('legende-appartement')), findsNothing);
   });
 
+  group('un vin tranquille dont on ignore l\'année (24/12)', () {
+    const barolo = Wine(id: 'b', name: 'Barolo', type: 'red', country: 'Italie', region: 'Piémont', appellation: 'Barolo');
+
+    testWidgets('consulté : ni « prêt à boire » ni chef de cave, mais sa garde habituelle et de quoi préciser', (t) async {
+      var precise = false;
+      await _montrer(t, GaussianDrinkingCurve(wine: barolo, onPreciserLeMillesime: () => precise = true));
+      expect(find.byKey(const ValueKey('millesime-inconnu')), findsOneWidget);
+      expect(find.textContaining('PRÊT À BOIRE'), findsNothing);
+      expect(find.textContaining('chef de cave'), findsNothing);
+      final g = GaussianDrinkingCurve.gardeHabituelle(barolo);
+      expect(g.debut, greaterThanOrEqualTo(4), reason: 'un barolo ne se boit pas à la sortie');
+      expect(find.text('En général, il se boit de ${g.debut} à ${g.fin} ans après la vendange, au mieux entre ${g.picDebut} et ${g.picFin} ans.'),
+          findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('preciser-le-millesime')));
+      expect(precise, isTrue);
+    });
+
+    testWidgets('en cave : sa garde compte depuis l\'achat, sans parler d\'assemblage', (t) async {
+      await _montrer(t, GaussianDrinkingCurve(wine: barolo, bouteille: _bouteille(barolo, achat: DateTime(2025, 6, 1))));
+      expect(find.byKey(const ValueKey('garde-sans-millesime')), findsOneWidget);
+      expect(find.text('Assemblage équilibré multi-années'), findsNothing);
+      expect(find.textContaining('chef de cave'), findsNothing);
+      expect(find.textContaining('Si vous trouvez son année'), findsOneWidget);
+    });
+
+    testWidgets('des bulles, elles, s\'assemblent bien sur plusieurs années', (t) async {
+      const brut = Wine(id: 'nm', name: 'Champagne Brut', type: 'sparkling', country: 'France', region: 'Champagne', appellation: 'Champagne');
+      await _montrer(t, const GaussianDrinkingCurve(wine: brut));
+      expect(find.text('Assemblage équilibré multi-années'), findsOneWidget);
+      expect(find.byKey(const ValueKey('millesime-inconnu')), findsNothing);
+    });
+  });
+
   testWidgets('un spiritueux : pas d\'apogée', (t) async {
     const whisky = Wine(id: 'wh', name: 'Balblair 12', type: 'whisky', country: 'Écosse', region: 'Highlands', vintage: 2012);
     await _montrer(t, GaussianDrinkingCurve(wine: whisky, bouteille: _bouteille(whisky)));

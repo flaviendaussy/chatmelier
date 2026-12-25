@@ -38,31 +38,28 @@ void main() {
     });
   });
 
-  testWidgets('l\'écran propose la soirée au restaurant et à la maison, et rouvre la dernière carte',
-      (tester) async {
+  /// L'écran seul, et ce que ses boutons ouvrent.
+  Future<List<String>> ouvrir(WidgetTester tester, {List<Bottle>? cave, List<Override> surcharges = const []}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    final carte = ScannedMenu(
-      id: 'c',
-      restaurantName: 'The Kitchin',
-      scannedAt: DateTime(2026, 10, 1),
-      pagePhotoPaths: const [],
-      wines: const [MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red')],
-    );
-    SharedPreferences.setMockInitialValues({
-      'chatmelier_recent_menus_v1': jsonEncode([carte.toJson()]),
-    });
-
-    String? ouvert;
+    final ouvertes = <String>[];
     final routeur = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
-      GoRoute(path: '/scan/menu', builder: (_, __) {
-        ouvert = '/scan/menu';
-        return const Scaffold(body: Text('Scanner'));
-      }),
+      for (final chemin in ['/recherche', '/scan', '/scan/menu', '/scan/menu/result', '/checkout', '/friends'])
+        GoRoute(path: chemin, builder: (_, etat) {
+          ouvertes.add([etat.uri, if (etat.extra case final ScannedMenu c) c.restaurantName].join(' '));
+          return const Scaffold(body: Text('Ailleurs'));
+        }),
     ]);
     await tester.pumpWidget(ProviderScope(
+      overrides: [
+        if (cave != null) ...[
+          currentCellarIdProvider.overrideWith((ref) => _Cave('cave')),
+          bottlesProvider.overrideWith((ref, id) async => cave),
+        ],
+        ...surcharges,
+      ],
       child: MaterialApp.router(
         locale: const Locale('fr'),
         localizationsDelegates: kAppLocalizationsDelegates,
@@ -71,210 +68,144 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    return ouvertes;
+  }
 
+  Future<void> toucherPuisRevenir(WidgetTester tester, Finder quoi) async {
+    await tester.tap(quoi);
+    await tester.pumpAndSettle();
+    if (find.text('Ailleurs').evaluate().isNotEmpty) {
+      GoRouter.of(tester.element(find.text('Ailleurs'))).pop();
+      await tester.pumpAndSettle();
+    }
+  }
+
+  final uneBouteille = Bottle(
+    id: 'b1',
+    cellarId: 'cave',
+    wineId: 'w1',
+    addedBy: 'u1',
+    ownerId: 'u1',
+    quantity: 2,
+    createdAt: DateTime(2026, 1, 1),
+  );
+
+  testWidgets('trois portes : un nom, une bouteille, une carte ; puis la maison et les autres (24/12)', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final ouvertes = await ouvrir(tester, cave: [uneBouteille]);
     expect(tester.takeException(), isNull);
-    for (final texte in [
-      'Scanner la carte des vins',
-      'Rejoindre une table',
-      'Noter un vin',
-      'Ouvrir une bouteille',
-      'Quel vin pour mon plat ?',
-    ]) {
-      expect(find.text(texte), findsOneWidget, reason: texte);
-    }
-    expect(find.text('Rouvrir « The Kitchin »'), findsOneWidget);
     expect(find.byType(BoutonSommelier), findsOneWidget);
-    // Caro, 24/10 et 29/11 : « À l'extérieur » au-dessus des deux tuiles, la carte en dessous.
+
     double y(String t) => tester.getTopLeft(find.text(t)).dy;
-    expect(y('À L\'EXTÉRIEUR'), lessThan(y('Rejoindre une table')));
-    expect(y('Noter un vin'), lessThan(y('Scanner la carte des vins')));
-    expect(y('Scanner la carte des vins'), lessThan(y('À LA MAISON')));
-    expect(find.text('À L\'EXTÉRIEUR'), findsOneWidget);
-
-    await tester.tap(find.text('Scanner la carte des vins'));
-    await tester.pumpAndSettle();
-    expect(ouvert, '/scan/menu');
-  });
-
-  testWidgets('cave garnie : « Vérifier une bouteille en magasin » reste accessible en ligne compacte (Cycle 1 · W7)',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
-    String? ouvert;
-    final routeur = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
-      GoRoute(path: '/scan', builder: (_, etat) {
-        ouvert = etat.uri.toString();
-        return const Scaffold(body: Text('Consulter'));
-      }),
-    ]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        currentCellarIdProvider.overrideWith((ref) => _Cave('cave')),
-        bottlesProvider.overrideWith((ref, id) async => [
-              Bottle(
-                id: 'b1',
-                cellarId: 'cave',
-                wineId: 'w1',
-                addedBy: 'u1',
-                ownerId: 'u1',
-                quantity: 2,
-                createdAt: DateTime(2026, 1, 1),
-              ),
-            ]),
-      ],
-      child: MaterialApp.router(
-        locale: const Locale('fr'),
-        localizationsDelegates: kAppLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: routeur,
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('verifier-une-bouteille')), findsOneWidget);
-    expect(find.text('Vérifier une bouteille en magasin'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Vérifier une bouteille en magasin')).dy,
-        lessThan(tester.getTopLeft(find.text('À LA MAISON')).dy));
-    await tester.tap(find.byKey(const ValueKey('verifier-une-bouteille')));
-    await tester.pumpAndSettle();
-    expect(ouvert, '/scan?mode=consulter');
-  });
-
-  testWidgets('cave vide : « À la maison » se replie, « Vérifier une bouteille » ouvre le scan (03/12)', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
-    String? ouvert;
-    final routeur = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
-      GoRoute(path: '/scan', builder: (_, __) {
-        ouvert = '/scan';
-        return const Scaffold(body: Text('Étiquette'));
-      }),
-    ]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        currentCellarIdProvider.overrideWith((ref) => _Cave('cave')),
-        bottlesProvider.overrideWith((ref, id) async => const <Bottle>[]),
-      ],
-      child: MaterialApp.router(
-        locale: const Locale('fr'),
-        localizationsDelegates: kAppLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: routeur,
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Votre cave est encore vide'), findsOneWidget);
-    for (final absent in ['Ouvrir une bouteille', 'Quel vin pour mon plat ?', 'Choisir ensemble']) {
-      expect(find.text(absent), findsNothing, reason: '$absent demande des bouteilles');
+    final ordre = ['Un vin, un domaine, un cépage…', 'Une bouteille', 'À LA MAISON', 'Ouvrir', 'À PLUSIEURS', 'Choisir ensemble'];
+    for (var i = 1; i < ordre.length; i++) {
+      expect(y(ordre[i - 1]), lessThan(y(ordre[i])), reason: '${ordre[i - 1]} avant ${ordre[i]}');
     }
-    double y(String t) => tester.getTopLeft(find.text(t)).dy;
-    expect(y('Vérifier une bouteille'), lessThan(y('À LA MAISON')));
-    await tester.tap(find.text('Vérifier une bouteille'));
-    await tester.pumpAndSettle();
-    expect(ouvert, '/scan');
+    // Les paires tiennent sur une même ligne, et tout l'écran sans défiler.
+    double milieu(String t) => tester.getCenter(find.ancestor(of: find.text(t), matching: find.byType(InkWell)).first).dy;
+    expect(milieu('Une carte des vins'), milieu('Une bouteille'));
+    expect(milieu('Mon plat'), milieu('Ouvrir'));
+    expect(milieu('Rejoindre'), moreOrLessEquals(milieu('Choisir ensemble'), epsilon: 1));
+    expect(y('Rejoindre'), lessThan(2400 / 2.625));
+
+    for (final (texte, route) in [
+      ('Un vin, un domaine, un cépage…', '/recherche'),
+      ('Une bouteille', '/scan?mode=consulter'),
+      ('Une carte des vins', '/scan/menu'),
+      ('Ouvrir', '/checkout'),
+      ('Amis & proches', '/friends'),
+    ]) {
+      await toucherPuisRevenir(tester, find.text(texte));
+      expect(ouvertes.last, route, reason: texte);
+    }
   });
 
-  testWidgets('plusieurs cartes passées : une seule ligne, et leur liste déroulante (11/10)', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    ScannedMenu carte(String id, String nom, int jour) => ScannedMenu(
-          id: id,
+  testWidgets('la carte de ce soir se rouvre d\'un geste ; celle de la veille attend sous « Une carte des vins »', (tester) async {
+    ScannedMenu carte(String nom, Duration age) => ScannedMenu(
+          id: nom,
           restaurantName: nom,
-          scannedAt: DateTime(2026, 10, jour),
+          scannedAt: DateTime.now().subtract(age),
           pagePhotoPaths: const [],
           wines: const [MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red')],
         );
     SharedPreferences.setMockInitialValues({
       'chatmelier_recent_menus_v1': jsonEncode([
-        carte('a', 'BA484', 13).toJson(),
-        carte('b', 'The Kitchin', 10).toJson(),
-        carte('c', 'Le Petit Zinc', 8).toJson(),
+        carte('The Kitchin', const Duration(hours: 1)).toJson(),
+        carte('Le Petit Zinc', const Duration(days: 3)).toJson(),
       ]),
     });
-    Object? ouverte;
-    final routeur = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
-      GoRoute(path: '/scan/menu/result', builder: (_, etat) {
-        ouverte = etat.extra;
-        return const Scaffold(body: Text('Carte'));
-      }),
-    ]);
-    await tester.pumpWidget(ProviderScope(
-      child: MaterialApp.router(
-        locale: const Locale('fr'),
-        localizationsDelegates: kAppLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: routeur,
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Rouvrir une carte récente (3)'), findsOneWidget);
-    expect(find.textContaining('Rouvrir « '), findsNothing, reason: 'plus une ligne par carte');
-    await tester.tap(find.text('Rouvrir une carte récente (3)'));
-    await tester.pumpAndSettle();
-    expect(find.text('The Kitchin'), findsOneWidget);
-    expect(find.text('Le Petit Zinc'), findsOneWidget);
-    await tester.tap(find.text('The Kitchin'));
-    await tester.pumpAndSettle();
-    expect((ouverte as ScannedMenu).restaurantName, 'The Kitchin');
+    final ouvertes = await ouvrir(tester);
+    expect(find.textContaining('Le Petit Zinc'), findsNothing);
+    await toucherPuisRevenir(tester, find.text('Rouvrir « The Kitchin »'));
+    expect(ouvertes.single, '/scan/menu/result The Kitchin');
   });
 
-  testWidgets('22/10 : plus de « Au bar », la table et le vin bu dehors en haut, la cloche, l\'invitation à noter',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
+  testWidgets('une carte ancienne ne prend pas de place sur l\'écran', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'chatmelier_recent_menus_v1': jsonEncode([
+        ScannedMenu(
+          id: 'c',
+          restaurantName: 'The Kitchin',
+          scannedAt: DateTime(2026, 10, 1),
+          pagePhotoPaths: const [],
+          wines: const [MenuWine(id: '1', name: 'Barolo', producer: 'Vietti', wineType: 'red')],
+        ).toJson(),
+      ]),
+    });
+    await ouvrir(tester);
+    expect(find.byKey(const ValueKey('rouvrir-la-carte')), findsNothing);
+  });
+
+  testWidgets('cave vide : « À la maison » se replie, et choisir ensemble attend des bouteilles (03/12)', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    await ouvrir(tester, cave: const []);
+    expect(find.text('Votre cave est encore vide'), findsOneWidget);
+    for (final absent in ['Ouvrir', 'Mon plat', 'Choisir ensemble']) {
+      expect(find.text(absent), findsNothing, reason: '$absent demande des bouteilles');
+    }
+    // Ce qui ne demande pas de cave reste là, dont la bouteille à vérifier chez le caviste.
+    for (final present in ['Une bouteille', 'Une carte des vins', 'Rejoindre une table']) {
+      expect(find.text(present), findsOneWidget, reason: present);
+    }
+  });
 
-    final routeur = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => const CeSoirScreen())]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        userNotificationsProvider.overrideWith((ref) async => [
-              UserNotification(
-                id: 'n1',
-                userId: 'moi',
-                actorName: 'Caro',
-                type: 'invitation_a_noter',
-                title: 'Un vin à noter',
-                body: '',
-                data: const {
-                  'vin': {'nom': 'Ungrafted - Muscat', 'millesime': 2024, 'couleur': 'white'},
-                  'lieu': 'Vagabond',
-                },
-                createdAt: DateTime.now().subtract(const Duration(minutes: 3)),
-              ),
-            ]),
-        invitationsNoteesProvider.overrideWith((ref) async => const {}),
-      ],
-      child: MaterialApp.router(
-        locale: const Locale('fr'),
-        localizationsDelegates: kAppLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        routerConfig: routeur,
-      ),
-    ));
+  testWidgets('en très grand texte, sur un petit téléphone, rien ne déborde', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await ouvrir(tester, cave: [uneBouteille]);
+    tester.view.physicalSize = const Size(320 * 2, 568 * 2);
+    tester.view.devicePixelRatio = 2;
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
-    // Caro : « enlever la partie au bar » ; une ardoise se scanne comme une carte.
-    expect(find.text('AU BAR'), findsNothing);
-    expect(find.text('Scanner l\'ardoise'), findsNothing);
-    // Caro : « la section carte en dessous ».
-    expect(tester.getTopLeft(find.text('Rejoindre une table')).dy,
-        lessThan(tester.getTopLeft(find.text('Scanner la carte des vins')).dy));
+  testWidgets('22/10 : la cloche, et l\'invitation à noter en tête de l\'écran', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await ouvrir(tester, surcharges: [
+      userNotificationsProvider.overrideWith((ref) async => [
+            UserNotification(
+              id: 'n1',
+              userId: 'moi',
+              actorName: 'Anna',
+              type: 'invitation_a_noter',
+              title: 'Un vin à noter',
+              body: '',
+              data: const {
+                'vin': {'nom': 'Ungrafted - Muscat', 'millesime': 2024, 'couleur': 'white'},
+                'lieu': 'Vagabond',
+              },
+              createdAt: DateTime.now().subtract(const Duration(minutes: 3)),
+            ),
+          ]),
+      invitationsNoteesProvider.overrideWith((ref) async => const {}),
+    ]);
     // Caro : « ajouter la cloche de notification ».
     expect(find.byType(NotificationBellButton), findsOneWidget);
     // Flavien : « la notif doit être inratable ».
-    expect(find.text('Caro vous invite à noter'), findsOneWidget);
     expect(find.text('Ungrafted - Muscat 2024'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Anna vous invite à noter')).dy,
+        lessThan(tester.getTopLeft(find.text('Un vin, un domaine, un cépage…')).dy));
   });
 
   testWidgets('une invitation déjà notée ne s\'affiche plus en tête', (tester) async {
@@ -286,7 +217,7 @@ void main() {
               UserNotification(
                 id: 'n1',
                 userId: 'moi',
-                actorName: 'Caro',
+                actorName: 'Anna',
                 type: 'invitation_a_noter',
                 title: '',
                 body: '',
@@ -305,7 +236,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Caro vous invite à noter'), findsNothing);
+    expect(find.text('Anna vous invite à noter'), findsNothing);
   });
 
   test('une ardoise reste une ardoise une fois rangée parmi les cartes récentes', () {

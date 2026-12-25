@@ -599,7 +599,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                               color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.notifications_none, size: 48, color: Colors.grey),
+                            child: Icon(Icons.notifications_none, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -610,7 +610,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                           Text(
                             tr('Les demandes d\'amis, invitations et partages de cave apparaîtront ici.', 'Friend requests, invitations and shared cellars will show up here.'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -682,11 +682,11 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                 ),
                 Text(
                   _formatRelativeDate(friend.createdAt),
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 // Une demande d'inconnu se signale ou se bloque sans l'accepter (29/10).
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+                  icon: Icon(Icons.more_vert, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   tooltip: tr('Plus', 'More'),
                   onSelected: (val) => val == 'signaler'
                       ? SignalerOuBloquer.signaler(context, cible: friend.friendUserId, nom: friend.displayName)
@@ -701,7 +701,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
             const SizedBox(height: 10),
             Text(
               tr('Souhaite devenir votre ami pour échanger vos goûts et partager vos caves.', 'Would like to be your friend, to compare tastes and share cellars.'),
-              style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+              style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Row(
@@ -726,16 +726,16 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   ),
                   onPressed: _isProcessing ? null : () => _declineFriend(friend),
-                  child: Text(tr('Refuser', 'Decline'), style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+                  child: Text(tr('Refuser', 'Decline'), style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(Icons.snooze, size: 19, color: Colors.grey),
+                  icon: Icon(Icons.snooze, size: 19, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   tooltip: tr('Garder pour plus tard', 'Keep for later'),
                   onPressed: () => _dismissForLater(friend.id, tr('Demande de {displayName}', 'Request from {displayName}', {'displayName': friend.displayName})),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.grey),
+                  icon: Icon(Icons.close, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   tooltip: tr('Fermer / Ignorer', 'Close / ignore'),
                   onPressed: _isProcessing ? null : () async {
                     await ref.read(dismissedNotificationIdsProvider.notifier).dismiss(friend.id);
@@ -780,7 +780,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                       ),
                       Text(
                         tr('Demande l\'accès à "{v1}"', 'Asks for access to "{v2}"', {'v1': req.cellarName ?? 'Ma Cave', 'v2': req.cellarName ?? 'My cellar'}),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -844,16 +844,16 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                   onPressed: _isProcessing
                       ? null
                       : () => _respondCellarRequest(req, false, 'none'),
-                  child: Text(tr('Refuser', 'Decline'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  child: Text(tr('Refuser', 'Decline'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(Icons.snooze, size: 19, color: Colors.grey),
+                  icon: Icon(Icons.snooze, size: 19, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   tooltip: tr('Garder pour plus tard', 'Keep for later'),
                   onPressed: () => _dismissForLater(req.id, tr('Demande de cave de {requesterName}', 'Cellar request from {requesterName}', {'requesterName': req.requesterName})),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.grey),
+                  icon: Icon(Icons.close, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   tooltip: tr('Fermer / Ignorer', 'Close / ignore'),
                   onPressed: _isProcessing ? null : () => _dismissCellarRequest(req),
                 ),
@@ -920,12 +920,12 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
             const SizedBox(height: 2),
             Text(
               notif.corpsLu,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 4),
             Text(
               _formatRelativeDate(notif.createdAt),
-              style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+              style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             if (aDecider) ...[
               const SizedBox(height: 6),
@@ -972,7 +972,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
           children: [
             if (!notif.isRead)
               IconButton(
-                icon: const Icon(Icons.done, size: 18, color: Colors.grey),
+                icon: Icon(Icons.done, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 tooltip: tr('Marquer comme lu', 'Mark as read'),
                 onPressed: () async {
                   await ref.read(friendsRepositoryProvider).markNotificationRead(notif.id);
@@ -980,7 +980,7 @@ class _NotificationsInboxSheetState extends ConsumerState<NotificationsInboxShee
                 },
               ),
             IconButton(
-              icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+              icon: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: tr('Supprimer', 'Delete'),
               onPressed: () async {
                 await ref.read(friendsRepositoryProvider).deleteNotification(notif.id);

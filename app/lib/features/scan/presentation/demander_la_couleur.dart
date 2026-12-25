@@ -11,12 +11,9 @@ import '../domain/scan_result.dart';
 class DemanderLaCouleur {
   DemanderLaCouleur._();
 
-  /// Le rouge des pastilles s'éteint sur fond sombre ; éclairci comme un texte, il passerait pour du rosé.
-  static Color _teinte(BuildContext context, String cle) =>
-      cle == 'red' && Theme.of(context).brightness == Brightness.dark ? const Color(0xFFD1345B) : WineTypeBadge.getColor(cle);
-
   /// La couleur touchée ; `null` si la personne ferme ou ne sait pas.
-  static Future<String?> montrer(BuildContext context, ScanResult lu) => showModalBottomSheet<String>(
+  static Future<String?> montrer(BuildContext context, ScanResult lu, {bool depuisLaRecherche = false}) =>
+      showModalBottomSheet<String>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -31,8 +28,11 @@ class DemanderLaCouleur {
                     style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 Text(
-                  tr('L\'étiquette de « {vin} » ne dit pas sa couleur.', 'The label of “{vin}” doesn\'t say its colour.',
-                      {'vin': [lu.name, if (lu.vintage != null) '${lu.vintage}'].join(' ')}),
+                  depuisLaRecherche
+                      // Une appellation qui existe en plusieurs couleurs (24/12).
+                      ? tr('Quelle couleur de « {vin} » cherchez-vous ?', 'Which colour of “{vin}” are you after?', {'vin': lu.name})
+                      : tr('L\'étiquette de « {vin} » ne dit pas sa couleur.', 'The label of “{vin}” doesn\'t say its colour.',
+                          {'vin': [lu.name, if (lu.vintage != null) '${lu.vintage}'].join(' ')}),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -51,14 +51,14 @@ class DemanderLaCouleur {
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               foregroundColor: Theme.of(ctx).colorScheme.onSurface,
-                              side: BorderSide(color: _teinte(ctx, cle), width: 1.5),
+                              side: BorderSide(color: WineTypeBadge.pastille(ctx, cle), width: 1.5),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
                             onPressed: () => Navigator.of(ctx).pop(cle),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.wine_bar, size: 30, color: _teinte(ctx, cle)),
+                                Icon(Icons.wine_bar, size: 30, color: WineTypeBadge.pastille(ctx, cle)),
                                 const SizedBox(height: 4),
                                 Text(nom, style: const TextStyle(fontWeight: FontWeight.bold)),
                               ],

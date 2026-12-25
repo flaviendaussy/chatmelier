@@ -88,7 +88,7 @@ class AtlasPalette {
     liseretLesDeux: Color(0xFFC9A84C),
     haloSelection: Color(0xFF8B1E3F),
     texteLabel: Color(0xFF2B211B),
-    texteLabelDiscret: Color(0x996E5B45),
+    texteLabelDiscret: Color(0xD96E5B45),
     boussole: Color(0x998C7553),
     surfaceChrome: Color(0xEBFBF7F0),
     bordureChrome: Color(0x44A08A68),

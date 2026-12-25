@@ -379,7 +379,7 @@ class _FeedbackAnnotationSheetState extends State<FeedbackAnnotationSheet> {
                   : Center(
                       child: Text(
                         l10n?.feedbackNoScreenshot ?? 'Aucune capture d\'écran disponible',
-                        style: const TextStyle(color: Colors.grey),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
             ),

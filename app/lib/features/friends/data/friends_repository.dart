@@ -19,7 +19,7 @@ final friendsRepositoryProvider = Provider<FriendsRepository>((ref) {
   return FriendsRepository(client);
 });
 
-/// Les vins goûtés d'un ami, par son identifiant de compte (radar de la table, 02/12).
+/// Les vins goûtés d'un ami, par son identifiant de compte (ses courbes de goût ; 02/12).
 final vinsGoutesDUnAmiProvider = FutureProvider.autoDispose.family<List<TastingEntry>, String>(
     (ref, amiId) => ref.read(friendsRepositoryProvider).vinsGoutesDUnAmi(amiId));
 
@@ -834,7 +834,7 @@ class FriendsRepository {
   }
 
   /// Les vins goûtés d'un ami (migration 20261202050000) : ses dégustations notées, sans rien de personnel
-  /// (ni notes écrites, ni lieu, ni convives), pour son nuage dans le radar de la table. Vide si ce n'est
+  /// (ni notes écrites, ni lieu, ni convives), pour ses courbes de goût. Vide si ce n'est
   /// pas un ami, si la fonction manque encore, ou sans réseau : le radar montre alors ses plages.
   Future<List<TastingEntry>> vinsGoutesDUnAmi(String amiId) async {
     try {

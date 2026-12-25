@@ -1,11 +1,9 @@
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chatmelier/features/cellar/domain/cellar_furniture.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
 import 'package:chatmelier/features/cellar/domain/bottle_size.dart';
-import 'package:chatmelier/features/cellar/data/excel_import_service.dart';
+import 'package:chatmelier/features/cellar/domain/vin_importe.dart';
 
 void main() {
   group('Mode Shelves - Sommelier Coordinates & Matrix Presets', () {
@@ -136,48 +134,7 @@ void main() {
     });
   });
 
-  group('Excel & CSV Import Service', () {
-    test('Extracts rows from semicolon-delimited CSV', () {
-      final csvContent = '''
-Nom du Vin;Producteur;Millésime;Type;Région;Quantité;Format;Prix
-Château Margaux;Château Margaux;2015;Rouge;Bordeaux;3;75cl;450
-Meursault Les Charmes;Domaine des Comtes Lafon;2020;Blanc;Bourgogne;2;75cl;180
-'''.trim();
-
-      final bytes = Uint8List.fromList(utf8.encode(csvContent));
-      final rows = ExcelImportService.extractRawRows(bytes: bytes, fileName: 'cave_export.csv');
-
-      expect(rows.length, 3);
-      expect(rows[1], contains('Château Margaux'));
-      expect(rows[1], contains('2015'));
-      expect(rows[2], contains('Meursault'));
-    });
-
-    test('Extracts rows from comma-delimited CSV', () {
-      final csvContent = '''
-Wine,Producer,Vintage,Color,Quantity
-Barolo Cannubi,Vietti,2016,red,2
-Brunello di Montalcino,Biondi-Santi,2015,red,1
-'''.trim();
-
-      final bytes = Uint8List.fromList(utf8.encode(csvContent));
-      final rows = ExcelImportService.extractRawRows(bytes: bytes, fileName: 'italian_wines.csv');
-
-      expect(rows.length, 3);
-      expect(rows[1], contains('Barolo Cannubi'));
-      expect(rows[2], contains('Brunello di Montalcino'));
-    });
-
-    test('Extracts rows from tab-delimited TSV', () {
-      const tsvContent = "Wine\tVintage\tQty\nPétrus\t2010\t1\n";
-      final bytes = Uint8List.fromList(utf8.encode(tsvContent));
-      final rows = ExcelImportService.extractRawRows(bytes: bytes, fileName: 'prestige.tsv');
-
-      expect(rows.length, 2);
-      expect(rows[1], contains('Pétrus'));
-      expect(rows[1], contains('2010'));
-    });
-
+  group('Ce que le sommelier du serveur rend d\'une liste', () {
     test('ImportedWineCandidate JSON model round-trip handles all wine attributes', () {
       final candidate = ImportedWineCandidate(
         name: 'Château Cheval Blanc',

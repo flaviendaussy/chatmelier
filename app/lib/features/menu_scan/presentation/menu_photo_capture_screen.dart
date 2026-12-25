@@ -22,6 +22,7 @@ import '../data/menu_scan_service.dart';
 import '../domain/carte_du_lieu.dart';
 import '../domain/menu_wine.dart';
 import 'carte_du_lieu_vue.dart';
+import 'cartes_deja_lues.dart';
 import '../../../shared/utils/langue.dart';
 import 'explication_de_la_video.dart';
 import '../../../shared/utils/usage.dart';
@@ -579,16 +580,16 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                 // Pages List / Grid
                 Expanded(
                   child: _capturedPages.isEmpty
-                      ? Center(
+                      ? SingleChildScrollView(
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
+                              const SizedBox(height: 20),
                               Icon(
                                 Icons.add_photo_alternate_outlined,
-                                size: 80,
+                                size: 64,
                                 color: isDark ? Colors.white24 : Colors.grey.shade400,
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 12),
                               Text(
                                 trSi(isFr, 'Aucune page capturée pour le moment', 'No pages captured yet'),
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -599,10 +600,10 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                                 child: Text(
                                   trSi(isFr, 'Prenez la première page de la carte des vins avec l\'appareil photo ou la galerie.', 'Capture the first page of the wine list using the camera or gallery.'),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                                  style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 20),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -626,6 +627,9 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 28),
+                              // Les cartes à rouvrir, venues de « Ce soir » (24/12).
+                              const CartesDejaLues(),
                             ],
                           ),
                         )
@@ -691,7 +695,7 @@ class _MenuPhotoCaptureScreenState extends ConsumerState<MenuPhotoCaptureScreen>
                                         ),
                                         Text(
                                           trSi(isFr, 'Photo ou Galerie', 'Photo or Gallery'),
-                                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                         ),
                                       ],
                                     ),

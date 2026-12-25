@@ -159,7 +159,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
               widget.vintage != null
                   ? '${widget.wineName} ${widget.vintage}'
                   : widget.wineName,
-              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 20),
 
@@ -312,7 +312,7 @@ class _ChoixSuite extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(detail,
                       style: theme.textTheme.bodySmall
-                          ?.copyWith(color: Colors.grey, fontSize: 12)),
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 12)),
                 ],
               ),
             ),

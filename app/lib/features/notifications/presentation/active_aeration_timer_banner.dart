@@ -108,9 +108,7 @@ class _ActiveAerationTimerBannerState extends ConsumerState<ActiveAerationTimerB
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          finished
-                              ? tr('Prêt à servir · {vin}', 'Ready to serve · {vin}', {'vin': active.displayTitle})
-                              : tr('Aération · {vin}', 'Aerating · {vin}', {'vin': active.displayTitle}),
+                          '${finished ? active.genre.fini : active.genre.enCours} · ${active.displayTitle}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -119,17 +117,16 @@ class _ActiveAerationTimerBannerState extends ConsumerState<ActiveAerationTimerB
                             color: isDark ? Colors.white : const Color(0xFF261C24),
                           ),
                         ),
-                        Text(
-                          finished
-                              ? tr('L\'aération recommandée est terminée', 'Recommended aeration is complete')
-                              : tr('Touchez pour ouvrir la bouteille', 'Tap to open the bottle'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark ? Colors.white70 : Colors.black54,
+                        if (finished || active.bottleId != null)
+                          Text(
+                            finished ? active.genre.consigne : tr('Touchez pour ouvrir la bouteille', 'Tap to open the bottle'),
+                            maxLines: finished ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.white70 : Colors.black54,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -198,6 +195,32 @@ class _ActiveAerationTimerBannerState extends ConsumerState<ActiveAerationTimerB
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Prévient qu'en lancer un ici arrête le minuteur d'un autre vin : l'app n'en compte qu'un à la fois.
+class RemplaceLeMinuteur extends ConsumerWidget {
+  final String? bottleId;
+  final String wineName;
+  final int? vintage;
+  final Color? couleur;
+
+  const RemplaceLeMinuteur({super.key, this.bottleId, required this.wineName, this.vintage, this.couleur});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final autre = ref.watch(activeAerationTimerProvider);
+    if (autre == null || autre.isFinished() || autre.concerne(bottleId: bottleId, wineName: wineName, vintage: vintage)) {
+      return const SizedBox.shrink();
+    }
+    final reste = (autre.remaining().inSeconds / 60).ceil();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        tr('Remplace le minuteur de {vin} (encore {duree}).', 'Replaces the timer for {vin} ({duree} left).', {'vin': autre.displayTitle, 'duree': dureeEnClair(reste)}),
+        style: TextStyle(fontSize: 12, height: 1.3, color: couleur ?? Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -291,7 +314,7 @@ class _BottleAerationTimerControlState extends ConsumerState<BottleAerationTimer
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    finished ? tr('Aération terminée !', 'Aeration complete!') : tr('Chrono d\'aération en cours', 'Aeration timer running'),
+                    finished ? active.genre.fini : active.genre.enCours,
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: color),
                   ),
                 ),
@@ -369,44 +392,47 @@ class _BottleAerationTimerControlState extends ConsumerState<BottleAerationTimer
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.tonalIcon(
-          key: const ValueKey('bottle-aeration-start'),
-          style: FilledButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            backgroundColor: accentOrange.withValues(alpha: 0.14),
-            foregroundColor: isDark ? const Color(0xFFFFAB91) : accentOrange,
-          ),
-          onPressed: () async {
-            HapticFeedback.mediumImpact();
-            await ref.read(activeAerationTimerProvider.notifier).start(
-                  bottleId: widget.bottleId,
-                  wineName: widget.wineName,
-                  vintage: widget.vintage,
-                  durationSeconds: widget.carafeMinutes * 60,
-                );
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  tr(
-                    'Chrono d\'aération ({m} min) lancé — visible dans l\'app et en notification',
-                    'Aeration timer ({m} min) started — visible in-app and in notifications',
-                    {'m': widget.carafeMinutes},
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FilledButton.tonalIcon(
+            key: const ValueKey('bottle-aeration-start'),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: accentOrange.withValues(alpha: 0.14),
+              foregroundColor: isDark ? const Color(0xFFFFAB91) : accentOrange,
+            ),
+            onPressed: () async {
+              HapticFeedback.mediumImpact();
+              await ref.read(activeAerationTimerProvider.notifier).start(
+                    bottleId: widget.bottleId,
+                    wineName: widget.wineName,
+                    vintage: widget.vintage,
+                    durationSeconds: widget.carafeMinutes * 60,
+                  );
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    tr(
+                      'Chrono d\'aération ({m} min) lancé — visible dans l\'app et en notification',
+                      'Aeration timer ({m} min) started — visible in-app and in notifications',
+                      {'m': widget.carafeMinutes},
+                    ),
                   ),
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 3),
                 ),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 3),
-              ),
-            );
-          },
-          icon: const Icon(Icons.timer_outlined, size: 16),
-          label: Text(
-            tr('Lancer le chrono d\'aération ({m} min)', 'Start aeration timer ({m} min)', {'m': widget.carafeMinutes}),
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              );
+            },
+            icon: const Icon(Icons.timer_outlined, size: 16),
+            label: Text(
+              tr('Lancer le chrono d\'aération ({m} min)', 'Start aeration timer ({m} min)', {'m': widget.carafeMinutes}),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
+          RemplaceLeMinuteur(bottleId: widget.bottleId, wineName: widget.wineName, vintage: widget.vintage),
+        ],
       ),
     );
   }

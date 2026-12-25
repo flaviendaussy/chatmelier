@@ -224,7 +224,7 @@ class _WineEnrichmentDiffDialogState extends State<WineEnrichmentDiffDialog> {
       icon: Icons.percent,
       currentValue: wine.alcoholPct,
       aiValue: enriched['alcohol_pct'],
-      formatVal: (v) => v != null ? '${(v as num).toStringAsFixed(1)}%' : '',
+      formatVal: (v) => v != null ? '${aUneDecimale(v as num)}%' : '',
     );
     checkField(
       key: 'estimated_market_value',

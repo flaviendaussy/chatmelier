@@ -425,7 +425,7 @@ void main() {
       expect(find.text('Chablis Domaine Billaud-Simon'), findsOneWidget);
 
       // Check inline flag pill
-      expect(find.text('Pépite'), findsWidgets);
+      expect(find.text('✨ Pépite'), findsOneWidget);
 
       // Tap on the 'Compact' banner button to toggle to 'Détaillé'
       await tester.tap(find.text('Compact'));

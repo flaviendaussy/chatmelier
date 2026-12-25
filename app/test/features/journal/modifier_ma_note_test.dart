@@ -119,7 +119,7 @@ void main() {
     ));
     await t.tap(find.text('ouvrir'));
     await t.pumpAndSettle();
-    expect(find.text('6.5 / 10'), findsOneWidget);
+    expect(find.text('6,5 / 10'), findsOneWidget);
     await t.tap(find.text('Annuler'));
     await t.pumpAndSettle();
     await t.tap(find.text('ouvrir'));

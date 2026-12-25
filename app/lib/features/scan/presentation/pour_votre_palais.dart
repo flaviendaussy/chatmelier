@@ -93,7 +93,7 @@ class PourVotrePalais extends ConsumerWidget {
                 : const Color(0xFFE65100),
       );
 
-  static String _points(double p) => p % 1 == 0 ? '${p.toInt()}' : p.toStringAsFixed(1);
+  static String _points(double p) => auPlusUneDecimale(p);
 
   /// Les raisons, chacune avec ce qu'elle pèse : le pourcentage en est la somme.
   static Future<void> _montrerLesRaisons(BuildContext context, ExplicationDuScore e) => showModalBottomSheet<void>(
@@ -125,7 +125,7 @@ class PourVotrePalais extends ConsumerWidget {
                         tr(
                           'Note attendue : ~{n}/10',
                           'Expected rating: ~{n}/10',
-                          {'n': e.notePredite!.toStringAsFixed(1)},
+                          {'n': aUneDecimale(e.notePredite!)},
                         ),
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                       ),
@@ -197,7 +197,7 @@ class _PuceFiabilite extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final teinte = variable
-        ? (isDark ? const Color(0xFFFFB74D) : const Color(0xFFE65100))
+        ? (isDark ? const Color(0xFFFFB74D) : const Color(0xFFA33A00))
         : (isDark ? const Color(0xFF90CAF9) : const Color(0xFF1565C0));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

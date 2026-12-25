@@ -72,7 +72,7 @@ class _TousLesLieuxSheetState extends State<TousLesLieuxSheet> {
                       final l = montres[i];
                       final d = l.distanceMeters;
                       final detail = [
-                        if (d != null) d < 1000 ? '${d.round()} m' : '${(d / 1000).toStringAsFixed(1)} km',
+                        if (d != null) d < 1000 ? '${d.round()} m' : '${aUneDecimale(d / 1000)} km',
                         if ((l.address ?? '').isNotEmpty) l.address!,
                       ].join(' · ');
                       return ListTile(

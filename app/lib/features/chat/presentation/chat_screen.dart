@@ -911,7 +911,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           style: TextStyle(
               fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
         ),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey),
+        trailing: Icon(Icons.arrow_forward_ios, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         onTap: _isLoading ? null : () => _sendMessage(prompt),
       ),
     );

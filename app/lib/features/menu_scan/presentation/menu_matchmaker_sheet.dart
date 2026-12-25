@@ -10,6 +10,7 @@ import 'je_prends_celui_ci.dart';
 import 'menu_wine_compare_sheet.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class MenuMatchmakerSheet extends StatefulWidget {
   final List<MenuWine> allWines;
@@ -596,7 +597,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                         _isFinished
                             ? (trSi(isFr, '🎉 Les bouteilles faites pour vous !', '🎉 The bottles made for you!'))
                             : (trSi(isFr, 'Swiper pour trouver votre vin idéal en 4 questions', 'Swipe to find your ideal wine in 4 questions')),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -759,7 +760,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                 height: 52,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
+                    foregroundColor: accentLisible(context, Colors.red.shade700),
                     side: BorderSide(color: Colors.red.shade400),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
@@ -789,7 +790,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
           const SizedBox(height: 12),
           Text(
             trSi(isFr, 'Glissez vers la gauche pour NON • Glissez vers la droite pour OUI', 'Swipe left for NO • Swipe right for YES'),
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -816,7 +817,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                   const SizedBox(width: 8),
                   Text(
                     trSi(isFr, '{remainingCount} vins en lice sur {totalCount} au total', '{remainingCount} wines remaining out of {totalCount} total', {'remainingCount': remainingCount, 'totalCount': totalCount}),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFD4AF37)),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37))),
                   ),
                 ],
               ),
@@ -832,7 +833,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                 ),
                 child: Text(
                   '-$_lastEliminatedDelta',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentLisible(context, Colors.redAccent)),
                 ),
               ),
             ],
@@ -961,7 +962,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
               children: [
                 Text(
                   _prix(min),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
                 ),
                 ChoiceChip(
                   label: Text(trSi(isFr, 'Pas de limite', 'No limit')),
@@ -974,7 +975,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                 ),
                 Text(
                   _prix(max),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -1134,7 +1135,7 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                             ),
                             Text(
                               '${wine.producer} • ${wine.vintage ?? (trSi(isFr, 'NM', 'NV'))} • ${wine.appellation ?? wine.region ?? ""}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -1157,9 +1158,9 @@ class _MenuMatchmakerSheetState extends State<MenuMatchmakerSheet> {
                               ),
                               child: Text(
                                 '${wine.userMatchScore!.round()}% Match',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF2E7D32),
+                                  color: accentLisible(context, const Color(0xFF2E7D32)),
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),

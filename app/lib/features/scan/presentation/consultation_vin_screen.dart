@@ -22,6 +22,7 @@ import '../../../shared/widgets/grape_chart.dart';
 import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/presentation/palais_de_depart_sheet.dart';
+import '../../auth/presentation/widgets/vin_sur_mes_courbes.dart';
 import '../../cellar/domain/apogee_saisie.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/type_de_vin.dart';
@@ -32,6 +33,7 @@ import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
+import '../../sommelier/domain/profil_du_vin.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../../terroir/presentation/widgets/terroir_resume_card.dart';
@@ -61,12 +63,16 @@ class ConsultationVinScreen extends ConsumerStatefulWidget {
   /// Une fiche déjà lue (l'historique) : affichée tout de suite, sans nouvelle lecture.
   final ScanResult? initialScanResult;
 
+  /// Choisi dans la recherche (24/12) : ni étiquette ni magasin, et « Chercher un autre vin » y revient.
+  final bool depuisLaRecherche;
+
   const ConsultationVinScreen({
     super.key,
     this.imagePath = '',
     this.imageBytes,
     this.depuisLeScan = false,
     this.initialScanResult,
+    this.depuisLaRecherche = false,
   });
 
   @override
@@ -95,7 +101,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
   @override
   void initState() {
     super.initState();
-    Usage.trace('scan_consulter');
+    Usage.trace(widget.depuisLaRecherche ? 'recherche_fiche' : 'scan_consulter');
     final initial = widget.initialScanResult;
     if (initial != null) {
       _lu = initial;
@@ -316,6 +322,11 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
   }
 
   // ─── Les sorties : jamais une nouvelle lecture ──────────────────────────────────────────────────
+  void _chercherUnAutre() {
+    final routeur = GoRouter.of(context);
+    routeur.canPop() ? routeur.pop() : routeur.push('/recherche');
+  }
+
   void _scannerUneAutre() {
     final routeur = GoRouter.of(context);
     if (widget.depuisLeScan && routeur.canPop()) {
@@ -390,7 +401,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
                 const SizedBox(height: 16),
                 Text(tr('Lecture de l\'étiquette…', 'Reading the label…'), style: theme.textTheme.titleMedium),
               ] else ...[
-                const Icon(Icons.search_off, size: 48, color: Colors.grey),
+                Icon(Icons.search_off, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: 12),
                 Text(_echec ?? tr('Aucune étiquette à lire.', 'No label to read.'), textAlign: TextAlign.center),
                 const SizedBox(height: 16),
@@ -449,13 +460,24 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
                   if ((l.producer ?? '').isNotEmpty) Text(l.producer!, style: theme.textTheme.titleSmall),
                   Row(
                     children: [
-                      Text(l.vintage?.toString() ?? tr('Sans millésime', 'No vintage'),
-                          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                      if (l.vintage != null || !widget.depuisLaRecherche)
+                        Text(l.vintage?.toString() ?? tr('Sans millésime', 'No vintage'),
+                            style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
                       TextButton(
                         key: const ValueKey('corriger-millesime'),
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: l.vintage == null && widget.depuisLaRecherche ? EdgeInsets.zero : null,
+                        ),
                         onPressed: _corrigerLeMillesime,
-                        child: Text(tr('Corriger', 'Fix'), style: const TextStyle(fontSize: 12)),
+                        child: Text(
+                          !widget.depuisLaRecherche
+                              ? tr('Corriger', 'Fix')
+                              : l.vintage == null
+                                  ? tr('Préciser le millésime', 'Add the vintage')
+                                  : tr('Changer', 'Change'),
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
                     ],
                   ),
@@ -516,7 +538,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
           ],
         ),
         // Chez quel magasin : le plus proche proposé, confirmé d'un geste (07/12).
-        if (_lu != null) ...[
+        if (_lu != null && !widget.depuisLaRecherche) ...[
           const SizedBox(height: 10),
           MagasinDeLaConsultation(vin: _lu!, onChoisi: (m) => _magasin = m),
         ],
@@ -539,6 +561,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
           wine: vin,
           onVerifierEnLigne: l.vintage != null && !vin.sansFenetreDeGarde ? _verifierEnLigne : null,
           verificationEnCours: _verification,
+          onPreciserLeMillesime: _corrigerLeMillesime,
         ),
         if (_apogeeVerifiee?['suggestions_google'] != null)
           GoogleSearchSuggestionsBar(suggestionsGoogle: _apogeeVerifiee!['suggestions_google']),
@@ -626,7 +649,10 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
                   plein: true),
             ]),
             Row(children: [
-              bouton('consulter-autre', Icons.photo_camera_outlined, tr('Scanner une autre', 'Scan another'), _scannerUneAutre),
+              if (widget.depuisLaRecherche)
+                bouton('consulter-chercher', Icons.search, tr('Chercher un autre vin', 'Search another wine'), _chercherUnAutre)
+              else
+                bouton('consulter-autre', Icons.photo_camera_outlined, tr('Scanner une autre', 'Scan another'), _scannerUneAutre),
               bouton('consulter-sommelier', Icons.chat_bubble_outline, tr('Demander au sommelier', 'Ask the sommelier'),
                   _demanderAuSommelier),
             ]),
@@ -661,6 +687,7 @@ class _Verdict extends ConsumerWidget {
     final palais = profils.valueOrNull?.where((p) => p.isPrimary).firstOrNull;
     final modeleV3 = ref.watch(modelePalaisV3Provider);
     final e = EstCePourMoi.juger(vin, palais, modeleV3: modeleV3);
+    final profil = ProfilDuVin.deLaCave(vin);
     final couleur = e == null
         ? theme.colorScheme.onSurfaceVariant
         : accentLisible(
@@ -688,7 +715,7 @@ class _Verdict extends ConsumerWidget {
               if (!profils.isLoading)
                 TextButton.icon(
                   key: const ValueKey('consulter-dessiner-palais'),
-                  icon: const Icon(Icons.radar, size: 18),
+                  icon: const Icon(Icons.area_chart_outlined, size: 18),
                   label: Text(tr('Dessiner mon palais', 'Sketch my palate')),
                   onPressed: () => PalaisDeDepartSheet.montrer(context),
                 ),
@@ -737,6 +764,11 @@ class _Verdict extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 3),
                   child: Text('• ${r.phrase}', style: theme.textTheme.bodySmall),
                 ),
+              // Ce vin sur mes courbes de goût (24/12), comme sur la fiche d'un vin de la carte.
+              if (palais != null && VinSurMesCourbes.possible(profil)) ...[
+                const SizedBox(height: 14),
+                VinSurMesCourbes(profil: profil, palais: palais),
+              ],
             ]),
     );
   }
@@ -803,6 +835,8 @@ class _BandeauEnvieState extends ConsumerState<_BandeauEnvie> {
                         messager?.showSnackBar(
                           SnackBar(
                             content: Text(tr('Marqué comme acheté.', 'Marked as bought.')),
+                            duration: const Duration(seconds: 6),
+                            persist: false,
                             action: widget.onAjouterEnCave == null
                                 ? null
                                 : SnackBarAction(
@@ -935,15 +969,7 @@ class _Service extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final conseil = WineServiceAdvisor.computeAdvice(
-      wineType: vin.type,
-      vintage: vin.vintage,
-      region: vin.region,
-      appellation: vin.appellation,
-      producer: vin.producer,
-      wineName: vin.name,
-      isFr: Langue.code == 'fr',
-    );
+    final conseil = WineServiceAdvisor.pour(vin);
     final theme = Theme.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

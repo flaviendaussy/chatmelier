@@ -380,7 +380,7 @@ void main() {
 
     expect(find.textContaining('Do you have a Chatmelier account'), findsNothing);
     expect(find.textContaining('12 tastings'), findsOneWidget);
-    expect(find.textContaining('the further the shape reaches'), findsOneWidget, reason: 'le dessin dit ce qu\'il montre');
+    expect(find.textContaining('the higher the curve, the more you like it'), findsOneWidget, reason: 'le dessin dit ce qu\'il montre');
 
     final rejoindre = find.text('Join with my palate');
     await tester.ensureVisible(rejoindre);

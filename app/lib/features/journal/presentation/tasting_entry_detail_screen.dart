@@ -27,6 +27,7 @@ import '../../../config/router.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class TastingEntryDetailScreen extends ConsumerStatefulWidget {
   final TastingEntry entry;
@@ -554,11 +555,11 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                                 children: [
                                   Text(
                                     trSi(isFr, 'FICHE DE DÉGUSTATION', 'TASTING SHEET'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 1.1,
-                                      color: Color(0xFF8B1E3F),
+                                      color: accentLisible(context, const Color(0xFF8B1E3F)),
                                     ),
                                   ),
                                   Text(
@@ -590,19 +591,20 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.star, size: 18, color: Colors.white),
+                                  const Icon(Icons.star, size: 18, color: Color(0xFF1E1A10)),
                                   const SizedBox(width: 4),
                                   Text(
                                     ratingStr,
+                                    // Encre sombre sur l'or : le blanc n'y avait que 2 de contraste.
                                     style: const TextStyle(
-                                      color: Colors.white,
+                                      color: Color(0xFF1E1A10),
                                       fontWeight: FontWeight.w900,
                                       fontSize: 15,
                                     ),
                                   ),
                                   if (_noteModifiable) ...[
                                     const SizedBox(width: 6),
-                                    const Icon(Icons.edit, size: 14, color: Colors.white),
+                                    const Icon(Icons.edit, size: 14, color: Color(0xFF1E1A10)),
                                   ],
                                 ],
                               ),
@@ -625,10 +627,10 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                               Text(trSi(isFr, 'Appréciation : ', 'Rating: '), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                               Text(
                                 verdict,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFFB45309),
+                                  color: accentLisible(context, const Color(0xFFB45309)),
                                 ),
                               ),
                             ],
@@ -667,7 +669,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(trSi(isFr, 'Partagé avec :', 'Shared with:'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text(trSi(isFr, 'Partagé avec :', 'Shared with:'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     const SizedBox(height: 4),
                                     Wrap(
                                       spacing: 6,
@@ -718,7 +720,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(trSi(isFr, 'Impressions & Arômes :', 'Impressions & Aromas:'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text(trSi(isFr, 'Impressions & Arômes :', 'Impressions & Aromas:'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     const SizedBox(height: 4),
                                     Text(
                                       entry.tastingNotes!,
@@ -769,7 +771,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                           if (entry.country != null && entry.country!.isNotEmpty)
                             _buildInfoRow(trSi(isFr, 'Pays', 'Country'), entry.country!),
                           if (wine?.alcoholPct != null)
-                            _buildInfoRow(trSi(isFr, 'Alcool', 'Alcohol'), '${wine!.alcoholPct!.toStringAsFixed(1)}% vol'),
+                            _buildInfoRow(trSi(isFr, 'Alcool', 'Alcohol'), '${aUneDecimale(wine!.alcoholPct!)}% vol'),
                           if (wine?.classification != null && wine!.classification!.isNotEmpty)
                             _buildInfoRow('Classification', wine.classification!),
                         ],
@@ -843,7 +845,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                             ),
                             child: Text(
                               score.score,
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                              style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFFB45309))),
                             ),
                           ),
                           subtitle: score.notes != null ? Text(score.notes!) : null,
@@ -940,7 +942,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 2),
               Text(
                 value,
@@ -966,7 +968,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         ],
       ),
@@ -975,15 +977,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
 
   Widget _buildSommelierServiceCard(Wine wine, ThemeData theme, bool isDark) {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    final advice = WineServiceAdvisor.computeAdvice(
-      wineType: wine.type,
-      vintage: wine.vintage,
-      region: wine.region,
-      appellation: wine.appellation,
-      producer: wine.producer,
-      wineName: wine.name,
-      isFr: isFr,
-    );
+    final advice = WineServiceAdvisor.pour(wine, isFr: isFr);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -999,20 +993,22 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
             children: [
               const Icon(Icons.room_service_outlined, color: Color(0xFFD4AF37), size: 20),
               const SizedBox(width: 8),
-              Text(
-                trSi(isFr, 'Conseils de Service du Sommelier', 'Sommelier Service Advice'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              Expanded(
+                child: Text(
+                  trSi(isFr, 'Conseils de Service du Sommelier', 'Sommelier Service Advice'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildServiceItem(
                 Icons.thermostat,
                 trSi(isFr, 'Température', 'Temperature'),
-                '${advice.minTemp} - ${advice.maxTemp}°C',
+                advice.tempLabel,
               ),
               _buildServiceItem(
                 Icons.air,
@@ -1022,7 +1018,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
               _buildServiceItem(
                 Icons.wine_bar,
                 trSi(isFr, 'Verre', 'Glassware'),
-                advice.glasswareType.split(' ').first,
+                advice.glasswareType,
               ),
             ],
           ),
@@ -1032,14 +1028,19 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   }
 
   Widget _buildServiceItem(IconData icon, String title, String value) {
-    return Column(
-      children: [
-        Icon(icon, size: 20, color: const Color(0xFFD4AF37)),
-        const SizedBox(height: 4),
-        Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-        const SizedBox(height: 2),
-        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-      ],
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          children: [
+            Icon(icon, size: 20, color: const Color(0xFFD4AF37)),
+            const SizedBox(height: 4),
+            Text(title, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 2),
+            Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
     );
   }
 }

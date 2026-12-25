@@ -5,6 +5,7 @@ import '../domain/wine.dart';
 import '../domain/wine_reverse_pairing_engine.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class WineReverseFoodPairingSheet extends StatefulWidget {
   final Wine wine;
@@ -145,7 +146,7 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                     Text(
                       tr('RECETTES IDÉALES EN ACCORD MAJEUR', 'IDEAL RECIPES & MASTER PAIRINGS'),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFFD4AF37),
+                        color: accentLisible(context, const Color(0xFFD4AF37)),
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
                       ),
@@ -232,8 +233,8 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                                   ),
                                   child: Text(
                                     currentPairing.localizedAffinityLevel(_langCode),
-                                    style: const TextStyle(
-                                      color: Color(0xFFD4AF37),
+                                    style: TextStyle(
+                                      color: accentLisible(context, const Color(0xFFD4AF37)),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                     ),
@@ -245,9 +246,9 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                                     const SizedBox(width: 4),
                                     Text(
                                       tr('{pct} % d\'affinité', '{pct}% affinity', {'pct': currentPairing.affinityPct}),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFFD4AF37),
+                                        color: accentLisible(context, const Color(0xFFD4AF37)),
                                         fontSize: 13,
                                       ),
                                     ),
@@ -320,10 +321,10 @@ class _WineReverseFoodPairingSheetState extends State<WineReverseFoodPairingShee
                                       children: [
                                         Text(
                                           tr("Secret de Cuisson du Chef :", "Chef's Cooking Secret:"),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12,
-                                            color: Color(0xFF8B1E3F),
+                                            color: accentLisible(context, const Color(0xFF8B1E3F)),
                                           ),
                                         ),
                                         const SizedBox(height: 2),

@@ -176,6 +176,11 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
   /// sommelier ne prend « sans doute » que tel vin. Même seuil qu'à table.
   bool get _palaisDevine => (_palais?.overallConfidence ?? 1.0) < GuestProfile.seuilAxeObserve;
 
+  /// Une couleur de l'app à écrire sur le fond du thème : le bordeaux des prix ne se lisait pas en sombre (1,8 de
+  /// contraste, il en faut 4,5), l'or non plus en clair (24/12).
+  Color _encre(Color couleur) => accentLisible(context, couleur);
+  Color get _discret => Theme.of(context).colorScheme.onSurfaceVariant;
+
   String _pourVous(double score) =>
       tr('{n} % pour vous', '{n}% for you', {'n': '${_palaisDevine ? '≈' : ''}${score.round()}'});
 
@@ -352,7 +357,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icone, size: 14, color: const Color(0xFF8B1E3F)),
+              Icon(icone, size: 14, color: _encre(const Color(0xFF8B1E3F))),
               const SizedBox(width: 4),
               Text(libelle, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F)))),
             ],
@@ -410,11 +415,11 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         label: Text('$libelle ($n)',
             style: TextStyle(
               fontWeight: actif ? FontWeight.bold : FontWeight.w600,
-              color: actif ? const Color(0xFFD4AF37) : null,
+              color: actif ? _encre(const Color(0xFFD4AF37)) : null,
             )),
         selected: actif,
         selectedColor: const Color(0xFFD4AF37).withValues(alpha: 0.22),
-        checkmarkColor: const Color(0xFFD4AF37),
+        checkmarkColor: _encre(const Color(0xFFD4AF37)),
         side: BorderSide(
           color: actif
               ? const Color(0xFFD4AF37)
@@ -442,11 +447,11 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         label: Text(trSi(isFr, 'Vous connaissez ({n})', 'You know ({n})', {'n': n}),
             style: TextStyle(
               fontWeight: _seulementConnus ? FontWeight.bold : FontWeight.w600,
-              color: _seulementConnus ? const Color(0xFF6A4C93) : null,
+              color: _seulementConnus ? _encre(const Color(0xFF6A4C93)) : null,
             )),
         selected: _seulementConnus,
         selectedColor: const Color(0xFF6A4C93).withValues(alpha: 0.22),
-        checkmarkColor: const Color(0xFF6A4C93),
+        checkmarkColor: _encre(const Color(0xFF6A4C93)),
         side: BorderSide(
           color: _seulementConnus
               ? const Color(0xFF6A4C93)
@@ -657,7 +662,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(Icons.edit, size: 16, color: Colors.grey),
+              Icon(Icons.edit, size: 16, color: _discret),
             ],
           ),
         ),
@@ -694,7 +699,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             color: isDark ? const Color(0xFF1E1925) : Colors.amber.shade50.withValues(alpha: 0.6),
             child: Row(
               children: [
-                const Icon(Icons.menu_book, size: 18, color: Color(0xFF8B1E3F)),
+                Icon(Icons.menu_book, size: 18, color: _encre(const Color(0xFF8B1E3F))),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -707,14 +712,14 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       ),
                       Text(
                         decompte,
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        style: TextStyle(fontSize: 11, color: _discret),
                       ),
                       // Salon d'aéroport, avion, formule : une carte sans aucun prix se
                       // choisit au goût, et l'écran le dit une fois plutôt que sous chaque vin.
                       if (_menu.sansPrix)
                         Text(
                           tr('Carte sans prix : on choisit au goût.', 'No prices on this list: choose by taste.'),
-                          style: const TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
+                          style: TextStyle(fontSize: 11, color: _discret, fontStyle: FontStyle.italic),
                         ),
                     ],
                   ),
@@ -856,13 +861,13 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                                 ? FontWeight.bold
                                 : FontWeight.w600,
                             color: _maxPrice == plafond
-                                ? const Color(0xFF2E7D32)
+                                ? _encre(const Color(0xFF2E7D32))
                                 : null,
                           ),
                         ),
                         selected: _maxPrice == plafond,
                         selectedColor: const Color(0xFF2E7D32).withValues(alpha: 0.18),
-                        checkmarkColor: const Color(0xFF2E7D32),
+                        checkmarkColor: _encre(const Color(0xFF2E7D32)),
                         side: BorderSide(
                           color: _maxPrice == plafond
                               ? const Color(0xFF2E7D32)
@@ -940,7 +945,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     children: [
                       Text(
                         trSi(isFr, 'Envie : ', 'Mood: '),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _discret),
                       ),
                       for (final ctx in ContexteDegustation.values)
                         Padding(
@@ -966,7 +971,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   children: [
                     Text(
                       trSi(isFr, 'Profil : ', 'Profile: '),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _discret),
                     ),
                     ..._sensoryFilters.where((tag) {
                       if (_selectedColor == 'red' && (tag == 'beurré' || tag == 'beurre')) return false;
@@ -1020,7 +1025,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.filter_list_off, size: 48, color: Colors.grey),
+                        Icon(Icons.filter_list_off, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(height: 12),
                         Text(
                           trSi(isFr, 'Aucun vin ne correspond à vos filtres', 'No wines match your filters'),
@@ -1238,6 +1243,9 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
         contexte: _contexte,
       );
 
+  /// « Pépite » ou « Bonne affaire », sur la ligne des goûts. « Taillé pour vous » se lit déjà dans le pourcentage.
+  static MenuWineFlag? _drapeauALire(MenuWine w) => w.flag?.type == MenuWineFlagType.tasteMatch ? null : w.flag;
+
   Widget _buildCompactWineCard(
     BuildContext context,
     MenuWine wine,
@@ -1280,7 +1288,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Line 1: Compact Checkbox, Color Dot, Name, Inline Flag, Bottle/Glass Price
+              // Ligne 1 : la case, la couleur, le nom en entier (deux lignes au besoin), le prix. L'étiquette « Taillé pour
+              // vous » y coupait le nom à « Sancerre … » (24/12).
               Row(
                 children: [
                   // 44 dp à toucher (03/12), la case visible garde sa taille : la vue compacte reste dense.
@@ -1308,68 +1317,30 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   pastilleDuVin(wine),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            wine.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                        ),
-                        if (wine.flag != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: wine.flag!.backgroundColor,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: wine.flag!.color.withValues(alpha: 0.35),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(wine.flag!.iconEmoji, style: const TextStyle(fontSize: 10.5)),
-                                const SizedBox(width: 3),
-                                Text(
-                                  wine.flag!.libelle(_estFr),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: wine.flag!.color,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                    child: Text(
+                      wine.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, height: 1.2),
                     ),
                   ),
                   const SizedBox(width: 8),
                   if (effectiveBottlePrice != null && !verreDabord)
                     Text(
                       _prix(effectiveBottlePrice),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: Color(0xFF8B1E3F),
+                        color: _encre(const Color(0xFF8B1E3F)),
                       ),
                     )
                   else if (effectiveGlassPrice != null)
                     Text(
                       '${_prix(effectiveGlassPrice.price)}/${trSi(_estFr, 'v', 'glass')}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: Color(0xFF8B1E3F),
+                        color: _encre(const Color(0xFF8B1E3F)),
                       ),
                     ),
                   _boutonVerre(wine),
@@ -1397,9 +1368,9 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                             children: [
                               TextSpan(
                                 text: wine.pontDeCave!.libelle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF6A4C93),
+                                  color: _encre(const Color(0xFF6A4C93)),
                                 ),
                               ),
                               if (wine.pontDeCave!.detail != null)
@@ -1459,11 +1430,12 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          _pourVous(wine.userMatchScore!),
-                          style: const TextStyle(
+                          // La cible de la puce « Pour vous » : ce vin est de ceux qu'elle garde.
+                          '${wine.flag?.type == MenuWineFlagType.tasteMatch ? '🎯 ' : ''}${_pourVous(wine.userMatchScore!)}',
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF2E7D32),
+                            color: _encre(const Color(0xFF2E7D32)),
                           ),
                         ),
                       ),
@@ -1473,7 +1445,8 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
               ),
 
               // Line 3: Compact chips & sommelier quote snippet (if present)
-              if (wine.tags.isNotEmpty ||
+              if (_drapeauALire(wine) != null ||
+                  wine.tags.isNotEmpty ||
                   (wine.isRed && wine.metrics.tannins > 0) ||
                   (wine.isWhite && wine.metrics.minerality > 0) ||
                   (wine.sommelierComment != null && wine.sommelierComment!.isNotEmpty)) ...[
@@ -1481,6 +1454,16 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                   padding: const EdgeInsets.only(left: 36, top: 3),
                   child: Row(
                     children: [
+                      if (_drapeauALire(wine) case final drapeau?)
+                        Container(
+                          margin: const EdgeInsets.only(right: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(color: drapeau.backgroundColor, borderRadius: BorderRadius.circular(4)),
+                          child: Text(
+                            '${drapeau.iconEmoji} ${drapeau.libelle(_estFr)}',
+                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: _encre(drapeau.color)),
+                          ),
+                        ),
                       if (wine.isRed && wine.metrics.tannins > 0)
                         Padding(
                           padding: const EdgeInsets.only(right: 4),
@@ -1497,7 +1480,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                             const Color(0xFF00897B),
                           ),
                         ),
-                      ...wine.tags.take(2).map((t) => Padding(
+                      ...wine.tags.take(_drapeauALire(wine) == null ? 2 : 1).map((t) => Padding(
                             padding: const EdgeInsets.only(right: 4),
                             child: _buildCompactTagPill(t, isDark),
                           )),
@@ -1585,7 +1568,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       Text(
                         wine.flag!.libelle(_estFr),
                         style: TextStyle(
-                          color: wine.flag!.color,
+                          color: _encre(wine.flag!.color),
                           fontWeight: FontWeight.bold,
                           fontSize: 12.5,
                         ),
@@ -1649,7 +1632,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                           '${wine.producer} • ${wine.vintage != null ? wine.vintage.toString() : (trSi(_estFr, 'NM', 'NV'))}'
                           '${wine.countryWithFlag.isNotEmpty ? " • ${wine.countryWithFlag}" : ""}'
                           '${wine.appellation != null ? " • ${wine.appellation}" : (wine.region != null ? " • ${wine.region}" : "")}',
-                          style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                          style: TextStyle(fontSize: 12.5, color: _discret),
                         ),
                       ],
                     ),
@@ -1665,7 +1648,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                         ),
                         if (wine.bottlePrice != null)
                           Text('${_prix(wine.bottlePrice!)}/${wine.uniteDuPrix()}',
-                              style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                              style: TextStyle(fontSize: 11, color: _discret)),
                       ] else ...[
                         // « 8 £ / 187 ml » : le prix d'une mignonnette n'est pas celui d'une bouteille.
                         if (wine.bottlePrice != null)
@@ -1680,10 +1663,10 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                                   ),
                               ],
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
-                              color: Color(0xFF8B1E3F),
+                              color: _encre(const Color(0xFF8B1E3F)),
                             ),
                           ),
                         if (wine.glassPrices.isNotEmpty)
@@ -1691,7 +1674,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                             wine.glassPrices
                                 .map((g) => '${_prix(g.price)}/${g.format}')
                                 .join(' • '),
-                            style: const TextStyle(fontSize: 11, color: Colors.grey),
+                            style: TextStyle(fontSize: 11, color: _discret),
                           ),
                       ],
                     ],
@@ -1737,14 +1720,14 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.favorite, size: 12, color: Color(0xFF2E7D32)),
+                          Icon(Icons.favorite, size: 12, color: _encre(const Color(0xFF2E7D32))),
                           const SizedBox(width: 4),
                           Text(
                             _pourVous(wine.userMatchScore!),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF2E7D32),
+                              color: _encre(const Color(0xFF2E7D32)),
                             ),
                           ),
                         ],
@@ -1766,14 +1749,14 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.tune_rounded, size: 12, color: Colors.amber.shade900),
+                            Icon(Icons.tune_rounded, size: 12, color: _encre(Colors.amber.shade900)),
                             const SizedBox(width: 4),
                             Text(
                               tr('Profil à compléter', 'Complete profile'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.amber.shade900,
+                                color: _encre(Colors.amber.shade900),
                               ),
                             ),
                           ],
@@ -1815,7 +1798,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: _encre(color)),
       ),
     );
   }
@@ -1846,7 +1829,7 @@ class _EnrichedMenuScreenState extends ConsumerState<EnrichedMenuScreen> {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: _encre(color)),
       ),
     );
   }

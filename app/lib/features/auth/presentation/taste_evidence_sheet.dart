@@ -104,7 +104,7 @@ class _TasteEvidenceContent extends StatelessWidget {
                 child: Text(
                   l10n.tasteEvidenceEmpty,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               )
             else
@@ -143,7 +143,7 @@ class _TasteEvidenceContent extends StatelessWidget {
                         '${_source(e.source)}\n'
                         '${e.quand.day}/${e.quand.month}/${e.quand.year}',
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 10, color: Colors.grey, height: 1.3),
+                        style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.3),
                       ),
                     );
                   },

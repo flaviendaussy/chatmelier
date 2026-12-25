@@ -173,7 +173,7 @@ class _InternationalPhoneInputState extends State<InternationalPhoneInput> {
                         _selectedCountry.dialCode,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
-                      const Icon(Icons.arrow_drop_down, size: 18, color: Colors.grey),
+                      Icon(Icons.arrow_drop_down, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -216,7 +216,7 @@ class _InternationalPhoneInputState extends State<InternationalPhoneInput> {
           const SizedBox(height: 4),
           Text(
             widget.helperText!,
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
           ),
         ],
       ],
@@ -381,11 +381,11 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                 ],
 
                 // TOUS LES PAYS
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                   child: Text(
                     'TOUS LES PAYS',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 0.5),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 0.5),
                   ),
                 ),
                 ..._filtered.map((c) {

@@ -38,6 +38,11 @@ void main() {
     expect(fautives, isEmpty, reason: fautives.take(20).join('\n'));
   });
 
+  test('l\'app tutoie en italien, partout (24/12)', () {
+    final politesse = RegExp(r'\b(Lei|Prenda|Scriva|Condivida|Tocchi)\b');
+    expect([for (final e in catalogueIt.entries) if (politesse.hasMatch(e.value)) e.value], isEmpty);
+  });
+
   test('aucune traduction italienne n\'est restée en espagnol ou en français', () {
     // Mots qui n'existent pas en italien : un oubli de traduction se voit tout de suite.
     final temoins = RegExp(

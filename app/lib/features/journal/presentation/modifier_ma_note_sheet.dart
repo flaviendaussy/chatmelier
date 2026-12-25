@@ -40,7 +40,7 @@ class _ModifierMaNoteSheetState extends State<ModifierMaNoteSheet> {
             const SizedBox(height: 2),
             Text(widget.vin, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 18),
-            Text('${_note.toStringAsFixed(1)} / 10',
+            Text('${aUneDecimale(_note)} / 10',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: _bordeaux)),
             Slider(
@@ -50,7 +50,7 @@ class _ModifierMaNoteSheetState extends State<ModifierMaNoteSheet> {
               max: 10,
               divisions: 18,
               activeColor: _bordeaux,
-              label: _note.toStringAsFixed(1),
+              label: aUneDecimale(_note),
               onChanged: (v) => setState(() => _note = v),
             ),
             Row(

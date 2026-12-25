@@ -238,8 +238,8 @@ class _MobileAppShell extends ConsumerWidget {
                 _ActionMenuItem(
                   icon: Icons.table_chart_outlined,
                   color: const Color(0xFF1B5E20),
-                  title: trSi(isFr, 'Importer un fichier (Excel / CSV)', 'Import File (Excel / CSV)'),
-                  subtitle: trSi(isFr, 'Importez toute votre cave en quelques secondes par IA', 'Import your whole cellar in seconds via AI'),
+                  title: trSi(isFr, 'Importer ma liste (Excel, CSV ou texte)', 'Import my list (Excel, CSV or text)'),
+                  subtitle: trSi(isFr, 'Toute votre cave en une fois, vérifiée avant d\'entrer', 'Your whole cellar in one go, checked before it goes in'),
                   onTap: () {
                     Navigator.pop(ctx);
                     final currentCellarId = ref.read(currentCellarIdProvider);
@@ -568,7 +568,7 @@ class _DesktopAppShell extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const Icon(Icons.unfold_more, size: 18, color: Colors.grey),
+                          Icon(Icons.unfold_more, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ],
                       ),
                     ),

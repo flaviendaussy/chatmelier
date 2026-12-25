@@ -16,6 +16,7 @@ import '../../notifications/data/active_aeration_timer.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class SommelierTableModeSheet extends ConsumerStatefulWidget {
   final Bottle bottle;
@@ -124,14 +125,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
 
     final wine = widget.bottle.wine;
     if (wine != null) {
-      final advice = WineServiceAdvisor.computeAdvice(
-        wineType: wine.type,
-        vintage: wine.vintage,
-        region: wine.region,
-        appellation: wine.appellation,
-        producer: wine.producer,
-        wineName: wine.name,
-      );
+      final advice = WineServiceAdvisor.pour(wine);
       if (advice.carafeMinutes > 0) {
         _totalSeconds = advice.carafeMinutes * 60;
       } else {
@@ -141,7 +135,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
 
       // Si un chrono tourne déjà pour cette bouteille (même après swipe de la notif), on le reprend tel quel.
       final active = ref.read(activeAerationTimerProvider);
-      if (active != null && active.bottleId == widget.bottle.id && !active.isFinished()) {
+      if (active != null && active.genre == GenreDeMinuteur.aeration && active.bottleId == widget.bottle.id && !active.isFinished()) {
         _totalSeconds = active.totalSeconds;
         _remainingSeconds = active.remaining().inSeconds;
         _isTimerRunning = true;
@@ -362,15 +356,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     final wine = widget.bottle.wine;
     final advice = wine != null
-        ? WineServiceAdvisor.computeAdvice(
-            wineType: wine.type,
-            vintage: wine.vintage,
-            region: wine.region,
-            appellation: wine.appellation,
-            producer: wine.producer,
-            wineName: wine.name,
-            isFr: isFr,
-          )
+        ? WineServiceAdvisor.pour(wine, isFr: isFr)
         : null;
 
     return Container(
@@ -424,7 +410,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFFD4AF37),
+                          color: accentLisible(context, const Color(0xFFD4AF37)),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -443,7 +429,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
           TabBar(
             controller: _tabController,
             indicatorColor: const Color(0xFFD4AF37),
-            labelColor: const Color(0xFFD4AF37),
+            labelColor: accentLisible(context, const Color(0xFFD4AF37)),
             unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
             tabs: [
               Tab(icon: const Icon(Icons.timer_outlined, size: 18), text: trSi(isFr, 'Minuteur & Aération', 'Timer & Aeration')),
@@ -539,10 +525,10 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                               const SizedBox(width: 8),
                               Text(
                                 trSi(isFr, 'Chrono actif en direct sur votre écran de verrouillage', 'Live timer active on your lock screen'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFFD4AF37),
+                                  color: accentLisible(context, const Color(0xFFD4AF37)),
                                 ),
                               ),
                             ],
@@ -574,7 +560,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                                     trSi(isFr, 'Conseils de Service Idéal', 'Ideal Service Advice'),
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFFD4AF37),
+                                      color: accentLisible(context, const Color(0xFFD4AF37)),
                                     ),
                                   ),
                                 ],
@@ -676,7 +662,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                       Row(
                         children: [
                           Text(trSi(isFr, 'Longueur en bouche : ', 'Palate length: '), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          Text('$_caudalies ${trSi(isFr, "caudalies (secondes)", "caudalies (seconds)")}', style: const TextStyle(fontSize: 13, color: Color(0xFFD4AF37), fontWeight: FontWeight.bold)),
+                          Text('$_caudalies ${trSi(isFr, "caudalies (secondes)", "caudalies (seconds)")}', style: TextStyle(fontSize: 13, color: accentLisible(context, const Color(0xFFD4AF37)), fontWeight: FontWeight.bold)),
                         ],
                       ),
                       Slider(
@@ -705,7 +691,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              _noteTouchee ? '${_userRating.toStringAsFixed(1)} / 10' : '— / 10',
+                              _noteTouchee ? '${aUneDecimale(_userRating)} / 10' : '— / 10',
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ),
@@ -717,7 +703,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
                         max: 10.0,
                         divisions: 18,
                         activeColor: const Color(0xFFD4AF37),
-                        label: '${_userRating.toStringAsFixed(1)} / 10',
+                        label: '${aUneDecimale(_userRating)} / 10',
                         onChanged: (val) {
                           HapticFeedback.selectionClick();
                           setState(() {
@@ -779,10 +765,10 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: Color(0xFFD4AF37),
+          color: accentLisible(context, const Color(0xFFD4AF37)),
         ),
       ),
     );

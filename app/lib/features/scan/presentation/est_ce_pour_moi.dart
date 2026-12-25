@@ -160,7 +160,7 @@ class EstCePourMoi extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 key: const ValueKey('dessiner-mon-palais'),
-                icon: const Icon(Icons.radar, size: 18),
+                icon: const Icon(Icons.area_chart_outlined, size: 18),
                 label: Text(tr('Dessiner mon palais', 'Sketch my palate')),
                 onPressed: () => PalaisDeDepartSheet.montrer(context),
               ),

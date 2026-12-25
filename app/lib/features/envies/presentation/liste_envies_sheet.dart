@@ -75,7 +75,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                             'Alerte dorée automatique si vous croisez l\'un de ces vins',
                             'Automatic golden banner whenever you spot one of these wines',
                           ),
-                          style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -132,7 +132,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                                 'Save a wine spotted at a restaurant or shop: Chatmelier will flag it as soon as you come across it again.',
                               ),
                               textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                             ),
                             const SizedBox(height: 14),
                             FilledButton.icon(
@@ -156,7 +156,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                         const SizedBox(height: 14),
                         Text(
                           tr('Déjà achetés ({n})', 'Already bought ({n})', {'n': achetees.length}),
-                          style: theme.textTheme.labelMedium?.copyWith(color: Colors.grey),
+                          style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 6),
                         for (final e in achetees) _tuile(context, ref, e, theme),

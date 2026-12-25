@@ -351,13 +351,14 @@ class LocalNotificationService {
     int? vintage,
     required Duration delay,
     String? bottleId,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     if (delay <= Duration.zero) return;
     final vintageStr = vintage != null ? ' $vintage' : '';
     await scheduleNotification(
       id: liveAerationFinishedNotificationId,
       title: tr('✨ {wineName}{vintageStr} est prêt à servir !', '✨ {wineName}{vintageStr} is ready to serve!', {'wineName': wineName, 'vintageStr': vintageStr}),
-      body: tr('L\'aération recommandée est terminée : le vin s\'est ouvert.', 'Aeration done: the wine has opened up.'),
+      body: genre.consigne,
       delay: delay,
       channelId: NotificationChannels.liveAerationId,
       channelName: NotificationChannels.liveAerationName,
@@ -371,6 +372,7 @@ class LocalNotificationService {
     int? vintage,
     required int remainingSeconds,
     String? bottleId,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     if (await _iosRefuse()) return;
     try {
@@ -392,7 +394,7 @@ class LocalNotificationService {
         when: targetTimestampMs,
         usesChronometer: true,
         chronometerCountDown: true,
-        subText: tr('Aération en cours', 'Aerating'),
+        subText: genre.enCours,
         actions: <AndroidNotificationAction>[
           AndroidNotificationAction(
             'stop_aeration',
@@ -412,8 +414,10 @@ class LocalNotificationService {
 
       await _plugin.show(
         id: liveAerationNotificationId,
-        title: tr('🍷 Aération : {wineName}{vintageStr}', '🍷 Aerating: {wineName}{vintageStr}', {'wineName': wineName, 'vintageStr': vintageStr}),
-        body: tr('Compte à rebours lockscreen. Votre vin s\'oxygène pour déployer ses arômes.', 'Your wine is breathing and opening up.'),
+        title: '🍷 ${genre.enCours} · $wineName$vintageStr',
+        body: genre == GenreDeMinuteur.aeration
+            ? tr('Votre vin s\'oxygène pour déployer ses arômes.', 'Your wine is breathing and opening up.')
+            : tr('Chatmelier vous prévient quand la bouteille est prête.', 'Chatmelier will tell you when the bottle is ready.'),
         notificationDetails: details,
         payload: 'live_aeration:${bottleId ?? ""}',
       );
@@ -438,6 +442,7 @@ class LocalNotificationService {
   Future<void> showAerationFinishedNotification({
     required String wineName,
     int? vintage,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     try {
       await stopLiveAerationNotification();
@@ -445,7 +450,7 @@ class LocalNotificationService {
       await showInstantNotification(
         id: liveAerationFinishedNotificationId,
         title: tr('✨ {wineName}{vintageStr} est prêt à servir !', '✨ {wineName}{vintageStr} is ready to serve!', {'wineName': wineName, 'vintageStr': vintageStr}),
-        body: tr('L\'aération recommandée est terminée : le vin s\'est ouvert.', 'Aeration done: the wine has opened up.'),
+        body: genre.consigne,
         channelId: NotificationChannels.liveAerationId,
         channelName: NotificationChannels.liveAerationName,
       );

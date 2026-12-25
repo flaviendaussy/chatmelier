@@ -79,6 +79,17 @@ class WineTypeBadge extends StatelessWidget {
     }
   }
 
+  /// La même, pour une pastille posée sur la page : le rouge s'éteint sur fond sombre, et éclairci comme un texte
+  /// il passerait pour du rosé.
+  static Color pastille(BuildContext context, String type) {
+    final c = getColor(type);
+    return c == const Color(0xFF8B1A2B) && Theme.of(context).brightness == Brightness.dark ? const Color(0xFFD1345B) : c;
+  }
+
+  /// L'encre d'un texte posé sur [fond] : blanche sur un rouge, presque noire sur l'or des blancs et des bulles ou sur le
+  /// rose, où le blanc ne se lisait pas (2 de contraste, il en faut 4,5).
+  static Color encre(Color fond) => fond.computeLuminance() > 0.2 ? const Color(0xFF1E1A10) : Colors.white;
+
   static String getLabel(String type, [String? languageCode]) {
     final lang = (languageCode ?? 'en').toLowerCase();
     final t = type.toLowerCase().trim();
@@ -347,7 +358,7 @@ class WineTypeBadge extends StatelessWidget {
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
       child: Text(
         label,
-        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+        style: TextStyle(color: encre(color), fontSize: 10, fontWeight: FontWeight.bold),
       ),
     );
   }

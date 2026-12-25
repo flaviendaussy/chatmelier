@@ -9,7 +9,7 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../domain/taste_profile.dart';
 import 'widgets/carte_empreinte.dart';
-import 'widgets/radar_du_palais.dart';
+import 'widgets/choix_de_famille.dart';
 import '../domain/carte_des_gouts.dart';
 
 /// Montre l'empreinte telle qu'elle partira, puis la partage en image (P5).
@@ -23,8 +23,7 @@ class PartageEmpreinteSheet extends StatefulWidget {
   /// La famille montrée d'abord : celle de l'écran d'où l'on vient (V2.6).
   final String? famille;
 
-  /// Sa carte des goûts, famille par famille (son propre palais) : l'image montre le nuage,
-  /// comme l'app (28/10).
+  /// Sa carte des goûts, famille par famille (son propre palais) : l'image montre les courbes de l'app.
   final Map<String, AxeDeLaCarte> Function(String famille)? carteDe;
 
   const PartageEmpreinteSheet({super.key, required this.profil, this.nom, this.famille, this.carteDe});
@@ -111,14 +110,10 @@ class _PartageEmpreinteSheetState extends State<PartageEmpreinteSheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            // L'image montre le nuage (28/10) quand c'est sa propre carte ; le trait, sinon.
-            widget.carteDe != null
-                ? tr('Doré : les vins que vous adorez. Sombre : ceux qui vous ont moins plu. Pâle : encore à découvrir.',
-                    'Gold: the wines you love. Dark: the ones you liked less. Pale: still to be discovered.')
-                : tr('Trait plein : ce que Chatmelier a observé. Pointillés : ce qu\'il devine encore.',
-                    'Solid line: what Chatmelier has observed. Dashed: what it still guesses.'),
+            tr('Plus la courbe est haute, plus vous aimez. Pâle : encore à découvrir.',
+                'The higher the curve, the more you like it. Pale: still to be discovered.'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           ChoixDeFamille(famille: _famille, onChanged: (f) => setState(() => _famille = f)),

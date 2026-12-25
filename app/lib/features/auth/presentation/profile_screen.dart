@@ -20,9 +20,8 @@ import '../data/export_des_donnees.dart';
 import 'taste_profile_edit_sheet.dart';
 import 'taste_profile_radar_screen.dart';
 import 'palais_de_depart_sheet.dart';
-import 'widgets/radar_du_palais.dart';
-import 'widgets/radar_legende.dart';
-import 'widgets/wine_taste_radar_chart.dart';
+import 'widgets/choix_de_famille.dart';
+import 'widgets/courbes_de_gout.dart';
 import '../data/zones_du_palais_sync.dart';
 import '../domain/carte_des_gouts.dart';
 import '../data/corrections_de_la_carte.dart';
@@ -35,6 +34,7 @@ import '../domain/taste_profile.dart';
 import 'mandatory_username_dialog.dart';
 import '../../../shared/widgets/owner_avatar.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
@@ -157,30 +157,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
 
-  /// Dit à voix haute ce que le radar montre (traits pleins, pointillés, moustaches) :
-  /// jusqu'où le modèle sait, et où il devine.
-  ///
-  /// Un radar sans cette phrase affiche ses huit axes avec la même autorité qu'on ait
-  /// une dégustation ou cinquante derrière. Le modèle devient lisible seulement s'il
-  /// admet ce qu'il ignore — et l'axe le moins connu est exactement l'endroit où une
-  /// prochaine bouteille apprendrait le plus.
-  /// La famille du radar de la carte (V2.6) : celle qu'on a choisie, sinon la mieux connue.
-  String? _familleDuRadar;
+  /// La famille des courbes de goût (V2.6) : celle qu'on a choisie, sinon la mieux connue.
+  String? _familleDesCourbes;
 
-  /// La carte du palais s'ouvre en vue simple, comme partout ailleurs (03/12).
-  bool _radarDetaille = false;
-
-  Widget _buildConfidenceLine(ThemeData theme, TasteProfile profile, String famille) {
+  /// Dit en mots jusqu'où le palais est connu, et où il devine : l'axe le moins connu est exactement
+  /// l'endroit où une prochaine bouteille apprendrait le plus.
+  Widget _buildConfidenceLine(ThemeData theme, TasteProfile profile, String famille, {required JeuDeCourbes courbes}) {
     final l10n = AppLocalizations.of(context)!;
     final lang = Localizations.localeOf(context).languageCode;
     final palais = profile.palaisPour(famille);
     final confiance = palais.connaissance;
 
     final String texte;
-    if (confiance < 0.05) {
+    if (courbes.courbes.values.every((c) => c.estDevinee)) {
       texte = l10n.tasteConfidenceUnknown;
+    } else if (confiance < 0.05) {
+      // Des vins notés d'un geste dessinent déjà ses courbes : on ne lui dit pas qu'elles sont devinées (24/12).
+      texte = tr('Dessinées par les vins que vous avez notés.', 'Drawn from the wines you have rated.');
     } else {
-      final axes = AxesDuPalais.duRadar(famille);
+      final axes = AxesDuPalais.desCourbes(famille);
       final moinsConnu = axes.reduce((a, b) => palais.confianceDe(b) < palais.confianceDe(a) ? b : a);
       final axe = MotsDuPalais.nomDansLaFamille(famille, moinsConnu);
       texte = '${l10n.tasteConfidenceKnown((confiance * 100).round().toString())} '
@@ -219,7 +214,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.insights_rounded,
-                size: 15, color: Colors.grey.withValues(alpha: 0.8)),
+                size: 15, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 6),
             Expanded(
               child: Text.rich(
@@ -228,8 +223,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TextSpan(text: '$texte '),
                     TextSpan(
                       text: l10n.tasteEvidenceOpen,
-                      style: const TextStyle(
-                        color: Color(0xFF8B1E3F),
+                      style: TextStyle(
+                        color: accentLisible(context, const Color(0xFF8B1E3F)),
                         fontWeight: FontWeight.w600,
                         decoration: TextDecoration.underline,
                       ),
@@ -239,7 +234,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 11,
                   height: 1.3,
-                  color: Colors.grey,
+                  color: theme.colorScheme.onSurfaceVariant,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -586,7 +581,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.person, color: Color(0xFF8B1E3F)),
+            Icon(Icons.person, color: accentLisible(context, const Color(0xFF8B1E3F))),
             const SizedBox(width: 8),
             Text(trSi(isFr, 'Nom d\'affichage', 'Display Name'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           ],
@@ -1020,10 +1015,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             // Segmented TabBar
             TabBar(
               isScrollable: false,
-              indicatorColor: const Color(0xFF8B1E3F),
+              indicatorColor: accentLisible(context, const Color(0xFF8B1E3F)),
               indicatorWeight: 3,
-              labelColor: const Color(0xFF8B1E3F),
-              unselectedLabelColor: Colors.grey,
+              labelColor: accentLisible(context, const Color(0xFF8B1E3F)),
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
               labelPadding: EdgeInsets.zero,
               tabs: [
                 Tab(
@@ -1078,25 +1073,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           dislikedCharacteristics: const [],
           notes: '',
         );
-    // Même effet de bord que sur l'écran du radar plein écran : c'est ici qu'on atterrit,
+    // Même effet de bord que sur l'écran des courbes en plein écran : c'est ici qu'on atterrit,
     // donc c'est ici que l'inventaire de cave doit être à jour avant le dessin.
     ref.watch(cellarGrapeSyncProvider);
     // Et la carte des goûts, tirée du journal : les plages qui plaisent passent dans le palais.
     ref.watch(zonesDuPalaisSyncProvider);
-    final famille = _familleDuRadar ?? currentProfile.familleDominante;
-    // Sa carte des goûts : sur le radar, le plaisir le long de chaque axe et les vins goûtés.
+    final famille = _familleDesCourbes ?? currentProfile.familleDominante;
+    // Sa carte des goûts : ses vins goûtés dessinent ses courbes.
     final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
     final corrections = ref.watch(correctionsDeLaCarteProvider).valueOrNull ?? const <String, Map<String, double>>{};
     final favoris = ref.watch(favoriteWineIdsProvider);
     Map<String, AxeDeLaCarte> carteDe(String f) => CarteDesGouts.pour(currentProfile, f, journal, corrections: corrections, favoris: favoris);
     final carte = currentProfile.isPrimary ? carteDe(famille) : null;
+    final moi = JeuDeCourbes.duProfil(
+      currentProfile,
+      famille,
+      nom: _displayName.isNotEmpty ? _displayName : trSi(isFr, 'Mes goûts', 'My taste'),
+      couleur: CouleursDesConvives.moi,
+      carte: carte,
+    );
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        // 🕸️ HERO SPIDER CHART DES GOÛTS (RADAR) — éclairé par « Me montrer » (E6).
+        // Les courbes de goût (24/12, à la place du radar) — éclairées par « Me montrer » (E6).
         Card(
-          key: CiblesDuProjecteur.radarDuPalais,
+          key: CiblesDuProjecteur.courbesDeGout,
           elevation: 2,
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           shape: RoundedRectangleBorder(
@@ -1117,15 +1119,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: const Color(0xFF8B1E3F).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.radar, color: Color(0xFF8B1E3F), size: 20),
+                      child: Icon(Icons.area_chart_outlined, color: accentLisible(context, const Color(0xFF8B1E3F)), size: 20),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(trSi(isFr, 'Radar des Goûts', 'Taste Radar'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          Text(trSi(isFr, 'Empreinte œnologique & équilibre des saveurs', 'Oenological footprint & flavor balance'), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(trSi(isFr, 'Courbes de goût', 'Taste curves'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(trSi(isFr, 'Plus c\'est haut, plus vous aimez', 'The higher, the more you like it'),
+                              style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurfaceVariant)),
                         ],
                       ),
                     ),
@@ -1133,7 +1136,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: trSi(isFr, 'Partager mon empreinte', 'Share my palate'),
-                      icon: const Icon(Icons.ios_share, size: 19, color: Color(0xFF8B1E3F)),
+                      icon: Icon(Icons.ios_share, size: 19, color: accentLisible(context, const Color(0xFF8B1E3F))),
                       onPressed: () => PartageEmpreinteSheet.show(
                         context,
                         profil: currentProfile,
@@ -1142,74 +1145,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         carteDe: currentProfile.isPrimary ? carteDe : null,
                       ),
                     ),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: trSi(isFr, 'Plein écran', 'Fullscreen'),
+                      icon: Icon(Icons.fullscreen, size: 24, color: accentLisible(context, const Color(0xFF8B1E3F))),
                       onPressed: () => TasteProfileRadarScreen.show(context),
-                      icon: const Icon(Icons.fullscreen, size: 15),
-                      label: Text(trSi(isFr, 'Plein écran', 'Fullscreen'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 // Un palais par famille (V2.6) : les rouges, ou les blancs, rosés et bulles.
                 Center(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      ChoixDeFamille(
-                        famille: famille,
-                        onChanged: (f) => setState(() => _familleDuRadar = f),
-                      ),
-                      ChoixDeLaVue(detaillee: _radarDetaille, onChanged: (d) => setState(() => _radarDetaille = d)),
-                    ],
+                  child: ChoixDeFamille(
+                    famille: famille,
+                    onChanged: (f) => setState(() => _familleDesCourbes = f),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
 
-                // Radar chart interactive preview
-                Center(
-                  child: SizedBox(
-                    height: 190,
-                    width: 260,
-                    child: GestureDetector(
-                      onTap: () => TasteProfileRadarScreen.show(context),
-                      child: WineTasteRadarChart(
-                        customAxisLabels: RadarDuPalais.libelles(famille),
-                        datasets: [
-                          if (_radarDetaille)
-                            RadarDuPalais.jeu(
-                              currentProfile,
-                              famille,
-                              label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
-                              color: const Color(0xFF8B1E3F),
-                              carte: carte,
-                            )
-                          else
-                            RadarDuPalais.forme(
-                              currentProfile,
-                              famille,
-                              label: _displayName.isNotEmpty ? _displayName : (trSi(isFr, 'Mes Goûts', 'My Taste')),
-                              color: const Color(0xFF8B1E3F),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                // Toucher les courbes : le plein écran, où chacune s'ouvre sur ses vins.
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => TasteProfileRadarScreen.show(context),
+                  child: CourbesDeGout(jeux: [moi], colonnes: 2, hauteur: 34, complement: LegendeDesCourbes(jeux: [moi])),
                 ),
-                const SizedBox(height: 4),
-                if (_radarDetaille)
-                  LegendeDuRadar(
-                    plages: RadarDuPalais.aDesPlages(currentProfile, famille),
-                    densites: carte?.values.any((a) => a.vins.isNotEmpty) ?? false,
-                  ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
 
-                _buildConfidenceLine(theme, currentProfile, famille),
+                _buildConfidenceLine(theme, currentProfile, famille, courbes: moi),
                 const SizedBox(height: 8),
 
                 // Summary of current preferences
@@ -1267,7 +1229,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ),
 
-        // 🏅 BADGES (carte discrète sous le radar, masquable à tout moment)
+        // 🏅 BADGES (carte discrète sous les courbes, masquable à tout moment)
         const BadgesProfileCard(),
 
         // 🗺️ LES TERROIRS GOÛTÉS, EN CAVE, À EXPLORER (V2.3 · J3)
@@ -1295,7 +1257,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: const Color(0xFF8B1E3F).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.insights, color: Color(0xFF8B1E3F), size: 24),
+                    child: Icon(Icons.insights, color: accentLisible(context, const Color(0xFF8B1E3F)), size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1309,12 +1271,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         const SizedBox(height: 2),
                         Text(
                           trSi(isFr, 'Répartition par couleur, régions, valeur patrimoniale, apogée', 'Color breakdown, regions, total asset value, peak windows'),
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF8B1E3F)),
+                  Icon(Icons.arrow_forward_ios, size: 14, color: accentLisible(context, const Color(0xFF8B1E3F))),
                 ],
               ),
             ),
@@ -1340,7 +1302,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         // Langue
         Row(
           children: [
-            const Icon(Icons.language, color: Color(0xFF8B1E3F)),
+            Icon(Icons.language, color: accentLisible(context, const Color(0xFF8B1E3F))),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -1394,7 +1356,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         // Devise
         Row(
           children: [
-            const Icon(Icons.paid_outlined, color: Color(0xFF8B1E3F)),
+            Icon(Icons.paid_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -1431,7 +1393,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         // Ambiance / Thème
         Row(
           children: [
-            const Icon(Icons.dark_mode_outlined, color: Color(0xFF8B1E3F)),
+            Icon(Icons.dark_mode_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -1495,7 +1457,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         // Notifications
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.notifications_active_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.notifications_active_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Notifications & Alertes Système 🔔', 'Notifications & System Alerts 🔔'), style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(
             _alertesActives(ref.watch(notificationPreferencesProvider).activeCount, isFr),
@@ -1521,8 +1483,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           subtitle: Text(
             trSi(
               isFr,
-              'Afficher les badges sous le radar et les animations de déblocage',
-              'Show badges under the taste radar and unlock animations',
+              'Afficher les badges sous les courbes de goût et les animations de déblocage',
+              'Show badges under the taste curves and unlock animations',
             ),
             style: const TextStyle(fontSize: 12),
           ),
@@ -1567,7 +1529,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.insights, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.insights, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Statistiques de Cave & Analyses 📊', 'Cellar Analytics & Insights 📊'), style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(trSi(isFr, 'Graphiques, apogées, valeurs financières et stocks', 'Charts, aging peaks, financial valuation and stock'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
@@ -1622,7 +1584,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ListTile(
           key: const ValueKey('outil-import-facture'),
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.receipt_long_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(tr('Importer une facture ou commande', 'Import an invoice or order'), style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(tr('Ajoutez un lot entier en photo ou depuis un mail de caviste', 'Add an entire batch from a photo or merchant email'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
@@ -1647,8 +1609,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.file_upload_outlined, color: Color(0xFF1B5E20)),
-          title: Text(trSi(isFr, 'Importer une Cave (Excel / CSV / Texte)', 'Import a Cellar (Excel / CSV / Text)'), style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(trSi(isFr, 'Import instantané intelligent par IA sommelier', 'Instant smart import powered by AI sommelier'), style: const TextStyle(fontSize: 12)),
+          title: Text(trSi(isFr, 'Importer ma liste (Excel, CSV ou texte)', 'Import my list (Excel, CSV or text)'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(trSi(isFr, 'Toute votre cave en une fois, vérifiée avant d\'entrer', 'Your whole cellar in one go, checked before it goes in'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
             final currentCellarId = ref.read(currentCellarIdProvider);
@@ -1659,7 +1621,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.download_for_offline_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.download_for_offline_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Importer depuis Vivino (.zip / .csv)', 'Import from Vivino (.zip / .csv)'), style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(trSi(isFr, 'Cave, dégustations (converties /10) et liste d\'envies', 'Cellar, tastings (converted to /10) and wishlist'), style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.chevron_right),
@@ -1709,7 +1671,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const Divider(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.insights_rounded, color: Color(0xFF8B1E3F)),
+            leading: Icon(Icons.insights_rounded, color: accentLisible(context, const Color(0xFF8B1E3F))),
             title: Text(trSi(isFr, 'Console', 'Console'),
                 style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(
@@ -1812,7 +1774,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.alternate_email, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.alternate_email, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Pseudo unique', 'Unique Username'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           subtitle: Text(
             _username != null && _username!.isNotEmpty ? '@$_username' : (trSi(isFr, 'Non défini', 'Not set')),
@@ -1856,14 +1818,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.privacy_tip_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.privacy_tip_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Politique de Confidentialité', 'Privacy Policy'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right, size: 18),
           onTap: _showPrivacyPolicy,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.description_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.description_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Conditions Générales d\'Utilisation', 'Terms of Service'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right, size: 18),
           onTap: _showTermsOfService,
@@ -1871,7 +1833,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const ReglageDeLAccordIa(),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.block, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.block, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(tr('Personnes bloquées', 'Blocked people'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right, size: 18),
           onTap: () => PersonnesBloqueesSheet.show(context),
@@ -1900,7 +1862,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.download_outlined, color: Color(0xFF8B1E3F)),
+          leading: Icon(Icons.download_outlined, color: accentLisible(context, const Color(0xFF8B1E3F))),
           title: Text(trSi(isFr, 'Télécharger mes données', 'Download my data'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           subtitle: Text(

@@ -83,6 +83,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
       messager.showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 8),
+          persist: false,
           content: Text(tr('Les notifications de Chatmelier sont bloquées sur ce téléphone : autorisez-les dans ses réglages.',
               'Chatmelier notifications are blocked on this phone: allow them in its settings.')),
           action: SnackBarAction(
@@ -165,7 +166,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
                       ),
                       Text(
                         tr('Alertes sur votre écran et barre d\'état', 'Alerts on your screen and status bar'),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -220,7 +221,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
                               _permissionEnabled
                                   ? tr('Les notifications peuvent s\'afficher sur votre écran.', 'Notifications can appear on your screen.')
                                   : tr('Activez l\'accès pour recevoir les alertes même quand l\'application est fermée.', 'Allow access to get alerts even when the app is closed.'),
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -457,7 +458,7 @@ class _NotificationSettingsSheetState extends ConsumerState<NotificationSettings
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.3),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.3),
                 ),
               ],
             ),

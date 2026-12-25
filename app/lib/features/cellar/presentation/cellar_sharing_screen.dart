@@ -552,7 +552,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                   ),
                   TextButton(
                     onPressed: () => _respondCellarRequest(req.id, req.requesterId, false, 'none'),
-                    child: Text(tr('Refuser', 'Decline'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    child: Text(tr('Refuser', 'Decline'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   ),
                   const SizedBox(width: 6),
                   ElevatedButton(
@@ -623,7 +623,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
         const SizedBox(height: 8),
         friendsAsync.when(
           loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
-          error: (err, _) => Text(tr('Erreur amis: {err}', 'Friends error: {err}', {'err': err}), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          error: (err, _) => Text(tr('Erreur amis: {err}', 'Friends error: {err}', {'err': err}), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           data: (friends) {
             if (friends.isEmpty) {
               return Card(
@@ -638,7 +638,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
                       Expanded(
                         child: Text(
                           tr('Vous n\'avez pas encore d\'amis ajoutés. Ajoutez vos proches pour partager votre cave en 1 clic !', 'You haven\'t added any friends yet. Add the people close to you to share your cellar in one tap!'),
-                          style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                          style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                       TextButton(
@@ -728,7 +728,7 @@ class _CellarSharingScreenState extends ConsumerState<CellarSharingScreen> {
             children: [
               Text(
                 tr('Donner accès à "{cellarName}" :', 'Give access to "{cellarName}":', {'cellarName': widget.cellarName}),
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               RadioGroup<String>(

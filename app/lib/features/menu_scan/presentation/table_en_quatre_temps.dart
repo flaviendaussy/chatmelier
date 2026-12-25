@@ -66,7 +66,7 @@ class ChoixAffiche {
   final bool apogee;
   final String raison;
 
-  /// Comme le journal : red, white, rose, sparkling, dessert (le radar s'ouvre sur sa famille).
+  /// Comme le journal : red, white, rose, sparkling, dessert (les goûts s'ouvrent sur sa famille).
   final String? couleur;
 
   /// Prénom → score sur 100, dans l'ordre de la table.
@@ -440,7 +440,7 @@ class CeSoirOnBoit extends StatelessWidget {
   String _libelle(VinChoisi v) {
     final note = notes[v.cle];
     if (note != null) {
-      return trSi(isFr, 'Noté {n}/10', 'Rated {n}/10', {'n': note % 1 == 0 ? note.toStringAsFixed(0) : note.toStringAsFixed(1)});
+      return trSi(isFr, 'Noté {n}/10', 'Rated {n}/10', {'n': auPlusUneDecimale(note)});
     }
     return deboucher ? trSi(isFr, 'Déboucher et noter', 'Open and rate') : trSi(isFr, 'Noter ce vin', 'Rate this wine');
   }
@@ -519,14 +519,14 @@ class BandeauDArrivee extends StatelessWidget {
       );
 }
 
-/// L'en-tête du bloc « À table (n) » : le radar de la table, et inviter.
+/// L'en-tête du bloc « À table (n) » : les goûts de la table, et inviter.
 class EnTeteATable extends StatelessWidget {
   final int n;
   final bool isFr;
-  final VoidCallback onRadar;
+  final VoidCallback onGouts;
   final VoidCallback? onInviter;
 
-  const EnTeteATable({super.key, required this.n, required this.isFr, required this.onRadar, this.onInviter});
+  const EnTeteATable({super.key, required this.n, required this.isFr, required this.onGouts, this.onInviter});
 
   @override
   Widget build(BuildContext context) {
@@ -538,11 +538,11 @@ class EnTeteATable extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
         ),
         TextButton.icon(
-          key: const ValueKey('voir-le-radar'),
+          key: const ValueKey('voir-les-gouts'),
           style: style,
-          onPressed: onRadar,
-          icon: const Icon(Icons.radar_rounded, size: 18),
-          label: Text(trSi(isFr, 'Radar', 'Radar')),
+          onPressed: onGouts,
+          icon: const Icon(Icons.area_chart_outlined, size: 18),
+          label: Text(trSi(isFr, 'Goûts', 'Tastes')),
         ),
         if (onInviter != null)
           TextButton.icon(

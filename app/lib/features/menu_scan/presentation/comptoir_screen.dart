@@ -17,6 +17,7 @@ import '../domain/fin_de_soiree.dart';
 import '../domain/menu_wine.dart';
 import 'note_d_un_geste_sheet.dart';
 import '../../../shared/utils/usage.dart';
+import 'fond_de_table.dart';
 
 /// Le comptoir à plusieurs (V2.3 · J4) : autour d'une ardoise, chacun note chaque verre
 /// d'un geste sur son téléphone, et le comptoir dit à la fin qui a aimé quoi.
@@ -156,7 +157,9 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FondDeTable(builder: _ecran);
+
+  Widget _ecran(BuildContext context) {
     final bilan = BilanDuComptoir.dresser(widget.ardoise.wines, _autour);
     final phrases = bilan.phrases;
     final code = _code;

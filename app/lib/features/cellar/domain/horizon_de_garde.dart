@@ -155,7 +155,7 @@ class RappelEvolutionCuvee {
         : tr('il y a {m} mois', '{m} mo ago', {'m': moisEcoules});
     final noteTxt = note == null
         ? ''
-        : ' — ${note! % 1 == 0 ? note!.toInt() : note!.toStringAsFixed(1)}/10';
+        : ' — ${auPlusUneDecimale(note!)}/10';
     final citation = (extraitNote != null && extraitNote!.isNotEmpty) ? ' (« $extraitNote »)' : '';
     return tr(
       'Dernière dégustation {quand}{note}{citation}. Voyons comment ce vin a évolué !',

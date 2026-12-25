@@ -1384,7 +1384,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tasteConfidenceUnknown =>
-      'I don\'t know your palate yet: dashed lines and hollow dots are only guesses.';
+      'I don\'t know your palate yet: these pale curves are only guesses.';
 
   @override
   String get tasteEvidenceTitle => 'Where this profile comes from';
@@ -1398,33 +1398,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tasteConfidenceKnown(String percent) {
-    return 'Palate known at $percent%. Solid line: observed; dashed: guessed.';
+    return 'Palate known at $percent%.';
   }
 
   @override
   String tasteConfidenceFrontier(String axis) {
     return 'What I know least: $axis.';
-  }
-
-  @override
-  String get radarLegendObserved => 'Observed';
-
-  @override
-  String get radarLegendGuessed => 'Guessed';
-
-  @override
-  String get radarLegendMargin => 'Uncertainty';
-
-  @override
-  String radarAxisTastings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count tastings',
-      one: '1 tasting',
-      zero: 'Guessed',
-    );
-    return '$_temp0';
   }
 
   @override

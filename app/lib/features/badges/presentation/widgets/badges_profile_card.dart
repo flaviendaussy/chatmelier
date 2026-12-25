@@ -7,6 +7,7 @@ import '../../data/badges_provider.dart';
 import '../../domain/badge.dart';
 import '../badges_gallery_sheet.dart';
 import 'badge_medallion.dart';
+import '../../../../shared/utils/accent_lisible.dart';
 
 /// Carte discrète placée juste sous le radar du palais dans le Profil.
 /// Disparaît totalement (`SizedBox.shrink()`) dès que l'utilisateur a choisi « Ne plus voir les badges ».
@@ -25,7 +26,7 @@ class BadgesProfileCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     const or = Color(0xFFD4AF37);
-    const bordeaux = Color(0xFF8B1E3F);
+    final bordeaux = accentLisible(context, const Color(0xFF8B1E3F));
 
     // 4 médaillons vitrine : les plus beaux paliers débloqués, complétés par les plus proches du déblocage.
     final vitrine = List<BadgeFamilyProgress>.of(families)
@@ -91,14 +92,14 @@ class BadgesProfileCard extends ConsumerWidget {
                   const Spacer(),
                   Text(
                     tr('Voir tout', 'View all'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: bordeaux,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right, size: 16, color: bordeaux),
+                  Icon(Icons.chevron_right, size: 16, color: bordeaux),
                 ],
               ),
               const SizedBox(height: 10),

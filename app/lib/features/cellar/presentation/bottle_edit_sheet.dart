@@ -15,6 +15,7 @@ import 'custom_bottle_size_dialog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class BottleEditSheet extends ConsumerStatefulWidget {
   final Bottle bottle;
@@ -516,8 +517,8 @@ class _BottleEditSheetState extends ConsumerState<BottleEditSheet> with SingleTi
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelColor: const Color(0xFF8B1E3F),
-            indicatorColor: const Color(0xFF8B1E3F),
+            labelColor: accentLisible(context, const Color(0xFF8B1E3F)),
+            indicatorColor: accentLisible(context, const Color(0xFF8B1E3F)),
             tabs: [
               Tab(icon: const Icon(Icons.wine_bar, size: 18), text: tr('1. Identité', '1. Identity')),
               if (!widget.wine.sansFenetreDeGarde)

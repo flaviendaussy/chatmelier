@@ -377,7 +377,7 @@ class _MenuChatAssistantSheetState extends ConsumerState<MenuChatAssistantSheet>
                       ),
                       Text(
                         trSi(isFr, '{restaurantName} • {wines_length} vins analysés', '{restaurantName} • {wines_length} wines analyzed', {'restaurantName': widget.menu.restaurantName, 'wines_length': widget.menu.wines.length}),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),

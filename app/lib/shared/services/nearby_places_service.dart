@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../utils/app_logger.dart';
+import '../utils/langue.dart';
 import 'cellar_location_service.dart';
 
 /// A location place (restaurant, bar, or user's custom location like "Chez Dimitri").
@@ -55,7 +56,7 @@ class NearbyPlace {
     if (distanceMeters != null) {
       final distStr = distanceMeters! < 1000
           ? '${distanceMeters!.round()} m'
-          : '${(distanceMeters! / 1000).toStringAsFixed(1)} km';
+          : '${aUneDecimale(distanceMeters! / 1000)} km';
       return '$iconEmoji $name ($distStr)';
     }
     return '$iconEmoji $name';

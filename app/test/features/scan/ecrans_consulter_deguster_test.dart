@@ -9,6 +9,7 @@ import 'package:chatmelier/features/scan/data/historique_consultations.dart';
 import 'package:chatmelier/features/scan/domain/scan_result.dart';
 import 'package:chatmelier/features/scan/presentation/consultation_vin_screen.dart';
 import 'package:chatmelier/features/scan/presentation/degustation_differee_screen.dart';
+import 'package:chatmelier/features/scan/presentation/magasin_de_la_consultation.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
 import 'package:chatmelier/shared/providers/supabase_provider.dart';
 import 'package:chatmelier/shared/services/nearby_places_service.dart';
@@ -94,6 +95,20 @@ void main() {
     }
     final h = HistoriqueConsultations(await SharedPreferences.getInstance());
     expect(h.lire().single.vin.name, 'Gigondas');
+  });
+
+  testWidgets('Consulter un vin cherché par son nom (24/12) : son année se précise, pas de magasin, et on revient chercher',
+      (tester) async {
+    const chablis = ScanResult(name: 'Chablis', wineType: 'white', country: 'France', region: 'Bourgogne', appellation: 'Chablis');
+    await monter(tester, const ConsultationVinScreen(initialScanResult: chablis, depuisLaRecherche: true));
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('corriger-millesime')), findsOneWidget);
+    expect(find.byKey(const ValueKey('preciser-le-millesime')), findsOneWidget);
+    expect(find.byKey(const ValueKey('millesime-inconnu')), findsOneWidget, reason: 'sa garde habituelle, comptée depuis la vendange');
+    expect(find.textContaining('chef de cave'), findsNothing, reason: 'un Chablis tranquille n\'est pas un champagne d\'assemblage');
+    expect(find.byType(MagasinDeLaConsultation), findsNothing);
+    expect(find.byKey(const ValueKey('consulter-chercher')), findsOneWidget);
+    expect(find.byKey(const ValueKey('consulter-autre')), findsNothing);
   });
 
   testWidgets('Déguster : une bouteille en cave propose de la sortir ou non ; le rappel par défaut est choisi', (tester) async {

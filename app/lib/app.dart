@@ -187,6 +187,9 @@ void _alerteDuPush(WidgetRef ref, String titre, String texte, String ouvrir, Str
   ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(
     content: Text(texte.isEmpty ? titre : texte),
     duration: const Duration(seconds: 6),
+    // Un bandeau qui porte un bouton reste sans fin par défaut (« je dois pouvoir enlever cette vue », 24/12).
+    persist: false,
+    showCloseIcon: true,
     action: SnackBarAction(
       label: tr('Voir', 'View'),
       onPressed: () => unawaited(_ouvrirDepuisUnPush(ref, ouvrir, caveId)),

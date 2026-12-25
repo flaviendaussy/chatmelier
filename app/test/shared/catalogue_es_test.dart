@@ -35,6 +35,11 @@ void main() {
     });
     expect(fautives, isEmpty, reason: fautives.take(20).join('\n'));
   });
+
+  test('l\'app tutoie en espagnol, partout (24/12)', () {
+    final politesse = RegExp(r'\b(usted|ustedes|Tómese|Tóquelo|Inténtelo|Escriba|Comparta|Encuentre)\b');
+    expect([for (final e in catalogueEs.entries) if (politesse.hasMatch(e.value)) e.value], isEmpty);
+  });
 }
 
 /// Les phrases françaises littérales passées à `tr(`, `trSi(x, ` ou `Phrase(`.

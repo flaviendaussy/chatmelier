@@ -41,6 +41,9 @@ class AppTheme {
 
   static ThemeData get darkTheme {
     const darkPrimary = Color(0xFF9E2A2B);
+    // Le bordeaux d'un bouton plein ne se lit pas en texte sur fond sombre (2,5 de contraste, il en faut 4,5) : les liens,
+    // les boutons à contour et l'onglet choisi s'écrivent dans sa version claire, celle d'`accentLisible` (24/12).
+    const accentEcrit = Color(0xFFE18E8F);
     final baseColorScheme = ColorScheme.fromSeed(
       brightness: Brightness.dark,
       seedColor: darkPrimary,
@@ -66,6 +69,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: accentEcrit)),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: accentEcrit)),
+      tabBarTheme: const TabBarThemeData(labelColor: accentEcrit, indicatorColor: accentEcrit),
       useMaterial3: true,
     );
   }

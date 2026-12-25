@@ -636,7 +636,7 @@ void main() {
       expect(rappel, isNotNull);
       expect(rappel!.derniereDegustation.id, 't-valide');
       expect(rappel.note, 8.5);
-      expect(rappel.phrase, contains('8.5/10'));
+      expect(rappel.phrase, contains('8,5/10'));
       expect(rappel.phrase, contains('serré'));
     });
 

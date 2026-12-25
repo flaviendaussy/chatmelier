@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:chatmelier/features/auth/presentation/widgets/radar_legende.dart';
+import 'package:chatmelier/features/auth/presentation/widgets/courbes_de_gout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,15 +157,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // La vue simple d'abord (03/12) : pas de légende ; « Détaillée » la montre.
-      expect(find.byKey(const ValueKey('choix-de-la-vue')), findsOneWidget);
-      expect(find.byType(LegendeDuRadar), findsNothing);
-      await tester.tap(find.text('Détaillée'));
-      await tester.pumpAndSettle();
-      expect(find.byType(LegendeDuRadar), findsOneWidget);
+      // Une courbe par axe (24/12) : plus de radar, ni de vue simple ou détaillée.
+      expect(find.byType(CourbesDeGout), findsOneWidget);
+      expect(find.text('sans bois'), findsOneWidget);
+      expect(find.text('Détaillée'), findsNothing);
 
       // Check title and segmented control modes
-      expect(find.text('Radar des goûts'), findsOneWidget);
+      expect(find.text('Courbes de goût'), findsOneWidget);
       expect(find.text('Individuel'), findsOneWidget);
       expect(find.text('Ensemble'), findsOneWidget);
       expect(find.text('Comparaison'), findsOneWidget);

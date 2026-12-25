@@ -63,8 +63,7 @@ class UserNotification {
   static String _note(Object? brut) {
     final n = brut is num ? brut : num.tryParse('${brut ?? ''}');
     if (n == null) return '';
-    final texte = n % 1 == 0 ? n.toInt().toString() : n.toStringAsFixed(1);
-    return ' (${Langue.code == 'en' ? texte : texte.replaceAll('.', ',')}/10)';
+    return ' (${auPlusUneDecimale(n)}/10)';
   }
 
   /// « le 07/10 » ; rien si la date manque.

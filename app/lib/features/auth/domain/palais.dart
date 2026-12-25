@@ -31,6 +31,11 @@ class AxesDuPalais {
   static List<String> duRadar(String famille) =>
       [for (final a in de(famille)) if (a != douceur || famille != 'rouge') a];
 
+  /// Les axes des courbes de goût (24/12), dans l'ordre où l'on en parle : ce que le vin pèse, ses tanins — sa
+  /// douceur pour un blanc —, son bois, sa fraîcheur, son âge.
+  static List<String> desCourbes(String famille) =>
+      [corps, if (famille == 'rouge') tanins else douceur, boise, fraicheur, evolution];
+
   static String nom(String axe) => switch (axe) {
         fraicheur => tr('Fraîcheur', 'Freshness'),
         douceur => tr('Douceur', 'Sweetness'),
@@ -49,6 +54,17 @@ class AxesDuPalais {
         tanins => (tr('Souples', 'Supple'), tr('Fermes', 'Firm')),
         boise => (tr('Sans bois', 'Unoaked'), tr('Boisé', 'Oaky')),
         evolution => (tr('Jeune', 'Young'), tr('Évolué', 'Mature')),
+        _ => ('', ''),
+      };
+
+  /// Les bouts d'une courbe de goût : l'axe s'y lit d'un extrême à l'autre (« sans bois » … « très boisé »).
+  static (String, String) boutsDeLaCourbe(String axe) => switch (axe) {
+        fraicheur => (tr('rond', 'soft'), tr('vif', 'crisp')),
+        douceur => (tr('sec', 'dry'), tr('doux', 'sweet')),
+        corps => (tr('léger', 'light'), tr('puissant', 'full')),
+        tanins => (tr('souples', 'supple'), tr('marqués', 'firm')),
+        boise => (tr('sans bois', 'unoaked'), tr('très boisé', 'very oaky')),
+        evolution => (tr('jeune', 'young'), tr('mûr', 'mature')),
         _ => ('', ''),
       };
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../features/cellar/domain/wine.dart';
 import '../../features/cellar/domain/wine_service_advisor.dart';
 import '../utils/langue.dart';
+import '../utils/accent_lisible.dart';
 
 /// Où tombent l'éveil, l'apogée, le déclin et aujourd'hui sur la jauge, entre 0 et 1.
 ///
@@ -128,14 +129,14 @@ class MaturityColorbar extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 if (fin == null)
-                  Text(statusText, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor))
+                  Text(statusText, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentLisible(context, statusColor)))
                 else ...[
                   Expanded(
                     child: Text(
                       statusText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentLisible(context, statusColor)),
                     ),
                   ),
                   const SizedBox(width: 6),

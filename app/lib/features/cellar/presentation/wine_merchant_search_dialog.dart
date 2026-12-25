@@ -136,11 +136,11 @@ class _WineMerchantSearchDialogState extends ConsumerState<WineMerchantSearchDia
                           const SizedBox(height: 6),
                           Row(
                             children: [
-                              const Icon(Icons.map_outlined, size: 12, color: Colors.grey),
+                              Icon(Icons.map_outlined, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               const SizedBox(width: 4),
                               Text(
                                 'GPS : ${candidate.latitude!.toStringAsFixed(4)}, ${candidate.longitude!.toStringAsFixed(4)} (Google Maps Grounded)',
-                                style: const TextStyle(fontSize: 10, color: Colors.grey, fontStyle: FontStyle.italic),
+                                style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
                               ),
                             ],
                           ),
@@ -241,7 +241,7 @@ class _WineMerchantSearchDialogState extends ConsumerState<WineMerchantSearchDia
                       ),
                       Text(
                         tr('Recherche Google Maps & Carnet de Cavistes', 'Google Maps search & your wine shops'),
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -300,14 +300,14 @@ class _WineMerchantSearchDialogState extends ConsumerState<WineMerchantSearchDia
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.storefront_outlined, size: 48, color: Colors.grey),
+                          Icon(Icons.storefront_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           const SizedBox(height: 12),
                           Text(tr('Aucun caviste trouvé', 'No wine shop found'), style: const TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(height: 4),
                           Text(
                             tr('Saisissez le nom d\'une boutique ou d\'une ville pour chercher sur Google Maps.', 'Type the name of a shop or a town to search Google Maps.'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.grey, fontSize: 12),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                           ),
                           if (_searchCtrl.text.trim().isNotEmpty) ...[
                             const SizedBox(height: 16),

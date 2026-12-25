@@ -199,7 +199,7 @@ class _FicheDeDemonstrationState extends State<FicheDeDemonstration> {
             Text('${vin.name} ${vin.vintage ?? ''}'.trim(),
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
             Text('${vin.producer} · ${vin.appellation}',
-                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey)),
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 16),
             _Ligne(tr('Appellation', 'Appellation'), vin.appellation ?? ''),
             _Ligne(tr('Région', 'Region'), vin.region),
@@ -242,7 +242,7 @@ class _Ligne extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 110, child: Text(libelle, style: const TextStyle(color: Colors.grey))),
+            SizedBox(width: 110, child: Text(libelle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
             Expanded(child: Text(valeur, style: const TextStyle(fontWeight: FontWeight.w600))),
           ],
         ),

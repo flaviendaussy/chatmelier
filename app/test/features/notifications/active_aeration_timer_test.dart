@@ -20,6 +20,7 @@ class _FakeLocalNotificationService extends LocalNotificationService {
     int? vintage,
     required int remainingSeconds,
     String? bottleId,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     liveCalls++;
     lastRemainingSeconds = remainingSeconds;
@@ -32,6 +33,7 @@ class _FakeLocalNotificationService extends LocalNotificationService {
     int? vintage,
     required Duration delay,
     String? bottleId,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     scheduledCalls++;
   }
@@ -45,6 +47,7 @@ class _FakeLocalNotificationService extends LocalNotificationService {
   Future<void> showAerationFinishedNotification({
     required String wineName,
     int? vintage,
+    GenreDeMinuteur genre = GenreDeMinuteur.aeration,
   }) async {
     finishedCalls++;
   }

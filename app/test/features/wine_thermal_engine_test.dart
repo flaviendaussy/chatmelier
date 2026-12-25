@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chatmelier/features/sommelier/domain/wine_thermal_engine.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
+import 'package:chatmelier/features/cellar/domain/wine_service_advisor.dart';
 
 void main() {
   group('🌡️ Wine Thermal Engine & Newton Heating/Cooling Tests', () {
@@ -31,12 +32,13 @@ void main() {
       region: 'Champagne',
       country: 'France',
       grapes: [Grape(name: 'Chardonnay', pct: 100)],
-      vintage: 2018,
     );
 
     test('Computes specialized sommelier target temperatures', () {
-      expect(WineThermalEngine.getIdealServiceTemp(champagne), equals(8.5));
-      expect(WineThermalEngine.getIdealServiceTemp(chablis), equals(9.5));
+      expect(WineThermalEngine.getIdealServiceTemp(champagne), equals(9));
+      expect(WineThermalEngine.getIdealServiceTemp(champagne.copyWith(vintage: 2018)), equals(11));
+      // Un chablis grand cru se sert comme un grand blanc.
+      expect(WineThermalEngine.getIdealServiceTemp(chablis), equals(12));
       expect(WineThermalEngine.getIdealServiceTemp(cornas), equals(16.5));
     });
 
@@ -58,13 +60,13 @@ void main() {
 
       expect(plan.action, equals(ThermalAction.leaveInRoom));
       expect(plan.targetTemp, equals(16.5));
-      // Expected duration around 25-45 minutes
-      expect(plan.durationMinutes, inInclusiveRange(20, 50));
+      // Une bouteille sortie de cave met plus d'une heure à prendre quatre degrés et demi.
+      expect(plan.durationMinutes, inInclusiveRange(70, 100));
       expect(plan.decantingMinutes, greaterThan(0));
       expect(plan.temperatureCurve.isNotEmpty, isTrue);
     });
 
-    test('Newton law: Cooling white from room (21°C) to 9.5°C in a 4°C fridge', () {
+    test('Newton law: Cooling white from room (21°C) to 12°C in a 4°C fridge', () {
       final plan = WineThermalEngine.calculatePlan(
         wine: chablis,
         initialTemp: 21.0,
@@ -73,9 +75,8 @@ void main() {
       );
 
       expect(plan.action, equals(ThermalAction.putInFridge));
-      expect(plan.targetTemp, equals(9.5));
-      // Cooling takes around 40-70 minutes in 4°C fridge
-      expect(plan.durationMinutes, inInclusiveRange(40, 75));
+      expect(plan.targetTemp, equals(12));
+      expect(plan.durationMinutes, inInclusiveRange(60, 90));
     });
 
     test('Ice bucket accelerates chilling drastically compared to fridge', () {
@@ -97,6 +98,49 @@ void main() {
 
       expect(planIce.action, equals(ThermalAction.iceBucket));
       expect(planIce.durationMinutes, lessThan(planFridge.durationMinutes / 2));
+    });
+
+    // 24/12 : les temps annoncés étaient deux à trois fois trop courts.
+    test('les temps suivent les mesures publiées', () {
+      double minutes(double de, double a, double milieu, {bool seau = false}) {
+        var m = 0.0;
+        while ((WineThermalEngine.temperatureApres(depart: de, milieu: milieu, minutes: m, seau: seau) - a) * (de - a) > 0) {
+          m++;
+        }
+        return m;
+      }
+
+      // 21 → 10 °C au réfrigérateur : une heure et demie (G. Blonder, Boston University).
+      expect(minutes(21.1, 10, 3.5), inInclusiveRange(80, 110));
+      // 24 → 3 °C au congélateur : 67 minutes ; dans l'eau glacée : 105 (America's Test Kitchen).
+      expect(minutes(23.9, 3.3, -18), inInclusiveRange(60, 75));
+      expect(minutes(23.9, 3.3, 0.5, seau: true), inInclusiveRange(65, 110));
+    });
+
+    test('une seule voix : la température, l\'air et les mots de la fiche', () {
+      const bandol = Wine(
+          id: 'w_bandol', name: 'Bandol', producer: 'Domaine La Suffrène', type: 'red', region: 'Provence', country: 'France', appellation: 'Bandol', vintage: 2019);
+      for (final vin in const [chablis, cornas, champagne, bandol]) {
+        final fiche = WineServiceAdvisor.pour(vin);
+        for (final depart in [4.0, 12.0, 24.0]) {
+          final plan = WineThermalEngine.calculatePlan(wine: vin, initialTemp: depart, roomTemp: 20, fridgeTemp: 4);
+          expect(plan.decantingMinutes, fiche.carafeMinutes, reason: vin.name);
+          expect(plan.targetTemp, inInclusiveRange(fiche.minTemp, fiche.maxTemp), reason: vin.name);
+          expect(plan.timelineSteps, contains(fiche.decantingAdvice), reason: vin.name);
+        }
+      }
+      expect(WineServiceAdvisor.pour(bandol).carafeMinutes, greaterThanOrEqualTo(45));
+    });
+
+    test('une bouteille ne dépasse pas ce qui l\'entoure', () {
+      final pieceFroide = WineThermalEngine.calculatePlan(wine: cornas, initialTemp: 10, roomTemp: 16, fridgeTemp: 4);
+      expect(pieceFroide.targetTemp, 15.5);
+      expect(pieceFroide.durationMinutes, greaterThan(60));
+      final frigoTiede = WineThermalEngine.calculatePlan(wine: champagne, initialTemp: 20, roomTemp: 20, fridgeTemp: 10);
+      expect(frigoTiede.targetTemp, 10.5);
+      expect(frigoTiede.durationMinutes, lessThanOrEqualTo(240));
+      // Déjà plus froide que ne le permet le réfrigérateur : rien à faire.
+      expect(WineThermalEngine.calculatePlan(wine: champagne, initialTemp: 10, roomTemp: 20, fridgeTemp: 10).action, ThermalAction.alreadyIdeal);
     });
 
     test('Already ideal temperature returns immediate ready action', () {

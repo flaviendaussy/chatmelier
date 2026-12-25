@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:chatmelier/features/auth/domain/carte_des_gouts.dart';
 import 'package:chatmelier/features/auth/domain/palais.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
@@ -9,10 +7,8 @@ import 'package:chatmelier/features/menu_scan/domain/menu_table_matcher_engine.d
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/sommelier/domain/guest_matcher_engine.dart';
 import 'package:chatmelier/shared/utils/langue.dart';
+import 'package:chatmelier/features/auth/presentation/widgets/courbes_de_gout.dart';
 import 'package:chatmelier/features/auth/presentation/widgets/detail_de_l_axe_sheet.dart';
-import 'package:chatmelier/features/auth/presentation/widgets/radar_du_palais.dart';
-import 'package:chatmelier/features/auth/presentation/widgets/radar_legende.dart';
-import 'package:chatmelier/features/auth/presentation/widgets/wine_taste_radar_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,8 +22,8 @@ AxeDeLaCarte _boise(double prefere, List<(double, double)> vins) => AxeDeLaCarte
 void main() {
   setUp(() => Langue.estFr = true);
 
-  group('La courbe du plaisir, axe par axe', () {
-    test('préférer le peu boisé et aimer encore le très boisé : deux plaisirs', () {
+  group('La courbe d\'un axe', () {
+    test('préférer le peu boisé et aimer encore le très boisé, sans l\'entre-deux : deux styles', () {
       final axe = _boise(3, [(2, 9), (2.5, 8.5), (3, 9), (5, 5), (5.5, 5.5), (8, 8.5), (8.5, 9)]);
       expect(axe.zones, hasLength(2));
       expect(axe.zones.first.$1, lessThan(2.5));
@@ -35,8 +31,85 @@ void main() {
       expect(axe.zones.last.$1, inInclusiveRange(6.5, 8));
       expect(axe.plaisirEn(8.5), greaterThan(axe.plaisirEn(5)));
       expect(axe.moinsAime, inInclusiveRange(4.5, 6));
-      expect(axe.phrase, startsWith('Deux plaisirs : de '));
+      expect(axe.phrase, startsWith('Vous aimez deux styles : de '));
       expect(axe.phrase, contains('Moins aimé : autour de '));
+      expect(axe.entreDeux, isNull);
+    });
+
+    // Flavien, 24/12 : « n'hésite pas à faire un plateau plutôt que deux gaussiennes de chaque côté si jamais
+    // l'utilisateur a des goûts larges ».
+    group('un plateau, tant que rien ne dit le contraire', () {
+      const aimes = [(2.0, 9.0), (2.5, 8.5), (3.0, 9.0), (7.0, 8.5), (7.5, 9.0)];
+
+      test('rien de goûté entre deux endroits aimés : un plateau, et la phrase dit qu\'il est deviné', () {
+        final axe = _boise(3, aimes);
+        expect(axe.zones, hasLength(1));
+        expect(axe.zones.single.$1, lessThanOrEqualTo(2.5));
+        expect(axe.zones.single.$2, greaterThanOrEqualTo(7.5));
+        for (var x = 3.0; x <= 7; x += 0.5) {
+          expect(axe.plaisirEn(x), greaterThanOrEqualTo(axe.seuil), reason: 'à $x');
+        }
+        expect(axe.entreDeux, (3.0, 7.0));
+        expect(axe.phrase, contains('Entre 3 et 7, c\'est deviné : aucun vin goûté là.'));
+        // La courbe reste pâle là où rien n'a été goûté.
+        expect(axe.presence[20], lessThan(0.3), reason: 'à 5');
+      });
+
+      test('le palais appris ne creuse pas l\'entre-deux à lui seul', () {
+        // Deux îlots éloignés, un palais qui n'aime que le peu boisé : la courbe redescendait entre les deux.
+        final axe = _boise(1, [(1, 9), (1.2, 9), (9, 9), (9.2, 8.8)]);
+        expect(axe.zones, hasLength(1));
+        for (var x = 1.0; x <= 9; x += 0.5) {
+          expect(axe.plaisirEn(x), greaterThanOrEqualTo(axe.seuil), reason: 'à $x');
+        }
+        expect(axe.entreDeux, (1.2, 9.0));
+      });
+
+      test('un seul vin moins aimé la creuse à moitié, sans la couper', () {
+        final axe = _boise(3, [...aimes, (5, 5)]);
+        expect(axe.zones, hasLength(1));
+        expect(axe.plaisirEn(5), greaterThanOrEqualTo(axe.seuil));
+        expect(axe.plaisirEn(5), lessThan(_boise(3, aimes).plaisirEn(5)));
+        expect(axe.entreDeux, isNull, reason: 'on y a goûté quelque chose');
+      });
+
+      test('deux vins nettement moins aimés : le creux est mérité', () {
+        final axe = _boise(3, [...aimes, (4.8, 5), (5.2, 5.5)]);
+        expect(axe.zones, hasLength(2));
+        expect(axe.plaisirEn(5), lessThan(axe.seuil));
+      });
+
+      test('deux vins à peine moins aimés, et un qui a plu au même endroit : pas de creux', () {
+        final axe = _boise(3, [...aimes, (4.8, 7), (5, 8.5), (5.2, 7)]);
+        expect(axe.zones, hasLength(1));
+      });
+
+      test('quatre vins un point sous le seuil : ce n\'est plus le hasard', () {
+        final axe = _boise(3, [...aimes, (4.8, 6.6), (5, 6.5), (5.1, 6.6), (5.3, 6.5)]);
+        expect(axe.zones, hasLength(2));
+      });
+
+      test('le même vin bu deux fois ne creuse pas deux fois', () {
+        final axe = AxeDeLaCarte.calculer(
+          famille: FamillesDeVins.rouge,
+          axe: AxesDuPalais.boise,
+          prefere: 3,
+          vins: [
+            for (final (x, note) in aimes) VinSurLAxe(position: x, note: note, nom: 'vin $x', cle: '$x'),
+            const VinSurLAxe(position: 5, note: 5, nom: 'le même', cle: 'meme'),
+            const VinSurLAxe(position: 5, note: 5, nom: 'le même', cle: 'meme'),
+          ],
+        );
+        expect(axe.zones, hasLength(1));
+      });
+    });
+
+    test('la courbe d\'un ami, à la troisième personne', () {
+      final deux = _boise(3, [(2, 9), (2.5, 8.5), (3, 9), (5, 5), (5.5, 5.5), (8, 8.5), (8.5, 9)]);
+      expect(deux.phrasePour(soi: false), startsWith('Deux styles lui plaisent : de '));
+      expect(_boise(3, const []).phrasePour(soi: false), contains('son palais'));
+      expect(_boise(7.5, [(1.5, 4), (2, 4.5), (3, 5), (7, 8.5), (8, 9), (8.5, 8.5), (9, 9)]).phrasePour(soi: false),
+          startsWith('Ce qui lui plaît : de '));
     });
 
     test('n\'aimer que les boisés', () {
@@ -184,62 +257,7 @@ void main() {
     });
   });
 
-  group('Un seul graphique : le radar', () {
-    final carte = {
-      AxesDuPalais.boise: _boise(3, [(2, 9), (2.5, 8.5), (3, 9), (5, 5), (5.5, 5.5), (8, 8.5), (8.5, 9)]),
-    };
-    const profil = TasteProfile(id: 'moi', name: 'Moi', isPrimary: true);
-
-    test('dès qu\'un vin est noté, le radar devient un nuage, calé sur la personne', () {
-      final jeu = RadarDuPalais.jeu(profil, FamillesDeVins.rouge, label: 'Moi', color: Colors.red, carte: carte);
-      final axes = AxesDuPalais.duRadar(FamillesDeVins.rouge);
-      final i = axes.indexOf(AxesDuPalais.boise);
-      expect(jeu.densites, hasLength(axes.length));
-      expect(jeu.densites![i]!.vins, hasLength(7));
-      // Un axe absent de la carte n'a pas de nuage à lui : il prend celui de ses voisins.
-      expect([for (var k = 0; k < axes.length; k++) if (k != i) jeu.densites![k]], everyElement(isNull));
-      // De 0 (son moins aimé) à 1 (son préféré), et doré là où les vins ont plu.
-      final p = jeu.densites![i]!.plaisir;
-      expect(p.reduce(math.max), 1.0);
-      expect(p.every((v) => v >= 0 && v <= 1), isTrue);
-      expect(p[12], greaterThan(p[22] + 0.3), reason: 'à 3, bien plus qu\'à 5,5');
-      // Sans carte, à plusieurs sur un radar, ou sans aucun vin noté : le polygone d'avant.
-      expect(RadarDuPalais.jeu(profil, FamillesDeVins.rouge, label: 'Moi', color: Colors.red).densites, isNull);
-      expect(RadarDuPalais.jeu(profil, FamillesDeVins.rouge, label: 'Moi', color: Colors.red, carte: carte, avecConfiance: false).densites,
-          isNull);
-      expect(
-          RadarDuPalais.jeu(profil, FamillesDeVins.rouge,
-                  label: 'Moi', color: Colors.red, carte: {AxesDuPalais.boise: _boise(3, const [])}).densites,
-          isNull);
-    });
-
-    test('la palette du nuage va de la nuit à l\'or, et pâlit là où l\'on devine', () {
-      expect(CouleursDuPlaisir.de(0), CouleursDuPlaisir.rampe.first.$2);
-      expect(CouleursDuPlaisir.de(1), CouleursDuPlaisir.rampe.last.$2);
-      expect(CouleursDuPlaisir.opacite(1, 1), 1.0);
-      expect(CouleursDuPlaisir.opacite(1, 0), lessThan(0.25));
-      expect(CouleursDuPlaisir.opacite(0, 1), lessThan(CouleursDuPlaisir.opacite(1, 1)));
-    });
-
-    testWidgets('le radar se dessine en nuage, la légende le nomme', (tester) async {
-      final jeu = RadarDuPalais.jeu(profil, FamillesDeVins.rouge, label: 'Moi', color: Colors.red, carte: carte);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Column(children: [
-            WineTasteRadarChart(datasets: [jeu], customAxisLabels: RadarDuPalais.libelles(FamillesDeVins.rouge), anime: false),
-            const LegendeDuRadar(densites: true),
-          ]),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      // Sans traduction chargée, la légende parle anglais. Plus de polygone : ni observé, ni
-      // deviné, ni marge.
-      expect(find.textContaining('gold: loved'), findsOneWidget);
-      expect(find.text('Uncertainty'), findsNothing);
-      expect(find.text('Observed'), findsNothing);
-    });
-
+  group('Le détail d\'un axe', () {
     testWidgets('toucher un axe : ce que les vins en disent, du bas au haut de l\'axe', (tester) async {
       final axe = _boise(3, [(8, 8.5), (2, 9), (5, 5)]);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: DetailDeLAxeSheet(axe: axe, couleur: Colors.red))));
@@ -250,6 +268,14 @@ void main() {
           if (t.data?.startsWith('vin ') ?? false) t.data,
       ];
       expect(noms, ['vin 2.0', 'vin 5.0', 'vin 8.0']);
+      expect(find.byType(CourbeDUnAxe), findsOneWidget);
+    });
+
+    testWidgets('sans vin goûté : la phrase, et rien à replacer', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: DetailDeLAxeSheet(axe: _boise(3, const []), couleur: Colors.red))));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Aucun vin goûté ne le dit encore'), findsOneWidget);
+      expect(find.textContaining('Un vin mal placé'), findsNothing);
     });
   });
 }

@@ -21,6 +21,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../config/garde_des_routes.dart';
 import '../data/auth_repository.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/accent_lisible.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   /// La route à rejoindre une fois connecté : la table d'un lien ouvert dans l'app (R2).
@@ -191,6 +192,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
               content: Text(tr('Mot de passe incorrect ou compte créé sans mot de passe.', 'Wrong password, or an account created without a password.')),
               backgroundColor: Colors.orange.shade800,
               duration: const Duration(seconds: 8),
+              persist: false,
               action: SnackBarAction(
                 label: tr('Connexion email ✉️', 'Email sign-in ✉️'),
                 textColor: Colors.white,
@@ -395,7 +397,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
+                      color: accentLisible(context, theme.colorScheme.primary),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -472,7 +474,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                               onPressed: () => RepriseDeSoireeSheet.show(context),
                               child: Text(
                                 tr('J\'ai un code de reprise', 'I have a recovery code'),
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: 12, color: Colors.white70),
                               ),
                             ),
                           ),

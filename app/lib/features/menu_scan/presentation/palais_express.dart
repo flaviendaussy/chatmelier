@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
+import '../../auth/domain/courbe_de_gout.dart';
+import '../../auth/domain/palais.dart';
+import '../../auth/presentation/widgets/courbes_de_gout.dart';
 import '../domain/palais_saisi.dart';
 import '../../../shared/utils/langue.dart';
 
@@ -8,7 +10,7 @@ export '../domain/palais_saisi.dart';
 
 /// Le profilage express d'un invité : PROPOSÉ, jamais imposé.
 ///
-/// Cinq curseurs, le radar qui se dessine pendant qu'on les bouge, les couleurs aimées
+/// Cinq curseurs, chacun avec sa courbe de goût qui le suit, les couleurs aimées
 /// et quatre aversions. « Juste mon prénom » reste toujours possible : rejoindre une table
 /// ne doit jamais dépendre du profilage (retour du 28/09 — « on doit lui proposer le
 /// profilage, mais il peut le refuser »).
@@ -92,68 +94,41 @@ class _PalaisExpressState extends State<PalaisExpress> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Le radar se dessine pendant qu'on bouge les curseurs : c'est lui qui donne envie
-        // d'aller au bout. À côté du point de départ, il laisse aux curseurs toute la
-        // largeur (« Tanins souples » se coupait à côté de lui, 20/10).
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                // Sans cela, « 🕊️ Aversion aux tanins durs » débordait de 20 pixels sur un
-                // téléphone de 400 points de large.
-                isExpanded: true,
-                initialValue: _prereglage,
-                dropdownColor: const Color(0xFF281E34),
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  // Court : le radar est à côté. Tout est facultatif, la feuille le dit déjà.
-                  labelText: trSi(fr, 'Point de départ', 'Starting point'),
-                  labelStyle: const TextStyle(color: _or),
-                  filled: true,
-                  fillColor: Colors.black26,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                items: [
-                  DropdownMenuItem(value: 'sans_tanin', child: Text(trSi(fr, '🕊️ Aversion aux tanins durs', '🕊️ No firm tannins'))),
-                  DropdownMenuItem(value: 'mineral', child: Text(trSi(fr, '⚡ Blancs Minéraux & Tendus', '⚡ Taut, mineral whites'))),
-                  DropdownMenuItem(value: 'tendre', child: Text(trSi(fr, '🍯 Blancs tendres ou doux', '🍯 Off-dry and sweet whites'))),
-                  DropdownMenuItem(value: 'puissant', child: Text(trSi(fr, '🧱 Grands Rouges Puissants', '🧱 Big, powerful reds'))),
-                  DropdownMenuItem(value: 'fruit', child: Text(trSi(fr, '🍒 Rouges Fruits Croquants', '🍒 Crunchy fruity reds'))),
-                  DropdownMenuItem(value: 'equilibre', child: Text(trSi(fr, '🍷 Curieux & Éclectique', '🍷 Curious & eclectic'))),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() {
-                    _prereglage = v;
-                    _palais = PalaisSaisi.prereglages[v] ?? _palais;
-                  });
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 76,
-              height: 76,
-              child: WineTasteRadarChart(
-                size: 76,
-                showLabels: false,
-                isInteractive: false,
-                customAxisLabels: [for (final (axe, _, _) in axes) axe],
-                datasets: [
-                  RadarChartDataset(
-                    label: trSi(fr, 'Vos goûts', 'Your taste'),
-                    color: _or,
-                    customValues: [for (final (axe, _, _) in axes) _palais.valeur(axe)],
-                  ),
-                ],
-              ),
-            ),
+        DropdownButtonFormField<String>(
+          // Sans cela, « 🕊️ Aversion aux tanins durs » débordait de 20 pixels sur un
+          // téléphone de 400 points de large.
+          isExpanded: true,
+          initialValue: _prereglage,
+          dropdownColor: const Color(0xFF281E34),
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            // Tout est facultatif, la feuille le dit déjà.
+            labelText: trSi(fr, 'Point de départ', 'Starting point'),
+            labelStyle: const TextStyle(color: _or),
+            filled: true,
+            fillColor: Colors.black26,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          items: [
+            DropdownMenuItem(value: 'sans_tanin', child: Text(trSi(fr, '🕊️ Aversion aux tanins durs', '🕊️ No firm tannins'))),
+            DropdownMenuItem(value: 'mineral', child: Text(trSi(fr, '⚡ Blancs Minéraux & Tendus', '⚡ Taut, mineral whites'))),
+            DropdownMenuItem(value: 'tendre', child: Text(trSi(fr, '🍯 Blancs tendres ou doux', '🍯 Off-dry and sweet whites'))),
+            DropdownMenuItem(value: 'puissant', child: Text(trSi(fr, '🧱 Grands Rouges Puissants', '🧱 Big, powerful reds'))),
+            DropdownMenuItem(value: 'fruit', child: Text(trSi(fr, '🍒 Rouges Fruits Croquants', '🍒 Crunchy fruity reds'))),
+            DropdownMenuItem(value: 'equilibre', child: Text(trSi(fr, '🍷 Curieux & Éclectique', '🍷 Curious & eclectic'))),
           ],
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() {
+              _prereglage = v;
+              _palais = PalaisSaisi.prereglages[v] ?? _palais;
+            });
+          },
         ),
         const SizedBox(height: 10),
         for (final (axe, bas, haut) in axes)
           _Curseur(
+            axe: axe,
             bas: bas,
             haut: haut,
             valeur: _palais.valeur(axe),
@@ -275,6 +250,7 @@ class _PalaisExpressState extends State<PalaisExpress> {
 
 /// Un curseur entre ses deux bouts, dits en mots de tous les jours.
 class _Curseur extends StatelessWidget {
+  final String axe;
   final String bas;
   final String haut;
   final double valeur;
@@ -283,6 +259,7 @@ class _Curseur extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   const _Curseur({
+    required this.axe,
     required this.bas,
     required this.haut,
     required this.valeur,
@@ -294,26 +271,49 @@ class _Curseur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const style = TextStyle(color: Colors.white70, fontSize: 11);
+    // La courbe de goût que ce curseur raconte : elle le suit, et reste pâle tant qu'on n'y a pas touché (24/12).
+    final courbe = CourbeDeGout.depuisLePalais(
+      PalaisDeFamille(famille: FamillesDeVins.rouge, valeurs: {axe: valeur}, confiance: {axe: dit ? 1 : 0}, connus: {if (dit) axe}),
+      axe,
+    );
+    const marge = 14.0;
     return Column(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 3,
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-          ),
-          // 40 de haut (03/12) : le pouce attrape le curseur ; les bouts, dessous, passent à la ligne en
-          // grands caractères au lieu d'être coupés.
-          child: SizedBox(
-            height: 40,
-            child: Slider(
-              value: valeur,
-              min: 0,
-              max: 10,
-              divisions: 20,
-              activeColor: dit ? couleur : couleur.withValues(alpha: 0.35),
-              inactiveColor: Colors.white24,
-              onChanged: onChanged,
-            ),
+        SizedBox(
+          height: 46,
+          child: Stack(
+            children: [
+              Positioned(
+                left: marge,
+                right: marge,
+                top: 0,
+                height: 26,
+                child: IgnorePointer(child: TraceDeCourbe(courbe: courbe, couleur: couleur)),
+              ),
+              // 40 de haut (03/12) : le pouce attrape le curseur ; les bouts, dessous, passent à la ligne en
+              // grands caractères au lieu d'être coupés.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 40,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: marge),
+                  ),
+                  child: Slider(
+                    value: valeur,
+                    min: 0,
+                    max: 10,
+                    divisions: 20,
+                    activeColor: dit ? couleur : couleur.withValues(alpha: 0.35),
+                    inactiveColor: Colors.white24,
+                    onChanged: onChanged,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         Padding(

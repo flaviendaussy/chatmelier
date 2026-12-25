@@ -38,8 +38,8 @@ class _BadgesGallerySheetState extends ConsumerState<BadgesGallerySheet> {
         title: Text(tr('Masquer les badges ?', 'Hide badges?')),
         content: Text(
           tr(
-            'La carte sous votre radar et les fenêtres de déblocage ne s\'afficheront plus. Vous pourrez les réactiver à tout moment dans Profil → Paramètres.',
-            'The card below your taste radar and unlock popups will no longer appear. You can re-enable them anytime in Profile → Settings.',
+            'La carte sous vos courbes de goût et les fenêtres de déblocage ne s\'afficheront plus. Vous pourrez les réactiver à tout moment dans Profil → Paramètres.',
+            'The card below your taste curves and unlock popups will no longer appear. You can re-enable them anytime in Profile → Settings.',
           ),
         ),
         actions: [
@@ -568,7 +568,7 @@ class _BadgeFamilyDetailSheet extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '${item.rating!.toStringAsFixed(1)}/10',
+                            '${auPlusUneDecimale(item.rating!)}/10',
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ),

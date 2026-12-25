@@ -15,8 +15,7 @@ import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/user_profile.dart';
-import '../../auth/presentation/widgets/radar_du_palais.dart';
-import '../../auth/presentation/widgets/wine_taste_radar_chart.dart';
+import '../../auth/presentation/widgets/courbes_de_gout.dart';
 import 'palais_express.dart';
 import 'table_matchmaker_sheet.dart';
 import '../domain/table_matchmaker.dart';
@@ -36,9 +35,10 @@ import 'note_d_un_geste_sheet.dart';
 import '../../../shared/services/liens_des_stores.dart';
 import '../../../shared/widgets/stylized_chatmelier_qr.dart';
 import 'en_direct.dart';
-import 'radar_de_la_table.dart';
+import 'gouts_de_la_table.dart';
 import 'comptoir_screen.dart';
 import 'table_en_quatre_temps.dart';
+import 'fond_de_table.dart';
 
 class MenuTableConsensusGuestScreen extends ConsumerStatefulWidget {
   final String? initialSessionId;
@@ -686,41 +686,25 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
           style: note,
         ),
         const SizedBox(height: 8),
-        Center(
-          // Le fond est prune quel que soit le thème : en thème clair, les axes s'écrivaient en noir dessus
-          // (03/12). Le radar se dessine donc toujours en lecture sombre.
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: Theme.of(context).colorScheme.copyWith(brightness: Brightness.dark, onSurface: Colors.white),
-            ),
-            child: SizedBox(
-            width: 210,
-            height: 210,
-            child: WineTasteRadarChart(
-              size: 210,
-              isInteractive: false,
-              customAxisLabels: RadarDuPalais.libelles(palaisDuCompte.familleDominante),
-              datasets: [
-                RadarDuPalais.jeu(
-                  palaisDuCompte,
-                  palaisDuCompte.familleDominante,
-                  label: trSi(isFr, 'Votre palais', 'Your palate'),
-                  color: or,
-                  avecConfiance: false,
-                ),
-              ],
-            ),
-          ),
-          ),
+        // Le fond est prune quel que soit le thème : en thème clair, les axes s'écrivaient en noir dessus
+        // (03/12). Les courbes se dessinent donc toujours en lecture sombre.
+        Theme(
+          data: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+          child: Builder(builder: (context) {
+            final famille = palaisDuCompte.familleDominante;
+            final jeu = JeuDeCourbes.duProfil(palaisDuCompte, famille,
+                nom: trSi(isFr, 'Votre palais', 'Your palate'), couleur: CouleursDesConvives.moi);
+            return CourbesDeGout(jeux: [jeu], colonnes: 2, hauteur: 30, complement: LegendeDesCourbes(jeux: [jeu]));
+          }),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         // Ce que montre le dessin (Caro, 24/10 : « à quoi correspond la carte de mon palais ? »).
         Text(
           palaisDuCompte.familleDominante == FamillesDeVins.rouge
-              ? trSi(isFr, 'Votre palais, pour les rouges : plus la forme s\'étend vers un mot, plus vous aimez ce trait dans un vin.',
-                  'Your palate for reds: the further the shape reaches towards a word, the more you like that trait in a wine.')
-              : trSi(isFr, 'Votre palais, pour les blancs : plus la forme s\'étend vers un mot, plus vous aimez ce trait dans un vin.',
-                  'Your palate for whites: the further the shape reaches towards a word, the more you like that trait in a wine.'),
+              ? trSi(isFr, 'Vos goûts pour les rouges : plus la courbe est haute, plus vous aimez.',
+                  'Your tastes for reds: the higher the curve, the more you like it.')
+              : trSi(isFr, 'Vos goûts pour les blancs : plus la courbe est haute, plus vous aimez.',
+                  'Your tastes for whites: the higher the curve, the more you like it.'),
           textAlign: TextAlign.center,
           style: note,
         ),
@@ -824,6 +808,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         content: Text(e.cause == EchecDeTable.introuvable
             ? (trSi(isFr, 'Cette table a expiré : l\'hôte ne vous verra pas. Demandez-lui un nouveau code.', 'This table has expired: the host won\'t see you. Ask for a new code.'))
             : (trSi(isFr, 'Pas de réseau : l\'hôte ne vous voit pas encore.', 'No connection: the host can\'t see you yet.'))),
+        // Sans réseau, « Réessayer » est le seul chemin : il attend, et une croix l'enlève.
+        persist: e.cause == EchecDeTable.reseau,
+        showCloseIcon: true,
         action: e.cause == EchecDeTable.reseau
             ? SnackBarAction(
                 label: trSi(isFr, 'Réessayer', 'Retry'),
@@ -1037,7 +1024,9 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FondDeTable(builder: _ecran);
+
+  Widget _ecran(BuildContext context) {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     if (_menu == null || _menu!.wines.isEmpty) {
       if (_carteEnChargement) return _ecranChargementDeLaCarte(isFr);
@@ -1298,7 +1287,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        EnTeteATable(n: _guests.length, isFr: isFr, onRadar: _voirLeRadar, onInviter: _code != null && _menu != null ? _ouvrirInviter : null),
+        EnTeteATable(n: _guests.length, isFr: isFr, onGouts: _voirLesGouts, onInviter: _code != null && _menu != null ? _ouvrirInviter : null),
         const SizedBox(height: 6),
         for (final g in _guests)
           LigneDeConvive(
@@ -1316,10 +1305,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
     );
   }
 
-  void _voirLeRadar() {
+  void _voirLesGouts() {
     final choix = _choixAffiches(_isFr);
     final couleur = choix.isEmpty ? null : choix.first.couleur;
-    RadarDeLaTable.show(
+    GoutsDeLaTable.show(
       context,
       convives: List.of(_guests),
       idLecteur: _idDuLecteur,
@@ -1888,7 +1877,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
             ),
           ),
           const SizedBox(width: 8),
-          Text(value.toStringAsFixed(1), style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
+          Text(aUneDecimale(value), style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
         ],
       ),
     );

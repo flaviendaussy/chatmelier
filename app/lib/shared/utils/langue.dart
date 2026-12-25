@@ -66,7 +66,14 @@ String _horsFrancais(String fr, String en) {
 String deuxPoints([bool? fr]) => (fr ?? Langue.estFr) ? ' : ' : ': ';
 
 /// Un nombre à une décimale : « 8,5 » en français, en espagnol et en italien, « 8.5 » en anglais.
-String aUneDecimale(double v) => v.toStringAsFixed(1).replaceAll('.', Langue.code == 'en' ? '.' : ',');
+String aUneDecimale(num v) => v.toStringAsFixed(1).replaceAll('.', Langue.code == 'en' ? '.' : ',');
+
+/// Le même sans décimale inutile, comme on dit une note : « 8 », « 7,5 ».
+String auPlusUneDecimale(num v) => v % 1 == 0 ? '${v.toInt()}' : aUneDecimale(v);
+
+/// Une durée comme on la dit : « 45 min », « 1 h », « 1 h 20 ».
+String dureeEnClair(int minutes) =>
+    minutes < 60 ? '$minutes min' : '${minutes ~/ 60} h${minutes % 60 == 0 ? '' : ' ${(minutes % 60).toString().padLeft(2, '0')}'}';
 
 /// Une citation entre les guillemets de la langue : « … », “…”, «…».
 String guillemets(String texte) => switch (Langue.code) {

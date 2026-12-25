@@ -139,6 +139,9 @@ class ExplicationDuScore {
           'Discovery pick: no closely matching wine tasted yet.',
         );
       }
+      if (n == 1) {
+        return tr('Estimation prudente : un seul vin proche goûté dans ce style.', 'Early estimate: only one nearby wine tasted in this style.');
+      }
       return tr(
         'Estimation prudente : encore peu de repères proches ({n} vins) dans ce style.',
         'Early estimate: still few nearby references ({n} wines) in this style.',

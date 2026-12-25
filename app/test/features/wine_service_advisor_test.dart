@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/cellar/domain/wine_service_advisor.dart';
 import 'package:chatmelier/shared/widgets/grape_chart.dart';
 
@@ -20,6 +21,18 @@ void main() {
       expect(advice.carafeMinutes, 120);
       expect(advice.carafeLabel, contains('2h'));
       expect(advice.glasswareType, contains('Bordeaux'));
+    });
+
+    test('un chablis se sert frais et sans carafe, un meursault et un chablis grand cru respirent (24/12)', () {
+      WineServiceAdvice servir(String appellation) => WineServiceAdvisor.computeAdvice(
+          wineType: 'white', vintage: 2022, region: 'Bourgogne', appellation: appellation, producer: null, wineName: appellation);
+      for (final vif in ['Chablis', 'Petit Chablis', 'Bourgogne Aligoté', 'Bouzeron', 'Saint-Bris']) {
+        expect(servir(vif).carafeMinutes, 0, reason: vif);
+        expect(servir(vif).decantingAdvice, isNot(contains('brioche')), reason: vif);
+      }
+      for (final ample in ['Meursault', 'Chablis Grand Cru']) {
+        expect(servir(ample).carafeMinutes, 30, reason: ample);
+      }
     });
 
     test('Old mature Bordeaux (25 years) should NOT be carafed', () {
@@ -64,6 +77,37 @@ void main() {
       expect(conseil('Hermitage', 'Jean-Louis Chave', 3).carafeMinutes, 120);
       // Et le mot juste : un carafage, pas un « caravage ».
       expect(conseil('Hermitage', 'Jean-Louis Chave', 3).decantingAdvice, startsWith('Carafage'));
+    });
+
+    // 24/12 : le conseil suit la garde du vin lui-même, celle que montre sa fiche.
+    test('la garde du vin décide : fermé, il se carafe ; passé, plus du tout', () {
+      final annee = DateTime.now().year;
+      Wine rouge(String nom, int age, {int? debut, int? pic, int? finPic, int? fin}) => Wine(
+          id: nom, name: nom, type: 'red', region: 'Bordeaux', country: 'France', appellation: 'Pauillac', vintage: annee - age,
+          drinkStart: debut == null ? null : annee + debut, peakStart: pic == null ? null : annee + pic,
+          peakEnd: finPic == null ? null : annee + finPic, drinkEnd: fin == null ? null : annee + fin, liensExternes: const {Apogee.cleSource: 'sources_web'});
+      // Un premier cru de 21 ans dont l'apogée est encore devant lui.
+      expect(WineServiceAdvisor.pour(rouge('Grand Vin', 21, debut: -3, pic: 5, finPic: 20, fin: 35)).carafeMinutes, 120);
+      // Un bandol de sept ans, à un an de son apogée : une heure, pas deux (24/12).
+      expect(WineServiceAdvisor.pour(rouge('Bandol', 7, debut: -4, pic: 1, finPic: 9, fin: 14)).carafeMinutes, 60);
+      expect(WineServiceAdvisor.pour(rouge('Bandol', 9, debut: -6, pic: -1, finPic: 7, fin: 12)).carafeMinutes, 45);
+      // Vingt et un ans, en pleine apogée : on débouche, on ne carafe pas.
+      expect(WineServiceAdvisor.pour(rouge('Grand Vin', 21, debut: -12, pic: -6, finPic: 5, fin: 12)).carafeMinutes, 0);
+      // Quatorze ans pour un vin qui en tenait dix : l'air l'achèverait.
+      expect(WineServiceAdvisor.pour(rouge('Petit Vin', 14, debut: -12, pic: -10, finPic: -7, fin: -4)).carafeMinutes, 0);
+    });
+
+    test('chaque muté à sa température, un liquoreux au frais', () {
+      WineServiceAdvice servir(String type, String nom, {int? millesime}) => WineServiceAdvisor.computeAdvice(
+          wineType: type, vintage: millesime, region: null, appellation: null, producer: null, wineName: nom);
+      expect(servir('fortified', 'Fonseca Porto Vintage', millesime: 1994).minTemp, 16);
+      expect(servir('fortified', 'Fonseca Porto Vintage', millesime: 1994).carafeMinutes, 60);
+      expect(servir('fortified', 'Porto Tawny 20 ans').minTemp, 12);
+      expect(servir('fortified', 'Porto Tawny 20 ans').carafeMinutes, 0);
+      expect(servir('fortified', 'Colheita', millesime: 1985).minTemp, 12);
+      expect(servir('fortified', 'Tio Pepe Fino').maxTemp, 9);
+      expect(servir('fortified', 'Muscat de Beaumes-de-Venise', millesime: 2022).maxTemp, 10);
+      expect(servir('Blanc liquoreux', 'Sauternes', millesime: 2015).maxTemp, 9);
     });
 
     test('Delicate Burgundy Pinot Noir should recommend balloon glass and 14-16°C', () {
@@ -113,20 +157,29 @@ void main() {
       expect(advice.carafeLabel, contains('direct'));
     });
 
-    test('Champagne / Sparkling should recommend 8-10°C in tulip glass', () {
-      final advice = WineServiceAdvisor.computeAdvice(
-        wineType: 'sparkling',
-        vintage: 2012,
-        region: 'Champagne',
-        appellation: 'Champagne',
-        producer: 'Dom Pérignon',
-        wineName: 'Vintage',
-      );
+    test('Champagne / Sparkling should recommend 8-10°C in tulip glass, a vintage one 10-12°C', () {
+      WineServiceAdvice servir(int? millesime, {String region = 'Champagne'}) => WineServiceAdvisor.computeAdvice(
+          wineType: 'sparkling', vintage: millesime, region: region, appellation: region, producer: null, wineName: 'Brut');
+      expect(servir(null).minTemp, 8);
+      expect(servir(null).maxTemp, 10);
+      expect(servir(2012).minTemp, 10);
+      expect(servir(2012).maxTemp, 12);
+      expect(servir(DateTime.now().year - 1, region: 'Vénétie').maxTemp, 10, reason: 'un prosecco de l\'année');
+      for (final a in [servir(null), servir(2012)]) {
+        expect(a.carafeMinutes, 0);
+        expect(a.glasswareType, contains('tulipe'));
+      }
+    });
 
-      expect(advice.minTemp, 8);
-      expect(advice.maxTemp, 10);
-      expect(advice.carafeMinutes, 0);
-      expect(advice.glasswareType, contains('tulipe'));
+    test('un vin jaune se chambre et s\'ouvre bien avant, pas un arbois ouillé', () {
+      WineServiceAdvice servir(String appellation, String nom) => WineServiceAdvisor.computeAdvice(
+          wineType: 'white', vintage: 2014, region: 'Jura', appellation: appellation, producer: null, wineName: nom);
+      for (final v in [servir('Château-Chalon', 'Jean Macle'), servir('Arbois', 'Vin Jaune')]) {
+        expect(v.minTemp, 13);
+        expect(v.carafeMinutes, 120);
+      }
+      expect(servir('Arbois', 'Savagnin ouillé').maxTemp, 11);
+      expect(servir('Arbois', 'Savagnin ouillé').carafeMinutes, 0);
     });
 
     test('Sweet wine (Sauternes) should recommend 7-9°C', () {

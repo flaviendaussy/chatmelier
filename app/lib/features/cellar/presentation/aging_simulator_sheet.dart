@@ -179,10 +179,10 @@ class _AgingSimulatorSheetState extends State<AgingSimulatorSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(tr('Aujourd\'hui', 'Today'), style: const TextStyle(color: Colors.white38, fontSize: 11)),
-              Text(tr('+5 ans', '+5 years'), style: const TextStyle(color: Colors.white38, fontSize: 11)),
-              Text(tr('+10 ans', '+10 years'), style: const TextStyle(color: Colors.white38, fontSize: 11)),
-              Text(tr('+15 ans', '+15 years'), style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              Text(tr('Aujourd\'hui', 'Today'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text(tr('+5 ans', '+5 years'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text(tr('+10 ans', '+10 years'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text(tr('+15 ans', '+15 years'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
             ],
           ),
         ],
@@ -361,7 +361,7 @@ class _AgingSimulatorSheetState extends State<AgingSimulatorSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
         const SizedBox(height: 2),
         Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3)),
       ],

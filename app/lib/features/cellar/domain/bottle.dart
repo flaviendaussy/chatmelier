@@ -230,22 +230,28 @@ class Bottle {
       (shelf != null && shelf!.trim().isNotEmpty) ||
       (position != null && position!.trim().isNotEmpty);
 
+  /// « Casier 3 », « Casier B12 » ; un nom reste tel quel (« Frigo du garage »).
+  static String nomDuCasier(String rack, [bool isFr = true]) => _unMot.hasMatch(rack) ? rack.trim() : trSi(isFr, 'Casier {v1}', 'Rack {v1}', {'v1': rack.trim()});
+
+  static String nomDeLaTablette(String shelf, [bool isFr = true]) =>
+      _unMot.hasMatch(shelf) ? shelf.trim() : trSi(isFr, 'Tablette {v1}', 'Shelf {v1}', {'v1': shelf.trim()});
+
+  static final _unMot = RegExp(r'\p{L}{3}', unicode: true);
+
+  /// « Casier 3 • Tablette 2 • Pos 4 », vide quand rien n'est écrit.
+  static String placeEcrite({String? rack, String? shelf, String? position, bool isFr = true}) => [
+        if (rack != null && rack.trim().isNotEmpty) nomDuCasier(rack, isFr),
+        if (shelf != null && shelf.trim().isNotEmpty) nomDeLaTablette(shelf, isFr),
+        if (position != null && position.trim().isNotEmpty) 'Pos ${position.trim()}',
+      ].join(' • ');
+
   /// Returns a clean, concise location summary description.
   String getLocationSummary([bool isFr = true]) {
     if (furnitureSlot != null && furnitureSlot!.trim().isNotEmpty) {
       return furnitureSlot!.trim();
     }
-    final parts = <String>[];
-    if (rack != null && rack!.trim().isNotEmpty) {
-      parts.add(trSi(isFr, 'Casier {v1}', 'Rack {v1}', {'v1': rack!.trim()}));
-    }
-    if (shelf != null && shelf!.trim().isNotEmpty) {
-      parts.add(trSi(isFr, 'Tablette {v1}', 'Shelf {v1}', {'v1': shelf!.trim()}));
-    }
-    if (position != null && position!.trim().isNotEmpty) {
-      parts.add('Pos ${position!.trim()}');
-    }
-    if (parts.isNotEmpty) return parts.join(' • ');
+    final place = placeEcrite(rack: rack, shelf: shelf, position: position, isFr: isFr);
+    if (place.isNotEmpty) return place;
     if (furnitureId != null && furnitureId!.trim().isNotEmpty) {
       return trSi(isFr, 'Dans le meuble (Rangement libre)', 'In furniture (free placement)');
     }

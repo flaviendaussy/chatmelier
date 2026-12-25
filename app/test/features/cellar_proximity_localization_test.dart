@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
 import 'package:chatmelier/features/cellar/domain/cellar.dart';
 import 'package:chatmelier/shared/services/cellar_location_service.dart';
+import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:chatmelier/shared/widgets/wine_type_badge.dart';
 import 'package:chatmelier/features/cellar/presentation/cellar_proximity_banner.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
@@ -11,6 +12,7 @@ import 'package:chatmelier/shared/l10n/fallback_localizations_delegates.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  tearDown(() => Langue.code = 'fr');
 
   group('Cellar Proximity & Distant Warning Localization Tests', () {
     testWidgets('CellarProximityMatch formats explanation in English and French', (tester) async {
@@ -80,6 +82,7 @@ void main() {
       );
 
       // English
+      Langue.code = 'en';
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('en'),
@@ -97,6 +100,7 @@ void main() {
       );
 
       // French
+      Langue.code = 'fr';
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('fr'),
@@ -106,7 +110,7 @@ void main() {
             builder: (ctx) {
               final l10n = AppLocalizations.of(ctx);
               final warning = check.formatWarning(l10n);
-              expect(warning, 'Vous êtes actuellement situé à environ 9.0 km de "Cave de Bordeaux".');
+              expect(warning, 'Vous êtes actuellement situé à environ 9,0 km de "Cave de Bordeaux".');
               return const SizedBox();
             },
           ),

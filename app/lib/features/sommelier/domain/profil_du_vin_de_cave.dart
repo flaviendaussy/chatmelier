@@ -351,25 +351,35 @@ class ProfilDuVinDeCave {
   /// Ce que change un cépage : le nom le plus long qui s'y lit, par mots (« grenache blanc » avant
   /// « grenache », « cabernet sauvignon » avant « sauvignon »). À longueur égale, la première table.
   @visibleForTesting
-  static Map<String, double>? duCepage(String cepage, List<Map<String, Map<String, double>>> tables) {
+  static Map<String, double>? duCepage(String cepage, List<Map<String, Map<String, double>>> tables) =>
+      _lireLeCepage(cepage, tables)?.$2;
+
+  static (Map<String, Map<String, double>>, Map<String, double>)? _lireLeCepage(
+      String cepage, List<Map<String, Map<String, double>>> tables) {
     final c = ' ${_norm(cepage)} ';
     String? trouve;
-    Map<String, double>? delta;
+    (Map<String, Map<String, double>>, Map<String, double>)? lu;
     for (final table in tables) {
       for (final e in table.entries) {
         if (trouve != null && e.key.length <= trouve.length) continue;
         // Un début de mot suffit (« macab » lit macabeu et macabeo), sauf pour un nom très court.
         if (c.contains(e.key.length <= 3 ? ' ${e.key} ' : ' ${e.key}')) {
           trouve = e.key;
-          delta = e.value;
+          lu = (table, e.value);
         }
       }
     }
-    return delta;
+    return lu;
   }
 
   @visibleForTesting
   static List<Map<String, Map<String, double>>> get tablesDesCepages => const [_rouges, _blancs];
+
+  /// Un cépage blanc ? D'après la table où son nom se lit ; nul quand aucune ne le connaît.
+  static bool? cepageBlanc(String cepage) => switch (_lireLeCepage(cepage, tablesDesCepages)) {
+        null => null,
+        (final table, _) => identical(table, _blancs),
+      };
 
   /// Des cépages qui sont aussi des lieux : dans un nom, « Vino Nobile di Montepulciano »
   /// est un sangiovese, et « país » se lit sur bien des étiquettes qui n'en contiennent pas.

@@ -74,6 +74,10 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- Pas d'identifiant de notification avant l'accord de la personne : Firebase n'en crée plus tout seul au
+	     lancement, InscriptionPush l'allume quand elle accepte (25/12). -->
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

@@ -196,7 +196,8 @@ class NearbyPlacesService {
       );
       places[existingIdx] = updated;
       await saveCustomPlaces(places);
-      AppLogger.info('NEARBY_PLACES', 'Updated custom place "$cleanName" (visits: ${updated.visitCount})');
+      // Ni le nom ni la position : « Chez mes parents » n'a rien à faire dans le journal (25/12).
+      AppLogger.info('NEARBY_PLACES', 'Lieu personnel revu (${updated.visitCount} visites)');
       return updated;
     } else {
       final newPlace = CustomPlace(
@@ -211,7 +212,7 @@ class NearbyPlacesService {
       );
       places.add(newPlace);
       await saveCustomPlaces(places);
-      AppLogger.info('NEARBY_PLACES', 'Created new custom place "$cleanName" at ($latitude, $longitude)');
+      AppLogger.info('NEARBY_PLACES', 'Lieu personnel mémorisé');
       return newPlace;
     }
   }
@@ -292,6 +293,7 @@ class NearbyPlacesService {
       }
       osmPlaces.sort((a, b) => (a.distanceMeters ?? 9999).compareTo(b.distanceMeters ?? 9999));
       for (final place in osmPlaces) {
+        if ((place.distanceMeters ?? 0) > _rayon) continue;
         if (!seenNames.contains(place.name.toLowerCase())) {
           seenNames.add(place.name.toLowerCase());
           results.add(place);
@@ -322,22 +324,55 @@ class NearbyPlacesService {
     return results.take(maxResults).toList();
   }
 
+  /// Ce qui part chez Photon ou OpenStreetMap : la position arrondie à trois décimales, une centaine de mètres. La page de
+  /// confidentialité le dit (25/12). Les distances se calculent ensuite ici, depuis la vraie position.
+  static String positionEnvoyee(double degres) => degres.toStringAsFixed(3);
+
+  /// On montre les lieux à moins de 400 m de la personne ; on en demande 480 autour du point arrondi, qui peut être 80 m
+  /// plus loin.
+  static const _rayon = 400.0;
+  static const _rayonDemande = 480;
+
   /// Ce qui peut servir du vin, dans les étiquettes d'OpenStreetMap.
-  static const _etiquettes = [
-    'amenity:restaurant', 'amenity:bar', 'amenity:pub', 'amenity:cafe', 'amenity:bistro', 'amenity:biergarten',
-    'amenity:nightclub', 'amenity:fast_food', 'amenity:food_court', 'shop:wine', 'shop:alcohol',
+  static const _tables = [
+    'amenity:restaurant', 'amenity:cafe', 'amenity:bistro', 'amenity:fast_food', 'amenity:food_court',
+  ];
+  static const _bars = [
+    'amenity:bar', 'amenity:pub', 'amenity:biergarten', 'amenity:nightclub', 'shop:wine', 'shop:alcohol',
   ];
 
-  /// Photon (komoot), un index d'OpenStreetMap : les lieux à moins de 400 m, du plus proche au
-  /// plus loin.
+  /// Photon rend cinquante lieux au plus, comptés depuis le point arrondi. Dans un quartier très dense, les plus proches de
+  /// la personne pouvaient manquer (Soho, mesuré le 25/12 : cinq des douze premiers) : quand on n'est pas sûr de les avoir
+  /// tous à soixante mètres d'elle, on redemande en deux moitiés.
   Future<List<NearbyPlace>> _fetchPhotonNearby(double lat, double lon) async {
+    final tout = await _demanderAPhoton(lat, lon, [..._tables, ..._bars]);
+    final decalage = CellarLocationService.calculateDistanceMeters(
+        lat, lon, double.parse(positionEnvoyee(lat)), double.parse(positionEnvoyee(lon)));
+    if (tout.jusquOu == null || tout.jusquOu! - decalage >= 60) return tout.lieux;
+    try {
+      final moities = await Future.wait([_demanderAPhoton(lat, lon, _tables), _demanderAPhoton(lat, lon, _bars)]);
+      final vus = <String>{};
+      return [
+        for (final l in [...tout.lieux, for (final m in moities) ...m.lieux])
+          if (vus.add(l.osmCle ?? l.id)) l,
+      ];
+    } catch (_) {
+      return tout.lieux;
+    }
+  }
+
+  static const _maxPhoton = 50;
+
+  /// Une demande à Photon (komoot), un index d'OpenStreetMap. `jusquOu` : la réponse est pleine, et n'est complète que
+  /// jusqu'à cette distance du point arrondi ; nul quand tout y est.
+  Future<({List<NearbyPlace> lieux, double? jusquOu})> _demanderAPhoton(double lat, double lon, List<String> etiquettes) async {
     final uri = Uri.https('photon.komoot.io', '/reverse', {
-      'lat': '$lat',
-      'lon': '$lon',
-      'radius': '0.4',
-      'limit': '50',
+      'lat': positionEnvoyee(lat),
+      'lon': positionEnvoyee(lon),
+      'radius': '${_rayonDemande / 1000}',
+      'limit': '$_maxPhoton',
       'distance_sort': 'true',
-      'osm_tag': _etiquettes,
+      'osm_tag': etiquettes,
     });
     final response = await _http.get(uri, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
     if (response.statusCode != 200) throw Exception('Photon : ${response.statusCode}');
@@ -347,6 +382,7 @@ class NearbyPlacesService {
 
     const types = {'N': 'node', 'W': 'way', 'R': 'relation'};
     final list = <NearbyPlace>[];
+    double? leDernier;
     for (final f in lieux) {
       final p = f is Map ? f['properties'] : null;
       final nom = p is Map ? '${p['name'] ?? ''}'.trim() : '';
@@ -355,6 +391,10 @@ class NearbyPlacesService {
       final x = xy is List && xy.length >= 2 && xy[0] is num && xy[1] is num
           ? (lat: (xy[1] as num).toDouble(), lon: (xy[0] as num).toDouble())
           : null;
+      if (x != null) {
+        leDernier = CellarLocationService.calculateDistanceMeters(
+            double.parse(positionEnvoyee(lat)), double.parse(positionEnvoyee(lon)), x.lat, x.lon);
+      }
       final rue = p['street']?.toString();
       final numero = p['housenumber']?.toString();
       final type = types[p['osm_type']];
@@ -370,13 +410,15 @@ class NearbyPlacesService {
         osmCle: type != null && p['osm_id'] != null ? '$type/${p['osm_id']}' : null,
       ));
     }
-    return list;
+    return (lieux: list, jusquOu: lieux.length >= _maxPhoton ? leDernier : null);
   }
 
-  /// Query OpenStreetMap Overpass API for restaurants/bars/wine bars within 400m
+  /// Les restaurants et les bars d'alentour, par Overpass (OpenStreetMap). Il les rend dans le désordre : on en demande
+  /// assez pour que les plus proches y soient.
   Future<List<NearbyPlace>> _fetchOsmNearby(double lat, double lon) async {
-    final query =
-        '[out:json][timeout:7];(node["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon);way["amenity"~"restaurant|bar|pub|bistro|cafe"](around:400,$lat,$lon););out center 60;';
+    final autour = '(around:$_rayonDemande,${positionEnvoyee(lat)},${positionEnvoyee(lon)})';
+    const quoi = '["amenity"~"restaurant|bar|pub|bistro|cafe"]';
+    final query = '[out:json][timeout:7];(node$quoi$autour;way$quoi$autour;);out center 200;';
 
     // Le serveur public répond souvent en 5 à 8 s, ou 504 quand il est chargé (mesuré le
     // 08/10) : à 4 s, la plupart des recherches tombaient sur le repli, qui ne trouve qu'une
@@ -448,7 +490,7 @@ class NearbyPlacesService {
   /// Fallback reverse geocoding via Nominatim
   Future<List<NearbyPlace>> _fetchNominatimNearby(double lat, double lon) async {
     final uri = Uri.parse(
-      'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lon&zoom=18&addressdetails=1',
+      'https://nominatim.openstreetmap.org/reverse?format=json&lat=${positionEnvoyee(lat)}&lon=${positionEnvoyee(lon)}&zoom=18&addressdetails=1',
     );
 
     final response = await _http.get(
@@ -466,17 +508,20 @@ class NearbyPlacesService {
     final placeName = name ?? amenity ?? address['road'] as String?;
     if (placeName != null && placeName.isNotEmpty) {
       // Sans établissement, c'est le nom du bâtiment ou de la rue : une suggestion, pas un
-      // lieu sûr à 20 m. Présélectionné puis mémorisé, il donnait « Dawson House » à tous
-      // les verres du Vagabond (22/10).
+      // lieu sûr. Présélectionné puis mémorisé, il donnait « Dawson House » à tous les verres
+      // du Vagabond (22/10). Un établissement, lui, dit sa vraie distance : la recherche part
+      // d'un point arrondi, il n'est plus forcément sous nos pieds.
+      final la = double.tryParse('${data['lat']}'), lo = double.tryParse('${data['lon']}');
+      final trouve = amenity != null && la != null && lo != null;
       return [
         NearbyPlace(
           id: const Uuid().v4(),
           name: placeName,
           type: amenity != null ? 'restaurant' : 'adresse',
-          distanceMeters: amenity != null ? 20 : null,
+          distanceMeters: trouve ? CellarLocationService.calculateDistanceMeters(lat, lon, la, lo) : null,
           isCustom: false,
-          latitude: lat,
-          longitude: lon,
+          latitude: trouve ? la : lat,
+          longitude: trouve ? lo : lon,
         ),
       ];
     }

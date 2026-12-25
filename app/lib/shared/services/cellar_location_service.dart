@@ -178,7 +178,8 @@ class CellarLocationService {
         if (c.wifiSsid != null && c.wifiSsid!.trim().isNotEmpty) {
           final targetSsid = c.wifiSsid!.trim().toLowerCase();
           if (targetSsid == currentWifi.toLowerCase()) {
-            AppLogger.info('LOCATION', 'Matched cellar "${c.name}" by Wi-Fi SSID: $currentWifi');
+            // Ni le nom de la cave, ni celui du réseau : le journal n'a pas à les connaître (25/12).
+            AppLogger.info('LOCATION', 'Cave reconnue par le Wi-Fi');
             return CellarProximityMatch(
               cellar: c,
               matchType: ProximityMatchType.wifi,
@@ -217,7 +218,7 @@ class CellarLocationService {
         final distStr = closestDistance < 1000
             ? '${closestDistance.toStringAsFixed(0)} m'
             : '${aUneDecimale(closestDistance / 1000)} km';
-        AppLogger.info('LOCATION', 'Matched cellar "${closestCellar.name}" by GPS ($distStr)');
+        AppLogger.info('LOCATION', 'Cave reconnue par la position ($distStr)');
         return CellarProximityMatch(
           cellar: closestCellar,
           matchType: ProximityMatchType.gps,

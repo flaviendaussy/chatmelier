@@ -194,8 +194,9 @@ class PhoneDialCodeHelper {
         return fastMatch;
       }
 
-      // 2. Online reverse geocode via Nominatim
-      final uri = Uri.parse('https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lon&zoom=5');
+      // 2. Online reverse geocode via Nominatim. Le pays suffit : la position part arrondie au kilomètre (25/12).
+      final uri = Uri.parse(
+          'https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat.toStringAsFixed(2)}&lon=${lon.toStringAsFixed(2)}&zoom=5');
       final resp = await http.get(
         uri,
         headers: {'User-Agent': 'Chatmelier-App/1.0 (wine app)'},

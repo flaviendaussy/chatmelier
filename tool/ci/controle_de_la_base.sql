@@ -56,5 +56,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND NOT has_table_privilege('authenticated', 'public.recits_des_vins', 'DELETE')
                                           AND NOT has_function_privilege('anon', 'public.prix_communautaire_vin(uuid,text,text,integer)', 'EXECUTE')
                                           AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.cellars') AND attname = 'storage_condition' AND NOT attisdropped)
-                                          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.bottles') AND attname = 'opened_at' AND NOT attisdropped))
+                                          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.bottles') AND attname = 'opened_at' AND NOT attisdropped)),
+  ('journal sans lieu privé',           EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'journal_sans_lieu' AND tgrelid = 'public.app_diagnostic_logs'::regclass AND NOT tgisinternal)
+                                          AND NOT EXISTS (SELECT 1 FROM public.app_diagnostic_logs WHERE tag = 'NEARBY_PLACES' AND message LIKE 'Created new custom place %'))
 ) AS v(point, fait);

@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../domain/notification_anti_spam_policy.dart';
+import 'inscription_push.dart';
 import 'notification_preferences_service.dart';
 
 /// Les notifications push (lot N, version 86).
@@ -21,12 +22,11 @@ import 'notification_preferences_service.dart';
 /// toucher.
 ///
 /// Rien n'est demandé au lancement : la permission vient au bon moment (après une demande
-/// d'ami, une cave partagée), et [activer] inscrit le téléphone dès qu'elle est donnée. Le
-/// téléphone s'inscrit aussi dès que Firebase lui donne un jeton (vu sur l'émulateur le 21/10) :
-/// sans permission, le système n'affiche rien ; la permission donnée plus tard dans les
-/// réglages du téléphone suffit alors, sans autre geste. Sans les identifiants Firebase passés
-/// au build (`--dart-define`, ressources Android : voir `build_bundle.sh`) et sur le web, tout
-/// reste éteint.
+/// d'ami, une cave partagée), et [activer] inscrit le téléphone dès qu'elle est donnée. Donnée
+/// plus tard dans les réglages du téléphone, c'est [auRetour] qui l'inscrit ; sans elle, aucun
+/// identifiant n'est créé ni envoyé ([InscriptionPush], 25/12). Sans les identifiants Firebase
+/// passés au build (`--dart-define`, ressources Android : voir `build_bundle.sh`) et sur le web,
+/// tout reste éteint.
 class NotificationsPush {
   static const _projet = String.fromEnvironment('FIREBASE_PROJECT_ID');
   static const _expediteur = String.fromEnvironment('FIREBASE_SENDER_ID');
@@ -38,9 +38,38 @@ class NotificationsPush {
   static const _iosBundle = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID', defaultValue: 'com.chatmelier.chatmelier');
 
   static bool _demarre = false;
-  static String? _jeton;
   static void Function(String ouvrir, String? caveId)? _ouvrir;
   static void Function(String titre, String texte, String ouvrir, String? caveId)? _alerte;
+
+  /// Qui inscrit ce téléphone, et quand : seulement si les notifications sont permises.
+  static final _inscription = InscriptionPush(
+    connecte: () {
+      final moi = Supabase.instance.client.auth.currentUser;
+      return moi != null && !moi.isAnonymous;
+    },
+    permises: () async => _permis((await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus),
+    lireLeJeton: () async {
+      final m = FirebaseMessaging.instance;
+      // Éteint dans le manifeste et l'Info.plist, pour ne rien créer avant l'accord. Firebase retient ce choix : aux
+      // lancements suivants, il démarre tout seul, comme avant.
+      await m.setAutoInitEnabled(true);
+      // Le jeton d'enregistrement classique, celui qu'attend l'API HTTP v1 de `envoyer-push`.
+      // firebase_messaging 17 le dit déprécié au profit de register()/onRegistered, qui
+      // rendent un identifiant d'installation (FID) pour un autre mode d'envoi : à revoir
+      // avec la fonction serveur, ensemble, quand ce mode sera documenté.
+      // ignore: deprecated_member_use
+      return m.getToken().timeout(const Duration(seconds: 8));
+    },
+    inscrire: _inscrireAuServeur,
+    oublier: (jeton) => Supabase.instance.client
+        .rpc('oublier_appareil_push', params: {'p_jeton': jeton}).timeout(const Duration(seconds: 5)),
+    eteindre: () async {
+      final m = FirebaseMessaging.instance;
+      await m.setAutoInitEnabled(false);
+      // ignore: deprecated_member_use
+      await m.deleteToken().timeout(const Duration(seconds: 8));
+    },
+  );
 
   static FirebaseOptions? get _options {
     if (kIsWeb || _projet.isEmpty || _expediteur.isEmpty) return null;
@@ -104,21 +133,15 @@ class NotificationsPush {
         // L'app vient d'être lancée par le toucher : le routeur doit d'abord exister.
         Future.delayed(const Duration(milliseconds: 1200), () => _toucher(initiale.data));
       }
-      // Le jeton d'enregistrement classique, celui qu'attend l'API HTTP v1 de `envoyer-push`.
-      // firebase_messaging 17 le dit déprécié au profit de register()/onRegistered, qui
-      // rendent un identifiant d'installation (FID) pour un autre mode d'envoi : à revoir
-      // avec la fonction serveur, ensemble, quand ce mode sera documenté.
       // ignore: deprecated_member_use
-      m.onTokenRefresh.listen((jeton) {
-        _jeton = jeton;
-        unawaited(_inscrire());
-      });
+      m.onTokenRefresh.listen((jeton) => unawaited(_inscription.accorder(nouveau: jeton)));
       final reglages = await m.getNotificationSettings();
       _permisConnu = _permis(reglages.authorizationStatus);
-      if (_permisConnu) await _inscrire();
+      await _inscription.reprendre();
+      await _inscription.accorder();
       // Une connexion (autre compte, nouvel appareil) : le téléphone passe au compte connecté.
       Supabase.instance.client.auth.onAuthStateChange.listen((etat) {
-        if (etat.event == AuthChangeEvent.signedIn) unawaited(_inscrire());
+        if (etat.event == AuthChangeEvent.signedIn) unawaited(_inscription.accorder());
       });
       // « Refusées » et « jamais demandées » ne se soignent pas pareil : sur l'iPhone, une
       // fois refusées, seuls les Réglages du téléphone peuvent les rouvrir (Caro, 23/10).
@@ -164,16 +187,18 @@ class NotificationsPush {
   static bool _permisConnu = false;
 
   /// Au retour dans l'app : si la permission vient d'être donnée dans les réglages du
-  /// téléphone, il s'inscrit tout de suite — sans attendre le prochain lancement.
+  /// téléphone, il s'inscrit tout de suite — sans attendre le prochain lancement. Si elle vient
+  /// d'être retirée, il s'oublie de même.
   static Future<void> auRetour() async {
     if (!_demarre) return;
     try {
       final permis = _permis((await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus);
-      if (permis && !_permisConnu) {
-        AppLogger.info('PUSH', 'Notifications permises depuis les réglages du téléphone');
-        await _inscrire();
-      }
+      if (permis == _permisConnu) return;
       _permisConnu = permis;
+      AppLogger.info('PUSH', permis
+          ? 'Notifications permises depuis les réglages du téléphone'
+          : 'Notifications coupées dans les réglages du téléphone : il s\'oublie');
+      await _inscription.accorder();
     } catch (_) {}
   }
 
@@ -183,7 +208,8 @@ class NotificationsPush {
     if (!_demarre) return;
     try {
       final r = await FirebaseMessaging.instance.requestPermission();
-      if (_permis(r.authorizationStatus)) await _inscrire();
+      _permisConnu = _permis(r.authorizationStatus);
+      if (_permisConnu) await _inscription.accorder();
     } catch (e) {
       AppLogger.info('PUSH', 'Activation des push impossible : $e');
     }
@@ -191,58 +217,23 @@ class NotificationsPush {
 
   /// Les préférences de notification ont changé : le serveur doit le savoir, pour ne rien
   /// pousser de ce qui est coupé.
-  static Future<void> preferencesChangees() => _demarre ? _inscrire() : Future.value();
+  static Future<void> preferencesChangees() => _demarre ? _inscription.accorder() : Future.value();
 
   /// Avant la déconnexion : ce téléphone ne reçoit plus rien pour ce compte.
-  static Future<void> oublier() async {
-    if (!_demarre) return;
-    var jeton = _jeton;
-    try {
-      // Pas encore lu depuis ce lancement (hors ligne, notifications refusées entre-temps) : le
-      // téléphone restait inscrit, et le compte suivant recevait les push du précédent.
-      // ignore: deprecated_member_use
-      jeton ??= await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
-    } catch (e) {
-      AppLogger.info('PUSH', 'Jeton introuvable à la déconnexion : $e');
-    }
-    if (jeton == null) return;
-    try {
-      await Supabase.instance.client
-          .rpc('oublier_appareil_push', params: {'p_jeton': jeton})
-          .timeout(const Duration(seconds: 5));
-    } catch (e) {
-      AppLogger.info('PUSH', 'Appareil non oublié : $e');
-    }
-  }
+  static Future<void> oublier() => _demarre
+      ? _inscription.effacer().timeout(const Duration(seconds: 10), onTimeout: () {})
+      : Future.value();
 
-  static Future<void> _inscrire() async {
-    final client = Supabase.instance.client;
-    final moi = client.auth.currentUser;
-    if (moi == null || moi.isAnonymous) return;
-    try {
-      // Sur l'iPhone, le jeton Apple arrive un peu après la permission.
-      // ignore: deprecated_member_use
-      _jeton ??= await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
-    } catch (e) {
-      AppLogger.info('PUSH', 'Jeton pas encore disponible : $e');
-      return;
-    }
-    final jeton = _jeton;
-    if (jeton == null || jeton.isEmpty) return;
-    try {
-      final prefs = NotificationPreferencesService(await SharedPreferences.getInstance()).loadPreferences();
-      await client.rpc('enregistrer_appareil_push', params: {
-        'p_jeton': jeton,
-        'p_plateforme': Platform.isIOS ? 'ios' : 'android',
-        'p_langue': Langue.code,
-        'p_decalage_min': DateTime.now().timeZoneOffset.inMinutes,
-        'p_preferences': preferencesDuServeur(prefs),
-        'p_version': versionApp,
-      }).timeout(const Duration(seconds: 8));
-    } catch (e) {
-      // Migration 075 pas encore appliquée, ou hors ligne : pas de push, rien de cassé.
-      AppLogger.info('PUSH', 'Inscription du téléphone impossible : $e');
-    }
+  static Future<void> _inscrireAuServeur(String jeton) async {
+    final prefs = NotificationPreferencesService(await SharedPreferences.getInstance()).loadPreferences();
+    await Supabase.instance.client.rpc('enregistrer_appareil_push', params: {
+      'p_jeton': jeton,
+      'p_plateforme': Platform.isIOS ? 'ios' : 'android',
+      'p_langue': Langue.code,
+      'p_decalage_min': DateTime.now().timeZoneOffset.inMinutes,
+      'p_preferences': preferencesDuServeur(prefs),
+      'p_version': versionApp,
+    }).timeout(const Duration(seconds: 8));
   }
 
   /// Ce que le serveur doit respecter : ce que la personne a coupé, ses heures calmes.

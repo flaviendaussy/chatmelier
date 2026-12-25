@@ -63,5 +63,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                                               OR (tag = 'EXTERNAL_TASTING' AND message LIKE 'Remembered place: %')
                                                               OR (tag = 'CARTE_DU_LIEU' AND message LIKE 'Carte de « %')
                                                               OR (tag = 'CHAT_AI' AND message LIKE 'User asked Chatmelier%')
-                                                              OR (tag = 'MENU_CHAT' AND message LIKE 'menu-chat answered% — Q : %')))
+                                                              OR (tag = 'MENU_CHAT' AND message LIKE 'menu-chat answered% — Q : %'))),
+  ('envies domaines & appellations',    (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'envies_vins'
+                                          AND column_name IN ('type_envie', 'terroir_id', 'domaine_id', 'pays')) = 4)
 ) AS v(point, fait);

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../cellar/domain/wine.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
 import '../../sommelier/presentation/sommelier_storyteller_dialog.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/google_search_suggestions_bar.dart';
@@ -112,6 +115,52 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
   int? _anneeInspectee;
 
   bool get _aProducteur => (widget.vin.producer ?? '').trim().isNotEmpty;
+
+  bool _appellationAjouteeEnvie = false;
+  bool _domaineAjouteEnvie = false;
+
+  Future<void> _ajouterEnvieTerroir({
+    required TypeEnvie typeEnvie,
+    required String nom,
+    String? terroirId,
+    String? domaineId,
+    String? pays,
+    String? region,
+    String? couleur,
+  }) async {
+    ProviderContainer? conteneur;
+    try {
+      conteneur = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    final messager = ScaffoldMessenger.maybeOf(context);
+    await conteneur.read(enviesRepositoryProvider).ajouter(
+          typeEnvie: typeEnvie,
+          terroirId: terroirId,
+          domaineId: domaineId,
+          pays: pays,
+          nomLibre: nom,
+          producteur: typeEnvie == TypeEnvie.domaine ? nom : null,
+          region: region,
+          couleur: couleur,
+          source: 'terroir',
+        );
+    conteneur.invalidate(enviesProvider);
+    if (mounted) {
+      setState(() {
+        if (typeEnvie == TypeEnvie.appellation) _appellationAjouteeEnvie = true;
+        if (typeEnvie == TypeEnvie.domaine) _domaineAjouteEnvie = true;
+      });
+    }
+    messager?.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr('« {n} » ajouté à votre liste d\'envies.', '"{n}" added to your wishlist.', {'n': nom}),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -257,6 +306,33 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
                       ],
                     ),
                   ),
+                  if (widget.fiche.niveau != NiveauDonneesTerroir.domaineSeul)
+                    IconButton(
+                      key: const ValueKey('carnet-envie-appellation'),
+                      onPressed: _appellationAjouteeEnvie
+                          ? null
+                          : () {
+                              final fEnc = CarnetTerroirResolver.trouverFiche(
+                                appellation: widget.vin.appellation,
+                                nom: widget.fiche.titreAppellation,
+                                region: widget.vin.region,
+                                pays: widget.vin.country,
+                              );
+                              _ajouterEnvieTerroir(
+                                typeEnvie: TypeEnvie.appellation,
+                                nom: fEnc?.nomOfficiel ?? widget.fiche.titreAppellation,
+                                terroirId: fEnc?.id,
+                                pays: fEnc?.pays ?? widget.vin.country,
+                                region: fEnc?.region ?? widget.vin.region,
+                                couleur: widget.vin.type.isEmpty ? null : widget.vin.type,
+                              );
+                            },
+                      icon: Icon(
+                        _appellationAjouteeEnvie ? Icons.bookmark_added : Icons.bookmark_add_outlined,
+                        color: _or,
+                      ),
+                      tooltip: tr('Ajouter cette appellation à mes envies', 'Add this appellation to my wishlist'),
+                    ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close_rounded, color: encreDouce),
@@ -785,6 +861,33 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
                   ],
                 ),
               ),
+              if (((d?.nomDomaine ?? '').isNotEmpty || prod.isNotEmpty))
+                IconButton(
+                  key: const ValueKey('carnet-envie-domaine'),
+                  onPressed: _domaineAjouteEnvie
+                      ? null
+                      : () {
+                          final nomDom = (d?.nomDomaine.isNotEmpty ?? false) ? d!.nomDomaine : prod;
+                          final emb = widget.domaine ??
+                              FichesDomainesResolver.trouver(
+                                producteur: nomDom,
+                                appellation: widget.vin.appellation,
+                                pays: widget.vin.country,
+                              );
+                          _ajouterEnvieTerroir(
+                            typeEnvie: TypeEnvie.domaine,
+                            nom: emb?.nomOfficiel ?? nomDom,
+                            domaineId: emb?.id,
+                            pays: emb?.pays ?? widget.vin.country,
+                            region: emb?.region ?? widget.vin.region,
+                          );
+                        },
+                  icon: Icon(
+                    _domaineAjouteEnvie ? Icons.bookmark_added : Icons.bookmark_add_outlined,
+                    color: _or,
+                  ),
+                  tooltip: tr('Ajouter ce domaine à mes envies', 'Add this estate to my wishlist'),
+                ),
             ],
           ),
         ),

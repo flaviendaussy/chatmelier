@@ -314,7 +314,12 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                     avatar: const Icon(Icons.bookmark_added, size: 16, color: Color(0xFFD4AF37)),
                     backgroundColor: const Color(0xFFD4AF37).withValues(alpha: 0.18),
                     label: Text(
-                      tr('Dans votre liste d\'envies', 'On your wishlist'),
+                      switch (envie.typeEnvie) {
+                        TypeEnvie.vin => tr('Dans votre liste d\'envies', 'On your wishlist'),
+                        TypeEnvie.domaine => tr('Domaine en envie ({d})', 'Estate on wishlist ({d})', {'d': envie.titreAffiche}),
+                        TypeEnvie.appellation =>
+                          tr('Cru en envie ({a})', 'Appellation on wishlist ({a})', {'a': envie.titreAffiche}),
+                      },
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   )

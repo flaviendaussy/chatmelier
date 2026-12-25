@@ -8,13 +8,24 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../auth/data/palais_v3_provider.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/decouverte_terroirs_service.dart';
+import '../../auth/presentation/taste_profile_radar_screen.dart';
+import '../../cellar/domain/bottle.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
+import '../../journal/domain/tasting_entry.dart';
+import '../../journal/presentation/journal_screen.dart';
+import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../data/atlas_geometries.dart';
 import '../data/atlas_providers.dart';
 import '../domain/atlas_aggregator.dart';
 import '../domain/atlas_models.dart';
 import '../domain/atlas_projection.dart';
-import '../../../shared/utils/usage.dart';
 import 'atlas_painter.dart';
 import 'atlas_poster_renderer.dart';
 
@@ -1238,13 +1249,7 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
           ),
           const SizedBox(height: 10),
           if (!s.statut.estExplore)
-            Text(
-              tr(
-                'Aucun vin en cave ni goûté ici pour l\'instant — prêt à être gratté !',
-                'No bottle in cellar or tasted here yet — ready to scratch off!',
-              ),
-              style: TextStyle(fontSize: 12.5, color: palette.texteLabelDiscret),
-            )
+            _blocInexplore(s, palette)
           else ...[
             Wrap(
               spacing: 14,
@@ -1312,6 +1317,205 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
           ],
         ],
       ),
+    );
+  }
+
+  Widget _blocInexplore(AtlasTerritoireStats s, AtlasPalette palette) {
+    final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
+
+    if (s.niveau == AtlasGranularite.pays) {
+      final palais = ref.watch(tasteProfilesListProvider).valueOrNull?.where((p) => p.isPrimary).firstOrNull;
+      final modeleV3 = ref.watch(modelePalaisV3Provider);
+      final journal = ref.watch(mesDegustationsProvider).valueOrNull ?? const <TastingEntry>[];
+      final cave = ref.watch(bouteillesDeMesCavesProvider).valueOrNull ?? const <Bottle>[];
+      final dec = DecouverteTerroirsService.calculer(
+        palais: palais,
+        modeleV3: modeleV3,
+        journal: journal,
+        cave: cave,
+        envies: envies,
+        filtrePays: s.nom,
+        inclureDejaExplores: true,
+        limite: 3,
+      );
+      if (dec.recommandations.isNotEmpty) {
+        return Column(
+          key: const Key('atlas_decouvertes_pays'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'À découvrir ici selon votre palais',
+                'Recommended to explore here for your palate',
+              ),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: palette.estSombre ? const Color(0xFFD4AF37) : const Color(0xFF8B1E3F),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final r in dec.recommandations)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    if (r.scoreAffiche != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          r.scoreAffiche!,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: palette.texteLabel,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            r.fiche.nomOfficiel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: palette.texteLabel),
+                          ),
+                          if (r.phrasePont != null || r.domainesVerifies.isNotEmpty)
+                            Text(
+                              r.phrasePont ?? r.domainesVerifies.first.nomOfficiel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: palette.texteLabelDiscret),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: r.estDansEnvies
+                          ? null
+                          : () async {
+                              final messager = ScaffoldMessenger.maybeOf(context);
+                              await ref.read(enviesRepositoryProvider).ajouter(
+                                    typeEnvie: TypeEnvie.appellation,
+                                    terroirId: r.fiche.id,
+                                    pays: r.fiche.pays,
+                                    nomLibre: r.fiche.nomOfficiel,
+                                    couleur: r.couleur,
+                                    region: r.fiche.region,
+                                    source: 'atlas',
+                                    note: r.phrasePont,
+                                  );
+                              ref.invalidate(enviesProvider);
+                              messager?.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    tr('« {a} » ajouté à vos envies.', '"{a}" added to your wishlist.',
+                                        {'a': r.fiche.nomOfficiel}),
+                                  ),
+                                ),
+                              );
+                            },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        child: Text(
+                          r.estDansEnvies ? '✓' : tr('+ Envie', '+ Save'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: palette.estSombre ? const Color(0xFFD4AF37) : const Color(0xFF8B1E3F),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => TasteProfileRadarScreen.show(
+                  context,
+                  initialMode: RadarViewMode.decouvrir,
+                  initialPays: dec.recommandations.first.fiche.pays,
+                ),
+                child: Text(
+                  tr('Voir tout {p} & Mémo Voyage →', 'See all {p} & Travel Memo →', {'p': s.nom}),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+    }
+
+    if (s.niveau == AtlasGranularite.appellation) {
+      final fiche = CarnetTerroirResolver.trouverFiche(appellation: s.nom, pays: s.sousTitre);
+      final deja = envies.any((e) =>
+          !e.estAchete &&
+          e.typeEnvie == TypeEnvie.appellation &&
+          ((fiche != null && e.terroirId == fiche.id) || e.nomLibre.toLowerCase() == s.nom.toLowerCase()));
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr(
+                'Appellation pas encore grattée — ajoutez-la à vos envies.',
+                'Appellation not scratched off yet — save it to your wishlist.',
+              ),
+              style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            onPressed: deja
+                ? null
+                : () async {
+                    final messager = ScaffoldMessenger.maybeOf(context);
+                    await ref.read(enviesRepositoryProvider).ajouter(
+                          typeEnvie: TypeEnvie.appellation,
+                          terroirId: fiche?.id,
+                          pays: fiche?.pays ?? s.sousTitre,
+                          nomLibre: fiche?.nomOfficiel ?? s.nom,
+                          region: fiche?.region,
+                          source: 'atlas',
+                        );
+                    ref.invalidate(enviesProvider);
+                    messager?.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          tr('« {a} » ajouté à vos envies.', '"{a}" added to your wishlist.', {'a': s.nom}),
+                        ),
+                      ),
+                    );
+                  },
+            icon: Icon(deja ? Icons.bookmark_added : Icons.bookmark_add_outlined, size: 16),
+            label: Text(deja ? tr('En envie', 'Saved') : tr('+ Envie', '+ Save'), style: const TextStyle(fontSize: 12)),
+          ),
+        ],
+      );
+    }
+
+    return Text(
+      tr(
+        'Aucun vin en cave ni goûté ici pour l\'instant — prêt à être gratté !',
+        'No bottle in cellar or tasted here yet — ready to scratch off!',
+      ),
+      style: TextStyle(fontSize: 12.5, color: palette.texteLabelDiscret),
     );
   }
 

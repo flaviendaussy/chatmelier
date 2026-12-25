@@ -37,6 +37,13 @@ class CarnetTerroirResolver {
     ...fichesAppellationsMondeV6,
   ];
 
+  static final Map<String, FicheAppellation> _parId = {
+    for (final f in toutesFiches) f.id: f,
+  };
+
+  /// Retrouve une fiche appellation vérifiée par son identifiant canonique (`fr_bandol`, `pt_dao`…).
+  static FicheAppellation? ficheParId(String? id) => id == null ? null : _parId[id];
+
   static final RegExp _horsMots = RegExp(r'[^a-z0-9]+');
   static String _norm(String? s) =>
       s == null || s.isEmpty ? '' : sansAccents(s).replaceAll(_horsMots, ' ').trim();

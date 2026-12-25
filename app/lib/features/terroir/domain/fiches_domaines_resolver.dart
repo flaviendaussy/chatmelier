@@ -55,6 +55,27 @@ class FichesDomainesResolver {
 
   static bool _contientMot(String textePad, String cible) => textePad.contains(' $cible ');
 
+  static final Map<String, FicheDomaineEmbarquee> _parId = {
+    for (final d in tousDomaines) d.id: d,
+  };
+
+  /// Retrouve directement une fiche domaine par son identifiant canonique (`fr_domaine_tempier`…).
+  static FicheDomaineEmbarquee? parId(String? id) => id == null ? null : _parId[id];
+
+  /// Retourne les domaines vérifiés d'un pays donné (ou d'une appellation/région précise).
+  static List<FicheDomaineEmbarquee> pourPays(String pays, {String? regionOuAppellation}) {
+    final cible = _norm(regionOuAppellation);
+    return [
+      for (final d in tousDomaines)
+        if (WineWorld.memePays(d.pays, pays) &&
+            (cible.isEmpty ||
+                _norm(d.region).contains(cible) ||
+                _norm(d.lieu.fr).contains(cible) ||
+                d.parcellesCles.any((p) => _norm(p).contains(cible))))
+          d,
+    ];
+  }
+
   /// Cherche la fiche embarquée vérifiée correspondant à ce vin, ou `null` (déclenchant
   /// alors la couche 2 à la demande dans l'onglet « Le domaine »).
   static FicheDomaineEmbarquee? trouverPourVin(Wine vin) {
@@ -78,15 +99,23 @@ class FichesDomainesResolver {
       final hitProd = _chercherDans(nProd, pays: pays, minAliasLen: 4);
       if (hitProd != null) return hitProd;
 
-      // 1 bis. Alias désambiguïsés par appellation (ex. « Ferrando » + « Carema » → « ferrando carema »),
+      // 1 bis. Alias désambiguïsés par appellation (ex. « Ferrando » + « Carema » → « ferrando carema »,
+      // ou « Domaine de la Garenne » + « Provence — Bandol » → « domaine de la garenne bandol »),
       // uniquement si l'alias ne correspond pas à la seule appellation et ne contredit pas le producteur.
       final nApp = _norm(appellation);
       if (nApp.length >= 3) {
-        final hitCombine = _chercherDans('$nProd $nApp', pays: pays, minAliasLen: 7);
-        if (hitCombine != null &&
-            _chercherDans(nApp, pays: pays, minAliasLen: 4)?.id != hitCombine.id &&
-            !_producteurContredit(nProd, hitCombine)) {
-          return hitCombine;
+        final candidatsApp = <String>[
+          '$nProd $nApp',
+          for (final mot in nApp.split(' '))
+            if (mot.length >= 4 && !nProd.contains(mot)) '$nProd $mot',
+        ];
+        for (final combine in candidatsApp) {
+          final hitCombine = _chercherDans(combine, pays: pays, minAliasLen: 7);
+          if (hitCombine != null &&
+              _chercherDans(nApp, pays: pays, minAliasLen: 4)?.id != hitCombine.id &&
+              !_producteurContredit(nProd, hitCombine)) {
+            return hitCombine;
+          }
         }
       }
     }

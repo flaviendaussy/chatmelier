@@ -591,6 +591,21 @@ void main() {
         reason: 'Hermitage en Rhône Nord ne doit jamais matcher Domaine de l\'Hermitage (Bandol)',
       );
     });
+
+    test('chaque domaine embarqué est retrouvé par son propre nom officiel (avec région et pays)', () {
+      final manques = <String>[];
+      for (final d in FichesDomainesResolver.tousDomaines) {
+        final trouve = FichesDomainesResolver.trouver(
+          producteur: d.nomOfficiel,
+          appellation: d.region,
+          pays: d.pays,
+        );
+        if (trouve?.id != d.id) {
+          manques.add('${d.id} (« ${d.nomOfficiel} », ${d.region}, ${d.pays}) → ${trouve?.id}');
+        }
+      }
+      expect(manques, isEmpty, reason: 'Domaines non reconnus par nom officiel :\n${manques.join('\n')}');
+    });
   });
 
   group('Résolution factuelle CarnetTerroirResolver', () {

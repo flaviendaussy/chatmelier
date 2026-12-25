@@ -5,15 +5,19 @@ import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/utils/usage.dart';
+import '../../cellar/domain/wine.dart';
 import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
+import '../../terroir/domain/carnet_terroir_resolver.dart';
+import '../../terroir/domain/fiches_domaines_resolver.dart';
+import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../data/envies_repository.dart';
 import '../domain/envie_vin.dart';
-import '../../../shared/utils/usage.dart';
 import 'ajouter_une_envie_sheet.dart';
 
-/// Feuille de consultation et gestion de la liste d'envies (`public.envies_vins` · Cycle 3).
-class ListeEnviesSheet extends ConsumerWidget {
+/// Feuille de consultation et gestion de la liste d'envies (`public.envies_vins` : vins, domaines, appellations).
+class ListeEnviesSheet extends ConsumerStatefulWidget {
   const ListeEnviesSheet({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -26,14 +30,57 @@ class ListeEnviesSheet extends ConsumerWidget {
     );
   }
 
+  @override
+  ConsumerState<ListeEnviesSheet> createState() => _ListeEnviesSheetState();
+}
+
+class _ListeEnviesSheetState extends ConsumerState<ListeEnviesSheet> {
   static const _or = Color(0xFFD4AF37);
   static const _bordeaux = Color(0xFF8B1E3F);
 
-  /// Un nom tapé (« tempier bandol rouge 2019 »), la recherche IA, le pourcentage pour votre palais (07/12).
+  TypeEnvie? _filtreType;
+
   Future<void> _ajouterManuellement(BuildContext context) => AjouterUneEnvieSheet.montrer(context);
 
+  void _ouvrirCarnetSiDisponible(BuildContext context, EnvieVin e) {
+    if (e.typeEnvie == TypeEnvie.domaine) {
+      final dom = FichesDomainesResolver.parId(e.domaineId) ??
+          FichesDomainesResolver.trouver(
+            producteur: e.producteur ?? e.nomLibre,
+            appellation: e.region,
+            pays: e.pays,
+          );
+      if (dom != null) {
+        CarnetTerroirSheet.montrerDomaine(context, dom);
+      }
+      return;
+    }
+    if (e.typeEnvie == TypeEnvie.appellation) {
+      final fiche = CarnetTerroirResolver.ficheParId(e.terroirId);
+      final appNom = fiche?.nomOfficiel ?? e.nomLibre;
+      final vin = Wine(
+        id: 'envie_${e.id}',
+        name: appNom,
+        type: e.couleur ?? 'red',
+        country: fiche?.pays ?? e.pays ?? '',
+        region: fiche?.region ?? e.region ?? '',
+        appellation: appNom,
+      );
+      CarnetTerroirSheet.montrer(context, vin: vin);
+    }
+  }
+
+  IconData _iconeType(EnvieVin e) {
+    if (e.estAchete) return Icons.check_circle;
+    return switch (e.typeEnvie) {
+      TypeEnvie.vin => Icons.bookmark,
+      TypeEnvie.domaine => Icons.villa_outlined,
+      TypeEnvie.appellation => Icons.map_outlined,
+    };
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final enviesAsync = ref.watch(enviesProvider);
@@ -72,8 +119,8 @@ class ListeEnviesSheet extends ConsumerWidget {
                         ),
                         Text(
                           tr(
-                            'Alerte dorée automatique si vous croisez l\'un de ces vins',
-                            'Automatic golden banner whenever you spot one of these wines',
+                            'Alerte dorée si vous croisez un de ces vins, domaines ou crus',
+                            'Golden alert whenever you spot one of these wines, estates or appellations',
                           ),
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
@@ -128,8 +175,8 @@ class ListeEnviesSheet extends ConsumerWidget {
                             const SizedBox(height: 6),
                             Text(
                               tr(
-                                'Enregistrez un vin repéré au restaurant ou en magasin : Chatmelier vous le rappellera dès que vous le croiserez.',
-                                'Save a wine spotted at a restaurant or shop: Chatmelier will flag it as soon as you come across it again.',
+                                'Enregistrez un vin, un domaine ou une appellation : Chatmelier vous le rappellera dès que vous le croiserez.',
+                                'Save a wine, estate or appellation: Chatmelier will flag it as soon as you come across it again.',
                               ),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -138,7 +185,7 @@ class ListeEnviesSheet extends ConsumerWidget {
                             FilledButton.icon(
                               onPressed: () => _ajouterManuellement(context),
                               icon: const Icon(Icons.add),
-                              label: Text(tr('Ajouter un vin', 'Add a wine')),
+                              label: Text(tr('Ajouter une envie', 'Add to wishlist')),
                             ),
                           ],
                         ),
@@ -146,21 +193,55 @@ class ListeEnviesSheet extends ConsumerWidget {
                     );
                   }
 
-                  final actives = [for (final e in envies) if (!e.estAchete) e];
-                  final achetees = [for (final e in envies) if (e.estAchete) e];
-                  return ListView(
-                    padding: const EdgeInsets.all(16),
+                  final nbVins = envies.where((e) => e.typeEnvie == TypeEnvie.vin).length;
+                  final nbDom = envies.where((e) => e.typeEnvie == TypeEnvie.domaine).length;
+                  final nbApp = envies.where((e) => e.typeEnvie == TypeEnvie.appellation).length;
+                  final filtre = _filtreType;
+                  final visibles = [
+                    for (final e in envies)
+                      if (filtre == null || e.typeEnvie == filtre) e,
+                  ];
+                  final actives = [for (final e in visibles) if (!e.estAchete) e];
+                  final achetees = [for (final e in visibles) if (e.estAchete) e];
+
+                  return Column(
                     children: [
-                      for (final e in actives) _tuile(context, ref, e, theme),
-                      if (achetees.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Text(
-                          tr('Déjà achetés ({n})', 'Already bought ({n})', {'n': achetees.length}),
-                          style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      if (nbDom > 0 || nbApp > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                          child: SizedBox(
+                            height: 34,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                _puceFiltre(null, tr('Tous ({n})', 'All ({n})', {'n': envies.length})),
+                                _puceFiltre(TypeEnvie.vin, tr('Vins ({n})', 'Wines ({n})', {'n': nbVins})),
+                                _puceFiltre(TypeEnvie.domaine, tr('Domaines ({n})', 'Estates ({n})', {'n': nbDom})),
+                                _puceFiltre(
+                                  TypeEnvie.appellation,
+                                  tr('Appellations ({n})', 'Appellations ({n})', {'n': nbApp}),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        for (final e in achetees) _tuile(context, ref, e, theme),
-                      ],
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            for (final e in actives) _tuile(context, ref, e, theme),
+                            if (achetees.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Text(
+                                tr('Déjà goûtés / achetés ({n})', 'Already tried / bought ({n})', {'n': achetees.length}),
+                                style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 6),
+                              for (final e in achetees) _tuile(context, ref, e, theme),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -172,27 +253,65 @@ class ListeEnviesSheet extends ConsumerWidget {
     );
   }
 
+  Widget _puceFiltre(TypeEnvie? type, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        key: ValueKey('envies-filtre-${type?.cleSql ?? 'tous'}'),
+        visualDensity: VisualDensity.compact,
+        label: Text(label, style: const TextStyle(fontSize: 12)),
+        selected: _filtreType == type,
+        onSelected: (_) => setState(() => _filtreType = type),
+      ),
+    );
+  }
+
   Widget _tuile(BuildContext context, WidgetRef ref, EnvieVin e, ThemeData theme) {
     final sous = [
-      if ((e.producteur ?? '').isNotEmpty) e.producteur!,
+      if (e.typeEnvie == TypeEnvie.vin && (e.producteur ?? '').isNotEmpty) e.producteur!,
       if ((e.region ?? '').isNotEmpty) e.region!,
+      if ((e.pays ?? '').isNotEmpty && !(e.region ?? '').contains(e.pays!)) e.pays!,
       if (e.prixCible != null) CurrencyHelper.formatPrice(e.prixCible!, currency: e.devise, decimals: 0),
       e.libelleSource,
     ].join(' · ');
 
+    final peutOuvrirCarnet = e.typeEnvie == TypeEnvie.domaine || e.typeEnvie == TypeEnvie.appellation;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        onTap: peutOuvrirCarnet ? () => _ouvrirCarnetSiDisponible(context, e) : null,
         leading: Icon(
-          e.estAchete ? Icons.check_circle : Icons.bookmark,
+          _iconeType(e),
           color: e.estAchete ? Colors.green : _or,
         ),
-        title: Text(
-          e.titreAffiche,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            decoration: e.estAchete ? TextDecoration.lineThrough : null,
-          ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                e.titreAffiche,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  decoration: e.estAchete ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+            if (e.typeEnvie != TypeEnvie.vin) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _or.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _or.withValues(alpha: 0.45)),
+                ),
+                child: Text(
+                  e.typeEnvie.libelleCourt,
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: accentLisible(context, _or)),
+                ),
+              ),
+            ],
+          ],
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,7 +330,7 @@ class ListeEnviesSheet extends ConsumerWidget {
             IconButton(
               key: Key('envie_partager_${e.id}'),
               visualDensity: VisualDensity.compact,
-              tooltip: tr('Partager ce vin avec un ami', 'Share this wine with a friend'),
+              tooltip: tr('Partager avec un ami', 'Share with a friend'),
               icon: const Icon(Icons.share_outlined, size: 19),
               onPressed: () => PartagerVinSheet.montrer(
                 context,
@@ -230,7 +349,7 @@ class ListeEnviesSheet extends ConsumerWidget {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: e.estAchete ? tr('Remettre en envie', 'Move back to wishlist') : tr('Marquer acheté', 'Mark as bought'),
+              tooltip: e.estAchete ? tr('Remettre en envie', 'Move back to wishlist') : tr('Marquer goûté / acheté', 'Mark tried / bought'),
               icon: Icon(e.estAchete ? Icons.undo : Icons.shopping_bag_outlined, size: 20),
               onPressed: () async {
                 final conteneur = ProviderScope.containerOf(context, listen: false);

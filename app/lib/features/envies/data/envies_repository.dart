@@ -22,7 +22,9 @@ class EnviesRepository {
 
   static const cleCachePrefix = 'chatmelier_envies_vins_v1_';
   static const clePendingPrefix = 'chatmelier_envies_vins_pending_v1_';
-  static const _sourcesValides = {'resto', 'consulter', 'angle_mort', 'chat', 'manuel'};
+  static const _sourcesValides = {
+    'resto', 'consulter', 'angle_mort', 'chat', 'manuel', 'decouverte', 'atlas', 'terroir',
+  };
   static final _uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
   String? get _resolvedUserId => _userId ?? _supabase?.auth.currentUser?.id;
@@ -176,6 +178,10 @@ class EnviesRepository {
 
   Future<EnvieVin> ajouter({
     String? wineId,
+    TypeEnvie typeEnvie = TypeEnvie.vin,
+    String? terroirId,
+    String? domaineId,
+    String? pays,
     required String nomLibre,
     String? producteur,
     int? millesime,
@@ -190,7 +196,9 @@ class EnviesRepository {
     final id = const Uuid().v4();
     final validWineId = (wineId != null && _uuidRegex.hasMatch(wineId)) ? wineId : null;
     final cleanNom = _tronquer(nomLibre, 200);
-    final validMillesime = (millesime != null && millesime >= 1850 && millesime <= 2100) ? millesime : null;
+    final validMillesime = (typeEnvie == TypeEnvie.vin && millesime != null && millesime >= 1850 && millesime <= 2100)
+        ? millesime
+        : null;
     final validPrix = (prixCible != null && prixCible >= 0 && prixCible <= 100000) ? prixCible : null;
     final cleanDevise = devise.trim().toUpperCase();
     final validDevise = (cleanDevise.length >= 3 && cleanDevise.length <= 6) ? cleanDevise : 'EUR';
@@ -199,6 +207,10 @@ class EnviesRepository {
     final envie = EnvieVin(
       id: id,
       wineId: validWineId,
+      typeEnvie: typeEnvie,
+      terroirId: _tronquerOpt(terroirId, 120),
+      domaineId: _tronquerOpt(domaineId, 120),
+      pays: _tronquerOpt(pays, 80),
       nomLibre: cleanNom,
       producteur: _tronquerOpt(producteur, 160),
       millesime: validMillesime,

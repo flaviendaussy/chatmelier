@@ -791,9 +791,22 @@ class _BandeauEnvieState extends ConsumerState<_BandeauEnvie> {
   Widget build(BuildContext context) {
     final vin = widget.vin;
     final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
-    final correspondance = CorrespondanceEnvie.pourVin(vin, envies);
+    final correspondances = CorrespondanceEnvie.toutesPourVin(vin, envies);
+    final correspondance = correspondances.firstOrNull;
     final theme = Theme.of(context);
     if (correspondance != null) {
+      final titre = switch (correspondance.typeEnvie) {
+        TypeEnvie.vin => tr('Dans votre liste d\'envies', 'On your wishlist'),
+        TypeEnvie.domaine => tr('Domaine dans votre liste d\'envies', 'Estate on your wishlist'),
+        TypeEnvie.appellation => tr('Appellation dans votre liste d\'envies', 'Appellation on your wishlist'),
+      };
+      final detail = correspondances.length > 1
+          ? correspondances.map((e) => e.titreAffiche).join(' · ')
+          : ((correspondance.note ?? '').isNotEmpty
+              ? correspondance.note!
+              : (correspondance.typeEnvie == TypeEnvie.vin
+                  ? correspondance.libelleSource
+                  : '${correspondance.titreAffiche} · ${correspondance.libelleSource}'));
       return Container(
         key: const ValueKey('consulter-bandeau-envie'),
         margin: const EdgeInsets.only(bottom: 10),
@@ -812,11 +825,11 @@ class _BandeauEnvieState extends ConsumerState<_BandeauEnvie> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr('Dans votre liste d\'envies', 'On your wishlist'),
+                    titre,
                     style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    (correspondance.note ?? '').isNotEmpty ? correspondance.note! : correspondance.libelleSource,
+                    detail,
                     style: theme.textTheme.bodySmall,
                   ),
                 ],

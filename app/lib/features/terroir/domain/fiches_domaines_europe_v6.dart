@@ -592,7 +592,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesEuropeV6 = [
   FicheDomaineEmbarquee(
     id: 'it_planeta',
     nomOfficiel: 'Planeta',
-    alias: ['planeta sicilia', 'planeta winery', 'azienda agricola planeta'],
+    alias: ['planeta', 'planeta sicilia', 'planeta winery', 'azienda agricola planeta'],
     pays: 'Italie',
     region: 'Sicile (Menfi, Vittoria, Noto, Etna & Capo Milazzo)',
     lieu: Phrase('Menfi & cinq terroirs siciliens, Sicile', 'Menfi & five Sicilian terroirs, Sicily'),

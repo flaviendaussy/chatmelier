@@ -8,10 +8,13 @@ import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/wine.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
+import '../../recherche/domain/recherche_de_vin.dart';
 import '../../scan/data/scan_service.dart';
 import '../../scan/domain/scan_result.dart';
 import '../../scan/presentation/est_ce_pour_moi.dart';
+import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../data/envies_repository.dart';
+import '../domain/envie_vin.dart';
 
 /// Ajouter une envie en tapant son nom (retours du 07/12) : « tempier bandol rouge 2019 », millésime
 /// facultatif ; la recherche IA trouve le vin et complète sa fiche, et dit à quel point il irait à votre
@@ -68,8 +71,87 @@ class _AjouterUneEnvieSheetState extends ConsumerState<AjouterUneEnvieSheet> {
   bool _enCours = false;
   bool _introuvable = false;
   ScanResult? _trouve;
+  List<ResultatDeRecherche> _suggestionsLocales = const [];
 
   static const _bordeaux = Color(0xFF8B1E3F);
+  static const _or = Color(0xFFD4AF37);
+
+  @override
+  void initState() {
+    super.initState();
+    RechercheDeVin.preparer();
+  }
+
+  void _mettreAJourSuggestions(String texte) {
+    final q = texte.trim();
+    if (q.length < 2) {
+      _suggestionsLocales = const [];
+      return;
+    }
+    final groupes = RechercheDeVin.chercher(q, parGroupe: 4);
+    final liste = <ResultatDeRecherche>[];
+    for (final (origine, items) in groupes) {
+      if (origine == OrigineDuResultat.domaine ||
+          origine == OrigineDuResultat.appellation ||
+          origine == OrigineDuResultat.vin) {
+        for (final it in items.take(3)) {
+          liste.add(it);
+          if (liste.length >= 6) break;
+        }
+      }
+      if (liste.length >= 6) break;
+    }
+    _suggestionsLocales = liste;
+  }
+
+  Future<void> _ajouterSuggestionLocale(ResultatDeRecherche res) async {
+    final note = _note.text.trim();
+    final messager = ScaffoldMessenger.maybeOf(context);
+    try {
+      if (res.origine == OrigineDuResultat.domaine && res.domaine != null) {
+        final d = res.domaine!;
+        await ref.read(enviesRepositoryProvider).ajouter(
+              typeEnvie: TypeEnvie.domaine,
+              domaineId: d.id,
+              pays: d.pays,
+              nomLibre: d.nomOfficiel,
+              producteur: d.nomOfficiel,
+              region: d.region,
+              note: note.isEmpty ? null : note,
+              source: 'manuel',
+            );
+      } else if (res.origine == OrigineDuResultat.appellation) {
+        final fiche = CarnetTerroirResolver.trouverFiche(appellation: res.titre, nom: res.titre);
+        await ref.read(enviesRepositoryProvider).ajouter(
+              typeEnvie: TypeEnvie.appellation,
+              terroirId: fiche?.id,
+              pays: fiche?.pays,
+              nomLibre: fiche?.nomOfficiel ?? res.titre,
+              couleur: res.type,
+              region: fiche?.region ?? res.detail,
+              note: note.isEmpty ? null : note,
+              source: 'manuel',
+            );
+      } else {
+        final f = res.fiche();
+        await ref.read(enviesRepositoryProvider).ajouter(
+              typeEnvie: TypeEnvie.vin,
+              nomLibre: f?.name ?? res.titre,
+              producteur: f?.producer,
+              millesime: f?.vintage ?? AjouterUneEnvieSheet.millesimeDans(_texte.text.trim()),
+              couleur: (f?.wineType ?? res.type ?? '').isEmpty ? null : (f?.wineType ?? res.type),
+              region: (f?.appellation ?? '').isNotEmpty ? f!.appellation : f?.region,
+              pays: f?.country,
+              note: note.isEmpty ? null : note,
+              source: 'manuel',
+            );
+      }
+      ref.invalidate(enviesProvider);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      messager?.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+    }
+  }
 
   @override
   void dispose() {
@@ -148,17 +230,52 @@ class _AjouterUneEnvieSheetState extends ConsumerState<AjouterUneEnvieSheet> {
               autofocus: true,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _chercher(),
-              onChanged: (_) => setState(() {
+              onChanged: (v) => setState(() {
                 _trouve = null;
                 _introuvable = false;
+                _mettreAJourSuggestions(v);
               }),
               decoration: InputDecoration(
-                labelText: tr('Quel vin ?', 'Which wine?'),
-                hintText: tr('ex. Tempier Bandol rouge 2019', 'e.g. Tempier Bandol red 2019'),
-                helperText: tr('Le millésime est facultatif.', 'The vintage is optional.'),
+                labelText: tr('Vin, domaine ou appellation ?', 'Wine, estate or appellation?'),
+                hintText: tr('ex. Tempier, Dão, Bandol 2019…', 'e.g. Tempier, Dão, Bandol 2019…'),
+                helperText: tr('Résultats hors-ligne instantanés (domaine, appellation ou vin précis).',
+                    'Instant offline suggestions (estate, appellation or specific wine).'),
                 border: const OutlineInputBorder(),
               ),
             ),
+            if (_suggestionsLocales.isNotEmpty && r == null && !_enCours) ...[
+              const SizedBox(height: 8),
+              for (final s in _suggestionsLocales)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    key: ValueKey('envie-suggestion-${s.origine.name}-${s.titre}'),
+                    dense: true,
+                    leading: Icon(
+                      switch (s.origine) {
+                        OrigineDuResultat.domaine => Icons.villa_outlined,
+                        OrigineDuResultat.appellation => Icons.map_outlined,
+                        _ => Icons.wine_bar_outlined,
+                      },
+                      color: _or,
+                      size: 20,
+                    ),
+                    title: Text(s.titre, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                    subtitle: Text(
+                      '${switch (s.origine) {
+                        OrigineDuResultat.domaine => tr('Domaine', 'Estate'),
+                        OrigineDuResultat.appellation => tr('Appellation', 'Appellation'),
+                        _ => tr('Vin', 'Wine'),
+                      }} · ${s.detail}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    trailing: const Icon(Icons.bookmark_add_outlined, size: 19),
+                    onTap: () => _ajouterSuggestionLocale(s),
+                  ),
+                ),
+            ],
             const SizedBox(height: 10),
             if (r == null && !_introuvable)
               FilledButton.icon(

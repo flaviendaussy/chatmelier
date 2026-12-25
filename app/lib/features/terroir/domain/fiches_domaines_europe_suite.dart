@@ -392,7 +392,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesEuropeSuite = [
   FicheDomaineEmbarquee(
     id: 'es_bodegas_ponce',
     nomOfficiel: 'Bodegas y Viñedos Ponce',
-    alias: ['bodegas ponce', 'juan antonio ponce', 'ponce manchuela'],
+    alias: ['bodegas y vinedos ponce', 'bodegas ponce', 'juan antonio ponce', 'ponce manchuela'],
     pays: 'Espagne',
     region: 'Castille-La Manche — Manchuela DO',
     lieu: Phrase('Iniesta / Villanueva de la Jara (~700–900 m), Cuenca', 'Iniesta / Villanueva de la Jara (~700–900 m), Cuenca'),

@@ -24,6 +24,7 @@ import '../domain/v3/poles_de_plaisir.dart';
 import 'widgets/bouteilles_qui_apprendraient.dart';
 import 'widgets/choix_de_famille.dart';
 import 'widgets/courbes_de_gout.dart';
+import 'widgets/onglet_a_decouvrir.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/supabase_provider.dart';
@@ -39,19 +40,36 @@ enum RadarViewMode {
   individual,
   overlay,
   comparison,
+  decouvrir,
 }
 
 class TasteProfileRadarScreen extends ConsumerStatefulWidget {
   final String? initialProfileId;
+  final RadarViewMode initialMode;
+  final String? initialPays;
 
-  const TasteProfileRadarScreen({super.key, this.initialProfileId});
+  const TasteProfileRadarScreen({
+    super.key,
+    this.initialProfileId,
+    this.initialMode = RadarViewMode.individual,
+    this.initialPays,
+  });
 
-  static Future<void> show(BuildContext context, {String? initialProfileId}) {
+  static Future<void> show(
+    BuildContext context, {
+    String? initialProfileId,
+    RadarViewMode initialMode = RadarViewMode.individual,
+    String? initialPays,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => TasteProfileRadarScreen(initialProfileId: initialProfileId),
+      builder: (ctx) => TasteProfileRadarScreen(
+        initialProfileId: initialProfileId,
+        initialMode: initialMode,
+        initialPays: initialPays,
+      ),
     );
   }
 
@@ -99,6 +117,7 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     super.initState();
     Usage.trace('carte_des_gouts');
     _selectedProfileId = widget.initialProfileId;
+    _mode = widget.initialMode;
   }
 
   /// Le nom de la personne connectée, ou rien : un prénom inventé serait pire qu'aucun.
@@ -268,8 +287,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
                       (RadarViewMode.individual, tr('Individuel', 'Individual')),
                       (RadarViewMode.overlay, tr('Ensemble', 'Together')),
                       (RadarViewMode.comparison, tr('Comparaison', 'Comparison')),
+                      (RadarViewMode.decouvrir, tr('À découvrir', 'Discover')),
                     ])
-                      ButtonSegment(value: mode, label: FittedBox(fit: BoxFit.scaleDown, child: Text(nom, style: const TextStyle(fontSize: 13)))),
+                      ButtonSegment(value: mode, label: FittedBox(fit: BoxFit.scaleDown, child: Text(nom, style: const TextStyle(fontSize: 12.5)))),
                   ],
                   selected: {_mode},
                   onSelectionChanged: (set) {
@@ -303,6 +323,9 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
         return _buildOverlayView(theme, isDark, profiles);
       case RadarViewMode.comparison:
         return _buildComparisonView(theme, isDark, profiles);
+      case RadarViewMode.decouvrir:
+        final principal = profiles.where((p) => p.isPrimary).firstOrNull ?? profiles.firstOrNull;
+        return OngletADecouvrir(palais: principal, initialPays: widget.initialPays);
     }
   }
 

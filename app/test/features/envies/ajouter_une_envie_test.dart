@@ -18,6 +18,10 @@ class _Envies extends Fake implements EnviesRepository {
   @override
   Future<EnvieVin> ajouter({
     String? wineId,
+    TypeEnvie typeEnvie = TypeEnvie.vin,
+    String? terroirId,
+    String? domaineId,
+    String? pays,
     required String nomLibre,
     String? producteur,
     int? millesime,
@@ -28,8 +32,24 @@ class _Envies extends Fake implements EnviesRepository {
     double? prixCible,
     String devise = 'EUR',
   }) async {
-    recues.add({'nom': nomLibre, 'producteur': producteur, 'millesime': millesime, 'couleur': couleur, 'region': region, 'note': note});
-    return EnvieVin(id: 'e', nomLibre: nomLibre, source: source, createdAt: DateTime(2026));
+    recues.add({
+      'nom': nomLibre,
+      'producteur': producteur,
+      'millesime': millesime,
+      'couleur': couleur,
+      'region': region,
+      'note': note,
+    });
+    return EnvieVin(
+      id: 'e',
+      typeEnvie: typeEnvie,
+      terroirId: terroirId,
+      domaineId: domaineId,
+      pays: pays,
+      nomLibre: nomLibre,
+      source: source,
+      createdAt: DateTime(2026),
+    );
   }
 
   @override

@@ -1122,7 +1122,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesFranceTerroirs = [
   FicheDomaineEmbarquee(
     id: 'fr_domaine_de_villaine',
     nomOfficiel: 'Domaine A. & P. de Villaine',
-    alias: ['domaine de villaine', 'a et p de villaine', 'pierre de benoist'],
+    alias: ['domaine a p de villaine', 'a p de villaine', 'domaine de villaine', 'a et p de villaine', 'pierre de benoist'],
     pays: 'France',
     region: 'Bourgogne — Bouzeron (Côte Chalonnaise)',
     lieu: Phrase('Bouzeron, Saône-et-Loire', 'Bouzeron, Saône-et-Loire'),

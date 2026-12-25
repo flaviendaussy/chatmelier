@@ -663,7 +663,7 @@ const List<FicheDomaineEmbarquee> fichesDomainesFranceSuite = [
   FicheDomaineEmbarquee(
     id: 'fr_domaine_richoux',
     nomOfficiel: 'Domaine Gabin & Félix Richoux',
-    alias: ['domaine richoux', 'thierry richoux', 'gabin et felix richoux'],
+    alias: ['domaine gabin felix richoux', 'gabin felix richoux', 'domaine richoux', 'thierry richoux', 'gabin et felix richoux'],
     pays: 'France',
     region: 'Bourgogne — Irancy (Yonne)',
     lieu: Phrase('Irancy, Yonne', 'Irancy, Yonne'),

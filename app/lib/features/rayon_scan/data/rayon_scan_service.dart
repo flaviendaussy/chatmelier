@@ -44,15 +44,20 @@ class RayonScanService {
 
   static Uint8List? apercuEnMemoire(String cle) => _apercusMemoire[cle];
 
+  @visibleForTesting
+  static void enregistrerApercuPourTest(String cle, Uint8List bytes) => _enregistrerMemoire(cle, bytes);
+
   RayonScanService(this._ia);
 
-  /// Analyse 1 à 3 photos d'un rayon et retourne le [RayonScanne] prêt à être enrichi localement.
+  /// Analyse 1 à 5 photos/sections d'un rayon (V1 photo ou V2 balayage continu)
+  /// et retourne le [RayonScanne] prêt à être enrichi localement.
   Future<RayonScanne> analyserPhotos({
     required List<SourcePhotoRayon> sources,
     String languageCode = 'fr',
     String? nomMagasinHint,
     String? platInitial,
     double? budgetMaxInitial,
+    bool estBalayage = false,
     void Function(String etape)? onEtape,
   }) async {
     if (sources.isEmpty) {
@@ -61,9 +66,12 @@ class RayonScanService {
     if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
 
     final rayonId = const Uuid().v4();
-    final limiteSources = sources.take(3).toList();
-    // 6 bandes max côté serveur : 3 bandes pour 1 photo, 3+3 pour 2 photos, 2+2+2 pour 3 photos.
-    final maxBandesParPhoto = limiteSources.length == 3 ? 2 : 3;
+    final limiteSources = sources.take(5).toList();
+    // Budget serveur de 6 bandes en parallèle sur 1 seul quota IA :
+    // 1–2 photos → 3 bandes/photo ; 3 photos → 2 bandes/photo ; 4–5 sections (V2 balayage) → 1 vue nette/section.
+    final maxBandesParPhoto = limiteSources.length >= 4
+        ? 1
+        : (limiteSources.length == 3 ? 2 : 3);
 
     onEtape?.call(tr('Découpage haute précision des étagères…', 'Preparing high-clarity shelf strips…'));
 
@@ -147,6 +155,7 @@ class RayonScanService {
       bouteilles: finales,
       platInitial: _nonVide(platInitial),
       budgetMaxInitial: budgetMaxInitial,
+      estBalayage: estBalayage || photosMeta.length >= 2,
     );
   }
 

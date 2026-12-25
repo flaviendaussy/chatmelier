@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
+import '../../../shared/utils/langue.dart';
 import '../../cellar/domain/wine.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../menu_scan/domain/menu_wine.dart';
@@ -202,6 +203,27 @@ class BouteilleEnRayon {
     return null;
   }
 
+  /// Hauteur d'étagère estimée depuis `boite.centre.dy` (Haut / Milieu / Bas) pour retrouver
+  /// la bouteille en un coup d'œil lors d'un balayage d'allée (V2).
+  String? get hauteurEtagere {
+    final b = boite;
+    if (b == null) return null;
+    final y = b.centre.dy;
+    if (y < 0.34) return tr('Haut', 'Top');
+    if (y <= 0.67) return tr('Milieu', 'Middle');
+    return tr('Bas', 'Bottom');
+  }
+
+  /// Repère court de localisation dans le rayon (ex. « Section 2 · Milieu »).
+  String? repereDansLeRayon({required int nbSections}) {
+    final h = hauteurEtagere;
+    if (nbSections > 1) {
+      final sec = tr('Section {n}', 'Section {n}', {'n': photoIndex + 1});
+      return h != null ? '$sec · $h' : sec;
+    }
+    return h;
+  }
+
   BouteilleEnRayon copyWith({
     MenuWine? vin,
     int? photoIndex,
@@ -320,6 +342,9 @@ class RayonScanne {
   final String? platInitial;
   final double? budgetMaxInitial;
 
+  /// Vrai lorsque ce scan vient du mode « Balayage continu » (V2, plusieurs sections d'allée).
+  final bool estBalayage;
+
   const RayonScanne({
     required this.id,
     this.nomMagasin,
@@ -329,6 +354,7 @@ class RayonScanne {
     required this.bouteilles,
     this.platInitial,
     this.budgetMaxInitial,
+    this.estBalayage = false,
   });
 
   RayonScanne copyWith({
@@ -336,6 +362,7 @@ class RayonScanne {
     List<BouteilleEnRayon>? bouteilles,
     String? platInitial,
     double? budgetMaxInitial,
+    bool? estBalayage,
   }) =>
       RayonScanne(
         id: id,
@@ -346,6 +373,7 @@ class RayonScanne {
         bouteilles: bouteilles ?? this.bouteilles,
         platInitial: platInitial ?? this.platInitial,
         budgetMaxInitial: budgetMaxInitial ?? this.budgetMaxInitial,
+        estBalayage: estBalayage ?? this.estBalayage,
       );
 
   Map<String, dynamic> toJson() => {
@@ -357,6 +385,7 @@ class RayonScanne {
         'bouteilles': [for (final b in bouteilles) b.toJson()],
         if (platInitial != null) 'platInitial': platInitial,
         if (budgetMaxInitial != null) 'budgetMaxInitial': budgetMaxInitial,
+        if (estBalayage) 'estBalayage': true,
       };
 
   factory RayonScanne.fromJson(Map<String, dynamic> json) => RayonScanne(
@@ -374,5 +403,6 @@ class RayonScanne {
         ],
         platInitial: json['platInitial']?.toString(),
         budgetMaxInitial: (json['budgetMaxInitial'] as num?)?.toDouble(),
+        estBalayage: json['estBalayage'] == true,
       );
 }

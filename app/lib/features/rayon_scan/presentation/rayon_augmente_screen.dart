@@ -147,7 +147,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
             _tiroirBas(theme, isDark, enrichi, filtrees, photo),
           ],
 
-          // Barre flottante supérieure (Fermer · Photo/Liste · Filtres)
+          // Barre flottante supérieure (Fermer · Photo/Liste · Ruban sections V2 · Filtres)
           Positioned(
             top: 0,
             left: 0,
@@ -155,9 +155,10 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
             child: _barreSuperieure(
               theme,
               isDark,
+              enrichi: enrichi,
+              filtrees: filtrees,
               afficherListe: afficherListe,
               aUnePhoto: aUnePhotoAffichable,
-              nbPhotos: enrichi.photos.length,
               nbEnvies: nbEnvies,
               nbPromos: nbPromos,
             ),
@@ -170,17 +171,20 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
   Widget _barreSuperieure(
     ThemeData theme,
     bool isDark, {
+    required RayonScanne enrichi,
+    required List<BouteilleEnRayon> filtrees,
     required bool afficherListe,
     required bool aUnePhoto,
-    required int nbPhotos,
     required int nbEnvies,
     required int nbPromos,
   }) {
     final surPhoto = !afficherListe;
+    final nbPhotos = enrichi.photos.length;
     final fond = surPhoto
         ? Colors.black.withValues(alpha: 0.62)
         : theme.colorScheme.surface.withValues(alpha: 0.96);
     final texte = surPhoto ? Colors.white : theme.colorScheme.onSurface;
+    final top3Ids = {for (final b in filtrees.take(3)) b.vin.id};
 
     return Container(
       padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 8, 12, 10),
@@ -233,25 +237,74 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                   style: TextStyle(color: texte, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               const Spacer(),
-              if (nbPhotos > 1 && !afficherListe)
-                TextButton(
-                  onPressed: () => setState(() => _photoCourante = (_photoCourante + 1) % nbPhotos),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    minimumSize: Size.zero,
-                  ),
-                  child: Text('${_photoCourante + 1}/$nbPhotos', style: const TextStyle(fontSize: 12.5)),
-                )
-              else
-                IconButton(
-                  tooltip: tr('Nouveau rayon', 'Scan another shelf'),
-                  icon: Icon(Icons.add_a_photo_outlined, color: texte, size: 20),
-                  onPressed: () => context.pushReplacement('/scan/rayon'),
-                ),
+              IconButton(
+                tooltip: tr('Nouveau rayon', 'Scan another shelf'),
+                icon: Icon(Icons.add_a_photo_outlined, color: texte, size: 20),
+                onPressed: () => context.pushReplacement('/scan/rayon'),
+              ),
             ],
           ),
+          if (nbPhotos >= 2 && !afficherListe) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              key: const Key('rayon_ruban_sections'),
+              height: 54,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: nbPhotos,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final ph = enrichi.photos[idx];
+                  final prov = _providerPhoto(ph);
+                  final actives = _photoCourante == idx;
+                  final vinsSection = enrichi.bouteilles.where((b) => b.photoIndex == ph.index).toList();
+                  final aVedette = vinsSection.any((b) => b.envie != null || top3Ids.contains(b.vin.id));
+                  return GestureDetector(
+                    key: Key('rayon_section_${idx + 1}'),
+                    onTap: () => setState(() => _photoCourante = idx),
+                    child: Container(
+                      width: 78,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: actives ? _or : Colors.white.withValues(alpha: 0.30),
+                          width: actives ? 2.0 : 1.0,
+                        ),
+                        color: Colors.black54,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (prov != null) Image(image: prov, fit: BoxFit.cover),
+                          Container(color: Colors.black.withValues(alpha: actives ? 0.25 : 0.48)),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              color: Colors.black.withValues(alpha: 0.72),
+                              child: Text(
+                                'S${idx + 1}${aVedette ? ' ★' : ''} · ${vinsSection.length}',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: aVedette ? const Color(0xFFF7DC8B) : Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           SizedBox(
             height: 34,
@@ -429,11 +482,17 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              tr(
-                                'Top 3 du rayon · {n} vins lus',
-                                'Top 3 on shelf · {n} wines read',
-                                {'n': enrichi.bouteilles.length},
-                              ),
+                              (enrichi.estBalayage || enrichi.photos.length >= 2)
+                                  ? tr(
+                                      'Top 5 de l\'allée · {n} vins lus',
+                                      'Aisle Top 5 · {n} wines read',
+                                      {'n': enrichi.bouteilles.length},
+                                    )
+                                  : tr(
+                                      'Top 3 du rayon · {n} vins lus',
+                                      'Top 3 on shelf · {n} wines read',
+                                      {'n': enrichi.bouteilles.length},
+                                    ),
                               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -463,15 +522,23 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
               else
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (context, i) => _ligneBouteille(
-                      filtrees[i],
-                      rang: i + 1,
-                      isDark: isDark,
-                      onTap: () => _ouvrirFiche(
-                        filtrees[i],
-                        enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : photo,
-                      ),
-                    ),
+                    (context, i) {
+                      final b = filtrees[i];
+                      final ph = enrichi.photos.length > b.photoIndex ? enrichi.photos[b.photoIndex] : photo;
+                      return _ligneBouteille(
+                        b,
+                        rang: i + 1,
+                        nbSections: enrichi.photos.length,
+                        photo: ph,
+                        isDark: isDark,
+                        onTap: () {
+                          if (b.photoIndex >= 0 && b.photoIndex < enrichi.photos.length && b.photoIndex != _photoCourante) {
+                            setState(() => _photoCourante = b.photoIndex);
+                          }
+                          _ouvrirFiche(b, ph);
+                        },
+                      );
+                    },
                     childCount: filtrees.length,
                   ),
                 ),
@@ -533,6 +600,8 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
             _ligneBouteille(
               filtrees[i],
               rang: i + 1,
+              nbSections: enrichi.photos.length,
+              photo: enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
               isDark: isDark,
               onTap: () => _ouvrirFiche(
                 filtrees[i],
@@ -546,22 +615,28 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
   Widget _ligneBouteille(
     BouteilleEnRayon b, {
     required int rang,
+    required int nbSections,
+    PhotoDuRayon? photo,
     required bool isDark,
     required VoidCallback onTap,
   }) {
     final v = b.vin;
+    final repere = b.repereDansLeRayon(nbSections: nbSections);
     final details = <String>[
       if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
       if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
       if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice!)
         tr('(au lieu de {p})', '(was {p})', {'p': v.formaterPrix(b.prixBarre!)}),
-      if (b.apogee?.statut == StatutApogeeRayon.apogee)
+      if (repere != null) repere,
+      if (repere == null && b.apogee?.statut == StatutApogeeRayon.apogee)
         tr('Apogée', 'Peak')
-      else if (b.apogee?.statut == StatutApogeeRayon.pretCeSoir)
+      else if (repere == null && b.apogee?.statut == StatutApogeeRayon.pretCeSoir)
         tr('Prêt ce soir', 'Ready tonight')
-      else if (b.apogee?.statut == StatutApogeeRayon.aEncaver)
+      else if (repere == null && b.apogee?.statut == StatutApogeeRayon.aEncaver)
         tr('À encaver', 'Cellar'),
     ];
+    final prov = _providerPhoto(photo);
+    final box = b.boite;
 
     return InkWell(
       onTap: onTap,
@@ -580,8 +655,27 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                 ),
               ),
             ),
-            pastilleDuVin(v),
-            const SizedBox(width: 10),
+            if (prov != null && box != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 28,
+                  height: 40,
+                  child: Transform.scale(
+                    scale: (0.75 / box.hauteur.clamp(0.14, 0.85)).clamp(1.4, 4.0),
+                    alignment: Alignment(
+                      ((box.xmin + box.xmax) / 2).clamp(0.05, 0.95) * 2 - 1,
+                      ((box.ymin + box.ymax) / 2).clamp(0.05, 0.95) * 2 - 1,
+                    ),
+                    child: Image(image: prov, fit: BoxFit.cover),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ] else ...[
+              pastilleDuVin(v),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

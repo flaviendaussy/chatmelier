@@ -1,0 +1,994 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../shared/utils/accent_lisible.dart';
+import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/usage.dart';
+import '../../auth/data/palais_v3_provider.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../envies/data/envies_repository.dart';
+import '../../envies/domain/envie_vin.dart';
+import '../../menu_scan/data/cellar_context_provider.dart';
+import '../../menu_scan/domain/cellar_bridge.dart';
+import '../../menu_scan/domain/food_pairing_engine.dart';
+import '../../menu_scan/presentation/pastille_du_vin.dart';
+import '../data/rayon_scan_service.dart';
+import '../data/rayons_recents_store.dart';
+import '../domain/enrichisseur_rayon.dart';
+import '../domain/rayon_scanne.dart';
+import 'fiche_bouteille_rayon_sheet.dart';
+import 'rayon_capture_screen.dart';
+
+/// Rouvre le dernier rayon scanné si `/scan/rayon/result` est ouvert sans `extra`.
+class DernierRayonOuScan extends ConsumerWidget {
+  const DernierRayonOuScan({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recents = ref.watch(rayonsRecentsProvider);
+    return recents.when(
+      data: (rayons) => rayons.isNotEmpty
+          ? RayonAugmenteScreen(rayon: rayons.first)
+          : const RayonCaptureScreen(),
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (_, __) => const RayonCaptureScreen(),
+    );
+  }
+}
+
+/// Écran 2 — Vue « Rayon Augmenté » (Photo haute-res zoomable + bulles flottantes + tiroir Top 3 & Liste).
+///
+/// L'overlay `VueRayonAugmente` est piloté uniquement par des coordonnées normalisées `[0..1]` :
+/// il servira tel quel pour V2 (keyframes vidéo) et V3 (homographie AR live à 30 Hz).
+class RayonAugmenteScreen extends ConsumerStatefulWidget {
+  final RayonScanne rayon;
+
+  const RayonAugmenteScreen({super.key, required this.rayon});
+
+  @override
+  ConsumerState<RayonAugmenteScreen> createState() => _RayonAugmenteScreenState();
+}
+
+class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
+  static const _bordeaux = Color(0xFF8B1E3F);
+  static const _or = Color(0xFFC9A84C);
+  static const _emeraude = Color(0xFF00897B);
+
+  bool _modeListe = false;
+  int _photoCourante = 0;
+  FiltreRayon _filtre = FiltreRayon.tous;
+  TriRayon _tri = TriRayon.pourVous;
+  String _couleur = 'all';
+  late double? _budgetMax = widget.rayon.budgetMaxInitial;
+  late String? _plat = widget.rayon.platInitial;
+
+  @override
+  void initState() {
+    super.initState();
+    Usage.trace('rayon_lu');
+    if (_plat != null && _plat!.trim().isNotEmpty) {
+      _filtre = FiltreRayon.plat;
+    }
+    // Retient ce rayon localement pour le rouvrir en 1 tap depuis « Ce soir ».
+    ref.read(rayonsRecentsProvider.notifier).retenir(widget.rayon).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final isFr = Localizations.localeOf(context).languageCode == 'fr';
+
+    final profils = ref.watch(tasteProfilesListProvider).valueOrNull;
+    final palais = (profils != null && profils.isNotEmpty)
+        ? profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first)
+        : null;
+    final modeleV3 = ref.watch(modelePalaisV3Provider);
+    final contexteCave = ref.watch(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
+    final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
+
+    final enrichi = EnrichisseurRayon.enrichir(
+      widget.rayon,
+      palais: palais,
+      modeleV3: modeleV3,
+      contexteCave: contexteCave,
+      envies: envies,
+      plat: _plat,
+      isFr: isFr,
+    );
+
+    final filtrees = EnrichisseurRayon.filtrerEtTrier(
+      enrichi.bouteilles,
+      filtre: _filtre,
+      budgetMax: _budgetMax,
+      couleur: _couleur,
+      tri: _tri,
+    );
+
+    final photo = enrichi.photos.isNotEmpty
+        ? enrichi.photos[_photoCourante.clamp(0, enrichi.photos.length - 1)]
+        : null;
+    final aUnePhotoAffichable = _providerPhoto(photo) != null;
+    final afficherListe = _modeListe || !aUnePhotoAffichable;
+
+    final bulles = photo == null
+        ? const <BulleRayon>[]
+        : EnrichisseurRayon.selectionnerBullesVisibles(filtrees, photoIndex: photo.index);
+
+    final nbEnvies = enrichi.bouteilles.where((b) => b.envie != null).length;
+    final nbPromos = enrichi.bouteilles.where((b) => b.aUnePromo || b.vin.isDeal).length;
+
+    return Scaffold(
+      backgroundColor: afficherListe ? theme.colorScheme.surface : const Color(0xFF120E10),
+      body: Stack(
+        children: [
+          if (afficherListe)
+            _vueListeComplete(theme, isDark, enrichi, filtrees)
+          else ...[
+            // Photo zoomable + voile léger + bulles flottantes
+            Positioned.fill(
+              child: _VuePhotoAugmentee(
+                photo: photo!,
+                provider: _providerPhoto(photo)!,
+                bulles: bulles,
+                bouteillesDeLaPhoto: [
+                  for (final b in filtrees)
+                    if (b.photoIndex == photo.index) b,
+                ],
+                onTapBouteille: (b) => _ouvrirFiche(b, photo),
+              ),
+            ),
+            // Tiroir bas repliable « Top 3 du rayon »
+            _tiroirBas(theme, isDark, enrichi, filtrees, photo),
+          ],
+
+          // Barre flottante supérieure (Fermer · Photo/Liste · Filtres)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _barreSuperieure(
+              theme,
+              isDark,
+              afficherListe: afficherListe,
+              aUnePhoto: aUnePhotoAffichable,
+              nbPhotos: enrichi.photos.length,
+              nbEnvies: nbEnvies,
+              nbPromos: nbPromos,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barreSuperieure(
+    ThemeData theme,
+    bool isDark, {
+    required bool afficherListe,
+    required bool aUnePhoto,
+    required int nbPhotos,
+    required int nbEnvies,
+    required int nbPromos,
+  }) {
+    final surPhoto = !afficherListe;
+    final fond = surPhoto
+        ? Colors.black.withValues(alpha: 0.62)
+        : theme.colorScheme.surface.withValues(alpha: 0.96);
+    final texte = surPhoto ? Colors.white : theme.colorScheme.onSurface;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 8, 12, 10),
+      decoration: BoxDecoration(
+        color: fond,
+        border: surPhoto ? null : Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.16))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('rayon_fermer'),
+                tooltip: tr('Fermer', 'Close'),
+                icon: Icon(Icons.close, color: texte),
+                onPressed: () => context.canPop() ? context.pop() : context.go('/ce-soir'),
+              ),
+              const Spacer(),
+              if (aUnePhoto)
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: surPhoto ? Colors.white.withValues(alpha: 0.14) : Colors.grey.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _segmentMode(
+                        cle: const Key('rayon_mode_photo'),
+                        label: tr('Photo', 'Photo'),
+                        actif: !_modeListe,
+                        surPhoto: surPhoto,
+                        onTap: () => setState(() => _modeListe = false),
+                      ),
+                      _segmentMode(
+                        cle: const Key('rayon_mode_liste'),
+                        label: tr('Liste', 'List'),
+                        actif: _modeListe,
+                        surPhoto: surPhoto,
+                        onTap: () => setState(() => _modeListe = true),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Text(
+                  widget.rayon.nomMagasin ?? tr('Rayon analysé', 'Scanned shelf'),
+                  style: TextStyle(color: texte, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              const Spacer(),
+              if (nbPhotos > 1 && !afficherListe)
+                TextButton(
+                  onPressed: () => setState(() => _photoCourante = (_photoCourante + 1) % nbPhotos),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    minimumSize: Size.zero,
+                  ),
+                  child: Text('${_photoCourante + 1}/$nbPhotos', style: const TextStyle(fontSize: 12.5)),
+                )
+              else
+                IconButton(
+                  tooltip: tr('Nouveau rayon', 'Scan another shelf'),
+                  icon: Icon(Icons.add_a_photo_outlined, color: texte, size: 20),
+                  onPressed: () => context.pushReplacement('/scan/rayon'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _puceFiltre(
+                  label: tr('Tous', 'All'),
+                  actif: _filtre == FiltreRayon.tous && _budgetMax == null && _couleur == 'all',
+                  surPhoto: surPhoto,
+                  onTap: () => setState(() {
+                    _filtre = FiltreRayon.tous;
+                    _budgetMax = null;
+                    _couleur = 'all';
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_pour_ce_soir'),
+                  label: tr('Pour ce soir', 'Ready tonight'),
+                  actif: _filtre == FiltreRayon.pourCeSoir,
+                  surPhoto: surPhoto,
+                  onTap: () => setState(() => _filtre =
+                      _filtre == FiltreRayon.pourCeSoir ? FiltreRayon.tous : FiltreRayon.pourCeSoir),
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_promos'),
+                  label: nbPromos > 0 ? '${tr('Promos', 'Deals')} ($nbPromos)' : tr('Promos', 'Deals'),
+                  actif: _filtre == FiltreRayon.promos,
+                  surPhoto: surPhoto,
+                  accent: _emeraude,
+                  onTap: () => setState(
+                      () => _filtre = _filtre == FiltreRayon.promos ? FiltreRayon.tous : FiltreRayon.promos),
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_budget'),
+                  label: _budgetMax != null
+                      ? '< ${_budgetMax!.round()} ${_symboleDevise()}'
+                      : tr('Budget', 'Budget'),
+                  actif: _budgetMax != null,
+                  surPhoto: surPhoto,
+                  onTap: _choisirBudget,
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_envies'),
+                  label: nbEnvies > 0 ? '★ ${tr('Envies', 'Wishlist')} ($nbEnvies)' : tr('Envies', 'Wishlist'),
+                  actif: _filtre == FiltreRayon.envies,
+                  surPhoto: surPhoto,
+                  accent: _or,
+                  onTap: () => setState(
+                      () => _filtre = _filtre == FiltreRayon.envies ? FiltreRayon.tous : FiltreRayon.envies),
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_plat'),
+                  label: _plat != null && _plat!.isNotEmpty ? '🍽 ${_plat!}' : tr('Mon plat', 'My dish'),
+                  actif: _filtre == FiltreRayon.plat && (_plat ?? '').isNotEmpty,
+                  surPhoto: surPhoto,
+                  onTap: _choisirPlat,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _segmentMode({
+    required Key cle,
+    required String label,
+    required bool actif,
+    required bool surPhoto,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: cle,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        decoration: BoxDecoration(
+          color: actif ? (surPhoto ? Colors.white : _bordeaux) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: actif
+                ? (surPhoto ? Colors.black87 : Colors.white)
+                : (surPhoto ? Colors.white70 : Colors.black54),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _puceFiltre({
+    Key? cle,
+    required String label,
+    required bool actif,
+    required bool surPhoto,
+    Color accent = _bordeaux,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: cle,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: actif
+              ? accent
+              : (surPhoto ? Colors.white.withValues(alpha: 0.14) : Colors.grey.withValues(alpha: 0.14)),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: actif ? FontWeight.w700 : FontWeight.w500,
+            color: actif ? Colors.white : (surPhoto ? Colors.white : Theme.of(context).colorScheme.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tiroirBas(
+    ThemeData theme,
+    bool isDark,
+    RayonScanne enrichi,
+    List<BouteilleEnRayon> filtrees,
+    PhotoDuRayon? photo,
+  ) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.22,
+      minChildSize: 0.14,
+      maxChildSize: 0.78,
+      snap: true,
+      snapSizes: const [0.22, 0.55, 0.78],
+      builder: (context, scrollCtrl) {
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1C1720) : const Color(0xFFFAF7F2),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 14, offset: Offset(0, -3))],
+          ),
+          child: CustomScrollView(
+            controller: scrollCtrl,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr(
+                                'Top 3 du rayon · {n} vins lus',
+                                'Top 3 on shelf · {n} wines read',
+                                {'n': enrichi.bouteilles.length},
+                              ),
+                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          if (filtrees.length != enrichi.bouteilles.length)
+                            Text(
+                              tr('{n} filtrés', '{n} shown', {'n': filtrees.length}),
+                              style: TextStyle(fontSize: 12, color: accentLisible(context, _bordeaux)),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (filtrees.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        tr('Aucune bouteille ne correspond à ce filtre.', 'No bottle matches this filter.'),
+                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, i) => _ligneBouteille(
+                      filtrees[i],
+                      rang: i + 1,
+                      isDark: isDark,
+                      onTap: () => _ouvrirFiche(
+                        filtrees[i],
+                        enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : photo,
+                      ),
+                    ),
+                    childCount: filtrees.length,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _vueListeComplete(
+    ThemeData theme,
+    bool isDark,
+    RayonScanne enrichi,
+    List<BouteilleEnRayon> filtrees,
+  ) {
+    final topInset = MediaQuery.paddingOf(context).top + 106;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(12, topInset, 12, 28),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('{n} bouteilles dans ce rayon', '{n} bottles on this shelf', {'n': filtrees.length}),
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              DropdownButton<TriRayon>(
+                value: _tri,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                onChanged: (v) {
+                  if (v != null) setState(() => _tri = v);
+                },
+                items: [
+                  DropdownMenuItem(value: TriRayon.pourVous, child: Text(tr('Pour vous', 'For you'))),
+                  DropdownMenuItem(value: TriRayon.prixCroissant, child: Text(tr('Prix croissant', 'Lowest price'))),
+                  DropdownMenuItem(value: TriRayon.promosDabord, child: Text(tr('Promos d\'abord', 'Deals first'))),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (filtrees.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 48),
+            child: Center(
+              child: Text(
+                tr('Aucune bouteille ne correspond à ce filtre.', 'No bottle matches this filter.'),
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < filtrees.length; i++)
+            _ligneBouteille(
+              filtrees[i],
+              rang: i + 1,
+              isDark: isDark,
+              onTap: () => _ouvrirFiche(
+                filtrees[i],
+                enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _ligneBouteille(
+    BouteilleEnRayon b, {
+    required int rang,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final v = b.vin;
+    final details = <String>[
+      if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
+      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+      if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice!)
+        tr('(au lieu de {p})', '(was {p})', {'p': v.formaterPrix(b.prixBarre!)}),
+      if (b.apogee?.statut == StatutApogeeRayon.apogee)
+        tr('Apogée', 'Peak')
+      else if (b.apogee?.statut == StatutApogeeRayon.pretCeSoir)
+        tr('Prêt ce soir', 'Ready tonight')
+      else if (b.apogee?.statut == StatutApogeeRayon.aEncaver)
+        tr('À encaver', 'Cellar'),
+    ];
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              child: Text(
+                '#$rang',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  color: rang <= 3 ? accentLisible(context, _or) : Colors.grey,
+                ),
+              ),
+            ),
+            pastilleDuVin(v),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${v.name}${v.vintage != null ? ' ${v.vintage}' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                        ),
+                      ),
+                      if (b.envie != null)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Icon(Icons.star_rounded, size: 16, color: _or),
+                        ),
+                      if (b.badgePromoCourt case final promo?)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _emeraude.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            promo,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _emeraude),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    details.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark ? Colors.white60 : Colors.black54,
+                    ),
+                  ),
+                  if (v.pontDeCave != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '${v.pontDeCave!.emoji} ${v.pontDeCave!.libelle}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: accentLisible(context, _bordeaux),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _ouvrirFiche(BouteilleEnRayon b, PhotoDuRayon? photo) {
+    FicheBouteilleRayonSheet.montrer(
+      context,
+      bouteille: b,
+      photo: photo,
+      platActif: _filtre == FiltreRayon.plat ? _plat : null,
+    );
+  }
+
+  Future<void> _choisirBudget() async {
+    final choix = await showModalBottomSheet<double?>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(tr('Sans limite', 'No limit')),
+                selected: _budgetMax == null,
+                onSelected: (_) => Navigator.pop(c, -1.0),
+              ),
+              for (final b in [10.0, 15.0, 20.0, 30.0, 50.0])
+                ChoiceChip(
+                  label: Text('< ${b.round()} ${_symboleDevise()}'),
+                  selected: _budgetMax == b,
+                  onSelected: (_) => Navigator.pop(c, b),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choix == null) return;
+    setState(() => _budgetMax = choix < 0 ? null : choix);
+  }
+
+  Future<void> _choisirPlat() async {
+    final ctrl = TextEditingController(text: _plat ?? '');
+    final isFr = Localizations.localeOf(context).languageCode == 'fr';
+    final res = await showModalBottomSheet<String?>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(c).bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('Quel repas ce soir ?', 'What\'s for dinner?'),
+              style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: tr('ex. Poulet rôti, raclette, saumon…', 'e.g. Roast chicken, steak, salmon…'),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                isDense: true,
+              ),
+              onSubmitted: (v) => Navigator.pop(c, v.trim()),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final cat in FoodPairingEngine.categories)
+                  ActionChip(
+                    label: Text(FoodPairingEngine.libelle(cat, isFr: isFr), style: const TextStyle(fontSize: 12)),
+                    onPressed: () => Navigator.pop(c, FoodPairingEngine.libelle(cat, isFr: isFr)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if ((_plat ?? '').isNotEmpty)
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, ''),
+                    child: Text(tr('Effacer', 'Clear')),
+                  ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => Navigator.pop(c, ctrl.text.trim()),
+                  child: Text(tr('Appliquer', 'Apply')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (!mounted || res == null) return;
+    setState(() {
+      _plat = res.isEmpty ? null : res;
+      _filtre = res.isEmpty ? FiltreRayon.tous : FiltreRayon.plat;
+    });
+  }
+
+  String _symboleDevise() => switch (widget.rayon.devise) {
+        'GBP' => '£',
+        'USD' => '\$',
+        'CHF' => 'CHF',
+        _ => '€',
+      };
+
+  static ImageProvider? _providerPhoto(PhotoDuRayon? photo) {
+    if (photo == null || photo.cheminLocal.isEmpty) return null;
+    if (photo.cheminLocal.startsWith('mem://')) {
+      final bytes = RayonScanService.apercuEnMemoire(photo.cheminLocal);
+      return bytes != null ? MemoryImage(bytes) : null;
+    }
+    if (kIsWeb) return null;
+    final f = File(photo.cheminLocal);
+    return f.existsSync() ? FileImage(f) : null;
+  }
+}
+
+/// Canvas interactif photo + voile d'assombrissement avec découpes lumineuses + bulles flottantes.
+class _VuePhotoAugmentee extends StatelessWidget {
+  final PhotoDuRayon photo;
+  final ImageProvider provider;
+  final List<BulleRayon> bulles;
+  final List<BouteilleEnRayon> bouteillesDeLaPhoto;
+  final ValueChanged<BouteilleEnRayon> onTapBouteille;
+
+  const _VuePhotoAugmentee({
+    required this.photo,
+    required this.provider,
+    required this.bulles,
+    required this.bouteillesDeLaPhoto,
+    required this.onTapBouteille,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InteractiveViewer(
+      minScale: 1.0,
+      maxScale: 4.0,
+      boundaryMargin: const EdgeInsets.all(40),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: photo.ratio.clamp(0.45, 2.2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final h = constraints.maxHeight;
+              return GestureDetector(
+                onTapUp: (details) => _gererTapPhoto(details.localPosition, w, h),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: Image(image: provider, fit: BoxFit.fill),
+                    ),
+                    // Voile doux qui laisse les meilleures bouteilles littéralement s'illuminer.
+                    if (bulles.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _VoileProjecteurPainter(
+                              boites: [
+                                for (final b in bulles)
+                                  if (b.bouteille.boite != null) b.bouteille.boite!.versRect(w, h),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Points d'ancrage + bulles flottantes
+                    for (final bulle in bulles) _positionnerBulle(context, bulle, w, h),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _gererTapPhoto(Offset pos, double w, double h) {
+    final nx = (pos.dx / w).clamp(0.0, 1.0);
+    final ny = (pos.dy / h).clamp(0.0, 1.0);
+    BouteilleEnRayon? plusProche;
+    double distMin = 0.08;
+    for (final b in bouteillesDeLaPhoto) {
+      final box = b.boite;
+      if (box == null) continue;
+      if (nx >= box.xmin && nx <= box.xmax && ny >= box.ymin && ny <= box.ymax) {
+        onTapBouteille(b);
+        return;
+      }
+      final d = (Offset(nx, ny) - box.centre).distance;
+      if (d < distMin) {
+        distMin = d;
+        plusProche = b;
+      }
+    }
+    if (plusProche != null) onTapBouteille(plusProche);
+  }
+
+  Widget _positionnerBulle(BuildContext context, BulleRayon bulle, double w, double h) {
+    final b = bulle.bouteille;
+    final box = b.boite!;
+    final anchorX = box.centre.dx * w;
+    final anchorY = box.centre.dy * h;
+    // Place la bulle à droite du point si place suffisante, sinon à gauche.
+    final versLaDroite = box.centre.dx < 0.58;
+    const largeurEstimee = 148.0;
+    final left = (versLaDroite ? (anchorX + 10) : (anchorX - largeurEstimee - 10))
+        .clamp(6.0, math.max(6.0, w - largeurEstimee - 6))
+        .toDouble();
+    final top = (anchorY - 18).clamp(8.0, math.max(8.0, h - 48)).toDouble();
+
+    return Stack(
+      children: [
+        // Point d'ancrage précis sur l'étiquette
+        Positioned(
+          left: anchorX - 5,
+          top: anchorY - 5,
+          child: IgnorePointer(
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: b.envie != null ? const Color(0xFFC9A84C) : Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF8B1E3F), width: 2),
+                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: left,
+          top: top,
+          child: GestureDetector(
+            onTap: () => onTapBouteille(b),
+            child: _PiluleBulleRayon(bulle: bulle),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PiluleBulleRayon extends StatelessWidget {
+  final BulleRayon bulle;
+  const _PiluleBulleRayon({required this.bulle});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = bulle.bouteille;
+    final v = b.vin;
+    final estEnCave = v.pontDeCave?.type == TypeDeLien.enCave;
+    final estPromo = b.aUnePromo && b.envie == null;
+    final fond = estEnCave
+        ? const Color(0xFF3E444D).withValues(alpha: 0.92)
+        : estPromo
+            ? const Color(0xFF00897B).withValues(alpha: 0.94)
+            : const Color(0xFF8B1E3F).withValues(alpha: 0.94);
+
+    final ligne1 = <String>[
+      if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
+      if (b.badgePromoCourt case final p?) p,
+      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+    ];
+    final textePrincipal = estEnCave && ligne1.isEmpty
+        ? tr('En cave', 'In cellar')
+        : (ligne1.isNotEmpty
+            ? ligne1.join(' · ')
+            : (b.apogee?.estPretPourCeSoir == true ? tr('Prêt ce soir', 'Ready tonight') : v.name));
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 162),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: b.envie != null ? const Color(0xFFC9A84C) : Colors.white.withValues(alpha: 0.45),
+          width: b.envie != null ? 1.6 : 1.0,
+        ),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 2))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            textePrincipal,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+          ),
+          if (b.envie != null)
+            Text(
+              '★ ${tr('Envie', 'Wishlist')}',
+              style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10.5),
+            )
+          else if (estEnCave)
+            Text(
+              tr('En cave', 'In cellar'),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoileProjecteurPainter extends CustomPainter {
+  final List<Rect> boites;
+  const _VoileProjecteurPainter({required this.boites});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final chemin = Path()..addRect(Offset.zero & size);
+    for (final r in boites) {
+      chemin.addRRect(RRect.fromRectAndRadius(r.inflate(4), const Radius.circular(10)));
+    }
+    chemin.fillType = PathFillType.evenOdd;
+    canvas.drawPath(chemin, Paint()..color = Colors.black.withValues(alpha: 0.36));
+
+    final contour = Paint()
+      ..color = const Color(0xFFC9A84C).withValues(alpha: 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    for (final r in boites) {
+      canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(4), const Radius.circular(10)), contour);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoileProjecteurPainter old) => old.boites != boites;
+}

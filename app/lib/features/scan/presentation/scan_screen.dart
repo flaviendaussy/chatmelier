@@ -456,6 +456,20 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/scan/rayon'),
+                    icon: const Icon(Icons.storefront_outlined, color: Color(0xFFC9A84C)),
+                    label: Text(trSi(isFr, 'Scanner un rayon (Supermarché)', 'Scan a wine aisle (Supermarket)'), style: const TextStyle(color: Colors.white)),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFC9A84C)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 if (_mode != ModeDeScan.consulter)
                 SizedBox(
@@ -641,6 +655,16 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                       label: Text(trSi(isFr, 'Carte Menu', 'Wine List'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                       style: TextButton.styleFrom(
                         backgroundColor: const Color(0xFFC2185B).withAlpha(200),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton.icon(
+                      onPressed: () => context.push('/scan/rayon'),
+                      icon: const Icon(Icons.storefront_outlined, color: Colors.white, size: 16),
+                      label: Text(trSi(isFr, 'Rayon', 'Aisle'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                      style: TextButton.styleFrom(
+                        backgroundColor: const Color(0xFF8B1E3F).withAlpha(220),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),

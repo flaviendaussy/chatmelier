@@ -522,13 +522,81 @@ function langueDe(code: unknown): Langue {
 
 // L'ardoise d'un bar à vins (V2.3 · J4) : même lecture que la carte, mais les prix d'une
 // ardoise sont le plus souvent au verre, et l'écriture à la main.
-type Mode = 'carte' | 'ardoise'
+// Le rayon d'un supermarché ou caviste (V1 Rayon Augmenté) : étiquettes + fiches rayon + prix/promos + boîtes 2D.
+type Mode = 'carte' | 'ardoise' | 'rayon'
 
 function modeDe(v: unknown): Mode {
-  return String(v ?? '').toLowerCase() === 'ardoise' ? 'ardoise' : 'carte'
+  const s = String(v ?? '').toLowerCase()
+  if (s === 'ardoise') return 'ardoise'
+  if (s === 'rayon') return 'rayon'
+  return 'carte'
+}
+
+type BandeRayon = { photoIndex: number; y0: number; y1: number; x0: number; x1: number }
+
+function bandesDe(v: unknown, nbImages: number): BandeRayon[] {
+  const defaut = (i: number): BandeRayon => ({ photoIndex: i, y0: 0, y1: 1, x0: 0, x1: 1 })
+  if (!Array.isArray(v)) return Array.from({ length: nbImages }, (_, i) => defaut(i))
+  return Array.from({ length: nbImages }, (_, i) => {
+    const b = v[i]
+    if (!b || typeof b !== 'object') return defaut(i)
+    const clamp01 = (x: unknown, fb: number) => {
+      const n = nombre(x)
+      return n === null ? fb : Math.max(0, Math.min(1, n))
+    }
+    const y0 = clamp01((b as any).y0, 0)
+    const y1 = Math.max(y0 + 0.01, clamp01((b as any).y1, 1))
+    const x0 = clamp01((b as any).x0, 0)
+    const x1 = Math.max(x0 + 0.01, clamp01((b as any).x1, 1))
+    const pIdx = Number.isInteger((b as any).photoIndex) && (b as any).photoIndex >= 0 ? (b as any).photoIndex : 0
+    return { photoIndex: pIdx, y0, y1, x0, x1 }
+  })
+}
+
+function consigneRayon(langue: Langue): string {
+  const l = NOMS_DE_LANGUE[langue]
+  return `You are Chatmelier, an expert sommelier reading a photo (or horizontal strip) of a supermarket or wine shop shelf.
+Extract EVERY distinct wine visible on the shelf: read front bottle labels AND printed shelf descriptions / "Fine Wine" cards next to or below bottles (even when bottles are lying flat or have security tags on the neck).
+Merge identical side-by-side bottles (multiple facings of the exact same wine & vintage) into ONE single entry and set "fc" to the number of facings.
+Match each wine with its shelf price tag underneath or beside it: if there is a discount / promo (e.g. "Save 25%", "Save £3.50", crossed-out price), put the CURRENT discounted price in "b", the original crossed-out price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50").
+
+Return STRICTLY one JSON object:
+{"r": store name ONLY if clearly printed on shelf signage, else null,
+ "c": ISO 4217 code of shelf prices ("EUR", "GBP", "USD", "CHF"...) from price tags, else null,
+ "ex": 1 if this shelf is a fine-wine selection with rare or prestigious domains, else 0,
+ "v": [one object per distinct wine]}
+
+Each wine object:
+"n": official wine or cuvée name (as readable on label or shelf card)
+"p": producer / domaine / château / house, or null
+"y": vintage as an integer, or null if non-vintage or unreadable
+"t": type, one letter: r red, w white, p rosé, s sparkling, d dessert, f fortified
+"a": appellation, or null
+"rg": broad region, in French (Bordeaux, Bourgogne, Vallée du Rhône, Loire, Alsace, Champagne, Toscane, Rioja, Douro...)
+"co": country, in French (France, Italie, Espagne, Portugal...)
+"g": grape varieties, array of strings (typical ones for the appellation if not printed; [] if unknown)
+"b": current bottle shelf price (number), or null if unreadable
+"ob": original non-discounted bottle price if on promo (number), else null
+"pr": short promo mention as printed (e.g. "-25%", "Save £3.50", "2+1"), else null
+"ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...), else null
+"fc": integer number of identical side-by-side bottles merged (default 1)
+"mdd": 1 if clearly a supermarket own-brand / private label (e.g. Waitrose No.1, Carrefour Sélection, M&S Found, Monoprix Gourmet, Tesco Finest, Aldi Specially Selected), else 0
+"bb": [ymin, xmin, ymax, xmax] bounding box (integers 0 to 1000) tightly framing the front bottle (or center bottle of the merged facings) on THIS image
+"m": 8 integers from 0 to 10: tannins (0 for white, rosé, sparkling), acidity, body, fruit, oak, minerality, butteriness, sweetness
+"tg": up to 3 codes among mineral, buttery, tannic, fruity, light, bold, oaky, floral, spicy, fresh, round, savory
+"sc": one short sentence in ${l} (at most 14 words) on the style and when to drink it
+"fp": 3 dishes in ${l}, at most 4 words each
+"ge": gem: 0 for almost every wine, 1 for a true find on this shelf, 2 for an exceptional one
+"gr": if ge > 0, why in ${l} (at most 8 words); else ""
+"de": bargain: 0 for almost every wine, 1 for a real bargain / strong promo, 2 for an exceptional bargain
+"dr": if de > 0, why in ${l} (at most 8 words); else ""
+
+Never invent a wine, a vintage, or a price that is not visible. If a bottle is completely blurry or hidden, skip it.
+Do not add any other key.`
 }
 
 function consigne(langue: Langue, mode: Mode = 'carte', lieux: string[] = []): string {
+  if (mode === 'rayon') return consigneRayon(langue)
   const l = NOMS_DE_LANGUE[langue]
   // Le mot qui suit le prix à l'écran (« 7 €/verre ») : dans la langue de la personne.
   const verre = langue === 'fr' ? 'verre' : langue === 'es' ? 'copa' : langue === 'it' ? 'calice' : 'glass'
@@ -641,7 +709,30 @@ function plafondDesBonsPlans(nombreDeVins: number): number {
   return nombreDeVins < 12 ? 2 : 3
 }
 
-function deplier(court: any, langue: Langue, lieux: string[] = []): any {
+function boiteReprojetee(bb: unknown, bande?: BandeRayon): { ymin: number; xmin: number; ymax: number; xmax: number } | null {
+  if (!Array.isArray(bb) || bb.length !== 4) return null
+  const nums = bb.map(nombre)
+  if (nums.some((n) => n === null)) return null
+  // Gemini renvoie [ymin, xmin, ymax, xmax] en 0..1000 (ou parfois 0..1)
+  const echelle = Math.max(...(nums as number[])) > 1.5 ? 1000 : 1
+  const [rY0, rX0, rY1, rX1] = (nums as number[]).map((n) => Math.max(0, Math.min(1, n / echelle)))
+  const yMinLoc = Math.min(rY0, rY1)
+  const yMaxLoc = Math.max(rY0, rY1)
+  const xMinLoc = Math.min(rX0, rX1)
+  const xMaxLoc = Math.max(xMinLoc, Math.max(rX0, rX1))
+  if (yMaxLoc - yMinLoc < 0.01 || xMaxLoc - xMinLoc < 0.005) return null
+  if (!bande) return { ymin: yMinLoc, xmin: xMinLoc, ymax: yMaxLoc, xmax: xMaxLoc }
+  const h = bande.y1 - bande.y0
+  const l = bande.x1 - bande.x0
+  return {
+    ymin: Math.max(0, Math.min(1, bande.y0 + yMinLoc * h)),
+    xmin: Math.max(0, Math.min(1, bande.x0 + xMinLoc * l)),
+    ymax: Math.max(0, Math.min(1, bande.y0 + yMaxLoc * h)),
+    xmax: Math.max(0, Math.min(1, bande.x0 + xMaxLoc * l)),
+  }
+}
+
+function deplier(court: any, langue: Langue, lieux: string[] = [], bande?: BandeRayon): any {
   // Le modèle a répondu dans l'ancien format : on le rend tel quel.
   if (court && Array.isArray(court.wines)) return court
   const vins = (Array.isArray(court?.v) ? court.v : []).filter((w: any) => w && typeof w.n === 'string' && w.n.trim())
@@ -659,6 +750,10 @@ function deplier(court: any, langue: Langue, lieux: string[] = []): any {
       const type = TYPES[String(w.t ?? '').toLowerCase()] ?? 'red'
       const blancOuBulles = type !== 'red'
       const millesime = Number.isInteger(w.y) ? w.y : null
+      const prixBouteille = nombre(w.b)
+      const prixOriginal = nombre(w.ob)
+      const boite = boiteReprojetee(w.bb, bande)
+      const facings = Number.isInteger(w.fc) && w.fc >= 1 && w.fc <= 20 ? w.fc : 1
       return {
         // Le millésime recopié à la fin du nom (« Camins del Priorat 2021 ») s'afficherait deux fois.
         name: millesime ? w.n.trim().replace(new RegExp(`[\\s,–—-]+${millesime}$`), '') || w.n.trim() : w.n.trim(),
@@ -669,8 +764,8 @@ function deplier(court: any, langue: Langue, lieux: string[] = []): any {
         region: w.rg ?? null,
         country: w.co ?? null,
         grapes: Array.isArray(w.g) ? w.g.filter((x: unknown) => typeof x === 'string') : [],
-        bottle_price: nombre(w.b),
-        bottle_ml: nombre(w.b) !== null ? contenance(w.ml) : null,
+        bottle_price: prixBouteille,
+        bottle_ml: prixBouteille !== null ? contenance(w.ml) : null,
         glass_prices: Array.isArray(w.gl)
           ? w.gl.filter((x: any) => Array.isArray(x) && nombre(x[1]) !== null)
               .map((x: any) => ({ format: String(x[0] ?? ''), price: nombre(x[1]) }))
@@ -695,6 +790,13 @@ function deplier(court: any, langue: Langue, lieux: string[] = []): any {
         is_deal: bonsPlans.has(i),
         deal_reason: bonsPlans.has(i) ? w.dr.trim() : null,
         estimated_retail_price: null,
+        ...(prixOriginal !== null && (prixBouteille === null || prixOriginal > prixBouteille)
+          ? { original_price: prixOriginal }
+          : {}),
+        ...(typeof w.pr === 'string' && w.pr.trim() ? { promo_label: w.pr.trim().slice(0, 40) } : {}),
+        ...(boite ? { box_2d: boite, photo_index: bande?.photoIndex ?? 0 } : (bande ? { photo_index: bande.photoIndex } : {})),
+        ...(facings > 1 ? { facings } : {}),
+        ...(w.mdd === 1 || w.mdd === true ? { is_private_label: true } : {}),
       }
     }),
   }
@@ -730,12 +832,65 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    const r = config.modeles_ia?.scan_carte
+    const r = mode === 'rayon'
+      ? (config.modeles_ia?.scan_rayon ?? config.modeles_ia?.scan_carte)
+      : config.modeles_ia?.scan_carte
     const reglage: Reglage = r && typeof r.modele === 'string'
       ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
       : REGLAGE_PAR_DEFAUT
 
     const langue = langueDe(languageCode)
+
+    // Mode « rayon » : jusqu'à 6 bandes horizontales lues en parallèle dans UN seul appel (et un seul quota),
+    // puis reprojetées en coordonnées complètes [0..1] de chaque photo source.
+    if (mode === 'rayon') {
+      const bandes = bandesDe(body.bandes, imageParts.length)
+      const promptRayon = consigneRayon(langue)
+      const appels = await Promise.allSettled(imageParts.map(async (part, idx) => {
+        const appel = await appelerGemini(apiKey, reglage, (niveau) => ({
+          contents: [{ role: 'user', parts: [part, { text: promptRayon }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            ...(niveau ? { thinkingConfig: { thinkingLevel: niveau } } : {}),
+          },
+        }), DELAI_PAR_MODELE_MS, (data) => {
+          try { lireJson(texteDeLaReponse(data)); return true } catch { return false }
+        })
+        const resultat = lireJson(texteDeLaReponse(appel.data) || '{}')
+        const deplie = deplier(resultat, langue, [], bandes[idx])
+        return { deplie, modele: appel.modele, reflexion: appel.reflexion, usage: appel.data.usageMetadata ?? null }
+      }))
+      const reussis = appels
+        .filter((a): a is PromiseFulfilledResult<any> => a.status === 'fulfilled')
+        .map((a) => a.value)
+      if (reussis.length === 0) {
+        const premiere = appels.find((a): a is PromiseRejectedResult => a.status === 'rejected')
+        throw new ErreurDeLecture(premiere?.reason instanceof Error ? premiere.reason.message : 'rayon_illisible')
+      }
+      const vins = reussis.flatMap((x) => Array.isArray(x.deplie.wines) ? x.deplie.wines : [])
+      const nomMagasin = reussis.map((x) => x.deplie.restaurant_name).find((s) => typeof s === 'string' && s.trim()) ?? null
+      const devise = reussis.map((x) => x.deplie.currency).find((s) => typeof s === 'string' && s.trim()) ?? null
+      const couts = reussis.map((x) => ({
+        fonction: 'rayon_scan_vision',
+        modele: x.modele,
+        usageMetadata: x.usage,
+        recherche: false,
+        reflexion: x.reflexion,
+      }))
+      return reponse({
+        restaurant_name: nomMagasin,
+        lieu_reconnu: null,
+        currency: devise,
+        wines: vins,
+        bandes_lues: reussis.length,
+        bandes_totales: imageParts.length,
+        mode,
+        modele: reussis[0].modele,
+        usageMetadata: reussis[0].usage,
+        couts,
+      })
+    }
+
     const contents = [{ role: 'user', parts: [...imageParts, { text: consigne(langue, mode, lieux) }] }]
     const appel = await appelerGemini(apiKey, reglage, (niveau) => ({
       contents,

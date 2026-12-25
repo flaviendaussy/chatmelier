@@ -23,6 +23,8 @@ import '../../menu_scan/data/recent_menus_store.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../menu_scan/presentation/cartes_deja_lues.dart';
 import '../../menu_scan/presentation/join_table_sheet.dart';
+import '../../rayon_scan/data/rayons_recents_store.dart';
+import '../../rayon_scan/domain/rayon_scanne.dart';
 import '../../notifications/presentation/noter_une_invitation.dart';
 import '../../prise_en_main/presentation/cibles_du_projecteur.dart';
 
@@ -42,6 +44,10 @@ class CeSoirScreen extends ConsumerWidget {
     // La carte de ce soir se rouvre d'ici ; les plus anciennes, sous « Une carte des vins ».
     final carteDuSoir = (ref.watch(recentMenusProvider).valueOrNull ?? const <ScannedMenu>[])
         .where((c) => DateTime.now().difference(c.scannedAt) < const Duration(hours: 18))
+        .firstOrNull;
+    // Un rayon scanné dans les 4 dernières heures (en magasin) se rouvre sans rescanner.
+    final rayonRecent = (ref.watch(rayonsRecentsProvider).valueOrNull ?? const <RayonScanne>[])
+        .where((r) => DateTime.now().difference(r.scanneLe) < const Duration(hours: 4))
         .firstOrNull;
     // Les vins qu'un ami nous invite à noter, et pas encore notés : en tête de l'écran, pas
     // seulement dans la boîte (Flavien, 22/10 : « la notif doit être inratable »).
@@ -98,6 +104,20 @@ class CeSoirScreen extends ConsumerWidget {
                     sousTitre: CartesDejaLues.detail(carteDuSoir),
                     fond: isDark ? const Color(0xFF1F2A2A) : const Color(0xFFE8F4F2),
                     onTap: () => context.push('/scan/menu/result', extra: carteDuSoir),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (rayonRecent != null) ...[
+                  _Ligne(
+                    key: const ValueKey('rouvrir-le-rayon'),
+                    icone: Icons.storefront_outlined,
+                    couleur: accentLisible(context, const Color(0xFFC9A84C)),
+                    titre: rayonRecent.nomMagasin != null && rayonRecent.nomMagasin!.trim().isNotEmpty
+                        ? tr('Rouvrir le rayon « {m} »', 'Reopen “{m}” shelf', {'m': rayonRecent.nomMagasin!})
+                        : tr('Rouvrir le rayon scanné', 'Reopen scanned shelf'),
+                    sousTitre: tr('{n} vins analysés', '{n} wines analyzed', {'n': rayonRecent.bouteilles.length}),
+                    fond: isDark ? const Color(0xFF28231B) : const Color(0xFFFAF4E4),
+                    onTap: () => context.push('/scan/rayon/result', extra: rayonRecent),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -166,7 +186,17 @@ class CeSoirScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 10),
+                _Ligne(
+                  key: const ValueKey('scanner-un-rayon'),
+                  icone: Icons.storefront_outlined,
+                  couleur: accentLisible(context, _bordeaux),
+                  titre: tr('Un rayon', 'A wine aisle'),
+                  sousTitre: tr('supermarché, caviste — photo d\'étagère', 'supermarket, wine shop — shelf photo'),
+                  fond: isDark ? const Color(0xFF231D22) : const Color(0xFFFAF6F1),
+                  onTap: () => context.push('/scan/rayon'),
+                ),
+                const SizedBox(height: 18),
                 _Titre(tr('À la maison', 'At home')),
                 if (caveVide)
                   _Ligne(

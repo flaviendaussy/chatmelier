@@ -46,7 +46,7 @@ void main() {
     final ouvertes = <String>[];
     final routeur = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => const CeSoirScreen()),
-      for (final chemin in ['/recherche', '/scan', '/scan/menu', '/scan/menu/result', '/checkout', '/friends'])
+      for (final chemin in ['/recherche', '/scan', '/scan/menu', '/scan/menu/result', '/scan/rayon', '/scan/rayon/result', '/checkout', '/friends'])
         GoRoute(path: chemin, builder: (_, etat) {
           ouvertes.add([etat.uri, if (etat.extra case final ScannedMenu c) c.restaurantName].join(' '));
           return const Scaffold(body: Text('Ailleurs'));
@@ -112,6 +112,7 @@ void main() {
       ('Un vin, un domaine, un cépage…', '/recherche'),
       ('Une bouteille', '/scan?mode=consulter'),
       ('Une carte des vins', '/scan/menu'),
+      ('Un rayon', '/scan/rayon'),
       ('Ouvrir', '/checkout'),
       ('Amis & proches', '/friends'),
     ]) {

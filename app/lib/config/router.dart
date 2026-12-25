@@ -40,6 +40,9 @@ import '../features/menu_scan/domain/menu_wine.dart';
 import '../features/menu_scan/presentation/menu_photo_capture_screen.dart';
 import '../features/menu_scan/presentation/enriched_menu_screen.dart';
 import '../features/menu_scan/presentation/menu_table_consensus_guest_screen.dart';
+import '../features/rayon_scan/domain/rayon_scanne.dart';
+import '../features/rayon_scan/presentation/rayon_augmente_screen.dart';
+import '../features/rayon_scan/presentation/rayon_capture_screen.dart';
 import '../shared/widgets/adaptive_app_shell.dart';
 import '../shared/providers/supabase_provider.dart';
 
@@ -291,6 +294,27 @@ final routerProvider = Provider<GoRouter>((ref) {
             }
           }
           return const DerniereCarteOuScan();
+        },
+      ),
+
+      // Scan d'un rayon de supermarché / caviste (V1 Rayon Augmenté)
+      GoRoute(
+        path: '/scan/rayon',
+        builder: (context, state) => const RayonCaptureScreen(),
+      ),
+      GoRoute(
+        path: '/scan/rayon/result',
+        builder: (context, state) {
+          final extra = state.extra;
+          if (extra is RayonScanne) return RayonAugmenteScreen(rayon: extra);
+          if (extra is Map) {
+            try {
+              return RayonAugmenteScreen(rayon: RayonScanne.fromJson(carteDepuisExtra(extra)));
+            } catch (_) {
+              return const DernierRayonOuScan();
+            }
+          }
+          return const DernierRayonOuScan();
         },
       ),
 

@@ -1,0 +1,378 @@
+import 'dart:math' as math;
+import 'dart:ui' show Offset, Rect;
+
+import '../../cellar/domain/wine.dart';
+import '../../envies/domain/envie_vin.dart';
+import '../../menu_scan/domain/menu_wine.dart';
+import '../../scan/domain/scan_result.dart';
+
+/// Position normalisée [0..1] d'une bouteille sur la photo du rayon (et futur ancrage V2/V3 AR).
+class BoiteBouteille {
+  final double ymin;
+  final double xmin;
+  final double ymax;
+  final double xmax;
+
+  const BoiteBouteille({
+    required this.ymin,
+    required this.xmin,
+    required this.ymax,
+    required this.xmax,
+  });
+
+  double get largeur => (xmax - xmin).clamp(0.0, 1.0);
+  double get hauteur => (ymax - ymin).clamp(0.0, 1.0);
+  double get aire => largeur * hauteur;
+
+  /// Point d'ancrage idéal sur l'étiquette (légèrement au-dessus du centre pour rester lisible).
+  Offset get centre => Offset((xmin + xmax) / 2, ymin + hauteur * 0.45);
+
+  Rect versRect(double largeurPhoto, double hauteurPhoto) => Rect.fromLTRB(
+        xmin * largeurPhoto,
+        ymin * hauteurPhoto,
+        xmax * largeurPhoto,
+        ymax * hauteurPhoto,
+      );
+
+  /// Intersection-over-Union avec une autre boîte (utilisé pour dédupliquer les bandes).
+  double iou(BoiteBouteille autre) {
+    final interX0 = math.max(xmin, autre.xmin);
+    final interY0 = math.max(ymin, autre.ymin);
+    final interX1 = math.min(xmax, autre.xmax);
+    final interY1 = math.min(ymax, autre.ymax);
+    final interW = math.max(0.0, interX1 - interX0);
+    final interH = math.max(0.0, interY1 - interY0);
+    final inter = interW * interH;
+    if (inter <= 0) return 0;
+    final union = aire + autre.aire - inter;
+    return union <= 0 ? 0 : inter / union;
+  }
+
+  /// Union englobante de deux boîtes (utile quand deux bandes ou deux facings fusionnent).
+  BoiteBouteille unir(BoiteBouteille autre) => BoiteBouteille(
+        ymin: math.min(ymin, autre.ymin),
+        xmin: math.min(xmin, autre.xmin),
+        ymax: math.max(ymax, autre.ymax),
+        xmax: math.max(xmax, autre.xmax),
+      );
+
+  /// Reprojette une boîte locale [0..1] d'une bande [y0..y1, x0..x1] dans la photo entière.
+  BoiteBouteille reprojeterDepuisBande({
+    required double y0,
+    required double y1,
+    double x0 = 0.0,
+    double x1 = 1.0,
+  }) {
+    final h = (y1 - y0).clamp(0.01, 1.0);
+    final l = (x1 - x0).clamp(0.01, 1.0);
+    return BoiteBouteille(
+      ymin: (y0 + ymin * h).clamp(0.0, 1.0),
+      xmin: (x0 + xmin * l).clamp(0.0, 1.0),
+      ymax: (y0 + ymax * h).clamp(0.0, 1.0),
+      xmax: (x0 + xmax * l).clamp(0.0, 1.0),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'ymin': ymin,
+        'xmin': xmin,
+        'ymax': ymax,
+        'xmax': xmax,
+      };
+
+  static BoiteBouteille? fromJson(Object? raw) {
+    if (raw is Map) {
+      final y0 = (raw['ymin'] as num?)?.toDouble();
+      final x0 = (raw['xmin'] as num?)?.toDouble();
+      final y1 = (raw['ymax'] as num?)?.toDouble();
+      final x1 = (raw['xmax'] as num?)?.toDouble();
+      if (y0 == null || x0 == null || y1 == null || x1 == null) return null;
+      return BoiteBouteille(
+        ymin: math.min(y0, y1).clamp(0.0, 1.0),
+        xmin: math.min(x0, x1).clamp(0.0, 1.0),
+        ymax: math.max(y0, y1).clamp(0.0, 1.0),
+        xmax: math.max(x0, x1).clamp(0.0, 1.0),
+      );
+    }
+    if (raw is List && raw.length == 4) {
+      final vals = [for (final v in raw) (v as num?)?.toDouble()];
+      if (vals.any((v) => v == null)) return null;
+      final nums = vals.cast<double>();
+      final scale = nums.reduce(math.max) > 1.5 ? 1000.0 : 1.0;
+      return BoiteBouteille(
+        ymin: math.min(nums[0] / scale, nums[2] / scale).clamp(0.0, 1.0),
+        xmin: math.min(nums[1] / scale, nums[3] / scale).clamp(0.0, 1.0),
+        ymax: math.max(nums[0] / scale, nums[2] / scale).clamp(0.0, 1.0),
+        xmax: math.max(nums[1] / scale, nums[3] / scale).clamp(0.0, 1.0),
+      );
+    }
+    return null;
+  }
+}
+
+/// Statut d'apogée calculé localement pour une bouteille en rayon.
+enum StatutApogeeRayon {
+  pretCeSoir,
+  apogee,
+  aEncaver,
+  aOuvrirVite,
+  inconnu,
+}
+
+class InfoApogeeRayon {
+  final StatutApogeeRayon statut;
+  final int? debut;
+  final int? picDebut;
+  final int? picFin;
+  final int? fin;
+
+  const InfoApogeeRayon({
+    required this.statut,
+    this.debut,
+    this.picDebut,
+    this.picFin,
+    this.fin,
+  });
+
+  bool get estPretPourCeSoir =>
+      statut == StatutApogeeRayon.pretCeSoir ||
+      statut == StatutApogeeRayon.apogee ||
+      statut == StatutApogeeRayon.aOuvrirVite;
+
+  String? get plage => debut != null && fin != null ? '$debut–$fin' : null;
+}
+
+/// Une bouteille (ou un bloc de facings identiques) repérée dans un rayon.
+class BouteilleEnRayon {
+  final MenuWine vin;
+  final int photoIndex;
+  final BoiteBouteille? boite;
+  final double? prixBarre;
+  final String? mentionPromo;
+  final int nbFacings;
+  final bool estMarqueDistributeur;
+
+  // Enrichissements 100 % locaux (calculés à la volée par EnrichisseurRayon)
+  final InfoApogeeRayon? apogee;
+  final bool estDomaineIdentifie;
+  final String? ficheDomaineId;
+  final String? ficheTerroirId;
+  final EnvieVin? envie;
+  final double? scoreAccordPlat;
+  final String? raisonAccordPlat;
+
+  const BouteilleEnRayon({
+    required this.vin,
+    this.photoIndex = 0,
+    this.boite,
+    this.prixBarre,
+    this.mentionPromo,
+    this.nbFacings = 1,
+    this.estMarqueDistributeur = false,
+    this.apogee,
+    this.estDomaineIdentifie = false,
+    this.ficheDomaineId,
+    this.ficheTerroirId,
+    this.envie,
+    this.scoreAccordPlat,
+    this.raisonAccordPlat,
+  });
+
+  bool get aUnePromo {
+    if ((mentionPromo ?? '').trim().isNotEmpty) return true;
+    final p = vin.bottlePrice;
+    final ob = prixBarre;
+    return p != null && ob != null && ob > p;
+  }
+
+  /// Pourcentage de réduction calculé si prix barré et prix promo sont tous deux lus.
+  int? get pourcentagePromo {
+    final p = vin.bottlePrice;
+    final ob = prixBarre;
+    if (p == null || ob == null || ob <= p || ob <= 0) return null;
+    return ((ob - p) / ob * 100).round().clamp(1, 95);
+  }
+
+  /// Libellé promo court pour les bulles (« -25 % » ou la mention du rayon).
+  String? get badgePromoCourt {
+    final pct = pourcentagePromo;
+    if (pct != null) return '-$pct %';
+    final m = mentionPromo?.trim();
+    if (m != null && m.isNotEmpty) return m;
+    return null;
+  }
+
+  BouteilleEnRayon copyWith({
+    MenuWine? vin,
+    int? photoIndex,
+    BoiteBouteille? boite,
+    double? prixBarre,
+    String? mentionPromo,
+    int? nbFacings,
+    bool? estMarqueDistributeur,
+    InfoApogeeRayon? apogee,
+    bool? estDomaineIdentifie,
+    String? ficheDomaineId,
+    String? ficheTerroirId,
+    EnvieVin? envie,
+    bool effacerEnvie = false,
+    double? scoreAccordPlat,
+    String? raisonAccordPlat,
+    bool effacerAccord = false,
+  }) =>
+      BouteilleEnRayon(
+        vin: vin ?? this.vin,
+        photoIndex: photoIndex ?? this.photoIndex,
+        boite: boite ?? this.boite,
+        prixBarre: prixBarre ?? this.prixBarre,
+        mentionPromo: mentionPromo ?? this.mentionPromo,
+        nbFacings: nbFacings ?? this.nbFacings,
+        estMarqueDistributeur: estMarqueDistributeur ?? this.estMarqueDistributeur,
+        apogee: apogee ?? this.apogee,
+        estDomaineIdentifie: estDomaineIdentifie ?? this.estDomaineIdentifie,
+        ficheDomaineId: ficheDomaineId ?? this.ficheDomaineId,
+        ficheTerroirId: ficheTerroirId ?? this.ficheTerroirId,
+        envie: effacerEnvie ? null : (envie ?? this.envie),
+        scoreAccordPlat: effacerAccord ? null : (scoreAccordPlat ?? this.scoreAccordPlat),
+        raisonAccordPlat: effacerAccord ? null : (raisonAccordPlat ?? this.raisonAccordPlat),
+      );
+
+  /// Convertit vers [ScanResult] pour ouvrir `/review` (cave) ou `/scan/deguster` sans nouvel appel IA.
+  ScanResult versScanResult() => ScanResult(
+        name: vin.name,
+        producer: vin.producer.trim().isEmpty ? null : vin.producer.trim(),
+        vintage: vin.vintage,
+        wineType: vin.wineType,
+        country: vin.country ?? '',
+        region: vin.region ?? '',
+        appellation: vin.appellation,
+        grapes: [for (final g in vin.grapes) Grape(name: g)],
+        idealDrinkingStart: apogee?.debut,
+        idealDrinkingEnd: apogee?.fin,
+        peakDrinkingStart: apogee?.picDebut,
+        peakDrinkingEnd: apogee?.picFin,
+        foodPairings: vin.foodPairings,
+        summary: (vin.sommelierComment ?? '').trim().isEmpty ? null : vin.sommelierComment,
+        estimatedMarketValue: vin.bottlePrice,
+        estimatedValueCurrency: vin.devise ?? 'EUR',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'vin': vin.toJson(),
+        'photoIndex': photoIndex,
+        if (boite != null) 'boite': boite!.toJson(),
+        if (prixBarre != null) 'prixBarre': prixBarre,
+        if (mentionPromo != null) 'mentionPromo': mentionPromo,
+        'nbFacings': nbFacings,
+        'estMarqueDistributeur': estMarqueDistributeur,
+      };
+
+  factory BouteilleEnRayon.fromJson(Map<String, dynamic> json) => BouteilleEnRayon(
+        vin: MenuWine.fromJson(Map<String, dynamic>.from(json['vin'] as Map)),
+        photoIndex: (json['photoIndex'] as num?)?.toInt() ?? 0,
+        boite: BoiteBouteille.fromJson(json['boite']),
+        prixBarre: (json['prixBarre'] as num?)?.toDouble(),
+        mentionPromo: json['mentionPromo']?.toString(),
+        nbFacings: (json['nbFacings'] as num?)?.toInt() ?? 1,
+        estMarqueDistributeur: json['estMarqueDistributeur'] == true,
+      );
+}
+
+/// Métadonnées d'une photo source du rayon (chemin local conservé pour réouverture).
+class PhotoDuRayon {
+  final int index;
+  final String cheminLocal;
+  final int largeur;
+  final int hauteur;
+
+  const PhotoDuRayon({
+    required this.index,
+    required this.cheminLocal,
+    required this.largeur,
+    required this.hauteur,
+  });
+
+  double get ratio => hauteur > 0 ? largeur / hauteur : 0.75;
+
+  Map<String, dynamic> toJson() => {
+        'index': index,
+        'cheminLocal': cheminLocal,
+        'largeur': largeur,
+        'hauteur': hauteur,
+      };
+
+  factory PhotoDuRayon.fromJson(Map<String, dynamic> json) => PhotoDuRayon(
+        index: (json['index'] as num?)?.toInt() ?? 0,
+        cheminLocal: (json['cheminLocal'] ?? '').toString(),
+        largeur: (json['largeur'] as num?)?.toInt() ?? 1080,
+        hauteur: (json['hauteur'] as num?)?.toInt() ?? 1440,
+      );
+}
+
+/// Résultat complet d'un scan de rayon (1 à 3 photos en V1 ; extensible aux keyframes V2 et AR V3).
+class RayonScanne {
+  final String id;
+  final String? nomMagasin;
+  final DateTime scanneLe;
+  final String? devise;
+  final List<PhotoDuRayon> photos;
+  final List<BouteilleEnRayon> bouteilles;
+  final String? platInitial;
+  final double? budgetMaxInitial;
+
+  const RayonScanne({
+    required this.id,
+    this.nomMagasin,
+    required this.scanneLe,
+    this.devise,
+    required this.photos,
+    required this.bouteilles,
+    this.platInitial,
+    this.budgetMaxInitial,
+  });
+
+  RayonScanne copyWith({
+    String? nomMagasin,
+    List<BouteilleEnRayon>? bouteilles,
+    String? platInitial,
+    double? budgetMaxInitial,
+  }) =>
+      RayonScanne(
+        id: id,
+        nomMagasin: nomMagasin ?? this.nomMagasin,
+        scanneLe: scanneLe,
+        devise: devise,
+        photos: photos,
+        bouteilles: bouteilles ?? this.bouteilles,
+        platInitial: platInitial ?? this.platInitial,
+        budgetMaxInitial: budgetMaxInitial ?? this.budgetMaxInitial,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        if (nomMagasin != null) 'nomMagasin': nomMagasin,
+        'scanneLe': scanneLe.toIso8601String(),
+        if (devise != null) 'devise': devise,
+        'photos': [for (final p in photos) p.toJson()],
+        'bouteilles': [for (final b in bouteilles) b.toJson()],
+        if (platInitial != null) 'platInitial': platInitial,
+        if (budgetMaxInitial != null) 'budgetMaxInitial': budgetMaxInitial,
+      };
+
+  factory RayonScanne.fromJson(Map<String, dynamic> json) => RayonScanne(
+        id: (json['id'] ?? '').toString(),
+        nomMagasin: json['nomMagasin']?.toString(),
+        scanneLe: DateTime.tryParse('${json['scanneLe'] ?? ''}') ?? DateTime.now(),
+        devise: json['devise']?.toString(),
+        photos: [
+          for (final p in (json['photos'] as List? ?? const []))
+            if (p is Map) PhotoDuRayon.fromJson(Map<String, dynamic>.from(p)),
+        ],
+        bouteilles: [
+          for (final b in (json['bouteilles'] as List? ?? const []))
+            if (b is Map) BouteilleEnRayon.fromJson(Map<String, dynamic>.from(b)),
+        ],
+        platInitial: json['platInitial']?.toString(),
+        budgetMaxInitial: (json['budgetMaxInitial'] as num?)?.toDouble(),
+      );
+}

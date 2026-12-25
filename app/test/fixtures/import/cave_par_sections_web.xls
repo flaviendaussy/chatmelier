@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+	
+	<meta http-equiv="content-type" content="text/html; charset=utf-8"/>
+	<title></title>
+	<meta name="generator" content="LibreOffice 26.2.7.3 (Linux)"/>
+	<meta name="created" content="00:00:00"/>
+	<meta name="changed" content="00:00:00"/>
+	<meta name="AppVersion" content="15.0000"/>
+	
+	<style type="text/css">
+		body,div,table,thead,tbody,tfoot,tr,th,td,p { font-family:"Arial"; font-size:x-small }
+		a.comment-indicator:hover + comment { background:#ffd; position:absolute; display:block; border:1px solid black; padding:0.5em;  } 
+		a.comment-indicator { background:red; display:inline-block; border:1px solid black; width:0.5em; height:0.5em;  } 
+		comment { display:none;  } 
+	</style>
+	
+</head>
+
+<body>
+<hr>
+	<p><center>
+		<h1>Résumé</h1>
+		<A HREF="#table0">Feuille1</A><br>
+		<A HREF="#table1">Bues</A><br>
+		
+	</center></p>
+<hr>
+<A NAME="table0"><h1>Feuille 1: <em>Feuille1</em></h1></A>
+<table cellspacing="0" border="0">
+	<colgroup span="5" width="85"></colgroup>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Appellation&quot;}"><b><font color="#FFFFFF">Appellation</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Château \/ Domaine&quot;}"><b><font color="#FFFFFF">Château / Domaine</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Année&quot;}"><b><font color="#FFFFFF">Année</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Nb bouteilles&quot;}"><b><font color="#FFFFFF">Nb bouteilles</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;A boire&quot;}"><b><font color="#FFFFFF">A boire</font></b></td>
+	</tr>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;VINS ROUGES&quot;}"><b><font color="#FFFFFF">VINS ROUGES</font></b></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;BORDEAUX&quot;}"><b><font color="#FFFFFF">BORDEAUX</font></b></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" rowspan=3 height="51" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Pauillac&quot;}">Pauillac</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;CH. LYNCH BAGES&quot;}">CH. LYNCH BAGES</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2009" sdnum="1036;">2009</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="6" sdnum="1036;">6</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;2020-2040&quot;}">2020-2040</td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Ch. Pontet-Canet&quot;}">Ch. Pontet-Canet</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2010" sdnum="1036;">2010</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="3" sdnum="1036;">3</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;2022-2045&quot;}">2022-2045</td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Ch. Batailley&quot;}">Ch. Batailley</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;05&quot;}">05</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1" sdnum="1036;">1</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;St Emilion GC&quot;}">St Emilion GC</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;CH. FIGEAC&quot;}">CH. FIGEAC</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1998" sdnum="1036;">1998</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2" sdnum="1036;">2</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;avant 2030&quot;}">avant 2030</td>
+	</tr>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;BOURGOGNE&quot;}"><b><font color="#FFFFFF">BOURGOGNE</font></b></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Gevrey-Chambertin&quot;}">Gevrey-Chambertin</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Dom. Armand Rousseau&quot;}">Dom. Armand Rousseau</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2012" sdnum="1036;">2012</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1" sdnum="1036;">1</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2014" sdnum="1036;">2014</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2" sdnum="1036;">2</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2015" sdnum="1036;">2015</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1" sdnum="1036;">1</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Appellation&quot;}"><b><font color="#FFFFFF">Appellation</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Château \/ Domaine&quot;}"><b><font color="#FFFFFF">Château / Domaine</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Année&quot;}"><b><font color="#FFFFFF">Année</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Nb bouteilles&quot;}"><b><font color="#FFFFFF">Nb bouteilles</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;A boire&quot;}"><b><font color="#FFFFFF">A boire</font></b></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Pommard&quot;}">Pommard</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Domaine de Courcel&quot;}">Domaine de Courcel</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2010" sdnum="1036;">2010</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="3" sdnum="1036;">3</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;VINS BLANCS&quot;}"><b><font color="#FFFFFF">VINS BLANCS</font></b></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Chablis Grand Cru Les Clos&quot;}">Chablis Grand Cru Les Clos</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Domaine William Fèvre&quot;}">Domaine William Fèvre</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2014" sdnum="1036;">2014</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="4" sdnum="1036;">4</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Sancerre&quot;}">Sancerre</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Domaine Vacheron&quot;}">Domaine Vacheron</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2019" sdnum="1036;">2019</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="6" sdnum="1036;">6</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Condrieu&quot;}">Condrieu</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Georges Vernay&quot;}">Georges Vernay</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2018" sdnum="1036;">2018</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2" sdnum="1036;">2</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Sous-total&quot;}">Sous-total</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="12" sdnum="1036;">12</td>
+		<td align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;&quot;}"><br></td>
+	</tr>
+</table>
+<!-- ************************************************************************** -->
+<hr>
+<A NAME="table1"><h1>Feuille 2: <em>Bues</em></h1></A>
+<table cellspacing="0" border="0">
+	<colgroup span="4" width="85"></colgroup>
+	<tr>
+		<td height="17" align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Appellation&quot;}"><b><font color="#FFFFFF">Appellation</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Château \/ Domaine&quot;}"><b><font color="#FFFFFF">Château / Domaine</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Année&quot;}"><b><font color="#FFFFFF">Année</font></b></td>
+		<td align="left" valign=bottom bgcolor="#8B1E3F" data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Nb bouteilles&quot;}"><b><font color="#FFFFFF">Nb bouteilles</font></b></td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Margaux&quot;}">Margaux</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Château Palmer&quot;}">Château Palmer</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1996" sdnum="1036;">1996</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1" sdnum="1036;">1</td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Pomerol&quot;}">Pomerol</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Château Gazin&quot;}">Château Gazin</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2000" sdnum="1036;">2000</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2" sdnum="1036;">2</td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Fleurie&quot;}">Fleurie</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Domaine de la Madone&quot;}">Domaine de la Madone</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2015" sdnum="1036;">2015</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="3" sdnum="1036;">3</td>
+	</tr>
+	<tr>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" height="17" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Chinon&quot;}">Chinon</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="left" valign=bottom data-sheets-value="{ &quot;1&quot;: 2, &quot;2&quot;: &quot;Domaine Bernard Baudry&quot;}">Domaine Bernard Baudry</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="2012" sdnum="1036;">2012</td>
+		<td style="border-top: 1px solid #999999; border-bottom: 1px solid #999999; border-left: 1px solid #999999; border-right: 1px solid #999999" align="right" valign=bottom sdval="1" sdnum="1036;">1</td>
+	</tr>
+</table>
+<!-- ************************************************************************** -->
+</body>
+
+</html>

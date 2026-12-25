@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../shared/utils/accent_lisible.dart';
 import '../../../../shared/utils/langue.dart';
+import 'accord_de_l_extrait.dart';
 import 'imports_precedents.dart';
 
 /// Avant de choisir une liste : d'où elle peut venir, et les imports ratés à retirer d'abord.
@@ -87,11 +88,12 @@ class AccueilDeLImport extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                tr('Avec Google Sheets : Fichier, Télécharger, Microsoft Excel. Votre liste est lue sur votre appareil.',
-                    'With Google Sheets: File, Download, Microsoft Excel. Your list is read on your device.'),
+                tr('Avec Google Sheets : Fichier, Télécharger, Microsoft Excel.', 'With Google Sheets: File, Download, Microsoft Excel.'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(color: gris, height: 1.4),
               ),
+              const SizedBox(height: 22),
+              const AccordDeLExtrait(),
               ImportsPrecedents(cellarId: cellarId, rates: false),
             ],
           ),

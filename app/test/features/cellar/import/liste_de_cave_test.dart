@@ -85,6 +85,54 @@ void main() {
     });
   });
 
+  group('Ce qui accompagne une cave n\'entre pas en cave', () {
+    FeuilleLue feuille(String nom, List<List<String>> lignes) =>
+        FeuilleLue(nom, [for (final (i, l) in lignes.indexed) LigneLue(i + 1, l)]);
+    final cave = feuille('Cave', [
+      ['Vin', 'Millésime', 'Quantité'],
+      ['Château Talbot', '2010', '3'],
+      ['Domaine Tempier Bandol', '2019', '6'],
+      ['Chablis Fèvre', '2021', '2'],
+    ]);
+    final blancs = feuille('Autres', [['Chablis'], ['Meursault'], ['Sancerre'], ['Condrieu']]);
+    final autour = [
+      feuille('Achats', [
+        ['Nom', 'Téléphone', 'Adresse', 'E-mail'],
+        ['Cave Dupont', '01 02 03 04 05', '12 rue de la Paix, Lyon', 'jean@exemple.fr'],
+        ['Vinothèque des Halles', '04 05 06 07 08', '3 place du Marché', 'halles@exemple.fr'],
+        ['Jean Martin', '06 11 22 33 44', 'Impasse du Moulin', 'jm@exemple.fr'],
+      ]),
+      feuille('À lire', [
+        ['Mode d\'emploi'],
+        ['Remplissez une ligne par vin.'],
+        ['Les colonnes grises se calculent toutes seules.'],
+        ['Contact : jean@exemple.fr'],
+      ]),
+      // Des domaines, mais ce sont leurs adresses.
+      feuille('Vignerons', [
+        ['Domaine', 'Village', 'Téléphone'],
+        ['Domaine Tempier', 'Le Castellet', '04 94 00 00 00'],
+        ['Domaine Huet', 'Vouvray', '02 47 00 00 00'],
+        ['Domaine Raveneau', 'Chablis', '03 86 00 00 00'],
+      ]),
+    ];
+
+    test('des adresses, un mode d\'emploi, un carnet de vignerons attendent qu\'on les choisisse', () {
+      final lues = {for (final f in ListeDeCave.comprendre([cave, blancs, ...autour])) f.nom: f.aPart};
+      expect(lues, {
+        'Cave': null,
+        'Autres': null,
+        for (final f in autour) f.nom: FeuilleAPart.pasDesVins,
+      });
+    });
+
+    test('seule, une liste où l\'app ne reconnaît rien est montrée quand même', () {
+      for (final f in autour) {
+        expect(ListeDeCave.comprendre([f]).single.aPart, isNull, reason: f.nom);
+      }
+    });
+  });
+
   group('Un classeur comme à la maison', () {
     late final feuilles = {for (final f in comprendre('cave_melangee.xlsx')) f.nom: f};
 

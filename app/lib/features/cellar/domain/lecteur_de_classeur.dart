@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:xml/xml.dart' show XmlDefaultEntityMapping;
 import 'package:xml/xml_events.dart';
 
 /// Une ligne d'une feuille : son numéro dans le fichier, et chaque case à sa place, même vide.
@@ -39,7 +40,8 @@ typedef _Style = ({bool date, String monnaie, bool barre});
 /// Pourquoi un fichier ne se lit pas : l'écran le dit, avec ce qu'il faut faire.
 enum FichierRefuse implements Exception { vide, motDePasse, ancienExcel, numbers, archive, pdf, inconnu }
 
-/// Lit un tableur sans rien deviner : Excel (.xlsx), LibreOffice (.ods), CSV, texte.
+/// Lit un tableur sans rien deviner : Excel (.xlsx, et les « .xls » qui sont une page web ou le XML de 2003), LibreOffice
+/// (.ods), CSV, texte.
 ///
 /// Le 24/12, un testeur a importé sa cave et reçu 173 « Unknown Wine ID 38-263 ». Ses vins n'y étaient pour
 /// rien : l'ancien lecteur ne reconnaissait une case de texte que si le fichier n'avait aucune mise en forme.
@@ -61,6 +63,9 @@ class LecteurDeClasseur {
     return feuilles;
   }
 
+  /// Un fichier d'un seul tableau lui donne son nom : « Mes blancs.csv » en dit la couleur.
+  static String nomDeLaListe(String nomDuFichier) => nomDuFichier.replaceFirst(RegExp(r'\.[A-Za-z0-9]{1,5}$'), '');
+
   static List<FeuilleLue> _feuilles(Uint8List octets, String nomDuFichier) {
     bool commence(List<int> marque) =>
         octets.length >= marque.length && [for (var i = 0; i < marque.length; i++) octets[i] == marque[i]].every((x) => x);
@@ -75,8 +80,13 @@ class LecteurDeClasseur {
     if (commence(const [0xFF, 0xD8, 0xFF]) || commence(const [0x89, 0x50, 0x4E, 0x47])) throw FichierRefuse.inconnu;
 
     final texte = decoderTexte(octets);
-    if (texte.contains('\u0000')) throw FichierRefuse.inconnu;
-    final nom = nomDuFichier.replaceFirst(RegExp(r'\.[A-Za-z0-9]{1,5}$'), '');
+    if (texte.contains('\u0000') || _pasUneListe.hasMatch(texte)) throw FichierRefuse.inconnu;
+    final nom = nomDeLaListe(nomDuFichier);
+    if (_balise.hasMatch(texte)) {
+      if (texte.contains('urn:schemas-microsoft-com:office:spreadsheet')) return _xml2003(texte);
+      if (texte.contains('<office:spreadsheet')) return _ods(texte);
+      return _html(texte, nom);
+    }
     // Des guillemets ou une annonce : c'est un tableur qui l'a écrit, ses virgules font des colonnes.
     final ecritALaMain = !_annonce.hasMatch(texte) && !texte.contains('"') && _separateur(texte) == ',';
     return [
@@ -408,6 +418,186 @@ class LecteurDeClasseur {
     return feuilles;
   }
 
+  /// Le classeur en XML d'Excel 2003, que des logiciels écrivent encore sous « .xls ».
+  static List<FeuilleLue> _xml2003(String xml) {
+    final feuilles = <FeuilleLue>[];
+    final styles = <String, _Style>{};
+    var cases = <int, Map<int, String>>{};
+    var barrees = <int, int>{};
+    var fusions = <(int, int, int)>[];
+    var prises = <(int, int)>{};
+    var decrit = '', nom = '', visible = '', ligne = 0, colonne = -1, enLargeur = 0, enHauteur = 0, commentaires = 0;
+    _Style? style;
+    String? type;
+    var dansVisible = false;
+    final texte = StringBuffer();
+    int entier(XmlStartElementEvent e, String attribut) => int.tryParse(_attribut(e, attribut) ?? '') ?? 0;
+
+    for (final e in parseEvents(xml)) {
+      if (e is XmlStartElementEvent) {
+        switch (e.localName) {
+          case 'Style':
+            decrit = _attribut(e, 'ID') ?? '';
+            styles[decrit] = (date: false, monnaie: '', barre: false);
+          case 'NumberFormat':
+            final code = _attribut(e, 'Format') ?? '';
+            final monnaie = code == 'Euro Currency' ? '€' : _formatDe(-1, code).monnaie;
+            styles[decrit] = (date: false, monnaie: monnaie, barre: styles[decrit]?.barre ?? false);
+          case 'Font' when const {'1', 'true'}.contains(_attribut(e, 'StrikeThrough')):
+            styles[decrit] = (date: false, monnaie: styles[decrit]?.monnaie ?? '', barre: true);
+          case 'Worksheet':
+            nom = _attribut(e, 'Name') ?? '';
+            cases = {};
+            barrees = {};
+            fusions = [];
+            prises = {};
+            ligne = 0;
+            visible = '';
+          case 'Row':
+            ligne = _attribut(e, 'Index') == null ? ligne + 1 : entier(e, 'Index');
+            colonne = -1;
+            enLargeur = 0;
+          case 'Cell':
+            if (_attribut(e, 'Index') != null) {
+              colonne = entier(e, 'Index') - 1;
+            } else {
+              // LibreOffice saute sans le dire la place d'une case fusionnée venue de plus haut.
+              do {
+                colonne += 1 + enLargeur;
+                enLargeur = 0;
+              } while (prises.contains((ligne, colonne)));
+            }
+            enLargeur = entier(e, 'MergeAcross');
+            enHauteur = entier(e, 'MergeDown');
+            for (var l = 1; l <= enHauteur && l < 1000; l++) {
+              prises.addAll([for (var c = 0; c <= enLargeur && c < _colonnesAuPlus; c++) (ligne + l, colonne + c)]);
+            }
+            style = styles[_attribut(e, 'StyleID')];
+          case 'Comment' when !e.isSelfClosing:
+            commentaires++;
+          case 'Data' when commentaires == 0 && !e.isSelfClosing:
+            type = _attribut(e, 'Type') ?? 'String';
+            texte.clear();
+          case 'Visible':
+            dansVisible = !e.isSelfClosing;
+        }
+      } else if (e is XmlEndElementEvent) {
+        switch (e.localName) {
+          case 'Comment':
+            commentaires--;
+          case 'Visible':
+            dansVisible = false;
+          case 'Data' when type != null:
+            final brut = texte.toString().trim();
+            final lu = switch (type) {
+              'Number' => _nombre(brut, style, false),
+              'DateTime' => brut.split('T').first,
+              'Boolean' => brut == '1' ? 'oui' : 'non',
+              'Error' => '',
+              _ => _propre(brut),
+            };
+            type = null;
+            if (lu.isEmpty || colonne < 0 || colonne >= _colonnesAuPlus) continue;
+            (cases[ligne] ??= {})[colonne] = lu;
+            if (style?.barre ?? false) barrees[ligne] = (barrees[ligne] ?? 0) + 1;
+            if (enHauteur > 0) fusions.add((colonne, ligne, ligne + enHauteur));
+          case 'Worksheet':
+            for (final (c, debut, fin) in fusions) {
+              _etendre(cases, c, debut, fin);
+            }
+            if (!visible.contains('Hidden')) feuilles.add(FeuilleLue(nom, _lignes(cases, barrees)));
+        }
+      } else if (type != null) {
+        texte.write(_texteDe(e));
+      } else if (dansVisible) {
+        visible += _texteDe(e);
+      }
+    }
+    return feuilles;
+  }
+
+  /// Une page web enregistrée sous « .xls », comme l'exportent bien des sites : chaque tableau est une feuille.
+  static List<FeuilleLue> _html(String page, String nom) {
+    final tableaux = <_Tableau>[], ouverts = <_Tableau>[];
+    void finirLaCase(_Tableau t) {
+      if (!t.dansUneCase) return;
+      t.dansUneCase = false;
+      final lu = _propre(const XmlDefaultEntityMapping.html().decode(t.texte.toString()));
+      if (t.enHauteur > 1) {
+        // Les lignes suivantes n'écrivent pas cette case : leurs places commencent après elle.
+        for (var l = 1; l < t.enHauteur && l < 1000; l++) {
+          t.prises.addAll([for (var c = 0; c < t.enLargeur; c++) (t.ligne + l, t.colonne + c)]);
+        }
+        t.fusions.add((t.colonne, t.ligne, t.ligne + t.enHauteur - 1));
+      }
+      if (lu.isNotEmpty && t.colonne < _colonnesAuPlus) {
+        (t.cases[t.ligne] ??= {})[t.colonne] = lu;
+        if (t.barre) t.barrees[t.ligne] = (t.barrees[t.ligne] ?? 0) + 1;
+      }
+      t.colonne += t.enLargeur;
+    }
+
+    var fin = 0;
+    for (final m in _baliseHtml.allMatches(page)) {
+      final t = ouverts.lastOrNull;
+      if (t != null && t.dansUneCase) t.texte.write(page.substring(fin, m.start));
+      fin = m.end;
+      final balise = m.group(3)?.toLowerCase(), attributs = m.group(4) ?? '';
+      if (balise == 'table' && m.group(2) == '') {
+        ouverts.add(_Tableau());
+        tableaux.add(ouverts.last);
+      }
+      if (t == null || balise == null) continue;
+      final ouvre = m.group(2) == '';
+      switch (balise) {
+        case 'table' when !ouvre:
+          finirLaCase(t);
+          ouverts.removeLast();
+        case 'tr':
+          finirLaCase(t);
+          if (ouvre) {
+            t.ligne++;
+            t.colonne = 0;
+          }
+        case 'td' || 'th':
+          finirLaCase(t);
+          if (!ouvre) continue;
+          int etendue(String a) => (int.tryParse(RegExp('$a\\s*=\\s*["\']?(\\d+)', caseSensitive: false).firstMatch(attributs)?.group(1) ?? '') ?? 1).clamp(1, 5000);
+          while (t.prises.contains((t.ligne, t.colonne))) {
+            t.colonne++;
+          }
+          t
+            ..dansUneCase = true
+            ..enHauteur = etendue('rowspan')
+            ..enLargeur = etendue('colspan')
+            ..barre = attributs.contains('line-through')
+            ..texte.clear();
+        case 'br' || 'p' || 'div' || 'li':
+          t.texte.write(' ');
+        case 's' || 'strike' || 'del' when ouvre:
+          t.barre = true;
+        case _ when attributs.contains('line-through'):
+          t.barre = true;
+      }
+    }
+    for (final t in tableaux) {
+      finirLaCase(t);
+      for (final (c, debut, fin) in t.fusions) {
+        _etendre(t.cases, c, debut, fin);
+      }
+    }
+    final pleins = [for (final t in tableaux) if (t.cases.isNotEmpty) t];
+    return [for (final (i, t) in pleins.indexed) FeuilleLue(pleins.length == 1 ? nom : '$nom ${i + 1}', _lignes(t.cases, t.barrees))];
+  }
+
+  /// Un fichier qui commence par une balise n'est pas une liste au fil de la plume.
+  static final _balise = RegExp(r'^\s*<[?!a-z]', caseSensitive: false);
+  static final _baliseHtml = RegExp(r'<!--[\s\S]*?-->|<(style|script|title|xml|comment)\b[\s\S]*?</\1\s*>|<(/?)([a-z][a-z0-9:]*)\b([^>]*)>', caseSensitive: false);
+
+  /// Du texte aussi, mais d'un autre métier : un document Word enregistré en RTF, une page en un seul fichier, du JSON,
+  /// des contacts.
+  static final _pasUneListe = RegExp(r'^\s*(\{\\rtf|MIME-Version:|BEGIN:V|\{\s*"|\[\s*[\{\[])');
+
   static List<LigneLue> _lignes(Map<int, Map<int, String>> cases, Map<int, int> barrees) {
     final numeros = cases.keys.toList()..sort();
     return [
@@ -588,4 +778,17 @@ class LecteurDeClasseur {
     }
     return false;
   }
+}
+
+/// Un tableau d'une page web, pendant qu'il se lit. Il peut en contenir un autre.
+class _Tableau {
+  final cases = <int, Map<int, String>>{};
+  final barrees = <int, int>{};
+  final fusions = <(int, int, int)>[];
+
+  /// Les places tenues par une case venue d'une ligne plus haut.
+  final prises = <(int, int)>{};
+  final texte = StringBuffer();
+  var ligne = 0, colonne = 0, enHauteur = 1, enLargeur = 1;
+  var dansUneCase = false, barre = false;
 }

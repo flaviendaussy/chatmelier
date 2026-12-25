@@ -2,6 +2,22 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.32.1+110] — 2026-12-25 — Une liste mal lue se corrige sans la redemander
+
+> Demande de Flavien le 25/12 : garder les premières lignes, les dernières et quelques-unes au hasard de chaque liste importée, pour la rejouer si quelque chose cloche.
+
+### 🍷 Ce qui change pour vous
+- **Un extrait de la liste importée**, cinquante lignes au plus, nous sert à corriger l'app quand elle lit mal un fichier. L'écran d'import le dit avant que vous en choisissiez un, et un interrupteur le refuse. Il s'efface au bout de 180 jours, ou avec votre compte.
+- **Les faux « .xls »** : bien des sites donnent ce nom à une page web ou au vieux format XML d'Excel. Ils se lisent comme les autres.
+- **Fournisseurs, adresses, mode d'emploi** : à côté de votre cave, ces feuilles ne donnent plus de faux vins. L'écran dit pourquoi elles sont décochées, et un appui les reprend.
+
+### 🔧 Sous le capot
+- `ExtraitDeListe` ôte des lignes d'un xlsx, d'un ods, d'une page web, d'un XML de 2003 ou d'un texte sans toucher à celles qui restent, ni à leur numéro : relu, l'extrait se trompe comme le fichier entier. Sans auteur, commentaire, formule, feuille masquée ni chemin. Il part dans `metadata`, avec le journal de diagnostic (tag `EXTRAIT_IMPORT`) : aucune migration.
+- `tool/feedback.sh --imports` énumère les extraits reçus ; `--rejouer` en relit un, ou un fichier entier, avec le code du dépôt (`test/_bench/rejouer_import_test.dart`).
+- `LecteurDeClasseur` lit le HTML et le XML de 2003 ; `FeuilleAPart.pasDesVins` met de côté une feuille où presque rien ne dit un vin.
+- Le journal de diagnostic ne se bloque plus sur une ligne trop longue : la base la refusait, et tout ce que l'app écrivait ensuite se perdait avec elle jusqu'à la fermeture. Les erreurs d'affichage, les plus longues, n'arrivaient plus depuis octobre. `AppLogger` coupe à la taille que la base accepte, et une ligne refusée ne retient plus les autres.
+- Page de confidentialité, en français et en anglais : l'extrait, sa durée, comment le refuser.
+
 ## [v1.32.0+109] — 2026-12-24 — Vos courbes de goût, la recherche dans « Ce soir », et toute une cave importée d'un fichier
 
 > Maquettes choisies par Flavien le 24/12 : une courbe par trait à la place du radar, et « Ce soir » qui commence par une recherche.
@@ -22,7 +38,7 @@ Toutes les modifications notables apportées au projet Chatmelier sont consigné
 ### 🔧 Sous le capot
 - `CourbeDeGout` (domaine) remplace les trois radars du palais ; le radar d'un vin seul reste dans le comparatif.
 - `RechercheDeVin` : cave, journal, envies, `VinsConnus`, appellations et domaines du Carnet Terroir, sans appel réseau ; route `/recherche`, traces `recherche_vin` et `recherche_fiche`.
-- `LecteurDeClasseur` (xlsx, ods, xls en HTML ou XML, csv, texte) et `ListeDeCave` lisent la liste sur l'appareil ; le serveur ne voit plus que les lignes restées sans vin, sur demande. L'ancien lecteur ne reconnaissait les textes d'un tableur que si `r` précédait `t` dans chaque case, ce que ni Excel, ni LibreOffice, ni Google n'écrivent.
+- `LecteurDeClasseur` (xlsx, ods, csv, texte) et `ListeDeCave` lisent la liste sur l'appareil ; le serveur ne voit plus que les lignes restées sans vin, sur demande. L'ancien lecteur ne reconnaissait les textes d'un tableur que si `r` précédait `t` dans chaque case, ce que ni Excel, ni LibreOffice, ni Google n'écrivent.
 - `rangerUnLot` : cinquante fiches et cinquante bouteilles par envoi, sans doublon si le même lot repart.
 - `toutesLesLignes` : la cave, l'export et le choix d'une bouteille se lisent page par page ; au-delà de mille lignes, le serveur coupait sans le dire.
 - `WineServiceAdvisor.pour` : la seule source du service (température, carafe, verre), d'après la garde du vin ; `WineThermalEngine` s'y accorde.

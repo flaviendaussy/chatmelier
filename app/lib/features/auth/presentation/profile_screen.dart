@@ -669,12 +669,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       trSi(isFr, 'Confidentialité', 'Privacy'),
       trSi(
           isFr,
-          'Mise à jour : 1er décembre 2026\n\n'
+          'Mise à jour : 25 décembre 2026\n\n'
               '• Chatmelier ne vend pas vos données.\n'
               '• Les photos d\'étiquettes et de cartes, un vin saisi par son nom et vos questions au sommelier sont analysés par l\'intelligence artificielle de Google (Gemini), depuis nos serveurs ; sur iPhone, seulement avec votre accord.\n'
               '• Votre palais vous suit : sur votre appareil, avec une copie que vous seul pouvez lire ; vos amis en voient la carte des goûts.\n'
               '• À une table, vos convives voient votre prénom et votre palais ; la table est effacée quelques heures après.\n'
               '• Une carte que vous scannez en disant où vous êtes est proposée aux membres qui passent au même endroit, sans photo ni rien qui vous désigne.\n'
+              '• Quand vous importez une liste, un extrait, cinquante lignes au plus, nous sert à corriger l\'app si elle la lit mal ; l\'écran d\'import permet de le refuser.\n'
               '• La localisation ne sert que pendant l\'utilisation, avec votre accord.\n'
               '• Les notifications passent par Google et Apple : un jeton propre à l\'appareil, effacé quand vous vous déconnectez.\n'
               '• {pub}\n'
@@ -682,12 +683,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               '• La base de données est hébergée à Paris (Supabase).\n\n'
               'Vos droits : Profil → Compte → « Télécharger mes données » et « Supprimer mon compte ». Responsable : Flavien Daussy, Londres. Contact : flavien.daussy@gmail.com\n\n'
               'Tout le détail : https://chatmelier.github.io/privacy.html',
-          'Updated: December 1, 2026\n\n'
+          'Updated: December 25, 2026\n\n'
               '• Chatmelier does not sell your data.\n'
               '• Label and wine-list photos, a wine entered by its name and your questions to the sommelier are analysed by Google\'s artificial intelligence (Gemini), from our servers; on iPhone, only with your permission.\n'
               '• Your palate follows you: on your device, with a copy only you can read; your friends see your taste map.\n'
               '• At a table, your guests see your first name and palate; the table is deleted a few hours later.\n'
               '• A wine list you scan while saying where you are is offered to members who come to the same place, without photos or anything identifying you.\n'
+              '• When you import a list, an extract, fifty lines at most, helps us fix the app if it misreads it; you can turn this off on the import screen.\n'
               '• Location is only used while you use the app, with your permission.\n'
               '• Notifications go through Google and Apple: a token specific to the device, deleted when you sign out.\n'
               '• {pub}\n'

@@ -14,6 +14,9 @@
 #                                       inscriptions ratées, erreurs montrées (défaut 14 j) ; sort en
 #                                       erreur s'il y a quelque chose de grave
 #   ./tool/feedback.sh --signalements [jours]  les personnes signalées (défaut 30 j) — à traiter sous 24 h
+#   ./tool/feedback.sh --imports [jours]       les listes importées dont un extrait est arrivé (défaut 30 j)
+#   ./tool/feedback.sh --rejouer [extrait|fichier]  relit un extrait (le dernier, sinon ses premiers
+#                                       caractères), ou une liste entière, avec le code du dépôt
 #
 #   Depuis la migration 043 (phase de test) — tous les niveaux, et qui :
 #   ./tool/feedback.sh --errors [jours]              WARNING + ERROR groupés (défaut 10 j)
@@ -29,7 +32,8 @@
 # public. Le rôle utilisé (`chatmelier_feedback_ro`) lit les journaux, l'usage, les coûts, les
 # signalements et le catalogue. Depuis la migration 083 (sortie sur l'App Store), plus les palais,
 # ni le contenu des dégustations, ni ce qui se dit au sommelier d'une carte (`MENU_CHAT`) ; jamais
-# les caves ni les adresses e-mail.
+# les adresses e-mail, ni les caves, sauf cinquante lignes au plus d'une liste importée (25/12), que
+# la personne peut refuser et qui s'effacent au bout de 180 jours.
 #
 # LES CAPTURES. Depuis la migration 036, le champ « Capture: » n'est plus une URL mais un
 # CHEMIN dans le bucket PRIVÉ `feedback` (`<user_id>/<uuid>.png`). C'est voulu : une
@@ -259,6 +263,47 @@ case "${1:---last}" in
       ORDER BY s.traite_le IS NOT NULL, s.cree_le DESC;"
     ;;
 
+  --imports)
+    # Un extrait de chaque liste importée (25/12, `extraits_d_import.dart`) : le 24/12, deux cents
+    # lignes ont été lues de travers, et rien n'en restait pour comprendre.
+    jours="${2:-30}"
+    case "$jours" in ''|*[!0-9]*) echo "❌ « $jours » n'est pas un nombre de jours" >&2; exit 1 ;; esac
+    run -P pager=off -c "
+      SELECT left(l.id::text, 8) AS extrait, to_char(l.created_at, 'DD/MM HH24:MI') AS quand,
+             coalesce(p.display_name, left(l.user_id::text, 8), '—') AS qui, l.platform, l.app_version,
+             left(l.message, 200) AS lecture
+      FROM public.app_diagnostic_logs l LEFT JOIN public.profiles p ON p.id = l.user_id
+      WHERE l.tag = 'EXTRAIT_IMPORT' AND l.created_at >= now() - interval '$jours days'
+      ORDER BY l.created_at DESC LIMIT 60;"
+    ;;
+
+  --rejouer)
+    # Ce qui vient de la base est ouvert dans un dossier temporaire, effacé ensuite : une cave ne reste
+    # pas sur le poste, et n'entre jamais dans le dépôt, qui est public.
+    quoi="${2:-dernier}"
+    if [ -f "$quoi" ]; then
+      fichier="$(realpath "$quoi")"; nom="$(basename "$quoi")"
+    else
+      filtre=""
+      case "$quoi" in
+        dernier) ;;
+        *[!0-9a-f-]*) echo "❌ « $quoi » : ni un fichier, ni un extrait. Les extraits : $0 --imports" >&2; exit 1 ;;
+        *) filtre="AND id::text LIKE '$quoi%'" ;;
+      esac
+      extrait() { run -A -t -c "SELECT metadata->>'$1' FROM public.app_diagnostic_logs
+                                WHERE tag = 'EXTRAIT_IMPORT' $filtre ORDER BY created_at DESC LIMIT 1;"; }
+      serre="$(extrait extrait)"; nom="$(extrait nom)"
+      [ -n "$serre" ] || { echo "❌ Aucun extrait de ce nom n'est arrivé. Les extraits : $0 --imports" >&2; exit 1; }
+      dossier="$(mktemp -d "${TMPDIR:-/tmp}/chatmelier_import_XXXXXX")"
+      trap 'rm -rf "$dossier"' EXIT
+      fichier="$dossier/liste"
+      printf '%s' "$serre" | base64 -d | gunzip > "$fichier"
+    fi
+    (cd "$(dirname "$0")/../app" && CHATMELIER_IMPORT="$fichier" CHATMELIER_IMPORT_NOM="$nom" \
+      flutter test --no-pub --run-skipped --tags bench test/_bench/rejouer_import_test.dart 2>&1 \
+      | grep -vE '^[0-9]{2}:[0-9]{2} \+|^$|All tests passed')
+    ;;
+
   --user)
     [ $# -ge 2 ] || { echo "❌ --user attend un prénom" >&2; exit 1; }
     nom="${2//\'/\'\'}"; jours="${3:-10}"
@@ -295,7 +340,7 @@ case "${1:---last}" in
     ;;
 
   --help|-h)
-    sed -n '3,45p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    sed -n '3,49p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
     ;;
 
   *)

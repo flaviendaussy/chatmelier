@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -15,6 +17,9 @@ class LogEntry {
   final String message;
   final Object? error;
   final StackTrace? stackTrace;
+
+  /// Ce qui part avec la ligne sans s'y lire : l'extrait d'une liste importée (25/12).
+  final Map<String, dynamic>? donnees;
   bool isSyncedToServer;
 
   LogEntry({
@@ -25,6 +30,7 @@ class LogEntry {
     required this.message,
     this.error,
     this.stackTrace,
+    this.donnees,
     this.isSyncedToServer = false,
   }) : id = id ?? const Uuid().v4();
 
@@ -102,7 +108,7 @@ class AppLogger {
     });
   }
 
-  static void _add(LogLevel level, String tag, String message, [Object? error, StackTrace? stackTrace]) {
+  static void _add(LogLevel level, String tag, String message, [Object? error, StackTrace? stackTrace, Map<String, dynamic>? donnees]) {
     final entry = LogEntry(
       timestamp: DateTime.now(),
       level: level,
@@ -110,6 +116,7 @@ class AppLogger {
       message: message,
       error: error,
       stackTrace: stackTrace,
+      donnees: donnees,
     );
 
     _logs.add(entry);
@@ -158,8 +165,8 @@ class AppLogger {
     _add(LogLevel.debug, tag, message);
   }
 
-  static void info(String tag, String message) {
-    _add(LogLevel.info, tag, message);
+  static void info(String tag, String message, {Map<String, dynamic>? donnees}) {
+    _add(LogLevel.info, tag, message, null, null, donnees);
   }
 
   static void warning(String tag, String message, [Object? error]) {
@@ -184,6 +191,9 @@ class AppLogger {
   /// bute sur une clé déjà présente (23505) repart ligne à ligne, et celles qui butent encore
   /// sont tenues pour rangées. `upsert(ignoreDuplicates)` n'est pas possible : il demande la
   /// lecture de la table, que les comptes n'ont pas.
+  ///
+  /// Une ligne que la base refuse pour ce qu'elle contient est abandonnée (25/12) : gardée, elle
+  /// faisait refuser le lot entier à chaque essai, et rien de la séance n'arrivait plus.
   static Future<int> flushToServer() async {
     final client = _supabaseClient;
     if (client == null || _isSyncing || _pendingServerQueue.isEmpty) return 0;
@@ -192,25 +202,28 @@ class AppLogger {
     final batch = List<LogEntry>.from(_pendingServerQueue);
 
     try {
-      final userId = client.auth.currentUser?.id;
-      Future<void> envoyer(List<LogEntry> lignes) =>
-          client.from('app_diagnostic_logs').insert([for (final e in lignes) _ligne(e, userId)]).timeout(const Duration(seconds: 5));
+      // Le compte se relit à chaque envoi : une déconnexion entre deux ferait refuser des lignes qui n'y sont pour rien.
+      Future<void> envoyer(List<LogEntry> lignes) => client
+          .from('app_diagnostic_logs')
+          .insert([for (final e in lignes) ligneDuServeur(e, client.auth.currentUser?.id)]).timeout(const Duration(seconds: 5));
 
       final ranges = <LogEntry>[];
       try {
         await envoyer(batch);
         ranges.addAll(batch);
       } on PostgrestException catch (e) {
-        if (e.code != _dejaEnregistree) rethrow;
+        if (!_refuseLaLigne(e.code)) rethrow;
         for (final ligne in batch) {
           try {
             await envoyer([ligne]);
             ranges.add(ligne);
           } on PostgrestException catch (e) {
+            if (!_refuseLaLigne(e.code)) rethrow;
             if (e.code == _dejaEnregistree) {
               ranges.add(ligne);
             } else {
-              rethrow;
+              debugPrint('AppLogger : ligne refusée (${e.code}), abandonnée : [${ligne.tag}]');
+              _pendingServerQueue.remove(ligne);
             }
           }
         }
@@ -228,6 +241,10 @@ class AppLogger {
   /// Violation d'unicité : la ligne est déjà sur le serveur.
   static const String _dejaEnregistree = '23505';
 
+  /// Une valeur illisible (22…), une contrainte (23…) ou la politique de la table (42501) : la même ligne sera refusée
+  /// demain. Une session expirée ou un serveur en panne portent d'autres codes, et gardent la file.
+  static bool _refuseLaLigne(String? code) => code != null && (code.startsWith('22') || code.startsWith('23') || code == '42501');
+
   static void _marquerRangees(List<LogEntry> ranges) {
     if (ranges.isEmpty) return;
     for (final item in ranges) {
@@ -238,7 +255,16 @@ class AppLogger {
     logChangeNotifier.value++;
   }
 
-  static Map<String, dynamic> _ligne(LogEntry e, String? userId) => {
+  /// Ce que la base accepte d'une ligne (074) ; au-delà, elle la refuse. Le détail d'une erreur d'affichage a atteint
+  /// 27 000 caractères en octobre : son début suffit à la comprendre.
+  static const _messageAuPlus = 8000, _detailAuPlus = 20000, _donneesAuPlus = 19500;
+
+  /// Un texte que la base sait ranger : ni trop long, ni un emoji coupé en deux, ni un caractère nul.
+  static String _recevable(String texte, int auPlus) =>
+      utf8.decode(utf8.encode(texte.length > auPlus ? texte.substring(0, auPlus) : texte)).replaceAll('\u0000', '');
+
+  @visibleForTesting
+  static Map<String, dynamic> ligneDuServeur(LogEntry e, String? userId) => {
         'id': e.id,
         'user_id': userId,
         'device_id': kIsWeb ? 'Web Browser' : defaultTargetPlatform.name,
@@ -246,14 +272,18 @@ class AppLogger {
         'app_version': versionDesJournaux,
         'tag': e.tag,
         'level': e.level.name,
-        'message': e.message,
-        'error_details': e.error != null ? '${e.error}${e.stackTrace != null ? "\n${e.stackTrace}" : ""}' : null,
+        'message': _recevable(e.message, _messageAuPlus),
+        'error_details':
+            e.error != null ? _recevable('${e.error}${e.stackTrace != null ? "\n${e.stackTrace}" : ""}', _detailAuPlus) : null,
         // Heure locale de l'appareil, sans fuseau : c'est elle que citent les testeurs
         // (« 19h07 »), et toute la table est dans cette convention. Le décalage permet de
         // retrouver l'instant UTC pour croiser avec les journaux du serveur — en Écosse
         // (UTC+1) comme en France (UTC+2), l'heure seule ne suffisait pas.
         'created_at': e.timestamp.toIso8601String(),
-        'metadata': {'utc_offset_min': e.timestamp.timeZoneOffset.inMinutes},
+        'metadata': {
+          'utc_offset_min': e.timestamp.timeZoneOffset.inMinutes,
+          if (e.donnees case final d? when jsonEncode(d).length <= _donneesAuPlus) ...d,
+        },
       };
 
   /// Retrieve central logs across all devices from Supabase

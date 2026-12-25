@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:chatmelier/features/auth/data/auth_repository.dart';
 import 'package:chatmelier/features/auth/presentation/login_screen.dart';
+import 'package:chatmelier/features/cellar/domain/extrait_de_liste.dart';
 import 'package:chatmelier/features/friends/data/friends_repository.dart';
 import 'package:chatmelier/features/friends/presentation/signaler_ou_bloquer.dart';
 import 'package:chatmelier/shared/providers/auth_provider.dart';
@@ -254,6 +255,17 @@ void main() {
       expect(p, isNot(contains('AdMob')), reason: 'aucune publicité à la sortie (tool/pub_ios.py activer la remettra, ici aussi)');
       expect(page('support.html'), isNot(contains('vidéos')));
       expect(p, isNot(contains('polices de caractères')));
+    });
+
+    test('l\'extrait d\'une liste importée : combien de lignes, combien de temps, et où le refuser', () {
+      final p = page('privacy.html');
+      expect(ExtraitDeListe.lignesAuPlus, 50);
+      for (final morceau in ['cinquante lignes au plus', 'refuser sur l\'écran d\'import', 'fifty lines at most', 'refuse it on the import screen']) {
+        expect(p, contains(morceau));
+      }
+      // Le résumé que montre l'app dit la même chose.
+      final resume = File('lib/features/auth/presentation/profile_screen.dart').readAsStringSync();
+      expect(resume, allOf(contains('un extrait, cinquante lignes au plus'), contains('an extract, fifty lines at most')));
     });
 
     test('l\'IA : ce qui part, à qui, avec quelle protection, et l\'accord qu\'on retire (règle 5.1.2(i))', () {

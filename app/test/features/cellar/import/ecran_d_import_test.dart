@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:chatmelier/features/cellar/data/cellar_repository.dart';
+import 'package:chatmelier/features/cellar/data/extraits_d_import.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
+import 'package:chatmelier/features/cellar/domain/lecteur_de_classeur.dart';
 import 'package:chatmelier/features/cellar/domain/vin_importe.dart';
 import 'package:chatmelier/features/cellar/domain/wine.dart';
 import 'package:chatmelier/features/cellar/presentation/excel_import_screen.dart';
@@ -13,6 +15,7 @@ import 'package:chatmelier/l10n/app_localizations.dart';
 import 'package:chatmelier/shared/l10n/fallback_localizations_delegates.dart';
 import 'package:chatmelier/shared/providers/auth_provider.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
+import 'package:chatmelier/shared/utils/app_logger.dart';
 import 'package:chatmelier/shared/utils/langue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,5 +230,68 @@ void main() {
     await lire(tester, utf8.encode('Vin;Année;Nb\nChâteau Talbot;2005;2\nChâteau Meyney;2010;6'), 'liste.csv');
     expect(resume(tester), '1 vin · 6 bouteilles');
     expect(find.text('Déjà dans votre cave'), findsOneWidget);
+  });
+
+  group('L\'extrait de la liste', () {
+    List<LogEntry> extraits() => [for (final l in AppLogger.logs) if (l.tag == ExtraitsDImport.tag) l];
+    setUp(AppLogger.clear);
+
+    const chateaux = ['Talbot', 'Meyney', 'Gloria', 'Batailley', 'Cantemerle', 'Figeac', 'Pavie', 'Lagrange', 'Palmer', 'Kirwan'];
+    List<String> ligne(int i) => ['Château ${chateaux[i ~/ 30]}', '${1990 + i % 30}', '${1 + i % 7}'];
+
+    /// Une cave de 300 lignes, et la feuille des fournisseurs à côté.
+    Uint8List cave() {
+      String feuille(List<List<String>> lignes) => '<sheetData>${[
+            for (final (i, l) in lignes.indexed)
+              '<row r="${i + 1}">${[
+                for (final (j, c) in l.indexed) '<c r="${'ABCD'[j]}${i + 1}" t="inlineStr"><is><t>$c</t></is></c>'
+              ].join()}</row>'
+          ].join()}</sheetData>';
+      return classeur({
+        'Cave': feuille([
+          ['Vin', 'Millésime', 'Quantité'],
+          for (var i = 0; i < 300; i++) ligne(i),
+        ]),
+        'Fournisseurs': feuille([
+          ['Nom', 'Adresse'],
+          for (final n in ['Dupont', 'Durand', 'Martin']) ['Cave $n', '12 rue des $n'],
+        ]),
+      });
+    }
+
+    testWidgets('part avec le journal, une fois la liste à l\'écran, et se relit', (tester) async {
+      await ouvrir(tester);
+      expect(find.text('Envoyer un extrait de la liste'), findsOneWidget, reason: 'dit avant de choisir un fichier');
+      await lire(tester, cave(), 'ma_cave.xlsx');
+      final extrait = extraits().single;
+      expect(extrait.message, matches(RegExp(r'^« ma_cave\.xlsx » : 305 lignes, 30\d vins, 0 sans vin ; 25 lignes gardées$')));
+
+      final petit = Uint8List.fromList(gzip.decode(base64.decode(extrait.donnees!['extrait'] as String)));
+      final relu = LecteurDeClasseur.lire(petit, nomDuFichier: extrait.donnees!['nom'] as String);
+      expect(relu.map((f) => f.nom), ['Cave'], reason: 'les fournisseurs restent chez la personne');
+      expect(relu.single.lignes.length, extrait.donnees!['lignes']);
+      for (final l in relu.single.lignes.skip(1)) {
+        expect(l.cases, ligne(l.numero - 2));
+      }
+
+      // Le même fichier, relu : une fois suffit.
+      await lire(tester, cave(), 'ma_cave.xlsx');
+      expect(extraits(), hasLength(1));
+    });
+
+    testWidgets('refusé, il ne part pas, et le refus reste', (tester) async {
+      await ouvrir(tester);
+      await toucher(tester, cle('extrait-d-import'));
+      expect(tester.widget<SwitchListTile>(cle('extrait-d-import')).value, isFalse);
+      await lire(tester, utf8.encode('Vin;Année\nTalbot;2010\nMeyney;2012'), 'refus.csv');
+      expect(extraits(), isEmpty);
+      expect(await ExtraitsDImport.accorde(), isFalse);
+    });
+
+    testWidgets('un fichier refusé n\'en laisse aucun', (tester) async {
+      await ouvrir(tester);
+      await lire(tester, utf8.encode('BEGIN:VCARD\nFN:Jean Dupont\nTEL:0102030405\nEND:VCARD'), 'contact.vcf', jusqua: 'fichier-refuse');
+      expect(extraits(), isEmpty);
+    });
   });
 }

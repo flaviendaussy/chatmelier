@@ -61,6 +61,7 @@ class MotsDeLImport {
         FeuilleAPart.envies => tr('« {nom} » semble lister des vins à acheter.', '“{nom}” seems to list wines to buy.', {'nom': nom}),
         FeuilleAPart.dejaDansUneAutre =>
           tr('Les vins de « {nom} » sont déjà dans une autre feuille.', 'The wines in “{nom}” are already in another sheet.', {'nom': nom}),
+        FeuilleAPart.pasDesVins => tr('« {nom} » ne semble pas lister des vins.', '“{nom}” doesn\'t seem to list wines.', {'nom': nom}),
       };
 
   /// Ce qu'il faut faire d'un fichier que l'app ne lit pas.

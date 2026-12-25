@@ -17,6 +17,7 @@ import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import '../../offline/data/coupure_reseau.dart';
 import '../data/cellar_repository.dart';
 import '../data/excel_import_service.dart';
+import '../data/extraits_d_import.dart';
 import '../domain/bottle.dart';
 import '../domain/colonnes_de_liste.dart';
 import '../domain/import_de_cave.dart';
@@ -129,15 +130,18 @@ class ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
     // L'attente se dessine d'abord : lire le fichier occupe tout, sur le web surtout.
     await Future<void>.delayed(const Duration(milliseconds: 60));
     if (!mounted) return;
+    List<FeuilleComprise>? lues;
     try {
       _brutes = LecteurDeClasseur.lire(octets, nomDuFichier: nom);
       await _comprendre();
       if (!mounted) return;
       _noterCeQuiEstLu(genre);
       setState(() => _etape = _Etape.revue);
+      lues = _feuilles;
     } on FichierRefuse catch (raison) {
       AppLogger.info('EXCEL_IMPORT', 'Fichier refusé ($genre) : ${raison.name}');
       if (mounted) _revenir(MotsDeLImport.refus(raison));
+      return;
     } catch (e, pile) {
       AppLogger.error('EXCEL_IMPORT', 'Liste illisible ($genre)', e, pile);
       if (mounted) {
@@ -145,6 +149,9 @@ class ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
             'The app couldn\'t read this file. Copy your list from the spreadsheet, then paste it here.'));
       }
     }
+    // La liste s'affiche d'abord : sur le web, en tirer l'extrait occupe la page un instant.
+    await WidgetsBinding.instance.endOfFrame;
+    await ExtraitsDImport.garder(octets, nom, lues: lues);
   }
 
   void _revenir(String? souci) => setState(() {
@@ -183,7 +190,8 @@ class ExcelImportScreenState extends ConsumerState<ExcelImportScreen> {
     }
   }
 
-  /// Ce que le journal garde d'une lecture : des comptes et des colonnes, jamais un vin.
+  /// Ce que le journal dit d'une lecture : des comptes et des colonnes. Les lignes, elles, sont dans l'extrait
+  /// ([ExtraitsDImport]), que la personne peut refuser.
   void _noterCeQuiEstLu(String genre) {
     for (final f in _feuilles) {
       final inconnues = [for (final c in f.colonnes) if (c.role == RoleDeColonne.autre) c.titre.length > 24 ? c.titre.substring(0, 24) : c.titre];

@@ -136,6 +136,47 @@ void main() {
     }
   });
 
+  group('Un « .xls » qui n\'en est pas un', () {
+    test('la page web et le XML de 2003 donnent les mêmes cases que le classeur', () {
+      final attendu = lireLEssai('cave_par_sections.xlsx').first;
+      for (final nom in ['cave_par_sections_web.xls', 'cave_par_sections_2003.xls']) {
+        final lue = lireLEssai(nom).first;
+        expect(cases(lue), cases(attendu), reason: nom);
+        expect([for (final l in lue.lignes) l.numero], [for (final l in attendu.lignes) l.numero], reason: nom);
+      }
+      // Une page web écrit ses nombres comme on les voit, et range le commentaire d'une case dedans.
+      expect(cases(lireLEssai('cave_soignee_web.xls').single)[8].take(7), ['7', 'Bordeaux', 'Château Climens', 'Barsac', '2001', 'L', '2']);
+    });
+
+    test('un export de site : balises oubliées, accents codés, case sur deux lignes, tableau dans un tableau', () {
+      const page = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset=utf-8><title>Export</title>'
+          '<style>td{mso-number-format:"\\@"}</style><!--[if gte mso 9]><xml><x:Name>Cave</x:Name></xml><![endif]--></head><body>'
+          '<table><tr><td><h1>Ma cave</h1><table border=1>'
+          '<TR><TH>R&eacute;gion<TH>Vin<TH>Ann&#233;e</TR>\n<tr><td rowspan="2">Bordeaux</td><td>Ch&acirc;teau<br>Talbot</td><td>2005</td></tr>'
+          '<tr><td><s>Meyney &amp; fils</s></td><td>2010</td></tr></table></td></tr></table></body></html>';
+      final lues = LecteurDeClasseur.lire(utf8.encode(page), nomDuFichier: 'cave.xls');
+      expect(cases(lues.last), [
+        ['Région', 'Vin', 'Année'],
+        ['Bordeaux', 'Château Talbot', '2005'],
+        ['Bordeaux', 'Meyney & fils', '2010'],
+      ]);
+    });
+
+    test('Excel 2003 : places écrites, prix, dates, commentaires, feuille masquée', () {
+      String feuille(String nom, String lignes, [String options = '']) => '<Worksheet ss:Name="$nom"><Table>$lignes</Table>$options</Worksheet>';
+      final xml = '<?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n'
+          '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+          '<Styles><Style ss:ID="s1"><NumberFormat ss:Format="Euro Currency"/></Style><Style ss:ID="s2"><Font ss:StrikeThrough="1"/></Style></Styles>'
+          '${feuille('Rouges', '<Row ss:Index="3"><Cell><Data ss:Type="String">Latour</Data><Comment ss:Author="Papa"><ss:Data>à garder</ss:Data></Comment></Cell>'
+              '<Cell ss:Index="3" ss:StyleID="s1"><Data ss:Type="Number">450</Data></Cell><Cell><Data ss:Type="DateTime">2008-11-02T00:00:00.000</Data></Cell></Row>'
+              '<Row><Cell ss:StyleID="s2"><ss:Data ss:Type="String" xmlns="http://www.w3.org/TR/REC-html40"><B>Château</B> Meyney</ss:Data></Cell></Row>')}'
+          '${feuille('Brouillon', '<Row><Cell><Data ss:Type="String">non</Data></Cell></Row>', '<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><Visible>SheetHidden</Visible></WorksheetOptions>')}</Workbook>';
+      final lue = LecteurDeClasseur.lire(utf8.encode(xml), nomDuFichier: 'cave.xls').single;
+      expect(lue.nom, 'Rouges');
+      expect([for (final l in lue.lignes) (l.numero, l.cases, l.barree)].toString(), [(3, ['Latour', '', '450 €', '2008-11-02'], false), (4, ['Château Meyney'], true)].toString());
+    });
+  });
+
   group('Ce qui n\'est pas une liste dit pourquoi', () {
     Uint8List archive(Map<String, String> fichiers) {
       final a = Archive();
@@ -155,6 +196,9 @@ void main() {
       ('un document Numbers', archive({'Index/Document.iwa': 'x', 'preview.jpg': 'x'}), FichierRefuse.numbers),
       ('l\'archive de Vivino', archive({'full_wine_list.csv': 'Winery,Wine name'}), FichierRefuse.archive),
       ('un document Word', archive({'word/document.xml': '<w:document/>'}), FichierRefuse.inconnu),
+      ('un document Word en RTF', utf8.encode('{\\rtf1\\ansi Château Talbot 2005}'), FichierRefuse.inconnu),
+      ('des données', utf8.encode('[{"vin": "Talbot", "annee": 2005}]'), FichierRefuse.inconnu),
+      ('une page web sans tableau', utf8.encode('<!DOCTYPE html><html><body>Connectez-vous</body></html>'), FichierRefuse.vide),
       ('un programme', [0x7F, 0x45, 0x4C, 0x46, 0, 0, 0, 1], FichierRefuse.inconnu),
     ]) {
       test(nom, () => expect(() => LecteurDeClasseur.lire(Uint8List.fromList(octets), nomDuFichier: 'cave'), refuse(raison)));

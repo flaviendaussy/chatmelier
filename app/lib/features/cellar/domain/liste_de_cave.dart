@@ -13,7 +13,7 @@ import 'vins_connus/vins_connus.dart';
 import 'wine_world/wine_world.dart';
 
 /// Pourquoi une feuille n'est pas importée d'office.
-enum FeuilleAPart { bues, envies, dejaDansUneAutre }
+enum FeuilleAPart { bues, envies, dejaDansUneAutre, pasDesVins }
 
 /// Une ligne qui n'a pas donné de vin : elle est montrée, jamais inventée.
 class LigneNonLue {
@@ -158,25 +158,40 @@ class ListeDeCave {
         lues.add(lecture.resultat);
       }
     }
-    fini(_sansDoublons(lues));
+    fini(_misesDeCote(lues));
   }
 
-  static List<FeuilleComprise> _sansDoublons(List<FeuilleComprise> lues) {
+  static List<FeuilleComprise> _misesDeCote(List<FeuilleComprise> lues) {
     // « Inventaire » puis « Rouges », « Blancs » : les mêmes vins deux fois. La plus complète est gardée.
     final cles = [for (final f in lues) {for (final v in f.vins) cleDe(v)}];
+    bool enDouble(int i) => cles[i].length >= 3 &&
+        [
+          for (final (j, autre) in lues.indexed)
+            if (j != i && autre.aPart == null && (cles[j].length > cles[i].length || (cles[j].length == cles[i].length && j < i)))
+              cles[i].where(cles[j].contains).length >= cles[i].length * 0.9,
+        ].any((x) => x);
+    // « Fournisseurs », « Mode d'emploi » : à côté d'une cave, ce n'en est pas une autre. Seule, la liste est montrée.
+    final uneCave = lues.any((f) => f.aPart == null && f.vins.isNotEmpty && !_parleDAutreChose(f));
     return [
       for (final (i, f) in lues.indexed)
-        if (f.aPart == null &&
-            cles[i].length >= 3 &&
-            [
-              for (final (j, autre) in lues.indexed)
-                if (j != i && autre.aPart == null && (cles[j].length > cles[i].length || (cles[j].length == cles[i].length && j < i)))
-                  cles[i].where(cles[j].contains).length >= cles[i].length * 0.9,
-            ].any((x) => x))
-          FeuilleComprise(feuille: f.feuille, colonnes: f.colonnes, vins: f.vins, nonLues: f.nonLues, aPart: FeuilleAPart.dejaDansUneAutre)
+        if (f.aPart ?? (uneCave && _parleDAutreChose(f) ? FeuilleAPart.pasDesVins : enDouble(i) ? FeuilleAPart.dejaDansUneAutre : null) case final raison?)
+          FeuilleComprise(feuille: f.feuille, colonnes: f.colonnes, vins: f.vins, nonLues: f.nonLues, aPart: raison)
         else
           f,
     ];
+  }
+
+  static final _autreChose = RegExp(r' (fournisseurs?|cavistes?|vignerons?|producteurs?|domaines?|contacts?|adresses?|carnet|visites?|notice|mode d emploi|aide|lisez moi|'
+      r'suppliers?|merchants?|growers?|producers?|addresses|help|read ?me|proveedores?|productores?|contactos?|direcciones|ayuda|fornitori|produttori|contatti|indirizzi|aiuto) ');
+
+  /// Presque rien n'y dit un vin (une année, une couleur, une appellation, un domaine), ou son nom annonce autre chose et
+  /// aucune ligne n'a de millésime : un carnet d'adresses de domaines nomme des domaines.
+  static bool _parleDAutreChose(FeuilleComprise f) {
+    if (f.vins.isEmpty) return false;
+    bool ditUnVin(ImportedWineCandidate v) =>
+        v.vintage != null || v.appellation != null || v.producer != null || !v.doutes.contains(DouteDImport.couleur);
+    return f.vins.where(ditUnVin).length < f.vins.length * 0.4 ||
+        f.vins.every((v) => v.vintage == null) && _autreChose.hasMatch(' ${ValeursDeListe.mots(f.nom)} ');
   }
 
   /// Décoche les vins déjà dans la cave : importer deux fois la même liste ne double rien.

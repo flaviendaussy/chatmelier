@@ -3285,115 +3285,115 @@
     "fr": "Les vidéos publicitaires n'utilisent l'identifiant de votre appareil qu'avec votre accord.",
     "en": "Ad videos use your device's identifier only with your permission.",
     "it": "I video pubblicitari usano l'identificativo del tuo dispositivo solo con il tuo consenso.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:700"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:702"
   },
   {
     "fr": "L'app n'affiche pas de publicité.",
     "en": "The app shows no ads.",
     "it": "L'app non mostra pubblicità.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:702"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:704"
   },
   {
     "fr": "Suppression abandonnée : rien n'a changé.",
     "en": "Deletion cancelled: nothing has changed.",
     "it": "Eliminazione annullata: non è cambiato nulla.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:859"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:861"
   },
   {
     "fr": "Apple n'a pas répondu",
     "en": "Apple didn't respond",
     "it": "Apple non ha risposto",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:866"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:868"
   },
   {
     "fr": "Votre compte n'est pas encore supprimé. Réessayez dans un instant ; ou supprimez-le quand même : vous retirerez ensuite Chatmelier dans Réglages → votre nom → Se connecter avec Apple.",
     "en": "Your account hasn't been deleted yet. Try again in a moment; or delete it anyway: you can then remove Chatmelier in Settings → your name → Sign in with Apple.",
     "it": "Il tuo account non è ancora eliminato. Riprova tra un attimo, oppure eliminalo comunque: poi potrai togliere Chatmelier in Impostazioni → il tuo nome → Accedi con Apple.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:867"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:869"
   },
   {
     "fr": "Supprimer quand même",
     "en": "Delete anyway",
     "it": "Elimina comunque",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:872"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:874"
   },
   {
     "fr": "Réessayer",
     "en": "Try again",
     "it": "Riprova",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:873"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:875"
   },
   {
     "fr": "Habillage festif de Noël",
     "en": "Festive Christmas look",
     "it": "Tocco festivo di Natale",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1444"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1446"
   },
   {
     "fr": "Chameau Père Noël et flocons dorés discrets",
     "en": "Santa camel and subtle golden snowflakes",
     "it": "Cammello Babbo Natale e fiocchi dorati discreti",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1448"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1450"
   },
   {
     "fr": "Équilibre de ma cave",
     "en": "My cellar's balance",
     "it": "Equilibrio della mia cantina",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1545"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1547"
   },
   {
     "fr": "Ce qui domine, ce qui manque, et quoi acheter ensuite",
     "en": "What dominates, what's missing, and what to buy next",
     "it": "Ciò che domina, ciò che manca e cosa comprare dopo",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1546"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1548"
   },
   {
     "fr": "Vos vins préférés, goûtés et en cave",
     "en": "Your favourite wines, tasted and in the cellar",
     "it": "I tuoi vini preferiti, assaggiati e in cantina",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1556"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1558"
   },
   {
     "fr": "Affiner mon palais (duels & repères)",
     "en": "Refine my palate (duels & benchmarks)",
     "it": "Affina il mio palato (duelli e riferimenti)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1566"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1568"
   },
   {
     "fr": "Duels de styles et repères café / thé pour calibrer vos scores",
     "en": "Style duels and coffee/tea cues to calibrate your scores",
     "it": "Duelli di stili e riferimenti caffè / tè per calibrare i punteggi",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1567"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1569"
   },
   {
     "fr": "Ma liste d'envies",
     "en": "My wishlist",
     "it": "La mia lista dei desideri",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1577"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1579"
   },
   {
     "fr": "Vins à trouver, repérés automatiquement au scan",
     "en": "Wines to find, spotted automatically on scan",
     "it": "Vini da trovare, riconosciuti automaticamente alla scansione",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1578"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1580"
   },
   {
     "fr": "Importer une facture ou commande",
     "en": "Import an invoice or order",
     "it": "Importa una fattura o un ordine",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1588"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1590"
   },
   {
     "fr": "Ajoutez un lot entier en photo ou depuis un mail de caviste",
     "en": "Add an entire batch from a photo or merchant email",
     "it": "Aggiungi un intero lotto da una foto o da un'email di enoteca",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1589"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1591"
   },
   {
     "fr": "Personnes bloquées",
     "en": "Blocked people",
     "it": "Persone bloccate",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1837"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1839"
   },
   {
     "fr": "Avatar réinitialisé.",
@@ -3468,466 +3468,466 @@
     "ou": "lib/features/auth/presentation/profile_screen.dart:669"
   },
   {
-    "fr": "Mise à jour : 1er décembre 2026\n\n• Chatmelier ne vend pas vos données.\n• Les photos d'étiquettes et de cartes, un vin saisi par son nom et vos questions au sommelier sont analysés par l'intelligence artificielle de Google (Gemini), depuis nos serveurs ; sur iPhone, seulement avec votre accord.\n• Votre palais vous suit : sur votre appareil, avec une copie que vous seul pouvez lire ; vos amis en voient la carte des goûts.\n• À une table, vos convives voient votre prénom et votre palais ; la table est effacée quelques heures après.\n• Une carte que vous scannez en disant où vous êtes est proposée aux membres qui passent au même endroit, sans photo ni rien qui vous désigne.\n• La localisation ne sert que pendant l'utilisation, avec votre accord.\n• Les notifications passent par Google et Apple : un jeton propre à l'appareil, effacé quand vous vous déconnectez.\n• {pub}\n• Quand vous signalez ou bloquez un membre, il n'en est pas averti.\n• La base de données est hébergée à Paris (Supabase).\n\nVos droits : Profil → Compte → « Télécharger mes données » et « Supprimer mon compte ». Responsable : Flavien Daussy, Londres. Contact : flavien.daussy@gmail.com\n\nTout le détail : https://chatmelier.github.io/privacy.html",
-    "en": "Updated: December 1, 2026\n\n• Chatmelier does not sell your data.\n• Label and wine-list photos, a wine entered by its name and your questions to the sommelier are analysed by Google's artificial intelligence (Gemini), from our servers; on iPhone, only with your permission.\n• Your palate follows you: on your device, with a copy only you can read; your friends see your taste map.\n• At a table, your guests see your first name and palate; the table is deleted a few hours later.\n• A wine list you scan while saying where you are is offered to members who come to the same place, without photos or anything identifying you.\n• Location is only used while you use the app, with your permission.\n• Notifications go through Google and Apple: a token specific to the device, deleted when you sign out.\n• {pub}\n• When you report or block a member, they are not told.\n• The database is hosted in Paris (Supabase).\n\nYour rights: Profile → Account → “Download my data” and “Delete my account”. Controller: Flavien Daussy, London. Contact: flavien.daussy@gmail.com\n\nFull details: https://chatmelier.github.io/privacy.html",
-    "it": "Aggiornata: 1° dicembre 2026\n\n• Chatmelier non vende i tuoi dati.\n• Le foto di etichette e carte dei vini, un vino inserito per nome e le tue domande al sommelier sono analizzati dall'intelligenza artificiale di Google (Gemini), dai nostri server; su iPhone, solo con il tuo consenso.\n• Il tuo palato ti segue: sul tuo dispositivo, con una copia che solo tu puoi leggere; i tuoi amici ne vedono la mappa dei gusti.\n• A un tavolo, i tuoi commensali vedono il tuo nome e il tuo palato; il tavolo viene cancellato qualche ora dopo.\n• Una carta che scansioni dicendo dove ti trovi viene proposta ai membri che passano nello stesso posto, senza foto né nulla che ti identifichi.\n• La posizione serve solo durante l'uso, con il tuo consenso.\n• Le notifiche passano da Google e Apple: un codice proprio del dispositivo, cancellato quando esci dall'account.\n• {pub}\n• Quando segnali o blocchi un membro, non viene avvisato.\n• Il database è ospitato a Parigi (Supabase).\n\nI tuoi diritti: Profilo → Account → «Scarica i miei dati» ed «Elimina il mio account». Titolare del trattamento: Flavien Daussy, Londra. Contatto: flavien.daussy@gmail.com\n\nTutti i dettagli: https://chatmelier.github.io/privacy.html",
+    "fr": "Mise à jour : 25 décembre 2026\n\n• Chatmelier ne vend pas vos données.\n• Les photos d'étiquettes et de cartes, un vin saisi par son nom et vos questions au sommelier sont analysés par l'intelligence artificielle de Google (Gemini), depuis nos serveurs ; sur iPhone, seulement avec votre accord.\n• Votre palais vous suit : sur votre appareil, avec une copie que vous seul pouvez lire ; vos amis en voient la carte des goûts.\n• À une table, vos convives voient votre prénom et votre palais ; la table est effacée quelques heures après.\n• Une carte que vous scannez en disant où vous êtes est proposée aux membres qui passent au même endroit, sans photo ni rien qui vous désigne.\n• Quand vous importez une liste, un extrait, cinquante lignes au plus, nous sert à corriger l'app si elle la lit mal ; l'écran d'import permet de le refuser.\n• La localisation ne sert que pendant l'utilisation, avec votre accord.\n• Les notifications passent par Google et Apple : un jeton propre à l'appareil, effacé quand vous vous déconnectez.\n• {pub}\n• Quand vous signalez ou bloquez un membre, il n'en est pas averti.\n• La base de données est hébergée à Paris (Supabase).\n\nVos droits : Profil → Compte → « Télécharger mes données » et « Supprimer mon compte ». Responsable : Flavien Daussy, Londres. Contact : flavien.daussy@gmail.com\n\nTout le détail : https://chatmelier.github.io/privacy.html",
+    "en": "Updated: December 25, 2026\n\n• Chatmelier does not sell your data.\n• Label and wine-list photos, a wine entered by its name and your questions to the sommelier are analysed by Google's artificial intelligence (Gemini), from our servers; on iPhone, only with your permission.\n• Your palate follows you: on your device, with a copy only you can read; your friends see your taste map.\n• At a table, your guests see your first name and palate; the table is deleted a few hours later.\n• A wine list you scan while saying where you are is offered to members who come to the same place, without photos or anything identifying you.\n• When you import a list, an extract, fifty lines at most, helps us fix the app if it misreads it; you can turn this off on the import screen.\n• Location is only used while you use the app, with your permission.\n• Notifications go through Google and Apple: a token specific to the device, deleted when you sign out.\n• {pub}\n• When you report or block a member, they are not told.\n• The database is hosted in Paris (Supabase).\n\nYour rights: Profile → Account → “Download my data” and “Delete my account”. Controller: Flavien Daussy, London. Contact: flavien.daussy@gmail.com\n\nFull details: https://chatmelier.github.io/privacy.html",
+    "it": "Aggiornata: 25 dicembre 2026\n\n• Chatmelier non vende i tuoi dati.\n• Le foto di etichette e carte dei vini, un vino inserito per nome e le tue domande al sommelier sono analizzati dall'intelligenza artificiale di Google (Gemini), dai nostri server; su iPhone, solo con il tuo consenso.\n• Il tuo palato ti segue: sul tuo dispositivo, con una copia che solo tu puoi leggere; i tuoi amici ne vedono la mappa dei gusti.\n• A un tavolo, i tuoi commensali vedono il tuo nome e il tuo palato; il tavolo viene cancellato qualche ora dopo.\n• Una carta che scansioni dicendo dove ti trovi viene proposta ai membri che passano nello stesso posto, senza foto né nulla che ti identifichi.\n• Quando importi una lista, un estratto, cinquanta righe al massimo, ci serve a correggere l'app se la legge male; puoi rifiutarlo nella schermata di importazione.\n• La posizione serve solo durante l'uso, con il tuo consenso.\n• Le notifiche passano da Google e Apple: un codice proprio del dispositivo, cancellato quando esci dall'account.\n• {pub}\n• Quando segnali o blocchi un membro, non viene avvisato.\n• Il database è ospitato a Parigi (Supabase).\n\nI tuoi diritti: Profilo → Account → «Scarica i miei dati» ed «Elimina il mio account». Titolare del trattamento: Flavien Daussy, Londra. Contatto: flavien.daussy@gmail.com\n\nTutti i dettagli: https://chatmelier.github.io/privacy.html",
     "ou": "lib/features/auth/presentation/profile_screen.dart:670"
   },
   {
     "fr": "Conditions Générales d'Utilisation",
     "en": "Terms of Service",
     "it": "Condizioni generali d'uso",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:710"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:712"
   },
   {
     "fr": "En vigueur au 1er décembre 2026\n\n1. LE SERVICE\nChatmelier gère votre cave, votre journal de dégustation et votre palais, et vous aide à choisir un vin, au restaurant ou chez vous, avec l'aide de l'intelligence artificielle.\n\n2. ÂGE ET SANTÉ\nChatmelier est réservé aux personnes qui ont l'âge légal de consommer de l'alcool dans leur pays. L'abus d'alcool est dangereux pour la santé, à consommer avec modération.\n\n3. CE QUE DIT L'INTELLIGENCE ARTIFICIELLE\nApogées, accords et commentaires sont indicatifs. Quand Chatmelier ne reconnaît pas un vin avec certitude, il le dit plutôt que de deviner ; vérifiez avant de vous y fier.\n\n4. CE QUE VOUS PARTAGEZ\nVous restez propriétaire de vos photos et de vos notes. Une carte des vins que vous scannez en indiquant le lieu est proposée aux autres membres qui s'y trouvent, sans rien qui vous désigne.\n\n5. RESPECT ENTRE MEMBRES\nAucun contenu offensant, harcèlement ni usurpation d'identité n'est toléré. Signalez ou bloquez un membre depuis Amis → ⋮ : chaque signalement est examiné sous 24 heures, et le compte en cause peut être supprimé.\n\n6. VOTRE COMPTE\nVous pouvez télécharger vos données et supprimer votre compte à tout moment, depuis Profil → Compte.\n\nTexte complet : https://chatmelier.github.io/terms.html",
     "en": "Effective as of December 1, 2026\n\n1. THE SERVICE\nChatmelier manages your cellar, tasting journal and palate, and helps you choose a wine, out or at home, with the help of artificial intelligence.\n\n2. AGE AND HEALTH\nChatmelier is for people of legal drinking age in their country. Alcohol abuse is dangerous for your health. Drink responsibly.\n\n3. WHAT THE ARTIFICIAL INTELLIGENCE SAYS\nDrinking windows, pairings and comments are indicative. When Chatmelier cannot recognise a wine with certainty, it says so rather than guessing; check before relying on it.\n\n4. WHAT YOU SHARE\nYou remain the owner of your photos and notes. A wine list you scan while giving the place is offered to other members who are there, without anything identifying you.\n\n5. RESPECT BETWEEN MEMBERS\nThere is zero tolerance for objectionable content, harassment or impersonation. Report or block a member from Friends → ⋮: every report is reviewed within 24 hours, and the offending account may be deleted.\n\n6. YOUR ACCOUNT\nYou can download your data and delete your account at any time, from Profile → Account.\n\nFull text: https://chatmelier.github.io/terms.html",
     "it": "In vigore dal 1° dicembre 2026\n\n1. IL SERVIZIO\nChatmelier gestisce la tua cantina, il tuo diario di degustazione e il tuo palato, e ti aiuta a scegliere un vino, al ristorante o a casa, con l'aiuto dell'intelligenza artificiale.\n\n2. ETÀ E SALUTE\nChatmelier è riservato a chi ha l'età legale per bere alcolici nel proprio Paese. L'abuso di alcol è pericoloso per la salute: bevi responsabilmente.\n\n3. COSA DICE L'INTELLIGENZA ARTIFICIALE\nFinestre di beva, abbinamenti e commenti sono indicativi. Quando Chatmelier non riconosce un vino con certezza, lo dice invece di tirare a indovinare: verifica prima di fidarti.\n\n4. COSA CONDIVIDI\nResti proprietario delle tue foto e delle tue note. Una carta dei vini che scansioni indicando il luogo viene proposta agli altri membri che vi si trovano, senza nulla che ti identifichi.\n\n5. RISPETTO TRA MEMBRI\nNon è tollerato alcun contenuto offensivo, molestia o furto d'identità. Segnala o blocca un membro da Amici → ⋮: ogni segnalazione viene esaminata entro 24 ore, e l'account in questione può essere eliminato.\n\n6. IL TUO ACCOUNT\nPuoi scaricare i tuoi dati ed eliminare il tuo account in qualsiasi momento, da Profilo → Account.\n\nTesto completo: https://chatmelier.github.io/terms.html",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:711"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:713"
   },
   {
     "fr": "Supprimer mon compte ?",
     "en": "Delete my account?",
     "it": "Eliminare il mio account?",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:762"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:764"
   },
   {
     "fr": "Cette action est irréversible et immédiate.\n\nToutes vos données seront définitivement effacées :\n• Vos caves, casiers et bouteilles\n• Vos photos et vos notes de dégustation\n• Votre profil et votre historique de discussion",
     "en": "This action is irreversible and immediate.\n\nAll your data will be permanently deleted:\n• Your cellars, racks and bottles\n• Your photos and tasting notes\n• Your profile and chat history",
     "it": "Questa azione è irreversibile e immediata.\n\nTutti i tuoi dati saranno cancellati definitivamente:\n• Le tue cantine, i portabottiglie e le bottiglie\n• Le tue foto e le tue note di degustazione\n• Il tuo profilo e la cronologia delle conversazioni",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:773"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:775"
   },
   {
     "fr": "Pour confirmer, tapez SUPPRIMER ci-dessous :",
     "en": "To confirm, type DELETE below:",
     "it": "Per confermare, scrivi ELIMINA qui sotto:",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:778"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:780"
   },
   {
     "fr": "SUPPRIMER",
     "en": "DELETE",
     "it": "ELIMINA",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:786"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:788"
   },
   {
     "fr": "Supprimer définitivement",
     "en": "Permanently delete",
     "it": "Elimina definitivamente",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:810"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:812"
   },
   {
     "fr": "Suppression du compte et des données...",
     "en": "Deleting account and data...",
     "it": "Eliminazione dell'account e dei dati...",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:835"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:837"
   },
   {
     "fr": "Votre compte et vos données ont été définitivement supprimés.",
     "en": "Your account and data have been permanently deleted.",
     "it": "Il tuo account e i tuoi dati sono stati eliminati definitivamente.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:850"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:852"
   },
   {
     "fr": "Erreur lors de la suppression : {e}",
     "en": "Error during deletion: {e}",
     "it": "Errore durante l'eliminazione: {e}",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:884"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:886"
   },
   {
     "fr": "Amateur de Vin",
     "en": "Wine Lover",
     "it": "Appassionato di vino",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:901"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:903"
   },
   {
     "fr": "Profil & Réglages",
     "en": "Profile & Settings",
     "it": "Profilo e impostazioni",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:907"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:909"
   },
   {
     "fr": "Mode Invité",
     "en": "Guest Mode",
     "it": "Modalità ospite",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:992"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:994"
   },
   {
     "fr": "Connexion",
     "en": "Sign in",
     "it": "Accedi",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1010"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1012"
   },
   {
     "fr": "Palais",
     "en": "Palate",
     "it": "Palato",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1027"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1029"
   },
   {
     "fr": "Réglages",
     "en": "Settings",
     "it": "Impostazioni",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1031"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1033"
   },
   {
     "fr": "Outils",
     "en": "Tools",
     "it": "Strumenti",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1035"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1037"
   },
   {
     "fr": "Compte",
     "en": "Account",
     "it": "Account",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1039"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1041"
   },
   {
     "fr": "Moi",
     "en": "Me",
     "it": "Io",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1068"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1070"
   },
   {
     "fr": "Mes goûts",
     "en": "My taste",
     "it": "I miei gusti",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1091"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1093"
   },
   {
     "fr": "Courbes de goût",
     "en": "Taste curves",
     "it": "Curve del gusto",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1129"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1131"
   },
   {
     "fr": "Plus c'est haut, plus vous aimez",
     "en": "The higher, the more you like it",
     "it": "Più è alto, più ti piace",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1130"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1132"
   },
   {
     "fr": "Plein écran",
     "en": "Fullscreen",
     "it": "Schermo intero",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1150"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1152"
   },
   {
     "fr": "Amis & proches",
     "en": "Friends & close ones",
     "it": "Amici e persone care",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1209"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1211"
   },
   {
     "fr": "Personnaliser",
     "en": "Customize",
     "it": "Personalizza",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1222"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1224"
   },
   {
     "fr": "Statistiques de la Cave 📊",
     "en": "Cellar & Tasting Analytics 📊",
     "it": "Statistiche della cantina 📊",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1268"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1270"
   },
   {
     "fr": "Répartition par couleur, régions, valeur patrimoniale, apogée",
     "en": "Color breakdown, regions, total asset value, peak windows",
     "it": "Ripartizione per colore, regioni, valore del patrimonio, apice",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1273"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1275"
   },
   {
     "fr": "Langue de l'application",
     "en": "Application Language",
     "it": "Lingua dell'applicazione",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1309"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1311"
   },
   {
     "fr": "Système 🌐",
     "en": "System 🌐",
     "it": "Sistema 🌐",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1326"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1328"
   },
   {
     "fr": "Langue modifiée avec succès",
     "en": "Language updated successfully",
     "it": "Lingua cambiata",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1343"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1345"
   },
   {
     "fr": "Devise par défaut",
     "en": "Default Currency",
     "it": "Valuta predefinita",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1363"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1365"
   },
   {
     "fr": "Ambiance / Thème",
     "en": "Appearance / Theme",
     "it": "Aspetto / tema",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1400"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1402"
   },
   {
     "fr": "Système ⚙️",
     "en": "System ⚙️",
     "it": "Sistema ⚙️",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1417"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1419"
   },
   {
     "fr": "Lumineux ☀️",
     "en": "Light ☀️",
     "it": "Chiaro ☀️",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1421"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1423"
   },
   {
     "fr": "Sombre 🕯️",
     "en": "Dark 🕯️",
     "it": "Scuro 🕯️",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1425"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1427"
   },
   {
     "fr": "Notifications & Alertes Système 🔔",
     "en": "Notifications & System Alerts 🔔",
     "it": "Notifiche e avvisi di sistema 🔔",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1461"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1463"
   },
   {
     "fr": "Badges & Récompenses",
     "en": "Badges & Rewards",
     "it": "Badge e ricompense",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1480"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1482"
   },
   {
     "fr": "Afficher les badges sous les courbes de goût et les animations de déblocage",
     "en": "Show badges under the taste curves and unlock animations",
     "it": "Mostrare i badge sotto le curve del gusto e le animazioni di sblocco",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1484"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1486"
   },
   {
     "fr": "Préférences Publicitaires & RGPD",
     "en": "Ad Preferences & Privacy",
     "it": "Preferenze pubblicitarie e GDPR",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1501"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1503"
   },
   {
     "fr": "Modifier mes choix de consentement publicitaire",
     "en": "Manage your advertising consent choices",
     "it": "Modifica le mie scelte di consenso pubblicitario",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1502"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1504"
   },
   {
     "fr": "{n} alerte active • Dégustations, apogées, caves",
     "en": "{n} active alert • Tastings, aging peaks, cellars",
     "it": "{n} avviso attivo • Degustazioni, apici, cantine",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1515"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1517"
   },
   {
     "fr": "{n} alertes actives • Dégustations, apogées, caves",
     "en": "{n} active alerts • Tastings, aging peaks, cellars",
     "it": "{n} avvisi attivi • Degustazioni, apici, cantine",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1516"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1518"
   },
   {
     "fr": "Statistiques de Cave & Analyses 📊",
     "en": "Cellar Analytics & Insights 📊",
     "it": "Statistiche e analisi della cantina 📊",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1533"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1535"
   },
   {
     "fr": "Graphiques, apogées, valeurs financières et stocks",
     "en": "Charts, aging peaks, financial valuation and stock",
     "it": "Grafici, apici, valore economico e scorte",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1534"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1536"
   },
   {
     "fr": "Exporter ma cave",
     "en": "Export my cellar",
     "it": "Esporta la mia cantina",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1598"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1600"
   },
   {
     "fr": "Excel / CSV, et un inventaire à valeurs indicatives",
     "en": "Excel / CSV, and an inventory with indicative values",
     "it": "Excel / CSV, e un inventario con valori indicativi",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1599"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1601"
   },
   {
     "fr": "Ma Cave",
     "en": "My Cellar",
     "it": "La mia cantina",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1603"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1605"
   },
   {
     "fr": "Importer ma liste (Excel, CSV ou texte)",
     "en": "Import my list (Excel, CSV or text)",
     "it": "Importa la mia lista (Excel, CSV o testo)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1612"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1614"
   },
   {
     "fr": "Toute votre cave en une fois, vérifiée avant d'entrer",
     "en": "Your whole cellar in one go, checked before it goes in",
     "it": "Tutta la tua cantina in una volta, verificata prima di entrare",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1613"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1615"
   },
   {
     "fr": "Importer depuis Vivino (.zip / .csv)",
     "en": "Import from Vivino (.zip / .csv)",
     "it": "Importa da Vivino (.zip / .csv)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1625"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1627"
   },
   {
     "fr": "Cave, dégustations (converties /10) et liste d'envies",
     "en": "Cellar, tastings (converted to /10) and wishlist",
     "it": "Cantina, degustazioni (convertite su /10) e lista desideri",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1626"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1628"
   },
   {
     "fr": "Signaler un bug / Commenter",
     "en": "Report a Bug / Feedback",
     "it": "Segnala un bug / commenta",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1640"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1642"
   },
   {
     "fr": "Secouer le téléphone ou cliquer ici pour annoter",
     "en": "Shake phone or tap here to annotate",
     "it": "Scuoti il telefono o tocca qui per annotare",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1641"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1643"
   },
   {
     "fr": "Mes retours envoyés",
     "en": "My sent reports",
     "it": "Le mie segnalazioni inviate",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1657"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1659"
   },
   {
     "fr": "{n} envoyés · à retirer si vous le souhaitez",
     "en": "{n} sent · withdraw them if you wish",
     "it": "{n} inviate · puoi ritirarle se vuoi",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1661"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1663"
   },
   {
     "fr": "{n} envoyé · à retirer si vous le souhaitez",
     "en": "{n} sent · withdraw it if you wish",
     "it": "{n} inviata · puoi ritirarla se vuoi",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1662"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1664"
   },
   {
     "fr": "Console",
     "en": "Console",
     "it": "Console",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1675"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1677"
   },
   {
     "fr": "Actifs par jour, ce qu'ils font, répartitions",
     "en": "Daily actives, what they do, breakdowns",
     "it": "Attivi al giorno, cosa fanno, ripartizioni",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1678"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1680"
   },
   {
     "fr": "Estimation des Coûts IA (Gemini)",
     "en": "AI Cost Estimation (Gemini)",
     "it": "Stima dei costi IA (Gemini)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1686"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1688"
   },
   {
     "fr": "Suivi des tokens et dépenses All-Time",
     "en": "Token usage & all-time expenditure",
     "it": "Monitoraggio dei token e della spesa totale",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1687"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1689"
   },
   {
     "fr": "Préparation de vos données…",
     "en": "Preparing your data…",
     "it": "Preparazione dei tuoi dati…",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1707"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1709"
   },
   {
     "fr": "Fichier prêt, mais {n} partie(s) n'ont pas pu être lues : le fichier les nomme.",
     "en": "File ready, but {n} part(s) could not be read: the file lists them.",
     "it": "File pronto, ma {n} parte/i non sono state lette: il file le elenca.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1713"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1715"
   },
   {
     "fr": "Export impossible pour l'instant : vérifiez la connexion et réessayez.",
     "en": "Export failed for now: check your connection and try again.",
     "it": "Esportazione non possibile per ora: controlla la connessione e riprova.",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1720"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1722"
   },
   {
     "fr": "👑 Mode Premium (Admin actif)",
     "en": "👑 Premium Mode (Admin active)",
     "it": "👑 Modalità Premium (admin attivo)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1757"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1759"
   },
   {
     "fr": "Mode Standard (Gratuit)",
     "en": "Standard Mode (Free)",
     "it": "Modalità standard (gratuita)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1758"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1760"
   },
   {
     "fr": "Pseudo unique",
     "en": "Unique Username",
     "it": "Nome utente unico",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1778"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1780"
   },
   {
     "fr": "Non défini",
     "en": "Not set",
     "it": "Non impostato",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1780"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1782"
   },
   {
     "fr": "Utilisateur",
     "en": "User",
     "it": "Utente",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1803"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1805"
   },
   {
     "fr": "Email",
     "en": "Email",
     "it": "Email",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1814"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1816"
   },
   {
     "fr": "Non renseigné (Mode Invité)",
     "en": "Not set (Guest Mode)",
     "it": "Non indicata (modalità ospite)",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1815"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1817"
   },
   {
     "fr": "Politique de Confidentialité",
     "en": "Privacy Policy",
     "it": "Informativa sulla privacy",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1822"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1824"
   },
   {
     "fr": "Se déconnecter",
     "en": "Log out",
     "it": "Esci",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1846"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1848"
   },
   {
     "fr": "Télécharger mes données",
     "en": "Download my data",
     "it": "Scarica i miei dati",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1866"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1868"
   },
   {
     "fr": "Compte, caves, dégustations, palais et conversations, en un fichier",
     "en": "Account, cellars, tastings, palate and conversations, in one file",
     "it": "Account, cantine, degustazioni, palato e conversazioni, in un unico file",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1869"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1871"
   },
   {
     "fr": "Supprimer mon compte",
     "en": "Delete my account",
     "it": "Elimina il mio account",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1877"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1879"
   },
   {
     "fr": "© 2026 Chatmelier\nÉdité par Flavien Daussy, Londres",
     "en": "© 2026 Chatmelier\nPublished by Flavien Daussy, London",
     "it": "© 2026 Chatmelier\nPubblicato da Flavien Daussy, Londra",
-    "ou": "lib/features/auth/presentation/profile_screen.dart:1894"
+    "ou": "lib/features/auth/presentation/profile_screen.dart:1896"
   },
   {
     "fr": "E-mail renvoyé. Pensez aux spams.",
@@ -16245,247 +16245,247 @@
     "fr": "Liste collée",
     "en": "Pasted list",
     "it": "Lista incollata",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:104"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:105"
   },
   {
     "fr": "L'app n'a pas réussi à lire ce fichier. Copiez votre liste depuis le tableur, puis collez-la ici.",
     "en": "The app couldn't read this file. Copy your list from the spreadsheet, then paste it here.",
     "it": "L'app non è riuscita a leggere questo file. Copia la tua lista dal foglio di calcolo e incollala qui.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:144"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:148"
   },
   {
     "fr": "La limite du jour est atteinte : réessayez demain.",
     "en": "Today's limit is reached: try again tomorrow.",
     "it": "Hai raggiunto il limite giornaliero: riprova domani.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:236"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:244"
   },
   {
     "fr": "Le sommelier n'y reconnaît aucun vin.",
     "en": "The sommelier recognises no wine there.",
     "it": "Il sommelier non vi riconosce alcun vino.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:239"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:247"
   },
   {
     "fr": "Le sommelier y lit {n}, à vérifier.",
     "en": "The sommelier reads {n} there, to be checked.",
     "it": "Il sommelier vi legge {n}, da verificare.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:240"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:248"
   },
   {
     "fr": "Le sommelier n'a pas pu tout lire. Vérifiez votre connexion et réessayez.",
     "en": "The sommelier couldn't read everything. Check your connection and try again.",
     "it": "Il sommelier non è riuscito a leggere tutto. Controlla la connessione e riprova.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:241"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:249"
   },
   {
     "fr": "Votre cave n'est pas encore prête. Ouvrez-la une fois, puis revenez ici.",
     "en": "Your cellar isn't ready yet. Open it once, then come back here.",
     "it": "La tua cantina non è ancora pronta. Aprila una volta, poi torna qui.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:284"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:292"
   },
   {
     "fr": "{n} / {total} vins",
     "en": "{n} / {total} wines",
     "it": "{n} / {total} vini",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:291"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:299"
   },
   {
     "fr": "{n} dans votre cave. Le reste attend dans la liste.",
     "en": "{n} in your cellar. The rest is waiting in the list.",
     "it": "{n} nella tua cantina. Il resto aspetta nella lista.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:329"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:337"
   },
   {
     "fr": "1 bouteille est entrée dans votre cave",
     "en": "1 bottle is now in your cellar",
     "it": "1 bottiglia è entrata nella tua cantina",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:374"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:382"
   },
   {
     "fr": "{n} sont entrées dans votre cave",
     "en": "{n} are now in your cellar",
     "it": "{n} sono entrate nella tua cantina",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:375"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:383"
   },
   {
     "fr": "Un vin décoché attend encore dans la liste.",
     "en": "One unticked wine is still in the list.",
     "it": "Un vino deselezionato aspetta ancora nella lista.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:379"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:387"
   },
   {
     "fr": "{n} décochés attendent encore dans la liste.",
     "en": "{n} left unticked are still in the list.",
     "it": "{n} deselezionati aspettano ancora nella lista.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:380"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:388"
   },
   {
     "fr": "Revenir à la liste",
     "en": "Back to the list",
     "it": "Torna all'elenco",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:382"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:390"
   },
   {
     "fr": "Voir ma cave",
     "en": "See my cellar",
     "it": "Vedi la mia cantina",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:387"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:395"
   },
   {
     "fr": "L'import continue. Vous pouvez l'arrêter avec le bouton.",
     "en": "The import is still running. You can stop it with the button.",
     "it": "L'importazione continua. Puoi fermarla con il pulsante.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:402"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:410"
   },
   {
     "fr": "Abandonner cet import ?",
     "en": "Discard this import?",
     "it": "Abbandonare questa importazione?",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:409"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:417"
   },
   {
     "fr": "1 vin attend encore : il n'est pas dans votre cave.",
     "en": "1 wine still waiting: not in your cellar yet.",
     "it": "1 vino aspetta ancora: non è nella tua cantina.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:411"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:419"
   },
   {
     "fr": "{n} attendent encore : ils ne sont pas dans votre cave.",
     "en": "{n} still waiting: not in your cellar yet.",
     "it": "{n} aspettano ancora: non sono nella tua cantina.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:412"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:420"
   },
   {
     "fr": "Abandonner",
     "en": "Discard",
     "it": "Abbandona",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:414"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:422"
   },
   {
     "fr": "Importer ma liste",
     "en": "Import my list",
     "it": "Importa la mia lista",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:442"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:450"
   },
   {
     "fr": "Choisir un autre fichier",
     "en": "Choose another file",
     "it": "Scegli un altro file",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:448"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:456"
   },
   {
     "fr": "Un instant, l'envoi en cours se termine…",
     "en": "One moment, the current step is finishing…",
     "it": "Un attimo, l'invio in corso sta finendo…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:486"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:494"
   },
   {
     "fr": "Arrêter",
     "en": "Stop",
     "it": "Ferma",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:486"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:494"
   },
   {
     "fr": "À vérifier",
     "en": "To check",
     "it": "Da verificare",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:527"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:535"
   },
   {
     "fr": "Décochés",
     "en": "Unticked",
     "it": "Deselezionati",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:528"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:536"
   },
   {
     "fr": "Tout est juste",
     "en": "All correct",
     "it": "È tutto giusto",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:545"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:553"
   },
   {
     "fr": "Tout cocher",
     "en": "Tick all",
     "it": "Seleziona tutto",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:554"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:562"
   },
   {
     "fr": "Tout décocher",
     "en": "Untick all",
     "it": "Deseleziona tutto",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:554"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:562"
   },
   {
     "fr": "Dans « {cave} ».",
     "en": "Into “{cave}”.",
     "it": "In «{cave}».",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:578"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:586"
   },
   {
     "fr": "1 vin reste à vérifier : l'app gardera le plus probable.",
     "en": "1 wine left to check: the app will keep the likeliest answer.",
     "it": "Resta 1 vino da verificare: l'app terrà la risposta più probabile.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:581"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:589"
   },
   {
     "fr": "{n} restent à vérifier : l'app gardera le plus probable.",
     "en": "{n} left to check: the app will keep the likeliest answer.",
     "it": "Restano {n} da verificare: l'app terrà la risposta più probabile.",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:582"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:590"
   },
   {
     "fr": "Aucun vin coché",
     "en": "No wine ticked",
     "it": "Nessun vino selezionato",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:616"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:624"
   },
   {
     "fr": "Importer {n}",
     "en": "Import {n}",
     "it": "Importa {n}",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:617"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:625"
   },
   {
     "fr": "Le sommelier lit votre liste…",
     "en": "The sommelier is reading your list…",
     "it": "Il sommelier legge la tua lista…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:114"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:115"
   },
   {
     "fr": "Il reconnaît chaque vin…",
     "en": "Recognising each wine…",
     "it": "Riconosce ogni vino…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:115"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:116"
   },
   {
     "fr": "Il retrouve couleurs et appellations…",
     "en": "Finding colours and appellations…",
     "it": "Ritrova colori e denominazioni…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:116"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:117"
   },
   {
     "fr": "Votre liste est relue avec cette colonne…",
     "en": "Reading your list again with this column…",
     "it": "La tua lista viene riletta con questa colonna…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:203"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:211"
   },
   {
     "fr": "Le sommelier relit ces lignes…",
     "en": "The sommelier is reading these lines…",
     "it": "Il sommelier legge queste righe…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:218"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:226"
   },
   {
     "fr": "Vos vins entrent en cave…",
     "en": "Your wines are going into the cellar…",
     "it": "I tuoi vini entrano in cantina…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:299"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:307"
   },
   {
     "fr": "Chaque bouteille trouve sa place…",
     "en": "Each bottle is finding its place…",
     "it": "Ogni bottiglia trova il suo posto…",
-    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:300"
+    "ou": "lib/features/cellar/presentation/excel_import_screen.dart:308"
   },
   {
     "fr": "✨ Meuble analysé : {columns}x{rows} ({layout_name})",
@@ -16668,58 +16668,70 @@
     "ou": "lib/features/cellar/presentation/furniture_editor_dialog.dart:782"
   },
   {
+    "fr": "Envoyer un extrait de la liste",
+    "en": "Send an extract of the list",
+    "it": "Invia un estratto della lista",
+    "ou": "lib/features/cellar/presentation/import/accord_de_l_extrait.dart:37"
+  },
+  {
+    "fr": "Votre liste est lue sur votre appareil. Cet extrait, cinquante lignes au plus, nous sert à corriger l'app si elle la lit mal.",
+    "en": "Your list is read on your device. This extract, fifty lines at most, helps us fix the app if it misreads the list.",
+    "it": "La tua lista viene letta sul tuo dispositivo. Questo estratto, cinquanta righe al massimo, ci serve a correggere l'app se la legge male.",
+    "ou": "lib/features/cellar/presentation/import/accord_de_l_extrait.dart:39"
+  },
+  {
     "fr": "Toute votre cave en une fois",
     "en": "Your whole cellar in one go",
     "it": "Tutta la tua cantina in una volta",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:54"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:55"
   },
   {
     "fr": "Excel, LibreOffice, CSV ou simple texte : l'app retrouve vos colonnes et reconnaît vos vins. Vous vérifiez la liste avant qu'elle entre en cave.",
     "en": "Excel, LibreOffice, CSV or plain text: the app finds your columns and recognises your wines. You check the list before it goes into the cellar.",
     "it": "Excel, LibreOffice, CSV o semplice testo: l'app ritrova le tue colonne e riconosce i tuoi vini. Controlli la lista prima che entri in cantina.",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:58"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:59"
   },
   {
     "fr": "Choisir un fichier",
     "en": "Choose a file",
     "it": "Scegli un file",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:70"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:71"
   },
   {
     "fr": "Coller une liste",
     "en": "Paste a list",
     "it": "Incolla una lista",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:78"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:79"
   },
   {
     "fr": "J'ai mon export Vivino",
     "en": "I have my Vivino export",
     "it": "Ho la mia esportazione di Vivino",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:86"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:87"
   },
   {
-    "fr": "Avec Google Sheets : Fichier, Télécharger, Microsoft Excel. Votre liste est lue sur votre appareil.",
-    "en": "With Google Sheets: File, Download, Microsoft Excel. Your list is read on your device.",
-    "it": "Con Google Sheets: File, Scarica, Microsoft Excel. La tua lista viene letta sul tuo dispositivo.",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:90"
+    "fr": "Avec Google Sheets : Fichier, Télécharger, Microsoft Excel.",
+    "en": "With Google Sheets: File, Download, Microsoft Excel.",
+    "it": "Con Google Sheets: File, Scarica, Microsoft Excel.",
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:91"
   },
   {
     "fr": "Copiez votre tableau avec ses titres, depuis Excel, Google Sheets, Numbers ou une note. Un vin par ligne.",
     "en": "Copy your table with its headers, from Excel, Google Sheets, Numbers or a note. One wine per line.",
     "it": "Copia la tua tabella con i titoli da Excel, Google Sheets, Numbers o da una nota. Un vino per riga.",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:142"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:144"
   },
   {
     "fr": "Domaine Tempier, Bandol 2019, 6 bouteilles",
     "en": "Domaine Tempier, Bandol 2019, 6 bottles",
     "it": "Domaine Tempier, Bandol 2019, 6 bottiglie",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:158"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:160"
   },
   {
     "fr": "Lire cette liste",
     "en": "Read this list",
     "it": "Leggi questa lista",
-    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:169"
+    "ou": "lib/features/cellar/presentation/import/accueil_de_l_import.dart:171"
   },
   {
     "fr": "Colonnes reconnues",
@@ -17052,46 +17064,52 @@
     "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:63"
   },
   {
+    "fr": "« {nom} » ne semble pas lister des vins.",
+    "en": "“{nom}” doesn't seem to list wines.",
+    "it": "«{nom}» non sembra un elenco di vini.",
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:64"
+  },
+  {
     "fr": "Ce fichier est vide, ou votre appareil n'a pas pu l'ouvrir. Une liste Google Sheets se télécharge d'abord : Fichier, Télécharger, Microsoft Excel.",
     "en": "This file is empty, or your device couldn't open it. A Google Sheets list has to be downloaded first: File, Download, Microsoft Excel.",
     "it": "Questo file è vuoto, o il tuo dispositivo non è riuscito ad aprirlo. Una lista di Google Sheets va prima scaricata: File, Scarica, Microsoft Excel.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:68"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:69"
   },
   {
     "fr": "Ce classeur est protégé par un mot de passe. Enregistrez-en une copie sans mot de passe, puis choisissez-la.",
     "en": "This workbook is password-protected. Save a copy without the password, then choose it.",
     "it": "Questa cartella di lavoro è protetta da password. Salvane una copia senza password, poi sceglila.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:70"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:71"
   },
   {
     "fr": "C'est l'ancien format d'Excel (.xls). Ouvrez-le, enregistrez-le en .xlsx, puis choisissez-le.",
     "en": "This is the old Excel format (.xls). Open it, save it as .xlsx, then choose it.",
     "it": "È il vecchio formato di Excel (.xls). Aprilo, salvalo come .xlsx, poi sceglilo.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:72"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:73"
   },
   {
     "fr": "C'est un document Numbers. Dans Numbers : Fichier, Exporter vers, Excel. Puis choisissez le fichier créé.",
     "en": "This is a Numbers document. In Numbers: File, Export To, Excel. Then choose the new file.",
     "it": "È un documento Numbers. In Numbers: File, Esporta come, Excel. Poi scegli il file creato.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:74"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:75"
   },
   {
     "fr": "C'est une archive, pas une liste. Celle de Vivino se lit avec le bouton Vivino, plus bas.",
     "en": "This is an archive, not a list. A Vivino archive opens with the Vivino button below.",
     "it": "È un archivio compresso, non una lista. Quello di Vivino si apre con il pulsante Vivino, più in basso.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:76"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:77"
   },
   {
     "fr": "Un PDF perd les colonnes de votre liste. Choisissez le tableur d'origine, ou copiez la liste et collez-la ici.",
     "en": "A PDF loses the columns of your list. Choose the original spreadsheet, or copy the list and paste it here.",
     "it": "Un PDF perde le colonne della tua lista. Scegli il foglio di calcolo originale, oppure copia la lista e incollala qui.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:78"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:79"
   },
   {
     "fr": "Ce n'est pas une liste que l'app sait lire. Choisissez un fichier Excel, LibreOffice, CSV ou texte.",
     "en": "This isn't a list the app can read. Choose an Excel, LibreOffice, CSV or text file.",
     "it": "Non è una lista che l'app sa leggere. Scegli un file Excel, LibreOffice, CSV o di testo.",
-    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:80"
+    "ou": "lib/features/cellar/presentation/import/mots_de_l_import.dart:81"
   },
   {
     "fr": "Millésime {a}",
@@ -18015,43 +18033,43 @@
     "fr": "© OpenStreetMap · SRTM · rendu © OpenTopoMap (CC-BY-SA)",
     "en": "© OpenStreetMap · SRTM · style © OpenTopoMap (CC-BY-SA)",
     "it": "© OpenStreetMap · SRTM · stile © OpenTopoMap (CC-BY-SA)",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:40"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:41"
   },
   {
     "fr": "Ce terroir n'est pas encore dans notre atlas.",
     "en": "This terroir is not in our atlas yet.",
     "it": "Questo terroir non è ancora nel nostro atlante.",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:152"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:153"
   },
   {
     "fr": "{lieu} : ce terroir n'est pas encore dans notre atlas.",
     "en": "{lieu}: this terroir is not in our atlas yet.",
     "it": "{lieu}: questo terroir non è ancora nel nostro atlante.",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:153"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:154"
   },
   {
     "fr": "Sol",
     "en": "Soil",
     "it": "Suolo",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:331"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:332"
   },
   {
     "fr": "Climat",
     "en": "Climate",
     "it": "Clima",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:337"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:338"
   },
   {
     "fr": "Relief",
     "en": "Relief",
     "it": "Rilievo",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:343"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:344"
   },
   {
     "fr": "{label} : ",
     "en": "{label}: ",
     "it": "{label}: ",
-    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:449"
+    "ou": "lib/features/cellar/presentation/terroir_map_view.dart:450"
   },
   {
     "fr": "Toutes mes caves",

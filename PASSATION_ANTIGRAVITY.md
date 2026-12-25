@@ -1,218 +1,171 @@
-# Passation Claude → Antigravity (12/12/2026)
+# Passation Claude → Antigravity (25/12/2026)
 
-Claude Code passe la main faute de crédits. Ce fichier dit où en est Chatmelier, comment on y
-travaille, et ce qu'il faut faire de la base de vins si l'app doit s'appuyer dessus.
+Claude Code passe la main à la demande de Flavien, une fois la Play Console en règle. Ce fichier dit où en est
+Chatmelier, ce qui est dans le dépôt sans être publié, la suite validée avec lui, et comment on travaille ici.
 
 À lire ensuite, dans cet ordre :
 1. `CLAUDE.md` : ses garde-fous valent pour tout agent, pas seulement pour Claude.
-2. `HANDOVER.md` : l'historique depuis septembre (sécurité, migrations, échelle des notes).
-3. Le journal de travail, hors du dépôt : `~/Documents/Chatmelier/JOURNAL_AUTONOME.md`. Une
-   entrée par demande de Flavien, avec ses mots, cochée quand elle est finie.
-4. `VERSIONING_AND_RELEASE_RULES.md` avant toute livraison.
+2. `~/Documents/Chatmelier/PLAN_2026-12-23.md` : les quatre lots, et où on en est (hors du dépôt).
+3. `PASSATION_CLAUDE.md` § 3 : le détail des deux chantiers qui restent (vous l'avez écrit le 23/12, il vaut toujours).
+4. `~/Documents/Chatmelier/JOURNAL_AUTONOME.md`, entrées AK à AP : chaque demande de Flavien, avec ses mots.
+5. `VERSIONING_AND_RELEASE_RULES.md` avant toute livraison.
 
-Le dépôt est **public** : ni secret, ni identifiant d'utilisateur, ni donnée de production dans un
-fichier suivi ou dans un journal de flux GitHub.
+Le dépôt est **public** : ni secret, ni identifiant ou nom d'utilisateur, ni donnée de production dans un fichier suivi ou dans
+un journal de flux GitHub.
 
 ---
 
 ## 1. Où on en est
 
-**Code** : `master` = `de85008`, poussé. Arbre propre.
-
-**Versions de l'app**
-
-| Build | Où |
+| Version | Où |
 |---|---|
-| 1.23.0+99 (11/12) | Tests internes : Android piste interne, TestFlight interne |
-| 1.21.1+97 (06/12) | Promu aux testeurs : Android alpha, TestFlight externe |
-| App Store | Pas soumis. Build 89 et fiche déposés ; étapes dans `~/Documents/Chatmelier/A_FAIRE.md` § 6 et `APP_STORE_VOS_ETAPES.md` |
-| Play production | Jamais lancée. Seulement si Flavien la nomme |
+| **1.32.1+110** (`4de104f`, 25/12) | Piste interne Android, TestFlight interne, site officiel, miroir |
+| **1.28.1+105** | Les testeurs (tests fermés Android, TestFlight externe). Rien ne leur a été promu depuis |
+| App Store, Play production | Jamais soumis. Seulement si Flavien le nomme |
 
-**Pas encore dans une version de l'app** (à livrer en **1.24.0**, pas commencée) :
+**Livré depuis votre passation du 23/12** (détail dans `CHANGELOG.md`) :
 
-| Commit | Quoi |
+| Version | Quoi |
 |---|---|
-| `a9b76f6` | Plantage du menu « + » de la cave |
-| `4885e70` | Connexion Apple refusée : message clair, code par e-mail |
-| `8c614c4` | Scan d'étiquette : « Ajouter » n'attend plus la description |
-| `1cb837a` | Console : budget IA du mois |
-| `8174daf`, `29ceb9b`, `48c5387` | Repères de la base (serveur déjà déployé) ; Alsace grand cru et vendanges tardives |
-| `de85008` | Aversions (voir plus bas), même score au scan et sur la fiche, Ksara, liste d'envies dans le « + » |
+| (`57caaf5`) | Votre pilote Bandol, commité à part |
+| 1.31.0 | La copie locale s'affiche d'abord, le réseau rafraîchit derrière ; « Rouge, blanc ou rosé ? » quand l'étiquette ne dit pas la couleur ; « Je prends celui-ci » et « Au verre » sur une carte ; traces d'usage |
+| 1.32.0 | « Vos courbes de goût » à la place du radar ; « Ce soir » refait, avec une recherche hors ligne ; l'import d'une cave entière (xlsx, ods, csv, texte) ; lisibilité mesurée dans les deux thèmes |
+| 1.32.1 | Un extrait de chaque liste importée, pour rejouer une mauvaise lecture ; le journal de diagnostic ne se bloque plus sur une ligne trop longue |
 
-Effet de `de85008` sur le palais :
-- un défaut coché en dégustation (« trop tannique »…) ne crée plus d'aversion ;
-- une aversion contredite par au moins trois vins aimés ne compte plus ;
-- une aversion apprise toute seule puis contredite est retirée, avec un message (`nettoyage_des_aversions.dart`).
+**Serveur** : toutes les fonctions déployées le 25/12, migrations jusqu'à `20261225180000`.
 
-**Serveur** : `scan-label` v27 (12/12). La description d'étiquette reçoit les repères de la base
-(appellation, cépages, élevage, fenêtre de garde) et n'attribue plus rien au producteur sans
-recherche.
+**Play Console** : en règle le 25/12. Treize déclarations traitées (dont la sécurité des données, la position et le statut de
+professionnel), rien en attente. Une fonction qui collecte ou envoie une donnée neuve oblige à revoir ensemble la déclaration, la
+page de confidentialité et le manifeste Apple. Échéance à tenir : au 15/02/2027, une app de plus de 10 Mo de code DEX doit être
+optimisée à 25 % au moins. La 110 fait 9,76 Mo et environ 70 % ; à revérifier dans l'explorateur d'app bundles quand une
+bibliothèque Android s'ajoute. Détail : `~/Documents/Chatmelier/PLAY_DECLARATIONS_2026-12-25.md`.
 
-**Suite** : 2 143 tests verts, `flutter analyze` à 0 (12/12, environ 7 min).
+## 2. Dans le dépôt, mais dans aucune version
 
-## 2. Ce qui attend Flavien (ne pas le faire à sa place)
+En remplissant les déclarations, trois écarts sont apparus entre ce que dit la page de confidentialité et ce que fait l'app. Le code
+est corrigé et essayé ; Flavien a demandé de ne pas publier de version pour autant.
 
-- **Couper « Recherche Google pour l'étiquette »** dans la console d'administration. Tant que ce
-  réglage est allumé, la description d'étiquette passe en réflexion « medium » : 0,03 € et
-  25 s au lieu de 0,01 € et 5 s, sans jamais chercher. Changer `app_config` en production
-  demande son accord explicite.
-- **Dire si l'on prépare la 1.24.0** (piste interne).
-- **Connexion Apple, erreur 1000** (09/12, 25 essais d'une même personne) : la tester sur son
-  iPhone. Détail dans `~/Documents/Chatmelier/REVUE_USAGE_2026-12-11.md`.
-- **Sortie App Store** : ses étapes (A_FAIRE § 6).
-- **Pub** : l'app sort sans pub ni suivi. Le jour où elle revient : `python3 tool/pub_ios.py activer` et sa liste (A_FAIRE § 8).
+| Avant | Maintenant | Où |
+|---|---|---|
+| La position exacte partait chez Photon et OpenStreetMap | Arrondie à une centaine de mètres ; les distances se calculent sur le téléphone | `nearby_places_service.dart`, `phone_dial_code.dart` |
+| Sur Android, le jeton de notification partait dès la connexion | Créé seulement si les notifications sont permises, effacé quand on les coupe | `inscription_push.dart` (nouveau), `notifications_push.dart`, manifeste Android, `Info.plist` |
+| Le journal gardait des noms de lieux, des positions et d'anciennes questions au sommelier | L'app ne les écrit plus. La base les ôte aussi de ce qu'envoient les versions d'avant, en deux migrations : la première est **en production depuis le 25/12**, la seconde **attend l'accord de Flavien** | `20261225180000_journaux_sans_lieu.sql`, puis `20261225190000_journaux_sans_lieu_ni_question.sql` |
 
-## 3. Comment on travaille ici (ce que Claude avait appris)
+**Vérifié** : suite complète 2 504 verts, 4 sautés, 0 échec (25/12) ; les essais neufs échouent sur l'ancien code ; sur un émulateur
+Android avec le vrai Firebase, aucun identifiant n'est créé sans permission ; en production, le journal ne porte plus ni position, ni
+nom de cave, ni lieu personnel sous ses deux étiquettes d'origine.
+
+**La seconde migration** ôte le reste : le lieu d'une dégustation, le restaurant d'une carte, les questions d'avant octobre. Elle
+est essayée sur les deux bases. Pour l'envoyer seule, à blanc d'abord :
+`gh workflow run supabase-deploy.yml -f dry_run=false -f fonctions=,` (la virgule compte, voir § 5).
+
+**Pour livrer** (avec son accord) :
+1. Seules, ces corrections font une 1.32.2+111 ; sinon elles partent avec la version suivante. CHANGELOG et `whatsnew` à écrire.
+2. Le site officiel **avec** l'app, pas avant : sa page de confidentialité décrit le nouveau comportement.
+3. **À vérifier sur un iPhone** (TestFlight) : après « Autoriser », le journal doit dire « Téléphone inscrit aux notifications ».
+   C'est le seul point qui n'a pas pu être essayé ici.
+4. Une fois cette version chez tous, « ID de l'appareil » pourra repasser à « facultatif » dans la Play Console (à demander).
+
+## 3. Ce qui attend Flavien (ne pas le faire à sa place)
+
+- **Essayer la 1.32.1**, puis dire « promeus la 110 » : `gh workflow run promouvoir.yml -f build=110`. Tant que les testeurs ont la
+  1.28.1, on n'a **aucune mesure d'usage** de l'Atlas, du Carnet Terroir, des badges ni des envies (les traces datent de la 1.31.0).
+- **Dire quand livrer** les corrections du § 2.
+- **L'App Store** : ses étapes, dans `~/Documents/Chatmelier/A_FAIRE.md` § 4 et § 6.
+
+## 4. La suite
+
+L'ordre vient du plan validé avec lui. **Avant d'écrire du code pour un écran neuf, lui montrer une maquette** : c'est ce qui a
+marché pour les courbes de goût et pour « Ce soir ».
+
+### Lot 3 : « À découvrir », et la liste d'envies étendue
+
+Votre Chantier 2 (`PASSATION_CLAUDE.md` § 3). Rien n'est commencé. Ce qui a changé depuis que vous l'avez écrit :
+- `RechercheDeVin` et la route `/recherche` savent déjà chercher vins, appellations et domaines hors ligne : s'en servir plutôt que
+  d'écrire un second index.
+- « Courbes de goût » est le nom choisi par Flavien. Jamais « courbes de plaisir ». Et **un seul type de graphique** pour le palais :
+  les courbes. « À découvrir » s'explique en texte, pas par un nouveau graphe.
+- L'honnêteté d'abord : sous trois vins notés dans une couleur, pas de pourcentage.
+- Sept domaines ne sont pas reconnus par leur nom officiel (Planeta, A. & P. de Villaine, Richoux…) : à corriger au passage, une
+  liste d'envies par domaine en dépend.
+
+### Lot 4 : le Carnet Terroir du monde entier
+
+Votre Chantier 1. Flavien, le 24/12 : « OK pour le faire plus tard, mais c'est important de le faire vu que c'est très
+différenciant ». Une condition en plus, trouvée en contrôlant les fiches le 23/12 : **une adresse par fait**. Les appellations,
+les cuvées et les chroniques du pilote citent une source sans lien (« Archives du domaine ») : impossible à revérifier. Depuis la
+1.31.0, une fiche de domaine sans site ne se dit plus « vérifiée ». Un résultat de recherche Google (Gemini) ne peut pas servir de
+source : ses conditions interdisent de le stocker.
+
+### Petites choses trouvées en route, pas corrigées
+
+- **Indicatif téléphonique** : `phone_dial_code.dart` essaie d'abord un rectangle trop large pour la France ; Barcelone, Bruxelles,
+  Genève et Turin reçoivent +33.
+- **Vin jaune** : garde bien trop courte (2014 → 2033). La table est commune à l'app et au serveur ; il faut une source.
+- **Le journal écrit encore des prénoms** : `gift_exit_sheet.dart`, `tasting_questionnaire_sheet.dart` (trois lignes),
+  `taste_profile_service.dart` (« Applied questionnaire for … ») et `friends_repository.dart`. La page de confidentialité n'en parle
+  pas. Les ôter, ou le dire sur la page : à demander à Flavien, ils servent à savoir quel palais a changé.
+- `taste_evidence_sheet.dart` : des traces restent en français dans les autres langues.
+- Les alertes d'administration montrent « | Capture: … » : le texte vient d'une fonction SQL, donc d'une migration.
+- Titre d'un vin sans millésime : « Blanc de Blancs Extra-Brut (NM (2026)) ».
+- Import : plusieurs vins sur une même ligne collée ne se séparent pas ; l'écran Vivino range encore un vin à la fois.
+- Une correction faite à la main sur une courbe change la courbe, pas le score d'un vin (`correctionsDeLaCarteProvider`).
+- `WineServiceAdvisor.detailedTip` ne s'affiche nulle part.
+- Un rosé affiché à 10 % (retour du 23/12) : jamais reproduit. La règle du plateau est à vérifier sur ses vraies dégustations.
+- Les captures des magasins datent de la 1.16 : `~/Documents/Chatmelier/captures/outil` les refait en dix minutes, sans émulateur.
+
+## 5. Comment on travaille ici
 
 **Avec Flavien**
-- Messages courts, en français : une douzaine de lignes. Ce qui est fait, ce qu'il doit faire,
-  puis « Questions » avec seulement ce qui bloque, numéroté. Le détail va dans un fichier de
-  `~/Documents/Chatmelier/`.
-- Son feu vert vaut pour ce qu'il nomme, pas pour la fois d'après. Commit et push sur demande.
-- Juger chaque texte affiché comme un sommelier : pas de « minéralité » pour départager des
-  rouges, pas de tanins pour un blanc, pas de « le plus doux » pour un vin sec.
-- Un seul graphique pour la carte des goûts (le radar) : l'enrichir plutôt qu'en ajouter un.
-- Le scan d'une carte des vins part pendant la vidéo récompensée. Si ça bloque, corriger le
-  transport, jamais l'ordre.
+- Messages courts, en français, « tu » : une douzaine de lignes. Ce qui est fait, ce qu'il doit faire, puis seulement les questions
+  qui bloquent. Le détail va dans un fichier de `~/Documents/Chatmelier/`.
+- Son accord vaut pour ce qu'il nomme, pas pour la fois d'après : commit, push, déploiement, version, promotion, site officiel,
+  Play Console, écriture en production.
+- « Quand t'es pas sûr, demande. »
+- Juger chaque texte affiché comme un sommelier : un chablis en carafe avec des notes de brioche est un bogue.
 
 **Code**
-- Jamais `dart format` sur un fichier existant (le code est mis en forme à la main, environ
-  120 colonnes). Écrire dans le style du fichier.
-- Chaque phrase visible passe par `tr('fr', 'en')`. L'espagnol et l'italien sont dans
-  `app/l10n_catalogues/{es,it}.json` (liste d'objets `fr`/`en`/`es`/`ou`, indentation 1), puis
-  `python3 tool/langues/generer.py es` et `it`. Des tests échouent s'il manque une phrase.
-- Livraison : monter `version:` (X.Y.Z ET +N) dans `app/pubspec.yaml`, plus le `CHANGELOG.md` et
-  `app/android/whatsnew/` (500 caractères par langue).
-- Jamais un build Android release pendant la suite complète (le Gradle manque de mémoire). Les
-  builds se font par GitHub Actions.
+- Jamais `dart format` sur un fichier existant. Écrire dans le style du fichier.
+- Chaque phrase visible passe par `tr('fr', 'en')`, puis depuis `app/` : `python3 ../tool/langues/extraire.py es` (et `it`), remplir
+  `l10n_catalogues/`, `python3 ../tool/langues/generer.py es` (et `it`). Le français vouvoie, l'espagnol et l'italien tutoient.
+- La base de vins (`cellar/domain/wine_world`, `vins_connus`, `qualite_millesime.dart`, `aging_reference.dart`…) est aussi compilée
+  pour le serveur : après chaque changement, `python3 tool/reference/compiler_ancre.py`, et les fonctions `scan-label` et
+  `taches-ia` à redéployer. `ancre_du_vin_js_test.dart` échoue si on l'oublie.
 
-**Déployer** : tout passe par GitHub Actions (tableau dans `CLAUDE.md`). Toujours à blanc d'abord.
-Une migration passe par `tool/base_jetable/base_jetable.sh` **et** `tool/base_jetable/base_fidele.sh`
-(vrai schéma, vrais droits) avant de partir. Le socle écrit à la main a déjà caché deux pannes.
+**Livrer**
+- Tout passe par GitHub Actions (tableau dans `CLAUDE.md`), toujours à blanc d'abord pour la base.
+- Piège de `supabase-deploy.yml` : laisser `fonctions` vide ne les saute pas, GitHub remet « all » et les neuf repartent (vu le
+  25/12, sans effet : leur code n'avait pas changé). Pour une migration seule : `-f fonctions=,` (liste vide pour le script).
+- Un push sur `master` reconstruit le site miroir, dont des testeurs se servent. Pour garder du code sans rien publier :
+  `[skip ci]` dans le message du dernier commit.
 
-**Production**
-- `./tool/feedback.sh` : lecture seule (journaux, retours, `wines`, `ai_cost_events`, schéma
-  par `pg_catalog`). `app_config` et le palais ne sont pas lisibles. Sur le Wi-Fi invité, les
-  ports 5432 et 6543 sont bloqués : prendre le partage de connexion.
-- `python3 tool/capture.py --recents 20` : les captures jointes aux retours. Le jeton est dans
-  `~/.config/chatmelier/supabase_token` : ne jamais l'afficher. Un retour flou se lit avec sa
-  capture et `./tool/feedback.sh --around "AAAA-MM-JJ HH:MM" 4 <prénom>`.
-- Un plantage Android en release : télécharger l'artefact `symboles-<version>` du run
-  `android.yml`, puis `nm -n`. `flutter symbolize` plante.
-- Clés Supabase historiques désactivées depuis le 14/09 : un script serveur prend la clé
-  `sb_secret_…`, qu'une fonction en `verify_jwt = true` refuse.
-- Un résultat de recherche Google (grounding Gemini) ne se stocke ni ne se partage. Il ne va
-  jamais dans le catalogue commun (conditions de l'API Gemini).
-- Modèle : `gemini-4-hydrogen` partout, niveau de réflexion fixé par tâche (« low » par défaut).
-  Jamais Neon, Carbon ou Argon. La réflexion coûte plus que le modèle.
+**Essais**
+- `flutter` n'est pas sur le PATH : `export PATH=~/snap/flutter/common/flutter/bin:$PATH`.
+- Jamais deux `flutter test` à la fois dans le même dossier. La suite entière tourne dans une copie de l'arbre, en quatre parts
+  parallèles (`--total-shards 4 --shard-index N -j 2`), environ un quart d'heure. Pas de build Android pendant ce temps.
+- Un écran se juge vite en le dessinant dans un essai, avec le vrai `AppTheme`, puis en regardant l'image. Pour le web, comparer
+  aussi dans le moteur de Safari : des testeurs passent par le site miroir.
+- Une migration neuve : la passer **seule** par `tool/base_jetable/base_jetable.sh <horodatage>`, puis toutes par
+  `tool/base_jetable/base_fidele.sh a_venir`, puis `python3 tool/verifier_droits_des_tables.py`. (`base_jetable.sh a_venir` échoue
+  tout seul : la 083 a besoin des archives, dont les vieux essais contredisent les réglages d'aujourd'hui.)
 
-**Émulateur** : AVD `chatmelier_pixel7`, `tool/devtest.sh up`, toujours avec fenêtre (Flavien
-veut voir).
-- L'app y est connectée au **compte réel de Flavien** : n'y enregistrer rien, et ne lancer aucun
-  appel d'IA payant sans le dire.
-- N'y lancer qu'un build debug ou profile. Un APK release ne s'installe pas par-dessus, et
-  désinstaller perdrait la session. Une version trop vieille écraserait le palais au lancement.
-- `tool/screen.sh` lit l'écran en texte (build `CHATMELIER_SEMANTICS=on`).
+**Production** (lecture seule)
+- `./tool/feedback.sh` : retours, `--usage`, `--sante`, `--errors`, `--around "AAAA-MM-JJ HH:MM"`, et depuis la 1.32.1 `--imports` et
+  `--rejouer`, pour relire une liste qui a mal été importée. Les heures sont celles du téléphone, sans fuseau.
+- « Aucune erreur » n'est pas une preuve : du 21/10 à la 1.32.1, les erreurs les plus longues n'arrivaient pas.
+- `python3 tool/capture.py --recents 20` : les captures jointes aux retours.
 
-**Essayer une fonction edge en local** : runtime Docker
-`public.ecr.aws/supabase/edge-runtime:v1.74.3` et faux Gemini (`GEMINI_API_KEY=factice`,
-`GEMINI_BASE_URL`). Le banc `tool/banc_ia/banc_description.py` sait le faire.
+**Émulateurs**, toujours avec leur fenêtre
+- `chatmelier_pixel7` est connecté au **compte réel de Flavien** : n'y enregistrer rien, et pas d'appel d'IA payant sans le dire.
+- Pour un essai sans compte : `medium_phone`, lancé avec `-read-only`, et un identifiant d'application à part.
 
-## 4. La base de vins : ce qu'elle est
+**Disque** : `/` est plein à 97 %. Environ 35 Go de caches de construction peuvent se refaire ; demander avant de vider.
 
-Tout est du **code Dart**, sans table : `app/lib/features/cellar/domain/`.
+## 6. La base de vins, depuis la passation du 12/12
 
-| Couche | Fichiers | Taille |
-|---|---|---|
-| Régions et garde | `wine_world/regions_*.dart` | 105 régions, un profil de garde par couleur |
-| Domaines de référence | `ReferenceVin` dans les mêmes fichiers | 296 domaines ; 57 avec leur propre fenêtre, **34 seulement « vérifiés »** |
-| Appellations et cuvées | `vins_connus/*.dart` | 304 appellations, environ 2 000 cuvées avec cépages |
-| Rang | `aging_reference.dart` (`AgingProfile.pourRang`) | entrée × 0,6 · standard × 1 · supérieur × 1,15 · 1er cru × 1,3 · sommet × 1,55 |
-| Millésimes | `qualite_millesime.dart` | **13 zones** seulement, trois paliers (× 0,85 / 1 / 1,15) |
-
-**Qui s'en sert**
-- L'app, pour l'estimation hors ligne : import, ajout rapide, et quand ni la personne ni le sommelier n'ont donné de fenêtre.
-- Le serveur, depuis le 11/12 :
-  - `AncreDuVin` est compilé en JavaScript (`python3 tool/reference/compiler_ancre.py` donne `supabase/functions/scan-label/ancre_du_vin.js`) ;
-  - `scan-label` en tire les repères donnés au modèle ;
-  - l'app et le serveur font donc le même calcul.
-
-**Après chaque changement de la base**, recompiler, sinon `test/outils/ancre_du_vin_js_test.dart`
-échoue. Puis lancer :
-- `node tool/reference/essais_reperes.mjs`
-- `flutter test test/features/cellar`
-
-**Le catalogue de production** (`public.wines`, environ 375 vins) :
-- chaque fenêtre porte sa source : la personne, une recherche, le sommelier IA, ou nos règles ;
-- le déclencheur `wines_apogee_protegee` empêche l'app de réécrire en douce une fenêtre vérifiée ou donnée par le sommelier ;
-- `tool/recalculer_apogees_base.py` recalcule tout, mais **jamais `--apply` sans relire le `--dry-run` avec Flavien**.
-
-**Couverture mesurée le 11/12** sur 86 vins entrés récemment :
-
-| Ce que la base reconnaît | Part des vins |
-|---|---|
-| Domaine ou cuvée | 34 % |
-| Appellation précise | 74 % |
-| Région pour la garde | 84 % |
-| Cépages proposés | 93 % |
-
-Détail et sources ouvertes possibles : `~/Documents/Chatmelier/PROPOSITION_FICHE_SOURCEE_2026-12-11.md`.
-
-**Ses défauts, vus en vrai cette semaine**
-- Les fenêtres de domaine sont presque toutes estimées à la main. Deux exemples :
-  - le grand cru d'Alsace s'arrêtait à 10 ans (corrigé : 2021–2040 pour un Brand 2018) ;
-  - la cuvée phare de Ksara était lue comme le domaine générique (corrigé).
-- Aucune source n'est notée par entrée : impossible de savoir d'où vient un chiffre ni de le
-  revérifier.
-- Le banc des apogées (`test/features/cellar/apogees_benchmark_test.dart`, 37 cas) vérifie des
-  fourchettes larges. Ce n'est pas une mesure d'erreur.
-- La table des millésimes ne connaît ni la Loire, ni le Languedoc, ni la Provence et Bandol, ni
-  l'Alsace, ni le Portugal, ni l'Autriche, ni le Liban.
-
-## 5. L'améliorer, si l'app doit en dépendre
-
-Dans cet ordre. Rien ici n'appelle l'IA en production, et rien ne change la production sans Flavien.
-
-**1. Un jeu de vérité, et une mesure d'erreur (d'abord)**
-- 100 à 150 vins réels : les vins du catalogue les plus scannés, plus les grands archétypes.
-- Pour chacun, la fenêtre publiée par le domaine (fiche technique) ou par un guide, avec l'adresse
-  de la page. Seulement des pages lues nous-mêmes, jamais un résultat de recherche Gemini.
-- Un test qui calcule `AncreDuVin` sur ces vins et donne l'écart médian et les pires cas, à
-  l'année près.
-- Chaque correction de la base doit faire baisser ce chiffre, sans en casser un autre. C'est ce
-  qui a manqué : Alsace et Ksara ont été trouvés par Flavien, pas par un test.
-
-**2. La provenance de chaque entrée**
-- Sur `ReferenceVin` et les profils de région : `source` (adresse ou ouvrage) et `revu_le` (date).
-  `certitude` existe déjà.
-- Passer en « vérifiée » les domaines du jeu de vérité.
-- Un test qui refuse une fenêtre propre de domaine sans source.
-
-**3. Les trous les plus visibles**
-- Millésimes : ajouter Loire, Languedoc-Roussillon, Provence et Bandol, Alsace, Douro et Porto,
-  Autriche, Liban, Mendoza. Seulement les années au consensus des guides, comme aujourd'hui.
-- Appellations : les IGP (Méditerranée, Pays d'Oc, Mont-Caume), le Vin de France et les
-  génériques (Bordeaux, Côtes du Rhône) n'ont pas d'appellation précise.
-- Rangs : relire les cuvées « sommet » et « supérieur » des régions de garde (Rhône nord, Bandol,
-  Piémont, Rioja, Douro). L'erreur Ksara venait d'un rang par défaut.
-
-**4. Écouter les corrections des utilisateurs**
-- Quand une personne corrige une fenêtre (le champ apparaît alors dans `wines.user_overrides`),
-  noter l'écart avec la base.
-- Un rapport hebdomadaire via `feedback.sh` des écarts récurrents par appellation ou par domaine
-  dit où la base se trompe.
-- Lecture seule : aucune donnée personnelle dans le rapport, seulement des vins.
-
-**5. Plus tard, une fois 1 à 4 faits** (plan de `PROPOSITION_FICHE_SOURCEE_2026-12-11.md`)
-- Lot B, conformité : `scan-label`, `taches-ia` (`verifier_apogee`) et `update-wine-values`
-  n'écrivent plus de résultat de recherche Google dans le catalogue partagé. Douze fenêtres
-  « sources_web » sont à rendre à leur propriétaire ou à recalculer : à décider avec Flavien.
-- Lot C : la page du domaine lue par nous (respect de `robots.txt`, chaque fait retrouvé dans le
-  texte), stockée avec son adresse. C'est elle qui fera grandir la longue traîne des domaines.
-- Sources ouvertes pour les appellations : eAmbrosia (registre européen) et Candiago et al.
-  2022 (1 177 AOP avec leurs cépages). **Vérifier les licences avant d'importer.** X-Wines
-  (tiré de Vivino, sans licence) est à écarter.
-- Si la base devient trop grosse pour du code : la sortir en fichiers de données (JSON) et
-  générer à la fois le Dart et le JavaScript. Une seule vérité, comme aujourd'hui. Pas de
-  table SQL qui recalculerait les règles de son côté : deux implémentations divergeraient
-  (raison dans `apogee_backfill.dart`).
+- **Le jeu de vérité existe** : 131 vins, chacun avec l'adresse de la page lue (`test/features/cellar/jeu_de_verite_apogees.json`).
+  Erreur sur la fin de garde au 13/12 : 5 ans en médiane, 6,8 en moyenne (8,9 avant). Toute correction doit la faire baisser.
+- **Les étapes 1 à 3** du plan d'alors sont faites : `~/Documents/Chatmelier/BASE_VINS_ETAPES_1_3_2026-12-13.md`.
+- **Reste l'étape 4**, écouter les corrections des utilisateurs : `./tool/feedback.sh --ecarts-apogees` les mesure déjà, personne ne
+  les relit régulièrement.
+- `tool/recalculer_apogees_base.py` : jamais `--apply` sans relire le `--dry-run` avec Flavien.

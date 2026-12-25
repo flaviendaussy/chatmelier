@@ -447,8 +447,9 @@ Le détail de chaque étape est dans le plan.
 
 ## Repasser la main à Antigravity
 
-**12/12/2026 : c'est fait.** L'état du projet, les règles de travail et le plan de la base de vins sont dans
-`PASSATION_ANTIGRAVITY.md`, à lire en premier.
+**25/12/2026 : c'est fait, une deuxième fois** (la première, le 12/12 ; retour à Claude le 23/12 par `PASSATION_CLAUDE.md`).
+L'état du projet, ce qui n'est pas encore publié, la suite et les règles de travail sont dans `PASSATION_ANTIGRAVITY.md`, à lire
+en premier.
 
 1. Lire ce fichier de haut en bas — la section sécurité en premier.
 2. Le `CLAUDE.md` du dépôt indique le mode en cours. Le remettre en lecture seule si l'on

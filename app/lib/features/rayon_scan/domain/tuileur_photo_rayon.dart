@@ -64,7 +64,7 @@ class ResultatTuilagePhoto {
 class TuileurPhotoRayon {
   TuileurPhotoRayon._();
 
-  static const int largeurMaxBande = 1536;
+  static const int largeurMaxBande = 1800;
   static const int dimensionMaxApercu = 1800;
   static const int qualiteJpegBande = 82;
   static const int qualiteJpegApercu = 84;
@@ -88,9 +88,10 @@ class TuileurPhotoRayon {
   }) {
     if (maxBandes <= 1 || hauteur < 1100) return const [(0.0, 1.0)];
     final ratioH = largeur > 0 ? hauteur / largeur : 1.0;
-    // Photo portrait haute (rayon 4-5 étagères) : 3 bandes avec 10 % de recouvrement.
+    // Photo portrait haute (rayon 4-5 étagères) : 3 bandes avec ~11 % de recouvrement pour garder
+    // les étiquettes de prix situées sous chaque étagère dans la même bande que leurs bouteilles.
     if (maxBandes >= 3 && ratioH >= 1.1 && hauteur >= 1800) {
-      return const [(0.0, 0.40), (0.30, 0.70), (0.60, 1.0)];
+      return const [(0.0, 0.45), (0.34, 0.76), (0.65, 1.0)];
     }
     // Photo paysage (casiers bois / Fine Wine) ou moyenne : 2 bandes avec 12 % de recouvrement.
     if (maxBandes >= 2 && (hauteur >= 1200 || largeur >= 1800)) {

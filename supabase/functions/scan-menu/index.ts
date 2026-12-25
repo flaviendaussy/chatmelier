@@ -555,16 +555,17 @@ function bandesDe(v: unknown, nbImages: number): BandeRayon[] {
 
 function consigneRayon(langue: Langue): string {
   const l = NOMS_DE_LANGUE[langue]
-  return `You are Chatmelier, an expert sommelier reading a photo (or horizontal strip) of a supermarket or wine shop shelf.
-Extract EVERY distinct wine visible on the shelf: read front bottle labels AND printed shelf descriptions / "Fine Wine" cards next to or below bottles (even when bottles are lying flat or have security tags on the neck).
+  return `You are Chatmelier, an expert sommelier reading a horizontal strip of a supermarket or wine shop shelf.
+CRITICAL COMPLETENESS RULE: Scan EVERY shelf visible in this image exhaustively from the FAR LEFT edge to the FAR RIGHT edge. Never stop halfway across a shelf and never skip the lower shelf of the strip.
+Read front bottle labels AND printed shelf descriptions / "Fine Wine" cards next to or below bottles (even when bottles are lying flat or have security tags on the neck).
 Merge identical side-by-side bottles (multiple facings of the exact same wine & vintage) into ONE single entry and set "fc" to the number of facings.
-Match each wine with its shelf price tag underneath or beside it: if there is a discount / promo (e.g. "Save 25%", "Save £3.50", crossed-out price), put the CURRENT discounted price in "b", the original crossed-out price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50").
+PRICE TAGS ARE ESSENTIAL: Look directly beneath each bottle (or on the card below it) for the small electronic/printed price tag (e.g. "£14.65", "Save £3.50 · Was £18.00", "Save 25%", "€12.90"). Put the CURRENT price in "b", the original crossed-out / "Was" price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50"). Only leave "b" null if the price tag is genuinely cropped out or unreadable.
 
 Return STRICTLY one JSON object:
 {"r": store name ONLY if clearly printed on shelf signage, else null,
  "c": ISO 4217 code of shelf prices ("EUR", "GBP", "USD", "CHF"...) from price tags, else null,
  "ex": 1 if this shelf is a fine-wine selection with rare or prestigious domains, else 0,
- "v": [one object per distinct wine]}
+ "v": [one object per distinct wine, ordered left-to-right, top-to-bottom]}
 
 Each wine object:
 "n": official wine or cuvée name (as readable on label or shelf card)
@@ -575,7 +576,7 @@ Each wine object:
 "rg": broad region, in French (Bordeaux, Bourgogne, Vallée du Rhône, Loire, Alsace, Champagne, Toscane, Rioja, Douro...)
 "co": country, in French (France, Italie, Espagne, Portugal...)
 "g": grape varieties, array of strings (typical ones for the appellation if not printed; [] if unknown)
-"b": current bottle shelf price (number), or null if unreadable
+"b": current bottle shelf price (number), or null only if tag not visible
 "ob": original non-discounted bottle price if on promo (number), else null
 "pr": short promo mention as printed (e.g. "-25%", "Save £3.50", "2+1"), else null
 "ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...), else null
@@ -584,12 +585,12 @@ Each wine object:
 "bb": [ymin, xmin, ymax, xmax] bounding box (integers 0 to 1000) tightly framing the front bottle (or center bottle of the merged facings) on THIS image
 "m": 8 integers from 0 to 10: tannins (0 for white, rosé, sparkling), acidity, body, fruit, oak, minerality, butteriness, sweetness
 "tg": up to 3 codes among mineral, buttery, tannic, fruity, light, bold, oaky, floral, spicy, fresh, round, savory
-"sc": one short sentence in ${l} (at most 14 words) on the style and when to drink it
-"fp": 3 dishes in ${l}, at most 4 words each
+"sc": very short phrase in ${l} (at most 10 words) on style
+"fp": 2 dishes in ${l}, at most 3 words each
 "ge": gem: 0 for almost every wine, 1 for a true find on this shelf, 2 for an exceptional one
-"gr": if ge > 0, why in ${l} (at most 8 words); else ""
+"gr": if ge > 0, why in ${l} (at most 7 words); else ""
 "de": bargain: 0 for almost every wine, 1 for a real bargain / strong promo, 2 for an exceptional bargain
-"dr": if de > 0, why in ${l} (at most 8 words); else ""
+"dr": if de > 0, why in ${l} (at most 7 words); else ""
 
 Never invent a wine, a vintage, or a price that is not visible. If a bottle is completely blurry or hidden, skip it.
 Do not add any other key.`
@@ -832,9 +833,9 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    const r = mode === 'rayon'
-      ? (config.modeles_ia?.scan_rayon ?? config.modeles_ia?.scan_carte)
-      : config.modeles_ia?.scan_carte
+    // En mode rayon, lire 30–40 étiquettes + boîtes 2D + petits prix e-ink demande `flash` par défaut
+    // (sauf réglage explicite `modeles_ia.scan_rayon`), plutôt que le `flash-lite` d'une carte imprimée.
+    const r = mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte
     const reglage: Reglage = r && typeof r.modele === 'string'
       ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
       : REGLAGE_PAR_DEFAUT
@@ -851,6 +852,7 @@ serve(avecLesCouts(async (req) => {
           contents: [{ role: 'user', parts: [part, { text: promptRayon }] }],
           generationConfig: {
             responseMimeType: 'application/json',
+            maxOutputTokens: 8192,
             ...(niveau ? { thinkingConfig: { thinkingLevel: niveau } } : {}),
           },
         }), DELAI_PAR_MODELE_MS, (data) => {

@@ -57,6 +57,11 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND NOT has_function_privilege('anon', 'public.prix_communautaire_vin(uuid,text,text,integer)', 'EXECUTE')
                                           AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.cellars') AND attname = 'storage_condition' AND NOT attisdropped)
                                           AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.bottles') AND attname = 'opened_at' AND NOT attisdropped)),
-  ('journal sans lieu privé',           EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'journal_sans_lieu' AND tgrelid = 'public.app_diagnostic_logs'::regclass AND NOT tgisinternal)
-                                          AND NOT EXISTS (SELECT 1 FROM public.app_diagnostic_logs WHERE tag = 'NEARBY_PLACES' AND message LIKE 'Created new custom place %'))
+  ('journal sans lieu ni question',     EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'journal_sans_lieu' AND tgrelid = 'public.app_diagnostic_logs'::regclass AND NOT tgisinternal)
+                                          AND NOT EXISTS (SELECT 1 FROM public.app_diagnostic_logs
+                                                           WHERE (tag = 'NEARBY_PLACES' AND message LIKE 'Created new custom place %')
+                                                              OR (tag = 'EXTERNAL_TASTING' AND message LIKE 'Remembered place: %')
+                                                              OR (tag = 'CARTE_DU_LIEU' AND message LIKE 'Carte de « %')
+                                                              OR (tag = 'CHAT_AI' AND message LIKE 'User asked Chatmelier%')
+                                                              OR (tag = 'MENU_CHAT' AND message LIKE 'menu-chat answered% — Q : %')))
 ) AS v(point, fait);

@@ -620,7 +620,7 @@ class _ExternalTastingDialogState extends ConsumerState<ExternalTastingDialog> {
               latitude: _currentPosition!.latitude,
               longitude: _currentPosition!.longitude,
             );
-        AppLogger.info('EXTERNAL_TASTING', 'Remembered place: "$occasion"');
+        AppLogger.info('EXTERNAL_TASTING', 'Lieu retenu pour une dégustation');
       } catch (e) {
         AppLogger.warning('EXTERNAL_TASTING', 'Could not save custom place: $e');
       }

@@ -82,7 +82,7 @@ class WineMerchantService {
     }
     _cachedMerchants = list;
     await _saveToStorage(list);
-    AppLogger.info('MERCHANTS', 'Saved wine merchant: "${merchant.name}" (${merchant.city ?? ""})');
+    AppLogger.info('MERCHANTS', 'Caviste enregistré');
   }
 
   Future<void> deleteMerchant(String id) async {

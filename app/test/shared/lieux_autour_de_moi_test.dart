@@ -173,8 +173,11 @@ void main() {
     }
   });
 
-  test('aucune ligne de journal, nulle part, n\'écrit une position ou un nom de réseau', () {
-    final interdit = RegExp(r'\$\{?(latitude|longitude|lat|lon|pos|position|currentWifi|wifiSsid|ssid)\b', caseSensitive: false);
+  test('aucune ligne de journal, nulle part, n\'écrit une position, un lieu, une cave ou un nom de réseau', () {
+    final interdit = RegExp(
+        r'\$\{?(latitude|longitude|lat|lon|pos|position|currentWifi|wifiSsid|ssid|occasion|lieuCle|lieuNom|cellarName|'
+        r'(lieu|place|venue|restaurant|merchant)\.(nom|name|cle|address|city)|(cellar|cave)\.(nom|name))\b',
+        caseSensitive: false);
     final fautes = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       final t = f.readAsStringSync();

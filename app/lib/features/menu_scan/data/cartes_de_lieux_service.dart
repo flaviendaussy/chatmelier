@@ -42,7 +42,7 @@ class CartesDeLieuxService {
         deposeeLe: DateTime.tryParse('${r['deposee_le']}')?.toLocal() ?? DateTime.now(),
       );
     } catch (e) {
-      AppLogger.warning('CARTE_DU_LIEU', 'Carte du lieu $lieuCle illisible : $e');
+      AppLogger.warning('CARTE_DU_LIEU', 'Carte d\'un lieu illisible : $e');
       return null;
     }
   }
@@ -59,10 +59,10 @@ class CartesDeLieuxService {
         'p_carte': CarteDuLieu.aPartager(carte),
         'p_langue': Langue.code,
       });
-      AppLogger.info('CARTE_DU_LIEU', 'Carte de « ${lieu.nom} » déposée (${carte.wines.length} vins)');
+      AppLogger.info('CARTE_DU_LIEU', 'Carte d\'un lieu déposée (${carte.wines.length} vins)');
       return true;
     } catch (e) {
-      AppLogger.warning('CARTE_DU_LIEU', 'Dépôt de la carte de « ${lieu.nom} » impossible : $e');
+      AppLogger.warning('CARTE_DU_LIEU', 'Dépôt de la carte d\'un lieu impossible : $e');
       return false;
     }
   }

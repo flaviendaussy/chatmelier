@@ -425,7 +425,7 @@ class MoteurAccordsPlats {
         final rep = await ia.appeler('taches-ia', {
           'tache': 'profil_plat',
           'plat': saisie.trim(),
-          'langue': isFr ? 'fr' : 'en',
+          if (isFr) 'langue': 'fr' else 'langue': 'en',
         });
         final r = rep.donnees?['resultat'];
         if (r is Map) {

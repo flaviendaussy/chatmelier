@@ -235,8 +235,8 @@ class RayonScanService {
     final decoded = img.decodeImage(raw);
     if (decoded == null) return raw;
     var im = img.bakeOrientation(decoded);
-    // 1120 px q76 (~110 Ko) : assez net pour les prix e-ink et 2× plus rapide à envoyer sur 4G magasin.
-    const maxDim = 1120;
+    // 1024 px q76 (~100 Ko) : très net pour les prix e-ink et rapide à envoyer sur 4G magasin.
+    const maxDim = 1024;
     if (im.width > maxDim || im.height > maxDim) {
       im = im.width >= im.height
           ? img.copyResize(im, width: maxDim)

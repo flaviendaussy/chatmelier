@@ -851,18 +851,15 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    // V1/V2 `rayon` (grands murs 40–60 vins) demande `flash` par défaut pour l'exhaustivité des petits prix.
-    // V3 `rayon_ar` (gros plan 6–12 bouteilles en direct) privilégie `flash-lite` par défaut pour viser 2,5–3,5 s.
+    // V1/V2 `rayon` et V3 `rayon_ar` utilisent `flash` par défaut (zéro hallucination de prix/producteur,
+    // mesuré sur banc Waitrose), surchargeable séparément via `app_config.modeles_ia.scan_rayon_ar` ou `scan_rayon`.
     const estRayon = mode === 'rayon' || mode === 'rayon_ar'
-    const reglageDefautMode: Reglage = mode === 'rayon_ar'
-      ? { modele: 'flash-lite', reflexion: 'minimal' }
-      : REGLAGE_PAR_DEFAUT
     const r = mode === 'rayon_ar'
       ? (config.modeles_ia?.scan_rayon_ar ?? config.modeles_ia?.scan_rayon)
       : (mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte)
     const reglage: Reglage = r && typeof r.modele === 'string'
-      ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : reglageDefautMode.reflexion }
-      : reglageDefautMode
+      ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
+      : REGLAGE_PAR_DEFAUT
 
     const langue = langueDe(languageCode)
 

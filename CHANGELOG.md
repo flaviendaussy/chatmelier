@@ -2,6 +2,19 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.33.0+111] — 2026-12-26 — « À découvrir », liste d'envies étendue et confidentialité renforcée
+
+### 🍷 Ce qui change pour vous
+- **« À découvrir » dans votre profil** : Chatmelier propose des appellations et domaines du monde entier (filtrables par pays) accordés à vos courbes de goût, en expliquant le lien avec vos vins préférés — 100 % sur votre téléphone, sans attente réseau.
+- **Liste d'envies étendue** : enregistrez désormais une appellation ou un domaine entier en plus d'un vin précis ; lors d'un scan de carte, Chatmelier reconnaît aussi vos domaines et appellations désirés.
+- **698 domaines officiels reconnus** : résolution harmonisée de tous les noms officiels (Planeta, A. & P. de Villaine, Domaine Richoux, etc.).
+- **Confidentialité renforcée** : position arrondie sur l'appareil, jeton de notification créé uniquement si vous l'autorisez, et journaux de diagnostic purgés des lieux personnels et anciennes questions.
+
+### 🔧 Sous le capot
+- Lot 3 : moteur local de recommandations `RecommandationsPalais` (honnêteté stricte sous 3 dégustations notées par couleur), migration `20261226100000_envies_domaines_appellations.sql` (`type_envie`, `terroir_id`, `domaine_id`), et résolution complète des 698 domaines du Carnet Terroir.
+- Confidentialité : migration `20261225190000_journaux_sans_lieu_ni_question.sql`, `inscription_push.dart`, arrondi de coordonnées dans `nearby_places_service.dart`.
+- Laboratoire interne (strictement verrouillé côté administrateur via `isAdminProvider` / `profiles.is_admin`, invisible pour les testeurs) : scan de rayon supermarché/caviste V1 Photo (tuilage parallèle + solveur bulles 2D anti-collision + projecteur + zoom vers bouteille), V2 Balayage continu (détecteur 5 Hz + ruban sections + Top 5 de l'allée) et V3 Loupe AR Live (gyroscope 50 Hz + 9 patchs NCC 15 Hz + compensation de latence + mode serveur `rayon_ar` sous `gemini-3.8-flash`), `+0 ko` DEX.
+
 ## [v1.32.1+110] — 2026-12-25 — Une liste mal lue se corrige sans la redemander
 
 > Demande de Flavien le 25/12 : garder les premières lignes, les dernières et quelques-unes au hasard de chaque liste importée, pour la rejouer si quelque chose cloche.

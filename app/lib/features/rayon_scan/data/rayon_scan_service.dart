@@ -47,7 +47,7 @@ class ResultatZoneAr {
     required this.photoJpeg,
   });
 
-  bool get reseauLent => dureeMs >= 6500;
+  bool get reseauLent => dureeMs >= 9500;
 }
 
 /// Service d'analyse d'un rayon de supermarché / caviste :

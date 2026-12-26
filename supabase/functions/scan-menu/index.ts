@@ -522,12 +522,13 @@ function langueDe(code: unknown): Langue {
 
 // L'ardoise d'un bar à vins (V2.3 · J4) : même lecture que la carte, mais les prix d'une
 // ardoise sont le plus souvent au verre, et l'écriture à la main.
-// Le rayon d'un supermarché ou caviste (V1 Rayon Augmenté) : étiquettes + fiches rayon + prix/promos + boîtes 2D.
-type Mode = 'carte' | 'ardoise' | 'rayon'
+// Le rayon d'un supermarché ou caviste (V1/V2) et sa variante rapide Loupe AR live (V3).
+type Mode = 'carte' | 'ardoise' | 'rayon' | 'rayon_ar'
 
 function modeDe(v: unknown): Mode {
   const s = String(v ?? '').toLowerCase()
   if (s === 'ardoise') return 'ardoise'
+  if (s === 'rayon_ar') return 'rayon_ar'
   if (s === 'rayon') return 'rayon'
   return 'carte'
 }
@@ -559,44 +560,61 @@ function consigneRayon(langue: Langue): string {
 CRITICAL COMPLETENESS RULE: Scan EVERY shelf visible in this image exhaustively from the FAR LEFT edge to the FAR RIGHT edge. Never stop halfway across a shelf and never skip the lower shelf of the strip.
 Read front bottle labels AND printed shelf descriptions / "Fine Wine" cards next to or below bottles (even when bottles are lying flat or have security tags on the neck).
 Merge identical side-by-side bottles (multiple facings of the exact same wine & vintage) into ONE single entry and set "fc" to the number of facings.
-PRICE TAGS ARE ESSENTIAL: Look directly beneath each bottle (or on the card below it) for the small electronic/printed price tag (e.g. "£14.65", "Save £3.50 · Was £18.00", "Save 25%", "€12.90"). Put the CURRENT price in "b", the original crossed-out / "Was" price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50"). Only leave "b" null if the price tag is genuinely cropped out or unreadable.
+PRICE TAGS ARE ESSENTIAL: Look directly beneath each bottle (or on the card below it) for the small electronic/printed price tag (e.g. "£14.65", "Save £3.50 · Was £18.00", "Save 25%", "€12.90"). Put the CURRENT price in "b", the original crossed-out / "Was" price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50"). Only omit "b" if the price tag is genuinely cropped out or unreadable.
+SPEED RULE (STRICT): To respond as fast as possible, OMIT any optional key whose value is null, 0, empty string, empty array, or default ("fc": 1). Only include keys that carry non-empty information.
 
-Return STRICTLY one JSON object:
-{"r": store name ONLY if clearly printed on shelf signage, else null,
- "c": ISO 4217 code of shelf prices ("EUR", "GBP", "USD", "CHF"...) from price tags, else null,
- "ex": 1 if this shelf is a fine-wine selection with rare or prestigious domains, else 0,
+Return STRICTLY one compact JSON object:
+{"r": store name ONLY if clearly printed on shelf signage,
+ "c": ISO 4217 currency ("EUR", "GBP", "USD", "CHF"...) from price tags,
+ "ex": 1 ONLY if this shelf is a fine-wine selection with rare or prestigious domains,
  "v": [one object per distinct wine, ordered left-to-right, top-to-bottom]}
 
-Each wine object:
+Each wine object (required: "n", "t", "bb", "m"; include others ONLY if non-null/non-zero):
 "n": official wine or cuvée name (as readable on label or shelf card)
-"p": producer / domaine / château / house, or null
-"y": vintage as an integer, or null if non-vintage or unreadable
+"p": producer / domaine / château / house
+"y": vintage as an integer (omit if NV or unreadable)
 "t": type, one letter: r red, w white, p rosé, s sparkling, d dessert, f fortified
-"a": appellation, or null
+"a": appellation
 "rg": broad region, in French (Bordeaux, Bourgogne, Vallée du Rhône, Loire, Alsace, Champagne, Toscane, Rioja, Douro...)
 "co": country, in French (France, Italie, Espagne, Portugal...)
-"g": grape varieties, array of strings (typical ones for the appellation if not printed; [] if unknown)
-"b": current bottle shelf price (number), or null only if tag not visible
-"ob": original non-discounted bottle price if on promo (number), else null
-"pr": short promo mention as printed (e.g. "-25%", "Save £3.50", "2+1"), else null
-"ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...), else null
-"fc": integer number of identical side-by-side bottles merged (default 1)
-"mdd": 1 if clearly a supermarket own-brand / private label (e.g. Waitrose No.1, Carrefour Sélection, M&S Found, Monoprix Gourmet, Tesco Finest, Aldi Specially Selected), else 0
-"bb": [ymin, xmin, ymax, xmax] bounding box (integers 0 to 1000) tightly framing the front bottle (or center bottle of the merged facings) on THIS image
-"m": 8 integers from 0 to 10: tannins (0 for white, rosé, sparkling), acidity, body, fruit, oak, minerality, butteriness, sweetness
-"tg": up to 3 codes among mineral, buttery, tannic, fruity, light, bold, oaky, floral, spicy, fresh, round, savory
-"sc": very short phrase in ${l} (at most 10 words) on style
-"fp": 2 dishes in ${l}, at most 3 words each
-"ge": gem: 0 for almost every wine, 1 for a true find on this shelf, 2 for an exceptional one
-"gr": if ge > 0, why in ${l} (at most 7 words); else ""
-"de": bargain: 0 for almost every wine, 1 for a real bargain / strong promo, 2 for an exceptional bargain
-"dr": if de > 0, why in ${l} (at most 7 words); else ""
+"g": grape varieties array (omit if unknown)
+"b": current bottle shelf price (number)
+"ob": original non-discounted bottle price if on promo (number)
+"pr": short promo mention as printed (e.g. "-25%", "Save £3.50", "2+1")
+"ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...)
+"fc": integer number of identical side-by-side bottles merged (ONLY if > 1)
+"mdd": 1 ONLY if clearly a supermarket own-brand / private label (Waitrose No.1, Carrefour Sélection, M&S Found, Monoprix Gourmet, Tesco Finest, Aldi Specially Selected)
+"bb": [ymin, xmin, ymax, xmax] bounding box (integers 0..1000) tightly framing the front bottle (or center bottle of merged facings) on THIS image
+"m": 8 integers 0..10: tannins (0 for white/rosé/sparkling), acidity, body, fruit, oak, minerality, butteriness, sweetness
+"tg": up to 2 codes among mineral, buttery, tannic, fruity, light, bold, oaky, floral, spicy, fresh, round, savory
+"ge": 1 for a true find on this shelf, 2 for an exceptional one (omit if 0)
+"gr": ONLY if ge > 0, why in ${l} (max 7 words)
+"de": 1 for a real bargain / strong promo, 2 for an exceptional bargain (omit if 0)
+"dr": ONLY if de > 0, why in ${l} (max 7 words)
+"sc": ONLY if ge > 0 or de > 0, crisp 7-word sommelier note in ${l}
 
-Never invent a wine, a vintage, or a price that is not visible. If a bottle is completely blurry or hidden, skip it.
+Never invent a wine, a vintage, or a price that is not visible. Skip completely blurry or hidden bottles.
 Do not add any other key.`
 }
 
+function consigneRayonAr(): string {
+  return `You are Chatmelier reading a focused live-AR viewfinder snapshot of 6 to 14 wine bottles on a supermarket shelf.
+Be ULTRA-FAST and ACCURATE: scan left-to-right every distinct bottle visible in the center zone (merge side-by-side identical facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
+SPEED RULE (STRICT): OMIT every optional key whose value is null, 0, empty, or "fc": 1. Never output null fields or prose keys.
+Return STRICTLY compact JSON:
+{"c": ISO 4217 currency ("EUR","GBP","USD"...), "v": [
+  {"n": wine name, "p": producer, "y": vintage int, "t": "r"|"w"|"p"|"s"|"d"|"f",
+   "a": appellation, "rg": French region, "co": French country, "g": [grapes],
+   "b": current price number, "ob": original price if promo, "pr": promo text,
+   "fc": facing count if > 1, "mdd": 1 if store own-brand,
+   "bb": [ymin, xmin, ymax, xmax] ints 0..1000 framing the bottle/facings,
+   "m": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness] ints 0..10}
+]}
+Never invent a wine or price.`
+}
+
 function consigne(langue: Langue, mode: Mode = 'carte', lieux: string[] = []): string {
+  if (mode === 'rayon_ar') return consigneRayonAr()
   if (mode === 'rayon') return consigneRayon(langue)
   const l = NOMS_DE_LANGUE[langue]
   // Le mot qui suit le prix à l'écran (« 7 €/verre ») : dans la langue de la personne.
@@ -833,26 +851,29 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    // En mode rayon, lire 30–40 étiquettes + boîtes 2D + petits prix e-ink demande `flash` par défaut
+    // En mode rayon / rayon_ar, lire des étiquettes + boîtes 2D + petits prix e-ink demande `flash` par défaut
     // (sauf réglage explicite `modeles_ia.scan_rayon`), plutôt que le `flash-lite` d'une carte imprimée.
-    const r = mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte
+    const estRayon = mode === 'rayon' || mode === 'rayon_ar'
+    const r = estRayon ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte
     const reglage: Reglage = r && typeof r.modele === 'string'
       ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
       : REGLAGE_PAR_DEFAUT
 
     const langue = langueDe(languageCode)
 
-    // Mode « rayon » : jusqu'à 6 bandes horizontales lues en parallèle dans UN seul appel (et un seul quota),
-    // puis reprojetées en coordonnées complètes [0..1] de chaque photo source.
-    if (mode === 'rayon') {
+    // Mode « rayon » (V1/V2 : jusqu'à 6 bandes en parallèle) et « rayon_ar » (V3 : 1 tranche rapide sans prose).
+    if (estRayon) {
       const bandes = bandesDe(body.bandes, imageParts.length)
-      const promptRayon = consigneRayon(langue)
+      const promptRayon = mode === 'rayon_ar' ? consigneRayonAr() : consigneRayon(langue)
+      const maxTokens = mode === 'rayon_ar' ? 3072 : 8192
+      const fonctionCout = mode === 'rayon_ar' ? 'rayon_ar_vision' : 'rayon_scan_vision'
       const appels = await Promise.allSettled(imageParts.map(async (part, idx) => {
         const appel = await appelerGemini(apiKey, reglage, (niveau) => ({
           contents: [{ role: 'user', parts: [part, { text: promptRayon }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            maxOutputTokens: 8192,
+            temperature: 0.1,
+            maxOutputTokens: maxTokens,
             ...(niveau ? { thinkingConfig: { thinkingLevel: niveau } } : {}),
           },
         }), DELAI_PAR_MODELE_MS, (data) => {
@@ -873,7 +894,7 @@ serve(avecLesCouts(async (req) => {
       const nomMagasin = reussis.map((x) => x.deplie.restaurant_name).find((s) => typeof s === 'string' && s.trim()) ?? null
       const devise = reussis.map((x) => x.deplie.currency).find((s) => typeof s === 'string' && s.trim()) ?? null
       const couts = reussis.map((x) => ({
-        fonction: 'rayon_scan_vision',
+        fonction: fonctionCout,
         modele: x.modele,
         usageMetadata: x.usage,
         recherche: false,

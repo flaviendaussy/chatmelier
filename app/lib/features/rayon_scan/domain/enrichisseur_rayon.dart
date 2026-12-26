@@ -112,7 +112,14 @@ class EnrichisseurRayon {
         nom: vin.name,
       );
 
-      // 5. Accord mets-vins local si un repas est indiqué.
+      // 5. Accord mets-vins local si un repas est indiqué, + synthèse locale des meilleurs accords
+      // lorsque la réponse rapide (`rayon` / `rayon_ar`) a omis `fp` pour gagner 40–50 % de latence.
+      if (vin.foodPairings.isEmpty) {
+        final locaux = _synthetiserAccordsLocaux(vin, isFr: isFr);
+        if (locaux.isNotEmpty) {
+          vin = vin.copyWith(foodPairings: locaux);
+        }
+      }
       double? scorePlat;
       String? raisonPlat;
       if (plat != null && plat.trim().isNotEmpty) {
@@ -326,6 +333,19 @@ class EnrichisseurRayon {
       ));
     }
     return retenues;
+  }
+
+  /// Synthétise 2–3 accords mets-vins pertinents en pur local (`FoodPairingEngine`, 0 ms / 0 €)
+  /// quand la réponse serveur compacte a omis `fp` pour diviser la latence par deux.
+  static List<String> _synthetiserAccordsLocaux(MenuWine vin, {required bool isFr}) {
+    final scores = [
+      for (final cat in FoodPairingEngine.categories)
+        (cat: cat, score: FoodPairingEngine.scoreDeLAccord(vin, cat)),
+    ]..sort((a, b) => b.score.compareTo(a.score));
+    return [
+      for (final s in scores.take(3))
+        if (s.score >= 70) FoodPairingEngine.libelle(s.cat, isFr: isFr),
+    ];
   }
 
   static Set<String> _motsPlat(String? plat) {

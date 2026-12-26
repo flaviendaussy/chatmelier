@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chatmelier/features/ce_soir/presentation/ce_soir_screen.dart';
 import 'package:chatmelier/features/cellar/domain/bottle.dart';
+import 'package:chatmelier/shared/providers/auth_provider.dart';
 import 'package:chatmelier/shared/providers/cellar_provider.dart';
 import 'package:chatmelier/features/friends/data/friends_repository.dart';
 import 'package:chatmelier/features/friends/domain/user_notification.dart';
@@ -112,13 +113,25 @@ void main() {
       ('Un vin, un domaine, un cépage…', '/recherche'),
       ('Une bouteille', '/scan?mode=consulter'),
       ('Une carte des vins', '/scan/menu'),
-      ('Un rayon', '/scan/rayon'),
       ('Ouvrir', '/checkout'),
       ('Amis & proches', '/friends'),
     ]) {
       await toucherPuisRevenir(tester, find.text(texte));
       expect(ouvertes.last, route, reason: texte);
     }
+    // Le mode supermarché reste invisible aux testeurs non-admin.
+    expect(find.byKey(const ValueKey('scanner-un-rayon')), findsNothing);
+  });
+
+  testWidgets('un administrateur voit la porte « Un rayon » sur Ce soir sans déborder', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final ouvertes = await ouvrir(tester, cave: [uneBouteille], surcharges: [
+      isAdminProvider.overrideWith((ref) async => true),
+    ]);
+    expect(find.byKey(const ValueKey('scanner-un-rayon')), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Rejoindre')).dy, lessThan(2400 / 2.625));
+    await toucherPuisRevenir(tester, find.text('Un rayon'));
+    expect(ouvertes.last, '/scan/rayon');
   });
 
   testWidgets('la carte de ce soir se rouvre d\'un geste ; celle de la veille attend sous « Une carte des vins »', (tester) async {

@@ -45,10 +45,13 @@ class CeSoirScreen extends ConsumerWidget {
     final carteDuSoir = (ref.watch(recentMenusProvider).valueOrNull ?? const <ScannedMenu>[])
         .where((c) => DateTime.now().difference(c.scannedAt) < const Duration(hours: 18))
         .firstOrNull;
-    // Un rayon scanné dans les 4 dernières heures (en magasin) se rouvre sans rescanner.
-    final rayonRecent = (ref.watch(rayonsRecentsProvider).valueOrNull ?? const <RayonScanne>[])
-        .where((r) => DateTime.now().difference(r.scanneLe) < const Duration(hours: 4))
-        .firstOrNull;
+    // Un rayon scanné dans les 4 dernières heures (en magasin) se rouvre sans rescanner (test interne admin uniquement).
+    final estAdmin = ref.watch(isAdminProvider).value ?? false;
+    final rayonRecent = estAdmin
+        ? (ref.watch(rayonsRecentsProvider).valueOrNull ?? const <RayonScanne>[])
+            .where((r) => DateTime.now().difference(r.scanneLe) < const Duration(hours: 4))
+            .firstOrNull
+        : null;
     // Les vins qu'un ami nous invite à noter, et pas encore notés : en tête de l'écran, pas
     // seulement dans la boîte (Flavien, 22/10 : « la notif doit être inratable »).
     final notees = ref.watch(invitationsNoteesProvider).valueOrNull ?? const {};
@@ -186,16 +189,18 @@ class CeSoirScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                _Ligne(
-                  key: const ValueKey('scanner-un-rayon'),
-                  icone: Icons.storefront_outlined,
-                  couleur: accentLisible(context, _bordeaux),
-                  titre: tr('Un rayon', 'A wine aisle'),
-                  sousTitre: tr('supermarché, caviste — photo d\'étagère', 'supermarket, wine shop — shelf photo'),
-                  fond: isDark ? const Color(0xFF231D22) : const Color(0xFFFAF6F1),
-                  onTap: () => context.push('/scan/rayon'),
-                ),
+                if (estAdmin) ...[
+                  const SizedBox(height: 10),
+                  _Ligne(
+                    key: const ValueKey('scanner-un-rayon'),
+                    icone: Icons.storefront_outlined,
+                    couleur: accentLisible(context, _bordeaux),
+                    titre: tr('Un rayon', 'A wine aisle'),
+                    sousTitre: tr('supermarché, caviste — test interne', 'supermarket, wine shop — internal test'),
+                    fond: isDark ? const Color(0xFF231D22) : const Color(0xFFFAF6F1),
+                    onTap: () => context.push('/scan/rayon'),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 _Titre(tr('À la maison', 'At home')),
                 if (caveVide)

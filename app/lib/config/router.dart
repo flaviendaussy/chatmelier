@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../shared/providers/auth_provider.dart';
 
 import '../features/feedback/domain/fil_d_ariane.dart';
 import '../shared/widgets/page_introuvable.dart';
@@ -297,24 +300,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // Scan d'un rayon de supermarché / caviste (V1 Rayon Augmenté)
+      // Scan d'un rayon de supermarché / caviste (V1/V2/V3 — réservé aux essais internes admin)
       GoRoute(
         path: '/scan/rayon',
-        builder: (context, state) => const RayonCaptureScreen(),
+        builder: (context, state) => const _GardeAdminRayon(enfant: RayonCaptureScreen()),
       ),
       GoRoute(
         path: '/scan/rayon/result',
         builder: (context, state) {
           final extra = state.extra;
-          if (extra is RayonScanne) return RayonAugmenteScreen(rayon: extra);
-          if (extra is Map) {
+          Widget ecran;
+          if (extra is RayonScanne) {
+            ecran = RayonAugmenteScreen(rayon: extra);
+          } else if (extra is Map) {
             try {
-              return RayonAugmenteScreen(rayon: RayonScanne.fromJson(carteDepuisExtra(extra)));
+              ecran = RayonAugmenteScreen(rayon: RayonScanne.fromJson(carteDepuisExtra(extra)));
             } catch (_) {
-              return const DernierRayonOuScan();
+              ecran = const DernierRayonOuScan();
             }
+          } else {
+            ecran = const DernierRayonOuScan();
           }
-          return const DernierRayonOuScan();
+          return _GardeAdminRayon(enfant: ecran);
         },
       ),
 
@@ -539,3 +546,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       () => FilDAriane.noterEmplacement(router.routerDelegate.currentConfiguration.uri.toString()));
   return router;
 });
+
+/// Garde d'accès interne pour le module supermarché (V1/V2/V3) : seul un compte administrateur
+/// (`profiles.is_admin`) peut ouvrir ces écrans tant que la fonction est en essai privé.
+class _GardeAdminRayon extends ConsumerWidget {
+  final Widget enfant;
+  const _GardeAdminRayon({required this.enfant});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final admin = ref.watch(isAdminProvider);
+    return admin.when(
+      data: (ok) => ok ? enfant : const CeSoirScreen(),
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (_, __) => const CeSoirScreen(),
+    );
+  }
+}

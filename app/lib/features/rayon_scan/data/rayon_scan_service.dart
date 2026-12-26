@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -32,6 +33,23 @@ class SourcePhotoRayon {
   const SourcePhotoRayon({this.chemin, this.octets});
 }
 
+/// Résultat léger d'une tranche unique en mode Loupe AR Live (`mode: 'rayon_ar'`).
+class ResultatZoneAr {
+  final List<BouteilleEnRayon> bouteilles;
+  final String? devise;
+  final int dureeMs;
+  final Uint8List photoJpeg;
+
+  const ResultatZoneAr({
+    required this.bouteilles,
+    this.devise,
+    required this.dureeMs,
+    required this.photoJpeg,
+  });
+
+  bool get reseauLent => dureeMs >= 6500;
+}
+
 /// Service d'analyse d'un rayon de supermarché / caviste :
 /// 1. Découpe chaque photo haute-res en 2–3 bandes chevauchantes (dans un isolat) ;
 /// 2. Envoie les bandes en UNE requête `scan-menu` (`mode: 'rayon'`) — 1 seul quota IA ;
@@ -43,6 +61,9 @@ class RayonScanService {
   static final Map<String, Uint8List> _apercusMemoire = {};
 
   static Uint8List? apercuEnMemoire(String cle) => _apercusMemoire[cle];
+
+  /// Met en cache un aperçu photo en mémoire (ex. « Figer l'écran » en mode Loupe AR).
+  static void enregistrerApercuMemoire(String cle, Uint8List bytes) => _enregistrerMemoire(cle, bytes);
 
   @visibleForTesting
   static void enregistrerApercuPourTest(String cle, Uint8List bytes) => _enregistrerMemoire(cle, bytes);
@@ -75,27 +96,32 @@ class RayonScanService {
 
     onEtape?.call(tr('Découpage haute précision des étagères…', 'Preparing high-clarity shelf strips…'));
 
-    final photosMeta = <PhotoDuRayon>[];
-    final toutesBandes = <BandePhotoRayon>[];
+    // Tuilage et compression de toutes les photos en parallèle sur les cœurs CPU disponibles
+    // (3–4× plus rapide en mode multi-photos et Balayage 5 sections).
+    final tuiles = await Future.wait([
+      for (var i = 0; i < limiteSources.length; i++)
+        () async {
+          final rawBytes = await _lireOctets(limiteSources[i]);
+          final resultat = await TuileurPhotoRayon.tuilerEnArrierePlan(
+            rawBytes,
+            photoIndex: i,
+            maxBandes: maxBandesParPhoto,
+          );
+          final cleMemoire = 'mem://$rayonId/$i';
+          _enregistrerMemoire(cleMemoire, resultat.apercuJpeg);
+          final cheminDisque = await RayonsRecentsStore.enregistrerApercuPhoto(rayonId, i, resultat.apercuJpeg);
+          final meta = PhotoDuRayon(
+            index: i,
+            cheminLocal: cheminDisque.isNotEmpty ? cheminDisque : cleMemoire,
+            largeur: resultat.largeurApercu > 0 ? resultat.largeurApercu : resultat.largeurOriginale,
+            hauteur: resultat.hauteurApercu > 0 ? resultat.hauteurApercu : resultat.hauteurOriginale,
+          );
+          return (meta: meta, bandes: resultat.bandes);
+        }(),
+    ]);
 
-    for (var i = 0; i < limiteSources.length; i++) {
-      final rawBytes = await _lireOctets(limiteSources[i]);
-      final resultat = await TuileurPhotoRayon.tuilerEnArrierePlan(
-        rawBytes,
-        photoIndex: i,
-        maxBandes: maxBandesParPhoto,
-      );
-      final cleMemoire = 'mem://$rayonId/$i';
-      _enregistrerMemoire(cleMemoire, resultat.apercuJpeg);
-      final cheminDisque = await RayonsRecentsStore.enregistrerApercuPhoto(rayonId, i, resultat.apercuJpeg);
-      photosMeta.add(PhotoDuRayon(
-        index: i,
-        cheminLocal: cheminDisque.isNotEmpty ? cheminDisque : cleMemoire,
-        largeur: resultat.largeurApercu > 0 ? resultat.largeurApercu : resultat.largeurOriginale,
-        hauteur: resultat.hauteurApercu > 0 ? resultat.hauteurApercu : resultat.hauteurOriginale,
-      ));
-      toutesBandes.addAll(resultat.bandes);
-    }
+    final photosMeta = [for (final t in tuiles) t.meta];
+    final toutesBandes = [for (final t in tuiles) ...t.bandes];
 
     final bandesEnvoyees = toutesBandes.take(6).toList();
     onEtape?.call(tr(
@@ -157,6 +183,66 @@ class RayonScanService {
       budgetMaxInitial: budgetMaxInitial,
       estBalayage: estBalayage || photosMeta.length >= 2,
     );
+  }
+
+  /// Analyse rapide d'une zone unique de viseur pour la V3 « Loupe AR Live » (`mode: 'rayon_ar'`).
+  ///
+  /// Compresse la capture à `1280 px` (~150–200 Ko) hors du fil principal, envoie sans prose
+  /// longue pour viser 2,5–4,5 s, et remonte la latence mesurée pour détecter un réseau lent.
+  Future<ResultatZoneAr> analyserZoneAr({
+    required Uint8List rawBytes,
+    String languageCode = 'fr',
+  }) async {
+    if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
+    final jpeg = await compute(_redimensionnerPourAr, rawBytes);
+    final debut = DateTime.now();
+    final rep = await _ia.appeler(
+      'scan-menu',
+      {
+        'mode': 'rayon_ar',
+        'languageCode': languageCode,
+        'imagesBase64': [base64Encode(jpeg)],
+        'bandes': [const {'photoIndex': 0, 'y0': 0.0, 'y1': 1.0, 'x0': 0.0, 'x1': 1.0}],
+      },
+      delai: const Duration(seconds: 35),
+    );
+    final dureeMs = DateTime.now().difference(debut).inMilliseconds;
+    if (!rep.ok) {
+      if (rep.limiteAtteinte) {
+        throw LimiteIaAtteinte(limite: rep.limite, anonyme: rep.anonyme);
+      }
+      if (rep.sansAccord) {
+        throw ErreurDite(AccordIa.refus);
+      }
+      throw ErreurDite(tr('Réseau trop lent ou instable pour la Loupe AR.',
+          'Network too slow or unstable for Live AR Loupe.'));
+    }
+    final donnees = rep.donnees!;
+    final devise = ScannedMenu.normaliserDevise(donnees['currency']);
+    final bruts = (donnees['wines'] as List?) ?? const [];
+    final extraites = parserBouteillesServeur(bruts, devise: devise);
+    final dedupliquees = TuileurPhotoRayon.dedupliquer(extraites);
+    AppLogger.info('RAYON_AR', 'Zone AR lue en ${dureeMs}ms -> ${dedupliquees.length} bouteille(s)');
+    return ResultatZoneAr(
+      bouteilles: dedupliquees,
+      devise: devise,
+      dureeMs: dureeMs,
+      photoJpeg: jpeg,
+    );
+  }
+
+  static Uint8List _redimensionnerPourAr(Uint8List raw) {
+    final decoded = img.decodeImage(raw);
+    if (decoded == null) return raw;
+    var im = img.bakeOrientation(decoded);
+    // 1120 px q76 (~110 Ko) : assez net pour les prix e-ink et 2× plus rapide à envoyer sur 4G magasin.
+    const maxDim = 1120;
+    if (im.width > maxDim || im.height > maxDim) {
+      im = im.width >= im.height
+          ? img.copyResize(im, width: maxDim)
+          : img.copyResize(im, height: maxDim);
+    }
+    return Uint8List.fromList(img.encodeJpg(im, quality: 76));
   }
 
   /// Transforme la liste JSON renvoyée par `scan-menu` (`mode: 'rayon'`) en [BouteilleEnRayon].

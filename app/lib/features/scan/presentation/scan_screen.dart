@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../../shared/utils/langue.dart';
@@ -456,20 +457,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: () => context.push('/scan/rayon'),
-                    icon: const Icon(Icons.storefront_outlined, color: Color(0xFFC9A84C)),
-                    label: Text(trSi(isFr, 'Scanner un rayon (Supermarché)', 'Scan a wine aisle (Supermarket)'), style: const TextStyle(color: Colors.white)),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFC9A84C)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                if (ref.watch(isAdminProvider).value ?? false) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push('/scan/rayon'),
+                      icon: const Icon(Icons.storefront_outlined, color: Color(0xFFC9A84C)),
+                      label: Text(trSi(isFr, 'Scanner un rayon (Supermarché)', 'Scan a wine aisle (Supermarket)'), style: const TextStyle(color: Colors.white)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFC9A84C)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
                     ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 8),
                 if (_mode != ModeDeScan.consulter)
                 SizedBox(
@@ -658,16 +661,18 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    TextButton.icon(
-                      onPressed: () => context.push('/scan/rayon'),
-                      icon: const Icon(Icons.storefront_outlined, color: Colors.white, size: 16),
-                      label: Text(trSi(isFr, 'Rayon', 'Aisle'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                      style: TextButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B1E3F).withAlpha(220),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    if (ref.watch(isAdminProvider).value ?? false) ...[
+                      const SizedBox(width: 6),
+                      TextButton.icon(
+                        onPressed: () => context.push('/scan/rayon'),
+                        icon: const Icon(Icons.storefront_outlined, color: Colors.white, size: 16),
+                        label: Text(trSi(isFr, 'Rayon', 'Aisle'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFF8B1E3F).withAlpha(220),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
                       ),
-                    ),
+                    ],
                     if (_mode != ModeDeScan.consulter) ...[
                     const SizedBox(width: 8),
                     TextButton.icon(

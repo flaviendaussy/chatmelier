@@ -3,14 +3,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/utils/sans_accents.dart';
 import '../../../shared/utils/usage.dart';
 import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
+import '../../auth/domain/v3/modele_palais_v3.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../menu_scan/data/cellar_context_provider.dart';
@@ -22,6 +26,7 @@ import '../data/rayons_recents_store.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/rayon_scanne.dart';
 import 'fiche_bouteille_rayon_sheet.dart';
+import 'placement_bulles_rayon.dart';
 import 'rayon_capture_screen.dart';
 
 /// Rouvre le dernier rayon scanné si `/scan/rayon/result` est ouvert sans `extra`.
@@ -54,18 +59,34 @@ class RayonAugmenteScreen extends ConsumerStatefulWidget {
   ConsumerState<RayonAugmenteScreen> createState() => _RayonAugmenteScreenState();
 }
 
-class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
+class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
+    with SingleTickerProviderStateMixin {
   static const _bordeaux = Color(0xFF8B1E3F);
   static const _or = Color(0xFFC9A84C);
   static const _emeraude = Color(0xFF00897B);
+
+  final TransformationController _zoomCtrl = TransformationController();
+  final TextEditingController _rechercheCtrl = TextEditingController();
+  late final AnimationController _zoomAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  Animation<Matrix4>? _matrixAnim;
 
   bool _modeListe = false;
   int _photoCourante = 0;
   FiltreRayon _filtre = FiltreRayon.tous;
   TriRayon _tri = TriRayon.pourVous;
   String _couleur = 'all';
+  String _recherche = '';
+  String? _bouteilleFocaliseeId;
   late double? _budgetMax = widget.rayon.budgetMaxInitial;
   late String? _plat = widget.rayon.platInitial;
+
+  // Mémoïsation de l'enrichissement local : 0 ms lors des taps, filtres et zooms.
+  RayonScanne? _cacheEnrichi;
+  Object? _cacheCle;
+  Size _taillePhotoCanvas = Size.zero;
 
   @override
   void initState() {
@@ -74,8 +95,79 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
     if (_plat != null && _plat!.trim().isNotEmpty) {
       _filtre = FiltreRayon.plat;
     }
+    _zoomAnim.addListener(() {
+      final m = _matrixAnim?.value;
+      if (m != null) _zoomCtrl.value = m;
+    });
     // Retient ce rayon localement pour le rouvrir en 1 tap depuis « Ce soir ».
     ref.read(rayonsRecentsProvider.notifier).retenir(widget.rayon).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _zoomAnim.dispose();
+    _zoomCtrl.dispose();
+    _rechercheCtrl.dispose();
+    super.dispose();
+  }
+
+  RayonScanne _enrichiMemoise({
+    required TasteProfile? palais,
+    required ModelePalaisV3? modeleV3,
+    required ContexteDeCave contexteCave,
+    required List<EnvieVin> envies,
+    required bool isFr,
+  }) {
+    final cle = Object.hash(widget.rayon, palais, modeleV3, contexteCave, envies.length, _plat, isFr);
+    if (_cacheEnrichi != null && _cacheCle == cle) return _cacheEnrichi!;
+    final res = EnrichisseurRayon.enrichir(
+      widget.rayon,
+      palais: palais,
+      modeleV3: modeleV3,
+      contexteCave: contexteCave,
+      envies: envies,
+      plat: _plat,
+      isFr: isFr,
+    );
+    _cacheCle = cle;
+    _cacheEnrichi = res;
+    return res;
+  }
+
+  void _localiserSurLaPhoto(BouteilleEnRayon b, int nbPhotos) {
+    HapticFeedback.lightImpact();
+    final ciblePhoto = b.photoIndex.clamp(0, math.max(0, nbPhotos - 1)).toInt();
+    setState(() {
+      _modeListe = false;
+      _photoCourante = ciblePhoto;
+      _bouteilleFocaliseeId = b.vin.id;
+    });
+    final box = b.boite;
+    if (box == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final s = _taillePhotoCanvas;
+      if (s.width <= 0 || s.height <= 0) return;
+      const zoom = 2.15;
+      final cx = box.centre.dx * s.width;
+      final cy = box.centre.dy * s.height;
+      final tx = (s.width / 2 - cx * zoom).clamp(-s.width * (zoom - 1), 0.0);
+      final ty = (s.height / 2 - cy * zoom).clamp(-s.height * (zoom - 1), 0.0);
+      final cible = Matrix4.identity()
+        ..translateByDouble(tx, ty, 0.0, 1.0)
+        ..scaleByDouble(zoom, zoom, 1.0, 1.0);
+      _matrixAnim = Matrix4Tween(begin: _zoomCtrl.value.clone(), end: cible).animate(
+        CurvedAnimation(parent: _zoomAnim, curve: Curves.easeOutCubic),
+      );
+      _zoomAnim.forward(from: 0);
+    });
+  }
+
+  void _reinitialiserZoom() {
+    _matrixAnim = Matrix4Tween(begin: _zoomCtrl.value.clone(), end: Matrix4.identity()).animate(
+      CurvedAnimation(parent: _zoomAnim, curve: Curves.easeOutCubic),
+    );
+    _zoomAnim.forward(from: 0);
   }
 
   @override
@@ -92,23 +184,31 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
     final contexteCave = ref.watch(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
     final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
 
-    final enrichi = EnrichisseurRayon.enrichir(
-      widget.rayon,
+    final enrichi = _enrichiMemoise(
       palais: palais,
       modeleV3: modeleV3,
       contexteCave: contexteCave,
       envies: envies,
-      plat: _plat,
       isFr: isFr,
     );
 
-    final filtrees = EnrichisseurRayon.filtrerEtTrier(
+    final filtreesBase = EnrichisseurRayon.filtrerEtTrier(
       enrichi.bouteilles,
       filtre: _filtre,
       budgetMax: _budgetMax,
       couleur: _couleur,
       tri: _tri,
     );
+    final qNorm = sansAccents(_recherche).toLowerCase().trim();
+    final filtrees = qNorm.isEmpty
+        ? filtreesBase
+        : [
+            for (final b in filtreesBase)
+              if (sansAccents('${b.vin.name} ${b.vin.producer} ${b.vin.appellation ?? ''} ${b.vin.region ?? ''}')
+                  .toLowerCase()
+                  .contains(qNorm))
+                b,
+          ];
 
     final photo = enrichi.photos.isNotEmpty
         ? enrichi.photos[_photoCourante.clamp(0, enrichi.photos.length - 1)]
@@ -130,7 +230,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
           if (afficherListe)
             _vueListeComplete(theme, isDark, enrichi, filtrees)
           else ...[
-            // Photo zoomable + voile léger + bulles flottantes
+            // Photo zoomable + voile projecteur + filets + bulles anti-collision 2D
             Positioned.fill(
               child: _VuePhotoAugmentee(
                 photo: photo!,
@@ -140,10 +240,17 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                   for (final b in filtrees)
                     if (b.photoIndex == photo.index) b,
                 ],
-                onTapBouteille: (b) => _ouvrirFiche(b, photo),
+                zoomController: _zoomCtrl,
+                idFocalise: _bouteilleFocaliseeId,
+                onTailleCanvas: (s) => _taillePhotoCanvas = s,
+                onTapBouteille: (b) {
+                  HapticFeedback.lightImpact();
+                  setState(() => _bouteilleFocaliseeId = b.vin.id);
+                  _ouvrirFiche(b, photo);
+                },
               ),
             ),
-            // Tiroir bas repliable « Top 3 du rayon »
+            // Tiroir bas repliable « Top 3 du rayon » / « Top 5 de l'allée »
             _tiroirBas(theme, isDark, enrichi, filtrees, photo),
           ],
 
@@ -261,7 +368,14 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                   final aVedette = vinsSection.any((b) => b.envie != null || top3Ids.contains(b.vin.id));
                   return GestureDetector(
                     key: Key('rayon_section_${idx + 1}'),
-                    onTap: () => setState(() => _photoCourante = idx),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _photoCourante = idx;
+                        _bouteilleFocaliseeId = null;
+                      });
+                      _reinitialiserZoom();
+                    },
                     child: Container(
                       width: 78,
                       decoration: BoxDecoration(
@@ -359,6 +473,14 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                   accent: _or,
                   onTap: () => setState(
                       () => _filtre = _filtre == FiltreRayon.envies ? FiltreRayon.tous : FiltreRayon.envies),
+                ),
+                const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_couleur'),
+                  label: _libelleFiltreCouleur(),
+                  actif: _couleur != 'all',
+                  surPhoto: surPhoto,
+                  onTap: _choisirCouleur,
                 ),
                 const SizedBox(width: 6),
                 _puceFiltre(
@@ -537,6 +659,9 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                           }
                           _ouvrirFiche(b, ph);
                         },
+                        onLocaliser: b.boite != null
+                            ? () => _localiserSurLaPhoto(b, enrichi.photos.length)
+                            : null,
                       );
                     },
                     childCount: filtrees.length,
@@ -560,7 +685,36 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
       padding: EdgeInsets.fromLTRB(12, topInset, 12, 28),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: TextField(
+            key: const Key('rayon_recherche_liste'),
+            controller: _rechercheCtrl,
+            onChanged: (v) => setState(() => _recherche = v),
+            decoration: InputDecoration(
+              hintText: tr('Rechercher un domaine, appellation, cuvée…', 'Search producer, appellation, wine…'),
+              prefixIcon: const Icon(Icons.search, size: 19),
+              suffixIcon: _recherche.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _rechercheCtrl.clear();
+                        setState(() => _recherche = '');
+                      },
+                    )
+                  : null,
+              isDense: true,
+              filled: true,
+              fillColor: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 9),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 10),
           child: Row(
             children: [
               Expanded(
@@ -607,6 +761,10 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                 filtrees[i],
                 enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
               ),
+              onLocaliser: filtrees[i].boite != null && _providerPhoto(
+                      enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null) != null
+                  ? () => _localiserSurLaPhoto(filtrees[i], enrichi.photos.length)
+                  : null,
             ),
       ],
     );
@@ -619,6 +777,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
     PhotoDuRayon? photo,
     required bool isDark,
     required VoidCallback onTap,
+    VoidCallback? onLocaliser,
   }) {
     final v = b.vin;
     final repere = b.repereDansLeRayon(nbSections: nbSections);
@@ -735,6 +894,15 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
                 ],
               ),
             ),
+            if (onLocaliser != null)
+              IconButton(
+                key: Key('rayon_localiser_${v.id}'),
+                tooltip: tr('Localiser sur la photo', 'Locate on photo'),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                icon: Icon(Icons.my_location_rounded, size: 18, color: accentLisible(context, _or)),
+                onPressed: onLocaliser,
+              ),
             const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
           ],
         ),
@@ -848,6 +1016,46 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
     });
   }
 
+  String _libelleFiltreCouleur() => switch (_couleur) {
+        'red' => tr('Rouge', 'Red'),
+        'white' => tr('Blanc', 'White'),
+        'rose' => tr('Rosé', 'Rosé'),
+        'sparkling' => tr('Bulles', 'Sparkling'),
+        _ => tr('Couleur', 'Color'),
+      };
+
+  Future<void> _choisirCouleur() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in [
+                ('all', tr('Toutes', 'All')),
+                ('red', tr('Rouge', 'Red')),
+                ('white', tr('Blanc', 'White')),
+                ('rose', tr('Rosé', 'Rosé')),
+                ('sparkling', tr('Bulles', 'Sparkling')),
+              ])
+                ChoiceChip(
+                  label: Text(item.$2),
+                  selected: _couleur == item.$1,
+                  onSelected: (_) => Navigator.pop(c, item.$1),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choix == null) return;
+    HapticFeedback.selectionClick();
+    setState(() => _couleur = choix);
+  }
+
   String _symboleDevise() => switch (widget.rayon.devise) {
         'GBP' => '£',
         'USD' => '\$',
@@ -867,12 +1075,15 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen> {
   }
 }
 
-/// Canvas interactif photo + voile d'assombrissement avec découpes lumineuses + bulles flottantes.
+/// Canvas interactif photo + voile projecteur + points sur toutes les bouteilles + bulles anti-collision 2D.
 class _VuePhotoAugmentee extends StatelessWidget {
   final PhotoDuRayon photo;
   final ImageProvider provider;
   final List<BulleRayon> bulles;
   final List<BouteilleEnRayon> bouteillesDeLaPhoto;
+  final TransformationController zoomController;
+  final String? idFocalise;
+  final ValueChanged<Size> onTailleCanvas;
   final ValueChanged<BouteilleEnRayon> onTapBouteille;
 
   const _VuePhotoAugmentee({
@@ -880,14 +1091,29 @@ class _VuePhotoAugmentee extends StatelessWidget {
     required this.provider,
     required this.bulles,
     required this.bouteillesDeLaPhoto,
+    required this.zoomController,
+    required this.idFocalise,
+    required this.onTailleCanvas,
     required this.onTapBouteille,
   });
 
   @override
   Widget build(BuildContext context) {
+    final idsBulles = {for (final b in bulles) b.bouteille.vin.id};
+    BouteilleEnRayon? focusBouteille;
+    if (idFocalise != null) {
+      for (final b in bouteillesDeLaPhoto) {
+        if (b.vin.id == idFocalise) {
+          focusBouteille = b;
+          break;
+        }
+      }
+    }
+
     return InteractiveViewer(
+      transformationController: zoomController,
       minScale: 1.0,
-      maxScale: 4.0,
+      maxScale: 4.5,
       boundaryMargin: const EdgeInsets.all(40),
       child: Center(
         child: AspectRatio(
@@ -896,6 +1122,28 @@ class _VuePhotoAugmentee extends StatelessWidget {
             builder: (context, constraints) {
               final w = constraints.maxWidth;
               final h = constraints.maxHeight;
+              onTailleCanvas(Size(w, h));
+
+              final placements = SolveurBullesRayon.resoudre(
+                cibles: [
+                  for (final b in bulles)
+                    if (b.bouteille.boite != null)
+                      CibleBulleRayon(
+                        id: b.bouteille.vin.id,
+                        ancre: Offset(b.bouteille.boite!.centre.dx * w, b.bouteille.boite!.centre.dy * h),
+                        deuxLignes: b.bouteille.envie != null || b.rang == 1 ||
+                            b.bouteille.vin.pontDeCave?.type == TypeDeLien.enCave,
+                        miseEnAvant: b.rang == 1 || b.bouteille.envie != null || b.bouteille.vin.id == idFocalise,
+                      ),
+                ],
+                largeur: w,
+                hauteur: h,
+                margeHaut: 14,
+                margeBas: 14,
+                largeurBulle: 156,
+              );
+              final parId = {for (final p in placements) p.id: p};
+
               return GestureDetector(
                 onTapUp: (details) => _gererTapPhoto(details.localPosition, w, h),
                 child: Stack(
@@ -904,8 +1152,8 @@ class _VuePhotoAugmentee extends StatelessWidget {
                     Positioned.fill(
                       child: Image(image: provider, fit: BoxFit.fill),
                     ),
-                    // Voile doux qui laisse les meilleures bouteilles littéralement s'illuminer.
-                    if (bulles.isNotEmpty)
+                    // Voile doux qui laisse les meilleures bouteilles + la bouteille focalisée s'illuminer.
+                    if (bulles.isNotEmpty || focusBouteille?.boite != null)
                       Positioned.fill(
                         child: IgnorePointer(
                           child: CustomPaint(
@@ -913,13 +1161,55 @@ class _VuePhotoAugmentee extends StatelessWidget {
                               boites: [
                                 for (final b in bulles)
                                   if (b.bouteille.boite != null) b.bouteille.boite!.versRect(w, h),
+                                if (focusBouteille?.boite != null && !idsBulles.contains(focusBouteille!.vin.id))
+                                  focusBouteille.boite!.versRect(w, h),
                               ],
+                              boiteFocalisee: focusBouteille?.boite?.versRect(w, h),
                             ),
                           ),
                         ),
                       ),
-                    // Points d'ancrage + bulles flottantes
-                    for (final bulle in bulles) _positionnerBulle(context, bulle, w, h),
+                    // Filets de liaison fins vers chaque bulle (0 chevauchement)
+                    if (placements.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: LignesAncrageRayonPainter(
+                              placements: placements,
+                              idFocalise: idFocalise,
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Micro-points translucides sur toutes les autres bouteilles détectées (1 tap pour ouvrir)
+                    for (final b in bouteillesDeLaPhoto)
+                      if (b.boite != null && !idsBulles.contains(b.vin.id))
+                        Positioned(
+                          left: b.boite!.centre.dx * w - 4,
+                          top: b.boite!.centre.dy * h - 4,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: b.vin.id == idFocalise
+                                    ? const Color(0xFFFFD86B)
+                                    : Colors.white.withValues(alpha: 0.72),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: b.vin.id == idFocalise
+                                      ? const Color(0xFF8B1E3F)
+                                      : Colors.black54,
+                                  width: 1.4,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    // Points d'ancrage + bulles flottantes anti-collision (entrée fluide)
+                    for (final bulle in bulles)
+                      if (parId[bulle.bouteille.vin.id] case final pl?)
+                        _positionnerBulle(context, bulle, pl),
                   ],
                 ),
               );
@@ -951,31 +1241,22 @@ class _VuePhotoAugmentee extends StatelessWidget {
     if (plusProche != null) onTapBouteille(plusProche);
   }
 
-  Widget _positionnerBulle(BuildContext context, BulleRayon bulle, double w, double h) {
+  Widget _positionnerBulle(BuildContext context, BulleRayon bulle, PlacementBulle placement) {
     final b = bulle.bouteille;
-    final box = b.boite!;
-    final anchorX = box.centre.dx * w;
-    final anchorY = box.centre.dy * h;
-    // Place la bulle à droite du point si place suffisante, sinon à gauche.
-    final versLaDroite = box.centre.dx < 0.58;
-    const largeurEstimee = 148.0;
-    final left = (versLaDroite ? (anchorX + 10) : (anchorX - largeurEstimee - 10))
-        .clamp(6.0, math.max(6.0, w - largeurEstimee - 6))
-        .toDouble();
-    final top = (anchorY - 18).clamp(8.0, math.max(8.0, h - 48)).toDouble();
+    final estFocus = b.vin.id == idFocalise;
 
     return Stack(
       children: [
         // Point d'ancrage précis sur l'étiquette
         Positioned(
-          left: anchorX - 5,
-          top: anchorY - 5,
+          left: placement.ancre.dx - 5.5,
+          top: placement.ancre.dy - 5.5,
           child: IgnorePointer(
             child: Container(
-              width: 10,
-              height: 10,
+              width: 11,
+              height: 11,
               decoration: BoxDecoration(
-                color: b.envie != null ? const Color(0xFFC9A84C) : Colors.white,
+                color: (b.envie != null || bulle.rang == 1 || estFocus) ? const Color(0xFFC9A84C) : Colors.white,
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFF8B1E3F), width: 2),
                 boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
@@ -984,11 +1265,17 @@ class _VuePhotoAugmentee extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: left,
-          top: top,
-          child: GestureDetector(
-            onTap: () => onTapBouteille(b),
-            child: _PiluleBulleRayon(bulle: bulle),
+          left: placement.rect.left,
+          top: placement.rect.top,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.86, end: 1.0),
+            duration: Duration(milliseconds: 220 + (bulle.rang * 45).clamp(0, 260)),
+            curve: Curves.easeOutBack,
+            builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+            child: GestureDetector(
+              onTap: () => onTapBouteille(b),
+              child: _PiluleBulleRayon(bulle: bulle, estFocalisee: estFocus),
+            ),
           ),
         ),
       ],
@@ -998,7 +1285,8 @@ class _VuePhotoAugmentee extends StatelessWidget {
 
 class _PiluleBulleRayon extends StatelessWidget {
   final BulleRayon bulle;
-  const _PiluleBulleRayon({required this.bulle});
+  final bool estFocalisee;
+  const _PiluleBulleRayon({required this.bulle, this.estFocalisee = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1006,11 +1294,12 @@ class _PiluleBulleRayon extends StatelessWidget {
     final v = b.vin;
     final estEnCave = v.pontDeCave?.type == TypeDeLien.enCave;
     final estPromo = b.aUnePromo && b.envie == null;
+    final estTop1 = bulle.rang == 1;
     final fond = estEnCave
-        ? const Color(0xFF3E444D).withValues(alpha: 0.92)
+        ? const Color(0xFF3E444D).withValues(alpha: 0.94)
         : estPromo
-            ? const Color(0xFF00897B).withValues(alpha: 0.94)
-            : const Color(0xFF8B1E3F).withValues(alpha: 0.94);
+            ? const Color(0xFF00897B).withValues(alpha: 0.95)
+            : const Color(0xFF8B1E3F).withValues(alpha: 0.95);
 
     final ligne1 = <String>[
       if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
@@ -1030,10 +1319,20 @@ class _PiluleBulleRayon extends StatelessWidget {
         color: fond,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: b.envie != null ? const Color(0xFFC9A84C) : Colors.white.withValues(alpha: 0.45),
-          width: b.envie != null ? 1.6 : 1.0,
+          color: (b.envie != null || estTop1 || estFocalisee)
+              ? const Color(0xFFC9A84C)
+              : Colors.white.withValues(alpha: 0.45),
+          width: (b.envie != null || estTop1 || estFocalisee) ? 1.8 : 1.0,
         ),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: (estTop1 || estFocalisee)
+                ? const Color(0xFFC9A84C).withValues(alpha: 0.45)
+                : Colors.black54,
+            blurRadius: (estTop1 || estFocalisee) ? 12 : 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1050,6 +1349,13 @@ class _PiluleBulleRayon extends StatelessWidget {
               '★ ${tr('Envie', 'Wishlist')}',
               style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10.5),
             )
+          else if (estTop1)
+            Text(
+              '★ #1 ${v.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10),
+            )
           else if (estEnCave)
             Text(
               tr('En cave', 'In cellar'),
@@ -1063,7 +1369,8 @@ class _PiluleBulleRayon extends StatelessWidget {
 
 class _VoileProjecteurPainter extends CustomPainter {
   final List<Rect> boites;
-  const _VoileProjecteurPainter({required this.boites});
+  final Rect? boiteFocalisee;
+  const _VoileProjecteurPainter({required this.boites, this.boiteFocalisee});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1081,8 +1388,27 @@ class _VoileProjecteurPainter extends CustomPainter {
     for (final r in boites) {
       canvas.drawRRect(RRect.fromRectAndRadius(r.inflate(4), const Radius.circular(10)), contour);
     }
+
+    if (boiteFocalisee case final f?) {
+      final rr = RRect.fromRectAndRadius(f.inflate(7), const Radius.circular(12));
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = const Color(0xFFFFD86B).withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6.0,
+      );
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = const Color(0xFFFFD86B)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _VoileProjecteurPainter old) => old.boites != boites;
+  bool shouldRepaint(covariant _VoileProjecteurPainter old) =>
+      old.boites != boites || old.boiteFocalisee != boiteFocalisee;
 }

@@ -113,6 +113,7 @@ class BandeauANoter extends ConsumerWidget {
                                   messenger.hideCurrentSnackBar();
                                   messenger.showSnackBar(
                                     SnackBar(
+                                      persist: false,
                                       content: Text(tr('Retiré de « À noter »', 'Removed from “To rate”')),
                                       action: SnackBarAction(
                                         label: tr('Annuler', 'Undo'),

@@ -18,6 +18,7 @@ import 'feuille_des_filtres.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'bandeau_a_noter.dart';
+import '../data/degustations_ignorees_store.dart';
 import '../domain/degustations_a_noter.dart';
 import 'tasting_entry_detail_screen.dart';
 import '../../cellar/data/favorite_wines_service.dart';
@@ -414,7 +415,11 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: BandeauANoter(
-                        aNoter: degustationsANoter(allEntries, moi: ref.watch(monIdentifiantProvider)),
+                        aNoter: degustationsANoter(
+                          allEntries,
+                          moi: ref.watch(monIdentifiantProvider),
+                          ignorees: ref.watch(degustationsIgnoreesANoterProvider).valueOrNull ?? const <String>{},
+                        ),
                       ),
                     ),
                   ),

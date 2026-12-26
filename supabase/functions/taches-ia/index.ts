@@ -465,6 +465,8 @@ const REGLAGES: Record<string, Reglage> = {
   // Vagabond, recherche permise) — en « low », 0 recherche sur 5, des cépages devinés de la
   // région (Baga dans un Alentejo) ; en « medium », 2 sur 4.
   cepages: { modele: 'flash', reflexion: 'medium' },
+  // Profil œnologique cible d'un plat rare/inconnu localement, mis en cache communautaire (Rayon V5).
+  profil_plat: { modele: 'flash-lite', reflexion: 'minimal' },
 }
 
 // Le quota de chaque tâche (consommer_quota_ia) : l'import d'une grande cave compte à part, et tout
@@ -769,7 +771,7 @@ function suggestionsDeLaRecherche(data: any): { requetes: string[]; html: string
 // d'une note citée « [1] » ; chercher d'abord un tableau faisait échouer la lecture (500, sans coût noté).
 const TACHES_OBJET = new Set([
   'verifier_apogee', 'enrichir_fiche', 'vin_depuis_texte', 'fiche_texte', 'recit_source',
-  'fiche_domaine_culture', 'traduire_fiche', 'notes_degustation_audio',
+  'fiche_domaine_culture', 'traduire_fiche', 'notes_degustation_audio', 'profil_plat',
 ])
 
 /** L'objet JSON d'une réponse, s'il y en a un lisible : du premier « { » au dernier « } ». */
@@ -848,6 +850,29 @@ function detecterMimeAudio(base64Propre: string): string | null {
 // ─── Les consignes, tâche par tâche (reprises de l'app, V2.2) ─────────────────────
 function consigne(tache: string, e: any, langue: Langue): Consigne | string | Response {
   switch (tache) {
+    case 'profil_plat': {
+      const plat = donnee(e.plat, 120)
+      if (!plat) return 'plat vide'
+      return {
+        enJson: true,
+        temperature: 0.1,
+        parts: [{
+          text: `You are Chatmelier, an expert sommelier. Give the ideal wine pairing profile for the dish "${plat}".
+Return STRICTLY one compact JSON object with these exact keys:
+{
+  "libelle_fr": "canonical French dish name",
+  "libelle_en": "canonical English dish name",
+  "couleurs": {"r": 0..1, "w": 0..1, "p": 0..1, "s": 0..1, "d": 0..1, "f": 0..1},
+  "cible": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness],
+  "raison_fr": "1 short crisp French sommelier sentence (max 18 words)",
+  "raison_en": "1 short crisp English sommelier sentence (max 18 words)"
+}
+Numbers in "couleurs" are 0.0 to 1.0 (1.0 = best wine color for this dish; r=red, w=white, p=rosé, s=sparkling, d=dessert/sweet, f=fortified).
+Numbers in "cible" are 8 numbers 0..10. No prose outside JSON.`,
+        }],
+      }
+    }
+
     case 'notes_degustation': {
       const parole = texte(e.texte, 4000)
       if (!parole) return 'texte vide'
@@ -1851,6 +1876,31 @@ serve(avecLesCouts(async (req) => {
           specificites: null,
           millesimes_marquants: [],
         }
+      }
+    }
+    if (tache === 'profil_plat' && resultat && typeof resultat === 'object' && !Array.isArray(resultat)) {
+      const clePlat = texte(corps.plat, 120)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/['’`]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim()
+      if (clePlat.length >= 2) {
+        resultat = { ...resultat, cle_plat: clePlat }
+        try {
+          const sr = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+          const url = Deno.env.get('SUPABASE_URL')
+          if (sr && url && resultat.couleurs && resultat.cible) {
+            const serveur = createClient(url, sr, { auth: { persistSession: false } })
+            await serveur.from('profils_plats_communautaires').upsert({
+              cle_plat: clePlat,
+              libelle_fr: texte(resultat.libelle_fr || corps.plat, 140),
+              libelle_en: texte(resultat.libelle_en || resultat.libelle_fr || corps.plat, 140),
+              couleurs: resultat.couleurs,
+              cible: resultat.cible,
+              raison_fr: texte(resultat.raison_fr, 240) || null,
+              raison_en: texte(resultat.raison_en, 240) || null,
+              maj_le: new Date().toISOString(),
+            }, { onConflict: 'cle_plat' })
+          }
+        } catch (_) {}
       }
     }
     // Une fenêtre ne sort d'ici que validée (04/12) : rangée, physiquement tenable, nulle sur un vin sans

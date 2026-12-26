@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/sans_accents.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/v3/modele_palais_v3.dart';
@@ -12,6 +13,7 @@ import '../../menu_scan/domain/food_pairing_engine.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/domain/fiches_domaines_resolver.dart';
+import 'moteur_accords_plats.dart';
 import 'rayon_scanne.dart';
 
 /// Filtre rapide actif sur la vue « Rayon Augmenté » (100 % local, instantané).
@@ -58,10 +60,15 @@ class EnrichisseurRayon {
   static const int maxBullesParPhoto = 6;
 
   /// Enrichit toutes les bouteilles d'un rayon en local.
+  ///
+  /// Lorsque [convives] est renseigné (mode « Avec qui ce soir ? »), calcule un score de
+  /// **consensus multi-palais** sans appel IA : moyenne pondérée par le minimum (évite tout
+  /// vin qui déplaît franchement à un convive) + détail individuel dans `scoresConvives`.
   static RayonScanne enrichir(
     RayonScanne rayon, {
     TasteProfile? palais,
     ModelePalaisV3? modeleV3,
+    List<TasteProfile> convives = const [],
     ContexteDeCave contexteCave = const ContexteDeCave(),
     List<EnvieVin> envies = const [],
     String? plat,
@@ -74,22 +81,53 @@ class EnrichisseurRayon {
         ? vinsBruts
         : CellarBridgeEngine.lier(vinsBruts, contexteCave, isFr: isFr);
 
-    final categoriePlat = plat != null && plat.trim().isNotEmpty
+    final profilPlat = plat != null && plat.trim().isNotEmpty
+        ? MoteurAccordsPlats.resoudreLocalement(plat)
+        : null;
+    final categoriePlat = profilPlat == null && plat != null && plat.trim().isNotEmpty
         ? FoodPairingEngine.categorieDuPlat(plat)
         : null;
     final motsPlat = _motsPlat(plat);
+
+    final convivesUniques = <TasteProfile>[];
+    final idsVus = <String>{if (palais != null) palais.id};
+    for (final c in convives) {
+      if (idsVus.add(c.id)) convivesUniques.add(c);
+    }
 
     final enrichies = <BouteilleEnRayon>[];
     for (var i = 0; i < rayon.bouteilles.length; i++) {
       final b = rayon.bouteilles[i];
       var vin = vinsLies[i];
 
-      // 1. Score Palais V4 avec garde-fou honnêteté strict (< 3 dégustations notées dans la couleur => aucun %).
+      // 1. Score Palais V4 (solo ou consensus multi-palais) avec garde-fou honnêteté strict.
+      final scoresConvives = <String, double>{};
+      double? scorePrincipal;
       if (palais != null && _aAssezDeDegustationsPourCouleur(palais, vin.wineType)) {
         final exp = ExplicationDuScore.expliquerAvecModele(vin, palais, modeleV3);
-        vin = exp != null ? vin.copyWith(userMatchScore: exp.score) : vin.copyWith(sansScore: true);
+        scorePrincipal = exp?.score;
+      }
+
+      if (convivesUniques.isEmpty) {
+        vin = scorePrincipal != null
+            ? vin.copyWith(userMatchScore: scorePrincipal)
+            : vin.copyWith(sansScore: true);
       } else {
-        vin = vin.copyWith(sansScore: true);
+        if (scorePrincipal != null) {
+          scoresConvives[trSi(isFr, 'Vous', 'You')] = scorePrincipal;
+        }
+        for (final c in convivesUniques) {
+          if (!_aAssezDeDegustationsPourCouleur(c, vin.wineType) && !c.isWellProvided) continue;
+          final exp = ExplicationDuScore.expliquerAvecModele(vin, c, null);
+          if (exp != null) {
+            final nom = c.name.trim().isNotEmpty ? c.name.trim() : trSi(isFr, 'Invité', 'Guest');
+            scoresConvives[nom] = exp.score;
+          }
+        }
+        final scoreGroupe = _scoreConsensus(scoresConvives.values.toList());
+        vin = scoreGroupe != null
+            ? vin.copyWith(userMatchScore: scoreGroupe)
+            : vin.copyWith(sansScore: true);
       }
 
       // 2. Apogée locale (`AgingReference` + `Apogee`).
@@ -123,7 +161,11 @@ class EnrichisseurRayon {
       double? scorePlat;
       String? raisonPlat;
       if (plat != null && plat.trim().isNotEmpty) {
-        if (categoriePlat != null) {
+        if (profilPlat != null) {
+          final ev = MoteurAccordsPlats.evaluerVin(vin, profilPlat, isFr: isFr);
+          scorePlat = ev.score;
+          raisonPlat = ev.raison;
+        } else if (categoriePlat != null) {
           scorePlat = FoodPairingEngine.scoreDeLAccord(vin, categoriePlat);
           final accords = FoodPairingEngine.meilleursVins([vin], categoriePlat, isFr: isFr, nombre: 1);
           if (accords.isNotEmpty) raisonPlat = accords.first.raison;
@@ -149,10 +191,25 @@ class EnrichisseurRayon {
         scoreAccordPlat: scorePlat,
         raisonAccordPlat: raisonPlat,
         effacerAccord: scorePlat == null,
+        scoresConvives: scoresConvives,
       ));
     }
 
     return rayon.copyWith(bouteilles: enrichies);
+  }
+
+  /// Score de consensus multi-palais (anti-veto : pénalise un vin qui déplaît franchement
+  /// à un convive même si un autre l'adore).
+  static double? _scoreConsensus(List<double> scores) {
+    if (scores.isEmpty) return null;
+    if (scores.length == 1) return scores.first;
+    final minVal = scores.reduce(math.min);
+    final avgVal = scores.reduce((a, b) => a + b) / scores.length;
+    var score = minVal * 0.45 + avgVal * 0.55;
+    if (minVal < 45.0) {
+      score -= (45.0 - minVal) * 0.45;
+    }
+    return score.clamp(5.0, 99.0);
   }
 
   /// Honnêteté stricte (règle Chatmelier) : sous 3 dégustations notées dans cette couleur,
@@ -232,11 +289,19 @@ class EnrichisseurRayon {
     FiltreRayon filtre = FiltreRayon.tous,
     double? budgetMax,
     String? couleur,
+    bool masquerMdd = false,
     TriRayon tri = TriRayon.pourVous,
   }) {
     final filtrees = [
       for (final b in toutes)
-        if (_passeFiltres(b, filtre: filtre, budgetMax: budgetMax, couleur: couleur)) b,
+        if (_passeFiltres(
+          b,
+          filtre: filtre,
+          budgetMax: budgetMax,
+          couleur: couleur,
+          masquerMdd: masquerMdd,
+        ))
+          b,
     ];
     filtrees.sort((a, b) => _comparer(a, b, tri: tri, filtre: filtre));
     return filtrees;
@@ -247,7 +312,9 @@ class EnrichisseurRayon {
     required FiltreRayon filtre,
     double? budgetMax,
     String? couleur,
+    bool masquerMdd = false,
   }) {
+    if (masquerMdd && b.estMarqueDistributeur) return false;
     if (budgetMax != null && budgetMax > 0) {
       final p = b.vin.bottlePrice;
       if (p == null || p > budgetMax) return false;
@@ -258,7 +325,8 @@ class EnrichisseurRayon {
     return switch (filtre) {
       FiltreRayon.tous => true,
       FiltreRayon.pourCeSoir => b.apogee?.estPretPourCeSoir ?? true,
-      FiltreRayon.promos => b.aUnePromo || b.vin.isDeal || b.vin.flag?.type == MenuWineFlagType.deal,
+      FiltreRayon.promos =>
+        b.aUnePromo || b.estSousPrixConstate || b.vin.isDeal || b.vin.flag?.type == MenuWineFlagType.deal,
       FiltreRayon.envies => b.envie != null,
       FiltreRayon.plat => (b.scoreAccordPlat ?? 0) >= 72,
     };
@@ -269,6 +337,7 @@ class EnrichisseurRayon {
     var score = b.vin.userMatchScore ?? 65.0;
     if (b.envie != null) score += 18.0;
     if (b.aUnePromo) score += 6.0 + ((b.pourcentagePromo ?? 10) * 0.15);
+    if (b.estSousPrixConstate) score += 5.0 + ((b.ecartPrixConstatePct ?? 10) * 0.12);
     if (b.vin.isGem || b.vin.flag?.type == MenuWineFlagType.gem) score += 5.0;
     if (b.vin.isDeal || b.vin.flag?.type == MenuWineFlagType.deal) score += 4.0;
     if (b.estDomaineIdentifie) score += 3.0;
@@ -296,9 +365,12 @@ class EnrichisseurRayon {
         if (cmp != 0) return cmp;
         return scoreComposite(b, filtre: filtre).compareTo(scoreComposite(a, filtre: filtre));
       case TriRayon.promosDabord:
-        final promoCmp = (b.aUnePromo ? 1 : 0).compareTo(a.aUnePromo ? 1 : 0);
+        final promoCmp = ((b.aUnePromo || b.estSousPrixConstate) ? 1 : 0)
+            .compareTo((a.aUnePromo || a.estSousPrixConstate) ? 1 : 0);
         if (promoCmp != 0) return promoCmp;
-        final pctCmp = (b.pourcentagePromo ?? 0).compareTo(a.pourcentagePromo ?? 0);
+        final pctB = math.max(b.pourcentagePromo ?? 0, b.ecartPrixConstatePct ?? 0);
+        final pctA = math.max(a.pourcentagePromo ?? 0, a.ecartPrixConstatePct ?? 0);
+        final pctCmp = pctB.compareTo(pctA);
         if (pctCmp != 0) return pctCmp;
         return scoreComposite(b, filtre: filtre).compareTo(scoreComposite(a, filtre: filtre));
       case TriRayon.pourVous:

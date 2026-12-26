@@ -584,7 +584,7 @@ Each wine object (required: "n", "t", "bb", "m"; include others ONLY if non-null
 "ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...)
 "fc": integer number of identical side-by-side bottles merged (ONLY if > 1)
 "mdd": 1 ONLY if clearly a supermarket own-brand / private label (Waitrose No.1, Carrefour Sélection, M&S Found, Monoprix Gourmet, Tesco Finest, Aldi Specially Selected)
-"bb": [ymin, xmin, ymax, xmax] bounding box (integers 0..1000) tightly framing the front bottle (or center bottle of merged facings) on THIS image
+"bb": [ymin, xmin, ymax, xmax] bounding box (integers 0..1000) tightly framing ONLY ONE single front bottle (center bottle if merged facings — NEVER span multiple bottles or neighboring wines)
 "m": 8 integers 0..10: tannins (0 for white/rosé/sparkling), acidity, body, fruit, oak, minerality, butteriness, sweetness
 "tg": up to 2 codes among mineral, buttery, tannic, fruity, light, bold, oaky, floral, spicy, fresh, round, savory
 "ge": 1 for a true find on this shelf, 2 for an exceptional one (omit if 0)
@@ -593,13 +593,14 @@ Each wine object (required: "n", "t", "bb", "m"; include others ONLY if non-null
 "dr": ONLY if de > 0, why in ${l} (max 7 words)
 "sc": ONLY if ge > 0 or de > 0, crisp 7-word sommelier note in ${l}
 
+Optionally add "u": [[ymin, xmin, ymax, xmax], ...] ONLY for visible bottles whose label is genuinely unreadable, glared or cut off (max 15).
 Never invent a wine, a vintage, or a price that is not visible. Skip completely blurry or hidden bottles.
 Do not add any other key.`
 }
 
 function consigneRayonAr(): string {
-  return `You are Chatmelier reading a focused live-AR viewfinder snapshot of 6 to 14 wine bottles on a supermarket shelf.
-Be ULTRA-FAST and ACCURATE: scan left-to-right every distinct bottle visible in the center zone (merge side-by-side identical facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
+  return `You are Chatmelier reading a live-AR viewfinder snapshot of wine bottles on a shelf.
+Be ULTRA-FAST and ACCURATE: scan left-to-right every readable distinct bottle in view (merge identical side-by-side facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
 SPEED RULE (STRICT): OMIT every optional key whose value is null, 0, empty, or "fc": 1. Never output null fields or prose keys.
 Return STRICTLY compact JSON:
 {"c": ISO 4217 currency ("EUR","GBP","USD"...), "v": [
@@ -607,10 +608,10 @@ Return STRICTLY compact JSON:
    "a": appellation, "rg": French region, "co": French country, "g": [grapes],
    "b": current price number, "ob": original price if promo, "pr": promo text,
    "fc": facing count if > 1, "mdd": 1 if store own-brand,
-   "bb": [ymin, xmin, ymax, xmax] ints 0..1000 framing the bottle/facings,
+   "bb": [ymin, xmin, ymax, xmax] ints 0..1000 tightly framing ONLY ONE single front bottle (NEVER span multiple bottles),
    "m": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness] ints 0..10}
-]}
-Never invent a wine or price.`
+], "u": [[ymin, xmin, ymax, xmax], ...]}
+Include "u" ONLY for visible bottles whose label is unreadable/glared/partially hidden (omit "u" if none). Never invent a wine or price.`
 }
 
 function consigne(langue: Langue, mode: Mode = 'carte', lieux: string[] = []): string {
@@ -818,6 +819,118 @@ function deplier(court: any, langue: Langue, lieux: string[] = [], bande?: Bande
         ...(w.mdd === 1 || w.mdd === true ? { is_private_label: true } : {}),
       }
     }),
+    unreadable_boxes: (Array.isArray(court?.u) ? court.u : [])
+      .map((bb: unknown) => boiteReprojetee(bb, bande))
+      .filter((b: any) => b !== null)
+      .slice(0, 20),
+  }
+}
+
+// ─── Mémoire collective anonymisée des rayons (Rayon WOW V4) ────────────────────
+// Zéro donnée personnelle (ni user_id, ni GPS, ni photo). Enrichit chaque bouteille avec
+// le prix médian constaté ailleurs + les métadonnées déjà vérifiées, puis enregistre les
+// nouvelles observations pour accélérer et fiabiliser les prochains utilisateurs.
+function cleVinRayon(w: any): string {
+  const clean = (s: unknown) =>
+    String(s ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+  const p = clean(w?.producer)
+  const n = clean(w?.name)
+  const y = Number.isInteger(w?.vintage) ? String(w.vintage) : ''
+  const t = String(w?.wine_type ?? 'red').toLowerCase().trim()
+  return `${p}|${n}|${y}|${t}`.slice(0, 220)
+}
+
+async function enrichirEtMemoriserRayon(vins: any[], devise: string | null): Promise<any[]> {
+  if (!Array.isArray(vins) || vins.length === 0) return vins
+  const srvUrl = Deno.env.get('SUPABASE_URL') ?? ''
+  const srvKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  if (!srvUrl || !srvKey) return vins
+  try {
+    const serveur = createClient(srvUrl, srvKey)
+    const cles = Array.from(new Set(vins.map(cleVinRayon).filter((c) => c.length >= 3))).slice(0, 80)
+    if (cles.length === 0) return vins
+
+    const { data: connus } = await serveur
+      .from('catalogue_rayons_communautaire')
+      .select('cle_vin, appellation, region, pays, cepages, metriques, prix_median, prix_min, devise, nb_observations')
+      .in('cle_vin', cles)
+
+    const parCle = new Map<string, any>()
+    for (const row of connus ?? []) parCle.set(row.cle_vin, row)
+
+    const enrichis = vins.map((w) => {
+      const cle = cleVinRayon(w)
+      const c = parCle.get(cle)
+      if (!c) return { ...w, cle_vin: cle }
+      const memeDevise = !devise || !c.devise || c.devise === devise
+      return {
+        ...w,
+        cle_vin: cle,
+        appellation: w.appellation ?? c.appellation ?? null,
+        region: w.region ?? c.region ?? null,
+        country: w.country ?? c.pays ?? null,
+        grapes: Array.isArray(w.grapes) && w.grapes.length > 0 ? w.grapes : (Array.isArray(c.cepages) ? c.cepages : []),
+        ...(memeDevise && typeof c.prix_median === 'number'
+          ? {
+              prix_constate_median: c.prix_median,
+              prix_constate_min: typeof c.prix_min === 'number' ? c.prix_min : c.prix_median,
+              nb_observations_comm: Number(c.nb_observations ?? 1),
+            }
+          : {}),
+      }
+    })
+
+    // Mise à jour asynchrone non bloquante du catalogue collectif (zéro PII).
+    const upserts = new Map<string, any>()
+    for (const w of enrichis) {
+      const cle = w.cle_vin
+      if (!cle || cle.length < 3 || upserts.has(cle)) continue
+      const ancien = parCle.get(cle)
+      const prix = typeof w.bottle_price === 'number' && w.bottle_price > 0 && w.bottle_price <= 100000
+        ? Math.round(w.bottle_price * 100) / 100
+        : null
+      const memeDevise = !ancien?.devise || !devise || ancien.devise === devise
+      const prixMed = prix !== null
+        ? (ancien?.prix_median && memeDevise ? Math.round((ancien.prix_median * 0.7 + prix * 0.3) * 100) / 100 : prix)
+        : (ancien?.prix_median ?? null)
+      const prixMin = prix !== null
+        ? (ancien?.prix_min && memeDevise ? Math.min(ancien.prix_min, prix) : prix)
+        : (ancien?.prix_min ?? null)
+      const prixMax = prix !== null
+        ? (ancien?.prix_max && memeDevise ? Math.max(ancien.prix_max, prix) : prix)
+        : (ancien?.prix_max ?? null)
+      upserts.set(cle, {
+        cle_vin: cle,
+        nom: String(w.name ?? '').slice(0, 180),
+        producteur: w.producer ? String(w.producer).slice(0, 140) : (ancien?.producteur ?? null),
+        millesime: Number.isInteger(w.vintage) && w.vintage >= 1900 && w.vintage <= 2035 ? w.vintage : null,
+        type_vin: ['red', 'white', 'rose', 'sparkling', 'dessert', 'fortified'].includes(w.wine_type) ? w.wine_type : 'red',
+        appellation: w.appellation ? String(w.appellation).slice(0, 120) : (ancien?.appellation ?? null),
+        region: w.region ? String(w.region).slice(0, 100) : (ancien?.region ?? null),
+        pays: w.country ? String(w.country).slice(0, 80) : (ancien?.pays ?? null),
+        cepages: Array.isArray(w.grapes) && w.grapes.length > 0 ? w.grapes : (ancien?.cepages ?? []),
+        metriques: w.metrics ?? ancien?.metriques ?? null,
+        est_mdd: w.is_private_label === true,
+        prix_median: prixMed,
+        prix_min: prixMin,
+        prix_max: prixMax,
+        devise: devise ?? ancien?.devise ?? null,
+        nb_observations: Number(ancien?.nb_observations ?? 0) + 1,
+        vu_derniere_fois: new Date().toISOString(),
+      })
+    }
+    if (upserts.size > 0) {
+      await serveur.from('catalogue_rayons_communautaire').upsert(Array.from(upserts.values()), { onConflict: 'cle_vin' })
+    }
+    return enrichis
+  } catch (e) {
+    console.warn('Mémoire collective rayon ignorée :', e instanceof Error ? e.message : e)
+    return vins
   }
 }
 
@@ -853,23 +966,33 @@ serve(avecLesCouts(async (req) => {
 
     // V1/V2 `rayon` et V3 `rayon_ar` utilisent `flash` par défaut (zéro hallucination de prix/producteur,
     // mesuré sur banc Waitrose), surchargeable séparément via `app_config.modeles_ia.scan_rayon_ar` ou `scan_rayon`.
+    // Pour `rayon_ar` (latence critique en magasin), réflexion `minimal` par défaut sauf surcharge explicite.
     const estRayon = mode === 'rayon' || mode === 'rayon_ar'
     const r = mode === 'rayon_ar'
       ? (config.modeles_ia?.scan_rayon_ar ?? config.modeles_ia?.scan_rayon)
       : (mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte)
+    const reflexionParDefaut = mode === 'rayon_ar' ? 'minimal' : REGLAGE_PAR_DEFAUT.reflexion
+    const reflexionChoisie = mode === 'rayon_ar'
+      ? (typeof config.modeles_ia?.scan_rayon_ar?.reflexion === 'string'
+          ? config.modeles_ia.scan_rayon_ar.reflexion
+          : 'minimal')
+      : (typeof r?.reflexion === 'string' ? r.reflexion : reflexionParDefaut)
     const reglage: Reglage = r && typeof r.modele === 'string'
-      ? { modele: r.modele, reflexion: typeof r.reflexion === 'string' ? r.reflexion : REGLAGE_PAR_DEFAUT.reflexion }
-      : REGLAGE_PAR_DEFAUT
+      ? { modele: r.modele, reflexion: reflexionChoisie }
+      : { modele: REGLAGE_PAR_DEFAUT.modele, reflexion: reflexionParDefaut }
 
     const langue = langueDe(languageCode)
 
-    // Mode « rayon » (V1/V2 : jusqu'à 6 bandes en parallèle) et « rayon_ar » (V3 : 1 tranche rapide sans prose).
+    // Mode « rayon » (V1/V2 : jusqu'à 6 bandes en parallèle, SSE bande par bande) et « rayon_ar » (V3/V5 : SSE bouteille par bouteille).
     if (estRayon) {
       const bandes = bandesDe(body.bandes, imageParts.length)
       const promptRayon = mode === 'rayon_ar' ? consigneRayonAr() : consigneRayon(langue)
-      const maxTokens = mode === 'rayon_ar' ? 3072 : 8192
+      const maxTokens = mode === 'rayon_ar' ? 2400 : 8192
       const fonctionCout = mode === 'rayon_ar' ? 'rayon_ar_vision' : 'rayon_scan_vision'
-      const appels = await Promise.allSettled(imageParts.map(async (part, idx) => {
+      const veutStream = mode === 'rayon' && body.stream === true
+      const veutStreamAr = mode === 'rayon_ar' && body.stream === true
+
+      const lireUneBande = async (part: any, idx: number) => {
         const appel = await appelerGemini(apiKey, reglage, (niveau) => ({
           contents: [{ role: 'user', parts: [part, { text: promptRayon }] }],
           generationConfig: {
@@ -883,8 +1006,342 @@ serve(avecLesCouts(async (req) => {
         })
         const resultat = lireJson(texteDeLaReponse(appel.data) || '{}')
         const deplie = deplier(resultat, langue, [], bandes[idx])
-        return { deplie, modele: appel.modele, reflexion: appel.reflexion, usage: appel.data.usageMetadata ?? null }
-      }))
+        const deviseBande = typeof deplie.currency === 'string' && deplie.currency.trim() ? deplie.currency : null
+        const vinsEnrichis = await enrichirEtMemoriserRayon(Array.isArray(deplie.wines) ? deplie.wines : [], deviseBande)
+        return {
+          idx,
+          deplie: { ...deplie, wines: vinsEnrichis },
+          modele: appel.modele,
+          reflexion: appel.reflexion,
+          usage: appel.data.usageMetadata ?? null,
+        }
+      }
+
+      // Streaming SSE temps réel bouteille par bouteille pour la Loupe AR Live (`streamGenerateContent?alt=sse`) :
+      // la 1re bouteille s'affiche dès ~1,0–1,6 s au lieu d'attendre toute la zone.
+      if (veutStreamAr) {
+        const enc = new TextEncoder()
+        const stream = new ReadableStream({
+          async start(controller) {
+            const envoyer = (obj: unknown) => {
+              try { controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`)) } catch (_) {}
+            }
+            const part = imageParts[0]
+            const bande0 = bandes[0]
+            const famille = estUneFamille(reglage.modele)
+            const candidats = famille ? await modelesDeRelais(apiKey, reglage.modele, new Set()) : [reglage.modele]
+            let modeleChoisi = candidats[0] ?? reglage.modele
+            let reflexionUtilisee: string | null = reglage.reflexion
+            let usageFinal: any = null
+            let deviseDetectee: string | null = null
+            const vinsEmis: any[] = []
+            let texteComplet = ''
+            let streameOk = false
+
+            // Extracteur incrémental des objets `{...}` dans `"v":[ ... ]` au fil des tokens Gemini.
+            let dansTableauV = false
+            let profondeurObjet = 0
+            let dansChaine = false
+            let echappe = false
+            let debutObjet = -1
+            let curseurScan = 0
+
+            const traiterObjetsComplets = () => {
+              if (!deviseDetectee) {
+                const mc = /"c"\s*:\s*"([A-Z]{3})"/.exec(texteComplet)
+                if (mc) deviseDetectee = mc[1]
+              }
+              if (!dansTableauV) {
+                const mv = /"v"\s*:\s*\[/.exec(texteComplet)
+                if (!mv) return
+                dansTableauV = true
+                curseurScan = mv.index + mv[0].length
+              }
+              for (let i = curseurScan; i < texteComplet.length; i++) {
+                const ch = texteComplet[i]
+                if (dansChaine) {
+                  if (echappe) {
+                    echappe = false
+                  } else if (ch === '\\') {
+                    echappe = true
+                  } else if (ch === '"') {
+                    dansChaine = false
+                  }
+                  continue
+                }
+                if (ch === '"') {
+                  dansChaine = true
+                  continue
+                }
+                if (ch === '{') {
+                  if (profondeurObjet === 0) debutObjet = i
+                  profondeurObjet++
+                } else if (ch === '}') {
+                  profondeurObjet--
+                  if (profondeurObjet === 0 && debutObjet !== -1) {
+                    const brutObj = texteComplet.slice(debutObjet, i + 1)
+                    debutObjet = -1
+                    try {
+                      const wObj = JSON.parse(brutObj)
+                      const deplieUn = deplier({ c: deviseDetectee, v: [wObj] }, langue, [], bande0)
+                      const vin = Array.isArray(deplieUn.wines) ? deplieUn.wines[0] : null
+                      if (vin) {
+                        vinsEmis.push(vin)
+                        envoyer({ type: 'vin', wine: vin, currency: deviseDetectee })
+                      }
+                    } catch (_) {}
+                  }
+                } else if (ch === ']' && profondeurObjet === 0) {
+                  curseurScan = i + 1
+                  return
+                }
+              }
+              curseurScan = texteComplet.length
+            }
+
+            const essayerStream = async (modele: string, niveau: string | null) => {
+              const res = await fetch(`${GEMINI_BASE}/v1beta/models/${modele}:streamGenerateContent?alt=sse`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: [part, { text: promptRayon }] }],
+                  generationConfig: {
+                    responseMimeType: 'application/json',
+                    temperature: 0.1,
+                    maxOutputTokens: maxTokens,
+                    ...(niveau ? { thinkingConfig: { thinkingLevel: niveau } } : {}),
+                  },
+                }),
+                signal: AbortSignal.timeout(DELAI_PAR_MODELE_MS),
+              })
+              if (!res.ok || !res.body) {
+                const txt = await res.text().catch(() => '')
+                return { ok: false, status: res.status, texte: txt }
+              }
+              const reader = res.body.getReader()
+              const dec = new TextDecoder()
+              let buf = ''
+              while (true) {
+                const { done, value } = await reader.read()
+                if (done) break
+                buf += dec.decode(value, { stream: true })
+                const lignes = buf.split('\n')
+                buf = lignes.pop() ?? ''
+                for (const ligne of lignes) {
+                  const trim = ligne.trim()
+                  if (!trim.startsWith('data:')) continue
+                  const charge = trim.slice(5).trim()
+                  if (!charge || charge === '[DONE]') continue
+                  try {
+                    const chunk = JSON.parse(charge)
+                    if (typeof chunk.modelVersion === 'string' && chunk.modelVersion) {
+                      modeleChoisi = chunk.modelVersion.replace(/^models\//, '')
+                    }
+                    if (chunk.usageMetadata) usageFinal = chunk.usageMetadata
+                    const partsChunk = chunk?.candidates?.[0]?.content?.parts ?? []
+                    for (const p of partsChunk) {
+                      if (!p?.thought && typeof p?.text === 'string') {
+                        texteComplet += p.text
+                      }
+                    }
+                    traiterObjetsComplets()
+                  } catch (_) {}
+                }
+              }
+              return { ok: true, status: 200, texte: '' }
+            }
+
+            try {
+              const r1 = await essayerStream(modeleChoisi, reflexionUtilisee)
+              if (r1.ok) {
+                streameOk = true
+              } else if (r1.status === 400 && reflexionUtilisee !== null && /thinking/i.test(r1.texte)) {
+                reflexionUtilisee = niveauAuDessus(reflexionUtilisee) ?? null
+                const r2 = await essayerStream(modeleChoisi, reflexionUtilisee)
+                streameOk = r2.ok
+              }
+            } catch (_) {
+              streameOk = false
+            }
+
+            let unreadableBoxes: any[] = []
+            if (streameOk && texteComplet.trim()) {
+              try {
+                const complet = lireJson(texteComplet)
+                const deplieComplet = deplier(complet, langue, [], bande0)
+                if (!deviseDetectee && deplieComplet.currency) deviseDetectee = deplieComplet.currency
+                if (Array.isArray(deplieComplet.unreadable_boxes)) {
+                  unreadableBoxes = deplieComplet.unreadable_boxes
+                }
+                if (vinsEmis.length === 0 && Array.isArray(deplieComplet.wines)) {
+                  for (const w of deplieComplet.wines) {
+                    vinsEmis.push(w)
+                    envoyer({ type: 'vin', wine: w, currency: deviseDetectee })
+                  }
+                }
+                // Enrichit/mémorise en mémoire collective en fin de trame sans bloquer la 1re bouteille.
+                if (vinsEmis.length > 0) {
+                  await enrichirEtMemoriserRayon(vinsEmis, deviseDetectee).catch(() => {})
+                }
+              } catch (_) {}
+            } else {
+              // Repli propre vers l'appel complet multi-relais si le stream n'a pas abouti.
+              try {
+                const res = await lireUneBande(part, 0)
+                modeleChoisi = res.modele
+                reflexionUtilisee = res.reflexion
+                usageFinal = res.usage
+                deviseDetectee = res.deplie.currency ?? null
+                unreadableBoxes = Array.isArray(res.deplie.unreadable_boxes) ? res.deplie.unreadable_boxes : []
+                for (const w of (Array.isArray(res.deplie.wines) ? res.deplie.wines : [])) {
+                  vinsEmis.push(w)
+                  envoyer({ type: 'vin', wine: w, currency: deviseDetectee })
+                }
+              } catch (err) {
+                envoyer({ type: 'erreur', error: err instanceof Error ? err.message : 'rayon_illisible' })
+                controller.close()
+                return
+              }
+            }
+
+            let coutsFinaux: any[] = [{
+              fonction: fonctionCout,
+              modele: modeleChoisi,
+              usageMetadata: usageFinal,
+              recherche: false,
+              reflexion: reflexionUtilisee,
+            }]
+            if (personne?.id) {
+              try {
+                const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+                if (await coutsParLeServeur(serveur)) {
+                  const u = usageFinal ?? {}
+                  const { data, error } = await serveur.rpc('noter_couts_ia', {
+                    p_user: personne.id,
+                    p_client: clientDe(req),
+                    p_couts: [{
+                      fonction: fonctionCout,
+                      modele: String(modeleChoisi).slice(0, 80),
+                      entree: jetonsEntiers(u.promptTokenCount),
+                      sortie: jetonsEntiers(u.candidatesTokenCount) + jetonsEntiers(u.thoughtsTokenCount),
+                      recherche: false,
+                      requetes: 0,
+                    }],
+                  })
+                  if (!error && Array.isArray(data) && data.length === 1) {
+                    coutsFinaux = [{ ...coutsFinaux[0], id: data[0] }]
+                  }
+                }
+              } catch (_) {}
+            }
+
+            envoyer({
+              type: 'fin',
+              currency: deviseDetectee,
+              unreadable_boxes: unreadableBoxes,
+              mode,
+              modele: modeleChoisi,
+              couts: coutsFinaux,
+            })
+            controller.close()
+          },
+        })
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          },
+        })
+      }
+
+      if (veutStream) {
+        const enc = new TextEncoder()
+        const stream = new ReadableStream({
+          async start(controller) {
+            const envoyer = (obj: unknown) => {
+              try { controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`)) } catch (_) {}
+            }
+            const reussis: any[] = []
+            await Promise.allSettled(imageParts.map(async (part, idx) => {
+              try {
+                const res = await lireUneBande(part, idx)
+                reussis.push(res)
+                envoyer({
+                  type: 'bande',
+                  index: idx,
+                  bandes_lues: reussis.length,
+                  bandes_totales: imageParts.length,
+                  restaurant_name: res.deplie.restaurant_name ?? null,
+                  currency: res.deplie.currency ?? null,
+                  wines: res.deplie.wines,
+                  modele: res.modele,
+                })
+              } catch (err) {
+                envoyer({ type: 'erreur_bande', index: idx, message: err instanceof Error ? err.message : 'bande_illisible' })
+              }
+            }))
+
+            if (reussis.length === 0) {
+              envoyer({ type: 'erreur', error: 'lecture_illisible' })
+              controller.close()
+              return
+            }
+
+            const couts = reussis.map((x) => ({
+              fonction: fonctionCout,
+              modele: x.modele,
+              usageMetadata: x.usage,
+              recherche: false,
+              reflexion: x.reflexion,
+            }))
+            let coutsFinaux = couts
+            // Enregistre les coûts serveur même en mode SSE (non JSON) et attache `id` pour éviter tout doublon client.
+            if (personne?.id) {
+              try {
+                const serveur = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+                if (await coutsParLeServeur(serveur)) {
+                  const lignes = couts.map((c: any) => {
+                    const u = c?.usageMetadata ?? {}
+                    return {
+                      fonction: String(c?.fonction ?? 'ia').slice(0, 60),
+                      modele: String(c?.modele ?? 'inconnu').slice(0, 80),
+                      entree: jetonsEntiers(u.promptTokenCount),
+                      sortie: jetonsEntiers(u.candidatesTokenCount) + jetonsEntiers(u.thoughtsTokenCount),
+                      recherche: false,
+                      requetes: 0,
+                    }
+                  })
+                  const { data, error } = await serveur.rpc('noter_couts_ia', { p_user: personne.id, p_client: clientDe(req), p_couts: lignes })
+                  if (!error && Array.isArray(data) && data.length === couts.length) {
+                    coutsFinaux = couts.map((c: any, i: number) => ({ ...c, id: data[i] }))
+                  }
+                }
+              } catch (_) {}
+            }
+            envoyer({
+              type: 'fin',
+              bandes_lues: reussis.length,
+              bandes_totales: imageParts.length,
+              mode,
+              modele: reussis[0].modele,
+              couts: coutsFinaux,
+            })
+            controller.close()
+          },
+        })
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          },
+        })
+      }
+
+      const appels = await Promise.allSettled(imageParts.map((part, idx) => lireUneBande(part, idx)))
       const reussis = appels
         .filter((a): a is PromiseFulfilledResult<any> => a.status === 'fulfilled')
         .map((a) => a.value)
@@ -893,6 +1350,7 @@ serve(avecLesCouts(async (req) => {
         throw new ErreurDeLecture(premiere?.reason instanceof Error ? premiere.reason.message : 'rayon_illisible')
       }
       const vins = reussis.flatMap((x) => Array.isArray(x.deplie.wines) ? x.deplie.wines : [])
+      const masques = reussis.flatMap((x) => Array.isArray(x.deplie.unreadable_boxes) ? x.deplie.unreadable_boxes : [])
       const nomMagasin = reussis.map((x) => x.deplie.restaurant_name).find((s) => typeof s === 'string' && s.trim()) ?? null
       const devise = reussis.map((x) => x.deplie.currency).find((s) => typeof s === 'string' && s.trim()) ?? null
       const couts = reussis.map((x) => ({
@@ -907,6 +1365,7 @@ serve(avecLesCouts(async (req) => {
         lieu_reconnu: null,
         currency: devise,
         wines: vins,
+        unreadable_boxes: masques,
         bandes_lues: reussis.length,
         bandes_totales: imageParts.length,
         mode,

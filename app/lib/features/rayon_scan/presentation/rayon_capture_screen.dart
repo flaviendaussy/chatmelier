@@ -8,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -17,20 +19,26 @@ import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/chatmelier_loader.dart';
 import '../../auth/data/palais_v3_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../menu_scan/data/cellar_context_provider.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
-import '../../menu_scan/domain/food_pairing_engine.dart';
 import '../../scan/presentation/viseur_dore.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
+import '../domain/boite_noire_ar.dart';
 import '../domain/detecteur_balayage_rayon.dart';
+import '../domain/encodeur_trame_camera.dart';
 import '../domain/enrichisseur_rayon.dart';
+import '../domain/moteur_accords_plats.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tracker_ar_rayon.dart';
+import 'feuille_choix_plat_rayon.dart';
 import 'fiche_bouteille_rayon_sheet.dart';
 import 'loupe_ar_rayon_overlay.dart';
+import 'meuble_virtuel_rayon_sheet.dart';
+import 'scanner_ean_rayon_sheet.dart';
 
 /// Mode de capture devant le rayon :
 /// - V1 **Photo (1–3)** ;
@@ -94,14 +102,21 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Timer? _chronoBalayage;
   Timer? _secoursCapture;
 
-  // État V3 Loupe AR Live
+  // État V3/V5 Loupe AR Live
   StreamSubscription<GyroscopeEvent>? _gyroSub;
+  StreamSubscription<EvenementZoneAr>? _fluxZoneArSub;
   bool _analyseZoneArEnCours = false;
   bool _reseauLentAr = false;
+  bool _modeHaloAr = false;
   FiltreLoupeAr _filtreAr = FiltreLoupeAr.tout;
   AncreBouteilleAr? _selectionAr;
   Uint8List? _dernierClicheAr;
+  TrameCameraBrute? _derniereTrameAr;
   String? _deviseAr;
+  final BoiteNoireAr _boiteNoire = BoiteNoireAr();
+  bool _snapshotRecEnCours = false;
+  Timer? _chronoRec;
+  int _secondesRec = 0;
   EtatSuiviAr _etatAr = const EtatSuiviAr(
     suiviValide: true,
     inliers: 9,
@@ -121,6 +136,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   void initState() {
     super.initState();
     Usage.trace('scan_rayon');
+    unawaited(MoteurAccordsPlats.charger());
     _demarrerCamera();
   }
 
@@ -313,6 +329,11 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Future<void> _arreterLoupeAr() async {
     _gyroSub?.cancel();
     _gyroSub = null;
+    _fluxZoneArSub?.cancel();
+    _fluxZoneArSub = null;
+    _chronoRec?.cancel();
+    _chronoRec = null;
+    _boiteNoire.annuler();
     await _arreterFluxAnalyse();
   }
 
@@ -337,6 +358,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
     final plan0 = image.planes.first;
     final estBgra = image.format.group == ImageFormatGroup.bgra8888;
+    final sensorRot = _controller?.description.sensorOrientation ?? 0;
+    final rot = (!estBgra && image.width > image.height) ? sensorRot : 0;
+
     final grille = TrackerArRayon.echantillonnerGrille(
       plan0.bytes,
       largeur: image.width,
@@ -344,6 +368,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       bytesPerRow: plan0.bytesPerRow,
       pixelStride: estBgra ? 4 : (plan0.bytesPerPixel ?? 1),
       offsetCanal: estBgra ? 1 : 0,
+      rotationDegres: rot,
     );
 
     final etat = _trackerAr.traiterTrameOptique(grille, maintenant);
@@ -351,72 +376,270 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       setState(() => _etatAr = etat);
     }
 
+    if (_boiteNoire.estActive) {
+      _boiteNoire.noterOptique(
+        dx: _trackerAr.dernierDxOptique,
+        dy: _trackerAr.dernierDyOptique,
+        inliers: etat.inliers,
+        nettete: etat.nettete,
+        stable: etat.estStable,
+        couverte: etat.zoneCouranteCouverte,
+        nbAncres: etat.ancres.length,
+      );
+      if (!_snapshotRecEnCours && _boiteNoire.doitPrendreSnapshot(maintenant)) {
+        _snapshotRecEnCours = true;
+        final trameRec = _copierTrameCamera(image, dimensionMax: 360, qualiteJpeg: 60);
+        if (trameRec != null) {
+          unawaited(EncodeurTrameCamera.encoderJpegEnArrierePlan(trameRec).then((jpg) {
+            if (jpg != null && jpg.isNotEmpty) {
+              _boiteNoire.ajouterImage(jpg, ancres: _trackerAr.ancres);
+            }
+          }).whenComplete(() => _snapshotRecEnCours = false));
+        } else {
+          _snapshotRecEnCours = false;
+        }
+      }
+    }
+
     if (etat.estStable &&
         !etat.zoneCouranteCouverte &&
         !_analyseZoneArEnCours &&
         !_trackerAr.plafondAtteint) {
-      unawaited(_capturerEtAnalyserZoneAr());
+      // Snapshot immédiat des plans RAM de la trame stable → encodage JPEG 800 px en isolat
+      // SANS jamais couper le flux caméra ni appeler takePicture() (zéro coupure vidéo !).
+      final trame = _copierTrameCamera(image);
+      _derniereTrameAr = trame;
+      unawaited(_capturerEtAnalyserZoneAr(trameInstant: trame));
+    } else if (_derniereTrameAr == null || etat.estStable) {
+      _derniereTrameAr = _copierTrameCamera(image);
     }
   }
 
-  Future<void> _capturerEtAnalyserZoneAr() async {
+  TrameCameraBrute? _copierTrameCamera(
+    CameraImage image, {
+    int dimensionMax = EncodeurTrameCamera.dimensionMaxAr,
+    int qualiteJpeg = EncodeurTrameCamera.qualiteJpegAr,
+  }) {
+    if (image.planes.isEmpty) return null;
+    final estBgra = image.format.group == ImageFormatGroup.bgra8888;
+    final p0 = image.planes[0];
+    final p1 = image.planes.length > 1 ? image.planes[1] : null;
+    final p2 = image.planes.length > 2 ? image.planes[2] : null;
+    final sensorRot = _controller?.description.sensorOrientation ?? 0;
+    final rot = (!estBgra && image.width > image.height) ? sensorRot : 0;
+    return TrameCameraBrute(
+      largeur: image.width,
+      hauteur: image.height,
+      estBgra: estBgra,
+      rotationDegres: rot,
+      plan0: Uint8List.fromList(p0.bytes),
+      bytesPerRow0: p0.bytesPerRow,
+      plan1: p1 != null ? Uint8List.fromList(p1.bytes) : null,
+      bytesPerRow1: p1?.bytesPerRow ?? 0,
+      pixelStride1: p1?.bytesPerPixel ?? 1,
+      plan2: p2 != null ? Uint8List.fromList(p2.bytes) : null,
+      bytesPerRow2: p2?.bytesPerRow ?? 0,
+      pixelStride2: p2?.bytesPerPixel ?? 1,
+      dimensionMax: dimensionMax,
+      qualiteJpeg: qualiteJpeg,
+    );
+  }
+
+  double? _ratioPreviewAr() {
+    final ps = _controller?.value.previewSize;
+    if (ps == null || ps.width <= 0 || ps.height <= 0) return null;
+    return ps.height / ps.width;
+  }
+
+  Future<void> _basculerBoiteNoireAr() async {
+    if (_boiteNoire.estActive) {
+      _chronoRec?.cancel();
+      _chronoRec = null;
+      final zip = await _boiteNoire.arreterEtExporterZip();
+      if (mounted) setState(() => _secondesRec = 0);
+      if (zip != null && mounted) {
+        try {
+          await Share.shareXFiles(
+            [XFile(zip.path)],
+            subject: 'Chatmelier AR debug',
+          );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Export boîte noire : ${zip.path} ($e)')),
+            );
+          }
+        }
+      }
+      return;
+    }
+
+    final sz = MediaQuery.sizeOf(context);
+    final ps = _controller?.value.previewSize;
+    _boiteNoire.demarrer(
+      screenW: sz.width,
+      screenH: sz.height,
+      previewW: ps?.width,
+      previewH: ps?.height,
+      sensorOrientation: _controller?.description.sensorOrientation ?? 0,
+      ratioPreview: _ratioPreviewAr(),
+    );
+    setState(() => _secondesRec = 0);
+    _chronoRec?.cancel();
+    _chronoRec = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_boiteNoire.estActive) return;
+      setState(() => _secondesRec = _boiteNoire.dureeSecondes);
+      if (_secondesRec >= 35) unawaited(_basculerBoiteNoireAr());
+    });
+  }
+
+  Future<void> _capturerEtAnalyserZoneAr({TrameCameraBrute? trameInstant}) async {
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized || _analyseZoneArEnCours || _trackerAr.plafondAtteint) return;
 
     final captureId = _trackerAr.demarrerCaptureZone();
-    setState(() {
-      _captureEnCours = true;
-      _analyseZoneArEnCours = true;
-    });
+    setState(() => _analyseZoneArEnCours = true);
 
-    Uint8List bytes;
-    try {
-      await _arreterFluxAnalyse();
-      final file = await ctrl.takePicture();
-      bytes = await file.readAsBytes();
-      _dernierClicheAr = bytes;
-    } catch (e) {
-      _trackerAr.annulerCaptureZone(captureId);
-      if (mounted) {
-        setState(() {
-          _captureEnCours = false;
-          _analyseZoneArEnCours = false;
-        });
+    Uint8List? bytes;
+    var dejaRedimensionne = false;
+    final trame = trameInstant ?? _derniereTrameAr;
+
+    // 1. Chemin ultra-fluide : encodage direct de la trame RAM dans un isolat (0 coupure flux vidéo).
+    if (trame != null) {
+      try {
+        bytes = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trame);
+        if (bytes != null && bytes.isNotEmpty) {
+          dejaRedimensionne = true;
+          _dernierClicheAr = bytes;
+        }
+      } catch (e) {
+        AppLogger.info('RAYON_AR', 'Encodage direct trame ignoré, repli takePicture : $e');
       }
-      if (_mode == ModeCaptureRayon.loupeAr) await _lancerFluxOptiqueAr();
-      return;
     }
 
-    if (mounted) setState(() => _captureEnCours = false);
-    // Relance tout de suite le suivi optique pendant que l'appel IA voyage (compensation de latence !).
-    if (_mode == ModeCaptureRayon.loupeAr) await _lancerFluxOptiqueAr();
+    // 2. Repli propre vers takePicture() uniquement si aucune trame RAM n'est disponible.
+    if (bytes == null || bytes.isEmpty) {
+      if (mounted) setState(() => _captureEnCours = true);
+      try {
+        await _arreterFluxAnalyse();
+        final file = await ctrl.takePicture();
+        bytes = await file.readAsBytes();
+        _dernierClicheAr = bytes;
+      } catch (e) {
+        _trackerAr.annulerCaptureZone(captureId);
+        if (mounted) {
+          setState(() {
+            _captureEnCours = false;
+            _analyseZoneArEnCours = false;
+          });
+        }
+        if (_mode == ModeCaptureRayon.loupeAr) await _lancerFluxOptiqueAr();
+        return;
+      }
+      if (mounted) setState(() => _captureEnCours = false);
+      if (_mode == ModeCaptureRayon.loupeAr) await _lancerFluxOptiqueAr();
+    }
+
+    _boiteNoire.noterScanIa(captureId: captureId, phase: 'envoi', bytesEnvoyes: bytes.length);
+
+    final lang = mounted ? Localizations.localeOf(context).languageCode : 'fr';
+    final vinsRecus = <Map<String, dynamic>>[];
+    var dernierMs = 0;
 
     try {
-      final lang = mounted ? Localizations.localeOf(context).languageCode : 'fr';
-      final res = await ref.read(rayonScanServiceProvider).analyserZoneAr(
+      final stream = ref.read(rayonScanServiceProvider).analyserZoneArEnFlux(
             rawBytes: bytes,
             languageCode: lang,
+            dejaRedimensionne: dejaRedimensionne,
           );
-      if (!mounted) return;
-      _deviseAr ??= res.devise;
-      final enrichies = _enrichirLocalement(res.bouteilles, devise: _deviseAr);
-      if (enrichies.isNotEmpty) {
-        HapticFeedback.lightImpact();
-      }
-      _trackerAr.integrerResultatCapture(captureId, enrichies);
-      setState(() {
-        _analyseZoneArEnCours = false;
-        _reseauLentAr = res.reseauLent;
-        _etatAr = EtatSuiviAr(
-          suiviValide: _etatAr.suiviValide,
-          inliers: _etatAr.inliers,
-          zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-          estStable: false,
-          progressionStabilite: 0,
-          nettete: _etatAr.nettete,
-          ancres: _trackerAr.ancres,
-        );
-      });
+      final completer = Completer<void>();
+      _fluxZoneArSub?.cancel();
+      _fluxZoneArSub = stream.listen(
+        (evt) {
+          if (!mounted) return;
+          dernierMs = evt.dureeMs;
+          if (evt.devise != null) _deviseAr ??= evt.devise;
+          if (evt.bouteille != null) {
+            final enrichies = _enrichirLocalement([evt.bouteille!], devise: _deviseAr);
+            if (enrichies.isNotEmpty) {
+              final b = enrichies.first;
+              if (vinsRecus.isEmpty) HapticFeedback.lightImpact();
+              vinsRecus.add({
+                'n': b.vin.name,
+                'ms': evt.dureeMs,
+                if (b.boite != null) 'bb': [b.boite!.ymin, b.boite!.xmin, b.boite!.ymax, b.boite!.xmax],
+              });
+              _trackerAr.integrerVinEnFlux(captureId, b);
+              setState(() {
+                _etatAr = EtatSuiviAr(
+                  suiviValide: _etatAr.suiviValide,
+                  inliers: _etatAr.inliers,
+                  zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                  estStable: false,
+                  progressionStabilite: 0,
+                  nettete: _etatAr.nettete,
+                  ancres: _trackerAr.ancres,
+                );
+              });
+            }
+          }
+          if (evt.termine) {
+            _trackerAr.finaliserCaptureFlux(captureId, masques: evt.masques);
+            _boiteNoire.noterScanIa(
+              captureId: captureId,
+              phase: 'fin',
+              dureeMs: evt.dureeMs,
+              nbVins: vinsRecus.length,
+              vinsBruts: vinsRecus,
+            );
+            setState(() {
+              _analyseZoneArEnCours = false;
+              _reseauLentAr = evt.dureeMs >= 9500;
+              _etatAr = EtatSuiviAr(
+                suiviValide: _etatAr.suiviValide,
+                inliers: _etatAr.inliers,
+                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                estStable: false,
+                progressionStabilite: 0,
+                nettete: _etatAr.nettete,
+                ancres: _trackerAr.ancres,
+              );
+            });
+            if (!completer.isCompleted) completer.complete();
+          }
+        },
+        onError: (Object err) {
+          _trackerAr.annulerCaptureZone(captureId);
+          _boiteNoire.noterScanIa(captureId: captureId, phase: 'erreur', dureeMs: dernierMs, erreur: '$err');
+          if (mounted) {
+            setState(() {
+              _analyseZoneArEnCours = false;
+              _reseauLentAr = true;
+            });
+          }
+          AppLogger.warning('RAYON_AR', 'Lecture zone AR échouée : $err');
+          if (!completer.isCompleted) completer.complete();
+        },
+        onDone: () {
+          if (_analyseZoneArEnCours && mounted) {
+            _trackerAr.finaliserCaptureFlux(captureId);
+            setState(() {
+              _analyseZoneArEnCours = false;
+              _etatAr = EtatSuiviAr(
+                suiviValide: _etatAr.suiviValide,
+                inliers: _etatAr.inliers,
+                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                estStable: false,
+                progressionStabilite: 0,
+                nettete: _etatAr.nettete,
+                ancres: _trackerAr.ancres,
+              );
+            });
+          }
+          if (!completer.isCompleted) completer.complete();
+        },
+      );
+      await completer.future;
     } catch (e) {
       _trackerAr.annulerCaptureZone(captureId);
       if (mounted) {
@@ -427,6 +650,72 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       }
       AppLogger.warning('RAYON_AR', 'Lecture zone AR échouée : $e');
     }
+  }
+
+  TasteProfile? _palaisCourant() {
+    final profils = ref.read(tasteProfilesListProvider).valueOrNull;
+    if (profils == null || profils.isEmpty) return null;
+    return profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first);
+  }
+
+  Future<void> _choisirPlatAr() async {
+    final isFr = Localizations.localeOf(context).languageCode == 'fr';
+    final res = await FeuilleChoixPlatRayon.ouvrir(context, platInitial: _plat, isFr: isFr);
+    if (!mounted || res == null) return;
+    setState(() {
+      _plat = res.isEmpty ? null : res;
+      // Ré-enrichit instantanément toutes les ancres déjà détectées avec le nouveau plat (0 ms, 0 €) !
+      final reEnrichies = _enrichirLocalement([for (final a in _trackerAr.ancres) a.bouteille], devise: _deviseAr);
+      final parId = {for (final b in reEnrichies) b.vin.id: b};
+      final maj = [
+        for (final a in _trackerAr.ancres)
+          AncreBouteilleAr(
+            bouteille: parId[a.bouteille.vin.id] ?? a.bouteille,
+            ymin: a.ymin,
+            xmin: a.xmin,
+            ymax: a.ymax,
+            xmax: a.xmax,
+            zoneId: a.zoneId,
+          ),
+      ];
+      _etatAr = EtatSuiviAr(
+        suiviValide: _etatAr.suiviValide,
+        inliers: _etatAr.inliers,
+        zoneCouranteCouverte: _etatAr.zoneCouranteCouverte,
+        estStable: _etatAr.estStable,
+        progressionStabilite: _etatAr.progressionStabilite,
+        nettete: _etatAr.nettete,
+        ancres: maj,
+      );
+    });
+  }
+
+  Future<void> _ouvrirMeubleVirtuelAr() async {
+    if (_etatAr.ancres.isEmpty && _trackerAr.masques.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Visez le rayon quelques instants pour construire le meuble virtuel.',
+            'Aim at the shelf briefly to build your virtual shelf.'))),
+      );
+      return;
+    }
+    await MeubleVirtuelRayonSheet.ouvrir(
+      context,
+      ancres: _etatAr.ancres,
+      masques: _trackerAr.masques,
+      platActif: _plat,
+      onOuvrirFiche: (b) => FicheBouteilleRayonSheet.montrer(
+        context,
+        bouteille: b,
+        photo: _photoArCourante(),
+        platActif: _plat,
+      ),
+      onCompleterManquantes: () {
+        if (!_analyseZoneArEnCours && !_trackerAr.plafondAtteint) {
+          unawaited(_capturerEtAnalyserZoneAr());
+        }
+      },
+      onChoisirPlat: () => unawaited(_choisirPlatAr()),
+    );
   }
 
   List<BouteilleEnRayon> _enrichirLocalement(List<BouteilleEnRayon> brutes, {String? devise}) {
@@ -726,20 +1015,64 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       _analyseEnCours = true;
       _etapeAnalyse = tr('Découpage haute précision des étagères…', 'Preparing high-clarity shelf strips…');
     });
+
+    final service = ref.read(rayonScanServiceProvider);
+    final fluxSource = service.analyserPhotosEnFlux(
+      sources: [for (final p in _photos) SourcePhotoRayon(chemin: p.chemin, octets: p.octets)],
+      languageCode: lang,
+      platInitial: _plat,
+      budgetMaxInitial: _budgetMax,
+      estBalayage: enBalayage,
+    );
+
+    // Contrôleur mono-abonné : met en tampon tout événement SSE (y compris `fin`) qui arriverait
+    // pendant les quelques millisecondes de transition vers `RayonAugmenteScreen` -> zéro perte.
+    final relai = StreamController<EvenementFluxRayon>();
+    final premierPret = Completer<EvenementFluxRayon?>();
+    var dejaNavigue = false;
+    EvenementFluxRayon? dernier;
+
+    late final StreamSubscription<EvenementFluxRayon> sub;
+    relai.onCancel = () => sub.cancel();
+    sub = fluxSource.listen(
+      (evt) {
+        dernier = evt;
+        if (!dejaNavigue) {
+          if (evt.rayonPartiel.bouteilles.isNotEmpty || evt.termine) {
+            dejaNavigue = true;
+            if (!premierPret.isCompleted) premierPret.complete(evt);
+          } else if (mounted && evt.etape != null) {
+            setState(() => _etapeAnalyse = evt.etape!);
+          }
+        } else if (!relai.isClosed) {
+          relai.add(evt);
+        }
+      },
+      onError: (Object err, StackTrace st) {
+        if (!premierPret.isCompleted) {
+          premierPret.completeError(err, st);
+        } else if (!relai.isClosed) {
+          relai.addError(err, st);
+        }
+        if (!relai.isClosed) unawaited(relai.close());
+      },
+      onDone: () {
+        if (!premierPret.isCompleted) premierPret.complete(dernier);
+        if (!relai.isClosed) unawaited(relai.close());
+      },
+    );
+
     try {
-      final service = ref.read(rayonScanServiceProvider);
-      final rayon = await service.analyserPhotos(
-        sources: [for (final p in _photos) SourcePhotoRayon(chemin: p.chemin, octets: p.octets)],
-        languageCode: lang,
-        platInitial: _plat,
-        budgetMaxInitial: _budgetMax,
-        estBalayage: enBalayage,
-        onEtape: (e) {
-          if (mounted) setState(() => _etapeAnalyse = e);
-        },
-      );
-      if (!mounted) return;
-      if (rayon.bouteilles.isEmpty) {
+      final premier = await premierPret.future;
+      if (!mounted) {
+        await sub.cancel();
+        if (!relai.isClosed) await relai.close();
+        return;
+      }
+      if (premier == null || (premier.termine && premier.rayonPartiel.bouteilles.isEmpty)) {
+        await sub.cancel();
+        if (!relai.isClosed) await relai.close();
+        if (!mounted) return;
         setState(() => _analyseEnCours = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -751,14 +1084,38 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         );
         return;
       }
-      context.pushReplacement('/scan/rayon/result', extra: rayon);
+      if (premier.termine) {
+        await sub.cancel();
+        if (!relai.isClosed) await relai.close();
+        if (!mounted) return;
+        context.pushReplacement('/scan/rayon/result', extra: premier.rayonPartiel);
+      } else {
+        context.pushReplacement(
+          '/scan/rayon/result',
+          extra: (rayon: premier.rayonPartiel, flux: relai.stream),
+        );
+      }
     } catch (e) {
+      await sub.cancel();
+      if (!relai.isClosed) await relai.close();
       if (!mounted) return;
       setState(() => _analyseEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(messageDErreur(e))),
       );
     }
+  }
+
+  Future<void> _scannerCodeBarresEan() async {
+    final res = await ScannerEanRayonSheet.ouvrir(context);
+    if (!mounted || res?.bouteille == null) return;
+    final enrichies = _enrichirLocalement([res!.bouteille!], devise: res.bouteille!.vin.devise);
+    if (!mounted || enrichies.isEmpty) return;
+    await FicheBouteilleRayonSheet.montrer(
+      context,
+      bouteille: enrichies.first,
+      platActif: _plat,
+    );
   }
 
   Future<void> _editerRepasEtBudget() async {
@@ -890,18 +1247,26 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               ),
             ),
 
-          // Couche AR complète en mode Loupe AR (V3)
+          // Couche AR complète en mode Loupe AR (V5)
           if (enLoupeAr)
             Positioned.fill(
               child: LoupeArRayonOverlay(
                 etat: _etatAr,
                 ancresFiltrees: _ancresFiltreesAr(),
+                nbMasques: _trackerAr.masques.length,
+                ratioPreview: _ratioPreviewAr(),
                 analyseEnCours: _analyseZoneArEnCours,
                 plafondAtteint: _trackerAr.plafondAtteint,
                 reseauLent: _reseauLentAr,
+                modeHalo: _modeHaloAr,
                 zonesAnalysees: _trackerAr.zonesAnalysees,
                 filtre: _filtreAr,
                 selection: _selectionAr,
+                palais: _palaisCourant(),
+                platActif: _plat,
+                afficherBoutonRec: ref.watch(accesBoiteNoireArProvider).value ?? false,
+                enregistrementActif: _boiteNoire.estActive,
+                dureeRecSecondes: _secondesRec,
                 onFermer: () async {
                   await _arreterLoupeAr();
                   if (!context.mounted) return;
@@ -917,6 +1282,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 ),
                 onFermerSelection: () => setState(() => _selectionAr = null),
                 onBasculerPhoto: () => _changerMode(ModeCaptureRayon.photo),
+                onBasculerHalo: () => setState(() => _modeHaloAr = !_modeHaloAr),
+                onChoisirPlat: _choisirPlatAr,
+                onBasculerRec: _basculerBoiteNoireAr,
               ),
             )
           else
@@ -945,32 +1313,63 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!_balayageActif && !enLoupeAr)
-                    GestureDetector(
-                      key: const Key('rayon_repas_budget'),
-                      onTap: _editerRepasEtBudget,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.restaurant_outlined, size: 15, color: _or),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                _resumeRepasBudget(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: GestureDetector(
+                            key: const Key('rayon_repas_budget'),
+                            onTap: _editerRepasEtBudget,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.restaurant_outlined, size: 15, color: _or),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      _resumeRepasBudget(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          key: const Key('rayon_scanner_ean'),
+                          onTap: _scannerCodeBarresEan,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: _or.withValues(alpha: 0.55)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.qr_code_scanner_rounded, size: 15, color: _or),
+                                const SizedBox(width: 4),
+                                Text(
+                                  tr('EAN', 'EAN'),
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   const SizedBox(height: 10),
                   // Sélecteur 3 modes : Photo | Balayage | Loupe AR
@@ -1259,6 +1658,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   }
 
   Widget _barreActionsAr() {
+    final nbMap = _etatAr.ancres.length;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -1267,24 +1667,41 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             side: const BorderSide(color: Colors.white38),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
           onPressed: (_analyseZoneArEnCours || _trackerAr.plafondAtteint || !_cameraPrete)
               ? null
               : _capturerEtAnalyserZoneAr,
-          icon: const Icon(Icons.center_focus_strong_outlined, size: 18),
-          label: Text(tr('Lire ici', 'Read here'), style: const TextStyle(fontSize: 12.5)),
+          icon: const Icon(Icons.center_focus_strong_outlined, size: 17),
+          label: Text(tr('Lire ici', 'Read here'), style: const TextStyle(fontSize: 12)),
+        ),
+        OutlinedButton.icon(
+          key: const Key('ar_meuble_virtuel'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFF7DC8B),
+            side: BorderSide(color: _or.withValues(alpha: 0.65)),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          ),
+          onPressed: _ouvrirMeubleVirtuelAr,
+          icon: const Icon(Icons.view_module_outlined, size: 17),
+          label: Text(
+            nbMap > 0 ? '${tr('Meuble', 'Shelf')} ($nbMap)' : tr('Meuble', 'Shelf'),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
         ),
         FilledButton.icon(
           key: const Key('ar_figer_ecran'),
           style: FilledButton.styleFrom(
             backgroundColor: _bordeaux,
             foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
           onPressed: _figerEcranAr,
-          icon: const Icon(Icons.pause_circle_outline, size: 19),
-          label: Text(tr('Figer l\'écran', 'Freeze screen'), style: const TextStyle(fontSize: 12.5)),
+          icon: const Icon(Icons.pause_circle_outline, size: 17),
+          label: Text(tr('Figer', 'Freeze'), style: const TextStyle(fontSize: 12)),
         ),
       ],
     );
@@ -1701,10 +2118,10 @@ class _FeuilleRepasBudgetRayonState extends State<_FeuilleRepasBudgetRayon> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final cat in FoodPairingEngine.categories)
+              for (final s in MoteurAccordsPlats.rechercherSuggestions(_ctrl.text, isFr: widget.isFr, limite: 8))
                 ActionChip(
-                  label: Text(FoodPairingEngine.libelle(cat, isFr: widget.isFr), style: const TextStyle(fontSize: 12)),
-                  onPressed: () => _ctrl.text = FoodPairingEngine.libelle(cat, isFr: widget.isFr),
+                  label: Text(s, style: const TextStyle(fontSize: 12)),
+                  onPressed: () => setState(() => _ctrl.text = s),
                 ),
             ],
           ),

@@ -305,7 +305,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byKey(const Key('ar_filtre_promos')), findsOneWidget);
-      expect(find.textContaining('Zone stabilisée'), findsOneWidget);
+      expect(find.textContaining('Lecture en direct'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

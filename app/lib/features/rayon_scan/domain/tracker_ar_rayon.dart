@@ -1,8 +1,101 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
 
+import '../../../shared/utils/sans_accents.dart';
 import 'rayon_scanne.dart';
+import 'tuileur_photo_rayon.dart';
+
+/// Projection géométrique exacte entre les coordonnées normalisées `[0..1]` de l'image caméra
+/// et l'écran qui l'affiche avec `FittedBox(fit: BoxFit.cover)`.
+///
+/// Corrige le décalage systématique sur téléphones Android `20:9` affichant un flux `4:3` ou `16:9`.
+class ProjectionPreviewAr {
+  final double offsetX;
+  final double offsetY;
+  final double largeurRendue;
+  final double hauteurRendue;
+
+  const ProjectionPreviewAr({
+    required this.offsetX,
+    required this.offsetY,
+    required this.largeurRendue,
+    required this.hauteurRendue,
+  });
+
+  factory ProjectionPreviewAr.pourBoxFitCover({
+    required double largeurEcran,
+    required double hauteurEcran,
+    required double? ratioImage,
+  }) {
+    if (ratioImage == null || ratioImage <= 0 || largeurEcran <= 0 || hauteurEcran <= 0) {
+      return ProjectionPreviewAr(
+        offsetX: 0,
+        offsetY: 0,
+        largeurRendue: largeurEcran,
+        hauteurRendue: hauteurEcran,
+      );
+    }
+    final ratioEcran = largeurEcran / hauteurEcran;
+    if (ratioImage > ratioEcran) {
+      final rw = hauteurEcran * ratioImage;
+      return ProjectionPreviewAr(
+        offsetX: (largeurEcran - rw) / 2,
+        offsetY: 0,
+        largeurRendue: rw,
+        hauteurRendue: hauteurEcran,
+      );
+    }
+    final rh = largeurEcran / ratioImage;
+    return ProjectionPreviewAr(
+      offsetX: 0,
+      offsetY: (hauteurEcran - rh) / 2,
+      largeurRendue: largeurEcran,
+      hauteurRendue: rh,
+    );
+  }
+
+  Offset point(Offset norm) => Offset(offsetX + norm.dx * largeurRendue, offsetY + norm.dy * hauteurRendue);
+
+  Rect rect(double xmin, double ymin, double xmax, double ymax) => Rect.fromLTRB(
+        offsetX + xmin * largeurRendue,
+        offsetY + ymin * hauteurRendue,
+        offsetX + xmax * largeurRendue,
+        offsetY + ymax * hauteurRendue,
+      );
+
+  bool pointVisible(Offset norm, double largeurEcran, double hauteurEcran) {
+    final p = point(norm);
+    return p.dx >= 8 && p.dx <= largeurEcran - 8 && p.dy >= 24 && p.dy <= hauteurEcran - 24;
+  }
+}
+
+/// Emplacement de bouteille visible mais illisible/masqué (pour le Meuble Virtuel honnête X/Y).
+class AncreMasqueeAr {
+  final double ymin;
+  final double xmin;
+  final double ymax;
+  final double xmax;
+  final int zoneId;
+
+  const AncreMasqueeAr({
+    required this.ymin,
+    required this.xmin,
+    required this.ymax,
+    required this.xmax,
+    required this.zoneId,
+  });
+
+  Offset get centre => Offset((xmin + xmax) / 2, (ymin + ymax) / 2);
+
+  AncreMasqueeAr translater(double dx, double dy) => AncreMasqueeAr(
+        ymin: ymin + dy,
+        xmin: xmin + dx,
+        ymax: ymax + dy,
+        xmax: xmax + dx,
+        zoneId: zoneId,
+      );
+}
 
 /// Une bouteille ancrée dans le repère visuel courant du viseur Loupe AR (V3).
 ///
@@ -100,8 +193,9 @@ class EtatSuiviAr {
 class TrackerArRayon {
   static const int grilleW = 120;
   static const int grilleH = 160;
-  static const int maxZonesParSession = 6;
-  static const Duration dureeStabiliteRequise = Duration(milliseconds: 400);
+  static const int maxZonesParSession = 8;
+  /// Micro-pause courte (`240 ms`) pour un verrouillage vif et naturel en magasin.
+  static const Duration dureeStabiliteRequise = Duration(milliseconds: 240);
 
   /// Champ de vision approximatif en radians (caméra dorsale grand-angle standard portrait).
   static const double fovHorizontalRad = 0.86; // ~49°
@@ -109,7 +203,7 @@ class TrackerArRayon {
 
   /// Seuil de rotation brusque (rad/s) au-delà duquel on considère le suivi temporairement perdu.
   static const double seuilMouvementBrusqueRadS = 2.6;
-  static const double seuilNetteteAr = 7.0;
+  static const double seuilNetteteAr = 6.5;
   static const int minInliersOptiques = 4;
 
   Uint8List? _precedente;
@@ -123,19 +217,26 @@ class TrackerArRayon {
 
   /// Compensation de latence : déplacement cumulé depuis chaque capture IA encore en vol.
   final Map<int, ({double dx, double dy})> _capturesEnVol = {};
+  final Set<int> _capturesComptees = {};
   int _prochaineCaptureId = 1;
   int _zonesAnalysees = 0;
 
   /// Rectangles de zones déjà lues dans le repère écran courant (translatés avec les ancres).
   final List<({double x0, double y0, double x1, double y1})> _zonesCouvertes = [];
   final List<AncreBouteilleAr> _ancres = [];
+  final List<AncreMasqueeAr> _masques = [];
 
   bool _suiviValide = true;
   int _derniersInliers = 9;
+  double _dernierDxOptique = 0.0;
+  double _dernierDyOptique = 0.0;
 
   int get zonesAnalysees => _zonesAnalysees;
   bool get plafondAtteint => _zonesAnalysees >= maxZonesParSession;
   List<AncreBouteilleAr> get ancres => List.unmodifiable(_ancres);
+  List<AncreMasqueeAr> get masques => List.unmodifiable(_masques);
+  double get dernierDxOptique => _dernierDxOptique;
+  double get dernierDyOptique => _dernierDyOptique;
 
   void reinitialiser() {
     _precedente = null;
@@ -145,14 +246,22 @@ class TrackerArRayon {
     _gyroDxDepuisOptique = 0.0;
     _gyroDyDepuisOptique = 0.0;
     _capturesEnVol.clear();
+    _capturesComptees.clear();
     _zonesCouvertes.clear();
     _ancres.clear();
+    _masques.clear();
     _zonesAnalysees = 0;
     _suiviValide = true;
     _derniersInliers = 9;
+    _dernierDxOptique = 0.0;
+    _dernierDyOptique = 0.0;
   }
 
-  /// Échantillonne un plan caméra brut (`YUV420` ou `BGRA8888`) en grille `120×160`.
+  /// Échantillonne un plan caméra brut (`YUV420` ou `BGRA8888`) en grille portrait `120×160`
+  /// en appliquant la rotation capteur ([rotationDegres] : 0, 90, 180 ou 270° horaire).
+  ///
+  /// Sans cette rotation sur Android (`sensorOrientation = 90°`), les axes X/Y du flux optique
+  /// sont tournés à 90° par rapport au gyroscope et font dériver les ancres.
   static Uint8List echantillonnerGrille(
     Uint8List plan, {
     required int largeur,
@@ -160,17 +269,33 @@ class TrackerArRayon {
     required int bytesPerRow,
     int pixelStride = 1,
     int offsetCanal = 0,
+    int rotationDegres = 0,
   }) {
     final out = Uint8List(grilleW * grilleH);
     if (largeur <= 0 || hauteur <= 0 || plan.isEmpty) return out;
     final len = plan.length;
+    final rot = ((rotationDegres % 360) + 360) % 360;
+
     for (var gy = 0; gy < grilleH; gy++) {
-      final sy = (gy * hauteur) ~/ grilleH;
-      final rowBase = sy * bytesPerRow;
       final dstBase = gy * grilleW;
       for (var gx = 0; gx < grilleW; gx++) {
-        final sx = (gx * largeur) ~/ grilleW;
-        final idx = rowBase + sx * pixelStride + offsetCanal;
+        late final int sx;
+        late final int sy;
+        switch (rot) {
+          case 90:
+            sx = (gy * largeur) ~/ grilleH;
+            sy = hauteur - 1 - ((gx * hauteur) ~/ grilleW);
+          case 180:
+            sx = largeur - 1 - ((gx * largeur) ~/ grilleW);
+            sy = hauteur - 1 - ((gy * hauteur) ~/ grilleH);
+          case 270:
+            sx = largeur - 1 - ((gy * largeur) ~/ grilleH);
+            sy = (gx * hauteur) ~/ grilleW;
+          default:
+            sx = (gx * largeur) ~/ grilleW;
+            sy = (gy * hauteur) ~/ grilleH;
+        }
+        final idx = sy * bytesPerRow + sx * pixelStride + offsetCanal;
         if (idx >= 0 && idx < len) out[dstBase + gx] = plan[idx];
       }
     }
@@ -236,6 +361,8 @@ class TrackerArRayon {
           _suiviValide = true;
           final totalDx = match.dxPx / grilleW;
           final totalDy = match.dyPx / grilleH;
+          _dernierDxOptique = totalDx;
+          _dernierDyOptique = totalDy;
           // Applique la correction optique par rapport au gyroscope :
           // - si le gyroscope est actif (mouvement suivi à 50 Hz), lissage doux (0.62) pour supprimer
           //   tout micro-tremblement visuel ;
@@ -292,53 +419,115 @@ class TrackerArRayon {
   /// Annule une capture en vol (en cas d'erreur réseau ou annulation).
   void annulerCaptureZone(int captureId) {
     _capturesEnVol.remove(captureId);
+    _capturesComptees.remove(captureId);
+  }
+
+  /// Intègre UNE bouteille arrivée en streaming SSE en direct pendant que [captureId] est encore en vol,
+  /// sans attendre la fin de la zone (1re bulle dès ~1,2 s !).
+  void integrerVinEnFlux(int captureId, BouteilleEnRayon bouteille) {
+    final delta = _capturesEnVol[captureId] ?? (dx: 0.0, dy: 0.0);
+    _ajouterOuFusionnerAncre(captureId, bouteille, delta);
+  }
+
+  /// Clôture une capture streamée (compte la zone + enregistre les emplacements masqués).
+  void finaliserCaptureFlux(int captureId, {List<BoiteBouteille> masques = const []}) {
+    final delta = _capturesEnVol.remove(captureId) ?? (dx: 0.0, dy: 0.0);
+    if (_capturesComptees.add(captureId)) {
+      _zonesAnalysees++;
+      _zonesCouvertes.add((
+        x0: 0.10 + delta.dx,
+        y0: 0.10 + delta.dy,
+        x1: 0.90 + delta.dx,
+        y1: 0.90 + delta.dy,
+      ));
+    }
+    _integrerMasques(captureId, masques, delta);
+    _elaguerHorsChamp();
   }
 
   /// Intègre les bouteilles lues pour [captureId] en compensant exactement le déplacement
   /// survenu entre `t_capture` et `t_reponse`, puis fusionne les doublons.
-  void integrerResultatCapture(int captureId, List<BouteilleEnRayon> nouvelles) {
+  void integrerResultatCapture(
+    int captureId,
+    List<BouteilleEnRayon> nouvelles, {
+    List<BoiteBouteille> masques = const [],
+  }) {
     final delta = _capturesEnVol.remove(captureId) ?? (dx: 0.0, dy: 0.0);
-    _zonesAnalysees++;
-    _zonesCouvertes.add((
-      x0: 0.12 + delta.dx,
-      y0: 0.12 + delta.dy,
-      x1: 0.88 + delta.dx,
-      y1: 0.88 + delta.dy,
-    ));
+    if (_capturesComptees.add(captureId)) {
+      _zonesAnalysees++;
+      _zonesCouvertes.add((
+        x0: 0.10 + delta.dx,
+        y0: 0.10 + delta.dy,
+        x1: 0.90 + delta.dx,
+        y1: 0.90 + delta.dy,
+      ));
+    }
 
     for (final b in nouvelles) {
-      final box = b.boite;
-      if (box == null) continue;
-      final cand = AncreBouteilleAr(
-        bouteille: b,
+      _ajouterOuFusionnerAncre(captureId, b, delta);
+    }
+    _integrerMasques(captureId, masques, delta);
+    _elaguerHorsChamp();
+  }
+
+  void _ajouterOuFusionnerAncre(int captureId, BouteilleEnRayon b, ({double dx, double dy}) delta) {
+    final boxRaw = b.boite;
+    if (boxRaw == null) return;
+    final box = TuileurPhotoRayon.serrerBoiteUneBouteille(boxRaw);
+    final bSerree = b.copyWith(boite: box);
+    final cand = AncreBouteilleAr(
+      bouteille: bSerree,
+      ymin: box.ymin + delta.dy,
+      xmin: box.xmin + delta.dx,
+      ymax: box.ymax + delta.dy,
+      xmax: box.xmax + delta.dx,
+      zoneId: captureId,
+    );
+    // Si une bouteille masquée occupait cet emplacement, elle est désormais lue -> on la retire !
+    _masques.removeWhere((m) =>
+        (m.centre.dx - cand.centre.dx).abs() < 0.08 && (m.centre.dy - cand.centre.dy).abs() < 0.10);
+
+    final idxExistant = _ancres.indexWhere((a) => _memeAncre(a, cand));
+    if (idxExistant == -1) {
+      _ancres.add(cand);
+    } else {
+      final ancien = _ancres[idxExistant];
+      final garde = (bSerree.vin.bottlePrice != null || bSerree.aUnePromo) ? bSerree : ancien.bouteille;
+      _ancres[idxExistant] = AncreBouteilleAr(
+        bouteille: garde,
+        ymin: cand.ymin,
+        xmin: cand.xmin,
+        ymax: cand.ymax,
+        xmax: cand.xmax,
+        zoneId: captureId,
+      );
+    }
+  }
+
+  void _integrerMasques(int captureId, List<BoiteBouteille> masques, ({double dx, double dy}) delta) {
+    for (final box in masques) {
+      final m = AncreMasqueeAr(
         ymin: box.ymin + delta.dy,
         xmin: box.xmin + delta.dx,
         ymax: box.ymax + delta.dy,
         xmax: box.xmax + delta.dx,
         zoneId: captureId,
       );
-      final idxExistant = _ancres.indexWhere((a) => _memeAncre(a, cand));
-      if (idxExistant == -1) {
-        _ancres.add(cand);
-      } else {
-        // Met à jour la position et conserve le prix/promo le plus riche.
-        final ancien = _ancres[idxExistant];
-        final garde = (b.vin.bottlePrice != null || b.aUnePromo) ? b : ancien.bouteille;
-        _ancres[idxExistant] = AncreBouteilleAr(
-          bouteille: garde,
-          ymin: cand.ymin,
-          xmin: cand.xmin,
-          ymax: cand.ymax,
-          xmax: cand.xmax,
-          zoneId: captureId,
-        );
-      }
+      final dejaLu = _ancres.any((a) =>
+          (a.centre.dx - m.centre.dx).abs() < 0.08 && (a.centre.dy - m.centre.dy).abs() < 0.10);
+      if (dejaLu) continue;
+      final dejaMasque = _masques.any((o) =>
+          (o.centre.dx - m.centre.dx).abs() < 0.07 && (o.centre.dy - m.centre.dy).abs() < 0.09);
+      if (!dejaMasque) _masques.add(m);
     }
-    // Élagage des ancres très loin hors champ (> 2 largeurs d'écran) pour garder la mémoire légère.
-    _ancres.removeWhere((a) => a.centre.dx < -2.0 || a.centre.dx > 3.0 || a.centre.dy < -1.5 || a.centre.dy > 2.5);
   }
 
-  /// Vrai si au moins 60 % de la zone centrale `[0.15..0.85]` est déjà couverte par une zone lue.
+  void _elaguerHorsChamp() {
+    _ancres.removeWhere((a) => a.centre.dx < -2.5 || a.centre.dx > 3.5 || a.centre.dy < -1.5 || a.centre.dy > 2.5);
+    _masques.removeWhere((m) => m.centre.dx < -2.5 || m.centre.dx > 3.5 || m.centre.dy < -1.5 || m.centre.dy > 2.5);
+  }
+
+  /// Vrai si au moins 50 % de la zone centrale `[0.15..0.85]` est déjà couverte par une zone lue.
   bool zoneCentraleDejaCouverte() {
     if (_zonesCouvertes.isEmpty) return false;
     const rx0 = 0.15, ry0 = 0.15, rx1 = 0.85, ry1 = 0.85;
@@ -354,13 +543,16 @@ class TrackerArRayon {
         if (frac > meilleurRecouvrement) meilleurRecouvrement = frac;
       }
     }
-    return meilleurRecouvrement >= 0.60;
+    return meilleurRecouvrement >= 0.50;
   }
 
   void _appliquerTranslation(double dx, double dy) {
     if (dx == 0 && dy == 0) return;
     for (var i = 0; i < _ancres.length; i++) {
       _ancres[i] = _ancres[i].translater(dx, dy);
+    }
+    for (var i = 0; i < _masques.length; i++) {
+      _masques[i] = _masques[i].translater(dx, dy);
     }
     for (var i = 0; i < _zonesCouvertes.length; i++) {
       final z = _zonesCouvertes[i];
@@ -376,8 +568,40 @@ class TrackerArRayon {
     final dx = (a.centre.dx - b.centre.dx).abs();
     final dy = (a.centre.dy - b.centre.dy).abs();
     if (dx <= 0.08 && dy <= 0.10) return true;
-    final sameName = a.bouteille.vin.name.toLowerCase().trim() == b.bouteille.vin.name.toLowerCase().trim();
-    return sameName && dx <= 0.20 && dy <= 0.14;
+    // IoU fort sur la même zone -> même bouteille physique
+    final ix0 = math.max(a.xmin, b.xmin);
+    final iy0 = math.max(a.ymin, b.ymin);
+    final ix1 = math.min(a.xmax, b.xmax);
+    final iy1 = math.min(a.ymax, b.ymax);
+    if (ix1 > ix0 && iy1 > iy0) {
+      final inter = (ix1 - ix0) * (iy1 - iy0);
+      final union = a.largeur * a.hauteur + b.largeur * b.hauteur - inter;
+      if (union > 0 && inter / union >= 0.28) return true;
+    }
+    // Identité normalisée (insensible aux accents, château/domaine, variations mineures)
+    if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.45 && dy <= 0.35) {
+      return true;
+    }
+    return false;
+  }
+
+  static bool _memeIdentiteVin(BouteilleEnRayon a, BouteilleEnRayon b) {
+    if (a.vin.vintage != null && b.vin.vintage != null && a.vin.vintage != b.vin.vintage) {
+      return false;
+    }
+    const vides = {'chateau', 'domaine', 'clos', 'maison', 'cuvee', 'grand', 'cru', 'rouge', 'blanc', 'rose', 'vin', 'de', 'du', 'des', 'la', 'le', 'les'};
+    Set<String> tokens(BouteilleEnRayon x) => {
+          for (final t in sansAccents('${x.vin.producer} ${x.vin.name}')
+              .toLowerCase()
+              .split(RegExp(r'[^a-z0-9]+')))
+            if (t.length >= 3 && !vides.contains(t) && int.tryParse(t) == null) t,
+        };
+    final ta = tokens(a);
+    final tb = tokens(b);
+    if (ta.isEmpty || tb.isEmpty) return false;
+    final communs = ta.intersection(tb).length;
+    final minLen = math.min(ta.length, tb.length);
+    return communs >= 1 && (communs == minLen || (communs >= 2 && communs / minLen >= 0.65));
   }
 
   /// Netteté spatiale moyenne sur la grille `120×160`.

@@ -457,7 +457,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     ),
                   ),
                 ),
-                if (ref.watch(isAdminProvider).value ?? false) ...[
+                if (ref.watch(accesScanRayonProvider).value ?? false) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -661,7 +661,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),
-                    if (ref.watch(isAdminProvider).value ?? false) ...[
+                    if (ref.watch(accesScanRayonProvider).value ?? false) ...[
                       const SizedBox(width: 6),
                       TextButton.icon(
                         onPressed: () => context.push('/scan/rayon'),

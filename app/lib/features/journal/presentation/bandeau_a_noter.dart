@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/utils/langue.dart';
+import '../data/degustations_ignorees_store.dart';
 import '../domain/tasting_entry.dart';
 import 'journal_screen.dart';
 import 'tasting_questionnaire_sheet.dart';
@@ -89,11 +91,47 @@ class BandeauANoter extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            [e.wineName ?? tr('Vin dégusté', 'Tasted wine'), if (e.vintage != null) '${e.vintage}'].join(' '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  [e.wineName ?? tr('Vin dégusté', 'Tasted wine'), if (e.vintage != null) '${e.vintage}'].join(' '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                              ),
+                              InkWell(
+                                key: ValueKey('ignorer-a-noter-${e.id}'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () async {
+                                  HapticFeedback.selectionClick();
+                                  await ref.read(degustationsIgnoreesANoterProvider.notifier).ignorer(e.id);
+                                  if (!context.mounted) return;
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  messenger.hideCurrentSnackBar();
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(tr('Retiré de « À noter »', 'Removed from “To rate”')),
+                                      action: SnackBarAction(
+                                        label: tr('Annuler', 'Undo'),
+                                        onPressed: () {
+                                          ref.read(degustationsIgnoreesANoterProvider.notifier).retablir(e.id);
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Tooltip(
+                                  message: tr('Ne pas noter', 'Don\'t rate'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 4, bottom: 2),
+                                    child: Icon(Icons.close_rounded, size: 17, color: gris),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           Text(
                             [quand, if ((e.locationName ?? '').isNotEmpty) e.locationName!].join(' · '),

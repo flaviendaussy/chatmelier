@@ -14,6 +14,7 @@ import '../../features/cellar/data/dernier_meuble_utilise.dart';
 import '../../features/cellar/data/favorite_wines_service.dart';
 import '../../features/envies/data/envies_repository.dart';
 import '../../features/friends/data/friends_repository.dart';
+import '../../features/journal/data/degustations_ignorees_store.dart';
 import '../../features/journal/presentation/journal_screen.dart';
 import '../../features/menu_scan/data/prix_communautaire_service.dart';
 import '../../features/menu_scan/data/recent_menus_store.dart';
@@ -44,6 +45,7 @@ void oublierLeCompte(ProviderContainer c) {
     cellarFurnitureProvider,
     tastingLogProvider,
     mesDegustationsProvider,
+    degustationsIgnoreesANoterProvider,
     tasteProfilesListProvider,
     correctionsDeLaCarteProvider,
     tastingComparisonsRepositoryProvider,
@@ -74,6 +76,10 @@ void oublierLeCompte(ProviderContainer c) {
     pendingResolutionWinesProvider,
     compteSansNomProvider,
     isAdminProvider,
+    mesFonctionnalitesBetaProvider,
+    aAccesFonctionnaliteProvider,
+    accesScanRayonProvider,
+    accesBoiteNoireArProvider,
     // L'usage déclaré suit le compte (sa clé passe au coffre) : relu pour le suivant (03/12).
     usageDeLAppProvider,
     badgesVisiblesProvider,

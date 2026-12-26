@@ -16,6 +16,7 @@ import '../../cellar/presentation/cellar_food_pairing_sheet.dart';
 import '../../journal/domain/meme_verre.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart' show mesDegustationsProvider;
+import '../../journal/data/degustations_ignorees_store.dart';
 import '../../journal/domain/degustations_a_noter.dart';
 import '../../journal/presentation/tasting_questionnaire_sheet.dart';
 import '../../../shared/providers/auth_provider.dart';
@@ -45,9 +46,9 @@ class CeSoirScreen extends ConsumerWidget {
     final carteDuSoir = (ref.watch(recentMenusProvider).valueOrNull ?? const <ScannedMenu>[])
         .where((c) => DateTime.now().difference(c.scannedAt) < const Duration(hours: 18))
         .firstOrNull;
-    // Un rayon scanné dans les 4 dernières heures (en magasin) se rouvre sans rescanner (test interne admin uniquement).
-    final estAdmin = ref.watch(isAdminProvider).value ?? false;
-    final rayonRecent = estAdmin
+    // Un rayon scanné dans les 4 dernières heures (en magasin) se rouvre sans rescanner (admin ou accès bêta offert).
+    final accesRayon = ref.watch(accesScanRayonProvider).value ?? false;
+    final rayonRecent = accesRayon
         ? (ref.watch(rayonsRecentsProvider).valueOrNull ?? const <RayonScanne>[])
             .where((r) => DateTime.now().difference(r.scanneLe) < const Duration(hours: 4))
             .firstOrNull
@@ -75,7 +76,13 @@ class CeSoirScreen extends ConsumerWidget {
     }
     final caveVide = cave != null && !cave.any((b) => b.quantity > 0);
     final entamees = cave == null ? const <EtatBouteilleOuverte>[] : BouteilleOuverte.listerEntamees(cave);
-    final aNoterMoi = degustationsANoter(journal, moi: ref.watch(monIdentifiantProvider), jours: 14);
+    final ignoreesANoter = ref.watch(degustationsIgnoreesANoterProvider).valueOrNull ?? const <String>{};
+    final aNoterMoi = degustationsANoter(
+      journal,
+      moi: ref.watch(monIdentifiantProvider),
+      jours: 14,
+      ignorees: ignoreesANoter,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -189,7 +196,7 @@ class CeSoirScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (estAdmin) ...[
+                if (accesRayon) ...[
                   const SizedBox(height: 10),
                   _Ligne(
                     key: const ValueKey('scanner-un-rayon'),

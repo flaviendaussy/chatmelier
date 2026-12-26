@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.35.0+113] — 2026-12-26 — Journal « À noter » épurable, 3 000+ plats et Labo Rayon V5 (AR rapide + Meuble Virtuel + accès bêta)
+
+### 🍷 Ce qui change pour vous
+- **Journal « À noter »** : retirez en un geste toute tuile que vous ne souhaitez pas noter (avec bouton « Annuler » immédiat), sans supprimer la dégustation de votre historique.
+- **Accords mets-vins exhaustifs (3 042 plats)** : fondue savoyarde, moitié-moitié, bourguignonne, raclette, blanquette, cuisines du monde et repli IA en cache communautaire pour tout plat inédit.
+
+### 🔧 Sous le capot & essais privés
+- **Console admin — accès anticipés par utilisateur** : migration `20261226160000_acces_beta_et_plats.sql` (`acces_fonctionnalites`, `admin_fonctionnalites_personne`, `admin_definir_fonctionnalite`) permettant d'offrir ou retirer `scan_rayon` et `boite_noire_ar` à des testeurs choisis.
+- **Labo Rayon V4/V5 (admin + testeurs autorisés)** :
+  - Streaming SSE bouteille par bouteille en mode `rayon_ar` (`streamGenerateContent?alt=sse`, réflexion `minimal`, capture RAM `800 px` sans coupure vidéo) et bande par bande en mode Photo.
+  - Correctifs géométrie AR Android : rotation capteur `sensorOrientation` (90°) dans `TrackerArRayon.echantillonnerGrille`, projection exacte `ProjectionPreviewAr.pourBoxFitCover`, déduplication renforcée, boîtes serrées 1 bouteille.
+  - Design V5 sobre (`PastilleDeCouleur`, verre fumé sombre, `✨ Halo` continu, `Domaines uniquement`), pastilles rondes directement cliquables (`36×36`), carte flottante isolée anti-masquage (placée en haut si bouteille en bas), Meuble Virtuel honnête (`X/Y` + emplacements masqués) et Boîte noire AR (`REC` → `.zip` images + télémétrie).
+  - Mémoire collective rayons anonymisée (`20261226140000_memoire_collective_rayons.sql`), consensus multi-palais, Duel 2 bouteilles et lecteur EAN-13.
+- Traductions ES & IT complètes (`12 149 / 12 149`, 0 manquante).
+
 ## [v1.34.0+112] — 2026-12-26 — Carnet Terroir mondial sourcé (1945–2024 & 78 grandes cuvées)
 
 ### 🍷 Ce qui change pour vous

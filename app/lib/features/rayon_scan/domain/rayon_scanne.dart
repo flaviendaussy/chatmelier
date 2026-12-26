@@ -153,6 +153,12 @@ class BouteilleEnRayon {
   final int nbFacings;
   final bool estMarqueDistributeur;
 
+  // Mémoire collective anonymisée (Rayon WOW V4 : prix constaté ailleurs, clé canonique, EAN)
+  final String? cleVin;
+  final double? prixConstateMedian;
+  final double? prixConstateMin;
+  final int? nbObservationsComm;
+
   // Enrichissements 100 % locaux (calculés à la volée par EnrichisseurRayon)
   final InfoApogeeRayon? apogee;
   final bool estDomaineIdentifie;
@@ -161,6 +167,7 @@ class BouteilleEnRayon {
   final EnvieVin? envie;
   final double? scoreAccordPlat;
   final String? raisonAccordPlat;
+  final Map<String, double> scoresConvives;
 
   const BouteilleEnRayon({
     required this.vin,
@@ -170,6 +177,10 @@ class BouteilleEnRayon {
     this.mentionPromo,
     this.nbFacings = 1,
     this.estMarqueDistributeur = false,
+    this.cleVin,
+    this.prixConstateMedian,
+    this.prixConstateMin,
+    this.nbObservationsComm,
     this.apogee,
     this.estDomaineIdentifie = false,
     this.ficheDomaineId,
@@ -177,6 +188,7 @@ class BouteilleEnRayon {
     this.envie,
     this.scoreAccordPlat,
     this.raisonAccordPlat,
+    this.scoresConvives = const {},
   });
 
   bool get aUnePromo {
@@ -201,6 +213,24 @@ class BouteilleEnRayon {
     final m = mentionPromo?.trim();
     if (m != null && m.isNotEmpty) return m;
     return null;
+  }
+
+  /// Écart en % par rapport au prix médian constaté ailleurs par la communauté (> 0 = moins cher ici).
+  int? get ecartPrixConstatePct {
+    final p = vin.bottlePrice;
+    final med = prixConstateMedian;
+    if (p == null || med == null || p <= 0 || med <= 0) return null;
+    return ((med - p) / med * 100).round();
+  }
+
+  /// Vrai quand le prix lu en rayon est nettement sous le prix médian constaté (>= 10 % moins cher).
+  bool get estSousPrixConstate => (ecartPrixConstatePct ?? 0) >= 10;
+
+  /// Libellé court pour une vraie bonne affaire vérifiée vs prix constaté ailleurs (ex. « -18 % prix »).
+  String? get badgePrixConstateCourt {
+    final pct = ecartPrixConstatePct;
+    if (pct == null || pct < 10) return null;
+    return tr('-{p} % constaté', '-{p}% vs avg', {'p': pct});
   }
 
   /// Hauteur d'étagère estimée depuis `boite.centre.dy` (Haut / Milieu / Bas) pour retrouver
@@ -232,6 +262,10 @@ class BouteilleEnRayon {
     String? mentionPromo,
     int? nbFacings,
     bool? estMarqueDistributeur,
+    String? cleVin,
+    double? prixConstateMedian,
+    double? prixConstateMin,
+    int? nbObservationsComm,
     InfoApogeeRayon? apogee,
     bool? estDomaineIdentifie,
     String? ficheDomaineId,
@@ -241,6 +275,7 @@ class BouteilleEnRayon {
     double? scoreAccordPlat,
     String? raisonAccordPlat,
     bool effacerAccord = false,
+    Map<String, double>? scoresConvives,
   }) =>
       BouteilleEnRayon(
         vin: vin ?? this.vin,
@@ -250,6 +285,10 @@ class BouteilleEnRayon {
         mentionPromo: mentionPromo ?? this.mentionPromo,
         nbFacings: nbFacings ?? this.nbFacings,
         estMarqueDistributeur: estMarqueDistributeur ?? this.estMarqueDistributeur,
+        cleVin: cleVin ?? this.cleVin,
+        prixConstateMedian: prixConstateMedian ?? this.prixConstateMedian,
+        prixConstateMin: prixConstateMin ?? this.prixConstateMin,
+        nbObservationsComm: nbObservationsComm ?? this.nbObservationsComm,
         apogee: apogee ?? this.apogee,
         estDomaineIdentifie: estDomaineIdentifie ?? this.estDomaineIdentifie,
         ficheDomaineId: ficheDomaineId ?? this.ficheDomaineId,
@@ -257,6 +296,7 @@ class BouteilleEnRayon {
         envie: effacerEnvie ? null : (envie ?? this.envie),
         scoreAccordPlat: effacerAccord ? null : (scoreAccordPlat ?? this.scoreAccordPlat),
         raisonAccordPlat: effacerAccord ? null : (raisonAccordPlat ?? this.raisonAccordPlat),
+        scoresConvives: scoresConvives ?? this.scoresConvives,
       );
 
   /// Convertit vers [ScanResult] pour ouvrir `/review` (cave) ou `/scan/deguster` sans nouvel appel IA.
@@ -287,6 +327,10 @@ class BouteilleEnRayon {
         if (mentionPromo != null) 'mentionPromo': mentionPromo,
         'nbFacings': nbFacings,
         'estMarqueDistributeur': estMarqueDistributeur,
+        if (cleVin != null) 'cleVin': cleVin,
+        if (prixConstateMedian != null) 'prixConstateMedian': prixConstateMedian,
+        if (prixConstateMin != null) 'prixConstateMin': prixConstateMin,
+        if (nbObservationsComm != null) 'nbObservationsComm': nbObservationsComm,
       };
 
   factory BouteilleEnRayon.fromJson(Map<String, dynamic> json) => BouteilleEnRayon(
@@ -297,6 +341,10 @@ class BouteilleEnRayon {
         mentionPromo: json['mentionPromo']?.toString(),
         nbFacings: (json['nbFacings'] as num?)?.toInt() ?? 1,
         estMarqueDistributeur: json['estMarqueDistributeur'] == true,
+        cleVin: json['cleVin']?.toString(),
+        prixConstateMedian: (json['prixConstateMedian'] as num?)?.toDouble(),
+        prixConstateMin: (json['prixConstateMin'] as num?)?.toDouble(),
+        nbObservationsComm: (json['nbObservationsComm'] as num?)?.toInt(),
       );
 }
 

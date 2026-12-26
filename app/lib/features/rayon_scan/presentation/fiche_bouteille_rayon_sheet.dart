@@ -22,6 +22,7 @@ import '../../terroir/domain/fiches_domaines_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../data/rayon_scan_service.dart';
 import '../domain/rayon_scanne.dart';
+import 'scanner_ean_rayon_sheet.dart';
 
 /// Écran 3 — Fiche bouteille en 1 tap depuis une bulle (ou la liste) d'un rayon scanné.
 class FicheBouteilleRayonSheet extends ConsumerStatefulWidget {
@@ -64,6 +65,7 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
 
   bool _ajoutEnvieEnCours = false;
   bool _ajouteEnEnvieLocal = false;
+  bool _eanLieLocal = false;
 
   BouteilleEnRayon get _b => widget.bouteille;
   MenuWine get _vin => _b.vin;
@@ -134,6 +136,10 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _enteteBouteille(theme, isDark),
+                    if (_b.prixConstateMedian != null && _b.prixConstateMedian! > 0) ...[
+                      const SizedBox(height: 10),
+                      _bandeauPrixConstate(isDark),
+                    ],
                     if (envieLive != null) ...[
                       const SizedBox(height: 12),
                       _bandeauEnvie(envieLive, isDark),
@@ -203,6 +209,27 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                         ),
                       ),
                     ],
+                    const SizedBox(height: 6),
+                    Center(
+                      child: TextButton.icon(
+                        key: const Key('rayon_lier_ean'),
+                        onPressed: _eanLieLocal ? null : _lierCodeBarres,
+                        icon: Icon(
+                          _eanLieLocal ? Icons.check_circle_outline : Icons.qr_code_2_rounded,
+                          size: 17,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                        ),
+                        label: Text(
+                          _eanLieLocal
+                              ? tr('Code-barres mémorisé pour la communauté ✓', 'Barcode saved for the community ✓')
+                              : tr('Associer son code-barres (aide les prochains scans)', 'Link barcode (helps future scans)'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white60 : Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -477,8 +504,61 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
     );
   }
 
+  Widget _bandeauPrixConstate(bool isDark) {
+    final med = _b.prixConstateMedian!;
+    final obs = _b.nbObservationsComm ?? 1;
+    final pct = _b.ecartPrixConstatePct;
+    final bonneAffaire = _b.estSousPrixConstate;
+    final prixMedStr = _vin.formaterPrix(med);
+    final texte = bonneAffaire && pct != null
+        ? tr(
+            'Vraie bonne affaire : -{p} % sous le prix constaté ({m} · {n} obs.)',
+            'Verified deal: -{p}% below observed price ({m} · {n} obs.)',
+            {'p': pct, 'm': prixMedStr, 'n': obs},
+          )
+        : tr(
+            'Prix médian constaté ailleurs : {m} ({n} obs.)',
+            'Observed median price elsewhere: {m} ({n} obs.)',
+            {'m': prixMedStr, 'n': obs},
+          );
+    return Container(
+      key: const Key('rayon_bandeau_prix_constate'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bonneAffaire
+            ? _emeraude.withValues(alpha: isDark ? 0.20 : 0.14)
+            : (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: bonneAffaire ? Border.all(color: _emeraude.withValues(alpha: 0.45)) : null,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            bonneAffaire ? Icons.verified_outlined : Icons.insights_outlined,
+            size: 17,
+            color: bonneAffaire ? _emeraude : (isDark ? Colors.white60 : Colors.black54),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texte,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: bonneAffaire ? FontWeight.w700 : FontWeight.w500,
+                color: bonneAffaire
+                    ? (isDark ? const Color(0xFF7CE7D7) : const Color(0xFF005B50))
+                    : (isDark ? Colors.white70 : Colors.black87),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _cartePalais(ThemeData theme, bool isDark, ExplicationDuScore? explication) {
     final score = _vin.userMatchScore!.round();
+    final estConsensus = _b.scoresConvives.length >= 2;
     final raison = (explication != null && explication.raisons.isNotEmpty)
         ? explication.raisons.first.phrase
         : (explication?.libellePole ?? _vin.sommelierComment ?? '');
@@ -494,13 +574,40 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('{n} % pour votre palais', '{n}% for your palate', {'n': score}),
+            estConsensus
+                ? tr('{n} % de consensus pour le groupe', '{n}% group consensus', {'n': score})
+                : tr('{n} % pour votre palais', '{n}% for your palate', {'n': score}),
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
               color: accentLisible(context, _bordeaux),
             ),
           ),
+          if (estConsensus) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in _b.scoresConvives.entries)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: _bordeaux.withValues(alpha: isDark ? 0.24 : 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${e.key} : ${e.value.round()} %',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : _bordeaux,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (raison.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
@@ -632,6 +739,37 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
       routeur.push('/review', extra: extra);
     } else {
       routeur.push('/scan/deguster', extra: extra);
+    }
+  }
+
+  Future<void> _lierCodeBarres() async {
+    final res = await ScannerEanRayonSheet.ouvrir(context, pourLierNom: _vin.name);
+    if (!mounted || res == null) return;
+    final ok = await ref.read(rayonScanServiceProvider).enregistrerEnCatalogueCollectif(
+          _b,
+          ean13: res.ean13,
+        );
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _eanLieLocal = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(
+            'Code-barres {ean} associé ! Les prochains scans seront instantanés.',
+            'Barcode {ean} linked! Future lookups will be instant.',
+            {'ean': res.ean13},
+          )),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(
+            'Impossible d\'enregistrer ce code-barres pour le moment.',
+            'Couldn\'t save this barcode right now.',
+          )),
+        ),
+      );
     }
   }
 

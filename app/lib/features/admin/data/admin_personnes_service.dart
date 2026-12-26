@@ -55,6 +55,28 @@ class AdminPersonnesService {
     return BilanCroissance.fromJson(r is Map ? Map<String, dynamic>.from(r) : const {});
   }
 
+  /// Fonctionnalités bêta actuellement offertes à [userId].
+  Future<Set<String>> fonctionnalitesDe(String userId) async {
+    final r = await _client.rpc('admin_fonctionnalites_personne', params: {'p_user_id': userId});
+    if (r is List) {
+      return {for (final x in r) if (x is String && x.isNotEmpty) x};
+    }
+    return const <String>{};
+  }
+
+  /// Offre ou retire la fonctionnalité [code] à [userId] et renvoie l'ensemble mis à jour.
+  Future<Set<String>> definirFonctionnalite(String userId, String code, {required bool actif}) async {
+    final r = await _client.rpc('admin_definir_fonctionnalite', params: {
+      'p_user_id': userId,
+      'p_fonctionnalite': code,
+      'p_actif': actif,
+    });
+    if (r is List) {
+      return {for (final x in r) if (x is String && x.isNotEmpty) x};
+    }
+    return const <String>{};
+  }
+
   static List<Map<String, dynamic>> _liste(dynamic r) => r is List
       ? [for (final e in r) if (e is Map) Map<String, dynamic>.from(e)]
       : const [];
@@ -110,4 +132,8 @@ final adminEconomieProvider = FutureProvider<BilanEconomique>((ref) {
 
 final adminCroissanceProvider = FutureProvider<BilanCroissance>((ref) {
   return ref.read(adminPersonnesServiceProvider).croissance(ref.watch(adminPeriodeProvider));
+});
+
+final adminFonctionnalitesPersonneProvider = FutureProvider.family<Set<String>, String>((ref, userId) {
+  return ref.read(adminPersonnesServiceProvider).fonctionnalitesDe(userId);
 });

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -17,15 +18,20 @@ import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/v3/modele_palais_v3.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
+import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider;
 import '../../menu_scan/data/cellar_context_provider.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
-import '../../menu_scan/domain/food_pairing_engine.dart';
 import '../../menu_scan/presentation/pastille_du_vin.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
 import '../domain/enrichisseur_rayon.dart';
+import '../domain/moteur_accords_plats.dart';
 import '../domain/rayon_scanne.dart';
+import 'carte_bouteille_isolee.dart';
+import 'duel_rayon_sheet.dart';
+import 'feuille_choix_plat_rayon.dart';
 import 'fiche_bouteille_rayon_sheet.dart';
+import 'loupe_ar_rayon_overlay.dart';
 import 'placement_bulles_rayon.dart';
 import 'rayon_capture_screen.dart';
 
@@ -53,7 +59,11 @@ class DernierRayonOuScan extends ConsumerWidget {
 class RayonAugmenteScreen extends ConsumerStatefulWidget {
   final RayonScanne rayon;
 
-  const RayonAugmenteScreen({super.key, required this.rayon});
+  /// Flux SSE progressif optionnel (Rayon WOW V4) : complète le rayon en direct pendant
+  /// que l'utilisateur parcourt déjà les premières bouteilles.
+  final Stream<EvenementFluxRayon>? fluxEnCours;
+
+  const RayonAugmenteScreen({super.key, required this.rayon, this.fluxEnCours});
 
   @override
   ConsumerState<RayonAugmenteScreen> createState() => _RayonAugmenteScreenState();
@@ -74,14 +84,25 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   Animation<Matrix4>? _matrixAnim;
 
   bool _modeListe = false;
+  bool _modeThermique = false;
+  bool _masquerMdd = false;
+  bool _modeDuel = false;
+  BouteilleEnRayon? _duelGauche;
+  final Set<String> _idsConvives = {};
   int _photoCourante = 0;
   FiltreRayon _filtre = FiltreRayon.tous;
   TriRayon _tri = TriRayon.pourVous;
   String _couleur = 'all';
   String _recherche = '';
   String? _bouteilleFocaliseeId;
+  late RayonScanne _rayon = widget.rayon;
   late double? _budgetMax = widget.rayon.budgetMaxInitial;
   late String? _plat = widget.rayon.platInitial;
+
+  StreamSubscription<EvenementFluxRayon>? _fluxSub;
+  bool _fluxEnCours = false;
+  int _bandesLues = 0;
+  int _bandesTotales = 0;
 
   // Mémoïsation de l'enrichissement local : 0 ms lors des taps, filtres et zooms.
   RayonScanne? _cacheEnrichi;
@@ -92,6 +113,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   void initState() {
     super.initState();
     Usage.trace('rayon_lu');
+    unawaited(MoteurAccordsPlats.charger());
     if (_plat != null && _plat!.trim().isNotEmpty) {
       _filtre = FiltreRayon.plat;
     }
@@ -100,11 +122,38 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
       if (m != null) _zoomCtrl.value = m;
     });
     // Retient ce rayon localement pour le rouvrir en 1 tap depuis « Ce soir ».
-    ref.read(rayonsRecentsProvider.notifier).retenir(widget.rayon).catchError((_) {});
+    ref.read(rayonsRecentsProvider.notifier).retenir(_rayon).catchError((_) {});
+
+    if (widget.fluxEnCours case final flux?) {
+      _fluxEnCours = true;
+      _fluxSub = flux.listen(
+        (evt) {
+          if (!mounted) return;
+          HapticFeedback.selectionClick();
+          setState(() {
+            _rayon = evt.rayonPartiel;
+            _bandesLues = evt.bandesLues;
+            _bandesTotales = evt.bandesTotales;
+            _fluxEnCours = !evt.termine;
+            _cacheCle = null;
+          });
+          if (evt.termine) {
+            ref.read(rayonsRecentsProvider.notifier).retenir(evt.rayonPartiel).catchError((_) {});
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _fluxEnCours = false);
+        },
+        onDone: () {
+          if (mounted) setState(() => _fluxEnCours = false);
+        },
+      );
+    }
   }
 
   @override
   void dispose() {
+    _fluxSub?.cancel();
     _zoomAnim.dispose();
     _zoomCtrl.dispose();
     _rechercheCtrl.dispose();
@@ -114,16 +163,19 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   RayonScanne _enrichiMemoise({
     required TasteProfile? palais,
     required ModelePalaisV3? modeleV3,
+    required List<TasteProfile> convives,
     required ContexteDeCave contexteCave,
     required List<EnvieVin> envies,
     required bool isFr,
   }) {
-    final cle = Object.hash(widget.rayon, palais, modeleV3, contexteCave, envies.length, _plat, isFr);
+    final cleConvives = Object.hashAll([for (final c in convives) c.id]);
+    final cle = Object.hash(_rayon, palais, modeleV3, cleConvives, contexteCave, envies.length, _plat, isFr);
     if (_cacheEnrichi != null && _cacheCle == cle) return _cacheEnrichi!;
     final res = EnrichisseurRayon.enrichir(
-      widget.rayon,
+      _rayon,
       palais: palais,
       modeleV3: modeleV3,
+      convives: convives,
       contexteCave: contexteCave,
       envies: envies,
       plat: _plat,
@@ -180,6 +232,19 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     final palais = (profils != null && profils.isNotEmpty)
         ? profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first)
         : null;
+    final amisPalais = ref.watch(palaisDesAmisProvider).valueOrNull ?? const <TasteProfile>[];
+    final candidatsConvives = <TasteProfile>[
+      for (final p in (profils ?? const <TasteProfile>[]))
+        if (palais == null || p.id != palais.id) p,
+      for (final a in amisPalais)
+        if ((palais == null || a.id != palais.id) &&
+            !(profils ?? const <TasteProfile>[]).any((p) => p.id == a.id))
+          a,
+    ];
+    final convivesActifs = [
+      for (final c in candidatsConvives)
+        if (_idsConvives.contains(c.id)) c,
+    ];
     final modeleV3 = ref.watch(modelePalaisV3Provider);
     final contexteCave = ref.watch(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
     final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
@@ -187,6 +252,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     final enrichi = _enrichiMemoise(
       palais: palais,
       modeleV3: modeleV3,
+      convives: convivesActifs,
       contexteCave: contexteCave,
       envies: envies,
       isFr: isFr,
@@ -197,6 +263,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
       filtre: _filtre,
       budgetMax: _budgetMax,
       couleur: _couleur,
+      masquerMdd: _masquerMdd,
       tri: _tri,
     );
     final qNorm = sansAccents(_recherche).toLowerCase().trim();
@@ -221,7 +288,13 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
         : EnrichisseurRayon.selectionnerBullesVisibles(filtrees, photoIndex: photo.index);
 
     final nbEnvies = enrichi.bouteilles.where((b) => b.envie != null).length;
-    final nbPromos = enrichi.bouteilles.where((b) => b.aUnePromo || b.vin.isDeal).length;
+    final nbPromos = enrichi.bouteilles.where((b) => b.aUnePromo || b.estSousPrixConstate || b.vin.isDeal).length;
+    final nbMdd = enrichi.bouteilles.where((b) => b.estMarqueDistributeur).length;
+    final bouteilleIsolee = (!afficherListe && !_modeDuel && _bouteilleFocaliseeId != null)
+        ? filtrees.where((b) => b.vin.id == _bouteilleFocaliseeId && (photo == null || b.photoIndex == photo.index)).firstOrNull
+        : null;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final botPad = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: afficherListe ? theme.colorScheme.surface : const Color(0xFF120E10),
@@ -230,7 +303,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
           if (afficherListe)
             _vueListeComplete(theme, isDark, enrichi, filtrees)
           else ...[
-            // Photo zoomable + voile projecteur + filets + bulles anti-collision 2D
+            // Photo zoomable + voile projecteur / ✨ Halo continu + filets + pastilles rondes cliquables + étiquettes sobres
             Positioned.fill(
               child: _VuePhotoAugmentee(
                 photo: photo!,
@@ -241,20 +314,43 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                     if (b.photoIndex == photo.index) b,
                 ],
                 zoomController: _zoomCtrl,
-                idFocalise: _bouteilleFocaliseeId,
+                idFocalise: _duelGauche?.vin.id ?? _bouteilleFocaliseeId,
+                modeThermique: _modeThermique,
                 onTailleCanvas: (s) => _taillePhotoCanvas = s,
-                onTapBouteille: (b) {
-                  HapticFeedback.lightImpact();
-                  setState(() => _bouteilleFocaliseeId = b.vin.id);
-                  _ouvrirFiche(b, photo);
+                onTapBouteille: (b) => _gererInteractionBouteille(b, enrichi, photo, depuisPhoto: true),
+                onTapVide: () {
+                  if (_bouteilleFocaliseeId != null) {
+                    setState(() => _bouteilleFocaliseeId = null);
+                  }
                 },
+                onLongPressBouteille: (b) => _demarrerDuelAvec(b, enrichi),
               ),
             ),
-            // Tiroir bas repliable « Top 3 du rayon » / « Top 5 de l'allée »
-            _tiroirBas(theme, isDark, enrichi, filtrees, photo),
+            // Carte flottante anti-masquage (placée EN HAUT si la bouteille isolée est dans la moitié basse !)
+            if (bouteilleIsolee != null)
+              Positioned(
+                left: 12,
+                right: 12,
+                top: (bouteilleIsolee.boite?.centre.dy ?? 0.35) > 0.48
+                    ? topPad + (enrichi.photos.length >= 2 ? 168 : 108)
+                    : null,
+                bottom: (bouteilleIsolee.boite?.centre.dy ?? 0.35) <= 0.48 ? botPad + 22 : null,
+                child: CarteBouteilleIsolee(
+                  bouteille: bouteilleIsolee,
+                  ancreNormY: bouteilleIsolee.boite?.centre.dy ?? 0.35,
+                  palais: palais,
+                  platActif: _filtre == FiltreRayon.plat ? _plat : null,
+                  onOuvrirFiche: () => _ouvrirFiche(bouteilleIsolee, photo),
+                  onComparer: enrichi.bouteilles.length >= 2 ? () => _demarrerDuelAvec(bouteilleIsolee, enrichi) : null,
+                  onFermer: () => setState(() => _bouteilleFocaliseeId = null),
+                ),
+              )
+            else
+              // Tiroir bas repliable « Top 3 du rayon » / « Top 5 de l'allée »
+              _tiroirBas(theme, isDark, enrichi, filtrees, photo),
           ],
 
-          // Barre flottante supérieure (Fermer · Photo/Liste · Ruban sections V2 · Filtres)
+          // Barre flottante supérieure (Fermer · Photo/Liste · Ruban sections V2 · Filtres V4)
           Positioned(
             top: 0,
             left: 0,
@@ -268,6 +364,8 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
               aUnePhoto: aUnePhotoAffichable,
               nbEnvies: nbEnvies,
               nbPromos: nbPromos,
+              nbMdd: nbMdd,
+              candidatsConvives: candidatsConvives,
             ),
           ),
         ],
@@ -284,6 +382,8 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     required bool aUnePhoto,
     required int nbEnvies,
     required int nbPromos,
+    required int nbMdd,
+    required List<TasteProfile> candidatsConvives,
   }) {
     final surPhoto = !afficherListe;
     final nbPhotos = enrichi.photos.length;
@@ -340,7 +440,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                 )
               else
                 Text(
-                  widget.rayon.nomMagasin ?? tr('Rayon analysé', 'Scanned shelf'),
+                  _rayon.nomMagasin ?? tr('Rayon analysé', 'Scanned shelf'),
                   style: TextStyle(color: texte, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               const Spacer(),
@@ -427,15 +527,72 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
               children: [
                 _puceFiltre(
                   label: tr('Tous', 'All'),
-                  actif: _filtre == FiltreRayon.tous && _budgetMax == null && _couleur == 'all',
+                  actif: _filtre == FiltreRayon.tous && _budgetMax == null && _couleur == 'all' && !_masquerMdd,
                   surPhoto: surPhoto,
                   onTap: () => setState(() {
                     _filtre = FiltreRayon.tous;
                     _budgetMax = null;
                     _couleur = 'all';
+                    _masquerMdd = false;
                   }),
                 ),
                 const SizedBox(width: 6),
+                _puceFiltre(
+                  cle: const Key('filtre_convives'),
+                  label: _idsConvives.isNotEmpty
+                      ? tr('👥 Avec +{n}', '👥 With +{n}', {'n': _idsConvives.length})
+                      : tr('👥 Avec qui ?', '👥 With whom?'),
+                  actif: _idsConvives.isNotEmpty,
+                  surPhoto: surPhoto,
+                  accent: const Color(0xFF6A1B9A),
+                  onTap: () => _choisirConvives(candidatsConvives),
+                ),
+                const SizedBox(width: 6),
+                if (nbMdd > 0 || _masquerMdd) ...[
+                  _puceFiltre(
+                    cle: const Key('filtre_sans_mdd'),
+                    label: tr('Domaines uniquement', 'Estates only'),
+                    actif: _masquerMdd,
+                    surPhoto: surPhoto,
+                    accent: const Color(0xFF455A64),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _masquerMdd = !_masquerMdd);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (surPhoto) ...[
+                  _puceFiltre(
+                    cle: const Key('rayon_mode_thermique'),
+                    label: tr('✨ Halo', '✨ Glow'),
+                    actif: _modeThermique,
+                    surPhoto: surPhoto,
+                    accent: const Color(0xFF00897B),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _modeThermique = !_modeThermique);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (enrichi.bouteilles.length >= 2) ...[
+                  _puceFiltre(
+                    cle: const Key('rayon_mode_duel'),
+                    label: _modeDuel ? tr('⚔️ Duel actif', '⚔️ Duel on') : tr('⚔️ Duel', '⚔️ Duel'),
+                    actif: _modeDuel,
+                    surPhoto: surPhoto,
+                    accent: _or,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _modeDuel = !_modeDuel;
+                        _duelGauche = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 _puceFiltre(
                   cle: const Key('filtre_pour_ce_soir'),
                   label: tr('Pour ce soir', 'Ready tonight'),
@@ -493,6 +650,61 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
               ],
             ),
           ),
+          if (_fluxEnCours) ...[
+            const SizedBox(height: 6),
+            Container(
+              key: const Key('rayon_bandeau_flux_live'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _or.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _or.withValues(alpha: 0.55)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 11,
+                    height: 11,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: _or),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    _bandesTotales > 0
+                        ? tr('Lecture en direct · {k}/{n} zones', 'Live reading · {k}/{n} zones', {
+                            'k': _bandesLues,
+                            'n': _bandesTotales,
+                          })
+                        : tr('Lecture des autres étagères en direct…', 'Reading remaining shelves live…'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: surPhoto ? const Color(0xFFFFE7A3) : accentLisible(context, _or),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_modeDuel) ...[
+            const SizedBox(height: 6),
+            Container(
+              key: const Key('rayon_bandeau_duel'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: _or.withValues(alpha: 0.90),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                _duelGauche == null
+                    ? tr('Mode Duel · touchez la 1re bouteille à comparer', 'Duel mode · tap the 1st bottle to compare')
+                    : tr('Face à {n} · touchez la 2e bouteille', 'Vs {n} · tap the 2nd bottle', {'n': _duelGauche!.vin.name}),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.black, fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -657,8 +869,9 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                           if (b.photoIndex >= 0 && b.photoIndex < enrichi.photos.length && b.photoIndex != _photoCourante) {
                             setState(() => _photoCourante = b.photoIndex);
                           }
-                          _ouvrirFiche(b, ph);
+                          _gererInteractionBouteille(b, enrichi, ph);
                         },
+                        onLongPress: () => _demarrerDuelAvec(b, enrichi),
                         onLocaliser: b.boite != null
                             ? () => _localiserSurLaPhoto(b, enrichi.photos.length)
                             : null,
@@ -757,10 +970,12 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
               nbSections: enrichi.photos.length,
               photo: enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
               isDark: isDark,
-              onTap: () => _ouvrirFiche(
+              onTap: () => _gererInteractionBouteille(
                 filtrees[i],
+                enrichi,
                 enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
               ),
+              onLongPress: () => _demarrerDuelAvec(filtrees[i], enrichi),
               onLocaliser: filtrees[i].boite != null && _providerPhoto(
                       enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null) != null
                   ? () => _localiserSurLaPhoto(filtrees[i], enrichi.photos.length)
@@ -777,6 +992,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     PhotoDuRayon? photo,
     required bool isDark,
     required VoidCallback onTap,
+    VoidCallback? onLongPress,
     VoidCallback? onLocaliser,
   }) {
     final v = b.vin;
@@ -799,6 +1015,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
 
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -854,7 +1071,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                           padding: EdgeInsets.only(left: 4),
                           child: Icon(Icons.star_rounded, size: 16, color: _or),
                         ),
-                      if (b.badgePromoCourt case final promo?)
+                      if ((b.badgePromoCourt ?? b.badgePrixConstateCourt) case final promo?)
                         Container(
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -910,6 +1127,148 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     );
   }
 
+  void _gererInteractionBouteille(
+    BouteilleEnRayon b,
+    RayonScanne enrichi,
+    PhotoDuRayon? photo, {
+    bool depuisPhoto = false,
+  }) {
+    HapticFeedback.lightImpact();
+    if (!_modeDuel) {
+      if (depuisPhoto && _bouteilleFocaliseeId != b.vin.id) {
+        // Sur la photo : 1er tap isole la bouteille et affiche sa carte anti-masquage ;
+        // un 2e tap sur la même bouteille (ou « Fiche complète → ») ouvre la fiche complète.
+        setState(() => _bouteilleFocaliseeId = b.vin.id);
+        return;
+      }
+      setState(() => _bouteilleFocaliseeId = b.vin.id);
+      _ouvrirFiche(b, photo);
+      return;
+    }
+    if (_duelGauche == null || _duelGauche!.vin.id == b.vin.id) {
+      setState(() => _duelGauche = b);
+      return;
+    }
+    final gauche = _duelGauche!;
+    setState(() {
+      _modeDuel = false;
+      _duelGauche = null;
+    });
+    unawaited(_ouvrirDuel(gauche, b, enrichi));
+  }
+
+  void _demarrerDuelAvec(BouteilleEnRayon b, RayonScanne enrichi) {
+    if (enrichi.bouteilles.length < 2) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _modeDuel = true;
+      _duelGauche = b;
+      _bouteilleFocaliseeId = b.vin.id;
+    });
+  }
+
+  Future<void> _ouvrirDuel(BouteilleEnRayon gauche, BouteilleEnRayon droite, RayonScanne enrichi) async {
+    final phG = enrichi.photos.length > gauche.photoIndex ? enrichi.photos[gauche.photoIndex] : null;
+    final phD = enrichi.photos.length > droite.photoIndex ? enrichi.photos[droite.photoIndex] : null;
+    final choisie = await DuelRayonSheet.montrer(
+      context,
+      gauche: gauche,
+      droite: droite,
+      photoGauche: phG,
+      photoDroite: phD,
+      platActif: _filtre == FiltreRayon.plat ? _plat : null,
+    );
+    if (!mounted || choisie == null) return;
+    final ph = enrichi.photos.length > choisie.photoIndex ? enrichi.photos[choisie.photoIndex] : null;
+    _ouvrirFiche(choisie, ph);
+  }
+
+  Future<void> _choisirConvives(List<TasteProfile> candidats) async {
+    final selection = Set<String>.from(_idsConvives);
+    final res = await showModalBottomSheet<Set<String>>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setModal) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr('Avec qui buvez-vous ce soir ?', 'Who are you drinking with tonight?'),
+                  style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    'Les scores du rayon s\'adaptent en temps réel pour plaire à tout le groupe (0 crédit IA).',
+                    'Shelf scores adapt instantly to please everyone in the group (0 AI credit).',
+                  ),
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(c).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                if (candidats.isEmpty)
+                  Text(
+                    tr(
+                      'Ajoutez un proche dans « Mon palais » ou un ami sur Chatmelier pour activer le consensus en rayon.',
+                      'Add a guest palate in "My Palate" or connect a friend on Chatmelier to unlock group consensus.',
+                    ),
+                    style: TextStyle(fontSize: 13, color: Theme.of(c).colorScheme.onSurfaceVariant),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in candidats)
+                        FilterChip(
+                          key: Key('convive_chip_${p.id}'),
+                          label: Text(p.name.trim().isNotEmpty ? p.name.trim() : tr('Invité', 'Guest')),
+                          selected: selection.contains(p.id),
+                          onSelected: (v) => setModal(() {
+                            if (v) {
+                              selection.add(p.id);
+                            } else {
+                              selection.remove(p.id);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (selection.isNotEmpty)
+                      TextButton(
+                        onPressed: () => Navigator.pop(c, <String>{}),
+                        child: Text(tr('Juste moi', 'Just me')),
+                      ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const Key('convives_appliquer'),
+                      onPressed: () => Navigator.pop(c, selection),
+                      child: Text(tr('Appliquer', 'Apply')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || res == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _idsConvives
+        ..clear()
+        ..addAll(res);
+      _cacheCle = null;
+    });
+  }
+
   void _ouvrirFiche(BouteilleEnRayon b, PhotoDuRayon? photo) {
     FicheBouteilleRayonSheet.montrer(
       context,
@@ -951,15 +1310,12 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
 
   Future<void> _choisirPlat() async {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
-    final res = await showModalBottomSheet<String?>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _FeuilleChoixPlatRayon(platInitial: _plat, isFr: isFr),
-    );
+    final res = await FeuilleChoixPlatRayon.ouvrir(context, platInitial: _plat, isFr: isFr);
     if (!mounted || res == null) return;
     setState(() {
       _plat = res.isEmpty ? null : res;
       _filtre = res.isEmpty ? FiltreRayon.tous : FiltreRayon.plat;
+      _cacheCle = null;
     });
   }
 
@@ -1003,7 +1359,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     setState(() => _couleur = choix);
   }
 
-  String _symboleDevise() => switch (widget.rayon.devise) {
+  String _symboleDevise() => switch (_rayon.devise) {
         'GBP' => '£',
         'USD' => '\$',
         'CHF' => 'CHF',
@@ -1022,7 +1378,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   }
 }
 
-/// Canvas interactif photo + voile projecteur + points sur toutes les bouteilles + bulles anti-collision 2D.
+/// Canvas interactif photo + voile projecteur / ✨ Halo continu + pastilles rondes cliquables + étiquettes sobres.
 class _VuePhotoAugmentee extends StatelessWidget {
   final PhotoDuRayon photo;
   final ImageProvider provider;
@@ -1030,8 +1386,11 @@ class _VuePhotoAugmentee extends StatelessWidget {
   final List<BouteilleEnRayon> bouteillesDeLaPhoto;
   final TransformationController zoomController;
   final String? idFocalise;
+  final bool modeThermique;
   final ValueChanged<Size> onTailleCanvas;
   final ValueChanged<BouteilleEnRayon> onTapBouteille;
+  final VoidCallback? onTapVide;
+  final ValueChanged<BouteilleEnRayon>? onLongPressBouteille;
 
   const _VuePhotoAugmentee({
     required this.photo,
@@ -1040,8 +1399,11 @@ class _VuePhotoAugmentee extends StatelessWidget {
     required this.bouteillesDeLaPhoto,
     required this.zoomController,
     required this.idFocalise,
+    this.modeThermique = false,
     required this.onTailleCanvas,
     required this.onTapBouteille,
+    this.onTapVide,
+    this.onLongPressBouteille,
   });
 
   @override
@@ -1071,15 +1433,17 @@ class _VuePhotoAugmentee extends StatelessWidget {
               final h = constraints.maxHeight;
               onTailleCanvas(Size(w, h));
 
+              final bullesVisibles = idFocalise == null
+                  ? bulles
+                  : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b];
               final placements = SolveurBullesRayon.resoudre(
                 cibles: [
-                  for (final b in bulles)
+                  for (final b in bullesVisibles)
                     if (b.bouteille.boite != null)
                       CibleBulleRayon(
                         id: b.bouteille.vin.id,
                         ancre: Offset(b.bouteille.boite!.centre.dx * w, b.bouteille.boite!.centre.dy * h),
-                        deuxLignes: b.bouteille.envie != null || b.rang == 1 ||
-                            b.bouteille.vin.pontDeCave?.type == TypeDeLien.enCave,
+                        deuxLignes: true,
                         miseEnAvant: b.rang == 1 || b.bouteille.envie != null || b.bouteille.vin.id == idFocalise,
                       ),
                 ],
@@ -1087,7 +1451,7 @@ class _VuePhotoAugmentee extends StatelessWidget {
                 hauteur: h,
                 margeHaut: 14,
                 margeBas: 14,
-                largeurBulle: 156,
+                largeurBulle: 164,
               );
               final parId = {for (final p in placements) p.id: p};
 
@@ -1099,17 +1463,36 @@ class _VuePhotoAugmentee extends StatelessWidget {
                     Positioned.fill(
                       child: Image(image: provider, fit: BoxFit.fill),
                     ),
-                    // Voile doux qui laisse les meilleures bouteilles + la bouteille focalisée s'illuminer.
-                    if (bulles.isNotEmpty || focusBouteille?.boite != null)
+                    // Voile projecteur classique OU ✨ Halo continu (colormap 5 paliers)
+                    if (modeThermique && bouteillesDeLaPhoto.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            key: const Key('rayon_carte_thermique_canvas'),
+                            painter: _CarteThermiquePalaisPainter(
+                              bouteilles: [
+                                for (final b in bouteillesDeLaPhoto)
+                                  if (b.boite != null)
+                                    (
+                                      rect: b.boite!.versRect(w, h),
+                                      score: b.scoreAccordPlat ?? b.vin.userMatchScore ?? 65.0,
+                                    ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (bullesVisibles.isNotEmpty || focusBouteille?.boite != null)
                       Positioned.fill(
                         child: IgnorePointer(
                           child: CustomPaint(
                             painter: _VoileProjecteurPainter(
                               boites: [
-                                for (final b in bulles)
-                                  if (b.bouteille.boite != null) b.bouteille.boite!.versRect(w, h),
-                                if (focusBouteille?.boite != null && !idsBulles.contains(focusBouteille!.vin.id))
-                                  focusBouteille.boite!.versRect(w, h),
+                                if (focusBouteille?.boite != null)
+                                  focusBouteille!.boite!.versRect(w, h)
+                                else
+                                  for (final b in bullesVisibles)
+                                    if (b.bouteille.boite != null) b.bouteille.boite!.versRect(w, h),
                               ],
                               boiteFocalisee: focusBouteille?.boite?.versRect(w, h),
                             ),
@@ -1128,33 +1511,17 @@ class _VuePhotoAugmentee extends StatelessWidget {
                           ),
                         ),
                       ),
-                    // Micro-points translucides sur toutes les autres bouteilles détectées (1 tap pour ouvrir)
+                    // Pastilles rondes couleur directement cliquables (36×36, zéro IgnorePointer !) sur TOUTES les bouteilles
                     for (final b in bouteillesDeLaPhoto)
-                      if (b.boite != null && !idsBulles.contains(b.vin.id))
-                        Positioned(
-                          left: b.boite!.centre.dx * w - 4,
-                          top: b.boite!.centre.dy * h - 4,
-                          child: IgnorePointer(
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: b.vin.id == idFocalise
-                                    ? const Color(0xFFFFD86B)
-                                    : Colors.white.withValues(alpha: 0.72),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: b.vin.id == idFocalise
-                                      ? const Color(0xFF8B1E3F)
-                                      : Colors.black54,
-                                  width: 1.4,
-                                ),
-                              ),
-                            ),
-                          ),
+                      if (b.boite != null)
+                        _pastilleRondeCliquable(
+                          b,
+                          Offset(b.boite!.centre.dx * w, b.boite!.centre.dy * h),
+                          estVedette: idsBulles.contains(b.vin.id),
+                          estFocus: b.vin.id == idFocalise,
                         ),
-                    // Points d'ancrage + bulles flottantes anti-collision (entrée fluide)
-                    for (final bulle in bulles)
+                    // Étiquettes flottantes sobres anti-collision (entrée fluide)
+                    for (final bulle in bullesVisibles)
                       if (parId[bulle.bouteille.vin.id] case final pl?)
                         _positionnerBulle(context, bulle, pl),
                   ],
@@ -1185,51 +1552,79 @@ class _VuePhotoAugmentee extends StatelessWidget {
         plusProche = b;
       }
     }
-    if (plusProche != null) onTapBouteille(plusProche);
+    if (plusProche != null) {
+      onTapBouteille(plusProche);
+    } else {
+      onTapVide?.call();
+    }
+  }
+
+  Widget _pastilleRondeCliquable(
+    BouteilleEnRayon b,
+    Offset pos, {
+    required bool estVedette,
+    required bool estFocus,
+  }) {
+    final v = b.vin;
+    final couleur = v.isRed
+        ? const Color(0xFF9E1F3F)
+        : (v.isWhite
+            ? const Color(0xFFE6C873)
+            : (v.isRose ? const Color(0xFFF2969B) : const Color(0xFFD9BA52)));
+    final diam = estFocus ? 16.0 : (estVedette ? 13.0 : 10.0);
+    return Positioned(
+      left: pos.dx - 18,
+      top: pos.dy - 18,
+      width: 36,
+      height: 36,
+      child: GestureDetector(
+        key: Key('rayon_pastille_${v.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTapBouteille(b),
+        onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
+        child: Center(
+          child: Container(
+            width: diam,
+            height: diam,
+            decoration: BoxDecoration(
+              color: couleur,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: (estFocus || b.envie != null) ? const Color(0xFFC9A84C) : Colors.white,
+                width: estFocus ? 2.4 : 1.7,
+              ),
+              boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 5)],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _positionnerBulle(BuildContext context, BulleRayon bulle, PlacementBulle placement) {
     final b = bulle.bouteille;
     final estFocus = b.vin.id == idFocalise;
 
-    return Stack(
-      children: [
-        // Point d'ancrage précis sur l'étiquette
-        Positioned(
-          left: placement.ancre.dx - 5.5,
-          top: placement.ancre.dy - 5.5,
-          child: IgnorePointer(
-            child: Container(
-              width: 11,
-              height: 11,
-              decoration: BoxDecoration(
-                color: (b.envie != null || bulle.rang == 1 || estFocus) ? const Color(0xFFC9A84C) : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF8B1E3F), width: 2),
-                boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
-              ),
-            ),
-          ),
+    return Positioned(
+      left: placement.rect.left,
+      top: placement.rect.top,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.88, end: 1.0),
+        duration: Duration(milliseconds: 200 + (bulle.rang * 40).clamp(0, 220)),
+        curve: Curves.easeOutBack,
+        builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+        child: GestureDetector(
+          key: Key('rayon_bulle_${b.vin.id}'),
+          onTap: () => onTapBouteille(b),
+          onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
+          child: _PiluleBulleRayon(bulle: bulle, estFocalisee: estFocus),
         ),
-        Positioned(
-          left: placement.rect.left,
-          top: placement.rect.top,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.86, end: 1.0),
-            duration: Duration(milliseconds: 220 + (bulle.rang * 45).clamp(0, 260)),
-            curve: Curves.easeOutBack,
-            builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-            child: GestureDetector(
-              onTap: () => onTapBouteille(b),
-              child: _PiluleBulleRayon(bulle: bulle, estFocalisee: estFocus),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
+/// Étiquette flottante sobre verre fumé (V5) + pastille couleur cave (`PastilleDeCouleur` R/B/Ro/Bu).
 class _PiluleBulleRayon extends StatelessWidget {
   final BulleRayon bulle;
   final bool estFocalisee;
@@ -1240,43 +1635,43 @@ class _PiluleBulleRayon extends StatelessWidget {
     final b = bulle.bouteille;
     final v = b.vin;
     final estEnCave = v.pontDeCave?.type == TypeDeLien.enCave;
-    final estPromo = b.aUnePromo && b.envie == null;
     final estTop1 = bulle.rang == 1;
-    final fond = estEnCave
-        ? const Color(0xFF3E444D).withValues(alpha: 0.94)
-        : estPromo
-            ? const Color(0xFF00897B).withValues(alpha: 0.95)
-            : const Color(0xFF8B1E3F).withValues(alpha: 0.95);
+    final estAccentOr = b.envie != null || estTop1 || estFocalisee;
+    final score = b.scoreAccordPlat ?? v.userMatchScore;
 
-    final ligne1 = <String>[
-      if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
-      if (b.badgePromoCourt case final p?) p,
+    String? ecoMonnaie;
+    if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice! + 0.05) {
+      ecoMonnaie = '-${v.formaterPrix(b.prixBarre! - v.bottlePrice!)}';
+    } else {
+      ecoMonnaie = b.badgePromoCourt ?? b.badgePrixConstateCourt;
+    }
+
+    final meta = <String>[
+      if (score != null) '${score.round()} %',
       if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+      if (ecoMonnaie != null) ecoMonnaie,
+      if (estEnCave) tr('En cave', 'In cellar'),
     ];
-    final textePrincipal = estEnCave && ligne1.isEmpty
-        ? tr('En cave', 'In cellar')
-        : (ligne1.isNotEmpty
-            ? ligne1.join(' · ')
-            : (b.apogee?.estPretPourCeSoir == true ? tr('Prêt ce soir', 'Ready tonight') : v.name));
+    final sousTexte = meta.isNotEmpty
+        ? meta.join(' · ')
+        : ((v.appellation ?? '').trim().isNotEmpty
+            ? v.appellation!.trim()
+            : (b.apogee?.estPretPourCeSoir == true ? tr('Prêt ce soir', 'Ready tonight') : ''));
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 162),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      constraints: const BoxConstraints(maxWidth: 168),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: fond,
-        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFF161218).withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: (b.envie != null || estTop1 || estFocalisee)
-              ? const Color(0xFFC9A84C)
-              : Colors.white.withValues(alpha: 0.45),
-          width: (b.envie != null || estTop1 || estFocalisee) ? 1.8 : 1.0,
+          color: estAccentOr ? const Color(0xFFC9A84C) : Colors.white.withValues(alpha: 0.24),
+          width: estAccentOr ? 1.6 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: (estTop1 || estFocalisee)
-                ? const Color(0xFFC9A84C).withValues(alpha: 0.45)
-                : Colors.black54,
-            blurRadius: (estTop1 || estFocalisee) ? 12 : 8,
+            color: estAccentOr ? const Color(0xFFC9A84C).withValues(alpha: 0.36) : Colors.black54,
+            blurRadius: estAccentOr ? 12 : 7,
             offset: const Offset(0, 2),
           ),
         ],
@@ -1285,29 +1680,39 @@ class _PiluleBulleRayon extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            textePrincipal,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              pastilleDuVin(v),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  v.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5),
+                ),
+              ),
+              if (b.envie != null)
+                const Padding(
+                  padding: EdgeInsets.only(left: 3),
+                  child: Icon(Icons.star_rounded, size: 12, color: Color(0xFFC9A84C)),
+                ),
+            ],
           ),
-          if (b.envie != null)
+          if (sousTexte.isNotEmpty) ...[
+            const SizedBox(height: 2),
             Text(
-              '★ ${tr('Envie', 'Wishlist')}',
-              style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10.5),
-            )
-          else if (estTop1)
-            Text(
-              '★ #1 ${v.name}',
+              sousTexte,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10),
-            )
-          else if (estEnCave)
-            Text(
-              tr('En cave', 'In cellar'),
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5),
+              style: TextStyle(
+                color: estTop1 ? const Color(0xFFF7DC8B) : Colors.white.withValues(alpha: 0.78),
+                fontWeight: FontWeight.w700,
+                fontSize: 10.5,
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -1360,78 +1765,37 @@ class _VoileProjecteurPainter extends CustomPainter {
       old.boites != boites || old.boiteFocalisee != boiteFocalisee;
 }
 
-class _FeuilleChoixPlatRayon extends StatefulWidget {
-  final String? platInitial;
-  final bool isFr;
+/// Mode ✨ Halo (V5) : assombrit légèrement le rayon et allume chaque bouteille avec une
+/// colormap continue 5 paliers daltonien-friendly (ardoise → prune → cuivre → or → émeraude).
+class _CarteThermiquePalaisPainter extends CustomPainter {
+  final List<({Rect rect, double score})> bouteilles;
 
-  const _FeuilleChoixPlatRayon({required this.platInitial, required this.isFr});
-
-  @override
-  State<_FeuilleChoixPlatRayon> createState() => _FeuilleChoixPlatRayonState();
-}
-
-class _FeuilleChoixPlatRayonState extends State<_FeuilleChoixPlatRayon> {
-  late final TextEditingController _ctrl = TextEditingController(text: widget.platInitial ?? '');
+  const _CarteThermiquePalaisPainter({required this.bouteilles});
 
   @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black.withValues(alpha: 0.56));
+    for (final item in bouteilles) {
+      final s = item.score;
+      final couleur = MeubleVirtuelRayonSheetStateHelper.couleurHalo(s);
+      final intensite = ((s - 42) / 56).clamp(0.22, 0.88);
+      final rr = RRect.fromRectAndRadius(item.rect.inflate(3.5), const Radius.circular(10));
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = couleur.withValues(alpha: intensite * 0.44)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = couleur.withValues(alpha: (intensite + 0.14).clamp(0.40, 1.0))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s >= 85 ? 2.4 : 1.6,
+      );
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            tr('Quel repas ce soir ?', 'What\'s for dinner?'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _ctrl,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: tr('ex. Poulet rôti, raclette, saumon…', 'e.g. Roast chicken, steak, salmon…'),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              isDense: true,
-            ),
-            onSubmitted: (v) => Navigator.pop(context, v.trim()),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final cat in FoodPairingEngine.categories)
-                ActionChip(
-                  label: Text(FoodPairingEngine.libelle(cat, isFr: widget.isFr), style: const TextStyle(fontSize: 12)),
-                  onPressed: () => Navigator.pop(context, FoodPairingEngine.libelle(cat, isFr: widget.isFr)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if ((widget.platInitial ?? '').isNotEmpty)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, ''),
-                  child: Text(tr('Effacer', 'Clear')),
-                ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
-                child: Text(tr('Appliquer', 'Apply')),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  bool shouldRepaint(covariant _CarteThermiquePalaisPainter old) => old.bouteilles != bouteilles;
 }

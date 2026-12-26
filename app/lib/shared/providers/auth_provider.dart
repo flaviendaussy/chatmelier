@@ -52,3 +52,61 @@ final isAdminProvider = FutureProvider<bool>((ref) async {
     return false;
   }
 });
+
+/// Catalogue des fonctionnalités bêta offertes/retirables par utilisateur depuis la console admin.
+class FonctionnaliteBeta {
+  static const String scanRayon = 'scan_rayon';
+  static const String boiteNoireAr = 'boite_noire_ar';
+
+  static const List<({String code, String titre, String description})> toutes = [
+    (
+      code: scanRayon,
+      titre: 'Scan de rayon (Supermarché & AR)',
+      description: 'Accès aux modes Photo rayon, Allée AR en direct et Meuble Virtuel.',
+    ),
+    (
+      code: boiteNoireAr,
+      titre: 'Boîte noire AR (bouton REC)',
+      description: 'Permet d\'enregistrer images + télémétrie AR pour diagnostiquer un appareil.',
+    ),
+  ];
+}
+
+/// Fonctionnalités bêta accordées à l'utilisateur connecté via la console admin (`acces_fonctionnalites`).
+/// Ferme par défaut sur `{}` si hors ligne ou migration non appliquée.
+final mesFonctionnalitesBetaProvider = FutureProvider<Set<String>>((ref) async {
+  final userId = ref.watch(monIdentifiantProvider);
+  if (userId == null) return const <String>{};
+  try {
+    final rows = await ref
+        .watch(supabaseProvider)
+        .from('acces_fonctionnalites')
+        .select('fonctionnalite')
+        .eq('user_id', userId);
+    return {
+      for (final r in rows)
+        if (r['fonctionnalite'] is String && (r['fonctionnalite'] as String).isNotEmpty)
+          r['fonctionnalite'] as String,
+    };
+  } catch (_) {
+    return const <String>{};
+  }
+});
+
+/// Vrai si l'utilisateur est administrateur OU dispose de la fonctionnalité [code] accordée par un admin.
+final aAccesFonctionnaliteProvider = FutureProvider.family<bool, String>((ref, code) async {
+  final admin = await ref.watch(isAdminProvider.future).catchError((_) => false);
+  if (admin) return true;
+  final beta = await ref.watch(mesFonctionnalitesBetaProvider.future).catchError((_) => const <String>{});
+  return beta.contains(code);
+});
+
+/// Accès au module Scan de rayon (administrateurs + testeurs autorisés depuis la console).
+final accesScanRayonProvider = FutureProvider<bool>((ref) async {
+  return ref.watch(aAccesFonctionnaliteProvider(FonctionnaliteBeta.scanRayon).future);
+});
+
+/// Accès au bouton d'enregistrement debug « Boîte noire AR » (administrateurs + testeurs choisis).
+final accesBoiteNoireArProvider = FutureProvider<bool>((ref) async {
+  return ref.watch(aAccesFonctionnaliteProvider(FonctionnaliteBeta.boiteNoireAr).future);
+});

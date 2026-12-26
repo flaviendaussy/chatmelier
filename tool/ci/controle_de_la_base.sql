@@ -65,5 +65,20 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                                               OR (tag = 'CHAT_AI' AND message LIKE 'User asked Chatmelier%')
                                                               OR (tag = 'MENU_CHAT' AND message LIKE 'menu-chat answered% — Q : %'))),
   ('envies domaines & appellations',    (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'envies_vins'
-                                          AND column_name IN ('type_envie', 'terroir_id', 'domaine_id', 'pays')) = 4)
+                                          AND column_name IN ('type_envie', 'terroir_id', 'domaine_id', 'pays')) = 4),
+  ('mémoire collective rayons',         to_regclass('public.catalogue_rayons_communautaire') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.catalogue_rayons_communautaire'))
+                                          AND NOT has_table_privilege('anon', 'public.catalogue_rayons_communautaire', 'SELECT')
+                                          AND NOT has_table_privilege('authenticated', 'public.catalogue_rayons_communautaire', 'INSERT')
+                                          AND has_table_privilege('authenticated', 'public.catalogue_rayons_communautaire', 'SELECT')
+                                          AND to_regprocedure('public.rechercher_vin_rayon_par_ean(text)') IS NOT NULL),
+  ('accès anticipés & cache plats',     to_regclass('public.acces_fonctionnalites') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.acces_fonctionnalites'))
+                                          AND NOT has_table_privilege('anon', 'public.acces_fonctionnalites', 'SELECT')
+                                          AND NOT has_table_privilege('authenticated', 'public.acces_fonctionnalites', 'INSERT')
+                                          AND to_regprocedure('public.admin_definir_fonctionnalite(uuid,text,boolean)') IS NOT NULL
+                                          AND to_regclass('public.profils_plats_communautaires') IS NOT NULL
+                                          AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.profils_plats_communautaires'))
+                                          AND NOT has_table_privilege('anon', 'public.profils_plats_communautaires', 'SELECT')
+                                          AND NOT has_table_privilege('authenticated', 'public.profils_plats_communautaires', 'INSERT'))
 ) AS v(point, fait);

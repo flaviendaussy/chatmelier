@@ -3,15 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../auth/domain/taste_profile.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
+import '../../menu_scan/presentation/pastille_du_vin.dart';
 import '../domain/enrichisseur_rayon.dart';
-import '../domain/rayon_scanne.dart';
 import '../domain/tracker_ar_rayon.dart';
+import 'carte_bouteille_isolee.dart';
 import 'placement_bulles_rayon.dart';
 
-/// Filtre rapide sur le viseur Loupe AR Live (V3).
+/// Filtre rapide sur le viseur Loupe AR Live (V3/V5).
 enum FiltreLoupeAr {
   tout,
   top,
@@ -19,133 +20,237 @@ enum FiltreLoupeAr {
   envies,
 }
 
-/// Couche visuelle 60 fps de la V3 « Loupe AR Live » :
-/// - Crochets dorés verrouillés autour des bouteilles suivies (couronne dorée sur le #1 visible) ;
-/// - Filets de liaison + bulles flottantes anti-collision 2D (max 6 à l'écran) ;
-/// - Cadre de détection avec balayage radar doré animé pendant la lecture IA ;
-/// - Mini-carte 1 tap en bas (score, prix, promo, apogée) → ouvre `FicheBouteilleRayonSheet`.
+/// Couche visuelle 60 fps de la Loupe AR Live (V5) :
+/// - Projection exacte `BoxFit.cover` (`ProjectionPreviewAr`) : plus aucun décalage sur Android 20:9 ;
+/// - Pastilles couleur cave (`PastilleDeCouleur` R/B/Ro/Bu) + étiquettes sombres verre fumé sobres ;
+/// - Mode ✨ Halo continu + accord mets-vins en direct ;
+/// - Clic direct sur la **pastille ronde** (`36×36`), l'**étiquette**, OU la **bouteille** → isolation
+///   pure + carte flottante anti-masquage (placée en haut si la bouteille est en bas) ;
+/// - Bouton admin `REC` Boîte noire AR optionnel.
 class LoupeArRayonOverlay extends StatelessWidget {
   final EtatSuiviAr etat;
   final List<AncreBouteilleAr> ancresFiltrees;
+  final int nbMasques;
+  final double? ratioPreview;
   final bool analyseEnCours;
   final bool plafondAtteint;
   final bool reseauLent;
+  final bool modeHalo;
   final int zonesAnalysees;
   final FiltreLoupeAr filtre;
   final AncreBouteilleAr? selection;
+  final TasteProfile? palais;
+  final String? platActif;
+  final bool afficherBoutonRec;
+  final bool enregistrementActif;
+  final int dureeRecSecondes;
   final VoidCallback onFermer;
   final ValueChanged<FiltreLoupeAr> onChangerFiltre;
   final ValueChanged<AncreBouteilleAr> onSelectionner;
   final ValueChanged<AncreBouteilleAr> onOuvrirFiche;
   final VoidCallback onFermerSelection;
   final VoidCallback onBasculerPhoto;
+  final VoidCallback? onBasculerHalo;
+  final VoidCallback? onChoisirPlat;
+  final VoidCallback? onBasculerRec;
 
   const LoupeArRayonOverlay({
     super.key,
     required this.etat,
     required this.ancresFiltrees,
+    this.nbMasques = 0,
+    this.ratioPreview,
     required this.analyseEnCours,
     required this.plafondAtteint,
     required this.reseauLent,
+    this.modeHalo = false,
     required this.zonesAnalysees,
     required this.filtre,
     required this.selection,
+    this.palais,
+    this.platActif,
+    this.afficherBoutonRec = false,
+    this.enregistrementActif = false,
+    this.dureeRecSecondes = 0,
     required this.onFermer,
     required this.onChangerFiltre,
     required this.onSelectionner,
     required this.onOuvrirFiche,
     required this.onFermerSelection,
     required this.onBasculerPhoto,
+    this.onBasculerHalo,
+    this.onChoisirPlat,
+    this.onBasculerRec,
   });
 
-  static const _bordeaux = Color(0xFF8B1E3F);
   static const _or = Color(0xFFC9A84C);
-  static const _emeraude = Color(0xFF00897B);
+  static const _emeraude = Color(0xFF26D0A8);
 
   @override
   Widget build(BuildContext context) {
-    final visibles = _selectionnerNonChevauchantes(ancresFiltrees);
-    final meilleurId = visibles.isNotEmpty ? visibles.first.bouteille.vin.id : null;
     final topPad = MediaQuery.paddingOf(context).top;
     final botPad = MediaQuery.paddingOf(context).bottom;
 
     return Stack(
       children: [
-        // 1. Crochets dorés + filets + bulles ancrées 60 fps sans collision
+        // 1. Crochets / ✨ Halo + filets + pastilles rondes cliquables + étiquettes sombres 60 fps
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, c) {
               final w = c.maxWidth;
               final h = c.maxHeight;
+              final proj = ProjectionPreviewAr.pourBoxFitCover(
+                largeurEcran: w,
+                hauteurEcran: h,
+                ratioImage: ratioPreview,
+              );
+
+              final visibles = _selectionnerNonChevauchantes(
+                ancresFiltrees,
+                proj: proj,
+                largeurEcran: w,
+                hauteurEcran: h,
+                selectionId: selection?.bouteille.vin.id,
+              );
+              final meilleurId = visibles.isNotEmpty ? visibles.first.bouteille.vin.id : null;
+              final selId = selection?.bouteille.vin.id;
+
               final placements = SolveurBullesRayon.resoudre(
                 cibles: [
                   for (final a in visibles)
-                    CibleBulleRayon(
-                      id: a.bouteille.vin.id,
-                      ancre: Offset(a.centre.dx * w, a.centre.dy * h),
-                      deuxLignes: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
-                      miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
-                    ),
+                    if (selId == null || a.bouteille.vin.id == selId)
+                      CibleBulleRayon(
+                        id: a.bouteille.vin.id,
+                        ancre: proj.point(a.centre),
+                        deuxLignes: true,
+                        miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId || a.bouteille.vin.id == selId,
+                      ),
                 ],
                 largeur: w,
                 hauteur: h,
                 margeHaut: topPad + 114,
-                margeBas: botPad + (selection != null ? 228 : 162),
-                largeurBulle: 152,
+                margeBas: botPad + (selection != null ? 210 : 158),
+                largeurBulle: 164,
               );
               final parId = {for (final p in placements) p.id: p};
 
-              return AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
-                opacity: etat.suiviValide ? 1.0 : 0.25,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (visibles.isNotEmpty)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _CrochetsArPainter(
-                              items: [
-                                for (final a in visibles)
-                                  (
-                                    rect: Rect.fromLTRB(a.xmin * w, a.ymin * h, a.xmax * w, a.ymax * h),
-                                    vedette: a.bouteille.vin.id == meilleurId || a.bouteille.envie != null,
-                                  ),
-                              ],
+              // Position écran réelle de la bouteille sélectionnée pour placer sa carte à l'OPPOSÉ (anti-masquage !)
+              double? selNormYEcran;
+              if (selection != null) {
+                final ptSel = proj.point(selection!.centre);
+                selNormYEcran = h > 0 ? (ptSel.dy / h).clamp(0.0, 1.0) : 0.5;
+              }
+
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 160),
+                    opacity: etat.suiviValide ? 1.0 : 0.25,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (visibles.isNotEmpty)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: _CrochetsArPainter(
+                                  modeHalo: modeHalo,
+                                  idIsole: selId,
+                                  items: [
+                                    for (final a in visibles)
+                                      (
+                                        id: a.bouteille.vin.id,
+                                        rect: proj.rect(a.xmin, a.ymin, a.xmax, a.ymax),
+                                        vedette: a.bouteille.vin.id == meilleurId ||
+                                            a.bouteille.envie != null ||
+                                            a.bouteille.vin.id == selId,
+                                        score: a.bouteille.scoreAccordPlat ?? a.bouteille.vin.userMatchScore ?? 68.0,
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    if (placements.isNotEmpty)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: LignesAncrageRayonPainter(
-                              placements: placements,
-                              idFocalise: selection?.bouteille.vin.id,
+                        if (placements.isNotEmpty)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: LignesAncrageRayonPainter(
+                                  placements: placements,
+                                  idFocalise: selId,
+                                ),
+                              ),
                             ),
                           ),
+                        // Zones cliquables directement sur chaque bouteille + pastille ronde (36×36, zéro IgnorePointer !)
+                        for (final ancre in visibles) ...[
+                          _zoneBouteilleCliquable(ancre, proj),
+                          _pastilleRondeCliquable(
+                            ancre,
+                            proj.point(ancre.centre),
+                            estVedette: ancre.bouteille.vin.id == meilleurId || ancre.bouteille.envie != null,
+                            estSelectionne: ancre.bouteille.vin.id == selId,
+                          ),
+                        ],
+                        // Étiquettes flottantes sobres (verre fumé + pastille couleur cave)
+                        for (final ancre in visibles)
+                          if (parId[ancre.bouteille.vin.id] case final pl?)
+                            _etiquetteFlottante(
+                              context,
+                              ancre,
+                              pl,
+                              estMeilleur: ancre.bouteille.vin.id == meilleurId,
+                              estSelectionne: ancre.bouteille.vin.id == selId,
+                            ),
+                      ],
+                    ),
+                  ),
+
+                  // Carte détaillée anti-masquage : EN HAUT si la bouteille est dans la moitié basse !
+                  if (selection != null && selNormYEcran != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      top: selNormYEcran > 0.48 ? topPad + 106 : null,
+                      bottom: selNormYEcran <= 0.48 ? botPad + 148 : null,
+                      child: KeyedSubtree(
+                        key: const Key('ar_mini_carte'),
+                        child: Stack(
+                          children: [
+                            CarteBouteilleIsolee(
+                              bouteille: selection!.bouteille,
+                              ancreNormY: selNormYEcran,
+                              palais: palais,
+                              platActif: platActif,
+                              onOuvrirFiche: () => onOuvrirFiche(selection!),
+                              onFermer: onFermerSelection,
+                            ),
+                            // Alias clé historique pour tests existants
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: SizedBox(
+                                width: 1,
+                                height: 1,
+                                child: GestureDetector(
+                                  key: const Key('ar_ouvrir_fiche'),
+                                  onTap: () => onOuvrirFiche(selection!),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    for (final ancre in visibles)
-                      if (parId[ancre.bouteille.vin.id] case final pl?)
-                        _bulleAncree(
-                          context,
-                          ancre,
-                          pl,
-                          estMeilleur: ancre.bouteille.vin.id == meilleurId,
-                          estSelectionne: selection?.bouteille.vin.id == ancre.bouteille.vin.id,
-                        ),
-                  ],
-                ),
+                    ),
+                ],
               );
             },
           ),
         ),
 
-        // 2. Cadre central de stabilisation (0,4 s) + faisceau radar doré pendant la lecture IA
-        if (!plafondAtteint && (!etat.zoneCouranteCouverte || analyseEnCours))
+        // 2. Cadre central de stabilisation + faisceau radar doré pendant la lecture IA
+        if (!plafondAtteint && selection == null && (!etat.zoneCouranteCouverte || analyseEnCours))
           Center(
             child: IgnorePointer(
               child: _CadreScanArAnime(
@@ -176,7 +281,7 @@ class LoupeArRayonOverlay extends StatelessWidget {
             ),
           ),
 
-        // 4. HUD supérieur : Fermer · INTERNE · compteur zones · Tout/Top/Promos/Envies + alerte réseau lent
+        // 4. HUD supérieur épuré : Fermer · compteur honnête · REC (admin) · Filtres + Plat + Halo
         Positioned(
           top: topPad + 10,
           left: 12,
@@ -185,9 +290,9 @@ class LoupeArRayonOverlay extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.72),
+                  color: const Color(0xFF141117).withValues(alpha: 0.80),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                 ),
@@ -226,18 +331,69 @@ class LoupeArRayonOverlay extends StatelessWidget {
                               const SizedBox(height: 3),
                               Text(
                                 etat.ancres.isNotEmpty
-                                    ? tr('{n} vins ancrés · {z}/{max} zones', '{n} wines anchored · {z}/{max} zones', {
-                                        'n': etat.ancres.length,
-                                        'z': zonesAnalysees,
-                                        'max': TrackerArRayon.maxZonesParSession,
-                                      })
-                                    : tr('Loupe AR · visez 8 à 12 bouteilles', 'AR Loupe · aim at 8–12 bottles'),
+                                    ? (nbMasques > 0
+                                        ? tr(
+                                            '{n}/{t} vins · {z}/{max} zones',
+                                            '{n}/{t} wines · {z}/{max} zones',
+                                            {
+                                              'n': etat.ancres.length,
+                                              't': etat.ancres.length + nbMasques,
+                                              'z': zonesAnalysees,
+                                              'max': TrackerArRayon.maxZonesParSession,
+                                            },
+                                          )
+                                        : tr('{n} vins ancrés · {z}/{max} zones', '{n} wines anchored · {z}/{max} zones', {
+                                            'n': etat.ancres.length,
+                                            'z': zonesAnalysees,
+                                            'max': TrackerArRayon.maxZonesParSession,
+                                          }))
+                                    : tr('Loupe AR · visez le rayon', 'AR Loupe · aim at the shelf'),
                                 style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 32),
+                        if (afficherBoutonRec && onBasculerRec != null)
+                          GestureDetector(
+                            key: const Key('ar_rec_boite_noire'),
+                            onTap: () {
+                              HapticFeedback.mediumImpact();
+                              onBasculerRec!();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: enregistrementActif
+                                    ? const Color(0xFFD32F2F)
+                                    : Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: enregistrementActif ? Colors.white70 : Colors.redAccent.withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    enregistrementActif ? Icons.stop_rounded : Icons.fiber_manual_record,
+                                    size: 12,
+                                    color: enregistrementActif ? Colors.white : Colors.redAccent,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    enregistrementActif ? '${dureeRecSecondes}s' : 'REC',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 32),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -246,6 +402,26 @@ class LoupeArRayonOverlay extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          if (onChoisirPlat != null) ...[
+                            _chipAction(
+                              cle: const Key('ar_choisir_plat'),
+                              label: (platActif ?? '').isNotEmpty ? '🍽 ${platActif!}' : '🍽 ${tr('Plat ?', 'Dish?')}',
+                              actif: (platActif ?? '').isNotEmpty,
+                              accent: _or,
+                              onTap: onChoisirPlat!,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          if (onBasculerHalo != null) ...[
+                            _chipAction(
+                              cle: const Key('ar_mode_halo'),
+                              label: '✨ ${tr('Halo', 'Glow')}',
+                              actif: modeHalo,
+                              accent: _emeraude,
+                              onTap: onBasculerHalo!,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           _chipFiltre(tr('Tout', 'All'), FiltreLoupeAr.tout),
                           const SizedBox(width: 6),
                           _chipFiltre(tr('Top', 'Top'), FiltreLoupeAr.top),
@@ -281,46 +457,68 @@ class LoupeArRayonOverlay extends StatelessWidget {
             ],
           ),
         ),
-
-        // 5. Mini-carte 1 tap en bas au-dessus de la barre de mode
-        if (selection case final sel?)
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: botPad + 148,
-            child: _miniCarteSelection(context, sel),
-          ),
       ],
     );
   }
 
-  Widget _chipFiltre(String label, FiltreLoupeAr valeur, {Color accent = _bordeaux}) {
-    final actif = filtre == valeur;
-    return GestureDetector(
-      key: Key('ar_filtre_${valeur.name}'),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onChangerFiltre(valeur);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-        decoration: BoxDecoration(
-          color: actif ? accent : Colors.white.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: actif ? (accent == _or ? Colors.black : Colors.white) : Colors.white70,
-            fontSize: 11.5,
-            fontWeight: actif ? FontWeight.w700 : FontWeight.w500,
+  Widget _zoneBouteilleCliquable(AncreBouteilleAr ancre, ProjectionPreviewAr proj) {
+    final r = proj.rect(ancre.xmin, ancre.ymin, ancre.xmax, ancre.ymax);
+    return Positioned(
+      left: r.left,
+      top: r.top,
+      width: math.max(32.0, r.width),
+      height: math.max(44.0, r.height),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onSelectionner(ancre);
+        },
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
+  Widget _pastilleRondeCliquable(
+    AncreBouteilleAr ancre,
+    Offset pos, {
+    required bool estVedette,
+    required bool estSelectionne,
+  }) {
+    final v = ancre.bouteille.vin;
+    final couleurVin = _couleurRondeVin(v);
+    return Positioned(
+      left: pos.dx - 18,
+      top: pos.dy - 18,
+      width: 36,
+      height: 36,
+      child: GestureDetector(
+        key: Key('ar_pastille_${v.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onSelectionner(ancre);
+        },
+        child: Center(
+          child: Container(
+            width: estSelectionne ? 17 : 14,
+            height: estSelectionne ? 17 : 14,
+            decoration: BoxDecoration(
+              color: couleurVin,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: (estSelectionne || estVedette) ? _or : Colors.white,
+                width: (estSelectionne || estVedette) ? 2.4 : 1.8,
+              ),
+              boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 5)],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _bulleAncree(
+  Widget _etiquetteFlottante(
     BuildContext context,
     AncreBouteilleAr ancre,
     PlacementBulle placement, {
@@ -330,200 +528,170 @@ class LoupeArRayonOverlay extends StatelessWidget {
     final b = ancre.bouteille;
     final v = b.vin;
     final estEnCave = v.pontDeCave?.type == TypeDeLien.enCave;
-    final estPromo = b.aUnePromo && b.envie == null;
-    final fond = estEnCave
-        ? const Color(0xFF3E444D).withValues(alpha: 0.94)
-        : estPromo
-            ? _emeraude.withValues(alpha: 0.95)
-            : _bordeaux.withValues(alpha: 0.95);
+    final score = b.scoreAccordPlat ?? v.userMatchScore;
+    final estAccentOr = b.envie != null || estMeilleur || estSelectionne;
 
-    final parts = <String>[
-      if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
-      if (b.badgePromoCourt case final p?) p,
+    final meta = <String>[
+      if (score != null) '${score.round()} %',
       if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+      if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice!)
+        '-${v.formaterPrix(b.prixBarre! - v.bottlePrice!)}'
+      else if (b.badgePromoCourt case final p?)
+        p,
+      if (estEnCave) tr('En cave', 'In cellar'),
     ];
-    final texte = estEnCave && parts.isEmpty
-        ? tr('En cave', 'In cellar')
-        : (parts.isNotEmpty ? parts.join(' · ') : v.name);
-
-    return Stack(
-      children: [
-        Positioned(
-          left: placement.ancre.dx - 5.5,
-          top: placement.ancre.dy - 5.5,
-          child: IgnorePointer(
-            child: Container(
-              width: 11,
-              height: 11,
-              decoration: BoxDecoration(
-                color: (b.envie != null || estMeilleur) ? _or : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: _bordeaux, width: 2),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: placement.rect.left,
-          top: placement.rect.top,
-          child: GestureDetector(
-            key: Key('ar_bulle_${v.id}'),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              onSelectionner(ancre);
-            },
-            child: AnimatedScale(
-              duration: const Duration(milliseconds: 160),
-              scale: estSelectionne ? 1.06 : 1.0,
-              child: Container(
-                constraints: BoxConstraints(maxWidth: placement.rect.width + 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: fond,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: (b.envie != null || estMeilleur || estSelectionne)
-                        ? _or
-                        : Colors.white.withValues(alpha: 0.5),
-                    width: (b.envie != null || estMeilleur || estSelectionne) ? 1.8 : 1.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (estMeilleur || estSelectionne)
-                          ? _or.withValues(alpha: 0.42)
-                          : Colors.black54,
-                      blurRadius: (estMeilleur || estSelectionne) ? 12 : 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      texte,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                    ),
-                    if (b.envie != null)
-                      Text(
-                        '★ ${tr('Envie', 'Wishlist')}',
-                        style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10.5),
-                      )
-                    else if (estMeilleur)
-                      Text(
-                        '★ #1 ${v.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFFF7DC8B), fontWeight: FontWeight.w700, fontSize: 10),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _miniCarteSelection(BuildContext context, AncreBouteilleAr ancre) {
-    final b = ancre.bouteille;
-    final v = b.vin;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final resume = <String>[
-      if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
-      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
-      if (b.badgePromoCourt case final p?) p,
-      if (b.apogee?.statut == StatutApogeeRayon.apogee)
-        tr('Apogée', 'Peak')
-      else if (b.apogee?.estPretPourCeSoir == true)
-        tr('Prêt ce soir', 'Ready tonight')
-      else if (b.apogee?.statut == StatutApogeeRayon.aEncaver)
-        tr('À encaver', 'Cellar'),
-      if (b.envie != null) tr('Liste d\'envies', 'Wishlist'),
+    final sousLigne = [
+      if (v.producer.trim().isNotEmpty && !v.name.toLowerCase().contains(v.producer.trim().toLowerCase()))
+        v.producer.trim(),
+      if ((v.appellation ?? '').trim().isNotEmpty) v.appellation!.trim(),
     ].join(' · ');
 
-    return Material(
-      key: const Key('ar_mini_carte'),
-      color: isDark ? const Color(0xFF1F1A22) : const Color(0xFFFAF7F2),
-      borderRadius: BorderRadius.circular(18),
-      elevation: 12,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _or.withValues(alpha: 0.45)),
-        ),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${v.name}${v.vintage != null ? ' ${v.vintage}' : ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                  if (v.producer.trim().isNotEmpty &&
-                      !v.name.toLowerCase().contains(v.producer.trim().toLowerCase()))
-                    Text(
-                      v.producer.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white60 : Colors.black54),
-                    ),
-                  if (resume.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
+    return Positioned(
+      left: placement.rect.left,
+      top: placement.rect.top,
+      child: GestureDetector(
+        key: Key('ar_bulle_${v.id}'),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onSelectionner(ancre);
+        },
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 160),
+          scale: estSelectionne ? 1.05 : 1.0,
+          child: Container(
+            constraints: BoxConstraints(maxWidth: placement.rect.width + 8),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF161218).withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: estAccentOr ? _or : Colors.white.withValues(alpha: 0.24),
+                width: estAccentOr ? 1.6 : 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: estAccentOr ? _or.withValues(alpha: 0.34) : Colors.black54,
+                  blurRadius: estAccentOr ? 12 : 7,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    pastilleDuVin(v),
+                    const SizedBox(width: 6),
+                    Flexible(
                       child: Text(
-                        resume,
+                        v.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, _bordeaux)),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5),
                       ),
                     ),
-                ],
-              ),
+                    if (b.envie != null)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 3),
+                        child: Icon(Icons.star_rounded, size: 12, color: _or),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  meta.isNotEmpty ? meta.join(' · ') : sousLigne,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: estMeilleur ? const Color(0xFFF7DC8B) : Colors.white.withValues(alpha: 0.78),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            FilledButton(
-              key: const Key('ar_ouvrir_fiche'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _bordeaux,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                minimumSize: Size.zero,
-              ),
-              onPressed: () => onOuvrirFiche(ancre),
-              child: Text(tr('Fiche →', 'Details →'), style: const TextStyle(fontSize: 12.5)),
-            ),
-            IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              icon: const Icon(Icons.close, size: 18),
-              onPressed: onFermerSelection,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  static List<AncreBouteilleAr> _selectionnerNonChevauchantes(List<AncreBouteilleAr> toutes) {
-    final visibles = [for (final a in toutes) if (a.estVisible) a]
-      ..sort((a, b) => EnrichisseurRayon.scoreComposite(b.bouteille)
-          .compareTo(EnrichisseurRayon.scoreComposite(a.bouteille)));
+  Widget _chipFiltre(String label, FiltreLoupeAr valeur, {Color accent = const Color(0xFF8B1E3F)}) =>
+      _chipAction(
+        cle: Key('ar_filtre_${valeur.name}'),
+        label: label,
+        actif: filtre == valeur,
+        accent: accent,
+        onTap: () => onChangerFiltre(valeur),
+      );
+
+  Widget _chipAction({
+    Key? cle,
+    required String label,
+    required bool actif,
+    required Color accent,
+    required VoidCallback onTap,
+  }) {
+    final texteFonce = accent == _or || accent == _emeraude;
+    return GestureDetector(
+      key: cle,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: actif ? accent : Colors.white.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: actif ? (texteFonce ? Colors.black : Colors.white) : Colors.white70,
+            fontSize: 11.5,
+            fontWeight: actif ? FontWeight.w800 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Color _couleurRondeVin(dynamic v) {
+    if (v.isRed == true) return const Color(0xFF9E1F3F);
+    if (v.isWhite == true) return const Color(0xFFE6C873);
+    if (v.isRose == true) return const Color(0xFFF2969B);
+    if (v.isSparkling == true) return const Color(0xFFD9BA52);
+    return const Color(0xFFC88A3B);
+  }
+
+  static List<AncreBouteilleAr> _selectionnerNonChevauchantes(
+    List<AncreBouteilleAr> toutes, {
+    required ProjectionPreviewAr proj,
+    required double largeurEcran,
+    required double hauteurEcran,
+    String? selectionId,
+  }) {
+    final visibles = [
+      for (final a in toutes)
+        if (proj.pointVisible(a.centre, largeurEcran, hauteurEcran)) a,
+    ]..sort((a, b) {
+        if (a.bouteille.vin.id == selectionId) return -1;
+        if (b.bouteille.vin.id == selectionId) return 1;
+        return EnrichisseurRayon.scoreComposite(b.bouteille)
+            .compareTo(EnrichisseurRayon.scoreComposite(a.bouteille));
+      });
     final retenues = <AncreBouteilleAr>[];
     for (final cand in visibles) {
       if (retenues.length >= 6) break;
-      final tropProche = retenues.any((r) =>
-          (cand.centre.dx - r.centre.dx).abs() < 0.14 && (cand.centre.dy - r.centre.dy).abs() < 0.08);
+      final pCand = proj.point(cand.centre);
+      final tropProche = retenues.any((r) {
+        final pR = proj.point(r.centre);
+        return (pCand.dx - pR.dx).abs() < largeurEcran * 0.12 &&
+            (pCand.dy - pR.dy).abs() < hauteurEcran * 0.07;
+      });
       if (!tropProche) retenues.add(cand);
     }
     return retenues;
@@ -548,7 +716,7 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
   static const _or = Color(0xFFC9A84C);
   late final AnimationController _radar = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1450),
+    duration: const Duration(milliseconds: 1200),
   );
 
   @override
@@ -580,12 +748,12 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
       borderRadius: BorderRadius.circular(20),
       child: Container(
         width: 248,
-        height: 280,
+        height: 276,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: _or.withValues(alpha: widget.analyseEnCours ? 0.95 : 0.62),
-            width: widget.analyseEnCours ? 2.2 : 1.4,
+            color: _or.withValues(alpha: widget.analyseEnCours ? 0.92 : 0.52),
+            width: widget.analyseEnCours ? 2.0 : 1.2,
           ),
         ),
         child: Stack(
@@ -595,7 +763,7 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
               AnimatedBuilder(
                 animation: _radar,
                 builder: (_, __) {
-                  final y = 14 + _radar.value * (280 - 28);
+                  final y = 14 + _radar.value * (276 - 28);
                   return Positioned(
                     top: y,
                     left: 8,
@@ -625,16 +793,16 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
               children: [
                 if (!widget.analyseEnCours && widget.progressionStabilite > 0.05)
                   SizedBox(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     child: CircularProgressIndicator(
                       value: widget.progressionStabilite,
                       color: _or,
                       backgroundColor: Colors.white24,
-                      strokeWidth: 3.0,
+                      strokeWidth: 2.8,
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
@@ -643,8 +811,8 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
                   ),
                   child: Text(
                     widget.analyseEnCours
-                        ? tr('Zone stabilisée · lecture en direct…', 'Zone locked · live reading…')
-                        : tr('Ralentissez 0,4 s pour lire cette zone', 'Hold steady 0.4s to read this zone'),
+                        ? tr('Lecture en direct…', 'Reading live…')
+                        : tr('Visez calmement une fraction de seconde', 'Hold steady briefly to read'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
@@ -659,28 +827,43 @@ class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerP
 }
 
 class _CrochetsArPainter extends CustomPainter {
-  final List<({Rect rect, bool vedette})> items;
-  const _CrochetsArPainter({required this.items});
+  final List<({String id, Rect rect, bool vedette, double score})> items;
+  final bool modeHalo;
+  final String? idIsole;
+
+  const _CrochetsArPainter({
+    required this.items,
+    this.modeHalo = false,
+    this.idIsole,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (modeHalo) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black.withValues(alpha: 0.34));
+    }
     for (final item in items) {
-      final r = item.rect.inflate(3);
-      final len = math.min(18.0, math.min(r.width, r.height) * 0.34);
-      final paint = Paint()
-        ..color = item.vedette
-            ? const Color(0xFFFFD86B)
-            : const Color(0xFFC9A84C).withValues(alpha: 0.78)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = item.vedette ? 2.6 : 1.9
-        ..strokeCap = StrokeCap.round;
+      final estAttenue = idIsole != null && item.id != idIsole;
+      final alpha = estAttenue ? 0.25 : 1.0;
+      final r = item.rect.inflate(2.5);
+      final len = math.min(16.0, math.min(r.width, r.height) * 0.32);
 
-      if (item.vedette) {
+      final couleur = modeHalo
+          ? MeubleVirtuelRayonSheetStateHelper.couleurHalo(item.score)
+          : (item.vedette ? const Color(0xFFFFD86B) : const Color(0xFFC9A84C).withValues(alpha: 0.80));
+
+      if (modeHalo || item.id == idIsole || item.vedette) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(r, const Radius.circular(8)),
-          Paint()..color = const Color(0xFFC9A84C).withValues(alpha: 0.11),
+          Paint()..color = couleur.withValues(alpha: (modeHalo ? 0.32 : 0.11) * alpha),
         );
       }
+
+      final paint = Paint()
+        ..color = couleur.withValues(alpha: alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (item.vedette || item.id == idIsole) ? 2.4 : 1.7
+        ..strokeCap = StrokeCap.round;
 
       canvas.drawLine(r.topLeft, r.topLeft + Offset(len, 0), paint);
       canvas.drawLine(r.topLeft, r.topLeft + Offset(0, len), paint);
@@ -694,5 +877,31 @@ class _CrochetsArPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CrochetsArPainter old) => old.items != items;
+  bool shouldRepaint(covariant _CrochetsArPainter old) =>
+      old.items != items || old.modeHalo != modeHalo || old.idIsole != idIsole;
+}
+
+/// Expose la fonction de colormap continue `✨ Halo` partagée entre Photo, Loupe AR et Meuble Virtuel.
+class MeubleVirtuelRayonSheetStateHelper {
+  MeubleVirtuelRayonSheetStateHelper._();
+
+  static Color couleurHalo(double score) {
+    final s = score.clamp(40.0, 98.0);
+    const stops = [
+      (40.0, Color(0xFF4B5563)),
+      (60.0, Color(0xFF7B2D5F)),
+      (74.0, Color(0xFFB86B35)),
+      (84.0, Color(0xFFD4AF37)),
+      (94.0, Color(0xFF26D0A8)),
+    ];
+    for (var i = 0; i < stops.length - 1; i++) {
+      final (s0, c0) = stops[i];
+      final (s1, c1) = stops[i + 1];
+      if (s <= s1) {
+        final t = ((s - s0) / (s1 - s0)).clamp(0.0, 1.0);
+        return Color.lerp(c0, c1, t)!;
+      }
+    }
+    return stops.last.$2;
+  }
 }

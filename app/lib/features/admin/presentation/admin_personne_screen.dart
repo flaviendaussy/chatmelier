@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/providers/auth_provider.dart';
 import '../data/admin_personnes_service.dart';
 import '../domain/admin_personnes.dart';
 import '../domain/console_fondateur.dart';
@@ -55,6 +56,7 @@ class AdminPersonneScreen extends ConsumerWidget {
           children: [
             const BandeauModeTest(),
             _EnTete(personne: p),
+            _AccesBetaPersonne(personne: p),
             const Divider(height: 1),
             Expanded(
               child: TabBarView(
@@ -253,6 +255,101 @@ class _Conversations extends ConsumerWidget {
             );
           },
         );
+  }
+}
+
+class _AccesBetaPersonne extends ConsumerStatefulWidget {
+  final Personne personne;
+  const _AccesBetaPersonne({required this.personne});
+
+  @override
+  ConsumerState<_AccesBetaPersonne> createState() => _AccesBetaPersonneState();
+}
+
+class _AccesBetaPersonneState extends ConsumerState<_AccesBetaPersonne> {
+  final Set<String> _enCours = <String>{};
+
+  Future<void> _basculer(String code, String titre, bool actif) async {
+    if (_enCours.contains(code)) return;
+    setState(() => _enCours.add(code));
+    try {
+      await ref.read(adminPersonnesServiceProvider).definirFonctionnalite(
+            widget.personne.userId,
+            code,
+            actif: actif,
+          );
+      ref.invalidate(adminFonctionnalitesPersonneProvider(widget.personne.userId));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            actif
+                ? '$titre offert à ${widget.personne.prenom}.'
+                : '$titre retiré à ${widget.personne.prenom}.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible de modifier l\'accès : $e'),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _enCours.remove(code));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final acces = ref.watch(adminFonctionnalitesPersonneProvider(widget.personne.userId));
+    final actifs = acces.valueOrNull ?? const <String>{};
+    final nbActifs = actifs.length;
+
+    return ExpansionTile(
+      key: const Key('admin_acces_beta_tile'),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      dense: true,
+      leading: Icon(
+        Icons.science_outlined,
+        size: 19,
+        color: nbActifs > 0 ? const Color(0xFFC9A84C) : Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      title: Text(
+        nbActifs > 0 ? 'Accès anticipés ($nbActifs actif${nbActifs > 1 ? 's' : ''})' : 'Accès anticipés (bêta)',
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      subtitle: const Text(
+        'Offrir ou retirer des fonctionnalités en avant-première',
+        style: TextStyle(fontSize: 11.5),
+      ),
+      children: [
+        if (acces.hasError)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Migration des accès anticipés non appliquée ou indisponible.',
+              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.error),
+            ),
+          )
+        else
+          for (final f in FonctionnaliteBeta.toutes)
+            SwitchListTile.adaptive(
+              key: Key('admin_beta_${f.code}'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(f.titre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(f.description, style: const TextStyle(fontSize: 11.5)),
+              value: actifs.contains(f.code),
+              onChanged: (acces.isLoading || _enCours.contains(f.code))
+                  ? null
+                  : (v) => _basculer(f.code, f.titre, v),
+            ),
+      ],
+    );
   }
 }
 

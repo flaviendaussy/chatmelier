@@ -183,14 +183,34 @@ class TuileurPhotoRayon {
   static List<BouteilleEnRayon> dedupliquer(List<BouteilleEnRayon> brutes) {
     final retenues = <BouteilleEnRayon>[];
     for (final candidate in brutes) {
-      final indexExistant = retenues.indexWhere((e) => _estDoublon(e, candidate));
+      final candidateSerree = candidate.boite != null
+          ? candidate.copyWith(boite: serrerBoiteUneBouteille(candidate.boite!))
+          : candidate;
+      final indexExistant = retenues.indexWhere((e) => _estDoublon(e, candidateSerree));
       if (indexExistant == -1) {
-        retenues.add(candidate);
+        retenues.add(candidateSerree);
       } else {
-        retenues[indexExistant] = _fusionner(retenues[indexExistant], candidate);
+        retenues[indexExistant] = _fusionner(retenues[indexExistant], candidateSerree);
       }
     }
     return retenues;
+  }
+
+  /// Empêche une boîte trop large (ex. 3–4 facings fusionnés par l'IA) d'englober des vins voisins :
+  /// recentre la largeur autour d'une seule bouteille réaliste tout en gardant la hauteur exacte.
+  static BoiteBouteille serrerBoiteUneBouteille(BoiteBouteille b) {
+    final w = b.largeur;
+    final h = b.hauteur;
+    final maxW = math.min(0.18, math.max(0.085, h * 0.52));
+    if (w <= maxW) return b;
+    final cx = (b.xmin + b.xmax) / 2;
+    final demi = maxW / 2;
+    return BoiteBouteille(
+      ymin: b.ymin,
+      xmin: (cx - demi).clamp(0.0, 1.0 - maxW).toDouble(),
+      ymax: b.ymax,
+      xmax: (cx + demi).clamp(maxW, 1.0).toDouble(),
+    );
   }
 
   static bool _estDoublon(BouteilleEnRayon a, BouteilleEnRayon b) {
@@ -236,8 +256,8 @@ class TuileurPhotoRayon {
     final chevauchementBande = memePhoto && a.boite != null && b.boite != null && a.boite!.iou(b.boite!) >= 0.22;
 
     final boiteFusionnee = memePhoto && a.boite != null && b.boite != null
-        ? (chevauchementBande ? base.boite : a.boite!.unir(b.boite!))
-        : (base.boite ?? autre.boite);
+        ? serrerBoiteUneBouteille(base.boite!)
+        : (base.boite != null ? serrerBoiteUneBouteille(base.boite!) : autre.boite);
 
     final facings = chevauchementBande
         ? math.max(a.nbFacings, b.nbFacings)
@@ -250,6 +270,10 @@ class TuileurPhotoRayon {
       mentionPromo: base.mentionPromo ?? autre.mentionPromo,
       nbFacings: facings,
       estMarqueDistributeur: base.estMarqueDistributeur || autre.estMarqueDistributeur,
+      cleVin: base.cleVin ?? autre.cleVin,
+      prixConstateMedian: base.prixConstateMedian ?? autre.prixConstateMedian,
+      prixConstateMin: base.prixConstateMin ?? autre.prixConstateMin,
+      nbObservationsComm: base.nbObservationsComm ?? autre.nbObservationsComm,
     );
   }
 

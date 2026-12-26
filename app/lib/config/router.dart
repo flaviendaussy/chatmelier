@@ -43,6 +43,7 @@ import '../features/menu_scan/domain/menu_wine.dart';
 import '../features/menu_scan/presentation/menu_photo_capture_screen.dart';
 import '../features/menu_scan/presentation/enriched_menu_screen.dart';
 import '../features/menu_scan/presentation/menu_table_consensus_guest_screen.dart';
+import '../features/rayon_scan/data/rayon_scan_service.dart';
 import '../features/rayon_scan/domain/rayon_scanne.dart';
 import '../features/rayon_scan/presentation/rayon_augmente_screen.dart';
 import '../features/rayon_scan/presentation/rayon_capture_screen.dart';
@@ -312,6 +313,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           Widget ecran;
           if (extra is RayonScanne) {
             ecran = RayonAugmenteScreen(rayon: extra);
+          } else if (extra is ({RayonScanne rayon, Stream<EvenementFluxRayon>? flux})) {
+            ecran = RayonAugmenteScreen(rayon: extra.rayon, fluxEnCours: extra.flux);
           } else if (extra is Map) {
             try {
               ecran = RayonAugmenteScreen(rayon: RayonScanne.fromJson(carteDepuisExtra(extra)));
@@ -547,16 +550,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// Garde d'accès interne pour le module supermarché (V1/V2/V3) : seul un compte administrateur
-/// (`profiles.is_admin`) peut ouvrir ces écrans tant que la fonction est en essai privé.
+/// Garde d'accès pour le module supermarché : ouvert aux comptes administrateurs
+/// (`profiles.is_admin`) et aux testeurs à qui un admin a offert `scan_rayon`.
 class _GardeAdminRayon extends ConsumerWidget {
   final Widget enfant;
   const _GardeAdminRayon({required this.enfant});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final admin = ref.watch(isAdminProvider);
-    return admin.when(
+    final autorise = ref.watch(accesScanRayonProvider);
+    return autorise.when(
       data: (ok) => ok ? enfant : const CeSoirScreen(),
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, __) => const CeSoirScreen(),

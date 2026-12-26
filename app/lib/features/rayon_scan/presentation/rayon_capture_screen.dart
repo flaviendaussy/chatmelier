@@ -762,79 +762,16 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   }
 
   Future<void> _editerRepasEtBudget() async {
-    final ctrl = TextEditingController(text: _plat ?? '');
-    double? budgetLocal = _budgetMax;
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     final res = await showModalBottomSheet<({String? plat, double? budget})>(
       context: context,
       isScrollControlled: true,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setModal) => Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(c).bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                tr('Repas & budget (optionnel)', 'Meal & budget (optional)'),
-                style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: ctrl,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: tr('Quel plat ce soir ?', 'What\'s for dinner?'),
-                  hintText: tr('ex. Poulet rôti, côte de bœuf, raclette…', 'e.g. Roast chicken, steak, fish…'),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final cat in FoodPairingEngine.categories)
-                    ActionChip(
-                      label: Text(FoodPairingEngine.libelle(cat, isFr: isFr), style: const TextStyle(fontSize: 12)),
-                      onPressed: () => ctrl.text = FoodPairingEngine.libelle(cat, isFr: isFr),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(tr('Budget max par bouteille', 'Max budget per bottle'), style: Theme.of(c).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  ChoiceChip(
-                    label: Text(tr('Tous', 'Any')),
-                    selected: budgetLocal == null,
-                    onSelected: (_) => setModal(() => budgetLocal = null),
-                  ),
-                  for (final b in [10.0, 15.0, 20.0, 30.0])
-                    ChoiceChip(
-                      label: Text('< ${b.round()} €'),
-                      selected: budgetLocal == b,
-                      onSelected: (_) => setModal(() => budgetLocal = b),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, (
-                  plat: ctrl.text.trim().isEmpty ? null : ctrl.text.trim(),
-                  budget: budgetLocal,
-                )),
-                child: Text(tr('Valider', 'Apply')),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _FeuilleRepasBudgetRayon(
+        platInitial: _plat,
+        budgetInitial: _budgetMax,
+        isFr: isFr,
       ),
     );
-    ctrl.dispose();
     if (!mounted || res == null) return;
     setState(() {
       _plat = res.plat;
@@ -1704,6 +1641,99 @@ class _EcranAnalyseLaserState extends State<_EcranAnalyseLaser> with SingleTicke
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeuilleRepasBudgetRayon extends StatefulWidget {
+  final String? platInitial;
+  final double? budgetInitial;
+  final bool isFr;
+
+  const _FeuilleRepasBudgetRayon({
+    required this.platInitial,
+    required this.budgetInitial,
+    required this.isFr,
+  });
+
+  @override
+  State<_FeuilleRepasBudgetRayon> createState() => _FeuilleRepasBudgetRayonState();
+}
+
+class _FeuilleRepasBudgetRayonState extends State<_FeuilleRepasBudgetRayon> {
+  late final TextEditingController _ctrl = TextEditingController(text: widget.platInitial ?? '');
+  late double? _budgetLocal = widget.budgetInitial;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Repas & budget (optionnel)', 'Meal & budget (optional)'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _ctrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: tr('Quel plat ce soir ?', 'What\'s for dinner?'),
+              hintText: tr('ex. Poulet rôti, côte de bœuf, raclette…', 'e.g. Roast chicken, steak, fish…'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final cat in FoodPairingEngine.categories)
+                ActionChip(
+                  label: Text(FoodPairingEngine.libelle(cat, isFr: widget.isFr), style: const TextStyle(fontSize: 12)),
+                  onPressed: () => _ctrl.text = FoodPairingEngine.libelle(cat, isFr: widget.isFr),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(tr('Budget max par bouteille', 'Max budget per bottle'), style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: [
+              ChoiceChip(
+                label: Text(tr('Tous', 'Any')),
+                selected: _budgetLocal == null,
+                onSelected: (_) => setState(() => _budgetLocal = null),
+              ),
+              for (final b in [10.0, 15.0, 20.0, 30.0])
+                ChoiceChip(
+                  label: Text('< ${b.round()} €'),
+                  selected: _budgetLocal == b,
+                  onSelected: (_) => setState(() => _budgetLocal = b),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, (
+              plat: _ctrl.text.trim().isEmpty ? null : _ctrl.text.trim(),
+              budget: _budgetLocal,
+            )),
+            child: Text(tr('Valider', 'Apply')),
           ),
         ],
       ),

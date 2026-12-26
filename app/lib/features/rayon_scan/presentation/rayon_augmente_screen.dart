@@ -950,65 +950,12 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   }
 
   Future<void> _choisirPlat() async {
-    final ctrl = TextEditingController(text: _plat ?? '');
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     final res = await showModalBottomSheet<String?>(
       context: context,
       isScrollControlled: true,
-      builder: (c) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(c).bottom + 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              tr('Quel repas ce soir ?', 'What\'s for dinner?'),
-              style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ctrl,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText: tr('ex. Poulet rôti, raclette, saumon…', 'e.g. Roast chicken, steak, salmon…'),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                isDense: true,
-              ),
-              onSubmitted: (v) => Navigator.pop(c, v.trim()),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final cat in FoodPairingEngine.categories)
-                  ActionChip(
-                    label: Text(FoodPairingEngine.libelle(cat, isFr: isFr), style: const TextStyle(fontSize: 12)),
-                    onPressed: () => Navigator.pop(c, FoodPairingEngine.libelle(cat, isFr: isFr)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if ((_plat ?? '').isNotEmpty)
-                  TextButton(
-                    onPressed: () => Navigator.pop(c, ''),
-                    child: Text(tr('Effacer', 'Clear')),
-                  ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () => Navigator.pop(c, ctrl.text.trim()),
-                  child: Text(tr('Appliquer', 'Apply')),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _FeuilleChoixPlatRayon(platInitial: _plat, isFr: isFr),
     );
-    ctrl.dispose();
     if (!mounted || res == null) return;
     setState(() {
       _plat = res.isEmpty ? null : res;
@@ -1411,4 +1358,80 @@ class _VoileProjecteurPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VoileProjecteurPainter old) =>
       old.boites != boites || old.boiteFocalisee != boiteFocalisee;
+}
+
+class _FeuilleChoixPlatRayon extends StatefulWidget {
+  final String? platInitial;
+  final bool isFr;
+
+  const _FeuilleChoixPlatRayon({required this.platInitial, required this.isFr});
+
+  @override
+  State<_FeuilleChoixPlatRayon> createState() => _FeuilleChoixPlatRayonState();
+}
+
+class _FeuilleChoixPlatRayonState extends State<_FeuilleChoixPlatRayon> {
+  late final TextEditingController _ctrl = TextEditingController(text: widget.platInitial ?? '');
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Quel repas ce soir ?', 'What\'s for dinner?'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _ctrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: tr('ex. Poulet rôti, raclette, saumon…', 'e.g. Roast chicken, steak, salmon…'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              isDense: true,
+            ),
+            onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final cat in FoodPairingEngine.categories)
+                ActionChip(
+                  label: Text(FoodPairingEngine.libelle(cat, isFr: widget.isFr), style: const TextStyle(fontSize: 12)),
+                  onPressed: () => Navigator.pop(context, FoodPairingEngine.libelle(cat, isFr: widget.isFr)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if ((widget.platInitial ?? '').isNotEmpty)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, ''),
+                  child: Text(tr('Effacer', 'Clear')),
+                ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
+                child: Text(tr('Appliquer', 'Apply')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

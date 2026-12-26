@@ -27,6 +27,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Puissant, profond et floral à la fois ; évolue vers la truffe, le cuir noble, le tabac blond et la garrigue.',
         'Deep yet floral Mourvèdre evolving toward truffle, fine leather, blond tobacco and wild garrigue.'),
     source: 'Domaine de la Tour du Bon · Archives Bandol',
+    sourceUrl: 'https://www.tourdubon.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -49,6 +50,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Expression nue, fraîche et croquante du Mourvèdre pur : mûre fraîche, poivre noir et tanins poudrés.',
         'Naked, crisp expression of pure Mourvèdre: fresh blackberry, black pepper and powdery tannins.'),
     source: 'Site officiel Domaine de la Tour du Bon',
+    sourceUrl: 'https://www.tourdubon.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -70,6 +72,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Noir, dense, serré et d\'une profondeur remarquable ; nécessite de la patience pour révéler truffe, figue et épices.',
         'Inky, tightly wound and profound; demands cellar patience to unfold truffle, fig and spice.'),
     source: 'Site officiel Domaine Tempier',
+    sourceUrl: 'https://www.domainetempier.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -91,6 +94,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Allie stature puissante et grande élégance tendue grâce aux vents marins du haut de coteau.',
         'Combines commanding structure with windswept elegance and lifted mineral poise.'),
     source: 'Site officiel Domaine Tempier',
+    sourceUrl: 'https://www.domainetempier.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -111,6 +115,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Ample, parfumé et frais (garrigue sauvage, prune, fleurs séchées) avec un toucher plus souple que Cabassaou.',
         'Broad, fragrant and fresh (wild garrigue, plum, dried flowers) with a more supple touch than Cabassaou.'),
     source: 'Site officiel Domaine Tempier',
+    sourceUrl: 'https://www.domainetempier.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -132,6 +137,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Fruit noir croquant, épices douces et fraîcheur calcaire dans un registre plus souple dès 3–4 ans.',
         'Crisp dark fruit, sweet spice and limestone lift in a more approachable frame from 3–4 years.'),
     source: 'Site officiel Château de Pibarnon',
+    sourceUrl: 'https://www.pibarnon.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -152,6 +158,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Alliance rare entre concentration noire de vieilles vignes et tension fraîche d\'altitude.',
         'Rare union of old-vine black-fruit concentration and high-altitude cool-night tension.'),
     source: 'Site officiel Domaine de la Bégude',
+    sourceUrl: 'https://www.domainedelabegude.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -174,6 +181,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Vineux, salin, complexe (agrumes confits, épices, pierre chaude) : un grand vin de table autant qu\'un rosé.',
         'Vinous, saline and complex (candied citrus, spice, warm stone): a true fine table wine in rosé dress.'),
     source: 'Site officiel Domaine de la Bégude',
+    sourceUrl: 'https://www.domainedelabegude.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -194,6 +202,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Profond, racé et épicé, combinant densité du Mourvèdre et fraîcheur minérale calcaire.',
         'Deep, poised and spiced, marrying Mourvèdre concentration with chalky mineral freshness.'),
     source: 'Site officiel Domaine de La Bastide Blanche',
+    sourceUrl: 'https://www.bastide-blanche.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -213,6 +222,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Plus tendu, poivré et minéral grâce à l\'exposition fraîche qui préserve une finale ciselée.',
         'Tauter, more peppery and mineral thanks to its cool aspect preserving a crisp finish.'),
     source: 'Site officiel Domaine de La Bastide Blanche',
+    sourceUrl: 'https://www.bastide-blanche.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -253,6 +263,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Concentré, réglissé et structuré ; gagne en velouté après quelques heures de carafe ou une décennie en cave.',
         'Concentrated, liquorice-scented and structured; rewards decanting or a decade in cellar.'),
     source: 'Site officiel Domaine La Suffrène · Maison des Vins de Bandol',
+    sourceUrl: 'https://domaine-la-suffrene.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -297,6 +308,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Ample, iodé et d\'une salinité marine vibrante (agrumes mûrs, fenouil sauvage, pierre chaude).',
         'Textural, briny and electric with sea-spray salinity (ripe citrus, wild fennel, warm stone).'),
     source: 'Site officiel Clos Sainte Magdeleine',
+    sourceUrl: 'https://www.clossaintemagdeleine.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -318,6 +330,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Cassis blanc de gastronomie plus ample et complexe, mariant gras subtil, poire rôtie et fraîcheur iodée.',
         'Richer, gastronomic Cassis white marrying subtle creaminess, baked pear and sea-breeze salinity.'),
     source: 'Site officiel Domaine du Paternel',
+    sourceUrl: 'https://www.domainedupaternel.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -339,6 +352,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Inimitable : épices orientales, résine de pin, fruits rouges confits et fraîcheur calcaire d\'une garde exceptionnelle.',
         'Unmistakable pine resin, exotic spice, dried red fruit and cool limestone poise ageing for decades.'),
     source: 'Site officiel Château Simone',
+    sourceUrl: 'https://www.chateau-simone.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -361,6 +375,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Sève résineuse, fleur blanche, amande amère et allonge calcaire extraordinaire au vieillissement.',
         'Pine-needle sap, white blossom, bitter almond and extraordinary limestone persistence with age.'),
     source: 'Site officiel Château Simone',
+    sourceUrl: 'https://www.chateau-simone.fr/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -382,6 +397,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Texture soyeuse, agrumes confits, épices douces et salinité schisteuse hors des codes des rosés estivaux.',
         'Silky texture, candied citrus, gentle spice and schist salinity far beyond summer-poolside rosés.'),
     source: 'Site officiel Clos Cibonne',
+    sourceUrl: 'https://www.clos-cibonne.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -403,6 +419,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Cuvée culte de complexité oxydative subtile (écorce d\'orange, safran, amande grillée, embruns).',
         'Cult bottling of subtle oxidative complexity (orange peel, saffron, toasted almond, sea spray).'),
     source: 'Site officiel Clos Cibonne',
+    sourceUrl: 'https://www.clos-cibonne.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -423,6 +440,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Fruit noir sauvage (mûre, myrtille), poivre et fraîcheur calcaire saisissante en Provence.',
         'Wild blackberry, pepper and striking high-elevation limestone freshness in Provence.'),
     source: 'Site officiel Château de Roquefort',
+    sourceUrl: 'https://www.chateauderoquefort.com/',
     verifieLe: '2026-12-21',
   ),
   FicheCuveeEmbarquee(
@@ -487,6 +505,7 @@ const List<FicheCuveeEmbarquee> fichesCuveesBandolProvence = [
     style: Phrase('Équilibre unique entre cassis/graphite du Cabernet, poivre de la Syrah et garrigue calcaire.',
         'Unique synthesis of Cabernet cassis/graphite, Syrah pepper and limestone garrigue.'),
     source: 'Site officiel Domaine de Trévallon',
+    sourceUrl: 'https://www.domainedetrevallon.com/',
     verifieLe: '2026-12-21',
   ),
 ];

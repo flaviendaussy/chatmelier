@@ -1087,8 +1087,8 @@ void main() {
     });
 
     test('invariants ChroniquesMillesimes et FichesCuvees + témoin Tour du Bon Saint-Ferréol 2002', () {
-      // 1. Invariants zéro bullshit sur les chroniques climatiques et cuvées embarquées
-      expect(ChroniquesMillesimesResolver.nombreTotal, greaterThanOrEqualTo(35));
+      // 1. Invariants zéro bullshit sur les chroniques climatiques mondiales (20+ zones) et cuvées embarquées
+      expect(ChroniquesMillesimesResolver.nombreTotal, greaterThanOrEqualTo(180));
       for (final (zone, c) in ChroniquesMillesimesResolver.toutes) {
         expect(c.annee, inInclusiveRange(1945, 2026), reason: '$zone ${c.annee} absurde');
         expect(c.badge.fr.trim(), isNotEmpty);
@@ -1096,12 +1096,18 @@ void main() {
         expect(c.resume.fr.trim(), isNotEmpty);
         expect(c.resume.en.trim(), isNotEmpty);
         expect(c.source.trim(), isNotEmpty);
+        expect(c.sourceUrl, isNotNull, reason: '$zone ${c.annee} sans URL officielle');
+        expect(c.sourceUrl, startsWith('https://'), reason: '$zone ${c.annee} URL non https');
+        expect(c.sourceUrl, isNot(contains('google.')), reason: '$zone ${c.annee} URL Google interdite');
       }
 
       final idsCuvees = <String>{};
-      expect(FichesCuveesResolver.toutesCuvees.length, greaterThanOrEqualTo(20));
+      final idsDomaines = FichesDomainesResolver.tousDomaines.map((d) => d.id).toSet();
+      expect(FichesCuveesResolver.toutesCuvees.length, greaterThanOrEqualTo(60));
       for (final c in FichesCuveesResolver.toutesCuvees) {
         expect(idsCuvees.add(c.id), isTrue, reason: 'ID cuvée dupliqué : ${c.id}');
+        expect(idsDomaines.contains(c.domaineId), isTrue,
+            reason: '${c.id} pointe vers domaineId inconnu : ${c.domaineId}');
         expect(c.alias, isNotEmpty);
         expect(c.cepages.fr.trim(), isNotEmpty);
         expect(c.cepages.en.trim(), isNotEmpty);
@@ -1110,7 +1116,60 @@ void main() {
         expect(c.gardeIndicative.fr.trim(), isNotEmpty);
         expect(c.style.fr.trim(), isNotEmpty);
         expect(c.source.trim(), isNotEmpty);
+        if (c.sourceUrl != null) {
+          expect(c.sourceUrl, startsWith('https://'), reason: '${c.id} URL non https');
+          expect(c.sourceUrl, isNot(contains('google.')), reason: '${c.id} URL Google interdite');
+        }
       }
+
+      // 1b. Résolution mondiale des grandes cuvées + anti-homonymie stricte (Lot 4)
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Côte-Rôtie La Mouline 2015', producteur: 'E. Guigal', pays: 'France', type: 'red')?.id,
+        'fr_cuvee_guigal_la_mouline',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Cuvée La Mouline', producteur: 'Domaine Inconnu', pays: 'France', type: 'red'),
+        isNull,
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Clos du Mesnil 2008', producteur: 'Krug', pays: 'France', type: 'sparkling')?.id,
+        'fr_cuvee_krug_clos_du_mesnil',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Riesling Clos Sainte Hune 2016', producteur: 'Trimbach', pays: 'France', type: 'white')?.id,
+        'fr_cuvee_trimbach_clos_sainte_hune',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Barolo Riserva Monfortino 2014', producteur: 'Giacomo Conterno', pays: 'Italy', type: 'red')?.id,
+        'it_cuvee_conterno_monfortino',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Único 2012', producteur: 'Vega Sicilia', pays: 'Spain', type: 'red')?.id,
+        'es_cuvee_vega_sicilia_unico',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Viña Tondonia Gran Reserva 2001', producteur: 'López de Heredia', pays: 'Spain', type: 'red')?.id,
+        'es_cuvee_lopez_tondonia_gr',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Monte Bello 2018', producteur: 'Ridge Vineyards', pays: 'United States', type: 'red')?.id,
+        'us_cuvee_ridge_monte_bello',
+      );
+      expect(
+        FichesCuveesResolver.trouver(nom: 'Grange 2018', producteur: 'Penfolds', pays: 'Australia', type: 'red')?.id,
+        'au_cuvee_penfolds_grange',
+      );
+
+      // 1c. Chroniques historiques pré-1998 jusqu'en 1945 (Bordeaux, Bourgogne, Toscane, Porto)
+      expect(ChroniquesMillesimesResolver.trouver('bordeaux', 1945)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('bourgogne', 1945)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('toscane', 1945)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('porto', 1945)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('rhone_nord', 1978)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('piemont', 1971)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('rioja', 1970)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('moselle', 1971)?.sourceUrl, isNotNull);
+      expect(ChroniquesMillesimesResolver.trouver('napa', 1974)?.sourceUrl, isNotNull);
 
       // 2. Cas témoin exact : Domaine de la Tour du Bon — Bandol Rouge Saint-Ferréol 2002
       final vin = _vinTest(

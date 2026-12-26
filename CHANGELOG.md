@@ -2,6 +2,21 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.34.0+112] — 2026-12-26 — Carnet Terroir mondial sourcé (1945–2024 & 78 grandes cuvées)
+
+### 🍷 Ce qui change pour vous
+- **Grandes années expliquées dans le monde entier (1945–2024)** : 257 chroniques météo et style cliquables couvrant 20 grandes zones (Bordeaux Rive Gauche/Droite/Blancs/Sauternes, Bourgogne rouge & blanc, Champagne, Rhône Nord & Sud, Loire, Alsace, Jura, Provence/Bandol, Piémont, Toscane, Vénétie, Rioja, Ribera del Duero, Porto Vintage, Moselle, Napa Valley et Barossa).
+- **78 grandes cuvées et parcellaires emblématiques** : fiche dédiée dans l'onglet « Le domaine » (Guigal *La-La's*, Jamet *Côte Brune*, Krug *Clos du Mesnil*, Trimbach *Clos Sainte Hune*, Giacomo Conterno *Monfortino*, Sassicaia, Masseto, Vega Sicilia *Único*, López de Heredia *Viña Tondonia Gran Reserva*, Quinta do Noval *Nacional*, Egon Müller *Scharzhofberger*, Penfolds *Grange*, Ridge *Monte Bello*…).
+- **Une adresse vérifiée par fait** : chaque chronique de millésime et chaque cuvée vérifiée affiche désormais un lien officiel cliquable (interprofession ou site du domaine) pour recouper l'information en un geste.
+- **« À découvrir », liste d'envies étendue et confidentialité renforcée** (embarqués depuis la 1.33.0).
+
+### 🔧 Sous le capot
+- `qualite_millesime.dart` étendu jusqu'en 1945 (Bordeaux, Sauternes, Bourgogne, Champagne, Porto, Piémont, Toscane) et 1970 (Rhône, Loire, Alsace, Jura, Rioja, Ribera, Moselle, Napa, Barossa) + recompilation de `supabase/functions/{scan-label,taches-ia}/ancre_du_vin.js` (`582 Ko, 27 sources`).
+- Nouveaux modules sourcés : `chroniques_millesimes_{bordeaux,bourgogne_champagne,rhone_loire_alsace_jura,italie,europe_monde}.dart` et `fiches_cuvees_{france_classiques,monde}.dart`, plus rétro-sourçage `sourceUrl` sur le pilote Bandol/Provence (100 % des URLs vérifiées HTTP 200, zéro URL Google Search).
+- `CarnetTerroirSheet._piedSource` rend un lien externe vérifié (`Icons.verified_outlined` + `launchUrl`) uniquement lorsqu'une `sourceUrl` https officielle existe.
+- Correctif cycle de vie `TextEditingController` dans les feuilles modales du labo rayon interne (`_FeuilleChoixPlatRayon`, `_FeuilleRepasBudgetRayon`) validé par `dialogues_liberes_a_la_fermeture_test.dart`.
+- Traductions ES & IT complètes (`12 069 / 12 069`, 0 manquante, tutoiement vérifié).
+
 ## [v1.33.0+111] — 2026-12-26 — « À découvrir », liste d'envies étendue et confidentialité renforcée
 
 ### 🍷 Ce qui change pour vous

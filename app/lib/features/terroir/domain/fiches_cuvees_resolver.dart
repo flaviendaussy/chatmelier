@@ -3,6 +3,8 @@ import '../../../shared/utils/sans_accents.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_world/wine_world.dart';
 import 'fiches_cuvees_bandol_provence.dart';
+import 'fiches_cuvees_france_classiques.dart';
+import 'fiches_cuvees_monde.dart';
 
 /// Fiche encyclopédique vérifiée d'une grande cuvée ou d'un parcellaire emblématique
 /// (ex. « Saint-Ferréol » de La Tour du Bon, « La Migoua » / « Cabassaou » de Tempier,
@@ -33,6 +35,7 @@ class FicheCuveeEmbarquee {
   final Phrase gardeIndicative;
   final Phrase style;
   final String source;
+  final String? sourceUrl;
   final String verifieLe;
 
   const FicheCuveeEmbarquee({
@@ -50,6 +53,7 @@ class FicheCuveeEmbarquee {
     required this.gardeIndicative,
     required this.style,
     required this.source,
+    this.sourceUrl,
     required this.verifieLe,
   });
 }
@@ -60,6 +64,8 @@ class FichesCuveesResolver {
 
   static const List<FicheCuveeEmbarquee> toutesCuvees = [
     ...fichesCuveesBandolProvence,
+    ...fichesCuveesFranceClassiques,
+    ...fichesCuveesMonde,
   ];
 
   static final RegExp _horsMots = RegExp(r'[^a-z0-9]+');

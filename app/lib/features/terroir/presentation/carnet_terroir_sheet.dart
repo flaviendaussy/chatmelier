@@ -1203,7 +1203,7 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
           ligne(Icons.inventory_2_outlined, tr('Élevage', 'Ageing'), cuvee.elevage.texte),
           ligne(Icons.hourglass_bottom_rounded, tr('Potentiel de garde', 'Cellaring potential'), cuvee.gardeIndicative.texte),
           const SizedBox(height: 8),
-          _piedSource(cuvee.source, encreDouce),
+          _piedSource(cuvee.source, encreDouce, sourceUrl: cuvee.sourceUrl),
         ],
       ),
     );
@@ -1283,6 +1283,8 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
                     chroniqueVin.resume.texte,
                     style: TextStyle(fontSize: 12.8, height: 1.45, color: encre),
                   ),
+                  const SizedBox(height: 6),
+                  _piedSource(chroniqueVin.source, encreDouce, sourceUrl: chroniqueVin.sourceUrl),
                 ],
               ],
             ),
@@ -1400,7 +1402,7 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
                   style: TextStyle(fontSize: 13.2, height: 1.45, color: encre),
                 ),
                 const SizedBox(height: 8),
-                _piedSource(chroniqueInspectee.source, encreDouce),
+                _piedSource(chroniqueInspectee.source, encreDouce, sourceUrl: chroniqueInspectee.sourceUrl),
               ],
             ),
           ),
@@ -1480,18 +1482,35 @@ class _CarnetTerroirSheetState extends State<CarnetTerroirSheet> {
         ),
       );
 
-  Widget _piedSource(String source, Color encreDouce) => Row(
-        children: [
-          Icon(Icons.verified_outlined, size: 14, color: encreDouce),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              tr('Source : {s}', 'Source: {s}', {'s': source}),
-              style: TextStyle(fontSize: 11.5, color: encreDouce),
+  Widget _piedSource(String source, Color encreDouce, {String? sourceUrl}) {
+    final aLien = sourceUrl != null && sourceUrl.startsWith('https://');
+    final ligne = Row(
+      children: [
+        Icon(aLien ? Icons.verified_outlined : Icons.menu_book_outlined, size: 14, color: encreDouce),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            tr('Source : {s}', 'Source: {s}', {'s': source}),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: encreDouce,
+              decoration: aLien ? TextDecoration.underline : null,
             ),
           ),
+        ),
+        if (aLien) ...[
+          const SizedBox(width: 4),
+          Icon(Icons.open_in_new_rounded, size: 12.5, color: encreDouce),
         ],
-      );
+      ],
+    );
+    if (!aLien) return ligne;
+    return InkWell(
+      onTap: () => launchUrl(Uri.parse(sourceUrl), mode: LaunchMode.externalApplication),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: ligne),
+    );
+  }
 
   Widget _badgeInfo(IconData icone, String texte, bool isDark, Color bord, Color encre) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

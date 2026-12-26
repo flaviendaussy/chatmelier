@@ -17,6 +17,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Even Mediterranean season and healthy harvest: structured, poised reds that proved Bandol Mourvèdre\'s multi-decade ageing potential.',
     ),
     source: 'Archives Domaine Tempier · Vins de Bandol',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1978,
@@ -27,6 +28,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Classic growing season with a bright late autumn preserving natural acidity: linear, tightly wound Bandols of remarkable longevity.',
     ),
     source: 'Archives Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1979,
@@ -37,6 +39,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Long, temperate autumn allowing unhurried Mourvèdre ripening: one of the most refined, aromatic Bandol vintages of the 1970s.',
     ),
     source: 'Archives Domaine Tempier · Kermit Lynch',
+    sourceUrl: 'https://www.domainetempier.com/',
   ),
   ChroniqueMillesime(
     annee: 1982,
@@ -47,6 +50,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm, sunny summer and clean harvest: generous, structured, long-lived reds that helped bring Bandol global acclaim.',
     ),
     source: 'Archives Vins de Bandol · Domaine Tempier',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1983,
@@ -57,6 +61,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Characterful vintage yielding dark, stern young Mourvèdres that unfurl leather, truffle and garrigue complexity over decades.',
     ),
     source: 'Archives Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1984,
@@ -67,6 +72,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cool, late Provençal season limiting full Mourvèdre ripeness: lighter, brisker reds built for earlier drinking.',
     ),
     source: 'Archives Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1985,
@@ -77,6 +83,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Great Provençal vintage uniting ripe warmth, velvety tannins and limestone lift: seamless balance and decades of cellar life.',
     ),
     source: 'Archives Vins de Bandol · Domaine Tempier · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1988,
@@ -87,6 +94,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cooler growing season yielding linear, tightly knit traditional Bandols requiring extended cellaring.',
     ),
     source: 'Archives Domaine Tempier · Château de Pibarnon',
+    sourceUrl: 'https://www.domainetempier.com/',
   ),
   ChroniqueMillesime(
     annee: 1989,
@@ -97,6 +105,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Hot, very dry Provençal year: healthy concentrated fruit producing deep, powerful Bandols of immense cellar longevity.',
     ),
     source: 'Archives Vins de Bandol · Domaine Tempier · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
 
   // ═══════════════ ANNÉES 1990 ═══════════════
@@ -109,6 +118,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Second consecutive warm season after 1989: full ripeness, polished tannins and plush depth without heaviness — a Bandol landmark.',
     ),
     source: 'Vins de Bandol · Château de Pibarnon · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1991,
@@ -119,6 +129,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Autumn rains complicated late Mourvèdre picking, requiring sorting and producing lighter, earlier-maturing reds.',
     ),
     source: 'Archives Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1992,
@@ -129,6 +140,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Heavy Mediterranean harvest rains diluted yields, producing lighter, early-drinking styles outside strict selections.',
     ),
     source: 'Archives Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1995,
@@ -139,6 +151,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Bright summer without extreme heat and clean harvest: classic, straight-backed reds balancing brisk acidity with cellar tannins.',
     ),
     source: 'Vins de Bandol · Château de Pibarnon · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1996,
@@ -149,6 +162,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cooler season preserving vibrant acidity and firm tannic spine: poised, long-lived wines on top limestone slopes.',
     ),
     source: 'Archives Château de Pibarnon · Domaine Tempier',
+    sourceUrl: 'https://www.domainetempier.com/',
   ),
   ChroniqueMillesime(
     annee: 1998,
@@ -159,6 +173,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Ideal southern French conditions: deep, spiced, tightly structured Mourvèdres built for 20+ years of cellaring.',
     ),
     source: 'Vins de Bandol · RVF · Bettane+Desseauve',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 1999,
@@ -169,6 +184,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Steady, even season yielding fleshy, expressive reds approachable earlier than 1998 while holding cleanly.',
     ),
     source: 'Archives Vins de Bandol · Château de Pibarnon',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
 
   // ═══════════════ ANNÉES 2000 ═══════════════
@@ -181,6 +197,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm, generous Provençal year: ripe black fruit, supple tannins and earlier charm than structured 2001.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2001,
@@ -191,6 +208,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Temperate summer followed by a dry, Mistral-swept autumn: unhurried Mourvèdre ripening producing one of modern Bandol\'s finest vintages.',
     ),
     source: 'Vins de Bandol · Domaine Tempier · Château de Pibarnon',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2002,
@@ -201,6 +219,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cooler summer disrupted by heavy early-September storms across southern France: strict sorting yielded delicate, savoury, lighter-framed reds meant to drink earlier than blockbuster years.',
     ),
     source: 'Château de Pibarnon · Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2003,
@@ -211,6 +230,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Historic European heatwave and drought: tiny yields and ultra-ripe fruit yielding rich, opulent, warm reds varying with site coolness.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2004,
@@ -221,6 +241,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Moderate temperatures and steady sunshine after 2003: linear, fresh, saline reds of classic Provençal poise.',
     ),
     source: 'Château de Pibarnon · Vins de Bandol',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2005,
@@ -231,6 +252,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm summer with cool nights and pristine harvest: concentrated fruit, intact acidity and fine tannins built for two decades.',
     ),
     source: 'Château de Pibarnon · Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2006,
@@ -241,6 +263,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Balanced growing season preserving aromatic lift: firm, focused reds of liquorice, garrigue and fresh dark fruit built to age.',
     ),
     source: 'Vins de Bandol · RVF · Bettane+Desseauve',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2007,
@@ -251,6 +274,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm, windy, healthy Provençal season: exceptional phenolic ripeness delivering dense, profound, long-aging Bandols.',
     ),
     source: 'Vins de Bandol · Domaine Tempier · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2008,
@@ -261,6 +285,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cool, damp spring followed by a variable summer: tauter, higher-acid, classic herbal reds with less flesh than 2007.',
     ),
     source: 'Vins de Bandol · Kermit Lynch',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2009,
@@ -271,6 +296,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm, dry summer without severe stress: plush, ripe, velvety Mourvèdres with early charm and solid depth.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
 
   // ═══════════════ ANNÉES 2010 & 2020 ═══════════════
@@ -283,6 +309,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Benchmark modern Provençal vintage: cool nights and unhurried ripeness without heat spikes, producing regal Bandols built for 20–30 years.',
     ),
     source: 'Vins de Bandol · Domaine Tempier · Château de Pibarnon · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2011,
@@ -293,6 +320,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Moderate season yielding classically structured, restrained reds evolving gracefully toward spice and fine leather.',
     ),
     source: 'Vins de Bandol · Kermit Lynch',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2012,
@@ -303,6 +331,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Restrained season with moderate yields: poised, balanced reds highlighting wild garrigue and clean acidity.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2013,
@@ -313,6 +342,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Cold, damp spring delaying flowering and ripening: vibrant rosés and whites; leaner, crisper, lighter reds ready earlier.',
     ),
     source: 'Vins de Bandol · RVF · Kermit Lynch',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2014,
@@ -323,6 +353,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Notable summer rainfall demanded strict vineyard sorting: lively, medium-bodied, bright red-fruited Bandols for mid-term drinking.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2015,
@@ -333,6 +364,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Warm, sunny summer aided by timely late-August showers: healthy fruit producing plush, deeply structured, cellar-worthy Bandols.',
     ),
     source: 'Vins de Bandol · RVF · Bettane+Desseauve',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2016,
@@ -343,6 +375,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Dry summer tempered by crisp late-summer nights: rare harmony of concentration, noble tannins and freshness — a standout ageing vintage.',
     ),
     source: 'Vins de Bandol · Domaine Tempier · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2017,
@@ -353,6 +386,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Severe Mediterranean drought cut yields sharply: small, healthy berries yielding expressive, rich reds especially from deep-rooted old vines.',
     ),
     source: 'Vins de Bandol · Kermit Lynch · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2018,
@@ -363,6 +397,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Very wet spring brought heavy mildew pressure and small crops before a sunny late summer: uneven overall, yet deep and savoury at top estates.',
     ),
     source: 'Vins de Bandol · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2019,
@@ -373,6 +408,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Hot, dry season with immaculate fruit health: powerful, dark-fruited Bandols backed by serious ageing architecture.',
     ),
     source: 'Vins de Bandol · RVF · Bettane+Desseauve',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2020,
@@ -383,6 +419,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Mild spring, breezy warm summer and unhurried harvest: complete Mourvèdre ripeness uniting depth, saline freshness and long cellar life.',
     ),
     source: 'Vins de Bandol · Domaine Tempier · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2021,
@@ -393,6 +430,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'April frost trimmed yields before a moderate summer: a welcome return to fresher, floral, classically scaled Bandols with lower alcohol.',
     ),
     source: 'Vins de Bandol · Kermit Lynch · RVF',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2022,
@@ -403,6 +441,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Very hot, dry summer: deep-rooted Mourvèdre on limestone weathered the drought to yield dense, muscular, velvety cellar reds.',
     ),
     source: 'Vins de Bandol · RVF · Wine Scholar Guild',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2023,
@@ -413,6 +452,7 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Summer drought followed by pre-harvest rain: juicier, lighter-footed reds approachable earlier than muscular 2022.',
     ),
     source: 'Vins de Bandol · Kermit Lynch',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
   ChroniqueMillesime(
     annee: 2024,
@@ -423,5 +463,6 @@ const List<ChroniqueMillesime> chroniquesMillesimesProvence = [
       'Wet winter/spring recharged soil moisture, with localized April frost and May hail before a dry sunny summer: small crop, bright and balanced wines.',
     ),
     source: 'Wine Scholar Guild · Vins de Bandol',
+    sourceUrl: 'https://vinsdebandol.com/',
   ),
 ];

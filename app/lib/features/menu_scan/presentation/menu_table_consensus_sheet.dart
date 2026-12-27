@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../friends/data/friends_repository.dart';
+import '../../friends/data/groupes_convives_store.dart';
+import '../../friends/presentation/dialog_nom_groupe_convives.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../domain/menu_wine.dart';
 import '../domain/menu_table_matcher_engine.dart';
@@ -632,42 +634,116 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   /// de la soirée sur leur téléphone (ce que faisait l'accord multi-palais de la cave).
   Widget _amisAAsseoir({VoidCallback? apres}) {
     final amis = ref.watch(friendsListProvider).valueOrNull ?? const [];
+    final groupes = ref.watch(groupesConvivesProvider);
     final libres = [
       for (final f in amis)
         if (!_tableGuests.any((g) => g.id == 'guest_ami_${f.friendUserId}' ||
             g.name.trim().toLowerCase() == f.displayName.trim().toLowerCase()))
           f,
     ];
-    if (libres.isEmpty) return const SizedBox.shrink();
+    final amisAssis = [
+      for (final g in _tableGuests)
+        if (g.id.startsWith('guest_ami_')) g,
+    ];
+    if (libres.isEmpty && groupes.isEmpty && amisAssis.length < 2) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(trSi(_isFr, 'Mes amis', 'My friends'), style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        const SizedBox(height: 6),
-        Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final f in libres)
-            ActionChip(
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
-              avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
-              label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        if (groupes.isNotEmpty) ...[
+          Text(tr('Groupes mémorisés', 'Saved groups'), style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final g in groupes)
+                InputChip(
+                  key: Key('groupe_convives_${g.id}'),
+                  backgroundColor: const Color(0xFF6A1B9A).withValues(alpha: 0.25),
+                  side: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.45)),
+                  label: Text('👥 ${g.nom}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  deleteIcon: const Icon(Icons.close, size: 14, color: Colors.white70),
+                  onDeleted: () => unawaited(ref.read(groupesConvivesProvider.notifier).supprimerGroupe(g.id)),
+                  onPressed: () async {
+                    final aAsseoir = [
+                      for (final f in amis)
+                        if ((g.membresIds.contains(f.friendUserId) ||
+                                g.nomsMembres.any((n) => n.trim().toLowerCase() == f.displayName.trim().toLowerCase())) &&
+                            !_tableGuests.any((x) =>
+                                x.id == 'guest_ami_${f.friendUserId}' ||
+                                x.name.trim().toLowerCase() == f.displayName.trim().toLowerCase()))
+                          f,
+                    ];
+                    if (aAsseoir.isEmpty) return;
+                    var hydrates = aAsseoir;
+                    try {
+                      hydrates = await ref.read(friendsRepositoryProvider).hydraterPalais(aAsseoir);
+                    } catch (_) {}
+                    if (!mounted) return;
+                    for (final f in hydrates) {
+                      _asseoir(GuestProfile.fromTasteProfile(f.tasteProfile, nom: f.displayName)
+                          .copie(id: 'guest_ami_${f.friendUserId}'));
+                    }
+                    apres?.call();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (libres.isNotEmpty) ...[
+          Text(trSi(_isFr, 'Mes amis', 'My friends'), style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in libres)
+                ActionChip(
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+                  avatar: const Icon(Icons.add, size: 14, color: Color(0xFFD4AF37)),
+                  label: Text(f.displayName, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  onPressed: () async {
+                    // Hydrater le vrai palais partagé de l'ami avant de l'asseoir à table (évite un profil nu neutre).
+                    var profilAmi = f.tasteProfile;
+                    try {
+                      final hydrates = await ref.read(friendsRepositoryProvider).hydraterPalais([f]);
+                      if (hydrates.isNotEmpty) profilAmi = hydrates.first.tasteProfile;
+                    } catch (_) {}
+                    if (!mounted) return;
+                    _asseoir(GuestProfile.fromTasteProfile(profilAmi, nom: f.displayName).copie(id: 'guest_ami_${f.friendUserId}'));
+                    apres?.call();
+                  },
+                ),
+            ],
+          ),
+        ],
+        if (amisAssis.length >= 2)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextButton.icon(
+              key: const Key('enregistrer_groupe_table'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFD4AF37),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: () async {
-                // Hydrater le vrai palais partagé de l'ami avant de l'asseoir à table (évite un profil nu neutre).
-                var profilAmi = f.tasteProfile;
-                try {
-                  final hydrates = await ref.read(friendsRepositoryProvider).hydraterPalais([f]);
-                  if (hydrates.isNotEmpty) profilAmi = hydrates.first.tasteProfile;
-                } catch (_) {}
-                if (!mounted) return;
-                _asseoir(GuestProfile.fromTasteProfile(profilAmi, nom: f.displayName).copie(id: 'guest_ami_${f.friendUserId}'));
+                final nom = await DialogNomGroupeConvives.montrer(context);
+                if (nom == null || !mounted) return;
+                await ref.read(groupesConvivesProvider.notifier).enregistrerGroupe(
+                      nom: nom,
+                      membresIds: [for (final g in amisAssis) g.id.replaceFirst('guest_ami_', '')],
+                      nomsMembres: [for (final g in amisAssis) g.name],
+                    );
                 apres?.call();
               },
+              icon: const Icon(Icons.bookmark_add_outlined, size: 15),
+              label: Text(tr('+ Enregistrer ce groupe', '+ Save this group'), style: const TextStyle(fontSize: 12)),
             ),
-        ],
-      ),
+          ),
       ]),
     );
   }

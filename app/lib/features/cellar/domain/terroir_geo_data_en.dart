@@ -712,4 +712,32 @@ const Map<String, String> terroirEnAnglais = {
       'Listán Negro, Listán Blanco, Malvasía Volcánica, Negramoll, Vijariego',
   'DO Jerez-Xérès-Sherry, DO Manzanilla-Sanlúcar de Barrameda':
       'DO Jerez-Xérès-Sherry, DO Manzanilla-Sanlúcar de Barrameda',
+  'Salta — Vallée de Cafayate':
+      'Salta — Cafayate Valley',
+  'Sables alluviaux profonds, graviers granitiques et sols très drainants des vallées Calchaquíes':
+      'Deep alluvial sands, granitic gravel and free-draining soils of the Calchaquí Valleys',
+  'Semi-désertique d\'extrême altitude (300 jours de soleil, amplitudes jour/nuit > 20 °C)':
+      'High-altitude semi-desert (300 days of sunshine, diurnal shifts > 20 °C)',
+  'Hauts plateaux andins des Valles Calchaquíes':
+      'High Andean plateaus of the Valles Calchaquíes',
+  '1600 - 3100 mètres (Parmi les plus hauts vignobles du monde)':
+      '1,600 - 3,100 metres (Among the highest vineyards in the world)',
+  'Torrontés (emblématique), Malbec, Cabernet Sauvignon, Tannat':
+      'Torrontés (flagship), Malbec, Cabernet Sauvignon, Tannat',
+  'Vignoble d\'altitude extrême produisant les plus grands Torrontés aromatiques du monde (fleur d\'oranger, pêche blanche, tension saline) et des rouges épicés d\'une fraîcheur remarquable.':
+      'Extreme-altitude vineyard producing the world\'s finest aromatic Torrontés (orange blossom, white peach, saline tension) and remarkably fresh, spicy reds.',
+  'Patagonie — Río Negro & Neuquén':
+      'Patagonia — Río Negro & Neuquén',
+  'Galets roulés, limons argilo-calcaires et sables alluviaux des vallées fluviales':
+      'Rolled river cobbles, clay-limestone silt and alluvial sands of the river valleys',
+  'Désertique frais et très venteux (vents patagoniens assainissant naturellement les vignes)':
+      'Cool, very windy desert (Patagonian winds naturally keep the vines healthy)',
+  'Vallées basses balayées par les vents (Río Negro, San Patricio del Chañar)':
+      'Wind-swept lower river valleys (Río Negro, San Patricio del Chañar)',
+  '200 - 400 mètres':
+      '200 - 400 metres',
+  'Indicación Geográfica (IG Río Negro / Neuquén)':
+      'Indicación Geográfica (IG Río Negro / Neuquén)',
+  'Latitude australe et vents constants offrent des Pinot Noir d\'une finesse bourguignonne et des Malbec plus floraux, tendus et digestes qu\'à Mendoza.':
+      'Southern latitude and constant winds yield Pinot Noirs of Burgundian finesse and Malbecs that are more floral, taut and digestible than in Mendoza.',
 };

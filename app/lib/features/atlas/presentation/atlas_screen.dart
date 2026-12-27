@@ -16,11 +16,14 @@ import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/decouverte_terroirs_service.dart';
 import '../../auth/presentation/taste_profile_radar_screen.dart';
 import '../../cellar/domain/bottle.dart';
+import '../../cellar/domain/wine.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
+import '../../terroir/domain/fiches_domaines_resolver.dart';
+import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../data/atlas_geometries.dart';
 import '../data/atlas_providers.dart';
 import '../domain/atlas_aggregator.dart';
@@ -1320,6 +1323,54 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
                 ],
               ),
             ],
+            if (s.niveau == AtlasGranularite.appellation || s.niveau == AtlasGranularite.region) ...[
+              Builder(builder: (context) {
+                final ficheTerroir = CarnetTerroirResolver.trouverFiche(
+                  appellation: s.nom,
+                  region: s.nom,
+                  pays: s.sousTitre,
+                );
+                if (ficheTerroir == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('atlas_ouvrir_carnet_terroir'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => CarnetTerroirSheet.montrer(
+                        context,
+                        vin: Wine(
+                          id: 'atlas_${ficheTerroir.id}',
+                          name: ficheTerroir.nomOfficiel,
+                          type: '',
+                          country: ficheTerroir.pays,
+                          region: ficheTerroir.region,
+                          appellation: ficheTerroir.nomOfficiel,
+                        ),
+                      ),
+                      icon: Icon(
+                        Icons.auto_stories_outlined,
+                        size: 16,
+                        color: palette.estSombre ? palette.enCave : palette.goute,
+                      ),
+                      label: Text(
+                        tr('Carnet Terroir →', 'Terroir Notebook →'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.estSombre ? palette.enCave : palette.goute,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
           ],
         ],
       ),
@@ -1469,24 +1520,74 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
       }
     }
 
-    if (s.niveau == AtlasGranularite.appellation) {
-      final fiche = CarnetTerroirResolver.trouverFiche(appellation: s.nom, pays: s.sousTitre);
+    if (s.niveau == AtlasGranularite.appellation || s.niveau == AtlasGranularite.region) {
+      final fiche = CarnetTerroirResolver.trouverFiche(appellation: s.nom, region: s.nom, pays: s.sousTitre);
+      if (s.niveau == AtlasGranularite.region) {
+        return Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              tr(
+                'Aucun vin en cave ni goûté ici pour l\'instant — prêt à être gratté !',
+                'No bottle in cellar or tasted here yet — ready to scratch off!',
+              ),
+              style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
+            ),
+            if (fiche != null)
+              TextButton.icon(
+                key: const Key('atlas_ouvrir_carnet_terroir'),
+                onPressed: () => CarnetTerroirSheet.montrer(
+                  context,
+                  vin: Wine(
+                    id: 'atlas_${fiche.id}',
+                    name: fiche.nomOfficiel,
+                    type: '',
+                    country: fiche.pays,
+                    region: fiche.region,
+                    appellation: fiche.nomOfficiel,
+                  ),
+                ),
+                icon: const Icon(Icons.auto_stories_outlined, size: 16),
+                label: Text(tr('Carnet Terroir →', 'Terroir Notebook →'), style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        );
+      }
       final deja = envies.any((e) =>
           !e.estAchete &&
           e.typeEnvie == TypeEnvie.appellation &&
           ((fiche != null && e.terroirId == fiche.id) || e.nomLibre.toLowerCase() == s.nom.toLowerCase()));
-      return Row(
+      return Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              tr(
-                'Appellation pas encore grattée — ajoutez-la à vos envies.',
-                'Appellation not scratched off yet — save it to your wishlist.',
-              ),
-              style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
+          Text(
+            tr(
+              'Appellation pas encore grattée — ajoutez-la à vos envies.',
+              'Appellation not scratched off yet — save it to your wishlist.',
             ),
+            style: TextStyle(fontSize: 12, color: palette.texteLabelDiscret),
           ),
-          const SizedBox(width: 8),
+          if (fiche != null)
+            TextButton.icon(
+              key: const Key('atlas_ouvrir_carnet_terroir'),
+              onPressed: () => CarnetTerroirSheet.montrer(
+                context,
+                vin: Wine(
+                  id: 'atlas_${fiche.id}',
+                  name: fiche.nomOfficiel,
+                  type: '',
+                  country: fiche.pays,
+                  region: fiche.region,
+                  appellation: fiche.nomOfficiel,
+                ),
+              ),
+              icon: const Icon(Icons.auto_stories_outlined, size: 16),
+              label: Text(tr('Carnet Terroir →', 'Terroir Notebook →'), style: const TextStyle(fontSize: 12)),
+            ),
           TextButton.icon(
             onPressed: deja
                 ? null
@@ -1625,6 +1726,79 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
               ],
             ),
           ],
+          Builder(builder: (context) {
+            final ficheDom = FichesDomainesResolver.trouver(
+              producteur: d.nom,
+              nom: d.nom,
+              appellation: d.appellation ?? d.region,
+            );
+            final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
+            final deja = envies.any((e) =>
+                !e.estAchete &&
+                e.typeEnvie == TypeEnvie.domaine &&
+                ((ficheDom != null && e.domaineId == ficheDom.id) ||
+                    e.nomLibre.toLowerCase() == d.nom.toLowerCase()));
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (ficheDom != null)
+                    TextButton.icon(
+                      key: const Key('atlas_ouvrir_fiche_domaine'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => CarnetTerroirSheet.montrerDomaine(context, ficheDom),
+                      icon: const Icon(Icons.menu_book_outlined, size: 16),
+                      label: Text(
+                        tr('Fiche du domaine →', 'Estate profile →'),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  TextButton.icon(
+                    key: const Key('atlas_domaine_ajouter_envie'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: deja
+                        ? null
+                        : () async {
+                            final messager = ScaffoldMessenger.maybeOf(context);
+                            await ref.read(enviesRepositoryProvider).ajouter(
+                                  typeEnvie: TypeEnvie.domaine,
+                                  domaineId: ficheDom?.id,
+                                  pays: ficheDom?.pays,
+                                  nomLibre: ficheDom?.nomOfficiel ?? d.nom,
+                                  producteur: ficheDom?.nomOfficiel ?? d.nom,
+                                  region: ficheDom?.region ?? d.region,
+                                  source: 'atlas',
+                                );
+                            ref.invalidate(enviesProvider);
+                            messager?.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr('Domaine « {d} » ajouté à vos envies.', 'Estate "{d}" added to your wishlist.',
+                                      {'d': d.nom}),
+                                ),
+                              ),
+                            );
+                          },
+                    icon: Icon(deja ? Icons.bookmark_added : Icons.bookmark_add_outlined, size: 16),
+                    label: Text(
+                      deja ? tr('En envie', 'Saved') : tr('+ Envie', '+ Save'),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

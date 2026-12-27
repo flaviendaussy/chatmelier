@@ -116,7 +116,7 @@ class _GiftExitSheetState extends ConsumerState<GiftExitSheet> {
     }
 
     AppLogger.info('CADEAU',
-        '${widget.wineName} offert à ${sortie.destinataire} '
+        'Sortie cadeau enregistrée '
         '(x${sortie.quantite}, suite: ${sortie.suite.name}, en ligne: $enLigne)');
 
     if (!mounted) return;

@@ -473,6 +473,23 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                     ),
                   ),
                 ],
+                if (_mode == ModeDeScan.ajouter) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      key: const Key('scan_ouvrir_rafale'),
+                      onPressed: () => context.push('/scan/rafale'),
+                      icon: const Icon(Icons.burst_mode_outlined, color: Color(0xFFC9A84C)),
+                      label: Text(tr('Scan en rafale (retour de courses)', 'Batch scan (wine run)'), style: const TextStyle(color: Colors.white)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFC9A84C)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 if (_mode != ModeDeScan.consulter)
                 SizedBox(
@@ -669,6 +686,19 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                         label: Text(trSi(isFr, 'Rayon', 'Aisle'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                         style: TextButton.styleFrom(
                           backgroundColor: const Color(0xFF8B1E3F).withAlpha(220),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
+                      ),
+                    ],
+                    if (_mode == ModeDeScan.ajouter) ...[
+                      const SizedBox(width: 6),
+                      TextButton.icon(
+                        key: const Key('scan_ouvrir_rafale'),
+                        onPressed: () => context.push('/scan/rafale'),
+                        icon: const Icon(Icons.burst_mode_outlined, color: Colors.white, size: 16),
+                        label: Text(tr('Rafale', 'Batch'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFFC9A84C).withAlpha(200),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         ),
                       ),

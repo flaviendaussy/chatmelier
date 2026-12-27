@@ -25,6 +25,7 @@ import '../features/cellar/presentation/excel_import_screen.dart';
 import '../features/cellar/presentation/vivino_import_screen.dart';
 import '../features/cellar/domain/bottle.dart';
 import '../features/scan/presentation/scan_screen.dart';
+import '../features/scan/presentation/scan_rafale_screen.dart';
 import '../features/scan/presentation/review_screen.dart';
 import '../features/scan/presentation/consultation_vin_screen.dart';
 import '../features/scan/presentation/degustation_differee_screen.dart';
@@ -472,6 +473,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             initialScanResult: scanResultDepuisExtra(m['scanResult']),
           );
         },
+      ),
+      GoRoute(
+        path: '/scan/rafale',
+        builder: (context, state) => const ScanRafaleScreen(),
       ),
       GoRoute(
         path: '/review',

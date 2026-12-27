@@ -2,6 +2,20 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.37.0+115] — 2026-12-27 — Scan en rafale, groupes de convives enregistrés, ponts Atlas ↔ Terroir et finitions
+
+### 🍷 Ce qui change pour vous
+- **Scan en rafale pour la cave (`/scan/rafale`)** : photographiez jusqu'à 10 bouteilles d'affilée (caméra ou sélection multiple depuis la galerie), modifiez les fiches reconnues et ajoutez-les toutes en lot dans votre cave.
+- **Groupes de convives enregistrés** : mémorisez vos tablées habituelles (`GroupesConvives`) pour les réutiliser en un geste dans *Choisir ensemble* (cave) et *Consensus table* (restaurant).
+- **Ponts directs Mon Atlas ↔ Carnet Terroir & Fiches domaines** : ouvrez le Carnet Terroir d'une région ou appellation explorée ou à découvrir, consultez la fiche d'un domaine et ajoutez-le en liste d'envies depuis la carte.
+- **Finitions & correctifs** : indicatif téléphonique GPS européen affiné, libellé `NM · 2026` sans doubles parenthèses, et libellés du profil gustatif traduits.
+
+### 🔧 Sous le capot & essais privés
+- **Confidentialité des journaux** : suppression des prénoms dans les journaux techniques (`gift_exit_sheet`, `tasting_questionnaire_sheet`, `taste_profile_service`, `friends_repository`).
+- **Labo Rayon (AR & Photo)** : intégration des groupes de convives enregistrés, et duel 2 bouteilles affiché sur les courbes de goût (`CourbesDeGout`) en cohérence avec le reste de l'app (retour du 26/12).
+- **Correctif serveur `scan-label`** : correction de `apogeeSpiritueuxOuOxydatif` dans `verifierFicheDomainePourCatalogue` (débloquage de l'enrichissement Lot C du catalogue).
+- **Correctifs de garde CI** : repli `REGLAGE_PAR_DEFAUT.modele` dans `supabase/functions/scan-menu/index.ts` (garde V2.3 · K8) et traductions EN/ES/IT complètes pour Salta & Patagonie (`terroir_geo_data_en.dart`, `0 à traduire`).
+
 ## [v1.36.0+114] — 2026-12-27 — Accords 3 042 plats unifiés (cave & resto), correctifs Atlas et Labo Rayon V6–V11
 
 ### 🍷 Ce qui change pour vous

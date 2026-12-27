@@ -55,7 +55,7 @@ class BottleCard extends StatelessWidget {
     if (wine?.vintage != null && wine!.vintage! > 0) {
       vintageStr = '${wine.vintage}';
     } else if (bottle.purchaseDate != null) {
-      vintageStr = trSi(isFr, 'NM ({v1})', 'NV ({v1})', {'v1': bottle.purchaseDate!.year});
+      vintageStr = trSi(isFr, 'NM · {v1}', 'NV · {v1}', {'v1': bottle.purchaseDate!.year});
     } else {
       vintageStr = trSi(isFr, 'NM', 'NV');
     }

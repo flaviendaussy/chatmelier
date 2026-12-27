@@ -441,7 +441,7 @@ class FriendsRepository {
     // notification écrite par le serveur part aussi en push (075). Plus aucun autre chemin : la 083
     // ferme les écritures directes.
     await _client.rpc('demander_amitie', params: {'p_ami': targetUser.id}).timeout(_delaiReseau);
-    AppLogger.info('FRIENDS', 'Sent friend request to ${targetUser.displayName} (${targetUser.id})');
+    AppLogger.info('FRIENDS', 'Sent friend request');
   }
 
   // ---------------------------------------------------------------------------
@@ -812,7 +812,7 @@ class FriendsRepository {
         friendUserId: ami.friendUserId,
       );
     } catch (e) {
-      AppLogger.debug('FRIENDS', 'Palais de ${ami.displayName} illisible : $e');
+      AppLogger.debug('FRIENDS', 'Palais d\'un ami illisible : $e');
       return null;
     }
   }

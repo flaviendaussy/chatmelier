@@ -26,6 +26,8 @@ import '../../auth/domain/taste_profile.dart';
 import '../../envies/data/envies_repository.dart';
 import '../../envies/domain/envie_vin.dart';
 import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider;
+import '../../friends/data/groupes_convives_store.dart';
+import '../../friends/presentation/dialog_nom_groupe_convives.dart';
 import '../../menu_scan/data/cellar_context_provider.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../offline/data/coupure_reseau.dart';
@@ -1051,6 +1053,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Future<void> _choisirConvivesAr() async {
     final candidats = _candidatsConvivesAr();
     final selection = Set<String>.from(_idsConvivesAr);
+    final groupesInit = ref.read(groupesConvivesProvider);
     final res = await showModalBottomSheet<Set<String>>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -1073,6 +1076,27 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                   ),
                   style: TextStyle(fontSize: 12.5, color: Theme.of(c).colorScheme.onSurfaceVariant),
                 ),
+                if (groupesInit.isNotEmpty && candidats.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final g in groupesInit)
+                        ActionChip(
+                          label: Text('👥 ${g.nom}', style: const TextStyle(fontSize: 12)),
+                          onPressed: () => setModal(() {
+                            for (final p in candidats) {
+                              if (g.membresIds.contains(p.id) ||
+                                  g.nomsMembres.any((n) => n.trim().toLowerCase() == p.name.trim().toLowerCase())) {
+                                selection.add(p.id);
+                              }
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (candidats.isEmpty)
                   Text(
@@ -1104,8 +1128,23 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                   ),
                 const SizedBox(height: 14),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (selection.length >= 2)
+                      TextButton.icon(
+                        onPressed: () async {
+                          final nom = await DialogNomGroupeConvives.montrer(c);
+                          if (nom == null) return;
+                          final choisis = [for (final p in candidats) if (selection.contains(p.id)) p];
+                          await ref.read(groupesConvivesProvider.notifier).enregistrerGroupe(
+                                nom: nom,
+                                membresIds: [for (final p in choisis) p.id],
+                                nomsMembres: [for (final p in choisis) p.name],
+                              );
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 15),
+                        label: Text(tr('Enregistrer le groupe', 'Save group'), style: const TextStyle(fontSize: 12)),
+                      ),
+                    const Spacer(),
                     if (selection.isNotEmpty)
                       TextButton(
                         onPressed: () => Navigator.pop(c, <String>{}),

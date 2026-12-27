@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:chatmelier/features/auth/data/carte_des_gouts_providers.dart';
 import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
+import 'package:chatmelier/features/auth/domain/carte_des_gouts.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
+import 'package:chatmelier/features/auth/presentation/widgets/courbes_de_gout.dart';
 import 'package:chatmelier/features/envies/data/envies_repository.dart';
 import 'package:chatmelier/features/envies/domain/envie_vin.dart';
 import 'package:chatmelier/features/friends/data/friends_repository.dart' show palaisDesAmisProvider;
@@ -438,6 +441,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('rayon_bandeau_prix_constate')), findsOneWidget);
       expect(find.byKey(const Key('rayon_lier_ean')), findsOneWidget);
+    });
+
+    testWidgets('DuelRayonSheet affiche les deux vins sur les courbes de goût quand un palais existe', (tester) async {
+      final a = _bouteille(id: 'a', nom: 'Bandol Tempier', prix: 24.0, score: 91);
+      final b = _bouteille(id: 'b', nom: 'Côtes du Rhône', prix: 14.0, score: 78);
+      const palais = TasteProfile(id: 'me', name: 'Moi', isPrimary: true);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tasteProfilesListProvider.overrideWith((_) async => [palais]),
+            maCarteDesGoutsProvider.overrideWith((ref, famille) => const <String, AxeDeLaCarte>{}),
+            enviesProvider.overrideWith((_) async => const <EnvieVin>[]),
+          ],
+          child: MaterialApp(
+            locale: const Locale('fr'),
+            localizationsDelegates: kAppLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Expanded(child: DuelRayonSheet(gauche: a, droite: b)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('duel_courbes_de_gout')), findsOneWidget);
+      final courbes = tester.widget<CourbesDeGout>(find.byType(CourbesDeGout));
+      expect(courbes.vins, isNotNull);
+      expect(courbes.vins!.length, 2);
     });
   });
 }

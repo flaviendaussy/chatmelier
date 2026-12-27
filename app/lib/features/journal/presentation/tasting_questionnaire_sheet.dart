@@ -629,7 +629,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           wineName: widget.wineName,
           vin: vinPourApprendre,
         );
-        AppLogger.info('QUESTIONNAIRE', 'Saved answers for ${profile.name}');
+        AppLogger.info('QUESTIONNAIRE', 'Saved tasting answers');
         // Le bois senti par la personne place ce vin sur sa carte des goûts (28/10) : la
         // carte est la sienne, les convives notent sur leur téléphone.
         if (result.oak case final bois? when profile.isPrimary) {
@@ -669,7 +669,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
               proprietaireNom: widget.bottleOwnerName,
             ));
         _syncedFriendNames.add(profile.name);
-        AppLogger.info('QUESTIONNAIRE', 'Dégustation proposée à ${profile.name}');
+        AppLogger.info('QUESTIONNAIRE', 'Dégustation proposée à un convive');
       } catch (e) {
         AppLogger.error('QUESTIONNAIRE', 'Dégustation non proposée à un ami', e);
       }

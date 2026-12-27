@@ -910,7 +910,7 @@ async function verifierFicheDomainePourCatalogue(
   ficheActuelle: any,
   domaineUrl: unknown,
 ): Promise<void> {
-  if (!ficheId || !lue?.producer || apogeeEstSpiritueux(lue)) return
+  if (!ficheId || !lue?.producer || apogeeSpiritueuxOuOxydatif(lue)) return
   if ((liensActuels as any)?.fiche_domaine?.verifiee_le) return
   if (!estUrlPubliqueSure(domaineUrl)) return
   try {

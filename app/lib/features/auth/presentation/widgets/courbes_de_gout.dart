@@ -67,6 +67,9 @@ class CourbesDeGout extends StatelessWidget {
   /// personne, ni l'or de ce qui plaît à tous.
   final Map<String, double>? vin;
 
+  /// Plusieurs vins posés ensemble sur les mêmes courbes (ex. duel de deux bouteilles).
+  final List<({Color couleur, Map<String, double> valeurs})>? vins;
+
   /// Toucher un axe : ce que les vins goûtés en disent.
   final ValueChanged<String>? surAxe;
 
@@ -89,6 +92,7 @@ class CourbesDeGout extends StatelessWidget {
     super.key,
     required this.jeux,
     this.vin,
+    this.vins,
     this.surAxe,
     this.colonnes = 1,
     this.avecNombreDeVins = false,
@@ -139,9 +143,15 @@ class CourbesDeGout extends StatelessWidget {
       for (final j in jeux)
         if (j.courbes[axe] case final c?) (j.couleur, c),
     ];
-    final vins = courbes.isEmpty ? 0 : courbes.first.$2.vins;
+    final nbVins = courbes.isEmpty ? 0 : courbes.first.$2.vins;
     final bouts = TextStyle(fontSize: 11, height: 1.2, color: gris);
     final x = vin?[axe];
+    final marqueurs = <(double, Color)>[
+      if (x != null) (x, theme.colorScheme.onSurface),
+      if (vins != null)
+        for (final v in vins!)
+          if (v.valeurs[axe] case final val?) (val, v.couleur),
+    ];
     final contenu = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -156,7 +166,7 @@ class CourbesDeGout extends StatelessWidget {
             ),
             if (avecNombreDeVins)
               Text(
-                vins == 0 ? tr('deviné', 'guessed') : (vins == 1 ? tr('1 vin', '1 wine') : tr('{n} vins', '{n} wines', {'n': vins})),
+                nbVins == 0 ? tr('deviné', 'guessed') : (nbVins == 1 ? tr('1 vin', '1 wine') : tr('{n} vins', '{n} wines', {'n': nbVins})),
                 style: bouts,
               ),
             if (avecNombreDeVins && surAxe != null) Icon(Icons.chevron_right_rounded, size: 16, color: gris),
@@ -170,8 +180,7 @@ class CourbesDeGout extends StatelessWidget {
             painter: _PeintreDeCourbe(
               courbes: courbes,
               sol: theme.colorScheme.onSurface.withValues(alpha: 0.18),
-              vin: x,
-              couleurDuVin: theme.colorScheme.onSurface,
+              vins: marqueurs,
               fond: theme.colorScheme.surface,
               avancee: avancee,
             ),
@@ -235,8 +244,7 @@ class TraceDeCourbe extends StatelessWidget {
           courbes: [(couleur, courbe)],
           sol: Colors.transparent,
           fond: Colors.transparent,
-          vin: null,
-          couleurDuVin: couleur,
+          vins: const [],
           avancee: 1,
         ),
       );
@@ -272,8 +280,7 @@ class CourbeDUnAxe extends StatelessWidget {
                 courbes: [(couleur, courbe)],
                 sol: theme.colorScheme.onSurface.withValues(alpha: 0.18),
                 fond: theme.colorScheme.surface,
-                vin: null,
-                couleurDuVin: couleur,
+                vins: const [],
                 avancee: 1,
                 goutes: [
                   for (final v in recents.take(_montres).toList().reversed)
@@ -297,10 +304,13 @@ class LegendeDesCourbes extends StatelessWidget {
   /// Le nom du vin posé sur les courbes.
   final String? vin;
 
+  /// Plusieurs vins nommés dans la légende (ex. duel de deux bouteilles).
+  final List<({String nom, Color couleur})>? vins;
+
   /// Faux quand les noms sont déjà écrits à côté, dans leur couleur.
   final bool avecNoms;
 
-  const LegendeDesCourbes({super.key, required this.jeux, this.vin, this.avecNoms = true});
+  const LegendeDesCourbes({super.key, required this.jeux, this.vin, this.vins, this.avecNoms = true});
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +338,8 @@ class LegendeDesCourbes extends StatelessWidget {
         for (final j in jeux) pastille(j.couleur, j.nom),
       if (jeux.length > 1) pastille(CourbesDeGout.commun, tr('plaît à tous', 'liked by all'), carre: true),
       if (vin case final nom?) pastille(theme.colorScheme.onSurface, nom),
+      if (vins != null)
+        for (final v in vins!) pastille(v.couleur, v.nom),
       if (pale) Text(tr('Pâle : encore deviné', 'Pale: still a guess'), style: style),
     ];
     if (elements.isEmpty) return const SizedBox.shrink();
@@ -339,8 +351,7 @@ class _PeintreDeCourbe extends CustomPainter {
   final List<(Color, CourbeDeGout)> courbes;
   final Color sol;
   final Color fond;
-  final double? vin;
-  final Color couleurDuVin;
+  final List<(double, Color)> vins;
   final double avancee;
 
   /// Les vins goûtés : leur place (0–10), leur hauteur (0–1), ce qu'on en a pensé.
@@ -350,8 +361,7 @@ class _PeintreDeCourbe extends CustomPainter {
     required this.courbes,
     required this.sol,
     required this.fond,
-    required this.vin,
-    required this.couleurDuVin,
+    required this.vins,
     required this.avancee,
     this.goutes = const [],
   });
@@ -412,30 +422,32 @@ class _PeintreDeCourbe extends CustomPainter {
       canvas.drawCircle(o, 5.6, Paint()..color = fond);
       avis.peindre(canvas, o, 4.4);
     }
-    final x = vin;
-    if (x == null) return;
-    final dx = (size.width * x.clamp(0.0, 10.0) / 10).clamp(5.0, size.width - 5);
-    canvas.drawLine(
-        Offset(dx, 0),
-        Offset(dx, size.height - 1),
-        Paint()
-          ..color = couleurDuVin.withValues(alpha: 0.55)
-          ..strokeWidth = 1.4);
-    if (courbes.length > 1) return;
-    final point = Offset(dx, math.max(6, _y(size, courbes.single.$2.hauteurEn(x))));
-    canvas.drawCircle(point, 6, Paint()..color = fond);
-    canvas.drawCircle(point, 4.4, Paint()..color = couleurDuVin);
+    for (final (x, couleurDuVin) in vins) {
+      final dx = (size.width * x.clamp(0.0, 10.0) / 10).clamp(5.0, size.width - 5);
+      canvas.drawLine(
+          Offset(dx, 0),
+          Offset(dx, size.height - 1),
+          Paint()
+            ..color = couleurDuVin.withValues(alpha: 0.55)
+            ..strokeWidth = 1.4);
+      if (courbes.length == 1) {
+        final point = Offset(dx, math.max(6, _y(size, courbes.single.$2.hauteurEn(x))));
+        canvas.drawCircle(point, 6, Paint()..color = fond);
+        canvas.drawCircle(point, 4.4, Paint()..color = couleurDuVin);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(covariant _PeintreDeCourbe old) =>
       old.avancee != avancee ||
-      old.vin != vin ||
       old.sol != sol ||
       old.fond != fond ||
-      old.couleurDuVin != couleurDuVin ||
       old.goutes.length != goutes.length ||
       old.courbes.length != courbes.length ||
+      old.vins.length != vins.length ||
+      [for (var i = 0; i < vins.length; i++) vins[i].$1 != old.vins[i].$1 || vins[i].$2 != old.vins[i].$2]
+          .any((v) => v) ||
       [for (var i = 0; i < courbes.length; i++) courbes[i].$1 != old.courbes[i].$1 || !identical(courbes[i].$2, old.courbes[i].$2)]
           .any((v) => v);
 }

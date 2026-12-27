@@ -45,22 +45,22 @@ class _TasteEvidenceContent extends StatelessWidget {
   }
 
   static String _axe(String cle) => switch (cle) {
-        'acidity' => 'Acidité',
-        'body' => 'Corps',
-        'tannin' => 'Tanins',
-        'oak' => 'Boisé',
-        'ripeFruit' => 'Fruit mûr',
-        'spice' => 'Épices',
-        'freshFruit' => 'Fruit frais',
-        'minerality' => 'Minéralité',
+        'acidity' => tr('Acidité', 'Acidity'),
+        'body' => tr('Corps', 'Body'),
+        'tannin' => tr('Tanins', 'Tannins'),
+        'oak' => tr('Boisé', 'Oak'),
+        'ripeFruit' => tr('Fruit mûr', 'Ripe fruit'),
+        'spice' => tr('Épices', 'Spice'),
+        'freshFruit' => tr('Fruit frais', 'Fresh fruit'),
+        'minerality' => tr('Minéralité', 'Minerality'),
         _ => cle,
       };
 
   static String _source(String s) => switch (s) {
-        'degustation' => 'Dégustation',
-        'gorgee' => 'Gorgée',
-        'rachat' => 'Rachat',
-        'cave' => 'Cave',
+        'degustation' => tr('Dégustation', 'Tasting'),
+        'gorgee' => tr('Gorgée', 'Sip'),
+        'rachat' => tr('Rachat', 'Rebuy'),
+        'cave' => tr('Cave', 'Cellar'),
         _ => s,
       };
 

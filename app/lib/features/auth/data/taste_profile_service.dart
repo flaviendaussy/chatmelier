@@ -289,7 +289,7 @@ class TasteProfileService {
     Set<String> sansCibles = const {},
   }) async {
     if (hadFault) {
-      AppLogger.info('TASTE_PROFILE', 'Dégustation ignorée (vin défectueux) pour $nameOrId');
+      AppLogger.info('TASTE_PROFILE', 'Dégustation ignorée (vin défectueux)');
       return;
     }
     try {
@@ -399,7 +399,7 @@ class TasteProfileService {
         ]);
       }
     } catch (e) {
-      AppLogger.warning('TASTE_PROFILE', 'Could not record tasting experience for $nameOrId: $e');
+      AppLogger.warning('TASTE_PROFILE', 'Could not record tasting experience: $e');
     }
   }
 

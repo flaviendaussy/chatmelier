@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../services/cellar_location_service.dart';
 import 'app_logger.dart';
@@ -188,7 +189,7 @@ class PhoneDialCodeHelper {
       final lon = pos.longitude;
 
       // 1. Fast offline geometric bounding boxes check
-      final fastMatch = _matchBoundingBox(lat, lon);
+      final fastMatch = matchBoundingBox(lat, lon);
       if (fastMatch != null) {
         AppLogger.info('PHONE_GEO', 'Detected country via fast bbox: ${fastMatch.isoCode} (${fastMatch.dialCode})');
         return fastMatch;
@@ -218,33 +219,38 @@ class PhoneDialCodeHelper {
     return null;
   }
 
-  /// Fast bounding box matcher for European & worldwide countries
-  static CountryDialCode? _matchBoundingBox(double lat, double lon) {
-    if (lat >= 41.3 && lat <= 51.1 && lon >= -5.1 && lon <= 9.6) {
-      return defaultCountry; // FR +33
-    }
-    if (lat >= 49.9 && lat <= 60.9 && lon >= -8.6 && lon <= 1.8) {
-      return ukCountry; // GB +44
-    }
-    if (lat >= 36.6 && lat <= 47.1 && lon >= 6.6 && lon <= 18.5) {
-      return findByIso('IT'); // IT +39
-    }
-    if (lat >= 36.0 && lat <= 43.8 && lon >= -9.3 && lon <= 3.3) {
-      return findByIso('ES'); // ES +34
-    }
-    if (lat >= 45.8 && lat <= 47.8 && lon >= 5.9 && lon <= 10.5) {
-      return findByIso('CH'); // CH +41
-    }
-    if (lat >= 49.5 && lat <= 51.5 && lon >= 2.5 && lon <= 6.4) {
-      return findByIso('BE'); // BE +32
-    }
-    if (lat >= 47.3 && lat <= 55.1 && lon >= 5.9 && lon <= 15.0) {
-      return findByIso('DE'); // DE +49
-    }
-    if (lat >= 36.9 && lat <= 42.2 && lon >= -9.5 && lon <= -6.2) {
+  /// Fast non-overlapping bounding box matcher for European & worldwide countries.
+  /// Ambiguous border bands return `null` so Nominatim resolves them accurately.
+  @visibleForTesting
+  static CountryDialCode? matchBoundingBox(double lat, double lon) {
+    if (lat >= 36.9 && lat <= 42.1 && lon >= -9.5 && lon <= -6.2) {
       return findByIso('PT'); // PT +351
     }
-    if (lat >= 24.5 && lat <= 49.4 && lon >= -125.0 && lon <= -66.9) {
+    if (lat >= 36.0 && lat <= 42.3 && lon >= -9.3 && lon <= 3.3) {
+      return findByIso('ES'); // ES +34 (incl. Barcelona, south of Perpignan)
+    }
+    if (lat >= 50.70 && lat <= 51.50 && lon >= 3.30 && lon <= 6.40) {
+      return findByIso('BE'); // BE +32 (incl. Brussels, excludes Lille)
+    }
+    if (lat >= 46.15 && lat <= 47.75 && lon >= 6.10 && lon <= 10.45) {
+      return findByIso('CH'); // CH +41 (incl. Geneva, Zurich, excludes Annecy/Chamonix)
+    }
+    if ((lat >= 36.6 && lat <= 43.5 && lon >= 8.0 && lon <= 18.5) ||
+        (lat >= 43.9 && lat <= 46.1 && lon >= 7.2 && lon <= 13.8)) {
+      return findByIso('IT'); // IT +39 (incl. Turin, Milan, Rome, excludes Nice)
+    }
+    if (lat >= 50.1 && lat <= 60.9 && lon >= -8.6 && lon <= 1.8) {
+      return ukCountry; // GB +44 (incl. London, Edinburgh, excludes Cherbourg)
+    }
+    if ((lat >= 42.5 && lat <= 50.68 && lon >= -5.1 && lon <= 5.85) ||
+        (lat >= 47.9 && lat <= 49.0 && lon >= 5.85 && lon <= 7.75) ||
+        (lat >= 43.1 && lat <= 44.0 && lon >= 5.85 && lon <= 7.40)) {
+      return defaultCountry; // FR +33 (Paris, Lille, Lyon, Alsace, Côte d'Azur/Nice)
+    }
+    if (lat >= 47.8 && lat <= 55.0 && lon >= 8.0 && lon <= 15.0) {
+      return findByIso('DE'); // DE +49
+    }
+    if (lat >= 24.5 && lat <= 49.0 && lon >= -125.0 && lon <= -66.9) {
       return findByIso('US'); // US +1
     }
     return null;

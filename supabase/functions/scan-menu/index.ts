@@ -1008,8 +1008,8 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    // V1/V2 `rayon` utilise `scan_rayon` (par défaut `gemini-4-hydrogen` / `low` pour une lecture
-    // maximale des étiquettes, couleurs et prix). V3/V5 `rayon_ar` (latence critique en magasin)
+    // V1/V2 `rayon` utilise `scan_rayon` depuis `app_config.modeles_ia` (repli `flash` / `low` pour une lecture
+    // précise des étiquettes, couleurs et prix). V3/V5 `rayon_ar` (latence critique en magasin)
     // utilise `scan_rayon_ar` (par défaut `flash-lite` / `minimal` : 1re bulle en ~1,2–2 s, zéro 400).
     const estRayon = mode === 'rayon' || mode === 'rayon_ar'
     const r = mode === 'rayon_ar'
@@ -1017,7 +1017,7 @@ serve(avecLesCouts(async (req) => {
       : (mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte)
     const defautModele = mode === 'rayon_ar'
       ? 'flash-lite'
-      : (mode === 'rayon' ? 'gemini-4-hydrogen' : REGLAGE_PAR_DEFAUT.modele)
+      : REGLAGE_PAR_DEFAUT.modele
     const reflexionParDefaut = mode === 'rayon_ar'
       ? 'minimal'
       : (mode === 'rayon' ? 'low' : REGLAGE_PAR_DEFAUT.reflexion)

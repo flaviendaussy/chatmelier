@@ -2,10 +2,17 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
+import '../../auth/data/carte_des_gouts_providers.dart';
+import '../../auth/data/taste_profile_service.dart';
+import '../../auth/domain/taste_profile.dart';
+import '../../auth/presentation/widgets/courbes_de_gout.dart';
+import '../../auth/presentation/widgets/vin_sur_mes_courbes.dart';
 import '../../menu_scan/domain/menu_wine.dart';
+import '../../sommelier/domain/profil_du_vin.dart';
 import '../data/rayon_scan_service.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/rayon_scanne.dart';
@@ -139,8 +146,8 @@ class DuelRayonVerdict {
 }
 
 /// Feuille « Duel 2 bouteilles » (Rayon WOW V4) : comparaison instantanée côte à côte
-/// (vignettes recadrées, palais/consensus, prix & écart constaté, apogée, barres sensorielles, verdict).
-class DuelRayonSheet extends StatelessWidget {
+/// (vignettes recadrées, palais/consensus, prix & écart constaté, apogée, courbes de goût, verdict).
+class DuelRayonSheet extends ConsumerWidget {
   final BouteilleEnRayon gauche;
   final BouteilleEnRayon droite;
   final PhotoDuRayon? photoGauche;
@@ -183,11 +190,15 @@ class DuelRayonSheet extends StatelessWidget {
   static const _emeraude = Color(0xFF00897B);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final verdict = DuelRayonVerdict.comparer(gauche, droite, platActif: platActif);
     final axes = _axesSensoriels(gauche.vin, droite.vin);
+    final profils = ref.watch(tasteProfilesListProvider).valueOrNull ?? const <TasteProfile>[];
+    final palais = profils.isEmpty
+        ? null
+        : profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first);
 
     return Container(
       key: const Key('duel_rayon_sheet'),
@@ -333,33 +344,8 @@ class DuelRayonSheet extends StatelessWidget {
                     _blocMeta(context, isDark),
                     const SizedBox(height: 12),
 
-                    // 5. Comparateur sensoriel barre-à-barre
-                    Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF252028) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.18)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('Profil sensoriel comparé', 'Sensory comparison'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white60 : Colors.black54,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          for (final axe in axes) ...[
-                            _ligneAxe(axe.label, axe.va, axe.vb, isDark: isDark),
-                            const SizedBox(height: 8),
-                          ],
-                        ],
-                      ),
-                    ),
+                    // 5. Comparaison sur les courbes de goût (ou barres sensorielles en repli)
+                    _blocComparaisonSensorielle(context, ref, palais, axes, isDark),
                   ],
                 ),
               ),
@@ -631,6 +617,138 @@ class DuelRayonSheet extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Widget _blocComparaisonSensorielle(
+    BuildContext context,
+    WidgetRef ref,
+    TasteProfile? palais,
+    List<({String label, double va, double vb})> axes,
+    bool isDark,
+  ) {
+    final profG = ProfilDuVin.deLaCarte(gauche.vin);
+    final profD = ProfilDuVin.deLaCarte(droite.vin);
+    final gPossible = VinSurMesCourbes.possible(profG);
+    final dPossible = VinSurMesCourbes.possible(profD);
+
+    Widget carte(List<Widget> enfants, {Key? key}) => Container(
+          key: key,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF252028) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.grey.withValues(alpha: 0.18)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: enfants,
+          ),
+        );
+
+    final styleTitre = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+      color: isDark ? Colors.white60 : Colors.black54,
+    );
+
+    if (palais != null && profG.famille != null && profG.famille == profD.famille && gPossible && dPossible) {
+      final famille = profG.famille!;
+      final moi = JeuDeCourbes.duProfil(
+        palais,
+        famille,
+        nom: tr('Vous', 'You'),
+        couleur: CouleursDesConvives.moi,
+        carte: ref.watch(maCarteDesGoutsProvider(famille)),
+      );
+      return carte(
+        key: const Key('duel_courbes_de_gout'),
+        [
+          Text(tr('Sur vos courbes de goût', 'On your taste curves'), style: styleTitre),
+          const SizedBox(height: 10),
+          CourbesDeGout(
+            jeux: [moi],
+            colonnes: 2,
+            vins: [
+              (
+                couleur: _bordeaux,
+                valeurs: {for (final a in VinSurMesCourbes.axes(profG)) a: profG.sur10(a)!},
+              ),
+              (
+                couleur: _or,
+                valeurs: {for (final a in VinSurMesCourbes.axes(profD)) a: profD.sur10(a)!},
+              ),
+            ],
+            complement: LegendeDesCourbes(
+              jeux: [moi],
+              vins: [
+                (nom: gauche.vin.name, couleur: _bordeaux),
+                (nom: droite.vin.name, couleur: _or),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Plus un vin croise haut votre courbe, plus il vous va.',
+              'The higher a wine meets your curve, the better it suits you.',
+            ),
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (palais != null && (gPossible || dPossible)) {
+      Widget enteteVin(String nom, Color couleur) => Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  nom,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          );
+      return carte(
+        key: const Key('duel_courbes_de_gout'),
+        [
+          Text(tr('Sur vos courbes de goût', 'On your taste curves'), style: styleTitre),
+          const SizedBox(height: 10),
+          if (gPossible) ...[
+            enteteVin(gauche.vin.name, _bordeaux),
+            const SizedBox(height: 6),
+            VinSurMesCourbes(profil: profG, palais: palais),
+          ],
+          if (gPossible && dPossible) const SizedBox(height: 14),
+          if (dPossible) ...[
+            enteteVin(droite.vin.name, _or),
+            const SizedBox(height: 6),
+            VinSurMesCourbes(profil: profD, palais: palais),
+          ],
+        ],
+      );
+    }
+
+    return carte([
+      Text(tr('Profil sensoriel comparé', 'Sensory comparison'), style: styleTitre),
+      const SizedBox(height: 10),
+      for (final axe in axes) ...[
+        _ligneAxe(axe.label, axe.va, axe.vb, isDark: isDark),
+        const SizedBox(height: 8),
+      ],
+    ]);
   }
 
   Widget _ligneAxe(String label, double va, double vb, {required bool isDark}) {

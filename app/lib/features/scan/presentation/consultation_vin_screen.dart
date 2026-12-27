@@ -15,6 +15,7 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
 import '../../../shared/widgets/google_search_suggestions_bar.dart';
@@ -397,9 +398,15 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_lecture) ...[
-                const CircularProgressIndicator(color: _emeraude),
-                const SizedBox(height: 16),
-                Text(tr('Lecture de l\'étiquette…', 'Reading the label…'), style: theme.textTheme.titleMedium),
+                const ChatmelierWaitingStage(
+                  mascotte: Mascotte.detective,
+                  phrases: [
+                    Phrase('Chatmelier lit l\'étiquette…', 'Chatmelier is reading the label…'),
+                    Phrase('Il cherche le domaine ou la distillerie…', 'Looking for the estate or distillery…'),
+                    Phrase('Il retrouve le millésime et l\'appellation…', 'Finding the vintage and the appellation…'),
+                    Phrase('Encore un instant : la fiche se remplit…', 'One more moment: the sheet is filling in…'),
+                  ],
+                ),
               ] else ...[
                 Icon(Icons.search_off, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: 12),

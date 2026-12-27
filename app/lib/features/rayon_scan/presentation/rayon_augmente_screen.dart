@@ -94,6 +94,8 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
   BouteilleEnRayon? _duelGauche;
   final Set<String> _idsConvives = {};
   int _photoCourante = 0;
+  List<double> _panoramaOffsetsX = const [];
+  double _panoramaHauteur = 0.0;
   FiltreRayon _filtre = FiltreRayon.tous;
   TriRayon _tri = TriRayon.pourVous;
   String _couleur = 'all';
@@ -202,6 +204,31 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     if (box == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final vw = MediaQuery.sizeOf(context).width;
+      final vh = MediaQuery.sizeOf(context).height;
+      if (nbPhotos >= 2 &&
+          ciblePhoto < _panoramaOffsetsX.length &&
+          _panoramaHauteur > 0) {
+        final offsetTile = _panoramaOffsetsX[ciblePhoto];
+        final suivant = ciblePhoto + 1 < _panoramaOffsetsX.length
+            ? _panoramaOffsetsX[ciblePhoto + 1]
+            : _taillePhotoCanvas.width;
+        final tileW = (suivant - offsetTile).clamp(1.0, 10000.0);
+        const zoom = 1.6;
+        final cx = offsetTile + box.centre.dx * tileW;
+        final cy = box.centre.dy * _panoramaHauteur;
+        final maxTx = math.max(0.0, _taillePhotoCanvas.width * zoom - vw);
+        final tx = (vw / 2 - cx * zoom).clamp(-maxTx, 0.0);
+        final ty = (vh / 2 - cy * zoom).clamp(-_panoramaHauteur * (zoom - 1), vh * 0.25);
+        final cible = Matrix4.identity()
+          ..translateByDouble(tx, ty, 0.0, 1.0)
+          ..scaleByDouble(zoom, zoom, 1.0, 1.0);
+        _matrixAnim = Matrix4Tween(begin: _zoomCtrl.value.clone(), end: cible).animate(
+          CurvedAnimation(parent: _zoomAnim, curve: Curves.easeOutCubic),
+        );
+        _zoomAnim.forward(from: 0);
+        return;
+      }
       final s = _taillePhotoCanvas;
       if (s.width <= 0 || s.height <= 0) return;
       const zoom = 2.15;
@@ -217,6 +244,23 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
       );
       _zoomAnim.forward(from: 0);
     });
+  }
+
+  void _centrerSectionPanorama(int index) {
+    if (index < 0 || index >= _panoramaOffsetsX.length || _panoramaHauteur <= 0) return;
+    final vw = MediaQuery.sizeOf(context).width;
+    final offsetTile = _panoramaOffsetsX[index];
+    final suivant = index + 1 < _panoramaOffsetsX.length
+        ? _panoramaOffsetsX[index + 1]
+        : _taillePhotoCanvas.width;
+    final tileW = (suivant - offsetTile).clamp(1.0, 10000.0);
+    final maxTx = math.max(0.0, _taillePhotoCanvas.width - vw);
+    final tx = (vw / 2 - (offsetTile + tileW / 2)).clamp(-maxTx, 0.0);
+    final cible = Matrix4.identity()..translateByDouble(tx, 0.0, 0.0, 1.0);
+    _matrixAnim = Matrix4Tween(begin: _zoomCtrl.value.clone(), end: cible).animate(
+      CurvedAnimation(parent: _zoomAnim, curve: Curves.easeOutCubic),
+    );
+    _zoomAnim.forward(from: 0);
   }
 
   void _reinitialiserZoom() {
@@ -284,7 +328,9 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     final photo = enrichi.photos.isNotEmpty
         ? enrichi.photos[_photoCourante.clamp(0, enrichi.photos.length - 1)]
         : null;
-    final aUnePhotoAffichable = _providerPhoto(photo) != null;
+    final modePanorama = enrichi.photos.length >= 2 &&
+        enrichi.photos.where((p) => _providerPhoto(p) != null).length >= 2;
+    final aUnePhotoAffichable = modePanorama || _providerPhoto(photo) != null;
     final afficherListe = _modeListe || !aUnePhotoAffichable;
 
     final bulles = photo == null
@@ -295,7 +341,9 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     final nbPromos = enrichi.bouteilles.where((b) => b.aUnePromo || b.estSousPrixConstate || b.vin.isDeal).length;
     final nbMdd = enrichi.bouteilles.where((b) => b.estMarqueDistributeur).length;
     final bouteilleIsolee = (!afficherListe && !_modeDuel && _bouteilleFocaliseeId != null)
-        ? filtrees.where((b) => b.vin.id == _bouteilleFocaliseeId && (photo == null || b.photoIndex == photo.index)).firstOrNull
+        ? filtrees
+            .where((b) => b.vin.id == _bouteilleFocaliseeId && (modePanorama || photo == null || b.photoIndex == photo.index))
+            .firstOrNull
         : null;
     final topPad = MediaQuery.paddingOf(context).top;
     final botPad = MediaQuery.paddingOf(context).bottom;
@@ -307,29 +355,58 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
           if (afficherListe)
             _vueListeComplete(theme, isDark, enrichi, filtrees)
           else ...[
-            // Photo zoomable + voile projecteur / ✨ Halo continu + filets + pastilles rondes cliquables + étiquettes sobres
+            // Panorama horizontal assemblé (multi-photos / Balayage) OU Photo unique zoomable
             Positioned.fill(
-              child: _VuePhotoAugmentee(
-                photo: photo!,
-                provider: _providerPhoto(photo)!,
-                bulles: bulles,
-                bouteillesDeLaPhoto: [
-                  for (final b in filtrees)
-                    if (b.photoIndex == photo.index) b,
-                ],
-                zoomController: _zoomCtrl,
-                idFocalise: _duelGauche?.vin.id ?? _bouteilleFocaliseeId,
-                masquerBullesPendantFocus: bouteilleIsolee != null,
-                modeThermique: _modeThermique,
-                onTailleCanvas: (s) => _taillePhotoCanvas = s,
-                onTapBouteille: (b) => _gererInteractionBouteille(b, enrichi, photo, depuisPhoto: true),
-                onTapVide: () {
-                  if (_bouteilleFocaliseeId != null) {
-                    setState(() => _bouteilleFocaliseeId = null);
-                  }
-                },
-                onLongPressBouteille: (b) => _demarrerDuelAvec(b, enrichi),
-              ),
+              child: modePanorama
+                  ? _VuePanoramaAssemblee(
+                      key: const Key('rayon_panorama_assemble'),
+                      photos: enrichi.photos,
+                      providers: {
+                        for (final p in enrichi.photos)
+                          if (_providerPhoto(p) case final prov?) p.index: prov,
+                      },
+                      bouteilles: filtrees,
+                      zoomController: _zoomCtrl,
+                      idFocalise: _duelGauche?.vin.id ?? _bouteilleFocaliseeId,
+                      masquerBullesPendantFocus: bouteilleIsolee != null,
+                      modeThermique: _modeThermique,
+                      onGeometrie: (tailleTotale, offsetsX, hauteurTile) {
+                        _taillePhotoCanvas = tailleTotale;
+                        _panoramaOffsetsX = offsetsX;
+                        _panoramaHauteur = hauteurTile;
+                      },
+                      onTapBouteille: (b) {
+                        final ph = enrichi.photos.where((p) => p.index == b.photoIndex).firstOrNull ?? photo;
+                        _gererInteractionBouteille(b, enrichi, ph, depuisPhoto: true);
+                      },
+                      onTapVide: () {
+                        if (_bouteilleFocaliseeId != null) {
+                          setState(() => _bouteilleFocaliseeId = null);
+                        }
+                      },
+                      onLongPressBouteille: (b) => _demarrerDuelAvec(b, enrichi),
+                    )
+                  : _VuePhotoAugmentee(
+                      photo: photo!,
+                      provider: _providerPhoto(photo)!,
+                      bulles: bulles,
+                      bouteillesDeLaPhoto: [
+                        for (final b in filtrees)
+                          if (b.photoIndex == photo.index) b,
+                      ],
+                      zoomController: _zoomCtrl,
+                      idFocalise: _duelGauche?.vin.id ?? _bouteilleFocaliseeId,
+                      masquerBullesPendantFocus: bouteilleIsolee != null,
+                      modeThermique: _modeThermique,
+                      onTailleCanvas: (s) => _taillePhotoCanvas = s,
+                      onTapBouteille: (b) => _gererInteractionBouteille(b, enrichi, photo, depuisPhoto: true),
+                      onTapVide: () {
+                        if (_bouteilleFocaliseeId != null) {
+                          setState(() => _bouteilleFocaliseeId = null);
+                        }
+                      },
+                      onLongPressBouteille: (b) => _demarrerDuelAvec(b, enrichi),
+                    ),
             ),
             // Carte flottante anti-masquage (placée EN HAUT si la bouteille isolée est dans la moitié basse !)
             if (bouteilleIsolee != null)
@@ -519,7 +596,11 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                         _photoCourante = idx;
                         _bouteilleFocaliseeId = null;
                       });
-                      _reinitialiserZoom();
+                      if (_panoramaOffsetsX.length >= 2) {
+                        _centrerSectionPanorama(idx);
+                      } else {
+                        _reinitialiserZoom();
+                      }
                     },
                     child: Container(
                       width: 78,
@@ -1720,6 +1801,287 @@ class _VuePhotoAugmentee extends StatelessWidget {
           onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
           child: _PiluleBulleRayon(bulle: bulle, estFocalisee: estFocus),
         ),
+      ),
+    );
+  }
+}
+
+/// Panorama horizontal assemblé côte à côte pour le mode Balayage / multi-photos :
+/// permet de glisser librement de gauche à droite sur tout le rayon et de pincer pour zoomer.
+class _VuePanoramaAssemblee extends StatelessWidget {
+  final List<PhotoDuRayon> photos;
+  final Map<int, ImageProvider> providers;
+  final List<BouteilleEnRayon> bouteilles;
+  final TransformationController zoomController;
+  final String? idFocalise;
+  final bool masquerBullesPendantFocus;
+  final bool modeThermique;
+  final void Function(Size tailleTotale, List<double> offsetsX, double hauteurTile) onGeometrie;
+  final ValueChanged<BouteilleEnRayon> onTapBouteille;
+  final VoidCallback? onTapVide;
+  final ValueChanged<BouteilleEnRayon>? onLongPressBouteille;
+
+  const _VuePanoramaAssemblee({
+    super.key,
+    required this.photos,
+    required this.providers,
+    required this.bouteilles,
+    required this.zoomController,
+    required this.idFocalise,
+    this.masquerBullesPendantFocus = false,
+    this.modeThermique = false,
+    required this.onGeometrie,
+    required this.onTapBouteille,
+    this.onTapVide,
+    this.onLongPressBouteille,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final valides = [
+      for (final p in photos)
+        if (providers.containsKey(p.index)) p,
+    ];
+    if (valides.isEmpty) return const SizedBox.shrink();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final vh = constraints.maxHeight;
+        final tileH = (vh * 0.72).clamp(240.0, 760.0);
+        final offsetsX = <double>[];
+        final tileWidths = <double>[];
+        var cursorX = 0.0;
+        const sepW = 2.0;
+        for (var i = 0; i < valides.length; i++) {
+          offsetsX.add(cursorX);
+          final w = tileH * valides[i].ratio.clamp(0.45, 1.8);
+          tileWidths.add(w);
+          cursorX += w + (i + 1 < valides.length ? sepW : 0.0);
+        }
+        onGeometrie(Size(cursorX, tileH), offsetsX, tileH);
+        final topPad = (vh - tileH) * 0.44;
+
+        return InteractiveViewer(
+          transformationController: zoomController,
+          constrained: false,
+          minScale: 0.75,
+          maxScale: 3.8,
+          boundaryMargin: const EdgeInsets.symmetric(horizontal: 60, vertical: 80),
+          child: Padding(
+            padding: EdgeInsets.only(top: math.max(0.0, topPad), bottom: math.max(0.0, vh - tileH - topPad)),
+            child: SizedBox(
+              width: cursorX,
+              height: tileH,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < valides.length; i++) ...[
+                    if (i > 0)
+                      Container(
+                        width: sepW,
+                        color: const Color(0xFFC9A84C).withValues(alpha: 0.42),
+                      ),
+                    SizedBox(
+                      key: Key('rayon_panorama_section_${valides[i].index + 1}'),
+                      width: tileWidths[i],
+                      height: tileH,
+                      child: _tuileSection(
+                        context,
+                        valides[i],
+                        providers[valides[i].index]!,
+                        tileWidths[i],
+                        tileH,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tuileSection(
+    BuildContext context,
+    PhotoDuRayon photo,
+    ImageProvider provider,
+    double w,
+    double h,
+  ) {
+    final bouteillesTile = [
+      for (final b in bouteilles)
+        if (b.photoIndex == photo.index) b,
+    ];
+    final bulles = EnrichisseurRayon.selectionnerBullesVisibles(bouteilles, photoIndex: photo.index);
+    final idsBulles = {for (final b in bulles) b.bouteille.vin.id};
+    final focusBouteille = idFocalise == null
+        ? null
+        : bouteillesTile.where((b) => b.vin.id == idFocalise).firstOrNull;
+    final bullesVisibles = masquerBullesPendantFocus
+        ? const <BulleRayon>[]
+        : (idFocalise == null
+            ? bulles
+            : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b]);
+    final placements = SolveurBullesRayon.resoudre(
+      cibles: [
+        for (final b in bullesVisibles)
+          if (b.bouteille.boite != null)
+            CibleBulleRayon(
+              id: b.bouteille.vin.id,
+              ancre: Offset(b.bouteille.boite!.centre.dx * w, b.bouteille.boite!.centre.dy * h),
+              deuxLignes: true,
+              miseEnAvant: b.rang == 1 || b.bouteille.envie != null || b.bouteille.vin.id == idFocalise,
+            ),
+      ],
+      largeur: w,
+      hauteur: h,
+      margeHaut: 14,
+      margeBas: 14,
+      largeurBulle: 158,
+    );
+    final parId = {for (final p in placements) p.id: p};
+
+    return GestureDetector(
+      onTapUp: (details) {
+        final nx = (details.localPosition.dx / w).clamp(0.0, 1.0);
+        final ny = (details.localPosition.dy / h).clamp(0.0, 1.0);
+        BouteilleEnRayon? plusProche;
+        double distMin = 0.08;
+        for (final b in bouteillesTile) {
+          final box = b.boite;
+          if (box == null) continue;
+          if (nx >= box.xmin && nx <= box.xmax && ny >= box.ymin && ny <= box.ymax) {
+            onTapBouteille(b);
+            return;
+          }
+          final d = (Offset(nx, ny) - box.centre).distance;
+          if (d < distMin) {
+            distMin = d;
+            plusProche = b;
+          }
+        }
+        if (plusProche != null) {
+          onTapBouteille(plusProche);
+        } else {
+          onTapVide?.call();
+        }
+      },
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          Positioned.fill(child: Image(image: provider, fit: BoxFit.fill)),
+          if (modeThermique && bouteillesTile.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _CarteThermiquePalaisPainter(
+                    bouteilles: [
+                      for (final b in bouteillesTile)
+                        if (b.boite != null)
+                          (
+                            rect: b.boite!.versRect(w, h),
+                            score: b.scoreAccordPlat ?? b.vin.userMatchScore ?? 65.0,
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (bullesVisibles.isNotEmpty || focusBouteille?.boite != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _VoileProjecteurPainter(
+                    boites: [
+                      if (focusBouteille?.boite != null)
+                        focusBouteille!.boite!.versRect(w, h)
+                      else
+                        for (final b in bullesVisibles)
+                          if (b.bouteille.boite != null) b.bouteille.boite!.versRect(w, h),
+                    ],
+                    boiteFocalisee: focusBouteille?.boite?.versRect(w, h),
+                  ),
+                ),
+              ),
+            ),
+          if (placements.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: LignesAncrageRayonPainter(
+                    placements: placements,
+                    idFocalise: idFocalise,
+                  ),
+                ),
+              ),
+            ),
+          for (final b in bouteillesTile)
+            if (b.boite != null)
+              Positioned(
+                left: b.boite!.centre.dx * w - 18,
+                top: b.boite!.centre.dy * h - 18,
+                width: 36,
+                height: 36,
+                child: GestureDetector(
+                  key: Key('rayon_pastille_${b.vin.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onTapBouteille(b),
+                  onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
+                  child: Center(
+                    child: Container(
+                      width: b.vin.id == idFocalise ? 16.0 : (idsBulles.contains(b.vin.id) ? 13.0 : 10.0),
+                      height: b.vin.id == idFocalise ? 16.0 : (idsBulles.contains(b.vin.id) ? 13.0 : 10.0),
+                      decoration: BoxDecoration(
+                        color: b.vin.isRed
+                            ? const Color(0xFF9E1F3F)
+                            : (b.vin.isWhite
+                                ? const Color(0xFFE6C873)
+                                : (b.vin.isRose ? const Color(0xFFF2969B) : const Color(0xFFD9BA52))),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: (b.vin.id == idFocalise || b.envie != null) ? const Color(0xFFC9A84C) : Colors.white,
+                          width: b.vin.id == idFocalise ? 2.4 : 1.7,
+                        ),
+                        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 5)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          for (final bulle in bullesVisibles)
+            if (parId[bulle.bouteille.vin.id] case final pl?)
+              Positioned(
+                left: pl.rect.left,
+                top: pl.rect.top,
+                child: GestureDetector(
+                  key: Key('rayon_bulle_${bulle.bouteille.vin.id}'),
+                  onTap: () => onTapBouteille(bulle.bouteille),
+                  onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(bulle.bouteille) : null,
+                  child: _PiluleBulleRayon(bulle: bulle, estFocalisee: bulle.bouteille.vin.id == idFocalise),
+                ),
+              ),
+          // Repère discret S1 / S2 / ... en haut à gauche de chaque photo assemblée
+          Positioned(
+            left: 8,
+            top: 8,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                ),
+                child: Text(
+                  'S${photo.index + 1}',
+                  style: const TextStyle(color: Color(0xFFF7DC8B), fontSize: 10.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

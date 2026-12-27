@@ -1068,6 +1068,8 @@ serve(avecLesCouts(async (req) => {
         const enc = new TextEncoder()
         const stream = new ReadableStream({
           async start(controller) {
+            // Padding initial 2 Ko pour forcer Cloudflare/Envoy à vider le tampon SSE dès le 1er paquet.
+            try { controller.enqueue(enc.encode(`:${' '.repeat(2048)}\n\n`)) } catch (_) {}
             const envoyer = (obj: unknown) => {
               try { controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`)) } catch (_) {}
             }
@@ -1360,7 +1362,9 @@ serve(avecLesCouts(async (req) => {
           headers: {
             ...corsHeaders,
             'Content-Type': 'text/event-stream; charset=utf-8',
-            'Cache-Control': 'no-cache',
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive',
           },
         })
       }
@@ -1369,6 +1373,7 @@ serve(avecLesCouts(async (req) => {
         const enc = new TextEncoder()
         const stream = new ReadableStream({
           async start(controller) {
+            try { controller.enqueue(enc.encode(`:${' '.repeat(2048)}\n\n`)) } catch (_) {}
             const envoyer = (obj: unknown) => {
               try { controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`)) } catch (_) {}
             }
@@ -1445,7 +1450,9 @@ serve(avecLesCouts(async (req) => {
           headers: {
             ...corsHeaders,
             'Content-Type': 'text/event-stream; charset=utf-8',
-            'Cache-Control': 'no-cache',
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive',
           },
         })
       }

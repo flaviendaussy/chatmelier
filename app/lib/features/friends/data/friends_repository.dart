@@ -223,6 +223,9 @@ class FriendsRepository {
   // ---------------------------------------------------------------------------
   // 1. Get Accepted Friends List (with Cellar Sharing Roles)
   // ---------------------------------------------------------------------------
+  /// Retourne immédiatement les amis mis en cache localement (0 ms réseau).
+  Future<List<Friend>> getCachedFriends() => _loadCachedFriends();
+
   Future<List<Friend>> getFriends() async {
     final user = _utilisateurConnecte;
 

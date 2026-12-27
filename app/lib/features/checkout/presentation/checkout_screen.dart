@@ -105,34 +105,86 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     setState(() => _isLoading = true);
     final supabase = conteneur.read(supabaseProvider);
     var cellarId = conteneur.read(currentCellarIdProvider);
+    final friendsRepo = conteneur.read(friendsRepositoryProvider);
+    final tasteService = conteneur.read(tasteProfileServiceProvider);
 
+    // Phase 1 — Hydratation instantanée depuis le cache mémoire/local (0 ms réseau) :
+    // indispensable dans une cave sans réseau (retour « très lent !!! » du 27/12).
+    var afficheDepuisCache = false;
     try {
-      _friends = await conteneur.read(friendsRepositoryProvider).getFriends();
-      _companionProfiles = await conteneur.read(tasteProfileServiceProvider).getProfiles();
-      _selectedCoTasters.addAll(ConvivesDeLaTable.coches(widget.convives, _companionProfiles, _friends));
+      final cachedFriends = await friendsRepo.getCachedFriends();
+      final cachedProfiles = await tasteService.getProfiles();
+      final cachedBottles = conteneur.read(bottlesProvider(cellarId)).valueOrNull ??
+          conteneur.read(bottlesProvider(null)).valueOrNull;
+      if (mounted) {
+        _friends = cachedFriends;
+        _companionProfiles = cachedProfiles;
+        _selectedCoTasters.addAll(ConvivesDeLaTable.coches(widget.convives, _companionProfiles, _friends));
+        if (cachedBottles != null && cachedBottles.isNotEmpty) {
+          if (widget.bottleId != null && widget.bottleId!.isNotEmpty) {
+            final match = cachedBottles.where((b) => b.id == widget.bottleId).firstOrNull;
+            if (match != null) {
+              _selectedBottle = match.toJson();
+              afficheDepuisCache = true;
+            }
+          } else {
+            _cellarBottles = [
+              for (final b in cachedBottles)
+                if (b.isInCellar) b.toJson(),
+            ];
+            if (_cellarBottles.isNotEmpty) {
+              afficheDepuisCache = true;
+            }
+          }
+        }
+        if (afficheDepuisCache) {
+          setState(() => _isLoading = false);
+        }
+      }
+    } catch (e) {
+      debugPrint('Checkout cache hydration skipped: $e');
+    }
+
+    // Phase 2 — Rafraîchissement réseau borné (silencieux si l'écran est déjà affiché).
+    Future<void> rafraichirAmis() async {
+      try {
+        final remoteFriends = await friendsRepo.getFriends().timeout(const Duration(seconds: 5));
+        if (!mounted) return;
+        setState(() {
+          _friends = remoteFriends;
+          _selectedCoTasters.addAll(ConvivesDeLaTable.coches(widget.convives, _companionProfiles, _friends));
+        });
+      } catch (e) {
+        debugPrint('Checkout remote friends skipped: $e');
+      }
+    }
+
+    Future<void> rafraichirBouteilles() async {
       if (widget.bottleId != null && widget.bottleId!.isNotEmpty) {
         try {
           final res = await supabase
               .from('bottles')
               .select('*, wines(*), profiles!bottles_owner_id_fkey(display_name)')
               .eq('id', widget.bottleId!)
-              .single();
-          _selectedBottle = res;
+              .single()
+              .timeout(const Duration(seconds: 6));
+          if (mounted) setState(() => _selectedBottle = res);
         } catch (_) {
           final res = await supabase
               .from('bottles')
               .select('*, wines(*)')
               .eq('id', widget.bottleId!)
-              .single();
-          _selectedBottle = res;
+              .single()
+              .timeout(const Duration(seconds: 6));
+          if (mounted) setState(() => _selectedBottle = res);
         }
       } else {
-        // If no specific bottleId provided, load all bottles in user's cellar
         if (cellarId == null) {
           final members = await supabase
               .from('cellar_members')
               .select('cellar_id')
-              .limit(1);
+              .limit(1)
+              .timeout(const Duration(seconds: 5));
           if (members.isNotEmpty) {
             cellarId = members.first['cellar_id'] as String?;
           }
@@ -140,23 +192,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
         if (cellarId != null) {
           try {
-            _cellarBottles = await toutesLesLignes((de, a) => supabase
+            final rows = await toutesLesLignes((de, a) => supabase
                 .from('bottles')
                 .select('*, wines(*), profiles!bottles_owner_id_fkey(display_name)')
                 .eq('cellar_id', cellarId!)
                 .eq('status', 'in_cellar')
                 .order('created_at', ascending: false)
                 .order('id')
-                .range(de, a));
+                .range(de, a)).timeout(const Duration(seconds: 6));
+            if (mounted) setState(() => _cellarBottles = rows);
           } catch (_) {
-            _cellarBottles = await toutesLesLignes((de, a) => supabase
+            final rows = await toutesLesLignes((de, a) => supabase
                 .from('bottles')
                 .select('*, wines(*)')
                 .eq('cellar_id', cellarId!)
                 .eq('status', 'in_cellar')
                 .order('created_at', ascending: false)
                 .order('id')
-                .range(de, a));
+                .range(de, a)).timeout(const Duration(seconds: 6));
+            if (mounted) setState(() => _cellarBottles = rows);
           }
         } else {
           try {
@@ -164,18 +218,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 .from('bottles')
                 .select('*, wines(*), profiles!bottles_owner_id_fkey(display_name)')
                 .eq('status', 'in_cellar')
-                .order('created_at', ascending: false);
-            _cellarBottles = List<Map<String, dynamic>>.from(res);
+                .order('created_at', ascending: false)
+                .timeout(const Duration(seconds: 6));
+            if (mounted) setState(() => _cellarBottles = List<Map<String, dynamic>>.from(res));
           } catch (_) {
             final res = await supabase
                 .from('bottles')
                 .select('*, wines(*)')
                 .eq('status', 'in_cellar')
-                .order('created_at', ascending: false);
-            _cellarBottles = List<Map<String, dynamic>>.from(res);
+                .order('created_at', ascending: false)
+                .timeout(const Duration(seconds: 6));
+            if (mounted) setState(() => _cellarBottles = List<Map<String, dynamic>>.from(res));
           }
         }
       }
+    }
+
+    if (afficheDepuisCache) {
+      // L'utilisateur voit déjà sa bouteille et ses amis : aucun blocage réseau.
+      rafraichirAmis().ignore();
+      rafraichirBouteilles().catchError((Object e) {
+        debugPrint('Error refreshing checkout bottle: $e');
+      }).ignore();
+      return;
+    }
+
+    try {
+      await Future.wait([
+        rafraichirAmis(),
+        rafraichirBouteilles(),
+      ]);
     } catch (e) {
       debugPrint('Error loading checkout bottle: $e');
     } finally {

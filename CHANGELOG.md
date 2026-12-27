@@ -2,6 +2,18 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.38.0+116] — 2026-12-27 — Ouverture instantanée « Déboucher », chameau détective en consultation et AR anti-dérive
+
+### 🍷 Ce qui change pour vous
+- **Ouverture instantanée de « Déboucher » même sans réseau** : vos bouteilles et vos amis s'affichent immédiatement depuis le cache local, puis se rafraîchissent en silence en arrière-plan (fin de l'attente de 8 s en cave).
+- **Chameau détective en mode « Consulter » et « Déguster »** : l'animation emblématique du sommelier vous accompagne désormais aussi pendant la lecture d'une étiquette hors ajout en cave.
+
+### 🔧 Sous le capot & essais privés (Labo Rayon)
+- **Streaming SSE temps réel dans `scan-menu`** : padding initial de 2 Ko, `Cache-Control: no-cache, no-transform` et `X-Accel-Buffering: no` pour casser le tampon Cloudflare/Envoy (1re bulle AR livrée dès ~1,2–2 s au lieu de 4–15 s groupées).
+- **Tracker AR anti-dérive** (`tracker_ar_rayon.dart`) : compteur `echecsTemplate` avec éviction automatique des ancres obsolètes (`≥ 6` vérifications infructueuses), balayage des anciennes ancres recouvertes par un nouveau scan IA, déduplication floue (`Menuda` ↔ `Menude`), bornage strict de la taille des boîtes, du FOV (`[0.55..1.15]`) et de l'échelle radiale (résistant aux carrelages répétitifs).
+- **Panorama horizontal assemblé en mode Balayage** (`rayon_augmente_screen.dart`) : les sections multi-photos sont assemblées côte à côte dans un ruban navigable au doigt et zoomable d'un seul geste (`_VuePanoramaAssemblee`).
+- **Cache amis instantané** (`FriendsRepository.getCachedFriends()` + hydratation `Bottle.toJson()` dans `CheckoutScreen`).
+
 ## [v1.37.0+115] — 2026-12-27 — Scan en rafale, groupes de convives enregistrés, ponts Atlas ↔ Terroir et finitions
 
 ### 🍷 Ce qui change pour vous

@@ -15,6 +15,7 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/usage.dart';
+import '../../../shared/widgets/chatmelier_waiting_stage.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../cellar/domain/apogee_saisie.dart';
 import '../../cellar/domain/bottle.dart';
@@ -505,13 +506,14 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         children: [
           _identite(theme),
           if (_lecture)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(children: [
-                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _ambre)),
-                const SizedBox(width: 8),
-                Text(tr('Lecture de l\'étiquette…', 'Reading the label…'), style: TextStyle(fontSize: 12, color: gris)),
-              ]),
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: ChatmelierWaitingStage.compact(
+                mascotte: Mascotte.detective,
+                phrases: [
+                  Phrase('Lecture de l\'étiquette…', 'Reading the label…'),
+                ],
+              ),
             ),
           if (_echec != null)
             Padding(

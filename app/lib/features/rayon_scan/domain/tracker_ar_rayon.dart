@@ -147,6 +147,10 @@ class AncreBouteilleAr {
   /// Vrai si cette bouteille a été reconnue localement en `< 5 ms` via la mémoire collective.
   final bool depuisCache;
 
+  /// Nombre de vérifications optiques consécutives où le template n'a pas été retrouvé
+  /// malgré une vue nette et immobile avec la bouteille bien dans le cadre.
+  final int echecsTemplate;
+
   const AncreBouteilleAr({
     required this.bouteille,
     required this.ymin,
@@ -156,6 +160,7 @@ class AncreBouteilleAr {
     required this.zoneId,
     this.templateLabel,
     this.depuisCache = false,
+    this.echecsTemplate = 0,
   });
 
   double get largeur => (xmax - xmin).clamp(0.01, 2.0);
@@ -186,6 +191,7 @@ class AncreBouteilleAr {
         zoneId: zoneId,
         templateLabel: templateLabel,
         depuisCache: depuisCache,
+        echecsTemplate: echecsTemplate,
       );
     }
     var nxMin = xmin, nxMax = xmax, nyMin = ymin, nyMax = ymax;
@@ -206,15 +212,39 @@ class AncreBouteilleAr {
       nyMax = rcy + hh;
     }
     double scaleCoord(double v, double delta) => 0.5 + (v - 0.5) * echelle + delta;
+    final sy0 = scaleCoord(nyMin, dy);
+    final sx0 = scaleCoord(nxMin, dx);
+    final sy1 = scaleCoord(nyMax, dy);
+    final sx1 = scaleCoord(nxMax, dx);
+    if (echelle == 1.0) {
+      return AncreBouteilleAr(
+        bouteille: bouteille,
+        ymin: sy0,
+        xmin: sx0,
+        ymax: sy1,
+        xmax: sx1,
+        zoneId: zoneId,
+        templateLabel: templateLabel,
+        depuisCache: depuisCache,
+        echecsTemplate: echecsTemplate,
+      );
+    }
+    // Borne la taille d'une boîte sous mise à l'échelle radiale pour éviter toute explosion
+    // sur un carrelage ou une scène répétitive.
+    final cx = (sx0 + sx1) * 0.5;
+    final cy = (sy0 + sy1) * 0.5;
+    final w = (sx1 - sx0).clamp(0.03, 0.42);
+    final h = (sy1 - sy0).clamp(0.06, 0.78);
     return AncreBouteilleAr(
       bouteille: bouteille,
-      ymin: scaleCoord(nyMin, dy),
-      xmin: scaleCoord(nxMin, dx),
-      ymax: scaleCoord(nyMax, dy),
-      xmax: scaleCoord(nxMax, dx),
+      ymin: cy - h * 0.5,
+      xmin: cx - w * 0.5,
+      ymax: cy + h * 0.5,
+      xmax: cx + w * 0.5,
       zoneId: zoneId,
       templateLabel: templateLabel,
       depuisCache: depuisCache,
+      echecsTemplate: echecsTemplate,
     );
   }
 
@@ -222,6 +252,7 @@ class AncreBouteilleAr {
     BouteilleEnRayon? bouteille,
     Float32List? templateLabel,
     bool? depuisCache,
+    int? echecsTemplate,
   }) =>
       AncreBouteilleAr(
         bouteille: bouteille ?? this.bouteille,
@@ -232,6 +263,7 @@ class AncreBouteilleAr {
         zoneId: zoneId,
         templateLabel: templateLabel ?? this.templateLabel,
         depuisCache: depuisCache ?? this.depuisCache,
+        echecsTemplate: echecsTemplate ?? this.echecsTemplate,
       );
 }
 
@@ -562,14 +594,14 @@ class TrackerArRayon {
             if (_gyroAngleYDepuisOptique.abs() >= 0.012 &&
                 totalDx.abs() >= 0.008 &&
                 (_gyroAngleYDepuisOptique * totalDx) > 0) {
-              final fovObs = (_gyroAngleYDepuisOptique / totalDx).clamp(0.45, 1.45).toDouble();
-              _fovHorizontalEstime = _fovHorizontalEstime * 0.85 + fovObs * 0.15;
+              final fovObs = (_gyroAngleYDepuisOptique / totalDx).clamp(0.55, 1.15).toDouble();
+              _fovHorizontalEstime = (_fovHorizontalEstime * 0.85 + fovObs * 0.15).clamp(0.55, 1.15);
             }
             if (_gyroAngleXDepuisOptique.abs() >= 0.012 &&
                 totalDy.abs() >= 0.008 &&
                 (_gyroAngleXDepuisOptique * totalDy) > 0) {
-              final fovObs = (_gyroAngleXDepuisOptique / totalDy).clamp(0.60, 1.75).toDouble();
-              _fovVerticalEstime = _fovVerticalEstime * 0.85 + fovObs * 0.15;
+              final fovObs = (_gyroAngleXDepuisOptique / totalDy).clamp(0.70, 1.45).toDouble();
+              _fovVerticalEstime = (_fovVerticalEstime * 0.85 + fovObs * 0.15).clamp(0.70, 1.45);
             }
           }
           // Applique la correction optique par rapport au gyroscope :
@@ -614,7 +646,7 @@ class TrackerArRayon {
         _tramesSansContour = (_tramesSansContour + 1).clamp(0, 60);
       }
       if (_suiviValide && _ancres.isNotEmpty && vitesseNorm < 0.35 && nettete >= seuilNetteteAr) {
-        final verrouillees = _affinerAncresParTemplates(grille);
+        final verrouillees = _affinerAncresParTemplates(grille, vitesseNorm: vitesseNorm, nettete: nettete);
         _aimanterSurContours(verrouillees);
       }
       _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
@@ -696,7 +728,7 @@ class TrackerArRayon {
     int? nbVinsRecus,
   }) {
     final delta = _deltaBorne(_capturesEnVol.remove(captureId));
-    _capturesRecalees.remove(captureId);
+    final aEteRecalee = _capturesRecalees.remove(captureId);
     _derniereFinCapture = DateTime.now();
     if (nbVinsRecus == 0 && masques.isEmpty) {
       _capturesComptees.remove(captureId);
@@ -714,6 +746,9 @@ class TrackerArRayon {
       ));
     }
     _integrerMasques(captureId, masques, delta);
+    if ((nbVinsRecus ?? 0) > 0) {
+      _balayerAncresObsoletes(captureId, aEteRecalee: aEteRecalee);
+    }
     _elaguerHorsChamp();
     _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
       _derniersContours,
@@ -730,7 +765,6 @@ class TrackerArRayon {
     List<BoiteBouteille> masques = const [],
   }) {
     final delta = _deltaBorne(_capturesEnVol.remove(captureId));
-    _capturesRecalees.remove(captureId);
     _derniereFinCapture = DateTime.now();
     if (_capturesComptees.add(captureId)) {
       _zonesAnalysees++;
@@ -745,7 +779,11 @@ class TrackerArRayon {
     for (final b in nouvelles) {
       _ajouterOuFusionnerAncre(captureId, b, delta);
     }
+    final aEteRecalee = _capturesRecalees.remove(captureId);
     _integrerMasques(captureId, masques, delta);
+    if (nouvelles.isNotEmpty) {
+      _balayerAncresObsoletes(captureId, aEteRecalee: aEteRecalee);
+    }
     _elaguerHorsChamp();
     _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
       _derniersContours,
@@ -754,13 +792,41 @@ class TrackerArRayon {
     );
   }
 
+  /// Lorsqu'une nouvelle capture IA confirme des bouteilles dans une zone de l'écran,
+  /// purge les anciennes ancres restées empilées sur cette même zone ou parties loin hors champ
+  /// afin d'éviter toute rangée fantôme (ex. après un déplacement latéral ou un recul).
+  void _balayerAncresObsoletes(int captureId, {required bool aEteRecalee}) {
+    final fraiches = [for (final a in _ancres) if (a.zoneId == captureId) a];
+    if (fraiches.isEmpty) return;
+    var minX = 1.0, maxX = 0.0, minY = 1.0, maxY = 0.0;
+    for (final a in fraiches) {
+      minX = math.min(minX, a.xmin);
+      maxX = math.max(maxX, a.xmax);
+      minY = math.min(minY, a.ymin);
+      maxY = math.max(maxY, a.ymax);
+    }
+    final gx0 = minX - 0.12;
+    final gx1 = maxX + 0.12;
+    final gy0 = minY - 0.15;
+    final gy1 = maxY + 0.15;
+    _ancres.removeWhere((a) {
+      if (a.zoneId == captureId) return false;
+      final c = a.centre;
+      final horsBande = c.dy < -0.15 || c.dy > 1.05 || c.dx < -0.35 || c.dx > 1.35;
+      // Si cette capture a recalé toute une zone voisine (même étagère confirmée),
+      // on conserve les voisines non superposées et on ne balaie que celles hors bande.
+      final recouverteParNeuf = !aEteRecalee && c.dx >= gx0 && c.dx <= gx1 && c.dy >= gy0 && c.dy <= gy1;
+      return horsBande || recouverteParNeuf;
+    });
+  }
+
   /// Borne la compensation de latence 3-DOF pour qu'un mouvement brusque ou une attente réseau
   /// ne projette jamais une rangée fantôme hors du rayon (ex. sur la table ou le sol).
   static ({double dx, double dy, double echelle}) _deltaBorne(({double dx, double dy, double echelle})? brut) {
     if (brut == null) return (dx: 0.0, dy: 0.0, echelle: 1.0);
     return (
-      dx: brut.dx.clamp(-0.65, 0.65).toDouble(),
-      dy: brut.dy.clamp(-0.35, 0.35).toDouble(),
+      dx: brut.dx.clamp(-0.38, 0.38).toDouble(),
+      dy: brut.dy.clamp(-0.24, 0.24).toDouble(),
       echelle: brut.echelle.clamp(0.5, 2.2).toDouble(),
     );
   }
@@ -1068,12 +1134,18 @@ class TrackerArRayon {
     return (cx: bx, cy: by, zncc: best);
   }
 
-  /// Affinage individuel par bouteille (`±5 px`, ZNCC ≥ 0,78) : annule la parallaxe perspective
-  /// et garde chaque bulle collée au pixel près sur son étiquette physique (`~0,5 ms` au total).
-  Set<int> _affinerAncresParTemplates(Uint8List grille) {
+  /// Affinage individuel par bouteille (`±7×5 px`, ZNCC ≥ 0,74) : annule la parallaxe perspective
+  /// et évince les ancres devenues obsolètes lorsque leur étiquette n'est plus là (`echecsTemplate >= 6`).
+  Set<int> _affinerAncresParTemplates(
+    Uint8List grille, {
+    double vitesseNorm = 0.0,
+    double nettete = 0.0,
+  }) {
     final verrouillees = <int>{};
+    final aEvincer = <int>[];
     var traitees = 0;
-    for (var i = 0; i < _ancres.length && traitees < 6; i++) {
+    final peutVerifierAbsence = nettete >= seuilNetteteAr && vitesseNorm < 0.25;
+    for (var i = 0; i < _ancres.length && traitees < 10; i++) {
       final a = _ancres[i];
       if (!a.estVisible || a.templateLabel == null) continue;
       traitees++;
@@ -1085,18 +1157,40 @@ class TrackerArRayon {
         a.templateLabel!,
         predX: predX,
         predY: predY,
-        rx: 5,
-        ry: 4,
+        rx: 7,
+        ry: 5,
       );
-      if (res.zncc >= 0.78) {
+      if (res.zncc >= 0.74) {
         verrouillees.add(i);
-        final dx = ((res.cx - predX) / grilleW) * 0.45;
-        final dy = ((res.cy - predY) / grilleH) * 0.45;
-        // Zone morte anti-tremblement (< 0,0025 ≈ 1 px) : bulles parfaitement immobiles sur OLED 120 Hz.
+        final dx = ((res.cx - predX) / grilleW) * 0.52;
+        final dy = ((res.cy - predY) / grilleH) * 0.52;
         if (dx.abs() > 0.0025 || dy.abs() > 0.0025) {
-          _ancres[i] = a.translater(dx, dy);
+          _ancres[i] = a.avec(echecsTemplate: 0).translater(dx, dy);
+        } else if (a.echecsTemplate != 0) {
+          _ancres[i] = a.avec(echecsTemplate: 0);
+        }
+      } else if (peutVerifierAbsence &&
+          a.centre.dx >= 0.08 &&
+          a.centre.dx <= 0.92 &&
+          a.centre.dy >= 0.08 &&
+          a.centre.dy <= 0.92) {
+        final echecs = a.echecsTemplate + 1;
+        _ancres[i] = a.avec(echecsTemplate: echecs);
+        if (echecs >= 6) {
+          aEvincer.add(i);
         }
       }
+    }
+    if (aEvincer.isNotEmpty) {
+      final evincees = <Offset>[];
+      for (final idx in aEvincer.reversed) {
+        evincees.add(_ancres[idx].centre);
+        _ancres.removeAt(idx);
+      }
+      // Retire les zones couvertes recouvrant une ancre évincée afin de relancer un scan propre.
+      _zonesCouvertes.removeWhere((z) => evincees.any(
+            (pt) => pt.dx >= z.x0 && pt.dx <= z.x1 && pt.dy >= z.y0 && pt.dy <= z.y1,
+          ));
     }
     return verrouillees;
   }
@@ -1243,9 +1337,44 @@ class TrackerArRayon {
     final ta = tokens(a);
     final tb = tokens(b);
     if (ta.isEmpty || tb.isEmpty) return false;
-    final communs = ta.intersection(tb).length;
+    var communs = ta.intersection(tb).length;
+    if (communs == 0) {
+      // Tolère 1 caractère d'écart OCR sur un nom d'au moins 5 lettres (ex. « Menuda » ↔ « Menude »).
+      for (final x in ta) {
+        if (x.length < 5) continue;
+        if (tb.any((y) => y.length >= 5 && _distanceEditionAuPlus1(x, y))) {
+          communs++;
+          break;
+        }
+      }
+    }
     final minLen = math.min(ta.length, tb.length);
     return communs >= 1 && (communs == minLen || (communs >= 2 && communs / minLen >= 0.65));
+  }
+
+  static bool _distanceEditionAuPlus1(String a, String b) {
+    if ((a.length - b.length).abs() > 1) return false;
+    if (a == b) return true;
+    var i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a.codeUnitAt(i) == b.codeUnitAt(j)) {
+        i++;
+        j++;
+        continue;
+      }
+      diff++;
+      if (diff > 1) return false;
+      if (a.length == b.length) {
+        i++;
+        j++;
+      } else if (a.length > b.length) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+    if (i < a.length || j < b.length) diff++;
+    return diff <= 1;
   }
 
   /// Luminance moyenne rapide (`0..255`, pas de 4 px, `~0,04 ms`) pour l'auto-exposition adaptative.
@@ -1337,9 +1466,9 @@ class TrackerArRayon {
     final avgY = inliers.fold<int>(0, (s, c) => s + c.dy) / inliers.length;
 
     // Estimation 3-DOF de l'échelle radiale autour du centre (60, 80) par moindres carrés :
-    // avancer vers le rayon fait diverger les patchs vers les bords (echelle > 1).
+    // exige ≥ 6 inliers et borne strictement la variation pour résister au carrelage répétitif.
     var echelle = 1.0;
-    if (inliers.length >= 4) {
+    if (inliers.length >= 6) {
       const centerX = grilleW * 0.5;
       const centerY = grilleH * 0.5;
       var num = 0.0;
@@ -1351,9 +1480,9 @@ class TrackerArRayon {
         den += rx * rx + ry * ry;
       }
       if (den > 200.0) {
-        final deltaScale = (num / den).clamp(-0.045, 0.045);
-        // Zone morte < 0,8 % pour éviter toute respiration sur caméra immobile.
-        if (deltaScale.abs() >= 0.008) {
+        final deltaScale = (num / den).clamp(-0.025, 0.025);
+        // Zone morte < 1,2 % pour éviter toute respiration sur caméra immobile / texture répétitive.
+        if (deltaScale.abs() >= 0.012) {
           echelle = 1.0 + deltaScale;
         }
       }

@@ -22,6 +22,7 @@ import '../domain/table_matchmaker.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import '../domain/menu_wine.dart';
 import '../domain/food_pairing_engine.dart';
+import '../../rayon_scan/domain/moteur_accords_plats.dart';
 import '../domain/menu_table_matcher_engine.dart';
 import '../domain/menu_flight_engine.dart';
 import '../data/menu_table_session_manager.dart';
@@ -166,6 +167,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   @override
   void initState() {
     super.initState();
+    unawaited(MoteurAccordsPlats.charger());
     // Une case vide plutôt qu'« Invité » à effacer d'abord (17/10) ; laissée vide, la place
     // s'appelle « Convive ».
     _nameCtrl = TextEditingController();
@@ -2115,9 +2117,16 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   // ==========================================
   Widget _buildFoodMatchTab(bool isFr, ScannedMenu menu) {
     // Calculer les accords en fonction du plat ou de la catégorie sélectionnée
-    // Un plat saisi (« Scottish beef fillet ») prime sur la pastille sélectionnée.
-    final categorie = FoodPairingEngine.categorieDuPlat(_dishSearchCtrl.text) ?? _selectedDishCategory;
-    final matchedWines = FoodPairingEngine.meilleursVins(menu.wines, categorie, isFr: isFr);
+    // Un plat saisi (« Fondue savoyarde », « Scottish beef fillet ») prime sur la pastille sélectionnée
+    // et bénéficie du moteur culinaire unifié (3 042 plats + modificateurs).
+    final saisiePlat = _dishSearchCtrl.text.trim();
+    final depuisMoteurUnifie = saisiePlat.isNotEmpty
+        ? FoodPairingEngine.meilleursVinsPourPlat(menu.wines, saisiePlat, isFr: isFr)
+        : const <AccordMetVin>[];
+    final categorie = FoodPairingEngine.categorieDuPlat(saisiePlat) ?? _selectedDishCategory;
+    final matchedWines = depuisMoteurUnifie.isNotEmpty
+        ? depuisMoteurUnifie
+        : FoodPairingEngine.meilleursVins(menu.wines, categorie, isFr: isFr);
 
     return ListView(
       padding: const EdgeInsets.all(16),

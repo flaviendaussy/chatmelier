@@ -357,6 +357,35 @@ class AtlasAggregator {
           ),
         );
         nourrir(acc, enfantId: nomDomaine.isNotEmpty ? sansAccents(nomDomaine) : null, domNom: nomDomaine);
+      } else if (regionDef != null) {
+        // Repli hors Europe / appellation non référencée individuellement : on crée une silhouette
+        // organique centrée sur la région viticole afin que le terroir ne disparaisse jamais en zoomant sur AOP.
+        final appLibelle = (appellationBrute ?? '').trim().isNotEmpty
+            ? appellationBrute!.trim()
+            : regionDef.nomAffiche;
+        final cleApp = sansAccents(appLibelle).replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+        appId = 'reg:${regionDef.id}:${cleApp.isNotEmpty ? cleApp : regionDef.id}';
+        appNom = appLibelle;
+        baseLon = regionDef.lon;
+        baseLat = regionDef.lat;
+        spreadLon = 0.20;
+        spreadLat = 0.14;
+        polygonesHorsEu.putIfAbsent(
+          appId,
+          () => _polygoneOrganique(appId!, baseLon!, baseLat!, math.max(0.32, regionDef.rxLon * 0.42), math.max(0.22, regionDef.ryLat * 0.42)),
+        );
+        final acc = accAppellations.putIfAbsent(
+          appId,
+          () => _Accum(
+            id: appId!,
+            niveau: AtlasGranularite.appellation,
+            nom: appNom!,
+            sousTitre: '${regionDef.nomAffiche} · ${Pays.nom(regionDef.codePays)}',
+            lon: baseLon!,
+            lat: baseLat!,
+          ),
+        );
+        nourrir(acc, enfantId: nomDomaine.isNotEmpty ? sansAccents(nomDomaine) : null, domNom: nomDomaine);
       }
 
       // 6. Domaine (placé dans son appellation ou sa région, avec dispersion en spirale dorée)

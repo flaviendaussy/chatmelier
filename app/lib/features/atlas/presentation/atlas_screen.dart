@@ -1256,7 +1256,13 @@ class _AtlasScreenState extends ConsumerState<AtlasScreen> with SingleTickerProv
               runSpacing: 6,
               children: [
                 _statPastille(palette.enCave, tr('{n} en cave', '{n} in cellar', {'n': '${s.nbBouteillesCave}'}), palette),
-                _statPastille(palette.goute, tr('{n} goûtés', '{n} tasted', {'n': '${s.nbDegustations}'}), palette),
+                _statPastille(
+                  palette.goute,
+                  s.nbDegustations <= 1
+                      ? tr('{n} goûté', '{n} tasted', {'n': '${s.nbDegustations}'})
+                      : tr('{n} goûtés', '{n} tasted', {'n': '${s.nbDegustations}'}),
+                  palette,
+                ),
                 if (s.noteMoyenne != null)
                   _statPastille(
                     palette.liseretLesDeux,

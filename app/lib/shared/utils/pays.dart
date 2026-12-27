@@ -112,9 +112,12 @@ class Pays {
         .trim();
   }
 
-  /// Le code du pays nommé [brut], dans n'importe quelle langue connue ; nul s'il est inconnu.
+  /// Le code du pays nommé [brut] (ou code ISO-2 tel que « FR », « AR », « GB-SCT »),
+  /// dans n'importe quelle langue connue ; nul s'il est inconnu.
   static String? code(String? brut) {
     if (brut == null || brut.trim().isEmpty) return null;
+    final codeDirect = brut.trim().toUpperCase();
+    if (_noms.containsKey(codeDirect)) return codeDirect;
     return _parNom[_cle(brut)];
   }
 

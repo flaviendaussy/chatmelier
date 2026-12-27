@@ -1,3 +1,4 @@
+import '../../rayon_scan/domain/moteur_accords_plats.dart';
 import 'menu_wine.dart';
 import '../../../shared/utils/langue.dart';
 
@@ -75,6 +76,38 @@ class FoodPairingEngine {
       if (entree.value.hasMatch(texte)) return entree.key;
     }
     return null;
+  }
+
+  /// Les [nombre] meilleurs vins de [vins] pour un plat libre saisi par l'utilisateur :
+  /// interroge d'abord le moteur culinaire exhaustif (3 042 plats + modificateurs + cache IA),
+  /// puis retombe sur les 6 catégories historiques de [categorieDuPlat].
+  static List<AccordMetVin> meilleursVinsPourPlat(
+    List<MenuWine> vins,
+    String saisie, {
+    bool isFr = true,
+    int nombre = 3,
+  }) {
+    final q = saisie.trim();
+    if (q.isNotEmpty) {
+      final profil = MoteurAccordsPlats.resoudreLocalement(q);
+      if (profil != null) {
+        final accords = [
+          for (final vin in vins)
+            () {
+              final e = MoteurAccordsPlats.evaluerVin(vin, profil, isFr: isFr);
+              return AccordMetVin(
+                vin: vin,
+                score: e.score.clamp(30.0, 99.0),
+                raison: e.raison.isNotEmpty ? e.raison : profil.raison(isFr: isFr),
+              );
+            }(),
+        ]..sort((a, b) => b.score.compareTo(a.score));
+        return accords.take(nombre).toList();
+      }
+    }
+    final cat = categorieDuPlat(q);
+    if (cat != null) return meilleursVins(vins, cat, isFr: isFr, nombre: nombre);
+    return const [];
   }
 
   /// Les [nombre] meilleurs vins de [vins] pour un plat de [categorie].

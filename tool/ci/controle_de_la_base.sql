@@ -71,7 +71,11 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND NOT has_table_privilege('anon', 'public.catalogue_rayons_communautaire', 'SELECT')
                                           AND NOT has_table_privilege('authenticated', 'public.catalogue_rayons_communautaire', 'INSERT')
                                           AND has_table_privilege('authenticated', 'public.catalogue_rayons_communautaire', 'SELECT')
-                                          AND to_regprocedure('public.rechercher_vin_rayon_par_ean(text)') IS NOT NULL),
+                                          AND to_regprocedure('public.rechercher_vin_rayon_par_ean(text)') IS NOT NULL
+                                          AND to_regprocedure('public.charger_empreintes_rayons_populaires(integer,timestamp with time zone,text,text)') IS NOT NULL
+                                          AND NOT has_function_privilege('anon', 'public.charger_empreintes_rayons_populaires(integer,timestamp with time zone,text,text)', 'EXECUTE')
+                                          AND to_regprocedure('public.corriger_vin_rayon_client(text,text,text,text,integer,text,numeric,text)') IS NOT NULL
+                                          AND NOT has_function_privilege('anon', 'public.corriger_vin_rayon_client(text,text,text,text,integer,text,numeric,text)', 'EXECUTE')),
   ('accès anticipés & cache plats',     to_regclass('public.acces_fonctionnalites') IS NOT NULL
                                           AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.acces_fonctionnalites'))
                                           AND NOT has_table_privilege('anon', 'public.acces_fonctionnalites', 'SELECT')

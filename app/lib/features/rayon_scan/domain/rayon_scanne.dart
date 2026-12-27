@@ -4,6 +4,7 @@ import 'dart:ui' show Offset, Rect;
 import '../../../shared/utils/langue.dart';
 import '../../cellar/domain/wine.dart';
 import '../../envies/domain/envie_vin.dart';
+import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../scan/domain/scan_result.dart';
 
@@ -150,6 +151,8 @@ class BouteilleEnRayon {
   final BoiteBouteille? boite;
   final double? prixBarre;
   final String? mentionPromo;
+  final String? promoLot;
+  final String? certificationBio;
   final int nbFacings;
   final bool estMarqueDistributeur;
 
@@ -175,6 +178,8 @@ class BouteilleEnRayon {
     this.boite,
     this.prixBarre,
     this.mentionPromo,
+    this.promoLot,
+    this.certificationBio,
     this.nbFacings = 1,
     this.estMarqueDistributeur = false,
     this.cleVin,
@@ -193,6 +198,7 @@ class BouteilleEnRayon {
 
   bool get aUnePromo {
     if ((mentionPromo ?? '').trim().isNotEmpty) return true;
+    if ((promoLot ?? '').trim().isNotEmpty) return true;
     final p = vin.bottlePrice;
     final ob = prixBarre;
     return p != null && ob != null && ob > p;
@@ -206,13 +212,37 @@ class BouteilleEnRayon {
     return ((ob - p) / ob * 100).round().clamp(1, 95);
   }
 
-  /// Libellé promo court pour les bulles (« -25 % » ou la mention du rayon).
+  /// Libellé promo court pour les bulles (« -25 % », mention du rayon ou promo lot « 2+1 »).
   String? get badgePromoCourt {
     final pct = pourcentagePromo;
     if (pct != null) return '-$pct %';
     final m = mentionPromo?.trim();
     if (m != null && m.isNotEmpty) return m;
+    final lot = promoLot?.trim();
+    if (lot != null && lot.isNotEmpty) return lot;
     return null;
+  }
+
+  /// Libellé court du label environnemental (« Bio », « Biodyn. », « HVE »).
+  String? get badgeBioCourt => switch ((certificationBio ?? '').trim().toLowerCase()) {
+        'bio' => tr('Bio', 'Organic'),
+        'biodynamie' => tr('Biodyn.', 'Biodyn.'),
+        'hve' => 'HVE',
+        _ => null,
+      };
+
+  /// Comparaison avec le prix payé dans la cave personnelle (même devise, format standard 750 ml).
+  ({double prixCave, String devise, int ecartPct})? get comparaisonPrixCave {
+    final pont = vin.pontDeCave;
+    if (pont == null || pont.type != TypeDeLien.enCave) return null;
+    final pCave = pont.prixAchat;
+    final devCave = pont.deviseAchat;
+    final pRayon = vin.bottlePrice;
+    if (pCave == null || pCave <= 0 || pRayon == null || pRayon <= 0) return null;
+    if (vin.contenanceAffichee != null) return null;
+    if (vin.devise != null && devCave != null && vin.devise != devCave) return null;
+    final ecartPct = ((pRayon - pCave) / pCave * 100).round();
+    return (prixCave: pCave, devise: devCave ?? vin.devise ?? 'EUR', ecartPct: ecartPct);
   }
 
   /// Écart en % par rapport au prix médian constaté ailleurs par la communauté (> 0 = moins cher ici).
@@ -260,6 +290,8 @@ class BouteilleEnRayon {
     BoiteBouteille? boite,
     double? prixBarre,
     String? mentionPromo,
+    String? promoLot,
+    String? certificationBio,
     int? nbFacings,
     bool? estMarqueDistributeur,
     String? cleVin,
@@ -283,6 +315,8 @@ class BouteilleEnRayon {
         boite: boite ?? this.boite,
         prixBarre: prixBarre ?? this.prixBarre,
         mentionPromo: mentionPromo ?? this.mentionPromo,
+        promoLot: promoLot ?? this.promoLot,
+        certificationBio: certificationBio ?? this.certificationBio,
         nbFacings: nbFacings ?? this.nbFacings,
         estMarqueDistributeur: estMarqueDistributeur ?? this.estMarqueDistributeur,
         cleVin: cleVin ?? this.cleVin,
@@ -325,6 +359,8 @@ class BouteilleEnRayon {
         if (boite != null) 'boite': boite!.toJson(),
         if (prixBarre != null) 'prixBarre': prixBarre,
         if (mentionPromo != null) 'mentionPromo': mentionPromo,
+        if (promoLot != null) 'promoLot': promoLot,
+        if (certificationBio != null) 'certificationBio': certificationBio,
         'nbFacings': nbFacings,
         'estMarqueDistributeur': estMarqueDistributeur,
         if (cleVin != null) 'cleVin': cleVin,
@@ -339,6 +375,8 @@ class BouteilleEnRayon {
         boite: BoiteBouteille.fromJson(json['boite']),
         prixBarre: (json['prixBarre'] as num?)?.toDouble(),
         mentionPromo: json['mentionPromo']?.toString(),
+        promoLot: json['promoLot']?.toString(),
+        certificationBio: json['certificationBio']?.toString(),
         nbFacings: (json['nbFacings'] as num?)?.toInt() ?? 1,
         estMarqueDistributeur: json['estMarqueDistributeur'] == true,
         cleVin: json['cleVin']?.toString(),

@@ -1,5 +1,8 @@
 import '../../auth/domain/taste_profile.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
+import '../../menu_scan/domain/menu_wine.dart';
+import '../../rayon_scan/domain/moteur_accords_plats.dart';
+import '../../sommelier/domain/profil_du_vin_de_cave.dart';
 import 'bottle.dart';
 import 'wine.dart';
 
@@ -936,10 +939,77 @@ class WineFoodMatcher {
       }
     }
 
+    // Repli unifié sur le moteur culinaire exhaustif (3 042 plats + analyseur compositionnel + cache IA)
+    // uniquement quand aucune règle historique n'a trouvé de bouteille en cave (zéro régression).
+    if (matches.isEmpty) {
+      final profilPlat = MoteurAccordsPlats.resoudreLocalement(dishQuery);
+      if (profilPlat != null) {
+        final isFr = (_codeDeLangue(lang) == 'fr');
+        for (final bottle in bottles) {
+          if (!bottle.isInCellar || bottle.quantity <= 0) continue;
+          final wine = bottle.wine;
+          if (wine == null) continue;
+          final est = ProfilDuVinDeCave.estimer(wine);
+          final vinSimule = MenuWine(
+            id: wine.id,
+            name: wine.name,
+            producer: wine.producer ?? '',
+            vintage: wine.vintage,
+            wineType: wine.type,
+            appellation: wine.appellation,
+            region: wine.region,
+            country: wine.country,
+            grapes: [for (final g in wine.grapes) g.name],
+            metrics: MenuWineRadarMetrics(
+              tannins: est.tannin,
+              acidity: est.acidity,
+              body: est.body,
+              fruit: est.fruit,
+              oak: est.oak,
+              minerality: est.minerality,
+              butteriness: 0.0,
+              sweetness: wine.type.toLowerCase().contains('dessert') || wine.type.toLowerCase().contains('sweet')
+                  ? 7.0
+                  : (wine.type.toLowerCase().contains('fortified') ? 6.0 : est.sweetness),
+            ),
+          );
+          final eval = MoteurAccordsPlats.evaluerVin(vinSimule, profilPlat, isFr: isFr);
+          var score = eval.score.round().clamp(1, 99);
+          int? palateScore;
+          if (aPalais) {
+            final e = ExplicationDuScore.pourUnVin(wine, profile);
+            if (e != null) {
+              score = (score * 0.78 + e.score * 0.22).round().clamp(1, 99);
+              if (e.score < 50 && score > 69) score = 69;
+              palateScore = e.score >= ExplicationDuScore.seuilTaillePourVous ? e.score.round() : null;
+            }
+          }
+          if (score < minScore) continue;
+          final level = score >= 85
+              ? FoodMatchLevel.ideal
+              : (score >= 72 ? FoodMatchLevel.harmonious : FoodMatchLevel.gourmet);
+          matches.add(FoodPairingMatch(
+            bottle: bottle,
+            score: score,
+            matchLevel: level,
+            sommelierComment: eval.raison.isNotEmpty
+                ? eval.raison
+                : profilPlat.raison(isFr: isFr),
+            servingAdvice: 'Servir à bonne température selon le cépage.',
+            palateScore: palateScore,
+          ));
+        }
+      }
+    }
+
     // Sort matches by descending score
     matches.sort((a, b) => b.score.compareTo(a.score));
     return matches;
   }
+
+  static String _codeDeLangue(dynamic lang) => (lang is String && lang.isNotEmpty)
+      ? lang
+      : (lang != null && lang.runtimeType.toString().contains('Locale') ? (lang as dynamic).languageCode as String : 'fr');
 
   static FoodPairingMatch? _evaluatePairing(Bottle bottle, Wine wine, String query, {int minScore = minQualityScore}) {
     final type = _normalize(wine.type);

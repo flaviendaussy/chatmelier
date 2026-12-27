@@ -509,7 +509,25 @@ const GOUTS: Record<string, Record<Langue, string>> = {
   round: { fr: 'rond', en: 'round', es: 'redondo', it: 'rotondo' },
   savory: { fr: 'gourmand', en: 'savory', es: 'sabroso', it: 'goloso' },
 }
-const TYPES: Record<string, string> = { r: 'red', w: 'white', p: 'rose', s: 'sparkling', d: 'dessert', f: 'fortified' }
+const TYPES: Record<string, string> = {
+  r: 'red',
+  red: 'red',
+  rouge: 'red',
+  w: 'white',
+  white: 'white',
+  blanc: 'white',
+  p: 'rose',
+  rose: 'rose',
+  'rosé': 'rose',
+  s: 'sparkling',
+  sparkling: 'sparkling',
+  effervescent: 'sparkling',
+  d: 'dessert',
+  dessert: 'dessert',
+  sweet: 'dessert',
+  f: 'fortified',
+  fortified: 'fortified',
+}
 const NOMS_DE_LANGUE: Record<Langue, string> = { fr: 'French', en: 'English', es: 'Spanish', it: 'Italian' }
 
 function langueDe(code: unknown): Langue {
@@ -561,6 +579,9 @@ CRITICAL COMPLETENESS RULE: Scan EVERY shelf visible in this image exhaustively 
 Read front bottle labels AND printed shelf descriptions / "Fine Wine" cards next to or below bottles (even when bottles are lying flat or have security tags on the neck).
 Merge identical side-by-side bottles (multiple facings of the exact same wine & vintage) into ONE single entry and set "fc" to the number of facings.
 PRICE TAGS ARE ESSENTIAL: Look directly beneath each bottle (or on the card below it) for the small electronic/printed price tag (e.g. "£14.65", "Save £3.50 · Was £18.00", "Save 25%", "€12.90"). Put the CURRENT price in "b", the original crossed-out / "Was" price in "ob", and the short promo text in "pr" (e.g. "-25%", "Save £3.50"). Only omit "b" if the price tag is genuinely cropped out or unreadable.
+WINE COLOR & IDENTITY ACCURACY (CRITICAL):
+- NEVER invent or guess a producer/estate name from a monogram or partially read letters (e.g. never invent "Weingut" or "Domain X"). If the producer is not clearly printed or genuinely known, omit "p" rather than guessing.
+- Determine "t" (wine color) carefully: do NOT assume white from a white paper label and do NOT assume red from dark green/brown glass (Burgundy, Provence, Rhône, Loire and Vinho Verde whites/rosés/reds often share dark glass or pale labels). Check EVERY clue: explicit words/grapes on label (Blanc/Aligoté/Chardonnay/Alvarinho/Sauvignon/Riesling -> "w"; Rosé/Rosato -> "p"; Rouge/Pinot Noir/Gamay/Syrah/Grenache/Merlot/Malbec -> "r"; Champagne/Crémant/Prosecco/Brut -> "s"), liquid tint through clear glass, and known cuvée colors (e.g. multi-color estates like Château de Saint-Martin or Fixin).
 SPEED RULE (STRICT): To respond as fast as possible, OMIT any optional key whose value is null, 0, empty string, empty array, or default ("fc": 1). Only include keys that carry non-empty information.
 
 Return STRICTLY one compact JSON object:
@@ -581,6 +602,8 @@ Each wine object (required: "n", "t", "bb", "m"; include others ONLY if non-null
 "b": current bottle shelf price (number)
 "ob": original non-discounted bottle price if on promo (number)
 "pr": short promo mention as printed (e.g. "-25%", "Save £3.50", "2+1")
+"mp": multi-buy promo string ONLY if clearly printed on shelf tag (e.g. "2+1", "-25% x6", "3 for £20")
+"cert": "bio" | "biodynamie" | "hve" ONLY if clearly printed on label/shelf tag (AB, Euroleaf, Demeter, Biodyvin, Organic, Bio, HVE)
 "ml": bottle volume in ml ONLY if different from 750 (375, 500, 1500...)
 "fc": integer number of identical side-by-side bottles merged (ONLY if > 1)
 "mdd": 1 ONLY if clearly a supermarket own-brand / private label (Waitrose No.1, Carrefour Sélection, M&S Found, Monoprix Gourmet, Tesco Finest, Aldi Specially Selected)
@@ -601,12 +624,16 @@ Do not add any other key.`
 function consigneRayonAr(): string {
   return `You are Chatmelier reading a live-AR viewfinder snapshot of wine bottles on a shelf.
 Be ULTRA-FAST and ACCURATE: scan left-to-right every readable distinct bottle in view (merge identical side-by-side facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
+COLOR & IDENTITY RULE: Never invent a producer from a monogram (omit "p" if unsure). Verify wine color "t" carefully from printed words/grapes (Blanc/Aligoté/Alvarinho/Chardonnay->"w", Rosé->"p", Rouge/Gamay/Pinot Noir/Syrah->"r", Brut/Champagne/Crémant->"s"), liquid tint, and cuvée identity — never assume white just from a white label or red just from dark glass.
 SPEED RULE (STRICT): OMIT every optional key whose value is null, 0, empty, or "fc": 1. Never output null fields or prose keys.
-Return STRICTLY compact JSON:
+Return STRICTLY compact JSON (ALWAYS emit "c" FIRST before "v"):
 {"c": ISO 4217 currency ("EUR","GBP","USD"...), "v": [
   {"n": wine name, "p": producer, "y": vintage int, "t": "r"|"w"|"p"|"s"|"d"|"f",
    "a": appellation, "rg": French region, "co": French country, "g": [grapes],
    "b": current price number, "ob": original price if promo, "pr": promo text,
+   "mp": multi-buy promo (e.g. "2+1", "-25% x6") if printed,
+   "cert": "bio"|"biodynamie"|"hve" ONLY if clearly printed on label/tag,
+   "ml": volume ml ONLY if != 750 (375, 500, 1500...),
    "fc": facing count if > 1, "mdd": 1 if store own-brand,
    "bb": [ymin, xmin, ymax, xmax] ints 0..1000 tightly framing ONLY ONE single front bottle (NEVER span multiple bottles),
    "m": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness] ints 0..10}
@@ -814,6 +841,12 @@ function deplier(court: any, langue: Langue, lieux: string[] = [], bande?: Bande
           ? { original_price: prixOriginal }
           : {}),
         ...(typeof w.pr === 'string' && w.pr.trim() ? { promo_label: w.pr.trim().slice(0, 40) } : {}),
+        ...(typeof w.mp === 'string' && w.mp.trim() ? { promo_lot: w.mp.trim().slice(0, 32) } : {}),
+        ...((() => {
+          const certRaw = typeof w.cert === 'string' ? w.cert.trim().toLowerCase() : ''
+          if (certRaw === 'bio' || certRaw === 'biodynamie' || certRaw === 'hve') return { certification_bio: certRaw }
+          return {}
+        })()),
         ...(boite ? { box_2d: boite, photo_index: bande?.photoIndex ?? 0 } : (bande ? { photo_index: bande.photoIndex } : {})),
         ...(facings > 1 ? { facings } : {}),
         ...(w.mdd === 1 || w.mdd === true ? { is_private_label: true } : {}),
@@ -885,13 +918,24 @@ async function enrichirEtMemoriserRayon(vins: any[], devise: string | null): Pro
       }
     })
 
+    // Garde anti-pollution du catalogue collectif : ignore les noms trop courts ou producteurs factices.
+    const estBruit = (w: any): boolean => {
+      const nom = String(w?.name ?? '').trim()
+      if (nom.length < 3) return true
+      const prod = String(w?.producer ?? '').trim().toLowerCase()
+      if (prod.includes('weingut / domain') || prod === 'unknown' || prod === 'inconnu') return true
+      return false
+    }
+
     // Mise à jour asynchrone non bloquante du catalogue collectif (zéro PII).
     const upserts = new Map<string, any>()
     for (const w of enrichis) {
+      if (estBruit(w)) continue
       const cle = w.cle_vin
       if (!cle || cle.length < 3 || upserts.has(cle)) continue
       const ancien = parCle.get(cle)
-      const prix = typeof w.bottle_price === 'number' && w.bottle_price > 0 && w.bottle_price <= 100000
+      const estFormatStandard = w.bottle_ml == null || w.bottle_ml === 750
+      const prix = estFormatStandard && typeof w.bottle_price === 'number' && w.bottle_price > 0 && w.bottle_price <= 100000
         ? Math.round(w.bottle_price * 100) / 100
         : null
       const memeDevise = !ancien?.devise || !devise || ancien.devise === devise
@@ -964,22 +1008,23 @@ serve(avecLesCouts(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY')
     if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
 
-    // V1/V2 `rayon` et V3 `rayon_ar` utilisent `flash` par défaut (zéro hallucination de prix/producteur,
-    // mesuré sur banc Waitrose), surchargeable séparément via `app_config.modeles_ia.scan_rayon_ar` ou `scan_rayon`.
-    // Pour `rayon_ar` (latence critique en magasin), réflexion `minimal` par défaut sauf surcharge explicite.
+    // V1/V2 `rayon` utilise `scan_rayon` (par défaut `gemini-4-hydrogen` / `low` pour une lecture
+    // maximale des étiquettes, couleurs et prix). V3/V5 `rayon_ar` (latence critique en magasin)
+    // utilise `scan_rayon_ar` (par défaut `flash-lite` / `minimal` : 1re bulle en ~1,2–2 s, zéro 400).
     const estRayon = mode === 'rayon' || mode === 'rayon_ar'
     const r = mode === 'rayon_ar'
-      ? (config.modeles_ia?.scan_rayon_ar ?? config.modeles_ia?.scan_rayon)
+      ? config.modeles_ia?.scan_rayon_ar
       : (mode === 'rayon' ? config.modeles_ia?.scan_rayon : config.modeles_ia?.scan_carte)
-    const reflexionParDefaut = mode === 'rayon_ar' ? 'minimal' : REGLAGE_PAR_DEFAUT.reflexion
-    const reflexionChoisie = mode === 'rayon_ar'
-      ? (typeof config.modeles_ia?.scan_rayon_ar?.reflexion === 'string'
-          ? config.modeles_ia.scan_rayon_ar.reflexion
-          : 'minimal')
-      : (typeof r?.reflexion === 'string' ? r.reflexion : reflexionParDefaut)
+    const defautModele = mode === 'rayon_ar'
+      ? 'flash-lite'
+      : (mode === 'rayon' ? 'gemini-4-hydrogen' : REGLAGE_PAR_DEFAUT.modele)
+    const reflexionParDefaut = mode === 'rayon_ar'
+      ? 'minimal'
+      : (mode === 'rayon' ? 'low' : REGLAGE_PAR_DEFAUT.reflexion)
+    const reflexionChoisie = typeof r?.reflexion === 'string' ? r.reflexion : reflexionParDefaut
     const reglage: Reglage = r && typeof r.modele === 'string'
       ? { modele: r.modele, reflexion: reflexionChoisie }
-      : { modele: REGLAGE_PAR_DEFAUT.modele, reflexion: reflexionParDefaut }
+      : { modele: defautModele, reflexion: reflexionParDefaut }
 
     const langue = langueDe(languageCode)
 
@@ -1038,6 +1083,13 @@ serve(avecLesCouts(async (req) => {
             let texteComplet = ''
             let streameOk = false
 
+            const debutStream = Date.now()
+            let premierVinMs: number | null = null
+            const demandeCle = `${modeleChoisi}|${reglage.reflexion ?? 'aucun'}`
+            if (niveauxRetenus.has(demandeCle)) {
+              reflexionUtilisee = niveauxRetenus.get(demandeCle)!
+            }
+
             // Extracteur incrémental des objets `{...}` dans `"v":[ ... ]` au fil des tokens Gemini.
             let dansTableauV = false
             let profondeurObjet = 0
@@ -1086,8 +1138,10 @@ serve(avecLesCouts(async (req) => {
                       const deplieUn = deplier({ c: deviseDetectee, v: [wObj] }, langue, [], bande0)
                       const vin = Array.isArray(deplieUn.wines) ? deplieUn.wines[0] : null
                       if (vin) {
-                        vinsEmis.push(vin)
-                        envoyer({ type: 'vin', wine: vin, currency: deviseDetectee })
+                        const vinAvecCle = { ...vin, cle_vin: cleVinRayon(vin) }
+                        if (premierVinMs === null) premierVinMs = Date.now() - debutStream
+                        vinsEmis.push(vinAvecCle)
+                        envoyer({ type: 'vin', wine: vinAvecCle, currency: deviseDetectee })
                       }
                     } catch (_) {}
                   }
@@ -1151,17 +1205,55 @@ serve(avecLesCouts(async (req) => {
               return { ok: true, status: 200, texte: '' }
             }
 
+            let premierStatus = 0
+            let premierEchec = false
             try {
               const r1 = await essayerStream(modeleChoisi, reflexionUtilisee)
               if (r1.ok) {
                 streameOk = true
+                niveauxRetenus.set(demandeCle, reflexionUtilisee)
               } else if (r1.status === 400 && reflexionUtilisee !== null && /thinking/i.test(r1.texte)) {
                 reflexionUtilisee = niveauAuDessus(reflexionUtilisee) ?? null
                 const r2 = await essayerStream(modeleChoisi, reflexionUtilisee)
                 streameOk = r2.ok
+                if (r2.ok) niveauxRetenus.set(demandeCle, reflexionUtilisee)
+              } else {
+                premierStatus = r1.status
+                premierEchec = true
+                if (r1.status === 404) modelesIntrouvables.set(modeleChoisi, Date.now())
               }
             } catch (_) {
+              premierEchec = true
               streameOk = false
+            }
+
+            if (!streameOk && premierEchec && vinsEmis.length === 0 && (premierStatus === 0 || premierStatus === 404 || premierStatus === 429 || premierStatus === 503)) {
+              try {
+                const relais = await modelesDeRelais(apiKey, reglage.modele, new Set([modeleChoisi]))
+                const modeleRelais = relais[0]
+                if (modeleRelais && !estIntrouvable(modeleRelais)) {
+                  modeleChoisi = modeleRelais
+                  texteComplet = ''
+                  deviseDetectee = null
+                  dansTableauV = false
+                  profondeurObjet = 0
+                  dansChaine = false
+                  echappe = false
+                  debutObjet = -1
+                  curseurScan = 0
+                  const cleRelais = `${modeleRelais}|${reglage.reflexion ?? 'aucun'}`
+                  reflexionUtilisee = niveauxRetenus.has(cleRelais) ? niveauxRetenus.get(cleRelais)! : reglage.reflexion
+                  const rRelais = await essayerStream(modeleRelais, reflexionUtilisee)
+                  if (rRelais.ok) {
+                    streameOk = true
+                    niveauxRetenus.set(cleRelais, reflexionUtilisee)
+                  } else if (rRelais.status === 404) {
+                    modelesIntrouvables.set(modeleRelais, Date.now())
+                  }
+                }
+              } catch (_) {
+                streameOk = false
+              }
             }
 
             let unreadableBoxes: any[] = []
@@ -1175,13 +1267,26 @@ serve(avecLesCouts(async (req) => {
                 }
                 if (vinsEmis.length === 0 && Array.isArray(deplieComplet.wines)) {
                   for (const w of deplieComplet.wines) {
-                    vinsEmis.push(w)
-                    envoyer({ type: 'vin', wine: w, currency: deviseDetectee })
+                    const wCle = { ...w, cle_vin: cleVinRayon(w) }
+                    vinsEmis.push(wCle)
+                    envoyer({ type: 'vin', wine: wCle, currency: deviseDetectee })
                   }
                 }
-                // Enrichit/mémorise en mémoire collective en fin de trame sans bloquer la 1re bouteille.
+                // Enrichit/mémorise en mémoire collective en fin de trame sans bloquer la 1re bouteille,
+                // puis diffuse les prix constatés collectifs au client AR avant `fin`.
                 if (vinsEmis.length > 0) {
-                  await enrichirEtMemoriserRayon(vinsEmis, deviseDetectee).catch(() => {})
+                  const enrichis = await enrichirEtMemoriserRayon(vinsEmis, deviseDetectee).catch(() => vinsEmis)
+                  const majComm = enrichis
+                    .filter((w: any) => typeof w?.cle_vin === 'string' && typeof w?.prix_constate_median === 'number')
+                    .map((w: any) => ({
+                      cle_vin: w.cle_vin,
+                      prix_constate_median: w.prix_constate_median,
+                      prix_constate_min: w.prix_constate_min ?? w.prix_constate_median,
+                      nb_observations_comm: w.nb_observations_comm ?? 1,
+                    }))
+                  if (majComm.length > 0) {
+                    envoyer({ type: 'enrichissement', items: majComm })
+                  }
                 }
               } catch (_) {}
             } else {
@@ -1194,8 +1299,9 @@ serve(avecLesCouts(async (req) => {
                 deviseDetectee = res.deplie.currency ?? null
                 unreadableBoxes = Array.isArray(res.deplie.unreadable_boxes) ? res.deplie.unreadable_boxes : []
                 for (const w of (Array.isArray(res.deplie.wines) ? res.deplie.wines : [])) {
-                  vinsEmis.push(w)
-                  envoyer({ type: 'vin', wine: w, currency: deviseDetectee })
+                  const wCle = { ...w, cle_vin: cleVinRayon(w) }
+                  vinsEmis.push(wCle)
+                  envoyer({ type: 'vin', wine: wCle, currency: deviseDetectee })
                 }
               } catch (err) {
                 envoyer({ type: 'erreur', error: err instanceof Error ? err.message : 'rayon_illisible' })
@@ -1241,6 +1347,9 @@ serve(avecLesCouts(async (req) => {
               unreadable_boxes: unreadableBoxes,
               mode,
               modele: modeleChoisi,
+              reflexion: reflexionUtilisee,
+              ttfb_ms: premierVinMs,
+              duree_serveur_ms: Date.now() - debutStream,
               couts: coutsFinaux,
             })
             controller.close()

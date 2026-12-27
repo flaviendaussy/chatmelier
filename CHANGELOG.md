@@ -2,6 +2,18 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.36.0+114] — 2026-12-27 — Accords 3 042 plats unifiés (cave & resto), correctifs Atlas et Labo Rayon V6–V11
+
+### 🍷 Ce qui change pour vous
+- **Accords mets-vins enrichis partout (cave & restaurant)** : plus de 3 000 plats, fromages et cuisines du monde sont désormais reconnus instantanément dans la recherche d'accords de votre cave et à table au restaurant, avec autocomplétion et analyse intelligente pour les plats inédits.
+- **Mon Atlas affiné** : affichage plus net des zones explorées et meilleure reconnaissance de vos pays et régions (notamment en Argentine).
+- **Correspondance cave & journal plus fiable** : les bouteilles sont comparées en tenant compte de la couleur afin d'éviter toute confusion entre cuvées voisines.
+
+### 🔧 Sous le capot & essais privés (Labo Rayon V5.1–V11)
+- **Migrations Supabase** : `20261226210000_modeles_ia_rayon.sql` (`scan_rayon_ar` → `gemini-3.5-flash-lite` / `minimal`, `scan_rayon` → `gemini-4-hydrogen` / `low`) et `20261226220000_cache_visuel_collectif_ar.sql` (index, `fusionner_empreintes_rayon`, `charger_empreintes_rayons_populaires` priorisée par devise/pays, `corriger_vin_rayon_client` anti-pollution).
+- **Edge Function `scan-menu`** : détection optionnelle `certification_bio` (`bio`/`biodynamie`/`hve`), `promo_lot` (`2+1`, `-25% x6`), fallback SSE et garde anti-pollution.
+- **AR Live & Photo V6–V11** : suivi 4-DOF (roulis `omegaZ`), auto-calibration FOV live, garde anti-vide, préchauffage TLS, détecteur contours 60 fps + templates 15×19 ZNCC + cache visuel collectif 48 floats (local & serveur), « Domaines indépendants », « Avec qui ce soir ? » en direct, panier de courses avec partage & ajout groupé en cave, comparaison au prix payé en cave, correction anti-pollution, repli gratuit OpenFoodFacts sur code-barres EAN, file d'attente hors-ligne Photo et boîte noire USB `adb pull`.
+
 ## [v1.35.0+113] — 2026-12-26 — Journal « À noter » épurable, 3 000+ plats et Labo Rayon V5 (AR rapide + Meuble Virtuel + accès bêta)
 
 ### 🍷 Ce qui change pour vous

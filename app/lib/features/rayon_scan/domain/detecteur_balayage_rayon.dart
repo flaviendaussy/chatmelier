@@ -97,7 +97,7 @@ class DetecteurBalayageRayon {
   }
 
   /// Échantillonne un plan caméra brut (`YUV420` Android `pixelStride == 1`, ou `BGRA8888` iOS `pixelStride == 4`)
-  /// en grille luminance `96×128` en Dart pur.
+  /// en grille luminance `96×128` en Dart pur, en appliquant la rotation capteur (`0/90/180/270°` horaire).
   static Uint8List echantillonnerPlanY(
     Uint8List plan, {
     required int largeur,
@@ -105,17 +105,32 @@ class DetecteurBalayageRayon {
     required int bytesPerRow,
     int pixelStride = 1,
     int offsetCanal = 0,
+    int rotationDegres = 0,
   }) {
     final out = Uint8List(grilleW * grilleH);
     if (largeur <= 0 || hauteur <= 0 || plan.isEmpty) return out;
     final len = plan.length;
+    final rot = ((rotationDegres % 360) + 360) % 360;
     for (var gy = 0; gy < grilleH; gy++) {
-      final sy = (gy * hauteur) ~/ grilleH;
-      final rowBase = sy * bytesPerRow;
       final dstBase = gy * grilleW;
       for (var gx = 0; gx < grilleW; gx++) {
-        final sx = (gx * largeur) ~/ grilleW;
-        final idx = rowBase + sx * pixelStride + offsetCanal;
+        late final int sx;
+        late final int sy;
+        switch (rot) {
+          case 90:
+            sx = (gy * largeur) ~/ grilleH;
+            sy = hauteur - 1 - ((gx * hauteur) ~/ grilleW);
+          case 180:
+            sx = largeur - 1 - ((gx * largeur) ~/ grilleW);
+            sy = hauteur - 1 - ((gy * hauteur) ~/ grilleH);
+          case 270:
+            sx = largeur - 1 - ((gy * largeur) ~/ grilleH);
+            sy = (gx * hauteur) ~/ grilleW;
+          default:
+            sx = (gx * largeur) ~/ grilleW;
+            sy = (gy * hauteur) ~/ grilleH;
+        }
+        final idx = sy * bytesPerRow + sx * pixelStride + offsetCanal;
         if (idx >= 0 && idx < len) {
           out[dstBase + gx] = plan[idx];
         }

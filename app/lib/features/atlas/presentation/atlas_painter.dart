@@ -438,9 +438,12 @@ class AtlasMapPainter extends CustomPainter {
     // 4. Couche de fond des pays (colorée au niveau Continent/Pays, ardoise/parchemin neutre au-delà)
     _dessinerPays(canvas, s);
 
-    // 5. Couche Régions viticoles (niveau Région)
+    // 5. Couche Régions viticoles (niveau Région, et en filigrane sous AOP pour ne jamais perdre
+    //    un terroir hors Europe lorsqu'on zoome en mode Auto ✦)
     if (niveau == AtlasGranularite.region) {
       _dessinerRegions(canvas, s);
+    } else if (niveau == AtlasGranularite.appellation) {
+      _dessinerRegions(canvas, s, filigrane: true);
     }
 
     // 6. Couche Appellations réelles (niveau AOP, et en filigrane sous Domaine)
@@ -532,6 +535,7 @@ class AtlasMapPainter extends CustomPainter {
 
     for (final p in geom.pays) {
       AtlasStatut statut = AtlasStatut.inexplore;
+      AtlasStatut? statutFiligrane;
       var estSelectionne = false;
       if (modeCouleur) {
         if (niveau == AtlasGranularite.continent) {
@@ -543,11 +547,22 @@ class AtlasMapPainter extends CustomPainter {
           if (st != null && _estVisible(st.statut)) statut = st.statut;
           estSelectionne = selectionId == p.code;
         }
+      } else {
+        // Aux niveaux Région / AOP / Domaine, garder une douce teinte d'arrière-plan sur les pays
+        // explorés pour qu'un pays sans polygone fin (ex. vin sans région renseignée) ne devienne
+        // jamais gris vide lorsqu'on zoome !
+        final st = snapshot.pays[p.code];
+        if (st != null && _estVisible(st.statut)) {
+          statutFiligrane = st.statut;
+        }
+        estSelectionne = selectionId == p.code;
       }
 
       final fillColor = statut.estExplore
           ? _couleurVisible(statut)
-          : (modeCouleur ? palette.terreNonGratte : palette.terreNonGratte.withValues(alpha: palette.estSombre ? 0.88 : 0.72));
+          : (statutFiligrane != null
+              ? Color.lerp(palette.terreNonGratte, _couleurVisible(statutFiligrane), palette.estSombre ? 0.24 : 0.20)!
+              : (modeCouleur ? palette.terreNonGratte : palette.terreNonGratte.withValues(alpha: palette.estSombre ? 0.88 : 0.72)));
       final fillPaint = Paint()
         ..color = fillColor
         ..style = PaintingStyle.fill;
@@ -606,7 +621,7 @@ class AtlasMapPainter extends CustomPainter {
     }
   }
 
-  void _dessinerRegions(Canvas canvas, double s) {
+  void _dessinerRegions(Canvas canvas, double s, {bool filigrane = false}) {
     final strokeW = (1.0 / zoom).clamp(0.14, 0.9);
     for (final r in AtlasRegions.toutes) {
       final poly = geom.polygonesRegions[r.id];
@@ -616,6 +631,7 @@ class AtlasMapPainter extends CustomPainter {
       final path = _pathFromRing(poly, s);
 
       if (!actif) {
+        if (filigrane) continue;
         // Silhouette gravée discrète des grandes régions viticoles prêtes à être « grattées »
         canvas.drawPath(
           path,
@@ -628,22 +644,25 @@ class AtlasMapPainter extends CustomPainter {
       }
 
       final col = _couleurVisible(st.statut);
-      // Doux halo de profondeur sous le terroir
+      if (!filigrane) {
+        // Doux halo de profondeur sous le terroir
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = col.withValues(alpha: palette.estSombre ? 0.32 : 0.22)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, (4.0 / zoom).clamp(0.6, 4.0)),
+        );
+      }
+      canvas.drawPath(path, Paint()..color = col.withValues(alpha: filigrane ? 0.24 : 0.90));
       canvas.drawPath(
         path,
         Paint()
-          ..color = col.withValues(alpha: palette.estSombre ? 0.32 : 0.22)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, (4.0 / zoom).clamp(0.6, 4.0)),
-      );
-      canvas.drawPath(path, Paint()..color = col.withValues(alpha: 0.90));
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = st.statut == AtlasStatut.lesDeux ? palette.liseretLesDeux : col.withValues(alpha: 1.0)
+          ..color = (st.statut == AtlasStatut.lesDeux ? palette.liseretLesDeux : col)
+              .withValues(alpha: filigrane ? 0.55 : 1.0)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = selectionId == r.id ? strokeW * 2.5 : strokeW * 1.2,
+          ..strokeWidth = selectionId == r.id ? strokeW * 2.5 : strokeW * (filigrane ? 0.85 : 1.2),
       );
-      if (zoom >= 3.2) {
+      if (!filigrane && zoom >= 3.2) {
         _dessinerEtiquette(
           canvas,
           r.nomAffiche,

@@ -24,11 +24,13 @@ import '../../menu_scan/domain/menu_wine.dart';
 import '../domain/empreinte_etiquette.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tuileur_photo_rayon.dart';
+import 'cache_collectif_rayon.dart';
 import 'rayons_recents_store.dart';
 
 final rayonScanServiceProvider = Provider<RayonScanService>((ref) {
   final client = ref.read(supabaseProvider);
-  return RayonScanService(FonctionsIa(client), client: client);
+  final cache = ref.read(cacheCollectifRayonProvider);
+  return RayonScanService(FonctionsIa(client), client: client, cacheCollectif: cache);
 });
 
 /// Événement progressif émis pendant la lecture SSE bande par bande (Rayon WOW V4) :
@@ -83,6 +85,7 @@ class EvenementZoneAr {
   final String? devise;
   final int dureeMs;
   final bool termine;
+  final Map<String, ({double? prixMedian, double? prixMin, int? nbObs})>? enrichissementCollectif;
 
   const EvenementZoneAr({
     this.bouteille,
@@ -90,6 +93,7 @@ class EvenementZoneAr {
     this.devise,
     required this.dureeMs,
     this.termine = false,
+    this.enrichissementCollectif,
   });
 }
 
@@ -100,6 +104,7 @@ class EvenementZoneAr {
 class RayonScanService {
   final FonctionsIa _ia;
   final SupabaseClient? _client;
+  final CacheCollectifRayon? _cacheCollectif;
 
   /// Enregistre les octets d'aperçu en mémoire pour le web ou un essai sans disque.
   static final Map<String, Uint8List> _apercusMemoire = {};
@@ -112,7 +117,24 @@ class RayonScanService {
   @visibleForTesting
   static void enregistrerApercuPourTest(String cle, Uint8List bytes) => _enregistrerMemoire(cle, bytes);
 
-  RayonScanService(this._ia, {SupabaseClient? client}) : _client = client;
+  RayonScanService(this._ia, {SupabaseClient? client, CacheCollectifRayon? cacheCollectif})
+      : _client = client,
+        _cacheCollectif = cacheCollectif;
+
+  /// Ouvre la connexion TLS/HTTP2 vers `scan-menu` dès l'entrée dans l'écran Scan Rayon
+  /// pour économiser ~200–400 ms sur la toute 1re bulle AR ou Photo (zéro coût IA).
+  Future<void> prechaufferConnexion() async {
+    if (_client == null || AppConstants.supabaseUrl.isEmpty) return;
+    final transport = http.Client();
+    try {
+      final req = http.Request('OPTIONS', Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu'));
+      final rep = await transport.send(req).timeout(const Duration(seconds: 3));
+      await rep.stream.drain<void>();
+    } catch (_) {
+    } finally {
+      transport.close();
+    }
+  }
 
   /// Analyse 1 à 5 photos/sections d'un rayon (V1 photo ou V2 balayage continu)
   /// et retourne le [RayonScanne] prêt à être enrichi localement.
@@ -205,7 +227,10 @@ class RayonScanService {
         'Matching with your palate, cellar and wishlist…'));
 
     final extraites = parserBouteillesServeur(bruts, devise: devise);
-    final dedupliquees = TuileurPhotoRayon.dedupliquer(extraites);
+    final dedupliquees = [
+      for (final b in TuileurPhotoRayon.dedupliquer(extraites))
+        _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
+    ];
 
     // Applique les badges éditoriaux (Pépite / Bonne affaire) avec plafonds sains.
     final vinsFlagges = MenuFlaggingEngine.applyFlags([for (final b in dedupliquees) b.vin], null);
@@ -322,7 +347,10 @@ class RayonScanService {
     var aRecuFlux = false;
 
     RayonScanne construireRayon() {
-      final dedupliquees = TuileurPhotoRayon.dedupliquer(accumulees);
+      final dedupliquees = [
+        for (final b in TuileurPhotoRayon.dedupliquer(accumulees))
+          _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
+      ];
       final vinsFlagges = MenuFlaggingEngine.applyFlags([for (final b in dedupliquees) b.vin], null);
       final finales = [
         for (var i = 0; i < dedupliquees.length; i++) dedupliquees[i].copyWith(vin: vinsFlagges[i]),
@@ -498,19 +526,181 @@ class RayonScanService {
     }
   }
 
-  /// Recherche instantanée par code-barres EAN-13 dans la mémoire collective (20 ms, 0 € IA).
-  Future<BouteilleEnRayon?> rechercherParEan(String ean) async {
+  /// Recherche instantanée par code-barres EAN-13 :
+  /// 1. D'abord dans la mémoire collective Supabase (~20 ms, 0 € IA) ;
+  /// 2. Repli gratuit sur OpenFoodFacts si inconnu, puis mise en cache collective en arrière-plan.
+  Future<BouteilleEnRayon?> rechercherParEan(String ean, {http.Client? clientHttp}) async {
     final client = _client;
     final propre = ean.replaceAll(RegExp(r'[^0-9]'), '');
-    if (client == null || propre.length < 8 || propre.length > 14) return null;
+    if (propre.length < 8 || propre.length > 14) return null;
+    if (client != null) {
+      try {
+        final data = await client.rpc('rechercher_vin_rayon_par_ean', params: {'p_ean': propre});
+        if (data is List && data.isNotEmpty) {
+          final row = Map<String, dynamic>.from(data.first as Map);
+          return bouteilleDepuisCatalogue(row);
+        }
+      } catch (e) {
+        AppLogger.info('RAYON_EAN', 'Recherche EAN ignorée : $e');
+      }
+    }
+
+    // Repli gratuit OpenFoodFacts (timeout 4 s, 0 crédit IA).
+    final transport = clientHttp ?? http.Client();
+    final fermerClient = clientHttp == null;
     try {
-      final data = await client.rpc('rechercher_vin_rayon_par_ean', params: {'p_ean': propre});
-      if (data is! List || data.isEmpty) return null;
-      final row = Map<String, dynamic>.from(data.first as Map);
-      return bouteilleDepuisCatalogue(row);
+      final uri = Uri.parse(
+        'https://world.openfoodfacts.org/api/v2/product/$propre.json'
+        '?fields=product_name,brands,categories,categories_tags,origins,countries,quantity,labels_tags',
+      );
+      final rep = await transport
+          .get(uri, headers: const {'User-Agent': 'Chatmelier/1.36 (mobile wine cellar app)'})
+          .timeout(const Duration(seconds: 4));
+      if (rep.statusCode != 200) return null;
+      final json = _jsonOuNull(rep.body);
+      if (json == null) return null;
+      final bouteille = parserOpenFoodFacts(json, ean: propre);
+      if (bouteille != null && client != null) {
+        unawaited(enregistrerEnCatalogueCollectif(bouteille, ean13: propre));
+      }
+      return bouteille;
     } catch (e) {
-      AppLogger.info('RAYON_EAN', 'Recherche EAN ignorée : $e');
+      AppLogger.info('RAYON_EAN_OFF', 'Repli OpenFoodFacts ignoré : $e');
       return null;
+    } finally {
+      if (fermerClient) transport.close();
+    }
+  }
+
+  /// Parse une réponse OpenFoodFacts v2 en [BouteilleEnRayon] si elle décrit un vin crédible.
+  @visibleForTesting
+  static BouteilleEnRayon? parserOpenFoodFacts(Map<String, dynamic> json, {required String ean}) {
+    if ((json['status'] as num?)?.toInt() == 0) return null;
+    final pRaw = json['product'];
+    if (pRaw is! Map) return null;
+    final p = Map<String, dynamic>.from(pRaw);
+    final nom = (p['product_name'] ?? '').toString().trim();
+    if (nom.length < 2) return null;
+
+    final brands = (p['brands'] ?? '').toString().trim();
+    final cats = (p['categories'] ?? '').toString().toLowerCase();
+    final catTags = [for (final t in (p['categories_tags'] as List? ?? const [])) '$t'.toLowerCase()];
+    final labelsTags = [for (final t in (p['labels_tags'] as List? ?? const [])) '$t'.toLowerCase()];
+    final texte = '$nom $cats ${catTags.join(' ')}'.toLowerCase();
+
+    final estVin = texte.contains('vin') ||
+        texte.contains('wine') ||
+        texte.contains('vino') ||
+        texte.contains('champagne') ||
+        texte.contains('cremant') ||
+        texte.contains('crémant') ||
+        texte.contains('prosecco') ||
+        texte.contains('cava') ||
+        texte.contains('bordeaux') ||
+        texte.contains('bourgogne') ||
+        texte.contains('burgundy') ||
+        texte.contains('beaujolais') ||
+        texte.contains('rhone') ||
+        texte.contains('rhône') ||
+        texte.contains('rioja') ||
+        texte.contains('chianti') ||
+        texte.contains('porto') ||
+        texte.contains('sauternes');
+    if (!estVin) return null;
+
+    String typeVin = 'red';
+    if (texte.contains('champagne') ||
+        texte.contains('cremant') ||
+        texte.contains('crémant') ||
+        texte.contains('prosecco') ||
+        texte.contains('cava') ||
+        texte.contains('effervescent') ||
+        texte.contains('sparkling') ||
+        texte.contains('spumante') ||
+        texte.contains('brut')) {
+      typeVin = 'sparkling';
+    } else if (texte.contains('rosé') || texte.contains('rose') || texte.contains('rosato') || texte.contains('rosado')) {
+      typeVin = 'rose';
+    } else if (texte.contains('blanc') ||
+        texte.contains('white') ||
+        texte.contains('bianco') ||
+        texte.contains('blanco') ||
+        texte.contains('chardonnay') ||
+        texte.contains('sauvignon') ||
+        texte.contains('riesling')) {
+      typeVin = 'white';
+    } else if (texte.contains('porto') || texte.contains('port') || texte.contains('sherry') || texte.contains('xeres')) {
+      typeVin = 'fortified';
+    } else if (texte.contains('moelleux') || texte.contains('liquoreux') || texte.contains('sauternes') || texte.contains('sweet')) {
+      typeVin = 'dessert';
+    }
+
+    String? certBio;
+    final labelsStr = labelsTags.join(' ');
+    if (labelsStr.contains('demeter') || labelsStr.contains('biodyn')) {
+      certBio = 'biodynamie';
+    } else if (labelsStr.contains('hve') || labelsStr.contains('haute-valeur-environnementale')) {
+      certBio = 'hve';
+    } else if (labelsStr.contains('organic') ||
+        labelsStr.contains('bio') ||
+        labelsStr.contains('ab-agriculture-biologique')) {
+      certBio = 'bio';
+    }
+
+    final producer = brands.split(',').first.trim();
+    final country = (p['countries'] ?? '').toString().split(',').first.trim();
+    final cle = EmpreinteEtiquette.cleVin(
+      nom: nom,
+      producteur: producer,
+      typeVin: typeVin,
+    );
+    final vin = MenuWine(
+      id: const Uuid().v4(),
+      name: nom,
+      producer: producer,
+      wineType: typeVin,
+      country: country.isEmpty ? null : country,
+      metrics: const MenuWineRadarMetrics(),
+    );
+    return BouteilleEnRayon(
+      vin: vin,
+      cleVin: cle.length >= 3 ? cle : 'ean:$ean',
+      certificationBio: certBio,
+    );
+  }
+
+  /// Corrige un vin ou un prix dans le cache local (en conservant son empreinte 48 floats)
+  /// puis dans la mémoire collective serveur (`corriger_vin_rayon_client`).
+  Future<bool> corrigerEnCatalogueCollectif({
+    required String? ancienneCle,
+    required BouteilleEnRayon corrigee,
+  }) async {
+    _cacheCollectif?.remplacerLocalement(ancienneCle: ancienneCle, corrigee: corrigee);
+    final client = _client;
+    if (client == null) return false;
+    final v = corrigee.vin;
+    final nouvCle = EmpreinteEtiquette.cleVin(
+      nom: v.name,
+      producteur: v.producer,
+      millesime: v.vintage,
+      typeVin: v.wineType,
+    );
+    if (nouvCle.length < 3 || v.name.trim().length < 3) return false;
+    try {
+      final res = await client.rpc('corriger_vin_rayon_client', params: {
+        'p_ancienne_cle': ancienneCle ?? '',
+        'p_nouvelle_cle': nouvCle,
+        'p_nom': v.name.trim(),
+        'p_producteur': v.producer.trim().isEmpty ? null : v.producer.trim(),
+        'p_millesime': v.vintage,
+        'p_type_vin': v.wineType,
+        'p_prix': v.bottlePrice,
+        'p_devise': v.devise,
+      });
+      return res == true;
+    } catch (e) {
+      AppLogger.info('RAYON_CORR', 'Correction collective ignorée : $e');
+      return false;
     }
   }
 
@@ -582,8 +772,47 @@ class RayonScanService {
         for (final b in entry.value) {
           final emp = empreintes[b.vin.id];
           if (emp != null) {
+            _cacheCollectif?.memoriserLocalement(b, emp);
             await enregistrerEnCatalogueCollectif(b, empreinte: emp);
           }
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Extrait en arrière-plan (isolat) les empreintes visuelles 48 floats des bouteilles lues
+  /// en mode Loupe AR Live, met à jour le cache collectif local immédiatement ET contribue au
+  /// catalogue collectif serveur pour accélérer les prochains utilisateurs (zéro photo envoyée).
+  Future<void> uploaderEmpreintesArEnArrierePlan(
+    Uint8List jpegBytes,
+    List<BouteilleEnRayon> bouteilles, {
+    ({double y0, double y1})? bandeVerticale,
+  }) async {
+    if (jpegBytes.isEmpty || bouteilles.isEmpty) return;
+    try {
+      final spanY = bandeVerticale != null ? (bandeVerticale.y1 - bandeVerticale.y0) : 1.0;
+      final eligibles = <BouteilleEnRayon>[];
+      for (final b in bouteilles.take(10)) {
+        if (b.boite == null || b.vin.name.trim().isEmpty) continue;
+        if (bandeVerticale != null && spanY > 0.1) {
+          // Convertit la boîte plein-cadre vers les coordonnées locales du JPEG recadré verticalement.
+          final bx = b.boite!;
+          final ly0 = ((bx.ymin - bandeVerticale.y0) / spanY).clamp(0.0, 0.96);
+          final ly1 = ((bx.ymax - bandeVerticale.y0) / spanY).clamp(ly0 + 0.04, 1.0);
+          eligibles.add(b.copyWith(boite: BoiteBouteille(ymin: ly0, xmin: bx.xmin, ymax: ly1, xmax: bx.xmax)));
+        } else {
+          eligibles.add(b);
+        }
+      }
+      if (eligibles.isEmpty) return;
+      final empreintes = await compute(_extraireEmpreintesIsole, (jpegBytes, eligibles));
+      for (var i = 0; i < eligibles.length; i++) {
+        final b = bouteilles.where((x) => x.vin.id == eligibles[i].vin.id).firstOrNull ?? eligibles[i];
+        final emp = empreintes[eligibles[i].vin.id];
+        if (emp == null) continue;
+        _cacheCollectif?.memoriserLocalement(b, emp);
+        if (_client != null) {
+          await enregistrerEnCatalogueCollectif(b, empreinte: emp);
         }
       }
     } catch (_) {}
@@ -633,6 +862,7 @@ class RayonScanService {
     required Uint8List rawBytes,
     String languageCode = 'fr',
     bool dejaRedimensionne = false,
+    ({double y0, double y1})? bandeVerticale,
   }) async {
     if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
     final jpeg = dejaRedimensionne ? rawBytes : await compute(_redimensionnerPourAr, rawBytes);
@@ -643,7 +873,15 @@ class RayonScanService {
         'mode': 'rayon_ar',
         'languageCode': languageCode,
         'imagesBase64': [base64Encode(jpeg)],
-        'bandes': [const {'photoIndex': 0, 'y0': 0.0, 'y1': 1.0, 'x0': 0.0, 'x1': 1.0}],
+        'bandes': [
+          {
+            'photoIndex': 0,
+            'y0': bandeVerticale?.y0 ?? 0.0,
+            'y1': bandeVerticale?.y1 ?? 1.0,
+            'x0': 0.0,
+            'x1': 1.0,
+          }
+        ],
       },
       delai: const Duration(seconds: 35),
     );
@@ -662,7 +900,10 @@ class RayonScanService {
     final devise = ScannedMenu.normaliserDevise(donnees['currency']);
     final bruts = (donnees['wines'] as List?) ?? const [];
     final extraites = parserBouteillesServeur(bruts, devise: devise);
-    final dedupliquees = TuileurPhotoRayon.dedupliquer(extraites);
+    final dedupliquees = [
+      for (final b in TuileurPhotoRayon.dedupliquer(extraites))
+        _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
+    ];
     final masques = parserBoitesMasquees((donnees['unreadable_boxes'] as List?) ?? const []);
     AppLogger.info('RAYON_AR', 'Zone AR lue en ${dureeMs}ms -> ${dedupliquees.length} bouteille(s), ${masques.length} masquée(s)');
     return ResultatZoneAr(
@@ -681,6 +922,7 @@ class RayonScanService {
     required Uint8List rawBytes,
     String languageCode = 'fr',
     bool dejaRedimensionne = false,
+    ({double y0, double y1})? bandeVerticale,
   }) async* {
     if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
     final jpeg = dejaRedimensionne ? rawBytes : await compute(_redimensionnerPourAr, rawBytes);
@@ -688,7 +930,12 @@ class RayonScanService {
 
     final client = _client;
     if (client == null) {
-      final res = await analyserZoneAr(rawBytes: jpeg, languageCode: languageCode, dejaRedimensionne: true);
+      final res = await analyserZoneAr(
+        rawBytes: jpeg,
+        languageCode: languageCode,
+        dejaRedimensionne: true,
+        bandeVerticale: bandeVerticale,
+      );
       for (final b in res.bouteilles) {
         yield EvenementZoneAr(bouteille: b, devise: res.devise, dureeMs: res.dureeMs);
       }
@@ -700,6 +947,8 @@ class RayonScanService {
     final token = client.auth.currentSession?.accessToken;
     final transport = http.Client();
     var aEmis = false;
+    var nbVinsEmis = 0;
+    int? premierVinClientMs;
     String? devise;
 
     try {
@@ -715,7 +964,15 @@ class RayonScanService {
         'stream': true,
         'languageCode': languageCode,
         'imagesBase64': [base64Encode(jpeg)],
-        'bandes': [const {'photoIndex': 0, 'y0': 0.0, 'y1': 1.0, 'x0': 0.0, 'x1': 1.0}],
+        'bandes': [
+          {
+            'photoIndex': 0,
+            'y0': bandeVerticale?.y0 ?? 0.0,
+            'y1': bandeVerticale?.y1 ?? 1.0,
+            'x0': 0.0,
+            'x1': 1.0,
+          }
+        ],
       });
 
       final rep = await transport.send(req).timeout(const Duration(seconds: 30));
@@ -748,10 +1005,31 @@ class RayonScanService {
           final ms = DateTime.now().difference(debut).inMilliseconds;
           if (type == 'vin' && evt['wine'] is Map) {
             aEmis = true;
+            premierVinClientMs ??= ms;
             devise ??= ScannedMenu.normaliserDevise(evt['currency']);
             final parsed = parserBouteillesServeur([evt['wine']], devise: devise);
             if (parsed.isNotEmpty) {
+              nbVinsEmis++;
               yield EvenementZoneAr(bouteille: parsed.first, devise: devise, dureeMs: ms);
+            }
+          } else if (type == 'enrichissement' && evt['items'] is List) {
+            final parCle = <String, ({double? prixMedian, double? prixMin, int? nbObs})>{};
+            for (final it in (evt['items'] as List)) {
+              if (it is! Map) continue;
+              final cle = it['cle_vin']?.toString().trim();
+              if (cle == null || cle.isEmpty) continue;
+              parCle[cle] = (
+                prixMedian: (it['prix_constate_median'] as num?)?.toDouble(),
+                prixMin: (it['prix_constate_min'] as num?)?.toDouble(),
+                nbObs: (it['nb_observations_comm'] as num?)?.toInt(),
+              );
+            }
+            if (parCle.isNotEmpty) {
+              yield EvenementZoneAr(
+                devise: devise,
+                dureeMs: ms,
+                enrichissementCollectif: parCle,
+              );
             }
           } else if (type == 'fin') {
             aEmis = true;
@@ -760,6 +1038,12 @@ class RayonScanService {
               AiCostTrackerService().enregistrerCoutsServeur(evt, client.auth.currentUser?.id),
             ));
             final masques = parserBoitesMasquees((evt['unreadable_boxes'] as List?) ?? const []);
+            final modele = evt['modele']?.toString() ?? '?';
+            final ttfbSrv = evt['ttfb_ms'];
+            AppLogger.info(
+              'RAYON_AR',
+              'Flux AR ($modele) : $nbVinsEmis vin(s), ${masques.length} masquée(s) • 1re bulle ${premierVinClientMs ?? ms}ms (srv ${ttfbSrv ?? '-'}ms) • total ${ms}ms',
+            );
             yield EvenementZoneAr(masques: masques, devise: devise, dureeMs: ms, termine: true);
             return;
           } else if (type == 'erreur') {
@@ -788,7 +1072,12 @@ class RayonScanService {
         return;
       }
       AppLogger.info('RAYON_AR_SSE', 'Repli AR classique : $e');
-      final res = await analyserZoneAr(rawBytes: jpeg, languageCode: languageCode, dejaRedimensionne: true);
+      final res = await analyserZoneAr(
+        rawBytes: jpeg,
+        languageCode: languageCode,
+        dejaRedimensionne: true,
+        bandeVerticale: bandeVerticale,
+      );
       for (final b in res.bouteilles) {
         yield EvenementZoneAr(bouteille: b, devise: res.devise, dureeMs: res.dureeMs);
       }
@@ -816,14 +1105,14 @@ class RayonScanService {
     final decoded = img.decodeImage(raw);
     if (decoded == null) return raw;
     var im = img.bakeOrientation(decoded);
-    // 800 px q72 (~55 Ko) : net pour les étiquettes/prix et ultra-rapide sur 4G magasin.
-    const maxDim = 800;
+    // 760 px q74 (~50 Ko) : reste dans 1 seule tuile Vision Gemini (≤ 768 px) et ultra-rapide sur 4G.
+    const maxDim = 760;
     if (im.width > maxDim || im.height > maxDim) {
       im = im.width >= im.height
           ? img.copyResize(im, width: maxDim)
           : img.copyResize(im, height: maxDim);
     }
-    return Uint8List.fromList(img.encodeJpg(im, quality: 72));
+    return Uint8List.fromList(img.encodeJpg(im, quality: 74));
   }
 
   /// Transforme la liste JSON renvoyée par `scan-menu` (`mode: 'rayon'`) en [BouteilleEnRayon].
@@ -867,6 +1156,8 @@ class RayonScanService {
         boite: BoiteBouteille.fromJson(map['box_2d']),
         prixBarre: (map['original_price'] as num?)?.toDouble(),
         mentionPromo: _nonVide(map['promo_label']?.toString()),
+        promoLot: _nonVide(map['promo_lot']?.toString()),
+        certificationBio: _nonVide(map['certification_bio']?.toString()),
         nbFacings: ((map['facings'] as num?)?.toInt() ?? 1).clamp(1, 20),
         estMarqueDistributeur: map['is_private_label'] == true,
         cleVin: _nonVide(map['cle_vin']?.toString()),

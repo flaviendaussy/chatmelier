@@ -39,6 +39,7 @@ final cellarContextProvider = FutureProvider<ContexteDeCave>((ref) async {
             prixAchat: b.purchasePrice,
             deviseAchat: b.currency,
             quantite: b.quantity,
+            couleur: b.wine?.type,
           ),
     ];
     if (bouteilles.isNotEmpty) {
@@ -62,6 +63,7 @@ final cellarContextProvider = FutureProvider<ContexteDeCave>((ref) async {
             // afficheraient sinon la moitié de la note réellement donnée.
             note: e.displayRating,
             quand: e.consumedAt,
+            couleur: e.wineType,
           ),
     ];
   } catch (_) {

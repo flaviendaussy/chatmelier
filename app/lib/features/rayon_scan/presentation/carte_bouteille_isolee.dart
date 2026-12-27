@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/utils/langue.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../menu_scan/presentation/pastille_du_vin.dart';
 import '../domain/rayon_scanne.dart';
@@ -21,6 +22,8 @@ class CarteBouteilleIsolee extends StatelessWidget {
   final VoidCallback onOuvrirFiche;
   final VoidCallback onFermer;
   final VoidCallback? onComparer;
+  final VoidCallback? onAjouterPanier;
+  final bool estAuPanier;
 
   const CarteBouteilleIsolee({
     super.key,
@@ -31,6 +34,8 @@ class CarteBouteilleIsolee extends StatelessWidget {
     required this.onOuvrirFiche,
     required this.onFermer,
     this.onComparer,
+    this.onAjouterPanier,
+    this.estAuPanier = false,
   });
 
   /// Vrai si la bouteille est dans la moitié basse → la carte doit s'afficher EN HAUT.
@@ -189,7 +194,43 @@ class CarteBouteilleIsolee extends StatelessWidget {
                   const SizedBox(width: 6),
                   _badgeDiscret('★ ${tr('Envie', 'Wishlist')}', _or),
                 ],
+                if (bouteille.badgeBioCourt case final bio?) ...[
+                  const SizedBox(width: 6),
+                  _badgeDiscret(bio, const Color(0xFF4CAF50)),
+                ],
+                if ((bouteille.promoLot ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  _badgeDiscret(bouteille.promoLot!.trim(), const Color(0xFFFFB74D)),
+                ],
+                if (v.pontDeCave?.type == TypeDeLien.dejaGoute && v.pontDeCave?.noteSur10 != null) ...[
+                  const SizedBox(width: 6),
+                  if (v.pontDeCave!.etaitDecevant)
+                    _badgeDiscret(
+                      '⚠ ${tr('Déjà noté', 'Rated')} ${_fmtNote(v.pontDeCave!.noteSur10!)}/10',
+                      const Color(0xFFFF9800),
+                    )
+                  else if (v.pontDeCave!.etaitAime)
+                    _badgeDiscret(
+                      '♥ ${_fmtNote(v.pontDeCave!.noteSur10!)}/10',
+                      _emeraude,
+                    ),
+                ],
                 const Spacer(),
+                if (onAjouterPanier != null) ...[
+                  IconButton(
+                    key: const Key('carte_isolee_panier'),
+                    tooltip: estAuPanier ? tr('Au panier', 'In basket') : tr('+ Panier', '+ Basket'),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    icon: Icon(
+                      estAuPanier ? Icons.shopping_basket_rounded : Icons.add_shopping_cart_rounded,
+                      size: 18,
+                      color: estAuPanier ? _emeraude : Colors.white70,
+                    ),
+                    onPressed: onAjouterPanier,
+                  ),
+                  const SizedBox(width: 2),
+                ],
                 if (onComparer != null) ...[
                   TextButton(
                     style: TextButton.styleFrom(
@@ -235,6 +276,8 @@ class CarteBouteilleIsolee extends StatelessWidget {
           style: TextStyle(color: couleur, fontSize: 10.5, fontWeight: FontWeight.w700),
         ),
       );
+
+  static String _fmtNote(double n) => n == n.roundToDouble() ? '${n.round()}' : n.toStringAsFixed(1);
 
   /// Affiche l'économie en monnaie (`-5 £`) plutôt qu'un second pourcentage confus.
   static String? _economieMonnaie(BouteilleEnRayon b) {

@@ -333,8 +333,15 @@ class EnrichisseurRayon {
   }
 
   /// Score composite de pertinence pour départager les bouteilles du rayon.
-  static double scoreComposite(BouteilleEnRayon b, {FiltreRayon filtre = FiltreRayon.tous}) {
+  static double scoreComposite(
+    BouteilleEnRayon b, {
+    FiltreRayon filtre = FiltreRayon.tous,
+    bool platActif = false,
+  }) {
     var score = b.vin.userMatchScore ?? 65.0;
+    final pont = b.vin.pontDeCave;
+    if (pont?.etaitAime == true) score += 14.0;
+    if (pont?.etaitDecevant == true) score -= 28.0;
     if (b.envie != null) score += 18.0;
     if (b.aUnePromo) score += 6.0 + ((b.pourcentagePromo ?? 10) * 0.15);
     if (b.estSousPrixConstate) score += 5.0 + ((b.ecartPrixConstatePct ?? 10) * 0.12);
@@ -342,8 +349,9 @@ class EnrichisseurRayon {
     if (b.vin.isDeal || b.vin.flag?.type == MenuWineFlagType.deal) score += 4.0;
     if (b.estDomaineIdentifie) score += 3.0;
     if (b.estMarqueDistributeur) score -= 2.5;
-    if (filtre == FiltreRayon.plat && b.scoreAccordPlat != null) {
-      score = score * 0.45 + b.scoreAccordPlat! * 0.55;
+    if ((filtre == FiltreRayon.plat || platActif) && b.scoreAccordPlat != null) {
+      score = score * 0.40 + b.scoreAccordPlat! * 0.60;
+      if (b.scoreAccordPlat! < 55.0) score -= 12.0;
     }
     if (filtre == FiltreRayon.pourCeSoir && b.apogee?.statut == StatutApogeeRayon.apogee) {
       score += 5.0;

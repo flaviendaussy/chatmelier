@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +8,11 @@ import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../auth/data/taste_profile_service.dart';
 import '../../auth/domain/taste_profile.dart';
+import '../../rayon_scan/domain/moteur_accords_plats.dart';
 import '../domain/bottle.dart';
 import '../domain/wine_food_matcher.dart';
+import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/services/fonctions_ia.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../domain/wine_food_matcher_en.dart';
@@ -55,12 +60,15 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
   void initState() {
     super.initState();
     _profile = widget.profile;
+    unawaited(MoteurAccordsPlats.charger());
     Usage.trace('accord_plat_cave');
   }
 
   final _searchController = TextEditingController();
   String? _selectedCategory;
   List<FoodPairingMatch> _matches = [];
+  List<String> _suggestionsDico = const [];
+  bool _rechercheIaEnCours = false;
   bool _initialized = false;
 
   String get _langCode => Localizations.maybeLocaleOf(context)?.languageCode ?? 'fr';
@@ -139,8 +147,12 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
   }
 
   void _onSearchChanged(String query) {
+    final q = query.trim();
     setState(() {
       _selectedCategory = null;
+      _suggestionsDico = q.length >= 2
+          ? MoteurAccordsPlats.rechercherSuggestions(q, isFr: _langCode == 'fr', limite: 6)
+          : const [];
       _matches = WineFoodMatcher.findMatches(
         bottles: widget.bottles,
         dishQuery: query,
@@ -148,6 +160,38 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
         profile: _profile,
       );
     });
+  }
+
+  Future<void> _soumettreRecherche(String query) async {
+    final q = query.trim();
+    if (q.isEmpty || _rechercheIaEnCours) return;
+    _onSearchChanged(q);
+    if (_matches.isNotEmpty) return;
+    setState(() => _rechercheIaEnCours = true);
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final client = container.read(supabaseProvider);
+      final profil = await MoteurAccordsPlats.resoudreAvecRepliIa(
+        q,
+        client: client,
+        ia: FonctionsIa(client),
+        isFr: _langCode == 'fr',
+      );
+      if (mounted && profil != null && _searchController.text.trim() == q) {
+        setState(() {
+          _matches = WineFoodMatcher.findMatches(
+            bottles: widget.bottles,
+            dishQuery: q,
+            lang: _langCode,
+            profile: _profile,
+          );
+        });
+      }
+    } catch (_) {
+      // Hors ProviderScope / hors-ligne : reste silencieux.
+    } finally {
+      if (mounted) setState(() => _rechercheIaEnCours = false);
+    }
   }
 
   @override
@@ -233,18 +277,25 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
+              onSubmitted: _soumettreRecherche,
               decoration: InputDecoration(
                 hintText: tr('Ex: Bar de ligne, Magret de canard, Risotto...', 'e.g. Ribeye steak, Duck breast, Risotto, Salmon...'),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFD4AF37)),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(tooltip: tr('Effacer', 'Clear'), 
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
+                suffixIcon: _rechercheIaEnCours
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                       )
-                    : null,
+                    : (_searchController.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: tr('Effacer', 'Clear'),
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              _onSearchChanged('');
+                            },
+                          )
+                        : null),
                 filled: true,
                 fillColor: isDark ? const Color(0xFF2A2426) : const Color(0xFFF3EFE9),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -255,6 +306,29 @@ class _CellarFoodPairingSheetState extends State<CellarFoodPairingSheet> {
               ),
             ),
           ),
+
+          // Autocomplétion sur les 3 042 plats du moteur culinaire unifié
+          if (_suggestionsDico.isNotEmpty)
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: _suggestionsDico.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) {
+                  final plat = _suggestionsDico[i];
+                  return ActionChip(
+                    label: Text(plat, style: const TextStyle(fontSize: 11.5)),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      setState(() => _suggestionsDico = const []);
+                      _selectDish(plat);
+                    },
+                  );
+                },
+              ),
+            ),
 
           // Category Pills
           SizedBox(

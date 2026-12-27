@@ -22,8 +22,10 @@ import '../../friends/data/friends_repository.dart' show palaisDesAmisProvider;
 import '../../menu_scan/data/cellar_context_provider.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/presentation/pastille_du_vin.dart';
+import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
+import 'panier_rayon_sheet.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/moteur_accords_plats.dart';
 import '../domain/rayon_scanne.dart';
@@ -315,6 +317,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                 ],
                 zoomController: _zoomCtrl,
                 idFocalise: _duelGauche?.vin.id ?? _bouteilleFocaliseeId,
+                masquerBullesPendantFocus: bouteilleIsolee != null,
                 modeThermique: _modeThermique,
                 onTailleCanvas: (s) => _taillePhotoCanvas = s,
                 onTapBouteille: (b) => _gererInteractionBouteille(b, enrichi, photo, depuisPhoto: true),
@@ -342,6 +345,16 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                   platActif: _filtre == FiltreRayon.plat ? _plat : null,
                   onOuvrirFiche: () => _ouvrirFiche(bouteilleIsolee, photo),
                   onComparer: enrichi.bouteilles.length >= 2 ? () => _demarrerDuelAvec(bouteilleIsolee, enrichi) : null,
+                  estAuPanier: ref.watch(panierRayonProvider).any(
+                        (a) => a.id == PanierRayonNotifier.cleArticle(bouteilleIsolee),
+                      ),
+                  onAjouterPanier: () {
+                    ref.read(panierRayonProvider.notifier).ajouter(
+                          bouteilleIsolee,
+                          nomMagasin: _rayon.nomMagasin,
+                        );
+                    HapticFeedback.selectionClick();
+                  },
                   onFermer: () => setState(() => _bouteilleFocaliseeId = null),
                 ),
               )
@@ -444,6 +457,36 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                   style: TextStyle(color: texte, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               const Spacer(),
+              Consumer(
+                builder: (_, pRef, __) {
+                  final articles = pRef.watch(panierRayonProvider);
+                  if (articles.isEmpty) return const SizedBox.shrink();
+                  final n = pRef.read(panierRayonProvider.notifier);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: GestureDetector(
+                      key: const Key('rayon_ouvrir_panier'),
+                      onTap: () => PanierRayonSheet.montrer(
+                        context,
+                        nomMagasinInitial: _rayon.nomMagasin,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _or,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          n.aDesPrix
+                              ? '🛒 ${n.totalBouteilles} · ${n.formaterMontant(n.totalPrix)}'
+                              : '🛒 ${n.totalBouteilles}',
+                          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 11.5),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 tooltip: tr('Nouveau rayon', 'Scan another shelf'),
                 icon: Icon(Icons.add_a_photo_outlined, color: texte, size: 20),
@@ -551,7 +594,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                 if (nbMdd > 0 || _masquerMdd) ...[
                   _puceFiltre(
                     cle: const Key('filtre_sans_mdd'),
-                    label: tr('Domaines uniquement', 'Estates only'),
+                    label: tr('Domaines indépendants', 'Independent estates'),
                     actif: _masquerMdd,
                     surPhoto: surPhoto,
                     accent: const Color(0xFF455A64),
@@ -1275,6 +1318,19 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
       bouteille: b,
       photo: photo,
       platActif: _filtre == FiltreRayon.plat ? _plat : null,
+      nomMagasin: _rayon.nomMagasin,
+      onCorriger: (corrigee) {
+        setState(() {
+          _rayon = _rayon.copyWith(
+            bouteilles: [
+              for (final x in _rayon.bouteilles)
+                if (x.vin.id == b.vin.id) corrigee else x,
+            ],
+          );
+          _cacheCle = null;
+        });
+        unawaited(ref.read(rayonsRecentsProvider.notifier).retenir(_rayon).catchError((_) {}));
+      },
     );
   }
 
@@ -1386,6 +1442,7 @@ class _VuePhotoAugmentee extends StatelessWidget {
   final List<BouteilleEnRayon> bouteillesDeLaPhoto;
   final TransformationController zoomController;
   final String? idFocalise;
+  final bool masquerBullesPendantFocus;
   final bool modeThermique;
   final ValueChanged<Size> onTailleCanvas;
   final ValueChanged<BouteilleEnRayon> onTapBouteille;
@@ -1399,6 +1456,7 @@ class _VuePhotoAugmentee extends StatelessWidget {
     required this.bouteillesDeLaPhoto,
     required this.zoomController,
     required this.idFocalise,
+    this.masquerBullesPendantFocus = false,
     this.modeThermique = false,
     required this.onTailleCanvas,
     required this.onTapBouteille,
@@ -1433,9 +1491,13 @@ class _VuePhotoAugmentee extends StatelessWidget {
               final h = constraints.maxHeight;
               onTailleCanvas(Size(w, h));
 
-              final bullesVisibles = idFocalise == null
-                  ? bulles
-                  : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b];
+              // Lorsque la carte détaillée anti-masquage est ouverte, on masque la petite bulle
+              // flottante redondante pour ne pas recouvrir les bouteilles voisines.
+              final bullesVisibles = masquerBullesPendantFocus
+                  ? const <BulleRayon>[]
+                  : (idFocalise == null
+                      ? bulles
+                      : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b]);
               final placements = SolveurBullesRayon.resoudre(
                 cibles: [
                   for (final b in bullesVisibles)

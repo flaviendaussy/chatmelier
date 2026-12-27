@@ -197,11 +197,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('INTERNE'), findsOneWidget);
-      expect(find.byKey(const Key('ar_bulle_g1')), findsOneWidget);
+      // Lorsque la carte détaillée est ouverte (`selection: ancre`), la petite bulle redondante est masquée
+      // au profit du cadre doré + de la pastille ronde cliquable + de la carte complète.
+      expect(find.byKey(const Key('ar_bulle_g1')), findsNothing);
+      expect(find.byKey(const Key('ar_pastille_g1')), findsOneWidget);
       expect(find.byKey(const Key('ar_mini_carte')), findsOneWidget);
       expect(find.byKey(const Key('ar_ouvrir_fiche')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('ar_bulle_g1')));
+      await tester.tap(find.byKey(const Key('ar_pastille_g1')));
       expect(cliquee, ancre);
 
       await tester.tap(find.byKey(const Key('ar_bascule_photo')));

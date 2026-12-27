@@ -44,6 +44,7 @@ class SolveurBullesRayon {
     double margeHaut = 10.0,
     double margeBas = 12.0,
     double largeurBulle = 152.0,
+    Map<String, Rect>? precedents,
   }) {
     if (cibles.isEmpty || largeur <= 0 || hauteur <= 0) return const [];
     final maxW = math.min(largeurBulle, math.max(96.0, largeur - 16.0));
@@ -58,7 +59,15 @@ class SolveurBullesRayon {
       final pillH = c.deuxLignes ? 46.0 : 32.0;
       final xDroite = (c.ancre.dx + 14.0).clamp(minX, maxX).toDouble();
       final xGauche = (c.ancre.dx - maxW - 14.0).clamp(minX, maxX).toDouble();
-      final prefDroite = c.ancre.dx < largeur * 0.54;
+      // Hystérésis gauche/droite : évite la téléportation d'une bulle près de la ligne médiane.
+      final prevRect = precedents?[c.id];
+      final bool prefDroite;
+      if (prevRect != null) {
+        final etaitADroite = prevRect.center.dx >= c.ancre.dx;
+        prefDroite = etaitADroite ? c.ancre.dx <= largeur * 0.64 : c.ancre.dx < largeur * 0.44;
+      } else {
+        prefDroite = c.ancre.dx < largeur * 0.54;
+      }
       final y = (c.ancre.dy - pillH / 2).clamp(minY, math.max(minY, maxYGlobal - pillH)).toDouble();
 
       final rectPref = Rect.fromLTWH(prefDroite ? xDroite : xGauche, y, maxW, pillH);
@@ -101,6 +110,31 @@ class SolveurBullesRayon {
         }
       }
       rects[idx] = r;
+    }
+
+    // Amortissement vertical léger (lerp 0.55) si la bulle reste du même côté sans chevauchement.
+    if (precedents != null && precedents.isNotEmpty) {
+      for (var i = 0; i < rects.length; i++) {
+        final prevRect = precedents[cibles[i].id];
+        if (prevRect == null) continue;
+        final ancreX = cibles[i].ancre.dx;
+        final memeCote = (prevRect.center.dx >= ancreX) == (rects[i].center.dx >= ancreX);
+        if (!memeCote) continue;
+        final deltaY = rects[i].top - prevRect.top;
+        if (deltaY.abs() >= 64.0 || deltaY.abs() < 0.5) continue;
+        final ny = (prevRect.top + deltaY * 0.55)
+            .clamp(minY, math.max(minY, maxYGlobal - rects[i].height))
+            .toDouble();
+        final cand = Rect.fromLTWH(rects[i].left, ny, rects[i].width, rects[i].height);
+        var chev = false;
+        for (var j = 0; j < i; j++) {
+          if (rects[j].inflate(ecart / 2).overlaps(cand.inflate(ecart / 2))) {
+            chev = true;
+            break;
+          }
+        }
+        if (!chev) rects[i] = cand;
+      }
     }
 
     return [

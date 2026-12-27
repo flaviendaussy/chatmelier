@@ -20,6 +20,7 @@ import '../../menu_scan/domain/menu_wine.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/domain/fiches_domaines_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
+import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../domain/rayon_scanne.dart';
 import 'scanner_ean_rayon_sheet.dart';
@@ -29,12 +30,16 @@ class FicheBouteilleRayonSheet extends ConsumerStatefulWidget {
   final BouteilleEnRayon bouteille;
   final PhotoDuRayon? photo;
   final String? platActif;
+  final String? nomMagasin;
+  final ValueChanged<BouteilleEnRayon>? onCorriger;
 
   const FicheBouteilleRayonSheet({
     super.key,
     required this.bouteille,
     this.photo,
     this.platActif,
+    this.nomMagasin,
+    this.onCorriger,
   });
 
   static Future<void> montrer(
@@ -42,6 +47,8 @@ class FicheBouteilleRayonSheet extends ConsumerStatefulWidget {
     required BouteilleEnRayon bouteille,
     PhotoDuRayon? photo,
     String? platActif,
+    String? nomMagasin,
+    ValueChanged<BouteilleEnRayon>? onCorriger,
   }) =>
       showModalBottomSheet<void>(
         context: context,
@@ -51,6 +58,8 @@ class FicheBouteilleRayonSheet extends ConsumerStatefulWidget {
           bouteille: bouteille,
           photo: photo,
           platActif: platActif,
+          nomMagasin: nomMagasin,
+          onCorriger: onCorriger,
         ),
       );
 
@@ -66,8 +75,9 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
   bool _ajoutEnvieEnCours = false;
   bool _ajouteEnEnvieLocal = false;
   bool _eanLieLocal = false;
+  late BouteilleEnRayon _bCourante = widget.bouteille;
 
-  BouteilleEnRayon get _b => widget.bouteille;
+  BouteilleEnRayon get _b => _bCourante;
   MenuWine get _vin => _b.vin;
 
   @override
@@ -84,6 +94,8 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
     final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
     final envieLive = CorrespondanceEnvie.pourVinDeCarte(_vin, envies) ?? _b.envie;
     final dejaEnEnvie = envieLive != null || _ajouteEnEnvieLocal;
+    ref.watch(panierRayonProvider);
+    final auPanier = ref.read(panierRayonProvider.notifier).contient(_b);
 
     final explication = palais != null && _vin.userMatchScore != null
         ? ExplicationDuScore.expliquerAvecModele(_vin, palais, modeleV3)
@@ -136,6 +148,12 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _enteteBouteille(theme, isDark),
+                    if (_b.badgeBioCourt != null ||
+                        ((_b.promoLot ?? '').trim().isNotEmpty && _b.badgePromoCourt != _b.promoLot!.trim()) ||
+                        _b.comparaisonPrixCave != null) ...[
+                      const SizedBox(height: 10),
+                      _badgesRayonV11(isDark),
+                    ],
                     if (_b.prixConstateMedian != null && _b.prixConstateMedian! > 0) ...[
                       const SizedBox(height: 10),
                       _bandeauPrixConstate(isDark),
@@ -211,23 +229,45 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                     ],
                     const SizedBox(height: 6),
                     Center(
-                      child: TextButton.icon(
-                        key: const Key('rayon_lier_ean'),
-                        onPressed: _eanLieLocal ? null : _lierCodeBarres,
-                        icon: Icon(
-                          _eanLieLocal ? Icons.check_circle_outline : Icons.qr_code_2_rounded,
-                          size: 17,
-                          color: isDark ? Colors.white60 : Colors.black54,
-                        ),
-                        label: Text(
-                          _eanLieLocal
-                              ? tr('Code-barres mémorisé pour la communauté ✓', 'Barcode saved for the community ✓')
-                              : tr('Associer son code-barres (aide les prochains scans)', 'Link barcode (helps future scans)'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark ? Colors.white60 : Colors.black54,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        children: [
+                          TextButton.icon(
+                            key: const Key('rayon_lier_ean'),
+                            onPressed: _eanLieLocal ? null : _lierCodeBarres,
+                            icon: Icon(
+                              _eanLieLocal ? Icons.check_circle_outline : Icons.qr_code_2_rounded,
+                              size: 17,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                            label: Text(
+                              _eanLieLocal
+                                  ? tr('Code-barres mémorisé ✓', 'Barcode saved ✓')
+                                  : tr('Associer code-barres', 'Link barcode'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark ? Colors.white60 : Colors.black54,
+                              ),
+                            ),
                           ),
-                        ),
+                          TextButton.icon(
+                            key: const Key('rayon_corriger_vin'),
+                            onPressed: _ouvrirCorrection,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 16,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                            label: Text(
+                              tr('Corriger ce vin / ce prix', 'Fix wine / price'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark ? Colors.white60 : Colors.black54,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -264,7 +304,40 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton.icon(
+                      key: const Key('rayon_ajouter_panier'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: auPanier ? _emeraude : accentLisible(context, _bordeaux),
+                        side: BorderSide(color: (auPanier ? _emeraude : _bordeaux).withValues(alpha: 0.7)),
+                        minimumSize: const Size.fromHeight(50),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () {
+                        ref.read(panierRayonProvider.notifier).ajouter(_b, nomMagasin: widget.nomMagasin);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            duration: const Duration(milliseconds: 1400),
+                            content: Text(tr('Ajouté au panier de courses.', 'Added to shopping basket.')),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        auPanier ? Icons.shopping_basket_rounded : Icons.add_shopping_cart_rounded,
+                        size: 17,
+                      ),
+                      label: Text(
+                        auPanier ? tr('Panier ✓', 'Basket ✓') : tr('+ Panier', '+ Basket'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     flex: 2,
                     child: OutlinedButton.icon(
@@ -273,13 +346,16 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                         foregroundColor: accentLisible(context, _or),
                         side: BorderSide(color: _or.withValues(alpha: 0.7)),
                         minimumSize: const Size.fromHeight(50),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: (dejaEnEnvie || _ajoutEnvieEnCours) ? null : _ajouterEnEnvie,
-                      icon: Icon(dejaEnEnvie ? Icons.bookmark : Icons.bookmark_add_outlined, size: 18),
+                      icon: Icon(dejaEnEnvie ? Icons.bookmark : Icons.bookmark_add_outlined, size: 17),
                       label: Text(
                         dejaEnEnvie ? tr('Envie ✓', 'Saved ✓') : tr('+ Envie', '+ Wishlist'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
                       ),
                     ),
                   ),
@@ -816,6 +892,74 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
     return file.existsSync() ? FileImage(file) : null;
   }
 
+  Widget _badgesRayonV11(bool isDark) {
+    final bio = _b.badgeBioCourt;
+    final lot = (_b.promoLot ?? '').trim();
+    final afficherPromoLot = lot.isNotEmpty && _b.badgePromoCourt != lot;
+    final compCave = _b.comparaisonPrixCave;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (bio != null)
+          _badgeCompact(bio, const Color(0xFF2E7D32), Icons.eco_outlined),
+        if (afficherPromoLot)
+          _badgeCompact(lot, const Color(0xFFE65100), Icons.local_offer_outlined),
+        if (compCave != null)
+          _badgeCompact(
+            compCave.ecartPct < 0
+                ? tr('Moins cher qu\'en cave ({p} %)', 'Cheaper than cellar ({p}%)', {'p': compCave.ecartPct})
+                : (compCave.ecartPct > 0
+                    ? tr('+{p} % vs votre cave', '+{p}% vs your cellar', {'p': compCave.ecartPct})
+                    : tr('Même prix qu\'en cave', 'Same price as cellar')),
+            compCave.ecartPct <= 0 ? _emeraude : const Color(0xFFE65100),
+            Icons.home_outlined,
+          ),
+      ],
+    );
+  }
+
+  Widget _badgeCompact(String label, Color couleur, IconData icone) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: couleur.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: couleur.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icone, size: 13, color: couleur),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: couleur),
+            ),
+          ],
+        ),
+      );
+
+  Future<void> _ouvrirCorrection() async {
+    final corrigee = await showDialog<BouteilleEnRayon>(
+      context: context,
+      builder: (_) => _DialogCorrectionVinRayon(bouteille: _b),
+    );
+    if (!mounted || corrigee == null) return;
+    final ancienneCle = _b.cleVin;
+    setState(() => _bCourante = corrigee);
+    widget.onCorriger?.call(corrigee);
+    try {
+      await ref.read(rayonScanServiceProvider).corrigerEnCatalogueCollectif(
+            ancienneCle: ancienneCle,
+            corrigee: corrigee,
+          );
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Correction enregistrée ✓', 'Correction saved ✓'))),
+    );
+  }
+
   static String _libelleCouleur(String type) => switch (type.toLowerCase()) {
         'white' || 'blanc' => tr('Blanc', 'White'),
         'rose' || 'rosé' => tr('Rosé', 'Rosé'),
@@ -824,4 +968,132 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
         'fortified' => tr('Muté', 'Fortified'),
         _ => tr('Rouge', 'Red'),
       };
+}
+
+class _DialogCorrectionVinRayon extends StatefulWidget {
+  final BouteilleEnRayon bouteille;
+  const _DialogCorrectionVinRayon({required this.bouteille});
+
+  @override
+  State<_DialogCorrectionVinRayon> createState() => _DialogCorrectionVinRayonState();
+}
+
+class _DialogCorrectionVinRayonState extends State<_DialogCorrectionVinRayon> {
+  late final TextEditingController _nomCtrl;
+  late final TextEditingController _prodCtrl;
+  late final TextEditingController _milCtrl;
+  late final TextEditingController _prixCtrl;
+  late String _typeVin;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.bouteille.vin;
+    _nomCtrl = TextEditingController(text: v.name);
+    _prodCtrl = TextEditingController(text: v.producer);
+    _milCtrl = TextEditingController(text: v.vintage?.toString() ?? '');
+    _prixCtrl = TextEditingController(
+      text: v.bottlePrice != null && v.bottlePrice! > 0 ? v.bottlePrice!.toStringAsFixed(2) : '',
+    );
+    _typeVin = v.wineType;
+  }
+
+  @override
+  void dispose() {
+    _nomCtrl.dispose();
+    _prodCtrl.dispose();
+    _milCtrl.dispose();
+    _prixCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Corriger ce vin / ce prix', 'Fix wine / price')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('corr_nom'),
+              controller: _nomCtrl,
+              decoration: InputDecoration(labelText: tr('Nom du vin', 'Wine name')),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('corr_prod'),
+              controller: _prodCtrl,
+              decoration: InputDecoration(labelText: tr('Domaine / producteur', 'Estate / producer')),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('corr_millesime'),
+                    controller: _milCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: tr('Millésime', 'Vintage')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const Key('corr_prix'),
+                    controller: _prixCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: tr('Prix', 'Price')),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: const ['red', 'white', 'rose', 'sparkling', 'dessert', 'fortified'].contains(_typeVin)
+                  ? _typeVin
+                  : 'red',
+              decoration: InputDecoration(labelText: tr('Couleur', 'Color')),
+              items: [
+                DropdownMenuItem(value: 'red', child: Text(tr('Rouge', 'Red'))),
+                DropdownMenuItem(value: 'white', child: Text(tr('Blanc', 'White'))),
+                DropdownMenuItem(value: 'rose', child: Text(tr('Rosé', 'Rosé'))),
+                DropdownMenuItem(value: 'sparkling', child: Text(tr('Effervescent', 'Sparkling'))),
+                DropdownMenuItem(value: 'dessert', child: Text(tr('Doux', 'Sweet'))),
+                DropdownMenuItem(value: 'fortified', child: Text(tr('Muté', 'Fortified'))),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _typeVin = v);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Annuler', 'Cancel')),
+        ),
+        FilledButton(
+          key: const Key('corr_valider'),
+          onPressed: () {
+            final nom = _nomCtrl.text.trim();
+            if (nom.length < 2) return;
+            final mil = int.tryParse(_milCtrl.text.trim());
+            final prix = double.tryParse(_prixCtrl.text.trim().replaceAll(',', '.'));
+            final v = widget.bouteille.vin;
+            final nouvVin = v.copyWith(
+              name: nom,
+              producer: _prodCtrl.text.trim(),
+              vintage: (mil != null && mil >= 1900 && mil <= 2035) ? mil : v.vintage,
+              wineType: _typeVin,
+              bottlePrice: (prix != null && prix > 0) ? prix : v.bottlePrice,
+            );
+            Navigator.of(context).pop(widget.bouteille.copyWith(vin: nouvVin));
+          },
+          child: Text(tr('Enregistrer', 'Save')),
+        ),
+      ],
+    );
+  }
 }

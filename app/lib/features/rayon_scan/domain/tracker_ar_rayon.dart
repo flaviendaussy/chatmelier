@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import '../../../shared/utils/sans_accents.dart';
+import 'detecteur_contours_bouteilles.dart';
+import 'empreinte_etiquette.dart';
 import 'rayon_scanne.dart';
 import 'tuileur_photo_rayon.dart';
 
@@ -88,13 +90,42 @@ class AncreMasqueeAr {
 
   Offset get centre => Offset((xmin + xmax) / 2, (ymin + ymax) / 2);
 
-  AncreMasqueeAr translater(double dx, double dy) => AncreMasqueeAr(
+  AncreMasqueeAr translater(double dx, double dy, {double echelle = 1.0, double rotationRad = 0.0}) {
+    if (echelle == 1.0 && rotationRad.abs() < 0.0015) {
+      return AncreMasqueeAr(
         ymin: ymin + dy,
         xmin: xmin + dx,
         ymax: ymax + dy,
         xmax: xmax + dx,
         zoneId: zoneId,
       );
+    }
+    var nxMin = xmin, nxMax = xmax, nyMin = ymin, nyMax = ymax;
+    if (rotationRad.abs() >= 0.0015) {
+      final cx = (xmin + xmax) * 0.5;
+      final cy = (ymin + ymax) * 0.5;
+      final vx = cx - 0.5;
+      final vy = cy - 0.5;
+      final ca = math.cos(rotationRad);
+      final sa = math.sin(rotationRad);
+      final rcx = 0.5 + vx * ca - vy * sa;
+      final rcy = 0.5 + vx * sa + vy * ca;
+      final hw = (xmax - xmin) * 0.5;
+      final hh = (ymax - ymin) * 0.5;
+      nxMin = rcx - hw;
+      nxMax = rcx + hw;
+      nyMin = rcy - hh;
+      nyMax = rcy + hh;
+    }
+    double sc(double v, double delta) => 0.5 + (v - 0.5) * echelle + delta;
+    return AncreMasqueeAr(
+      ymin: sc(nyMin, dy),
+      xmin: sc(nxMin, dx),
+      ymax: sc(nyMax, dy),
+      xmax: sc(nxMax, dx),
+      zoneId: zoneId,
+    );
+  }
 }
 
 /// Une bouteille ancrée dans le repère visuel courant du viseur Loupe AR (V3).
@@ -109,6 +140,13 @@ class AncreBouteilleAr {
   final double xmax;
   final int zoneId;
 
+  /// Patch luminance `15×19` normalisé L2 du cœur d'étiquette (285 floats) pour le verrouillage
+  /// individuel anti-parallaxe et la re-localisation instantanée après avoir détourné le téléphone.
+  final Float32List? templateLabel;
+
+  /// Vrai si cette bouteille a été reconnue localement en `< 5 ms` via la mémoire collective.
+  final bool depuisCache;
+
   const AncreBouteilleAr({
     required this.bouteille,
     required this.ymin,
@@ -116,11 +154,14 @@ class AncreBouteilleAr {
     required this.ymax,
     required this.xmax,
     required this.zoneId,
+    this.templateLabel,
+    this.depuisCache = false,
   });
 
   double get largeur => (xmax - xmin).clamp(0.01, 2.0);
   double get hauteur => (ymax - ymin).clamp(0.01, 2.0);
   Offset get centre => Offset((xmin + xmax) / 2, ymin + hauteur * 0.45);
+  Offset get centreEtiquette => Offset((xmin + xmax) / 2, ymin + hauteur * 0.56);
 
   /// Vrai si le centre de la bouteille est actuellement visible dans le viseur.
   bool get estVisible =>
@@ -134,8 +175,8 @@ class AncreBouteilleAr {
         xmax: xmax.clamp(0.0, 1.0),
       );
 
-  AncreBouteilleAr translater(double dx, double dy, {double echelle = 1.0}) {
-    if (echelle == 1.0) {
+  AncreBouteilleAr translater(double dx, double dy, {double echelle = 1.0, double rotationRad = 0.0}) {
+    if (echelle == 1.0 && rotationRad.abs() < 0.0015) {
       return AncreBouteilleAr(
         bouteille: bouteille,
         ymin: ymin + dy,
@@ -143,21 +184,59 @@ class AncreBouteilleAr {
         ymax: ymax + dy,
         xmax: xmax + dx,
         zoneId: zoneId,
+        templateLabel: templateLabel,
+        depuisCache: depuisCache,
       );
+    }
+    var nxMin = xmin, nxMax = xmax, nyMin = ymin, nyMax = ymax;
+    if (rotationRad.abs() >= 0.0015) {
+      final cx = (xmin + xmax) * 0.5;
+      final cy = (ymin + ymax) * 0.5;
+      final vx = cx - 0.5;
+      final vy = cy - 0.5;
+      final ca = math.cos(rotationRad);
+      final sa = math.sin(rotationRad);
+      final rcx = 0.5 + vx * ca - vy * sa;
+      final rcy = 0.5 + vx * sa + vy * ca;
+      final hw = (xmax - xmin) * 0.5;
+      final hh = (ymax - ymin) * 0.5;
+      nxMin = rcx - hw;
+      nxMax = rcx + hw;
+      nyMin = rcy - hh;
+      nyMax = rcy + hh;
     }
     double scaleCoord(double v, double delta) => 0.5 + (v - 0.5) * echelle + delta;
     return AncreBouteilleAr(
       bouteille: bouteille,
-      ymin: scaleCoord(ymin, dy),
-      xmin: scaleCoord(xmin, dx),
-      ymax: scaleCoord(ymax, dy),
-      xmax: scaleCoord(xmax, dx),
+      ymin: scaleCoord(nyMin, dy),
+      xmin: scaleCoord(nxMin, dx),
+      ymax: scaleCoord(nyMax, dy),
+      xmax: scaleCoord(nxMax, dx),
       zoneId: zoneId,
+      templateLabel: templateLabel,
+      depuisCache: depuisCache,
     );
   }
+
+  AncreBouteilleAr avec({
+    BouteilleEnRayon? bouteille,
+    Float32List? templateLabel,
+    bool? depuisCache,
+  }) =>
+      AncreBouteilleAr(
+        bouteille: bouteille ?? this.bouteille,
+        ymin: ymin,
+        xmin: xmin,
+        ymax: ymax,
+        xmax: xmax,
+        zoneId: zoneId,
+        templateLabel: templateLabel ?? this.templateLabel,
+        depuisCache: depuisCache ?? this.depuisCache,
+      );
 }
 
-/// État temps réel du tracker hybride V3a (Gyroscope 50 Hz + Patchs NCC 15 Hz, 100 % Dart pur).
+/// État temps réel du tracker hybride V6 (Gyroscope 50 Hz + NCC 15 Hz + Contours bouteilles +
+/// Verrouillage individuel par template étiquette 15×19, 100 % Dart pur).
 class EtatSuiviAr {
   final bool suiviValide;
   final int inliers;
@@ -166,6 +245,9 @@ class EtatSuiviAr {
   final double progressionStabilite;
   final double nettete;
   final List<AncreBouteilleAr> ancres;
+  final List<ContourBouteilleDetecte> contoursDetectes;
+  final int nbBouteillesNonAncrees;
+  final bool sceneContientBouteilles;
 
   const EtatSuiviAr({
     required this.suiviValide,
@@ -175,9 +257,25 @@ class EtatSuiviAr {
     required this.progressionStabilite,
     required this.nettete,
     required this.ancres,
+    this.contoursDetectes = const [],
+    this.nbBouteillesNonAncrees = 0,
+    this.sceneContientBouteilles = true,
   });
 
   List<AncreBouteilleAr> get ancresVisibles => [for (final a in ancres) if (a.estVisible) a];
+
+  EtatSuiviAr copierAvecAncres(List<AncreBouteilleAr> nouvellesAncres) => EtatSuiviAr(
+        suiviValide: suiviValide,
+        inliers: inliers,
+        zoneCouranteCouverte: zoneCouranteCouverte,
+        estStable: estStable,
+        progressionStabilite: progressionStabilite,
+        nettete: nettete,
+        ancres: nouvellesAncres,
+        contoursDetectes: contoursDetectes,
+        nbBouteillesNonAncrees: nbBouteillesNonAncrees,
+        sceneContientBouteilles: sceneContientBouteilles,
+      );
 }
 
 /// Tracker planaire hybride 100 % Dart pur (`+0 ko` DEX) pour la V3 « Loupe AR Live » :
@@ -193,7 +291,7 @@ class EtatSuiviAr {
 class TrackerArRayon {
   static const int grilleW = 120;
   static const int grilleH = 160;
-  static const int maxZonesParSession = 8;
+  static const int maxZonesParSession = 12;
   /// Micro-pause courte (`240 ms`) pour un verrouillage vif et naturel en magasin.
   static const Duration dureeStabiliteRequise = Duration(milliseconds: 240);
 
@@ -203,21 +301,42 @@ class TrackerArRayon {
 
   /// Seuil de rotation brusque (rad/s) au-delà duquel on considère le suivi temporairement perdu.
   static const double seuilMouvementBrusqueRadS = 2.6;
-  static const double seuilNetteteAr = 6.5;
+  /// Vitesse angulaire (rad/s) d'un vrai mouvement de visée (au-dessus du micro-tremblement naturel main levée).
+  static const double seuilRotationInstableRadS = 0.42;
+  /// Vitesse optique normalisée maximale (en largeurs d'écran/s) considérée stable à main levée.
+  static const double seuilVitesseStable = 0.15;
+  static const double seuilNetteteAr = 5.5;
   static const int minInliersOptiques = 4;
+
+  static const int tplHalfW = 7; // 15 px de large (~12,5 % écran)
+  static const int tplHalfH = 9; // 19 px de haut (~12 % écran)
+  static const int tplLen = (tplHalfW * 2 + 1) * (tplHalfH * 2 + 1); // 285 floats
 
   Uint8List? _precedente;
   DateTime? _derniereTrame;
   DateTime? _dernierGyro;
   DateTime? _debutStabilite;
+  DateTime? _derniereFinCapture;
+  int _cooldownCaptureMs = 850;
+  double _vitesseLissee = 0.0;
+  int _tramesInstablesConsecutives = 0;
+  int _compteurTramesOptiques = 0;
+  bool _aSubiCoupureSuivi = false;
 
-  /// Déplacement accumulé par le gyroscope depuis la dernière trame optique (pour centrer NCC).
+  /// Déplacement accumulé par le gyroscope depuis la dernière trame optique (pour centrer NCC)
+  /// et angles bruts pour l'auto-calibration temps réel du FOV propre à chaque téléphone.
   double _gyroDxDepuisOptique = 0.0;
   double _gyroDyDepuisOptique = 0.0;
+  double _fovHorizontalEstime = fovHorizontalRad;
+  double _fovVerticalEstime = fovVerticalRad;
+  double _gyroAngleXDepuisOptique = 0.0;
+  double _gyroAngleYDepuisOptique = 0.0;
+  int _tramesSansContour = 0;
 
-  /// Compensation de latence : déplacement cumulé depuis chaque capture IA encore en vol.
-  final Map<int, ({double dx, double dy})> _capturesEnVol = {};
+  /// Compensation de latence 3-DOF : translation + échelle cumulées depuis chaque capture IA en vol.
+  final Map<int, ({double dx, double dy, double echelle})> _capturesEnVol = {};
   final Set<int> _capturesComptees = {};
+  final Set<int> _capturesRecalees = {};
   int _prochaineCaptureId = 1;
   int _zonesAnalysees = 0;
 
@@ -225,6 +344,8 @@ class TrackerArRayon {
   final List<({double x0, double y0, double x1, double y1})> _zonesCouvertes = [];
   final List<AncreBouteilleAr> _ancres = [];
   final List<AncreMasqueeAr> _masques = [];
+  List<ContourBouteilleDetecte> _derniersContours = const [];
+  int _nbBouteillesNonAncrees = 0;
 
   bool _suiviValide = true;
   int _derniersInliers = 9;
@@ -235,21 +356,86 @@ class TrackerArRayon {
   bool get plafondAtteint => _zonesAnalysees >= maxZonesParSession;
   List<AncreBouteilleAr> get ancres => List.unmodifiable(_ancres);
   List<AncreMasqueeAr> get masques => List.unmodifiable(_masques);
+  List<ContourBouteilleDetecte> get derniersContours => _derniersContours;
+  int get nbBouteillesNonAncrees => _nbBouteillesNonAncrees;
   double get dernierDxOptique => _dernierDxOptique;
   double get dernierDyOptique => _dernierDyOptique;
+  double get fovHorizontalEstime => _fovHorizontalEstime;
+  double get fovVerticalEstime => _fovVerticalEstime;
 
+  /// Compense instantanément un changement de zoom optique caméra (`1× → 1,5× → 2×`) :
+  /// redimensionne ancres, masques et zones couvertes autour du centre `(0.5, 0.5)` en 0 ms
+  /// et réinitialise le tampon NCC pour éviter une fausse coupure de suivi.
+  void appliquerChangementZoom(double ratioZoom) {
+    if (!ratioZoom.isFinite || ratioZoom <= 0.25 || ratioZoom >= 4.0) return;
+    if ((ratioZoom - 1.0).abs() < 0.01) return;
+    _appliquerTranslation(0.0, 0.0, echelle: ratioZoom);
+    _precedente = null;
+    _gyroDxDepuisOptique = 0.0;
+    _gyroDyDepuisOptique = 0.0;
+  }
+
+  /// Met à jour les métadonnées d'une ancre déjà suivie après correction manuelle par l'utilisateur.
+  bool remplacerBouteilleAncre(String ancienVinId, BouteilleEnRayon corrigee) {
+    final idx = _ancres.indexWhere((a) => a.bouteille.vin.id == ancienVinId);
+    if (idx < 0) return false;
+    _ancres[idx] = _ancres[idx].avec(bouteille: corrigee);
+    return true;
+  }
+
+  /// Retourne la meilleure pépite ou bouteille en liste d'envies actuellement HORS CHAMP
+  /// à gauche ou à droite, pour afficher une boussole directionnelle sur le bord du viseur AR.
+  ({AncreBouteilleAr ancre, bool aGauche})? meilleureAncreHorsChamp({bool platActif = false}) {
+    AncreBouteilleAr? meilleure;
+    var meilleurRang = -1.0;
+    for (final a in _ancres) {
+      if (a.estVisible) continue;
+      final cx = a.centre.dx;
+      final cy = a.centre.dy;
+      if (cx < -1.1 || cx > 2.1 || cy < -0.35 || cy > 1.35) continue;
+      if (cx >= 0.02 && cx <= 0.98) continue; // hors champ vertical uniquement
+      final b = a.bouteille;
+      if (b.vin.pontDeCave?.etaitDecevant == true) continue;
+      final score = (platActif && b.scoreAccordPlat != null)
+          ? b.scoreAccordPlat!
+          : (b.scoreAccordPlat ?? b.vin.userMatchScore ?? 0.0);
+      final estEnvie = b.envie != null;
+      if (!estEnvie && score < 78.0) continue;
+      final rang = score + (estEnvie ? 40.0 : 0.0) + (b.vin.pontDeCave?.etaitAime == true ? 12.0 : 0.0);
+      if (rang > meilleurRang) {
+        meilleurRang = rang;
+        meilleure = a;
+      }
+    }
+    if (meilleure == null) return null;
+    return (ancre: meilleure, aGauche: meilleure.centre.dx < 0.02);
+  }
   void reinitialiser() {
     _precedente = null;
     _derniereTrame = null;
     _dernierGyro = null;
     _debutStabilite = null;
+    _derniereFinCapture = null;
+    _cooldownCaptureMs = 850;
+    _vitesseLissee = 0.0;
+    _tramesInstablesConsecutives = 0;
+    _compteurTramesOptiques = 0;
+    _aSubiCoupureSuivi = false;
     _gyroDxDepuisOptique = 0.0;
     _gyroDyDepuisOptique = 0.0;
+    _fovHorizontalEstime = fovHorizontalRad;
+    _fovVerticalEstime = fovVerticalRad;
+    _gyroAngleXDepuisOptique = 0.0;
+    _gyroAngleYDepuisOptique = 0.0;
+    _tramesSansContour = 0;
     _capturesEnVol.clear();
     _capturesComptees.clear();
+    _capturesRecalees.clear();
     _zonesCouvertes.clear();
     _ancres.clear();
     _masques.clear();
+    _derniersContours = const [];
+    _nbBouteillesNonAncrees = 0;
     _zonesAnalysees = 0;
     _suiviValide = true;
     _derniersInliers = 9;
@@ -302,12 +488,14 @@ class TrackerArRayon {
     return out;
   }
 
-  /// Met à jour les ancres en temps réel (50–60 Hz) depuis le gyroscope (`omegaX` tangage, `omegaY` lacet).
+  /// Met à jour les ancres en temps réel (50–60 Hz) depuis le gyroscope 4-DOF
+  /// (`omegaX` tangage, `omegaY` lacet, `omegaZ` roulis).
   ///
   /// Retourne `true` si les ancres ont bougé et nécessitent un rafraîchissement visuel.
   bool integrerGyroscope({
     required double omegaX,
     required double omegaY,
+    double omegaZ = 0.0,
     required DateTime maintenant,
   }) {
     final prec = _dernierGyro;
@@ -316,25 +504,31 @@ class TrackerArRayon {
     final dt = maintenant.difference(prec).inMicroseconds / 1e6;
     if (dt <= 0 || dt > 0.25) return false;
 
-    final vitesseAngulaire = math.sqrt(omegaX * omegaX + omegaY * omegaY);
+    final vitesseAngulaire = math.sqrt(omegaX * omegaX + omegaY * omegaY + omegaZ * omegaZ);
     if (vitesseAngulaire > seuilMouvementBrusqueRadS) {
       _suiviValide = false;
+      _aSubiCoupureSuivi = true;
       _debutStabilite = null;
       return true;
     }
 
     // Pivoter à droite (omegaY < 0 sur téléphone portrait) fait glisser la scène vers la gauche (dx < 0).
-    final dx = (omegaY * dt) / fovHorizontalRad;
-    final dy = (-omegaX * dt) / fovVerticalRad;
+    final dx = (omegaY * dt) / _fovHorizontalEstime;
+    final dy = (-omegaX * dt) / _fovVerticalEstime;
+    final rot = omegaZ.abs() > 0.02 ? (omegaZ * dt).clamp(-0.08, 0.08).toDouble() : 0.0;
 
-    if (dx.abs() > 0.004 || dy.abs() > 0.004) {
+    // Ne réinitialise la stabilité que sur une vraie rotation de visée (> 0,42 rad/s ≈ 24°/s),
+    // jamais sur le micro-tremblement naturel d'une main tenue devant un rayon.
+    if (vitesseAngulaire > seuilRotationInstableRadS) {
       _debutStabilite = null;
     }
-    if (dx.abs() < 0.0004 && dy.abs() < 0.0004) return false;
+    if (dx.abs() < 0.0004 && dy.abs() < 0.0004 && rot.abs() < 0.0015) return false;
 
     _gyroDxDepuisOptique += dx;
     _gyroDyDepuisOptique += dy;
-    _appliquerTranslation(dx, dy);
+    _gyroAngleXDepuisOptique += -omegaX * dt;
+    _gyroAngleYDepuisOptique += omegaY * dt;
+    _appliquerTranslation(dx, dy, rotationRad: rot);
     return true;
   }
 
@@ -363,6 +557,21 @@ class TrackerArRayon {
           final totalDy = match.dyPx / grilleH;
           _dernierDxOptique = totalDx;
           _dernierDyOptique = totalDy;
+          // Auto-calibration continue du FOV propre à la caméra du téléphone (EMA borné).
+          if (match.inliers >= 6) {
+            if (_gyroAngleYDepuisOptique.abs() >= 0.012 &&
+                totalDx.abs() >= 0.008 &&
+                (_gyroAngleYDepuisOptique * totalDx) > 0) {
+              final fovObs = (_gyroAngleYDepuisOptique / totalDx).clamp(0.45, 1.45).toDouble();
+              _fovHorizontalEstime = _fovHorizontalEstime * 0.85 + fovObs * 0.15;
+            }
+            if (_gyroAngleXDepuisOptique.abs() >= 0.012 &&
+                totalDy.abs() >= 0.008 &&
+                (_gyroAngleXDepuisOptique * totalDy) > 0) {
+              final fovObs = (_gyroAngleXDepuisOptique / totalDy).clamp(0.60, 1.75).toDouble();
+              _fovVerticalEstime = _fovVerticalEstime * 0.85 + fovObs * 0.15;
+            }
+          }
           // Applique la correction optique par rapport au gyroscope :
           // - si le gyroscope est actif (mouvement suivi à 50 Hz), lissage doux (0.62) pour supprimer
           //   tout micro-tremblement visuel ;
@@ -370,10 +579,13 @@ class TrackerArRayon {
           final corrDx = totalDx - _gyroDxDepuisOptique;
           final corrDy = totalDy - _gyroDyDepuisOptique;
           final alpha = (_gyroDxDepuisOptique.abs() > 0.0005 || _gyroDyDepuisOptique.abs() > 0.0005) ? 0.62 : 1.0;
-          _appliquerTranslation(corrDx * alpha, corrDy * alpha);
+          // Lissage doux de l'échelle radiale (avancer / reculer devant le rayon : 3-DOF).
+          final echelleLissee = 1.0 + (match.echelle - 1.0) * 0.55;
+          _appliquerTranslation(corrDx * alpha, corrDy * alpha, echelle: echelleLissee);
           vitesseNorm = math.sqrt(totalDx * totalDx + totalDy * totalDy) / dt;
         } else {
           _suiviValide = false;
+          _aSubiCoupureSuivi = true;
           vitesseNorm = 1.0;
         }
       }
@@ -381,15 +593,57 @@ class TrackerArRayon {
 
     _gyroDxDepuisOptique = 0.0;
     _gyroDyDepuisOptique = 0.0;
+    _gyroAngleXDepuisOptique = 0.0;
+    _gyroAngleYDepuisOptique = 0.0;
     _precedente = grille;
     _derniereTrame = maintenant;
+    _compteurTramesOptiques++;
 
-    // Évaluation de la micro-pause nette (0,4 s) pour déclenchement auto.
-    final immobileEtNet = _suiviValide && vitesseNorm < 0.075 && nettete >= seuilNetteteAr;
+    // V6 : 1) Re-localisation instantanée par templates 15×19 après coupure / regard détourné ;
+    //      2) Détection des contours bouteilles + affinage individuel par template + aimantage X (~7,5 Hz).
+    if (_suiviValide && _aSubiCoupureSuivi && _ancres.isNotEmpty && nettete >= seuilNetteteAr) {
+      if (_relocaliserDepuisTemplates(grille)) {
+        _aSubiCoupureSuivi = false;
+      }
+    }
+    if (_compteurTramesOptiques % 2 == 1 || _derniersContours.isEmpty) {
+      _derniersContours = DetecteurContoursBouteilles.detecter(grille, largeur: grilleW, hauteur: grilleH);
+      if (_derniersContours.any((c) => c.confiance >= 0.42)) {
+        _tramesSansContour = 0;
+      } else {
+        _tramesSansContour = (_tramesSansContour + 1).clamp(0, 60);
+      }
+      if (_suiviValide && _ancres.isNotEmpty && vitesseNorm < 0.35 && nettete >= seuilNetteteAr) {
+        final verrouillees = _affinerAncresParTemplates(grille);
+        _aimanterSurContours(verrouillees);
+      }
+      _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
+        _derniersContours,
+        _ancres.map((a) => a.centre),
+        zonesCouvertes: _zonesCouvertes,
+      );
+    }
+
+    // Évaluation de la micro-pause nette (240 ms) avec lissage de vitesse et tolérance
+    // d'une trame isolée : évite qu'un micro-tremblement main levée bloque les scans suivants.
+    _vitesseLissee = _derniereTrame == null ? vitesseNorm : (_vitesseLissee * 0.55 + vitesseNorm * 0.45);
+    final enCooldown = _derniereFinCapture != null &&
+        maintenant.difference(_derniereFinCapture!).inMilliseconds < _cooldownCaptureMs;
+    final immobileEtNet = !enCooldown &&
+        _suiviValide &&
+        _vitesseLissee < seuilVitesseStable &&
+        nettete >= seuilNetteteAr;
     if (immobileEtNet) {
+      _tramesInstablesConsecutives = 0;
       _debutStabilite ??= maintenant;
-    } else {
+    } else if (!_suiviValide || enCooldown || _vitesseLissee >= seuilVitesseStable * 2.0) {
+      _tramesInstablesConsecutives = 2;
       _debutStabilite = null;
+    } else {
+      _tramesInstablesConsecutives++;
+      if (_tramesInstablesConsecutives >= 2) {
+        _debutStabilite = null;
+      }
     }
 
     final prog = _debutStabilite == null
@@ -405,13 +659,16 @@ class TrackerArRayon {
       progressionStabilite: prog,
       nettete: nettete,
       ancres: List.unmodifiable(_ancres),
+      contoursDetectes: _derniersContours,
+      nbBouteillesNonAncrees: _nbBouteillesNonAncrees,
+      sceneContientBouteilles: _ancres.isNotEmpty || _tramesSansContour < 6 || nettete >= 14.0,
     );
   }
 
   /// Enregistre le départ d'une capture IA afin de compenser tout mouvement pendant la latence réseau.
   int demarrerCaptureZone() {
     final id = _prochaineCaptureId++;
-    _capturesEnVol[id] = (dx: 0.0, dy: 0.0);
+    _capturesEnVol[id] = (dx: 0.0, dy: 0.0, echelle: 1.0);
     _debutStabilite = null;
     return id;
   }
@@ -420,29 +677,49 @@ class TrackerArRayon {
   void annulerCaptureZone(int captureId) {
     _capturesEnVol.remove(captureId);
     _capturesComptees.remove(captureId);
+    _capturesRecalees.remove(captureId);
   }
 
   /// Intègre UNE bouteille arrivée en streaming SSE en direct pendant que [captureId] est encore en vol,
   /// sans attendre la fin de la zone (1re bulle dès ~1,2 s !).
   void integrerVinEnFlux(int captureId, BouteilleEnRayon bouteille) {
-    final delta = _capturesEnVol[captureId] ?? (dx: 0.0, dy: 0.0);
+    final delta = _deltaBorne(_capturesEnVol[captureId]);
     _ajouterOuFusionnerAncre(captureId, bouteille, delta);
   }
 
   /// Clôture une capture streamée (compte la zone + enregistre les emplacements masqués).
-  void finaliserCaptureFlux(int captureId, {List<BoiteBouteille> masques = const []}) {
-    final delta = _capturesEnVol.remove(captureId) ?? (dx: 0.0, dy: 0.0);
+  /// Si [nbVinsRecus] vaut `0` et [masques] est vide (autofocus qui pompe, passant devant la caméra),
+  /// la zone n'est PAS bloquée comme « couverte » et un cooldown plus doux (`2,2 s`) est appliqué.
+  void finaliserCaptureFlux(
+    int captureId, {
+    List<BoiteBouteille> masques = const [],
+    int? nbVinsRecus,
+  }) {
+    final delta = _deltaBorne(_capturesEnVol.remove(captureId));
+    _capturesRecalees.remove(captureId);
+    _derniereFinCapture = DateTime.now();
+    if (nbVinsRecus == 0 && masques.isEmpty) {
+      _capturesComptees.remove(captureId);
+      _cooldownCaptureMs = 2200;
+      return;
+    }
+    _cooldownCaptureMs = 850;
     if (_capturesComptees.add(captureId)) {
       _zonesAnalysees++;
       _zonesCouvertes.add((
-        x0: 0.10 + delta.dx,
-        y0: 0.10 + delta.dy,
-        x1: 0.90 + delta.dx,
-        y1: 0.90 + delta.dy,
+        x0: _projeterCoord(0.12, delta.dx, delta.echelle),
+        y0: _projeterCoord(0.12, delta.dy, delta.echelle),
+        x1: _projeterCoord(0.88, delta.dx, delta.echelle),
+        y1: _projeterCoord(0.88, delta.dy, delta.echelle),
       ));
     }
     _integrerMasques(captureId, masques, delta);
     _elaguerHorsChamp();
+    _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
+      _derniersContours,
+      _ancres.map((a) => a.centre),
+      zonesCouvertes: _zonesCouvertes,
+    );
   }
 
   /// Intègre les bouteilles lues pour [captureId] en compensant exactement le déplacement
@@ -452,14 +729,16 @@ class TrackerArRayon {
     List<BouteilleEnRayon> nouvelles, {
     List<BoiteBouteille> masques = const [],
   }) {
-    final delta = _capturesEnVol.remove(captureId) ?? (dx: 0.0, dy: 0.0);
+    final delta = _deltaBorne(_capturesEnVol.remove(captureId));
+    _capturesRecalees.remove(captureId);
+    _derniereFinCapture = DateTime.now();
     if (_capturesComptees.add(captureId)) {
       _zonesAnalysees++;
       _zonesCouvertes.add((
-        x0: 0.10 + delta.dx,
-        y0: 0.10 + delta.dy,
-        x1: 0.90 + delta.dx,
-        y1: 0.90 + delta.dy,
+        x0: _projeterCoord(0.12, delta.dx, delta.echelle),
+        y0: _projeterCoord(0.12, delta.dy, delta.echelle),
+        x1: _projeterCoord(0.88, delta.dx, delta.echelle),
+        y1: _projeterCoord(0.88, delta.dy, delta.echelle),
       ));
     }
 
@@ -468,20 +747,114 @@ class TrackerArRayon {
     }
     _integrerMasques(captureId, masques, delta);
     _elaguerHorsChamp();
+    _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
+      _derniersContours,
+      _ancres.map((a) => a.centre),
+      zonesCouvertes: _zonesCouvertes,
+    );
   }
 
-  void _ajouterOuFusionnerAncre(int captureId, BouteilleEnRayon b, ({double dx, double dy}) delta) {
+  /// Borne la compensation de latence 3-DOF pour qu'un mouvement brusque ou une attente réseau
+  /// ne projette jamais une rangée fantôme hors du rayon (ex. sur la table ou le sol).
+  static ({double dx, double dy, double echelle}) _deltaBorne(({double dx, double dy, double echelle})? brut) {
+    if (brut == null) return (dx: 0.0, dy: 0.0, echelle: 1.0);
+    return (
+      dx: brut.dx.clamp(-0.65, 0.65).toDouble(),
+      dy: brut.dy.clamp(-0.35, 0.35).toDouble(),
+      echelle: brut.echelle.clamp(0.5, 2.2).toDouble(),
+    );
+  }
+
+  static double _projeterCoord(double v, double delta, double echelle) =>
+      echelle == 1.0 ? (v + delta) : (0.5 + (v - 0.5) * echelle + delta);
+
+  /// Intègre instantanément une bouteille reconnue en local (`< 5 ms`, `0 €` IA) depuis la mémoire
+  /// collective (`CacheCollectifRayon`), avec extraction immédiate de son template `15×19`.
+  bool integrerAncreCacheLocal(BouteilleEnRayon bouteille) {
+    final boxRaw = bouteille.boite;
+    if (boxRaw == null) return false;
+    final avant = _ancres.length;
+    _ajouterOuFusionnerAncre(0, bouteille, (dx: 0.0, dy: 0.0, echelle: 1.0), depuisCache: true);
+    _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
+      _derniersContours,
+      _ancres.map((a) => a.centre),
+      zonesCouvertes: _zonesCouvertes,
+    );
+    return _ancres.length > avant;
+  }
+
+  /// Met à jour les métadonnées collectives (prix médian constaté ailleurs, nb d'observations…)
+  /// reçues en fin de flux SSE AR sans déplacer les ancres.
+  void appliquerEnrichissementCollectif(Map<String, ({double? prixMedian, double? prixMin, int? nbObs})> parCle) {
+    if (parCle.isEmpty || _ancres.isEmpty) return;
+    for (var i = 0; i < _ancres.length; i++) {
+      final a = _ancres[i];
+      final cle = a.bouteille.cleVin ??
+          EmpreinteEtiquette.cleVin(
+            nom: a.bouteille.vin.name,
+            producteur: a.bouteille.vin.producer,
+            millesime: a.bouteille.vin.vintage,
+            typeVin: a.bouteille.vin.wineType,
+          );
+      final info = parCle[cle];
+      if (info == null) continue;
+      _ancres[i] = a.avec(
+        bouteille: a.bouteille.copyWith(
+          cleVin: cle,
+          prixConstateMedian: info.prixMedian ?? a.bouteille.prixConstateMedian,
+          prixConstateMin: info.prixMin ?? a.bouteille.prixConstateMin,
+          nbObservationsComm: info.nbObs ?? a.bouteille.nbObservationsComm,
+        ),
+      );
+    }
+  }
+
+  /// Propage une devise détectée tardivement sur toutes les ancres qui n'en ont pas encore.
+  void appliquerDeviseManquante(String devise) {
+    if (devise.trim().isEmpty || _ancres.isEmpty) return;
+    for (var i = 0; i < _ancres.length; i++) {
+      final a = _ancres[i];
+      if (a.bouteille.vin.devise != null) continue;
+      _ancres[i] = a.avec(
+        bouteille: a.bouteille.copyWith(
+          vin: a.bouteille.vin.copyWith(devise: devise),
+        ),
+      );
+    }
+  }
+
+  /// Met à jour les objets [BouteilleEnRayon] de toutes les ancres (ex. changement de plat en direct).
+  void remplacerBouteilles(Map<String, BouteilleEnRayon> parVinId) {
+    for (var i = 0; i < _ancres.length; i++) {
+      final maj = parVinId[_ancres[i].bouteille.vin.id];
+      if (maj != null) _ancres[i] = _ancres[i].avec(bouteille: maj);
+    }
+  }
+
+  void _ajouterOuFusionnerAncre(
+    int captureId,
+    BouteilleEnRayon b,
+    ({double dx, double dy, double echelle}) delta, {
+    bool depuisCache = false,
+  }) {
     final boxRaw = b.boite;
     if (boxRaw == null) return;
     final box = TuileurPhotoRayon.serrerBoiteUneBouteille(boxRaw);
     final bSerree = b.copyWith(boite: box);
+    final ymin = _projeterCoord(box.ymin, delta.dy, delta.echelle);
+    final xmin = _projeterCoord(box.xmin, delta.dx, delta.echelle);
+    final ymax = _projeterCoord(box.ymax, delta.dy, delta.echelle);
+    final xmax = _projeterCoord(box.xmax, delta.dx, delta.echelle);
+    final tpl = _precedente != null ? extraireTemplateLabel(_precedente!, ymin, xmin, ymax, xmax) : null;
     final cand = AncreBouteilleAr(
       bouteille: bSerree,
-      ymin: box.ymin + delta.dy,
-      xmin: box.xmin + delta.dx,
-      ymax: box.ymax + delta.dy,
-      xmax: box.xmax + delta.dx,
+      ymin: ymin,
+      xmin: xmin,
+      ymax: ymax,
+      xmax: xmax,
       zoneId: captureId,
+      templateLabel: tpl,
+      depuisCache: depuisCache,
     );
     // Si une bouteille masquée occupait cet emplacement, elle est désormais lue -> on la retire !
     _masques.removeWhere((m) =>
@@ -492,25 +865,64 @@ class TrackerArRayon {
       _ancres.add(cand);
     } else {
       final ancien = _ancres[idxExistant];
-      final garde = (bSerree.vin.bottlePrice != null || bSerree.aUnePromo) ? bSerree : ancien.bouteille;
+      // Une lecture IA complète remplace toujours un verrou cache local et raffine le prix/millésime.
+      final prefereNouveau = (!depuisCache && ancien.depuisCache) ||
+          bSerree.vin.bottlePrice != null ||
+          bSerree.aUnePromo;
+      final garde = prefereNouveau ? bSerree : ancien.bouteille;
+      final estEncoreCache = depuisCache && ancien.depuisCache;
+      final snapDx = cand.centre.dx - ancien.centre.dx;
+      final snapDy = cand.centre.dy - ancien.centre.dy;
       _ancres[idxExistant] = AncreBouteilleAr(
         bouteille: garde,
         ymin: cand.ymin,
         xmin: cand.xmin,
         ymax: cand.ymax,
         xmax: cand.xmax,
-        zoneId: captureId,
+        zoneId: captureId != 0 ? captureId : ancien.zoneId,
+        templateLabel: tpl ?? ancien.templateLabel,
+        depuisCache: estEncoreCache,
       );
+      // Recalage global de dérive : si un vin déjà connu d'une zone précédente est relu
+      // avec une vraie dérive de scène (≥ 14 % d'écran, ex. dérive verticale du gyro sur la table),
+      // on recale d'un coup toutes les autres ancres de cette ancienne zone sur la vraie rangée !
+      final normSnap = math.sqrt(snapDx * snapDx + snapDy * snapDy);
+      if (captureId != 0 &&
+          ancien.zoneId != captureId &&
+          _capturesRecalees.add(captureId) &&
+          normSnap >= 0.14 &&
+          snapDx.abs() <= 0.55 &&
+          snapDy.abs() <= 0.55) {
+        final zoneAncienne = ancien.zoneId;
+        for (var i = 0; i < _ancres.length; i++) {
+          if (i == idxExistant) continue;
+          if (_ancres[i].zoneId == zoneAncienne) {
+            _ancres[i] = _ancres[i].translater(snapDx, snapDy);
+          }
+        }
+        for (var i = 0; i < _masques.length; i++) {
+          if (_masques[i].zoneId == zoneAncienne) {
+            _masques[i] = _masques[i].translater(snapDx, snapDy);
+          }
+        }
+      }
+      // Supprime tout autre doublon résiduel du même vin dans la scène.
+      for (var i = _ancres.length - 1; i >= 0; i--) {
+        if (i == idxExistant) continue;
+        if (_memeIdentiteVin(_ancres[i].bouteille, garde)) {
+          _ancres.removeAt(i);
+        }
+      }
     }
   }
 
-  void _integrerMasques(int captureId, List<BoiteBouteille> masques, ({double dx, double dy}) delta) {
+  void _integrerMasques(int captureId, List<BoiteBouteille> masques, ({double dx, double dy, double echelle}) delta) {
     for (final box in masques) {
       final m = AncreMasqueeAr(
-        ymin: box.ymin + delta.dy,
-        xmin: box.xmin + delta.dx,
-        ymax: box.ymax + delta.dy,
-        xmax: box.xmax + delta.dx,
+        ymin: _projeterCoord(box.ymin, delta.dy, delta.echelle),
+        xmin: _projeterCoord(box.xmin, delta.dx, delta.echelle),
+        ymax: _projeterCoord(box.ymax, delta.dy, delta.echelle),
+        xmax: _projeterCoord(box.xmax, delta.dx, delta.echelle),
         zoneId: captureId,
       );
       final dejaLu = _ancres.any((a) =>
@@ -523,14 +935,24 @@ class TrackerArRayon {
   }
 
   void _elaguerHorsChamp() {
-    _ancres.removeWhere((a) => a.centre.dx < -2.5 || a.centre.dx > 3.5 || a.centre.dy < -1.5 || a.centre.dy > 2.5);
-    _masques.removeWhere((m) => m.centre.dx < -2.5 || m.centre.dx > 3.5 || m.centre.dy < -1.5 || m.centre.dy > 2.5);
+    _ancres.removeWhere((a) => a.centre.dx < -1.2 || a.centre.dx > 2.2 || a.centre.dy < -0.55 || a.centre.dy > 1.45);
+    _masques.removeWhere((m) => m.centre.dx < -1.2 || m.centre.dx > 2.2 || m.centre.dy < -0.55 || m.centre.dy > 1.45);
   }
 
-  /// Vrai si au moins 50 % de la zone centrale `[0.15..0.85]` est déjà couverte par une zone lue.
+  /// Vrai si au moins 72 % de la fenêtre active `[0.12..0.88] × [0.15..0.85]` est déjà couverte
+  /// par une zone lue **ET** qu'il n'y a pas au moins 2 bouteilles physiques non ancrées en vue
+  /// (ainsi, dès qu'on se décale vers 2 nouvelles bouteilles à gauche/droite, le scan repart !).
   bool zoneCentraleDejaCouverte() {
-    if (_zonesCouvertes.isEmpty) return false;
-    const rx0 = 0.15, ry0 = 0.15, rx1 = 0.85, ry1 = 0.85;
+    if (_zonesCouvertes.isEmpty) {
+      // Si toutes les bouteilles physiques visibles ont déjà été reconnues via le cache collectif,
+      // inutile de lancer un appel IA !
+      if (_ancres.isNotEmpty && _derniersContours.isNotEmpty && _nbBouteillesNonAncrees == 0) {
+        return true;
+      }
+      return false;
+    }
+    if (_nbBouteillesNonAncrees >= 2) return false;
+    const rx0 = 0.12, ry0 = 0.15, rx1 = 0.88, ry1 = 0.85;
     const aireCible = (rx1 - rx0) * (ry1 - ry0);
     var meilleurRecouvrement = 0.0;
     for (final z in _zonesCouvertes) {
@@ -543,24 +965,239 @@ class TrackerArRayon {
         if (frac > meilleurRecouvrement) meilleurRecouvrement = frac;
       }
     }
-    return meilleurRecouvrement >= 0.50;
+    return meilleurRecouvrement >= 0.72;
   }
 
-  void _appliquerTranslation(double dx, double dy) {
-    if (dx == 0 && dy == 0) return;
+  /// Extrait un template luminance `15×19` centré et normalisé L2 sur le cœur d'étiquette.
+  static Float32List? extraireTemplateLabel(
+    Uint8List grille,
+    double ymin,
+    double xmin,
+    double ymax,
+    double xmax,
+  ) {
+    if (grille.length < grilleW * grilleH) return null;
+    final cx = (((xmin + xmax) * 0.5) * grilleW).round();
+    final cy = ((ymin + (ymax - ymin) * 0.56) * grilleH).round();
+    if (cx < tplHalfW || cx >= grilleW - tplHalfW || cy < tplHalfH || cy >= grilleH - tplHalfH) {
+      return null;
+    }
+    final out = Float32List(tplLen);
+    var sum = 0.0;
+    var k = 0;
+    for (var dy = -tplHalfH; dy <= tplHalfH; dy++) {
+      final row = (cy + dy) * grilleW + (cx - tplHalfW);
+      for (var dx = 0; dx <= tplHalfW * 2; dx++) {
+        final v = grille[row + dx].toDouble();
+        out[k++] = v;
+        sum += v;
+      }
+    }
+    final mean = sum / tplLen;
+    var normSq = 0.0;
+    for (var i = 0; i < tplLen; i++) {
+      final d = out[i] - mean;
+      out[i] = d;
+      normSq += d * d;
+    }
+    if (normSq < 350.0) return null; // zone uniforme (pas une vraie étiquette texturée)
+    final inv = 1.0 / math.sqrt(normSq);
+    for (var i = 0; i < tplLen; i++) {
+      out[i] *= inv;
+    }
+    return out;
+  }
+
+  /// Recherche un template `15×19` autour de `(predX, predY)` dans un rayon `(rx, ry)` par ZNCC.
+  static ({int cx, int cy, double zncc}) chercherTemplateLabel(
+    Uint8List grille,
+    Float32List template, {
+    required int predX,
+    required int predY,
+    int rx = 5,
+    int ry = 5,
+    int pasGrossier = 2,
+  }) {
+    double scoreA(int cx, int cy) {
+      if (cx < tplHalfW || cx >= grilleW - tplHalfW || cy < tplHalfH || cy >= grilleH - tplHalfH) {
+        return -2.0;
+      }
+      var sum = 0.0;
+      var sum2 = 0.0;
+      var dot = 0.0;
+      var k = 0;
+      for (var dy = -tplHalfH; dy <= tplHalfH; dy++) {
+        final row = (cy + dy) * grilleW + (cx - tplHalfW);
+        for (var dx = 0; dx <= tplHalfW * 2; dx++) {
+          final v = grille[row + dx].toDouble();
+          sum += v;
+          sum2 += v * v;
+          dot += template[k++] * v;
+        }
+      }
+      final varS = sum2 - (sum * sum) / tplLen;
+      if (varS < 350.0) return -2.0;
+      return dot / math.sqrt(varS);
+    }
+
+    var best = scoreA(predX, predY);
+    var bx = predX;
+    var by = predY;
+    for (var cy = predY - ry; cy <= predY + ry; cy += pasGrossier) {
+      for (var cx = predX - rx; cx <= predX + rx; cx += pasGrossier) {
+        final sc = scoreA(cx, cy);
+        if (sc > best) {
+          best = sc;
+          bx = cx;
+          by = cy;
+        }
+      }
+    }
+    final fx = bx;
+    final fy = by;
+    for (var cy = fy - 1; cy <= fy + 1; cy++) {
+      for (var cx = fx - 1; cx <= fx + 1; cx++) {
+        final sc = scoreA(cx, cy);
+        if (sc > best) {
+          best = sc;
+          bx = cx;
+          by = cy;
+        }
+      }
+    }
+    return (cx: bx, cy: by, zncc: best);
+  }
+
+  /// Affinage individuel par bouteille (`±5 px`, ZNCC ≥ 0,78) : annule la parallaxe perspective
+  /// et garde chaque bulle collée au pixel près sur son étiquette physique (`~0,5 ms` au total).
+  Set<int> _affinerAncresParTemplates(Uint8List grille) {
+    final verrouillees = <int>{};
+    var traitees = 0;
+    for (var i = 0; i < _ancres.length && traitees < 6; i++) {
+      final a = _ancres[i];
+      if (!a.estVisible || a.templateLabel == null) continue;
+      traitees++;
+      final c = a.centreEtiquette;
+      final predX = (c.dx * grilleW).round();
+      final predY = (c.dy * grilleH).round();
+      final res = chercherTemplateLabel(
+        grille,
+        a.templateLabel!,
+        predX: predX,
+        predY: predY,
+        rx: 5,
+        ry: 4,
+      );
+      if (res.zncc >= 0.78) {
+        verrouillees.add(i);
+        final dx = ((res.cx - predX) / grilleW) * 0.45;
+        final dy = ((res.cy - predY) / grilleH) * 0.45;
+        // Zone morte anti-tremblement (< 0,0025 ≈ 1 px) : bulles parfaitement immobiles sur OLED 120 Hz.
+        if (dx.abs() > 0.0025 || dy.abs() > 0.0025) {
+          _ancres[i] = a.translater(dx, dy);
+        }
+      }
+    }
+    return verrouillees;
+  }
+
+  /// Aimantage doux sur les contours physiques détectés (`alpha = 0,20`) pour les ancres non
+  /// encore verrouillées par template : empêche la dérive horizontale progressive sur les rayons.
+  void _aimanterSurContours(Set<int> dejaVerrouillees) {
+    if (_derniersContours.isEmpty) return;
     for (var i = 0; i < _ancres.length; i++) {
-      _ancres[i] = _ancres[i].translater(dx, dy);
+      if (dejaVerrouillees.contains(i)) continue;
+      final a = _ancres[i];
+      if (!a.estVisible) continue;
+      ContourBouteilleDetecte? proche;
+      var bestDist = 0.036;
+      for (final c in _derniersContours) {
+        if (c.confiance < 0.45) continue;
+        final dx = (c.centre.dx - a.centre.dx).abs();
+        final dy = (c.centre.dy - a.centre.dy).abs();
+        if (dx < bestDist && dy < 0.11) {
+          bestDist = dx;
+          proche = c;
+        }
+      }
+      if (proche != null) {
+        final nudgeX = (proche.centre.dx - a.centre.dx) * 0.20;
+        if (nudgeX.abs() > 0.0025) {
+          _ancres[i] = a.translater(nudgeX, 0.0);
+        }
+      }
+    }
+  }
+
+  /// Re-localisation instantanée après avoir détourné le téléphone puis ramené vers le rayon :
+  /// recherche large (`±30 px`) sur les templates connus + consensus médian → zéro dérive, 0 € IA !
+  bool _relocaliserDepuisTemplates(Uint8List grille) {
+    final matchs = <({int idx, double dx, double dy, double zncc})>[];
+    for (var i = 0; i < _ancres.length && matchs.length < 6; i++) {
+      final a = _ancres[i];
+      if (a.templateLabel == null) continue;
+      final c = a.centreEtiquette;
+      if (c.dx < -0.35 || c.dx > 1.35 || c.dy < -0.25 || c.dy > 1.25) continue;
+      final predX = (c.dx * grilleW).round().clamp(tplHalfW + 1, grilleW - tplHalfW - 2);
+      final predY = (c.dy * grilleH).round().clamp(tplHalfH + 1, grilleH - tplHalfH - 2);
+      final res = chercherTemplateLabel(
+        grille,
+        a.templateLabel!,
+        predX: predX,
+        predY: predY,
+        rx: 30,
+        ry: 20,
+        pasGrossier: 3,
+      );
+      if (res.zncc >= 0.83) {
+        final dx = (res.cx / grilleW) - c.dx;
+        final dy = (res.cy / grilleH) - c.dy;
+        matchs.add((idx: i, dx: dx, dy: dy, zncc: res.zncc));
+      }
+    }
+    if (matchs.isEmpty) return false;
+    final dxs = [for (final m in matchs) m.dx]..sort();
+    final dys = [for (final m in matchs) m.dy]..sort();
+    final medDx = dxs[dxs.length ~/ 2];
+    final medDy = dys[dys.length ~/ 2];
+    if (medDx.abs() <= 0.55 && medDy.abs() <= 0.45) {
+      _appliquerTranslation(medDx, medDy);
+      return true;
+    }
+    return false;
+  }
+
+  void _appliquerTranslation(double dx, double dy, {double echelle = 1.0, double rotationRad = 0.0}) {
+    final s = (echelle - 1.0).abs() < 0.002 ? 1.0 : echelle.clamp(0.35, 3.0);
+    final r = rotationRad.abs() < 0.0015 ? 0.0 : rotationRad;
+    if (dx == 0 && dy == 0 && s == 1.0 && r == 0.0) return;
+    for (var i = 0; i < _ancres.length; i++) {
+      _ancres[i] = _ancres[i].translater(dx, dy, echelle: s, rotationRad: r);
     }
     for (var i = 0; i < _masques.length; i++) {
-      _masques[i] = _masques[i].translater(dx, dy);
+      _masques[i] = _masques[i].translater(dx, dy, echelle: s, rotationRad: r);
     }
     for (var i = 0; i < _zonesCouvertes.length; i++) {
       final z = _zonesCouvertes[i];
-      _zonesCouvertes[i] = (x0: z.x0 + dx, y0: z.y0 + dy, x1: z.x1 + dx, y1: z.y1 + dy);
+      if (s == 1.0) {
+        _zonesCouvertes[i] = (x0: z.x0 + dx, y0: z.y0 + dy, x1: z.x1 + dx, y1: z.y1 + dy);
+      } else {
+        double sc(double v, double delta) => 0.5 + (v - 0.5) * s + delta;
+        _zonesCouvertes[i] = (
+          x0: sc(z.x0, dx),
+          y0: sc(z.y0, dy),
+          x1: sc(z.x1, dx),
+          y1: sc(z.y1, dy),
+        );
+      }
     }
     for (final id in _capturesEnVol.keys.toList()) {
       final c = _capturesEnVol[id]!;
-      _capturesEnVol[id] = (dx: c.dx + dx, dy: c.dy + dy);
+      _capturesEnVol[id] = (
+        dx: c.dx * s + dx,
+        dy: c.dy * s + dy,
+        echelle: (c.echelle * s).clamp(0.45, 2.5),
+      );
     }
   }
 
@@ -578,8 +1215,9 @@ class TrackerArRayon {
       final union = a.largeur * a.hauteur + b.largeur * b.hauteur - inter;
       if (union > 0 && inter / union >= 0.28) return true;
     }
-    // Identité normalisée (insensible aux accents, château/domaine, variations mineures)
-    if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.45 && dy <= 0.35) {
+    // Identité normalisée sur toute la scène proche (insensible aux accents, château/domaine,
+    // variations mineures) -> empêche toute rangée fantôme en double même après une dérive verticale !
+    if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.90 && dy <= 0.75) {
       return true;
     }
     return false;
@@ -587,6 +1225,12 @@ class TrackerArRayon {
 
   static bool _memeIdentiteVin(BouteilleEnRayon a, BouteilleEnRayon b) {
     if (a.vin.vintage != null && b.vin.vintage != null && a.vin.vintage != b.vin.vintage) {
+      return false;
+    }
+    // Ne jamais fusionner deux couleurs différentes d'une même cuvée côte à côte (ex. Rosé + Blanc).
+    if (a.vin.wineType.isNotEmpty &&
+        b.vin.wineType.isNotEmpty &&
+        a.vin.wineType.toLowerCase() != b.vin.wineType.toLowerCase()) {
       return false;
     }
     const vides = {'chateau', 'domaine', 'clos', 'maison', 'cuvee', 'grand', 'cru', 'rouge', 'blanc', 'rose', 'vin', 'de', 'du', 'des', 'la', 'le', 'les'};
@@ -602,6 +1246,19 @@ class TrackerArRayon {
     final communs = ta.intersection(tb).length;
     final minLen = math.min(ta.length, tb.length);
     return communs >= 1 && (communs == minLen || (communs >= 2 && communs / minLen >= 0.65));
+  }
+
+  /// Luminance moyenne rapide (`0..255`, pas de 4 px, `~0,04 ms`) pour l'auto-exposition adaptative.
+  static double calculerLuminanceMoyenne(Uint8List grille) {
+    const total = grilleW * grilleH;
+    if (grille.length < total) return 0.0;
+    var somme = 0;
+    var compte = 0;
+    for (var i = 0; i < total; i += 4) {
+      somme += grille[i];
+      compte++;
+    }
+    return compte > 0 ? somme / compte : 0.0;
   }
 
   /// Netteté spatiale moyenne sur la grille `120×160`.
@@ -622,8 +1279,9 @@ class TrackerArRayon {
   }
 
   /// Suit 9 patchs `11×11` (3×3) entre [g1] et [g2] autour du prior gyroscopique, avec filtrage
-  /// médian des outliers (RANSAC simplifié ultra-rapide, ~1–2 ms en Dart AOT).
-  static ({double dxPx, double dyPx, int inliers}) estimerDecalageNcc(
+  /// médian des outliers ET estimation radiale 3-DOF (`dx, dy, echelle`) quand l'utilisateur
+  /// se rapproche ou s'éloigne d'une bouteille (`~1–2 ms` en Dart AOT).
+  static ({double dxPx, double dyPx, double echelle, int inliers}) estimerDecalageNcc(
     Uint8List g1,
     Uint8List g2, {
     int priorDxPx = 0,
@@ -632,12 +1290,12 @@ class TrackerArRayon {
     int rayonRechercheY = 8,
   }) {
     if (g1.length < grilleW * grilleH || g2.length < grilleW * grilleH) {
-      return (dxPx: 0.0, dyPx: 0.0, inliers: 0);
+      return (dxPx: 0.0, dyPx: 0.0, echelle: 1.0, inliers: 0);
     }
     const half = 5;
     const cols = [32, 60, 88];
     const rows = [42, 80, 118];
-    final candidats = <({int dx, int dy, double ncc})>[];
+    final candidats = <({int cx, int cy, int dx, int dy, double ncc})>[];
 
     for (final cy in rows) {
       for (final cx in cols) {
@@ -652,28 +1310,55 @@ class TrackerArRayon {
           rx: rayonRechercheX,
           ry: rayonRechercheY,
         );
-        if (m.ncc >= 0.65) candidats.add(m);
+        if (m.ncc >= 0.65) {
+          candidats.add((cx: cx, cy: cy, dx: m.dx, dy: m.dy, ncc: m.ncc));
+        }
       }
     }
 
-    if (candidats.isEmpty) return (dxPx: priorDxPx.toDouble(), dyPx: priorDyPx.toDouble(), inliers: 0);
+    if (candidats.isEmpty) {
+      return (dxPx: priorDxPx.toDouble(), dyPx: priorDyPx.toDouble(), echelle: 1.0, inliers: 0);
+    }
 
     final dxs = [for (final c in candidats) c.dx]..sort();
     final dys = [for (final c in candidats) c.dy]..sort();
     final medX = dxs[dxs.length ~/ 2];
     final medY = dys[dys.length ~/ 2];
 
-    // Garde uniquement les inliers cohérents à ±3 px autour de la médiane.
+    // Garde uniquement les inliers cohérents à ±4 px autour de la médiane (tolère un léger zoom radial).
     final inliers = [
       for (final c in candidats)
-        if ((c.dx - medX).abs() <= 3 && (c.dy - medY).abs() <= 3) c,
+        if ((c.dx - medX).abs() <= 4 && (c.dy - medY).abs() <= 4) c,
     ];
     if (inliers.isEmpty) {
-      return (dxPx: medX.toDouble(), dyPx: medY.toDouble(), inliers: 1);
+      return (dxPx: medX.toDouble(), dyPx: medY.toDouble(), echelle: 1.0, inliers: 1);
     }
     final avgX = inliers.fold<int>(0, (s, c) => s + c.dx) / inliers.length;
     final avgY = inliers.fold<int>(0, (s, c) => s + c.dy) / inliers.length;
-    return (dxPx: avgX, dyPx: avgY, inliers: inliers.length);
+
+    // Estimation 3-DOF de l'échelle radiale autour du centre (60, 80) par moindres carrés :
+    // avancer vers le rayon fait diverger les patchs vers les bords (echelle > 1).
+    var echelle = 1.0;
+    if (inliers.length >= 4) {
+      const centerX = grilleW * 0.5;
+      const centerY = grilleH * 0.5;
+      var num = 0.0;
+      var den = 0.0;
+      for (final c in inliers) {
+        final rx = c.cx - centerX;
+        final ry = c.cy - centerY;
+        num += rx * (c.dx - avgX) + ry * (c.dy - avgY);
+        den += rx * rx + ry * ry;
+      }
+      if (den > 200.0) {
+        final deltaScale = (num / den).clamp(-0.045, 0.045);
+        // Zone morte < 0,8 % pour éviter toute respiration sur caméra immobile.
+        if (deltaScale.abs() >= 0.008) {
+          echelle = 1.0 + deltaScale;
+        }
+      }
+    }
+    return (dxPx: avgX, dyPx: avgY, echelle: echelle, inliers: inliers.length);
   }
 
   static ({int dx, int dy, double ncc}) _suivreUnPatch(
@@ -735,6 +1420,16 @@ class TrackerArRayon {
     var bestNcc = -2.0;
     var bestDx = priorDx;
     var bestDy = priorDy;
+    // Teste toujours (0, 0) et le prior exact avant la passe pas-de-2 (évite de rater un pic
+    // net immobile quand le prior gyro vaut ±1 px impair).
+    for (final (sx, sy) in [(0, 0), (priorDx, priorDy)]) {
+      final sc = scoreA(sx, sy);
+      if (sc > bestNcc) {
+        bestNcc = sc;
+        bestDx = sx;
+        bestDy = sy;
+      }
+    }
     // Passe grossière pas de 2 px autour du prior gyroscopique.
     for (var sy = priorDy - ry; sy <= priorDy + ry; sy += 2) {
       for (var sx = priorDx - rx; sx <= priorDx + rx; sx += 2) {

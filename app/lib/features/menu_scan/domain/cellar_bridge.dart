@@ -15,6 +15,10 @@ class VinDeMaCave {
   final String deviseAchat;
   final int quantite;
 
+  /// Couleur/type du vin (`red`, `white`, `rose`, `sparkling`…) pour éviter de confondre
+  /// deux couleurs d'une même cuvée (ex. Comtesse de Saint-Martin blanc vs rouge).
+  final String? couleur;
+
   const VinDeMaCave({
     required this.nom,
     this.producteur,
@@ -22,6 +26,7 @@ class VinDeMaCave {
     this.prixAchat,
     this.deviseAchat = 'EUR',
     this.quantite = 1,
+    this.couleur,
   });
 }
 
@@ -32,6 +37,7 @@ class VinDejaGoute {
   final int? millesime;
   final double? note; // sur 10
   final DateTime? quand;
+  final String? couleur;
 
   const VinDejaGoute({
     required this.nom,
@@ -39,6 +45,7 @@ class VinDejaGoute {
     this.millesime,
     this.note,
     this.quand,
+    this.couleur,
   });
 }
 
@@ -78,12 +85,21 @@ class LienAvecMaCave {
   final TypeDeLien type;
   final String libelle;
   final String? detail;
+  final double? noteSur10;
+  final double? prixAchat;
+  final String? deviseAchat;
 
   const LienAvecMaCave({
     required this.type,
     required this.libelle,
     this.detail,
+    this.noteSur10,
+    this.prixAchat,
+    this.deviseAchat,
   });
+
+  bool get etaitAime => type == TypeDeLien.dejaGoute && noteSur10 != null && noteSur10! >= 8.0;
+  bool get etaitDecevant => type == TypeDeLien.dejaGoute && noteSur10 != null && noteSur10! <= 5.0;
 
   String get emoji => switch (type) {
         TypeDeLien.dejaGoute => '📓',
@@ -132,6 +148,7 @@ class CellarBridgeEngine {
     // 1. « Vous l'avez goûté » passe avant tout : c'est le seul fait qui porte un jugement
     //    déjà formé, et il tranche une hésitation mieux que n'importe quel conseil.
     for (final g in contexte.journal) {
+      if (!_couleursCompatibles(vin.wineType, g.couleur)) continue;
       if (!_memeVin(vin.name, vin.producer, g.nom, g.producteur)) continue;
       final note = g.note;
       return LienAvecMaCave(
@@ -140,11 +157,13 @@ class CellarBridgeEngine {
         detail: note == null
             ? _quand(g.quand, fr)
             : (trSi(fr, 'Vous l\'aviez noté {v1}/10{v2}', 'You rated it {v1}/10{v2}', {'v1': _note(note), 'v2': _quandSuffixe(g.quand, fr)})),
+        noteSur10: note,
       );
     }
 
     // 2. « Vous en avez chez vous », avec le prix payé quand on le connaît.
     for (final c in contexte.cave) {
+      if (!_couleursCompatibles(vin.wineType, c.couleur)) continue;
       if (!_memeVin(vin.name, vin.producer, c.nom, c.producteur)) continue;
       final achat = c.prixAchat;
       final carte = vin.bottlePrice;
@@ -174,6 +193,8 @@ class CellarBridgeEngine {
         type: TypeDeLien.enCave,
         libelle: trSi(fr, 'Déjà dans votre cave', 'Already in your cellar'),
         detail: detail,
+        prixAchat: c.prixAchat,
+        deviseAchat: c.deviseAchat,
       );
     }
 
@@ -229,6 +250,25 @@ class CellarBridgeEngine {
   ///
   /// Le millésime n'entre pas dans la comparaison : avoir goûté le 2019 dit quelque chose
   /// d'utile sur le 2020, et l'exiger ferait rater presque tous les rapprochements.
+  static String? _familleCouleur(String? brut) {
+    final s = (brut ?? '').trim().toLowerCase();
+    if (s.isEmpty) return null;
+    if (s.contains('spark') || s.contains('efferv') || s.contains('champ') || s.contains('bulles')) return 'sparkling';
+    if (s.contains('ros')) return 'rose';
+    if (s.contains('dessert') || s.contains('sweet') || s.contains('liquor') || s.contains('moell')) return 'dessert';
+    if (s.contains('fortif') || s.contains('porto') || s.contains('sherry')) return 'fortified';
+    if (s.contains('white') || s.contains('blanc')) return 'white';
+    if (s.contains('red') || s.contains('rouge')) return 'red';
+    return null;
+  }
+
+  static bool _couleursCompatibles(String? a, String? b) {
+    final fa = _familleCouleur(a);
+    final fb = _familleCouleur(b);
+    if (fa == null || fb == null) return true;
+    return fa == fb;
+  }
+
   static bool _memeVin(
       String nomCarte, String? prodCarte, String nomConnu, String? prodConnu) {
     final pc = _motsDuProducteur(prodCarte);

@@ -16,6 +16,7 @@ import 'tracker_ar_rayon.dart';
 ///   échantillons gyro + flux optique NCC, requêtes IA, `box_2d` bruts et latences `ms`.
 class BoiteNoireAr {
   static const int maxImages = 40;
+  static const int maxScansIa = 10;
   static const int maxEvenements = 400;
 
   bool _active = false;
@@ -25,6 +26,7 @@ class BoiteNoireAr {
   Map<String, dynamic> _meta = {};
   final List<Map<String, dynamic>> _evenements = [];
   final List<({String nom, Uint8List bytes})> _images = [];
+  final List<({String nom, Uint8List bytes})> _scans = [];
 
   bool get estActive => _active;
   int get nbImages => _images.length;
@@ -45,6 +47,7 @@ class BoiteNoireAr {
     _dernierSample = DateTime.fromMillisecondsSinceEpoch(0);
     _evenements.clear();
     _images.clear();
+    _scans.clear();
     _meta = {
       'demarre_le': _debut!.toIso8601String(),
       'screen': {'w': screenW.round(), 'h': screenH.round()},
@@ -94,6 +97,9 @@ class BoiteNoireAr {
     required bool stable,
     required bool couverte,
     required int nbAncres,
+    double? fovH,
+    int? nbContours,
+    double? zoom,
   }) {
     if (!_active) return;
     final now = DateTime.now();
@@ -109,6 +115,19 @@ class BoiteNoireAr {
       'stable': stable,
       'couverte': couverte,
       'ancres': nbAncres,
+      if (fovH != null) 'fov_h': double.parse(fovH.toStringAsFixed(3)),
+      if (nbContours != null) 'nb_contours': nbContours,
+      if (zoom != null) 'zoom': double.parse(zoom.toStringAsFixed(2)),
+    });
+  }
+
+  void noterCacheHit({required int nbHits, List<String> noms = const []}) {
+    if (!_active || nbHits <= 0) return;
+    _log({
+      't_ms': _tMs(),
+      'type': 'cache_hit',
+      'nb_hits': nbHits,
+      if (noms.isNotEmpty) 'noms': noms.take(8).toList(),
     });
   }
 
@@ -120,8 +139,17 @@ class BoiteNoireAr {
     int? bytesEnvoyes,
     String? erreur,
     List<Map<String, dynamic>>? vinsBruts,
+    Uint8List? jpegEnvoye,
+    ({double y0, double y1})? bande,
+    double? zoom,
   }) {
     if (!_active) return;
+    String? scanFile;
+    if (jpegEnvoye != null && jpegEnvoye.isNotEmpty && _scans.length < maxScansIa) {
+      final idx = _scans.length + 1;
+      scanFile = 'scans/s${idx.toString().padLeft(2, '0')}.jpg';
+      _scans.add((nom: scanFile, bytes: jpegEnvoye));
+    }
     _log({
       't_ms': _tMs(),
       'type': 'scan_ia',
@@ -132,6 +160,10 @@ class BoiteNoireAr {
       if (bytesEnvoyes != null) 'bytes_envoyes': bytesEnvoyes,
       if (erreur != null) 'erreur': erreur,
       if (vinsBruts != null) 'vins': vinsBruts,
+      if (scanFile != null) 'scan_file': scanFile,
+      if (bande != null)
+        'bande': [double.parse(bande.y0.toStringAsFixed(3)), double.parse(bande.y1.toStringAsFixed(3))],
+      if (zoom != null) 'zoom': double.parse(zoom.toStringAsFixed(2)),
     });
   }
 
@@ -156,11 +188,25 @@ class BoiteNoireAr {
     for (final im in _images) {
       archive.addFile(ArchiveFile(im.nom, im.bytes.length, im.bytes));
     }
+    for (final sc in _scans) {
+      archive.addFile(ArchiveFile(sc.nom, sc.bytes.length, sc.bytes));
+    }
     final zipBytes = ZipEncoder().encode(archive);
     final dir = await getTemporaryDirectory();
     final ts = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-').substring(0, 19);
     final file = File('${dir.path}/chatmelier_ar_debug_$ts.zip');
     await file.writeAsBytes(zipBytes, flush: true);
+    // Copie supplémentaire sur le stockage externe applicatif Android pour récupération directe via `adb pull`.
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final extDirs = await getExternalCacheDirectories();
+        if (extDirs != null && extDirs.isNotEmpty) {
+          final arDebugDir = Directory('${extDirs.first.path}/ar_debug');
+          await arDebugDir.create(recursive: true);
+          await File('${arDebugDir.path}/chatmelier_ar_debug_$ts.zip').writeAsBytes(zipBytes, flush: true);
+        }
+      } catch (_) {}
+    }
     return file;
   }
 
@@ -168,5 +214,6 @@ class BoiteNoireAr {
     _active = false;
     _evenements.clear();
     _images.clear();
+    _scans.clear();
   }
 }

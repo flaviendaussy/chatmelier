@@ -1,0 +1,659 @@
+// ignore_for_file: avoid_print
+@Tags(['bench'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
+import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
+import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
+import 'package:chatmelier/shared/utils/sans_accents.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+/// Banc d'essai AR hors-ligne : rejoue de manière déterministe toutes les archives
+/// `BoiteNoireAr` (V1 `frames/*.jpg` ou V2 `grids.bin` + `gyro.bin`) à travers le vrai
+/// [TrackerArRayon], calcule des KPIs objectifs auto-supervisés et produit les traces
+/// JSON destinées à `tool/ar_bench/bench_ar.py`.
+///
+/// Lancement :
+///   CHATMELIER_AR_SESSIONS_DIR=~/Documents/Chatmelier/ar_sessions \
+///     flutter test --run-skipped --tags bench test/_bench/banc_ar_replay_test.dart
+void main() {
+  test('rejouer les sessions AR et générer le scorecard', () {
+    final home = Platform.environment['HOME'] ?? '';
+    final zipUnique = Platform.environment['CHATMELIER_AR_ZIP'] ?? '';
+    final dirPath = Platform.environment['CHATMELIER_AR_SESSIONS_DIR'] ??
+        (home.isEmpty ? '' : '$home/Documents/Chatmelier/ar_sessions');
+    final outDirPath = Platform.environment['CHATMELIER_AR_OUT_DIR'] ??
+        (dirPath.isEmpty ? '' : '$dirPath/_out');
+
+    final fichiers = <File>[];
+    if (zipUnique.isNotEmpty) {
+      final f = File(zipUnique);
+      if (f.existsSync()) fichiers.add(f);
+    } else if (dirPath.isNotEmpty) {
+      final d = Directory(dirPath);
+      if (d.existsSync()) {
+        for (final ent in d.listSync()) {
+          if (ent is File && ent.path.toLowerCase().endsWith('.zip')) {
+            fichiers.add(ent);
+          }
+        }
+        fichiers.sort((a, b) => a.path.compareTo(b.path));
+      }
+    }
+
+    if (fichiers.isEmpty) {
+      return markTestSkipped(
+        'Aucune archive .zip trouvée (CHATMELIER_AR_ZIP ou CHATMELIER_AR_SESSIONS_DIR).',
+      );
+    }
+
+    final outDir = Directory(outDirPath.isNotEmpty ? outDirPath : '${fichiers.first.parent.path}/_out');
+    outDir.createSync(recursive: true);
+
+    final resultatsSessions = <Map<String, dynamic>>[];
+    for (final zipFile in fichiers) {
+      final stem = zipFile.uri.pathSegments.last.replaceAll(RegExp(r'\.zip$', caseSensitive: false), '');
+      final replay = _rejouerArchive(zipFile, stem);
+      resultatsSessions.add(replay.summary);
+
+      final outFile = File('${outDir.path}/$stem.replay.json');
+      outFile.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(replay.fullJson));
+
+      final k = replay.summary['kpis'] as Map<String, dynamic>;
+      print(
+        '[$stem] v${replay.summary['format']} · '
+        'trames=${k['nb_trames_optiques']} gyro=${k['nb_samples_gyro']} · '
+        'rescan_err=${k['re_scan_err_median_pct']}% · '
+        'dup=${k['duplicate_frame_rate']}% · '
+        'bloated=${k['bloated_box_frames']} · '
+        'maxW=${k['max_box_w']} maxH=${k['max_box_h']} · '
+        'fovSpan=${k['fov_span']}',
+      );
+    }
+
+    final scorecard = {
+      'genere_le': DateTime.now().toUtc().toIso8601String(),
+      'nb_sessions': resultatsSessions.length,
+      'agregat': _agreger(resultatsSessions),
+      'sessions': resultatsSessions,
+    };
+    File('${outDir.path}/scorecard.json')
+        .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(scorecard));
+    print('Scorecard écrit : ${outDir.path}/scorecard.json');
+  });
+}
+
+class _EvtTimeline {
+  final int tMs;
+  final int priorite;
+  final String kind;
+  final Object payload;
+
+  const _EvtTimeline(this.tMs, this.priorite, this.kind, this.payload);
+}
+
+class _ResultatRejeu {
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> fullJson;
+
+  const _ResultatRejeu(this.summary, this.fullJson);
+}
+
+_ResultatRejeu _rejouerArchive(File zipFile, String stem) {
+  final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
+  final parNom = <String, ArchiveFile>{
+    for (final f in archive.files)
+      if (f.isFile) f.name: f,
+  };
+
+  final telemetryFile = parNom['telemetry.json'];
+  if (telemetryFile == null) {
+    throw StateError('telemetry.json manquant dans ${zipFile.path}');
+  }
+  final telemetry = jsonDecode(utf8.decode(telemetryFile.content as List<int>)) as Map<String, dynamic>;
+  final meta = (telemetry['meta'] as Map?)?.cast<String, dynamic>() ?? const {};
+  final format = (telemetry['format'] as num?)?.toInt() ?? (meta['format'] as num?)?.toInt() ?? 1;
+  final evenements = ((telemetry['evenements'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => e.cast<String, dynamic>())
+      .toList();
+
+  final timeline = <_EvtTimeline>[];
+  var nbGrillesV2 = 0;
+  var nbSamplesGyro = 0;
+  final framesMetaParTMs = <int, Map<String, dynamic>>{};
+  final capturesAvecVinFlux = <int>{};
+
+  // 1. Gyroscope 50 Hz (V2 `gyro.bin`)
+  final gyroFile = parNom['gyro.bin'];
+  if (gyroFile != null) {
+    final bytes = Uint8List.fromList(gyroFile.content as List<int>);
+    final bd = ByteData.sublistView(bytes);
+    final n = bytes.length ~/ 16;
+    nbSamplesGyro = n;
+    for (var i = 0; i < n; i++) {
+      final off = i * 16;
+      final tMs = bd.getInt32(off, Endian.little);
+      final wx = bd.getFloat32(off + 4, Endian.little);
+      final wy = bd.getFloat32(off + 8, Endian.little);
+      final wz = bd.getFloat32(off + 12, Endian.little);
+      timeline.add(_EvtTimeline(tMs, 0, 'gyro', (wx: wx, wy: wy, wz: wz)));
+    }
+  }
+
+  // 2. Grilles optiques 15 Hz sans perte (V2 `grids.bin`)
+  final gridsFile = parNom['grids.bin'];
+  final gridsMeta = (telemetry['grids_meta'] as Map?)?.cast<String, dynamic>();
+  final aGrillesV2 = gridsFile != null && gridsMeta != null;
+  if (aGrillesV2) {
+    final w = (gridsMeta['w'] as num?)?.toInt() ?? TrackerArRayon.grilleW;
+    final h = (gridsMeta['h'] as num?)?.toInt() ?? TrackerArRayon.grilleH;
+    final taille = w * h;
+    final tList = ((gridsMeta['t_ms'] as List?) ?? const []).map((e) => (e as num).toInt()).toList();
+    final bytes = Uint8List.fromList(gridsFile.content as List<int>);
+    final n = math.min(tList.length, bytes.length ~/ taille);
+    nbGrillesV2 = n;
+    for (var i = 0; i < n; i++) {
+      final grille = Uint8List.sublistView(bytes, i * taille, (i + 1) * taille);
+      timeline.add(_EvtTimeline(tList[i], 2, 'grille', (grille: grille, frameFile: null)));
+    }
+  }
+
+  // 3. Événements JSON (frames, zoom, reset, vin_flux, scan_ia)
+  for (final e in evenements) {
+    final tMs = (e['t_ms'] as num?)?.toInt() ?? 0;
+    final type = (e['type'] as String?) ?? '';
+    switch (type) {
+      case 'frame':
+        final file = e['file'] as String?;
+        framesMetaParTMs[tMs] = e;
+        if (aGrillesV2) {
+          timeline.add(_EvtTimeline(tMs, 4, 'frame_snap', e));
+        } else if (file != null && parNom.containsKey(file)) {
+          final grille = _decoderJpegEnGrille(
+            Uint8List.fromList(parNom[file]!.content as List<int>),
+            TrackerArRayon.grilleW,
+            TrackerArRayon.grilleH,
+          );
+          if (grille != null) {
+            timeline.add(_EvtTimeline(tMs, 2, 'grille', (grille: grille, frameFile: file, frameEvt: e)));
+          }
+        }
+      case 'zoom':
+        timeline.add(_EvtTimeline(tMs, 1, 'zoom', e));
+      case 'reset':
+        timeline.add(_EvtTimeline(tMs, 1, 'reset', e));
+      case 'vin_flux':
+        final cid = (e['capture_id'] as num?)?.toInt();
+        if (cid != null) capturesAvecVinFlux.add(cid);
+        timeline.add(_EvtTimeline(tMs, 3, 'vin_flux', e));
+      case 'scan_ia':
+        timeline.add(_EvtTimeline(tMs, 3, 'scan_ia', e));
+    }
+  }
+
+  timeline.sort((a, b) {
+    final c = a.tMs.compareTo(b.tMs);
+    return c != 0 ? c : a.priorite.compareTo(b.priorite);
+  });
+
+  // Initialisation du tracker
+  final tracker = TrackerArRayon();
+  final ancresInitialesRaw = ((meta['ancres_initiales'] as List?) ?? const []).whereType<Map>();
+  final ancresInitiales = <AncreBouteilleAr>[];
+  var idGen = 1;
+  for (final raw in ancresInitialesRaw) {
+    final ancre = _ancreDepuisJson(raw.cast<String, dynamic>(), idGen++);
+    if (ancre != null) ancresInitiales.add(ancre);
+  }
+  if (ancresInitiales.isNotEmpty || meta['fov_h_initial'] != null || meta['fov_v_initial'] != null) {
+    tracker.restaurerEtatInitialPourRejeu(
+      ancres: ancresInitiales,
+      fovH: (meta['fov_h_initial'] as num?)?.toDouble(),
+      fovV: (meta['fov_v_initial'] as num?)?.toDouble(),
+    );
+  }
+
+  final origine = DateTime.utc(2026, 1, 1);
+  final mapCaptures = <int, int>{};
+
+  // Accumulateurs KPI
+  final rescanErrorsPct = <double>[];
+  final rescanIous = <double>[];
+  final jitterPct = <double>[];
+  final inliersList = <int>[];
+  final contoursList = <int>[];
+  final fovList = <double>[];
+
+  var nbTramesOptiques = 0;
+  var nbTramesSuiviValide = 0;
+  var nbTramesStables = 0;
+  var nbTramesDup = 0;
+  var nbTramesBloated = 0;
+  var nbTramesOffscreen = 0;
+  var maxBoxW = 0.0;
+  var maxBoxH = 0.0;
+  var nbScansIa = 0;
+  var nbAncresFinal = 0;
+
+  var liveMaxAncres = 0;
+  var liveMaxBoxW = 0.0;
+  var liveMaxBoxH = 0.0;
+  var liveDupFrames = 0;
+  var liveFramesCount = 0;
+
+  Map<String, Offset> prevStableCentres = {};
+  EtatSuiviAr? dernierEtat;
+  final traceFrames = <Map<String, dynamic>>[];
+
+  void mesurerRescan(BouteilleEnRayon b) {
+    final bb = b.boite;
+    if (bb == null) return;
+    final idB = _cleIdentite(b);
+    if (idB.isEmpty) return;
+    final cxB = (bb.xmin + bb.xmax) * 0.5;
+    final cyB = (bb.ymin + bb.ymax) * 0.5;
+    AncreBouteilleAr? meilleure;
+    var bestDist = double.infinity;
+    for (final a in tracker.ancres) {
+      if (_cleIdentite(a.bouteille) != idB) continue;
+      final cxA = (a.xmin + a.xmax) * 0.5;
+      final cyA = (a.ymin + a.ymax) * 0.5;
+      final d = math.sqrt((cxA - cxB) * (cxA - cxB) + (cyA - cyB) * (cyA - cyB));
+      if (d < bestDist) {
+        bestDist = d;
+        meilleure = a;
+      }
+    }
+    if (meilleure != null) {
+      rescanErrorsPct.add(bestDist * 100.0);
+      final boxA = BoiteBouteille(
+        ymin: meilleure.ymin,
+        xmin: meilleure.xmin,
+        ymax: meilleure.ymax,
+        xmax: meilleure.xmax,
+      );
+      rescanIous.add(boxA.iou(bb));
+    }
+  }
+
+  void analyserLiveFrame(Map<String, dynamic> frameEvt) {
+    liveFramesCount++;
+    final liveAncres = ((frameEvt['ancres'] as List?) ?? const []).whereType<Map>().toList();
+    if (liveAncres.length > liveMaxAncres) liveMaxAncres = liveAncres.length;
+    final vus = <String>{};
+    var hasDup = false;
+    for (final a in liveAncres) {
+      final nm = _normCle((a['n'] ?? '').toString());
+      if (nm.isNotEmpty && !vus.add(nm)) hasDup = true;
+      final bb = a['bb'];
+      if (bb is List && bb.length == 4) {
+        final y0 = (bb[0] as num).toDouble();
+        final x0 = (bb[1] as num).toDouble();
+        final y1 = (bb[2] as num).toDouble();
+        final x1 = (bb[3] as num).toDouble();
+        liveMaxBoxW = math.max(liveMaxBoxW, (x1 - x0).abs());
+        liveMaxBoxH = math.max(liveMaxBoxH, (y1 - y0).abs());
+      }
+    }
+    if (hasDup) liveDupFrames++;
+  }
+
+  void enregistrerTraceFrame(int tMs, Map<String, dynamic> frameEvt, EtatSuiviAr? etat) {
+    final ancresCourantes = tracker.ancres;
+    traceFrames.add({
+      't_ms': tMs,
+      'file': frameEvt['file'],
+      'live_ancres': ((frameEvt['ancres'] as List?) ?? const []).whereType<Map>().toList(),
+      'replay_ancres': [for (final a in ancresCourantes) _serialiserAncreTrace(a)],
+      'contours': [
+        if (etat != null)
+          for (final c in etat.contoursDetectes)
+            [
+              _r(c.boite.ymin, 3),
+              _r(c.boite.xmin, 3),
+              _r(c.boite.ymax, 3),
+              _r(c.boite.xmax, 3),
+            ],
+      ],
+      'inliers': etat?.inliers ?? 0,
+      'nettete': _r(etat?.nettete ?? 0.0, 1),
+      'stable': etat?.estStable ?? false,
+      'suivi_valide': etat?.suiviValide ?? true,
+      'fov_h': _r(tracker.fovHorizontalEstime, 3),
+      'nb_ancres': ancresCourantes.length,
+    });
+  }
+
+  // Exécution déterministe de la timeline
+  for (final ev in timeline) {
+    final maintenant = origine.add(Duration(milliseconds: math.max(0, ev.tMs)));
+    switch (ev.kind) {
+      case 'gyro':
+        final g = ev.payload as ({double wx, double wy, double wz});
+        tracker.integrerGyroscope(
+          omegaX: g.wx,
+          omegaY: g.wy,
+          omegaZ: g.wz,
+          maintenant: maintenant,
+        );
+      case 'zoom':
+        final z = ev.payload as Map<String, dynamic>;
+        final ratio = (z['ratio'] as num?)?.toDouble();
+        if (ratio != null) tracker.appliquerChangementZoom(ratio);
+      case 'reset':
+        tracker.reinitialiser();
+        mapCaptures.clear();
+        prevStableCentres.clear();
+      case 'grille':
+        final payload = ev.payload as ({Uint8List grille, String? frameFile, Map<String, dynamic>? frameEvt});
+        final etat = tracker.traiterTrameOptique(payload.grille, maintenant);
+        dernierEtat = etat;
+        nbTramesOptiques++;
+        if (etat.suiviValide) nbTramesSuiviValide++;
+        if (etat.estStable) nbTramesStables++;
+        inliersList.add(etat.inliers);
+        contoursList.add(etat.contoursDetectes.length);
+        fovList.add(tracker.fovHorizontalEstime);
+
+        final vus = <String>{};
+        var hasDup = false;
+        var hasBloated = false;
+        var hasOffscreen = false;
+        final curCentres = <String, Offset>{};
+        for (final a in etat.ancres) {
+          final id = _cleIdentite(a.bouteille);
+          if (id.isNotEmpty && !vus.add(id)) hasDup = true;
+          final w = (a.xmax - a.xmin).abs();
+          final h = (a.ymax - a.ymin).abs();
+          if (w > maxBoxW) maxBoxW = w;
+          if (h > maxBoxH) maxBoxH = h;
+          if (w > 0.44 || h > 0.80) hasBloated = true;
+          final c = a.centre;
+          if (c.dx < -0.25 || c.dx > 1.25 || c.dy < -0.25 || c.dy > 1.25) {
+            hasOffscreen = true;
+          }
+          if (etat.estStable && id.isNotEmpty) {
+            curCentres[id] = c;
+            final prev = prevStableCentres[id];
+            if (prev != null) {
+              final d = math.sqrt((c.dx - prev.dx) * (c.dx - prev.dx) + (c.dy - prev.dy) * (c.dy - prev.dy));
+              jitterPct.add(d * 100.0);
+            }
+          }
+        }
+        prevStableCentres = etat.estStable ? curCentres : {};
+        if (hasDup) nbTramesDup++;
+        if (hasBloated) nbTramesBloated++;
+        if (hasOffscreen) nbTramesOffscreen++;
+
+        if (payload.frameEvt != null) {
+          analyserLiveFrame(payload.frameEvt!);
+          enregistrerTraceFrame(ev.tMs, payload.frameEvt!, etat);
+        }
+      case 'frame_snap':
+        final frameEvt = ev.payload as Map<String, dynamic>;
+        analyserLiveFrame(frameEvt);
+        enregistrerTraceFrame(ev.tMs, frameEvt, dernierEtat);
+      case 'vin_flux':
+        final e = ev.payload as Map<String, dynamic>;
+        final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
+        final trackerCid = mapCaptures.putIfAbsent(rawCid, tracker.demarrerCaptureZone);
+        final vinMap = (e['vin'] as Map?)?.cast<String, dynamic>();
+        if (vinMap != null) {
+          final b = _bouteilleDepuisJson(vinMap, idGen++);
+          mesurerRescan(b);
+          tracker.integrerVinEnFlux(trackerCid, b);
+        }
+      case 'scan_ia':
+        final e = ev.payload as Map<String, dynamic>;
+        final phase = (e['phase'] as String?) ?? '';
+        final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
+        if (phase == 'envoi') {
+          nbScansIa++;
+          mapCaptures[rawCid] = tracker.demarrerCaptureZone();
+        } else if (phase == 'fin') {
+          if (!mapCaptures.containsKey(rawCid)) nbScansIa++;
+          final trackerCid = mapCaptures.putIfAbsent(rawCid, tracker.demarrerCaptureZone);
+          final vins = ((e['vins'] as List?) ?? const []).whereType<Map>().toList();
+          if (!capturesAvecVinFlux.contains(rawCid)) {
+            for (final v in vins) {
+              final b = _bouteilleDepuisJson(v.cast<String, dynamic>(), idGen++);
+              mesurerRescan(b);
+              tracker.integrerVinEnFlux(trackerCid, b);
+            }
+          }
+          final masques = <BoiteBouteille>[];
+          for (final m in ((e['masques'] as List?) ?? const [])) {
+            final bb = _boiteDepuisListe(m);
+            if (bb != null) masques.add(bb);
+          }
+          tracker.finaliserCaptureFlux(
+            trackerCid,
+            masques: masques,
+            nbVinsRecus: vins.length,
+          );
+          mapCaptures.remove(rawCid);
+        } else if (phase == 'erreur') {
+          final trackerCid = mapCaptures.remove(rawCid);
+          if (trackerCid != null) tracker.annulerCaptureZone(trackerCid);
+        }
+    }
+  }
+
+  nbAncresFinal = tracker.ancres.length;
+  final fovMin = fovList.isEmpty ? TrackerArRayon.fovHorizontalRad : fovList.reduce(math.min);
+  final fovMax = fovList.isEmpty ? TrackerArRayon.fovHorizontalRad : fovList.reduce(math.max);
+
+  final kpis = <String, dynamic>{
+    'nb_trames_optiques': nbTramesOptiques,
+    'nb_grilles_v2': nbGrillesV2,
+    'nb_samples_gyro': nbSamplesGyro,
+    'nb_scans_ia': nbScansIa,
+    'nb_ancres_final': nbAncresFinal,
+    'nb_rescan_obs': rescanErrorsPct.length,
+    're_scan_err_median_pct': _r(_percentile(rescanErrorsPct, 0.5), 2),
+    're_scan_err_p95_pct': _r(_percentile(rescanErrorsPct, 0.95), 2),
+    're_scan_iou_median': _r(_percentile(rescanIous, 0.5), 3),
+    'duplicate_frame_rate': _r(_pct(nbTramesDup, nbTramesOptiques), 2),
+    'bloated_box_frames': nbTramesBloated,
+    'max_box_w': _r(maxBoxW, 3),
+    'max_box_h': _r(maxBoxH, 3),
+    'offscreen_leak_rate': _r(_pct(nbTramesOffscreen, nbTramesOptiques), 2),
+    'anchor_jitter_pct': _r(_percentile(jitterPct, 0.5), 3),
+    'inliers_median': _r(_percentile(inliersList.map((e) => e.toDouble()).toList(), 0.5), 1),
+    'contours_median': _r(_percentile(contoursList.map((e) => e.toDouble()).toList(), 0.5), 1),
+    'suivi_valide_pct': _r(_pct(nbTramesSuiviValide, nbTramesOptiques), 1),
+    'stable_pct': _r(_pct(nbTramesStables, nbTramesOptiques), 1),
+    'fov_min': _r(fovMin, 3),
+    'fov_max': _r(fovMax, 3),
+    'fov_span': _r(fovMax - fovMin, 3),
+  };
+
+  final liveVsReplay = <String, dynamic>{
+    'live_frames': liveFramesCount,
+    'live_max_ancres': liveMaxAncres,
+    'live_max_box_w': _r(liveMaxBoxW, 3),
+    'live_max_box_h': _r(liveMaxBoxH, 3),
+    'live_duplicate_frame_rate': _r(_pct(liveDupFrames, liveFramesCount), 2),
+  };
+
+  final summary = <String, dynamic>{
+    'session': stem,
+    'format': format,
+    'duree_ms': (telemetry['duree_ms'] as num?)?.toInt() ?? 0,
+    'plateforme': meta['plateforme'] ?? 'unknown',
+    'kpis': kpis,
+    'live_vs_replay': liveVsReplay,
+  };
+
+  final fullJson = <String, dynamic>{
+    ...summary,
+    'meta': meta,
+    'frames': traceFrames,
+  };
+
+  return _ResultatRejeu(summary, fullJson);
+}
+
+Map<String, dynamic> _agreger(List<Map<String, dynamic>> sessions) {
+  double moy(String key) {
+    final vals = [
+      for (final s in sessions) ((s['kpis'] as Map)[key] as num?)?.toDouble(),
+    ].whereType<double>().toList();
+    if (vals.isEmpty) return 0.0;
+    return _r(vals.reduce((a, b) => a + b) / vals.length, 3);
+  }
+
+  int somme(String key) => sessions.fold<int>(
+        0,
+        (acc, s) => acc + (((s['kpis'] as Map)[key] as num?)?.toInt() ?? 0),
+      );
+
+  double maxVal(String key) {
+    final vals = [
+      for (final s in sessions) ((s['kpis'] as Map)[key] as num?)?.toDouble(),
+    ].whereType<double>().toList();
+    return vals.isEmpty ? 0.0 : _r(vals.reduce(math.max), 3);
+  }
+
+  return {
+    're_scan_err_median_pct': moy('re_scan_err_median_pct'),
+    're_scan_err_p95_pct': moy('re_scan_err_p95_pct'),
+    're_scan_iou_median': moy('re_scan_iou_median'),
+    'duplicate_frame_rate': moy('duplicate_frame_rate'),
+    'bloated_box_frames': somme('bloated_box_frames'),
+    'max_box_w': maxVal('max_box_w'),
+    'max_box_h': maxVal('max_box_h'),
+    'offscreen_leak_rate': moy('offscreen_leak_rate'),
+    'anchor_jitter_pct': moy('anchor_jitter_pct'),
+    'inliers_median': moy('inliers_median'),
+    'suivi_valide_pct': moy('suivi_valide_pct'),
+    'fov_span_max': maxVal('fov_span'),
+  };
+}
+
+Uint8List? _decoderJpegEnGrille(Uint8List jpegBytes, int w, int h) {
+  final decoded = img.decodeJpg(jpegBytes);
+  if (decoded == null) return null;
+  final out = Uint8List(w * h);
+  final sx = decoded.width / w;
+  final sy = decoded.height / h;
+  for (var y = 0; y < h; y++) {
+    final py = (y * sy).floor().clamp(0, decoded.height - 1);
+    final rowOff = y * w;
+    for (var x = 0; x < w; x++) {
+      final px = (x * sx).floor().clamp(0, decoded.width - 1);
+      final p = decoded.getPixel(px, py);
+      out[rowOff + x] = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
+    }
+  }
+  return out;
+}
+
+BoiteBouteille? _boiteDepuisListe(Object? raw) {
+  if (raw is List && raw.length == 4) {
+    final y0 = (raw[0] as num?)?.toDouble();
+    final x0 = (raw[1] as num?)?.toDouble();
+    final y1 = (raw[2] as num?)?.toDouble();
+    final x1 = (raw[3] as num?)?.toDouble();
+    if (y0 == null || x0 == null || y1 == null || x1 == null) return null;
+    return BoiteBouteille(
+      ymin: math.min(y0, y1),
+      xmin: math.min(x0, x1),
+      ymax: math.max(y0, y1),
+      xmax: math.max(x0, x1),
+    );
+  }
+  return null;
+}
+
+BouteilleEnRayon _bouteilleDepuisJson(Map<String, dynamic> j, int idNum) {
+  final name = (j['n'] ?? '').toString();
+  final producer = (j['p'] ?? '').toString();
+  final wineType = (j['ty'] ?? 'red').toString();
+  final vintage = (j['m'] as num?)?.toInt();
+  final appellation = j['ap']?.toString();
+  final price = (j['pr'] as num?)?.toDouble();
+  final currency = j['cu']?.toString();
+  final score = (j['sc'] as num?)?.toDouble();
+  return BouteilleEnRayon(
+    vin: MenuWine(
+      id: 'replay_$idNum',
+      name: name,
+      producer: producer,
+      vintage: vintage,
+      wineType: wineType,
+      appellation: appellation,
+      bottlePrice: price,
+      devise: currency,
+      userMatchScore: score,
+    ),
+    boite: _boiteDepuisListe(j['bb']),
+  );
+}
+
+AncreBouteilleAr? _ancreDepuisJson(Map<String, dynamic> j, int idNum) {
+  final bb = _boiteDepuisListe(j['bb']);
+  if (bb == null) return null;
+  final b = _bouteilleDepuisJson(j, idNum);
+  return AncreBouteilleAr(
+    bouteille: b,
+    ymin: bb.ymin,
+    xmin: bb.xmin,
+    ymax: bb.ymax,
+    xmax: bb.xmax,
+    zoneId: (j['z'] as num?)?.toInt() ?? 0,
+    depuisCache: j['c'] == true,
+    echecsTemplate: (j['ec'] as num?)?.toInt() ?? 0,
+  );
+}
+
+Map<String, dynamic> _serialiserAncreTrace(AncreBouteilleAr a) => {
+      'n': a.bouteille.vin.name,
+      if (a.bouteille.vin.producer.isNotEmpty) 'p': a.bouteille.vin.producer,
+      if (a.bouteille.vin.wineType.isNotEmpty) 'ty': a.bouteille.vin.wineType,
+      if (a.bouteille.vin.bottlePrice != null) 'pr': a.bouteille.vin.bottlePrice,
+      if ((a.bouteille.vin.devise ?? '').isNotEmpty) 'cu': a.bouteille.vin.devise,
+      if (a.bouteille.vin.userMatchScore != null) 'sc': _r(a.bouteille.vin.userMatchScore!, 1),
+      'bb': [_r(a.ymin, 3), _r(a.xmin, 3), _r(a.ymax, 3), _r(a.xmax, 3)],
+      'z': a.zoneId,
+      if (a.depuisCache) 'c': true,
+      if (a.echecsTemplate > 0) 'ec': a.echecsTemplate,
+    };
+
+String _normCle(String s) =>
+    sansAccents(s).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+String _cleIdentite(BouteilleEnRayon b) {
+  final n = _normCle(b.vin.name);
+  final p = _normCle(b.vin.producer);
+  if (n.isEmpty && p.isEmpty) return '';
+  return p.isEmpty ? n : '$p|$n';
+}
+
+double _pct(int num, int den) => den <= 0 ? 0.0 : (num * 100.0) / den;
+
+double _percentile(List<double> valeurs, double q) {
+  if (valeurs.isEmpty) return 0.0;
+  final triees = List<double>.from(valeurs)..sort();
+  final idx = (q * (triees.length - 1)).clamp(0.0, (triees.length - 1).toDouble());
+  final lo = idx.floor();
+  final hi = idx.ceil();
+  if (lo == hi) return triees[lo];
+  final frac = idx - lo;
+  return triees[lo] * (1 - frac) + triees[hi] * frac;
+}
+
+double _r(double v, int dec) {
+  if (!v.isFinite) return 0.0;
+  final factor = math.pow(10, dec).toDouble();
+  return (v * factor).round() / factor;
+}

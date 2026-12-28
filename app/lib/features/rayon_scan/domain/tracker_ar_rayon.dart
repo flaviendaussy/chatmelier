@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../../shared/utils/sans_accents.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
@@ -394,6 +396,21 @@ class TrackerArRayon {
   double get dernierDyOptique => _dernierDyOptique;
   double get fovHorizontalEstime => _fovHorizontalEstime;
   double get fovVerticalEstime => _fovVerticalEstime;
+
+  /// Restaure un état initial capturé en milieu de session (ex. bouton `REC` activé après un premier scan)
+  /// pour le rejeu déterministe hors-ligne dans le banc d'essai AR.
+  @visibleForTesting
+  void restaurerEtatInitialPourRejeu({
+    List<AncreBouteilleAr> ancres = const [],
+    double? fovH,
+    double? fovV,
+  }) {
+    _ancres
+      ..clear()
+      ..addAll(ancres);
+    if (fovH != null && fovH.isFinite) _fovHorizontalEstime = fovH.clamp(0.55, 1.15);
+    if (fovV != null && fovV.isFinite) _fovVerticalEstime = fovV.clamp(0.70, 1.45);
+  }
 
   /// Compense instantanément un changement de zoom optique caméra (`1× → 1,5× → 2×`) :
   /// redimensionne ancres, masques et zones couvertes autour du centre `(0.5, 0.5)` en 0 ms

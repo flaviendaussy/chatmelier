@@ -284,7 +284,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       await ctrl.setZoomLevel(suivant);
       if (mounted) {
         if (_mode == ModeCaptureRayon.loupeAr && ancien > 0) {
-          _trackerAr.appliquerChangementZoom(suivant / ancien);
+          final ratio = suivant / ancien;
+          _trackerAr.appliquerChangementZoom(ratio);
+          _boiteNoire.noterZoom(ratio: ratio, zoomCourant: suivant);
           _etatAr = EtatSuiviAr(
             suiviValide: _etatAr.suiviValide,
             inliers: _etatAr.inliers,
@@ -322,7 +324,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       if (!mounted) return;
       _zoomCourant = cible;
       if (_mode == ModeCaptureRayon.loupeAr && ancien > 0) {
-        _trackerAr.appliquerChangementZoom(cible / ancien);
+        final ratio = cible / ancien;
+        _trackerAr.appliquerChangementZoom(ratio);
+        _boiteNoire.noterZoom(ratio: ratio, zoomCourant: cible);
         _etatAr = EtatSuiviAr(
           suiviValide: _etatAr.suiviValide,
           inliers: _etatAr.inliers,
@@ -389,6 +393,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Future<void> _demarrerLoupeAr() async {
     Usage.trace('scan_rayon_loupe_ar');
     _trackerAr.reinitialiser();
+    _boiteNoire.noterReset(raison: 'demarrer_loupe');
     _evCourantAr = -0.7;
     _tramesSombresAr = 0;
     _tramesSurexAr = 0;
@@ -417,11 +422,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       _gyroSub = gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval).listen(
         (event) {
           if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
+          final maintenantGyro = DateTime.now();
+          if (_boiteNoire.estActive) {
+            _boiteNoire.noterGyroscope(
+              omegaX: event.x,
+              omegaY: event.y,
+              omegaZ: event.z,
+            );
+          }
           final aBouge = _trackerAr.integrerGyroscope(
             omegaX: event.x,
             omegaY: event.y,
             omegaZ: event.z,
-            maintenant: DateTime.now(),
+            maintenant: maintenantGyro,
           );
           if (aBouge && _trackerAr.ancres.isNotEmpty) {
             _etatAr = EtatSuiviAr(
@@ -491,6 +504,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       rotationDegres: rot,
     );
 
+    if (_boiteNoire.estActive) {
+      _boiteNoire.noterGrilleOptique(grille);
+    }
     final etat = _trackerAr.traiterTrameOptique(grille, maintenant);
 
     // V6 : Verrouillage instantané (< 3 ms, 0 € IA, hors-ligne possible) via le cache visuel collectif
@@ -521,6 +537,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               _boiteNoire.noterCacheHit(
                 nbHits: nbAjoutees,
                 noms: [for (final b in enrichies) b.vin.name],
+                bouteilles: enrichies,
               );
               etatActuel = EtatSuiviAr(
                 suiviValide: etat.suiviValide,
@@ -709,13 +726,17 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       previewH: ps?.height,
       sensorOrientation: _controller?.description.sensorOrientation ?? 0,
       ratioPreview: _ratioPreviewAr(),
+      ancresInitiales: _trackerAr.ancres,
+      zoomInitial: _zoomCourant,
+      fovHInitial: _trackerAr.fovHorizontalEstime,
+      fovVInitial: _trackerAr.fovVerticalEstime,
     );
     setState(() => _secondesRec = 0);
     _chronoRec?.cancel();
     _chronoRec = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !_boiteNoire.estActive) return;
       setState(() => _secondesRec = _boiteNoire.dureeSecondes);
-      if (_secondesRec >= 35) unawaited(_basculerBoiteNoireAr());
+      if (_secondesRec >= 45) unawaited(_basculerBoiteNoireAr());
     });
   }
 
@@ -837,9 +858,15 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               bouteillesRecues.add(b);
               vinsRecus.add({
                 'n': b.vin.name,
+                if (b.vin.producer.isNotEmpty) 'p': b.vin.producer,
+                if (b.vin.wineType.isNotEmpty) 'ty': b.vin.wineType,
+                if (b.vin.vintage != null) 'm': b.vin.vintage,
+                if (b.vin.bottlePrice != null) 'pr': b.vin.bottlePrice,
+                if ((b.vin.devise ?? '').isNotEmpty) 'cu': b.vin.devise,
                 'ms': evt.dureeMs,
                 if (b.boite != null) 'bb': [b.boite!.ymin, b.boite!.xmin, b.boite!.ymax, b.boite!.xmax],
               });
+              _boiteNoire.noterVinFlux(captureId: captureId, bouteille: b, dureeMs: evt.dureeMs);
               _trackerAr.integrerVinEnFlux(captureId, b);
               _etatAr = EtatSuiviAr(
                 suiviValide: _etatAr.suiviValide,
@@ -888,6 +915,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               dureeMs: evt.dureeMs,
               nbVins: vinsRecus.length,
               vinsBruts: vinsRecus,
+              masques: evt.masques,
             );
             _etatAr = EtatSuiviAr(
               suiviValide: _etatAr.suiviValide,
@@ -1975,6 +2003,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                     onBasculerRec: _basculerBoiteNoireAr,
                     onReinitialiserRayon: () {
                       _trackerAr.reinitialiser();
+                      _boiteNoire.noterReset(raison: 'manuel');
                       _etatAr = const EtatSuiviAr(
                         suiviValide: true,
                         inliers: 9,

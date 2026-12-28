@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:chatmelier/features/auth/data/taste_profile_service.dart';
 import 'package:chatmelier/features/auth/domain/taste_profile.dart';
 import 'package:chatmelier/features/envies/data/envies_repository.dart';
@@ -11,6 +12,7 @@ import 'package:chatmelier/features/menu_scan/data/cellar_context_provider.dart'
 import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/rayon_scan_service.dart';
+import 'package:chatmelier/features/rayon_scan/domain/boite_noire_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/presentation/rayon_augmente_screen.dart';
@@ -210,6 +212,106 @@ void main() {
       final cached = await repo.getCachedFriends();
       expect(cached.length, 1);
       expect(cached.first.displayName, 'Caro');
+    });
+  });
+
+  group('BoiteNoireAr V2 — capture bit-exacte pour rejeu', () {
+    test('roundtrip zip V2 conserve gyro.bin, grids.bin octet pour octet et événements riches', () {
+      final bn = BoiteNoireAr();
+      final ancreInit = AncreBouteilleAr(
+        bouteille: _vin(id: 'init1', nom: 'Pur Ju', producteur: 'Domaine Test', type: 'red'),
+        ymin: 0.25,
+        xmin: 0.15,
+        ymax: 0.65,
+        xmax: 0.35,
+        zoneId: 1,
+      );
+      bn.demarrer(
+        screenW: 450,
+        screenH: 1000,
+        previewW: 1920,
+        previewH: 1080,
+        sensorOrientation: 90,
+        ratioPreview: 0.5625,
+        ancresInitiales: [ancreInit],
+        zoomInitial: 1.0,
+        fovHInitial: 0.82,
+        fovVInitial: 1.08,
+      );
+
+      bn.noterGyroscope(omegaX: 0.125, omegaY: -0.25, omegaZ: 0.5, tMs: 10);
+      bn.noterGyroscope(omegaX: 0.0, omegaY: 0.75, omegaZ: -0.125, tMs: 30);
+
+      final g1 = _grilleTexturee(seed: 2);
+      final g2 = _grilleTexturee(seed: 5);
+      bn.noterGrilleOptique(g1, tMs: 15);
+      bn.noterGrilleOptique(g2, tMs: 80);
+
+      bn.noterZoom(ratio: 1.5, zoomCourant: 1.5, tMs: 100);
+      bn.noterVinFlux(
+        captureId: 7,
+        bouteille: _vin(id: 'vf1', nom: 'Bandol', producteur: 'Tempier', type: 'red'),
+        dureeMs: 1420,
+        tMs: 150,
+      );
+      bn.noterScanIa(
+        captureId: 7,
+        phase: 'fin',
+        dureeMs: 1600,
+        nbVins: 1,
+        masques: const [BoiteBouteille(ymin: 0.3, xmin: 0.6, ymax: 0.7, xmax: 0.8)],
+      );
+      bn.noterReset(raison: 'manuel', tMs: 200);
+
+      expect(bn.nbSamplesGyro, 2);
+      expect(bn.nbGrillesOptiques, 2);
+
+      final zipBytes = bn.encoderArchiveBytes();
+      final archive = ZipDecoder().decodeBytes(zipBytes);
+      final parNom = {for (final f in archive.files) f.name: f};
+
+      expect(parNom.containsKey('telemetry.json'), isTrue);
+      expect(parNom.containsKey('gyro.bin'), isTrue);
+      expect(parNom.containsKey('grids.bin'), isTrue);
+
+      final telemetry = jsonDecode(utf8.decode(parNom['telemetry.json']!.content as List<int>)) as Map<String, dynamic>;
+      expect(telemetry['format'], 2);
+      expect(telemetry['nb_grilles'], 2);
+      expect(telemetry['nb_samples_gyro'], 2);
+      expect((telemetry['grids_meta'] as Map)['t_ms'], [15, 80]);
+      final meta = telemetry['meta'] as Map<String, dynamic>;
+      expect(meta['zoom_initial'], 1.0);
+      expect(meta['fov_h_initial'], 0.82);
+      expect((meta['ancres_initiales'] as List).length, 1);
+
+      final evTypes = [for (final e in (telemetry['evenements'] as List)) (e as Map)['type']];
+      expect(evTypes, containsAll(['zoom', 'vin_flux', 'scan_ia', 'reset']));
+
+      final scanFin = (telemetry['evenements'] as List)
+          .cast<Map>()
+          .firstWhere((e) => e['type'] == 'scan_ia' && e['phase'] == 'fin');
+      expect((scanFin['masques'] as List).length, 1);
+
+      final gyro = Uint8List.fromList(parNom['gyro.bin']!.content as List<int>);
+      expect(gyro.length, 32);
+      final bd = ByteData.sublistView(gyro);
+      expect(bd.getInt32(0, Endian.little), 10);
+      expect(bd.getFloat32(4, Endian.little), closeTo(0.125, 1e-6));
+      expect(bd.getFloat32(8, Endian.little), closeTo(-0.25, 1e-6));
+      expect(bd.getInt32(16, Endian.little), 30);
+      expect(bd.getFloat32(20, Endian.little), closeTo(0.0, 1e-6));
+      expect(bd.getFloat32(24, Endian.little), closeTo(0.75, 1e-6));
+
+      final grids = Uint8List.fromList(parNom['grids.bin']!.content as List<int>);
+      const tailleGrille = TrackerArRayon.grilleW * TrackerArRayon.grilleH;
+      expect(grids.length, tailleGrille * 2);
+      expect(Uint8List.sublistView(grids, 0, tailleGrille), orderedEquals(g1));
+      expect(Uint8List.sublistView(grids, tailleGrille, tailleGrille * 2), orderedEquals(g2));
+
+      bn.annuler();
+      expect(bn.estActive, isFalse);
+      expect(bn.nbSamplesGyro, 0);
+      expect(bn.nbGrillesOptiques, 0);
     });
   });
 }

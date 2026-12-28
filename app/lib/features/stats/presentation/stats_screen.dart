@@ -17,7 +17,6 @@ import '../domain/cellar_stats.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/utils/pays.dart';
-import '../../../shared/widgets/onglets.dart';
 import '../../atlas/presentation/atlas_preview_card.dart';
 
 final statsDisplayCurrencyProvider = StateProvider<String>((ref) => 'EUR');
@@ -62,7 +61,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       appBar: AppBar(
         title: Text(l10n?.statsTitle ?? (trSi(isFr, 'Statistiques de la Cave', 'Cellar Statistics'))),
         actions: [
-          const BoutonSommelier(),
           Container(
             margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.symmetric(horizontal: 8),

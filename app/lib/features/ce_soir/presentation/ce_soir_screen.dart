@@ -9,7 +9,6 @@ import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
-import '../../../shared/widgets/onglets.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/user_notification.dart';
 import '../../cellar/presentation/cellar_food_pairing_sheet.dart';
@@ -88,7 +87,7 @@ class CeSoirScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(tr('Ce soir', 'Tonight')),
         // La cloche de la boîte, ici aussi (Caro, 22/10).
-        actions: const [NotificationBellButton(), BoutonSommelier()],
+        actions: const [NotificationBellButton()],
       ),
       // Une colonne plutôt qu'une liste paresseuse : l'écran est court, et « Me montrer » doit
       // pouvoir éclairer une tuile du bas, qu'une liste ne construit qu'en y arrivant (E6).

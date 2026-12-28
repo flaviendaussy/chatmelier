@@ -12227,4 +12227,7 @@ const Map<String, String> catalogueIt = {
   'Autour de vous': 'Intorno a te',
   'Chercher un lieu': 'Cerca un luogo',
   'Aucun lieu de ce nom. Tapez-le à la main.': 'Nessun luogo con questo nome. Scrivilo a mano.',
+  'Ouvrir le chat sommelier': 'Apri la chat del sommelier',
+  'Connaît votre cave et vos goûts': 'Conosce la tua cantina e i tuoi gusti',
+  'Replier': 'Comprimi',
 };

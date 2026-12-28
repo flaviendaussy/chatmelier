@@ -95,7 +95,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final ouvertes = await ouvrir(tester, cave: [uneBouteille]);
     expect(tester.takeException(), isNull);
-    expect(find.byType(BoutonSommelier), findsOneWidget);
+    expect(find.byType(BoutonSommelier), findsNothing);
 
     double y(String t) => tester.getTopLeft(find.text(t)).dy;
     final ordre = ['Un vin, un domaine, un cépage…', 'Une bouteille', 'À LA MAISON', 'Ouvrir', 'À PLUSIEURS', 'Choisir ensemble'];

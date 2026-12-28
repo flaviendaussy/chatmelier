@@ -51,7 +51,6 @@ import '../../sommelier/domain/taste_frontier_engine.dart';
 import 'partage_empreinte_sheet.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/widgets/message_de_moderation.dart';
-import '../../../shared/widgets/onglets.dart';
 import '../../../shared/utils/valeurs_rangees.dart';
 import '../../../shared/theme/saison_festive.dart';
 import '../../../shared/widgets/decor_noel.dart';
@@ -908,7 +907,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         appBar: AppBar(
           title: Text(l10n?.profileTitle ?? (trSi(isFr, 'Profil & Réglages', 'Profile & Settings'))),
           actions: const [
-            BoutonSommelier(),
             NotificationBellButton(),
           ],
         ),

@@ -29,7 +29,6 @@ import '../../offline/data/offline_storage_service.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/pays.dart';
-import '../../../shared/widgets/onglets.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/domain/user_notification.dart';
 import '../domain/note_masquee.dart';
@@ -333,7 +332,6 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       appBar: AppBar(
         title: Text(trSi(isFr, 'Journal de dégustation', 'Tasting journal')),
         actions: [
-          const BoutonSommelier(),
           // Photographier une bouteille dégustée, la noter plus tard (05/12).
           IconButton(
             key: const ValueKey('journal-scanner-deguste'),

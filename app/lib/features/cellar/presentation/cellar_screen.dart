@@ -36,7 +36,6 @@ import '../../../shared/utils/responsive_layout.dart';
 import '../../../shared/widgets/notification_bell_button.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
-import '../../../shared/widgets/onglets.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/messages_devant.dart';
 import '../../offline/presentation/chatmelier_offline_antenna_widget.dart';
@@ -751,9 +750,6 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               }
             },
           ),
-          // Le sommelier (V2.3 · E1) prend la place de l'import Excel, geste rare qui reste
-          // dans le menu « + » de la cave et dans les outils du profil.
-          const BoutonSommelier(),
           // Voice Dictation
           // View Mode Selector (Grid / Liste)
           PopupMenuButton<CellarViewMode>(

@@ -1,7 +1,7 @@
 name: chatmelier
 description: A wine cellar management app.
 publish_to: 'none'
-version: 1.39.1+118
+version: 1.39.1+119
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -86,3 +86,11 @@ flutter:
     - assets/icons/
     - assets/animations/
     - assets/data/
+
+  fonts:
+    - family: CormorantGaramond
+      fonts:
+        - asset: assets/google_fonts/CormorantGaramond-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/CormorantGaramond-Bold.ttf
+          weight: 700

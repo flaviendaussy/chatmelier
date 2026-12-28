@@ -19,6 +19,7 @@ import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
 import '../../features/notifications/presentation/active_aeration_timer_banner.dart';
 import '../../features/offline/presentation/bandeau_hors_ligne.dart';
+import 'bulle_chat_sommelier.dart';
 import 'decor_noel.dart';
 
 class AdaptiveAppShell extends ConsumerWidget {
@@ -76,11 +77,17 @@ class AdaptiveAppShell extends ConsumerWidget {
 
     final isRootCellar = onglets[currentIndex].chemin == '/';
     final canPopShell = shellNavigatorKey.currentState?.canPop() ?? false;
+    final chatFlottantOuvert = ref.watch(chatFlottantOuvertProvider);
 
     return PopScope(
-      canPop: isRootCellar && !canPopShell,
+      canPop: isRootCellar && !canPopShell && !chatFlottantOuvert,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+        // 0. If floating sommelier chat is open, collapse it first
+        if (ref.read(chatFlottantOuvertProvider)) {
+          ref.read(chatFlottantOuvertProvider.notifier).state = false;
+          return;
+        }
         // 1. If an inner modal/sheet is open in the shell navigator, close it first
         if (shellNavigatorKey.currentState?.canPop() ?? false) {
           shellNavigatorKey.currentState?.maybePop();
@@ -93,8 +100,16 @@ class AdaptiveAppShell extends ConsumerWidget {
           }
         }
       },
-      // Le guide au premier lancement, ensuite « Le saviez-vous ? » (R10) + habillage léger de Noël.
-      child: PriseEnMainAuDemarrage(child: DecorNoelOverlay(child: shell)),
+      // Le guide au premier lancement, ensuite « Le saviez-vous ? » (R10) + habillage léger de Noël
+      // + fenêtre flottante du chat sommelier façon Messenger.
+      child: PriseEnMainAuDemarrage(
+        child: DecorNoelOverlay(
+          child: OverlayChatSommelierFlottant(
+            grandEcran: formFactor != FormFactor.mobile,
+            child: shell,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -137,15 +152,25 @@ class _MobileAppShell extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: (onglets[currentIndex].chemin == '/' && canEdit)
-          ? FloatingActionButton(
-              onPressed: () => showCellarActionMenu(context, ref),
-              backgroundColor: const Color(0xFF8B1E3F),
-              foregroundColor: Colors.white,
-              elevation: 4,
-              child: const Icon(Icons.add, size: 28),
-            )
-          : null,
+      floatingActionButton: ref.watch(chatFlottantOuvertProvider)
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const BoutonBulleChatA2(),
+                if (onglets[currentIndex].chemin == '/' && canEdit) ...[
+                  const SizedBox(height: 12),
+                  FloatingActionButton(
+                    onPressed: () => showCellarActionMenu(context, ref),
+                    backgroundColor: const Color(0xFF8B1E3F),
+                    foregroundColor: Colors.white,
+                    elevation: 4,
+                    child: const Icon(Icons.add, size: 28),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 
@@ -620,12 +645,12 @@ class _DesktopAppShell extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Column(
                     children: [
-                      // Le sommelier n'a plus d'onglet : il est un bouton, ici comme ailleurs.
+                      // Le sommelier n'a plus d'onglet : il s'ouvre en fenêtre flottante façon Messenger.
                       _SidebarActionItem(
                         icon: Icons.auto_awesome,
                         label: tr('Demander au sommelier', 'Ask the sommelier'),
                         color: const Color(0xFFD4AF37),
-                        onTap: () => context.push('/chat'),
+                        onTap: () => ref.read(chatFlottantOuvertProvider.notifier).state = true,
                       ),
                       _SidebarActionItem(
                         icon: Icons.add_circle_outline,

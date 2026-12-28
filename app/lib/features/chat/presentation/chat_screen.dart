@@ -22,6 +22,7 @@ import '../../monetization/domain/credits_ia.dart';
 import '../../monetization/passer_par_une_video.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
+import '../../../shared/widgets/decor_noel.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   /// Le vin d'où la conversation est ouverte (V2.5 · F4) : sa propre conversation, son
@@ -32,10 +33,19 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// feuille).
   final String? questionInitiale;
 
+  /// Mode fenêtre flottante intégrée (façon Messenger) : en-tête compact avec boutons
+  /// agrandir (`⤢`) et replier (`✕`), sans `Scaffold` plein écran.
+  final bool enFenetreFlottante;
+  final VoidCallback? onFermer;
+  final VoidCallback? onAgrandir;
+
   const ChatScreen({
     super.key,
     this.sujet,
     this.questionInitiale,
+    this.enFenetreFlottante = false,
+    this.onFermer,
+    this.onAgrandir,
   });
 
   @override
@@ -391,6 +401,118 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         : (trSi(isFr, 'Profils de Goût & Invités', 'Taste Profiles & Guests'));
 
     final isFrTitle = Localizations.localeOf(context).languageCode == 'fr';
+    if (widget.enFenetreFlottante) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF222233) : const Color(0xFFF4EEE5),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).dividerColor.withValues(alpha: isDark ? 0.16 : 0.22),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDark ? const Color(0xFF2D2732) : const Color(0xFFFFFDFA),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.85),
+                        width: 1.2,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: const ChatmelierSeasonalLogo(size: 22, fit: BoxFit.contain),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.sujet?.titre ?? trSi(isFrTitle, 'Sommelier', 'Sommelier'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'CormorantGaramond',
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            height: 1.05,
+                          ),
+                        ),
+                        Text(
+                          trSi(isFrTitle, 'Connaît votre cave et vos goûts', 'Knows your cellar & palate'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark ? const Color(0xFF6BE39B) : const Color(0xFF1F7A46),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.people_outline, color: Color(0xFFD4AF37), size: 20),
+                    tooltip: profileTooltip,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => TasteProfilesDialog.show(context),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: isFrTitle ? 'Plus d\'options' : 'More options',
+                    icon: const Icon(Icons.more_vert, size: 19),
+                    onSelected: (v) {
+                      if (v == 'effacer') _confirmerEffacementConversation(isFr: isFrTitle);
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'effacer',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_sweep_outlined, size: 20),
+                            const SizedBox(width: 12),
+                            Text(isFrTitle ? 'Effacer la conversation' : 'Clear conversation'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.onAgrandir != null)
+                    IconButton(
+                      key: const Key('chat_flottant_agrandir'),
+                      icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                      tooltip: trSi(isFrTitle, 'Plein écran', 'Full screen'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onAgrandir,
+                    ),
+                  if (widget.onFermer != null)
+                    IconButton(
+                      key: const Key('chat_flottant_fermer'),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      tooltip: trSi(isFrTitle, 'Replier', 'Collapse'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onFermer,
+                    ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildMobileLayout()),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: widget.sujet == null
@@ -691,8 +813,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final l10n = AppLocalizations.of(context);
 
     return SafeArea(
+      top: false,
+      bottom: !widget.enFenetreFlottante,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.enFenetreFlottante ? 10 : 16,
+          vertical: widget.enFenetreFlottante ? 8 : 10,
+        ),
         child: Row(
           children: [
             Expanded(

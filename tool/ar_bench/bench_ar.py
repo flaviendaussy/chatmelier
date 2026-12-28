@@ -196,6 +196,7 @@ def _build_html_player(replay: dict[str, Any], zip_path: Path) -> str:
         "session": replay.get("session", zip_path.stem),
         "format": replay.get("format", 1),
         "duree_ms": replay.get("duree_ms", 0),
+        "ratio_preview": replay.get("meta", {}).get("ratio_preview"),
         "kpis": replay.get("kpis", {}),
         "live_vs_replay": replay.get("live_vs_replay", {}),
         "frames": frames_out,
@@ -229,9 +230,11 @@ def _build_html_player(replay: dict[str, Any], zip_path: Path) -> str:
   .views.single {{ grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; }}
   .card {{ background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }}
   .card-head {{ display: flex; justify-content: space-between; padding: 10px 14px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border); }}
-  .stage {{ position: relative; width: 100%; aspect-ratio: 3/4; background: #000; overflow: hidden; }}
-  .stage img {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }}
+  .stage-wrap {{ background: #000; display: flex; justify-content: center; align-items: center; padding: 6px; }}
+  .stage {{ position: relative; height: min(68vh, 640px); max-width: 100%; aspect-ratio: 9/16; background: #000; overflow: hidden; margin: 0 auto; }}
+  .stage img {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }}
   .stage canvas {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }}
+  .v1-warn {{ background: rgba(241,196,15,0.12); border: 1px solid rgba(241,196,15,0.45); color: #f6dd79; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; display: none; }}
   .controls {{ margin-top: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }}
   .row {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }}
   button, select {{ background: #262c3a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; }}
@@ -259,15 +262,18 @@ def _build_html_player(replay: dict[str, Any], zip_path: Path) -> str:
   </div>
 </header>
 <main>
+  <div id="v1Warn" class="v1-warn">
+    Archive <strong>V1</strong> sans gyroscope (0 échantillon) ni grilles optiques 15 Hz (~1 image/s seulement) : entre deux scans IA, le moteur ne peut pas suivre les mouvements rapides comme en conditions réelles. Les archives <strong>V2</strong> (dès <code>v1.39+</code>) lèvent totalement cette limite.
+  </div>
   <section class="kpis" id="kpis"></section>
   <section class="views" id="views">
     <div class="card" id="cardLive">
       <div class="card-head"><span>Live enregistré sur le téléphone</span><span id="liveStat" class="badge">0</span></div>
-      <div class="stage"><img id="imgLive" alt="Live"><canvas id="cvsLive"></canvas></div>
+      <div class="stage-wrap"><div class="stage" id="stageLive"><img id="imgLive" alt="Live"><canvas id="cvsLive"></canvas></div></div>
     </div>
     <div class="card" id="cardReplay">
       <div class="card-head"><span>Rejeu moteur actuel (TrackerArRayon)</span><span id="replayStat" class="badge">0</span></div>
-      <div class="stage"><img id="imgReplay" alt="Replay"><canvas id="cvsReplay"></canvas></div>
+      <div class="stage-wrap"><div class="stage" id="stageReplay"><img id="imgReplay" alt="Replay"><canvas id="cvsReplay"></canvas></div></div>
     </div>
   </section>
   <section class="controls">
@@ -297,6 +303,15 @@ let idx = 0, playing = false, timer = null;
 
 document.getElementById('title').textContent = `Banc d'essai AR — ${{DATA.session}}`;
 document.getElementById('subtitle').textContent = `Format v${{DATA.format}} · ${{(DATA.duree_ms/1000).toFixed(1)}}s · ${{frames.length}} aperçus · ${{DATA.kpis.nb_trames_optiques}} trames optiques · ${{DATA.kpis.nb_samples_gyro}} gyro`;
+if ((DATA.format || 1) < 2) {{
+  document.getElementById('v1Warn').style.display = 'block';
+}}
+function applyRatio(r) {{
+  if (!r || !isFinite(r) || r <= 0) return;
+  document.getElementById('stageLive').style.aspectRatio = String(r);
+  document.getElementById('stageReplay').style.aspectRatio = String(r);
+}}
+applyRatio(DATA.ratio_preview || (9 / 16));
 
 const kpiDefs = [
   ['Ancres (live → replay)', `${{DATA.live_vs_replay.live_max_ancres}} → ${{DATA.kpis.nb_ancres_final}}`, ''],
@@ -414,11 +429,25 @@ function drawChart() {{
   ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
 }}
 
+const imgL = document.getElementById('imgLive');
+const imgR = document.getElementById('imgReplay');
+imgL.onload = () => {{
+  if (imgL.naturalWidth > 0 && imgL.naturalHeight > 0) {{
+    applyRatio(imgL.naturalWidth / imgL.naturalHeight);
+  }}
+  if (frames[idx]) {{
+    drawOverlay(document.getElementById('cvsLive'), frames[idx].live_ancres, [], true);
+    drawOverlay(document.getElementById('cvsReplay'), frames[idx].replay_ancres, frames[idx].contours, false);
+  }}
+}};
+imgR.onload = () => {{
+  if (frames[idx]) {{
+    drawOverlay(document.getElementById('cvsReplay'), frames[idx].replay_ancres, frames[idx].contours, false);
+  }}
+}};
 function render() {{
   if (!frames.length) return;
   const fr = frames[idx];
-  const imgL = document.getElementById('imgLive');
-  const imgR = document.getElementById('imgReplay');
   if (fr.img) {{ imgL.src = fr.img; imgR.src = fr.img; }}
   document.getElementById('liveStat').textContent = `${{(fr.live_ancres||[]).length}} ancres`;
   document.getElementById('replayStat').textContent = `${{(fr.replay_ancres||[]).length}} ancres · inliers=${{fr.inliers}} · fov=${{fr.fov_h}}`;

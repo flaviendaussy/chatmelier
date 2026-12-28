@@ -948,11 +948,29 @@ class TrackerArRayon {
       _ancres.add(cand);
     } else {
       final ancien = _ancres[idxExistant];
-      // Une lecture IA complète remplace toujours un verrou cache local et raffine le prix/millésime.
-      final prefereNouveau = (!depuisCache && ancien.depuisCache) ||
-          bSerree.vin.bottlePrice != null ||
-          bSerree.aUnePromo;
-      final garde = prefereNouveau ? bSerree : ancien.bouteille;
+      final memeVin = _memeIdentiteVin(ancien.bouteille, bSerree);
+      // Une lecture IA fraîche remplace toujours une ancre de cache ou un vin différent / plus ancien.
+      // Si c'est le même vin et que la lecture fraîche manque de prix/promo/pontDeCave, on complète sans régresser.
+      final BouteilleEnRayon garde;
+      if (depuisCache && !ancien.depuisCache) {
+        garde = ancien.bouteille;
+      } else if (!memeVin || ancien.depuisCache) {
+        garde = bSerree;
+      } else {
+        final vNew = bSerree.vin;
+        final vOld = ancien.bouteille.vin;
+        final vFusionne = vNew.copyWith(
+          bottlePrice: vNew.bottlePrice ?? vOld.bottlePrice,
+          devise: vNew.devise ?? vOld.devise,
+          pontDeCave: vNew.pontDeCave ?? vOld.pontDeCave,
+        );
+        garde = bSerree.copyWith(
+          vin: vFusionne,
+          prixBarre: bSerree.prixBarre ?? ancien.bouteille.prixBarre,
+          mentionPromo: bSerree.mentionPromo ?? ancien.bouteille.mentionPromo,
+          promoLot: bSerree.promoLot ?? ancien.bouteille.promoLot,
+        );
+      }
       final estEncoreCache = depuisCache && ancien.depuisCache;
       final snapDx = cand.centre.dx - ancien.centre.dx;
       final snapDy = cand.centre.dy - ancien.centre.dy;
@@ -1315,19 +1333,24 @@ class TrackerArRayon {
   static bool _memeAncre(AncreBouteilleAr a, AncreBouteilleAr b) {
     final dx = (a.centre.dx - b.centre.dx).abs();
     final dy = (a.centre.dy - b.centre.dy).abs();
-    if (dx <= 0.08 && dy <= 0.10) return true;
-    // IoU fort sur la même zone -> même bouteille physique
     final ix0 = math.max(a.xmin, b.xmin);
     final iy0 = math.max(a.ymin, b.ymin);
     final ix1 = math.min(a.xmax, b.xmax);
     final iy1 = math.min(a.ymax, b.ymax);
+    var iou = 0.0;
     if (ix1 > ix0 && iy1 > iy0) {
       final inter = (ix1 - ix0) * (iy1 - iy0);
       final union = a.largeur * a.hauteur + b.largeur * b.hauteur - inter;
-      if (union > 0 && inter / union >= 0.28) return true;
+      if (union > 0) iou = inter / union;
     }
-    // Identité normalisée sur toute la scène proche (insensible aux accents, château/domaine,
-    // variations mineures) -> empêche toute rangée fantôme en double même après une dérive verticale !
+    // Même capture IA : ne jamais fusionner deux bouteilles voisines ni deux « Bandol » distincts côte à côte.
+    if (a.zoneId == b.zoneId && a.zoneId != 0) {
+      return iou >= 0.55;
+    }
+    // Captures différentes : seuil spatial resserré + IoU + identité vin normalisée anti-rangée fantôme.
+    final seuilDx = math.min(0.055, 0.45 * math.min(a.largeur, b.largeur));
+    if (dx <= seuilDx && dy <= 0.09) return true;
+    if (iou >= 0.35) return true;
     if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.90 && dy <= 0.75) {
       return true;
     }
@@ -1366,6 +1389,9 @@ class TrackerArRayon {
       }
     }
     final minLen = math.min(ta.length, tb.length);
+    final maxLen = math.max(ta.length, tb.length);
+    // Un nom court générique (« Bandol ») ne doit jamais absorber un domaine précis voisin (« Château la Rouvière Bandol »).
+    if (minLen == 1 && maxLen >= 2) return false;
     return communs >= 1 && (communs == minLen || (communs >= 2 && communs / minLen >= 0.65));
   }
 

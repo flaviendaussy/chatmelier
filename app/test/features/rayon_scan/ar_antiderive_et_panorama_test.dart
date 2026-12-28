@@ -143,6 +143,47 @@ void main() {
       }
       expect(tracker.ancres, isEmpty);
     });
+
+    test('une lecture IA fraîche sans prix remplace une ancienne ancre obsolète d’un autre vin', () {
+      final tracker = TrackerArRayon();
+      final c1 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c1, [
+        _vin(id: 'old', nom: "Perles d'Or", xmin: 0.45, xmax: 0.60, ymin: 0.30, ymax: 0.65),
+      ]);
+      final c2 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c2, [
+        const BouteilleEnRayon(
+          vin: MenuWine(id: 'fresh', name: 'Coteaux Bourguignons', producer: '', wineType: 'red'),
+          photoIndex: 0,
+          boite: BoiteBouteille(ymin: 0.32, xmin: 0.46, ymax: 0.64, xmax: 0.59),
+        ),
+      ]);
+      expect(tracker.ancres.length, 1);
+      expect(tracker.ancres.first.bouteille.vin.name, 'Coteaux Bourguignons');
+    });
+
+    test('deux bouteilles serrées de la même capture (Soft Dry et Menude) sont toutes deux conservées', () {
+      final tracker = TrackerArRayon();
+      final c1 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c1, [
+        _vin(id: 'sd', nom: 'Soft Dry', xmin: 0.369, xmax: 0.442, ymin: 0.304, ymax: 0.527),
+        _vin(id: 'me', nom: 'Menude', xmin: 0.399, xmax: 0.521, ymin: 0.279, ymax: 0.556),
+      ]);
+      expect(tracker.ancres.map((a) => a.bouteille.vin.name).toList(), ['Soft Dry', 'Menude']);
+    });
+
+    test('« Bandol » n’absorbe pas « Château la Rouvière Bandol » voisin', () {
+      final tracker = TrackerArRayon();
+      final c1 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c1, [
+        _vin(id: 'rouviere', nom: 'Château la Rouvière Bandol', xmin: 0.311, xmax: 0.497, ymin: 0.281, ymax: 0.663),
+        _vin(id: 'bandol', nom: 'Bandol', xmin: 0.510, xmax: 0.683, ymin: 0.278, ymax: 0.660),
+      ]);
+      expect(tracker.ancres.map((a) => a.bouteille.vin.name).toList(), [
+        'Château la Rouvière Bandol',
+        'Bandol',
+      ]);
+    });
   });
 
   group('RayonAugmenteScreen — panorama assemblé (Balayage)', () {

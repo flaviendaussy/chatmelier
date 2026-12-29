@@ -988,6 +988,29 @@ class TrackerArRayon {
       final BouteilleEnRayon garde;
       if (depuisCache && !ancien.depuisCache) {
         garde = ancien.bouteille;
+      } else if (!ancien.depuisCache &&
+          EmpreinteEtiquette.estIdentiteFiable(
+            nom: ancien.bouteille.vin.name,
+            producteur: ancien.bouteille.vin.producer,
+          ) &&
+          !EmpreinteEtiquette.estIdentiteFiable(
+            nom: bSerree.vin.name,
+            producteur: bSerree.vin.producer,
+          )) {
+        // Ne jamais dégrader une ancre fiable (ex. « Château La Rouvière ») avec un nom tronqué (« Chateau »).
+        final vNew = bSerree.vin;
+        final vOld = ancien.bouteille.vin;
+        garde = ancien.bouteille.copyWith(
+          vin: vOld.copyWith(
+            bottlePrice: vNew.bottlePrice ?? vOld.bottlePrice,
+            devise: vNew.devise ?? vOld.devise,
+            vintage: vOld.vintage ?? vNew.vintage,
+            pontDeCave: vNew.pontDeCave ?? vOld.pontDeCave,
+          ),
+          prixBarre: bSerree.prixBarre ?? ancien.bouteille.prixBarre,
+          mentionPromo: bSerree.mentionPromo ?? ancien.bouteille.mentionPromo,
+          promoLot: bSerree.promoLot ?? ancien.bouteille.promoLot,
+        );
       } else if (!memeVin || ancien.depuisCache) {
         garde = bSerree;
       } else {

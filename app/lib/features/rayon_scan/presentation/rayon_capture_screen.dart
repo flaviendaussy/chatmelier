@@ -34,6 +34,7 @@ import '../../offline/data/coupure_reseau.dart';
 import '../../scan/presentation/viseur_dore.dart';
 import '../data/cache_collectif_rayon.dart';
 import '../data/file_attente_photos_rayon.dart';
+import '../data/ocr_ar_service.dart';
 import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
@@ -43,6 +44,7 @@ import '../domain/detecteur_contours_bouteilles.dart';
 import '../domain/encodeur_trame_camera.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/moteur_accords_plats.dart';
+import '../domain/moteur_reconnaissance_locale_ar.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tracker_ar_rayon.dart';
 import 'duel_rayon_sheet.dart';
@@ -133,6 +135,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   TrameCameraBrute? _derniereTrameAr;
   DateTime _derniereMajTrameAr = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _dernierEssaiCacheAr = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _dernierEssaiOcrAr = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _ocrEnCours = false;
+  List<LigneOcrAr> _dernieresLignesOcrAr = const <LigneOcrAr>[];
   DateTime _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
   double _evCourantAr = -0.7;
   int _tramesSombresAr = 0;
@@ -556,6 +561,69 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       }
     }
 
+    // V11 : Passe OCR native non-bloquante (~25–40 ms hors-ligne, 0 € IA) toutes les 650 ms :
+    // croise le texte lu sur les étiquettes avec Cave/Journal → Cache collectif → Base embarquée.
+    if (etatActuel.suiviValide &&
+        etatActuel.nettete >= TrackerArRayon.seuilNetteteAr &&
+        etatActuel.nbBouteillesNonAncrees > 0 &&
+        !_ocrEnCours &&
+        maintenant.difference(_dernierEssaiOcrAr).inMilliseconds >= 650) {
+      final trameOcr = _copierTrameCamera(image, dimensionMax: 640, qualiteJpeg: 70);
+      if (trameOcr != null) {
+        _ocrEnCours = true;
+        _dernierEssaiOcrAr = maintenant;
+        final contoursSnap = etatActuel.contoursDetectes;
+        unawaited(() async {
+          try {
+            final jpg = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcr);
+            if (jpg == null || jpg.isEmpty || !mounted || _mode != ModeCaptureRayon.loupeAr) return;
+            final lignes = await ref.read(ocrArServiceProvider).reconnaitreTexte(jpg);
+            if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
+            _dernieresLignesOcrAr = lignes;
+            if (lignes.isEmpty) return;
+            final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
+            final entreesCache = ref.read(cacheCollectifRayonProvider).entreesFiables;
+            final reconnues = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
+              lignes: lignes,
+              contours: contoursSnap,
+              ancresExistantes: _trackerAr.ancres,
+              contexteCave: contexteCave,
+              entreesCache: entreesCache,
+            );
+            if (reconnues.isEmpty) return;
+            final enrichies = _enrichirLocalement(reconnues, devise: _deviseAr);
+            var nbAjoutees = 0;
+            for (final b in enrichies) {
+              if (_trackerAr.integrerAncreCacheLocal(b)) nbAjoutees++;
+            }
+            if (nbAjoutees > 0 && mounted) {
+              HapticFeedback.selectionClick();
+              _boiteNoire.noterCacheHit(
+                nbHits: nbAjoutees,
+                noms: [for (final b in enrichies) b.vin.name],
+                bouteilles: enrichies,
+              );
+              _etatAr = EtatSuiviAr(
+                suiviValide: _etatAr.suiviValide,
+                inliers: _etatAr.inliers,
+                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                estStable: _etatAr.estStable,
+                progressionStabilite: _etatAr.progressionStabilite,
+                nettete: _etatAr.nettete,
+                ancres: _trackerAr.ancres,
+                contoursDetectes: _trackerAr.derniersContours,
+                nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+              );
+            }
+          } catch (_) {
+            // OCR local optionnel : ne doit jamais perturber le flux caméra AR.
+          } finally {
+            _ocrEnCours = false;
+          }
+        }());
+      }
+    }
+
     // Auto-exposition adaptative anti-néon / basse lumière (~0,04 ms)
     final ctrlAr = _controller;
     if (ctrlAr != null && ctrlAr.value.isInitialized) {
@@ -826,6 +894,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     final bouteillesRecues = <BouteilleEnRayon>[];
     var dernierMs = 0;
 
+    // V11 : OCR natif lancé en parallèle de Gemini (~25 ms vs ~1 500 ms) comme garde-fou anti-hallucination.
+    var lignesOcrCapture = _dernieresLignesOcrAr;
+    final ocrCaptureFuture = ref.read(ocrArServiceProvider).reconnaitreTexte(bytes).then((ls) {
+      final mappees = bandeEnvoyee == null
+          ? ls
+          : [for (final l in ls) l.remapperDepuisBande(bandeEnvoyee)];
+      if (mappees.isNotEmpty) {
+        lignesOcrCapture = mappees;
+        if (mounted) _dernieresLignesOcrAr = mappees;
+      }
+      return mappees;
+    }).catchError((_) => _dernieresLignesOcrAr);
+
     try {
       final stream = ref.read(rayonScanServiceProvider).analyserZoneArEnFlux(
             rawBytes: bytes,
@@ -834,40 +915,103 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             bandeVerticale: bandeEnvoyee,
           );
       final completer = Completer<void>();
+      var chaineEvt = Future<void>.value();
       _fluxZoneArSub?.cancel();
       _fluxZoneArSub = stream.listen(
         (evt) {
-          if (!mounted) return;
-          dernierMs = evt.dureeMs;
-          if (evt.devise != null) {
-            _deviseAr ??= evt.devise;
-            _trackerAr.appliquerDeviseManquante(_deviseAr!);
-          }
-          if (evt.bouteille != null) {
-            final cacheLocal = ref.read(cacheCollectifRayonProvider);
-            final enrichieCache = cacheLocal.enrichirLocalementParCle(evt.bouteille!);
-            final enrichies = _enrichirLocalement([enrichieCache], devise: _deviseAr);
-            if (enrichies.isNotEmpty) {
-              final b = enrichies.first;
-              if (b.envie != null) {
-                // Vibration marquée dès qu'on croise un vin de sa Liste d'envies en magasin !
-                HapticFeedback.heavyImpact();
-              } else if (vinsRecus.isEmpty) {
-                HapticFeedback.lightImpact();
+          chaineEvt = chaineEvt.then((_) async {
+            if (!mounted) return;
+            dernierMs = evt.dureeMs;
+            if (evt.devise != null) {
+              _deviseAr ??= evt.devise;
+              _trackerAr.appliquerDeviseManquante(_deviseAr!);
+            }
+            if (evt.bouteille != null) {
+              // Attend la fin de l'OCR local (déjà terminé en ~25 ms en conditions réelles) sans bloquer.
+              try {
+                await ocrCaptureFuture.timeout(const Duration(milliseconds: 200));
+              } catch (_) {}
+              if (!mounted) return;
+              final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
+              final cacheLocal = ref.read(cacheCollectifRayonProvider);
+              final verifiee = MoteurReconnaissanceLocaleAr.corrigerHallucinationIa(
+                evt.bouteille!,
+                lignesOcrCapture,
+                contexteCave: contexteCave,
+                entreesCache: cacheLocal.entreesFiables,
+              );
+              final enrichieCache = cacheLocal.enrichirLocalementParCle(verifiee);
+              final enrichies = _enrichirLocalement([enrichieCache], devise: _deviseAr);
+              if (enrichies.isNotEmpty) {
+                final b = enrichies.first;
+                if (b.envie != null) {
+                  // Vibration marquée dès qu'on croise un vin de sa Liste d'envies en magasin !
+                  HapticFeedback.heavyImpact();
+                } else if (vinsRecus.isEmpty) {
+                  HapticFeedback.lightImpact();
+                }
+                bouteillesRecues.add(b);
+                vinsRecus.add({
+                  'n': b.vin.name,
+                  if (b.vin.producer.isNotEmpty) 'p': b.vin.producer,
+                  if (b.vin.wineType.isNotEmpty) 'ty': b.vin.wineType,
+                  if (b.vin.vintage != null) 'm': b.vin.vintage,
+                  if (b.vin.bottlePrice != null) 'pr': b.vin.bottlePrice,
+                  if ((b.vin.devise ?? '').isNotEmpty) 'cu': b.vin.devise,
+                  'ms': evt.dureeMs,
+                  if (b.boite != null) 'bb': [b.boite!.ymin, b.boite!.xmin, b.boite!.ymax, b.boite!.xmax],
+                });
+                _boiteNoire.noterVinFlux(captureId: captureId, bouteille: b, dureeMs: evt.dureeMs);
+                _trackerAr.integrerVinEnFlux(captureId, b);
+                _etatAr = EtatSuiviAr(
+                  suiviValide: _etatAr.suiviValide,
+                  inliers: _etatAr.inliers,
+                  zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                  estStable: false,
+                  progressionStabilite: 0,
+                  nettete: _etatAr.nettete,
+                  ancres: _trackerAr.ancres,
+                  contoursDetectes: _trackerAr.derniersContours,
+                  nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+                );
               }
-              bouteillesRecues.add(b);
-              vinsRecus.add({
-                'n': b.vin.name,
-                if (b.vin.producer.isNotEmpty) 'p': b.vin.producer,
-                if (b.vin.wineType.isNotEmpty) 'ty': b.vin.wineType,
-                if (b.vin.vintage != null) 'm': b.vin.vintage,
-                if (b.vin.bottlePrice != null) 'pr': b.vin.bottlePrice,
-                if ((b.vin.devise ?? '').isNotEmpty) 'cu': b.vin.devise,
-                'ms': evt.dureeMs,
-                if (b.boite != null) 'bb': [b.boite!.ymin, b.boite!.xmin, b.boite!.ymax, b.boite!.xmax],
-              });
-              _boiteNoire.noterVinFlux(captureId: captureId, bouteille: b, dureeMs: evt.dureeMs);
-              _trackerAr.integrerVinEnFlux(captureId, b);
+            }
+            if (evt.enrichissementCollectif != null && evt.enrichissementCollectif!.isNotEmpty) {
+              _trackerAr.appliquerEnrichissementCollectif(evt.enrichissementCollectif!);
+              _etatAr = EtatSuiviAr(
+                suiviValide: _etatAr.suiviValide,
+                inliers: _etatAr.inliers,
+                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                estStable: _etatAr.estStable,
+                progressionStabilite: _etatAr.progressionStabilite,
+                nettete: _etatAr.nettete,
+                ancres: _trackerAr.ancres,
+                contoursDetectes: _trackerAr.derniersContours,
+                nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+              );
+            }
+            if (evt.termine) {
+              _trackerAr.finaliserCaptureFlux(
+                captureId,
+                masques: evt.masques,
+                nbVinsRecus: vinsRecus.length,
+              );
+              _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
+              if (bouteillesRecues.isNotEmpty && bytes != null && bytes.isNotEmpty) {
+                unawaited(ref.read(rayonScanServiceProvider).uploaderEmpreintesArEnArrierePlan(
+                      bytes,
+                      bouteillesRecues,
+                      bandeVerticale: bandeEnvoyee,
+                    ));
+              }
+              _boiteNoire.noterScanIa(
+                captureId: captureId,
+                phase: 'fin',
+                dureeMs: evt.dureeMs,
+                nbVins: vinsRecus.length,
+                vinsBruts: vinsRecus,
+                masques: evt.masques,
+              );
               _etatAr = EtatSuiviAr(
                 suiviValide: _etatAr.suiviValide,
                 inliers: _etatAr.inliers,
@@ -879,61 +1023,13 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 contoursDetectes: _trackerAr.derniersContours,
                 nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
               );
+              setState(() {
+                _analyseZoneArEnCours = false;
+                _reseauLentAr = evt.dureeMs >= 9500;
+              });
+              if (!completer.isCompleted) completer.complete();
             }
-          }
-          if (evt.enrichissementCollectif != null && evt.enrichissementCollectif!.isNotEmpty) {
-            _trackerAr.appliquerEnrichissementCollectif(evt.enrichissementCollectif!);
-            _etatAr = EtatSuiviAr(
-              suiviValide: _etatAr.suiviValide,
-              inliers: _etatAr.inliers,
-              zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-              estStable: _etatAr.estStable,
-              progressionStabilite: _etatAr.progressionStabilite,
-              nettete: _etatAr.nettete,
-              ancres: _trackerAr.ancres,
-              contoursDetectes: _trackerAr.derniersContours,
-              nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
-            );
-          }
-          if (evt.termine) {
-            _trackerAr.finaliserCaptureFlux(
-              captureId,
-              masques: evt.masques,
-              nbVinsRecus: vinsRecus.length,
-            );
-            _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
-            if (bouteillesRecues.isNotEmpty && bytes != null && bytes.isNotEmpty) {
-              unawaited(ref.read(rayonScanServiceProvider).uploaderEmpreintesArEnArrierePlan(
-                    bytes,
-                    bouteillesRecues,
-                    bandeVerticale: bandeEnvoyee,
-                  ));
-            }
-            _boiteNoire.noterScanIa(
-              captureId: captureId,
-              phase: 'fin',
-              dureeMs: evt.dureeMs,
-              nbVins: vinsRecus.length,
-              vinsBruts: vinsRecus,
-              masques: evt.masques,
-            );
-            _etatAr = EtatSuiviAr(
-              suiviValide: _etatAr.suiviValide,
-              inliers: _etatAr.inliers,
-              zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-              estStable: false,
-              progressionStabilite: 0,
-              nettete: _etatAr.nettete,
-              ancres: _trackerAr.ancres,
-              contoursDetectes: _trackerAr.derniersContours,
-              nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
-            );
-            setState(() {
-              _analyseZoneArEnCours = false;
-              _reseauLentAr = evt.dureeMs >= 9500;
-            });
-            if (!completer.isCompleted) completer.complete();
-          }
+          });
         },
         onError: (Object err) {
           _trackerAr.annulerCaptureZone(captureId);

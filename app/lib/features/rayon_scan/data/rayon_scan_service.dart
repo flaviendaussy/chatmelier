@@ -714,6 +714,9 @@ class RayonScanService {
     final client = _client;
     if (client == null) return false;
     final v = b.vin;
+    if (!EmpreinteEtiquette.estIdentiteFiable(nom: v.name, producteur: v.producer)) {
+      return false;
+    }
     final cle = b.cleVin ??
         EmpreinteEtiquette.cleVin(
           nom: v.name,
@@ -768,12 +771,13 @@ class RayonScanService {
           if (await f.exists()) bytes = await f.readAsBytes();
         }
         if (bytes == null || bytes.isEmpty) continue;
-        final empreintes = await compute(_extraireEmpreintesIsole, (bytes, entry.value));
+        final empreintes = await compute(_extraireEmpreintesCompletesIsole, (bytes, entry.value));
         for (final b in entry.value) {
+          if (!EmpreinteEtiquette.estIdentiteFiable(nom: b.vin.name, producteur: b.vin.producer)) continue;
           final emp = empreintes[b.vin.id];
           if (emp != null) {
-            _cacheCollectif?.memoriserLocalement(b, emp);
-            await enregistrerEnCatalogueCollectif(b, empreinte: emp);
+            _cacheCollectif?.memoriserLocalement(b, emp.couleur, empreinteTexture: emp.texture);
+            await enregistrerEnCatalogueCollectif(b, empreinte: emp.couleur);
           }
         }
       }
@@ -793,7 +797,9 @@ class RayonScanService {
       final spanY = bandeVerticale != null ? (bandeVerticale.y1 - bandeVerticale.y0) : 1.0;
       final eligibles = <BouteilleEnRayon>[];
       for (final b in bouteilles.take(10)) {
-        if (b.boite == null || b.vin.name.trim().isEmpty) continue;
+        if (b.boite == null || !EmpreinteEtiquette.estIdentiteFiable(nom: b.vin.name, producteur: b.vin.producer)) {
+          continue;
+        }
         if (bandeVerticale != null && spanY > 0.1) {
           // Convertit la boîte plein-cadre vers les coordonnées locales du JPEG recadré verticalement.
           final bx = b.boite!;
@@ -805,21 +811,23 @@ class RayonScanService {
         }
       }
       if (eligibles.isEmpty) return;
-      final empreintes = await compute(_extraireEmpreintesIsole, (jpegBytes, eligibles));
+      final empreintes = await compute(_extraireEmpreintesCompletesIsole, (jpegBytes, eligibles));
       for (var i = 0; i < eligibles.length; i++) {
         final b = bouteilles.where((x) => x.vin.id == eligibles[i].vin.id).firstOrNull ?? eligibles[i];
         final emp = empreintes[eligibles[i].vin.id];
         if (emp == null) continue;
-        _cacheCollectif?.memoriserLocalement(b, emp);
+        _cacheCollectif?.memoriserLocalement(b, emp.couleur, empreinteTexture: emp.texture);
         if (_client != null) {
-          await enregistrerEnCatalogueCollectif(b, empreinte: emp);
+          await enregistrerEnCatalogueCollectif(b, empreinte: emp.couleur);
         }
       }
     } catch (_) {}
   }
 
-  static Map<String, List<double>> _extraireEmpreintesIsole((Uint8List, List<BouteilleEnRayon>) req) =>
-      EmpreinteEtiquette.extraireLot(req.$1, req.$2);
+  static Map<String, ({List<double> couleur, List<double>? texture})> _extraireEmpreintesCompletesIsole(
+    (Uint8List, List<BouteilleEnRayon>) req,
+  ) =>
+      EmpreinteEtiquette.extraireLotComplet(req.$1, req.$2);
 
   @visibleForTesting
   static BouteilleEnRayon bouteilleDepuisCatalogue(Map<String, dynamic> row) {

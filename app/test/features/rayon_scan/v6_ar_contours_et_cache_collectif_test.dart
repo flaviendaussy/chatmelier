@@ -479,10 +479,10 @@ void main() {
         cropY0: 0.25,
         cropY1: 0.75,
       ))!)!;
-      expect(hdFull.width, lessThan(500));
-      expect(hdFull.height, equals(760));
-      expect(hdCrop.width, equals(760));
-      expect(hdCrop.height, lessThanOrEqualTo(760));
+      expect(hdFull.width, lessThan(650));
+      expect(hdFull.height, equals(EncodeurTrameCamera.dimensionMaxAr));
+      expect(hdCrop.width, equals(EncodeurTrameCamera.dimensionMaxAr));
+      expect(hdCrop.height, lessThanOrEqualTo(EncodeurTrameCamera.dimensionMaxAr));
 
       // 4 étagères remplissant tout l'écran -> pas de recadrage (null)
       const quatreEtageres = [

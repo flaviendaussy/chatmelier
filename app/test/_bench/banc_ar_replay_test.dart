@@ -162,7 +162,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     nbGrillesV2 = n;
     for (var i = 0; i < n; i++) {
       final grille = Uint8List.sublistView(bytes, i * taille, (i + 1) * taille);
-      timeline.add(_EvtTimeline(tList[i], 2, 'grille', (grille: grille, frameFile: null)));
+      timeline.add(_EvtTimeline(tList[i], 2, 'grille', (grille: grille, frameFile: null, frameEvt: null)));
     }
   }
 

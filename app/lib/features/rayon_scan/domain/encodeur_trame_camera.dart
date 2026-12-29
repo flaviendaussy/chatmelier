@@ -54,10 +54,10 @@ class TrameCameraBrute {
 class EncodeurTrameCamera {
   EncodeurTrameCamera._();
 
-  /// 760 px / q=74 : reste dans **1 seule tuile Vision Gemini (`≤ 768 px`)** → ~55 % moins de
-  /// tokens d'entrée, ~35–45 % plus rapide et moitié prix tout en gardant les étiquettes nettes.
-  static const int dimensionMaxAr = 760;
-  static const int qualiteJpegAr = 74;
+  /// 1024 px / q=78 : +82 % de pixels sur les étiquettes pour réduire les fautes OCR (ex. Menade /
+  /// La Rouvière) tout en restant autour de ~80–110 Ko par zone AR.
+  static const int dimensionMaxAr = 1024;
+  static const int qualiteJpegAr = 78;
 
   /// Encode [trame] hors du fil principal (retourne `null` si le format n'est pas exploitable).
   static Future<Uint8List?> encoderJpegEnArrierePlan(TrameCameraBrute trame) =>

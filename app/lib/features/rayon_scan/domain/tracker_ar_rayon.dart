@@ -369,6 +369,7 @@ class TrackerArRayon {
 
   /// Compensation de latence 3-DOF : translation + échelle cumulées depuis chaque capture IA en vol.
   final Map<int, ({double dx, double dy, double echelle})> _capturesEnVol = {};
+  final Map<int, Uint8List> _grillesCapture = {};
   final Set<int> _capturesComptees = {};
   final Set<int> _capturesRecalees = {};
   int _prochaineCaptureId = 1;
@@ -478,6 +479,7 @@ class TrackerArRayon {
     _gyroAngleYDepuisOptique = 0.0;
     _tramesSansContour = 0;
     _capturesEnVol.clear();
+    _grillesCapture.clear();
     _capturesComptees.clear();
     _capturesRecalees.clear();
     _zonesCouvertes.clear();
@@ -621,16 +623,13 @@ class TrackerArRayon {
               _fovVerticalEstime = (_fovVerticalEstime * 0.85 + fovObs * 0.15).clamp(0.70, 1.45);
             }
           }
-          // Applique la correction optique par rapport au gyroscope :
-          // - si le gyroscope est actif (mouvement suivi à 50 Hz), lissage doux (0.62) pour supprimer
-          //   tout micro-tremblement visuel ;
-          // - sinon (optique pur ou appareil sans gyro), correction complète immédiate.
+          // Applique 100 % de la correction optique résiduelle par rapport au gyroscope :
+          // le flux optique NCC voit la rotation ET la translation latérale (que le gyro ne voit pas).
           final corrDx = totalDx - _gyroDxDepuisOptique;
           final corrDy = totalDy - _gyroDyDepuisOptique;
-          final alpha = (_gyroDxDepuisOptique.abs() > 0.0005 || _gyroDyDepuisOptique.abs() > 0.0005) ? 0.62 : 1.0;
           // Lissage doux de l'échelle radiale (avancer / reculer devant le rayon : 3-DOF).
           final echelleLissee = 1.0 + (match.echelle - 1.0) * 0.55;
-          _appliquerTranslation(corrDx * alpha, corrDy * alpha, echelle: echelleLissee);
+          _appliquerTranslation(corrDx, corrDy, echelle: echelleLissee);
           vitesseNorm = math.sqrt(totalDx * totalDx + totalDy * totalDy) / dt;
         } else {
           _suiviValide = false;
@@ -718,6 +717,9 @@ class TrackerArRayon {
   int demarrerCaptureZone() {
     final id = _prochaineCaptureId++;
     _capturesEnVol[id] = (dx: 0.0, dy: 0.0, echelle: 1.0);
+    if (_precedente != null) {
+      _grillesCapture[id] = Uint8List.fromList(_precedente!);
+    }
     _debutStabilite = null;
     return id;
   }
@@ -725,6 +727,7 @@ class TrackerArRayon {
   /// Annule une capture en vol (en cas d'erreur réseau ou annulation).
   void annulerCaptureZone(int captureId) {
     _capturesEnVol.remove(captureId);
+    _grillesCapture.remove(captureId);
     _capturesComptees.remove(captureId);
     _capturesRecalees.remove(captureId);
   }
@@ -745,6 +748,7 @@ class TrackerArRayon {
     int? nbVinsRecus,
   }) {
     final delta = _deltaBorne(_capturesEnVol.remove(captureId));
+    _grillesCapture.remove(captureId);
     final aEteRecalee = _capturesRecalees.remove(captureId);
     _derniereFinCapture = DateTime.now();
     if (nbVinsRecus == 0 && masques.isEmpty) {
@@ -796,6 +800,7 @@ class TrackerArRayon {
     for (final b in nouvelles) {
       _ajouterOuFusionnerAncre(captureId, b, delta);
     }
+    _grillesCapture.remove(captureId);
     final aEteRecalee = _capturesRecalees.remove(captureId);
     _integrerMasques(captureId, masques, delta);
     if (nouvelles.isNotEmpty) {
@@ -830,10 +835,12 @@ class TrackerArRayon {
       if (a.zoneId == captureId) return false;
       final c = a.centre;
       final horsBande = c.dy < -0.15 || c.dy > 1.05 || c.dx < -0.35 || c.dx > 1.35;
+      final chevaucheNeuf = fraiches.any((f) => _iouAncres(a, f) >= 0.25);
       // Si cette capture a recalé toute une zone voisine (même étagère confirmée),
-      // on conserve les voisines non superposées et on ne balaie que celles hors bande.
+      // on conserve les voisines non superposées et on ne balaie que celles hors bande
+      // ou qui chevauchent directement une lecture fraîche (IoU ≥ 0,25).
       final recouverteParNeuf = !aEteRecalee && c.dx >= gx0 && c.dx <= gx1 && c.dy >= gy0 && c.dy <= gy1;
-      return horsBande || recouverteParNeuf;
+      return horsBande || recouverteParNeuf || chevaucheNeuf;
     });
   }
 
@@ -924,11 +931,38 @@ class TrackerArRayon {
     if (boxRaw == null) return;
     final box = TuileurPhotoRayon.serrerBoiteUneBouteille(boxRaw);
     final bSerree = b.copyWith(boite: box);
-    final ymin = _projeterCoord(box.ymin, delta.dy, delta.echelle);
-    final xmin = _projeterCoord(box.xmin, delta.dx, delta.echelle);
-    final ymax = _projeterCoord(box.ymax, delta.dy, delta.echelle);
-    final xmax = _projeterCoord(box.xmax, delta.dx, delta.echelle);
-    final tpl = _precedente != null ? extraireTemplateLabel(_precedente!, ymin, xmin, ymax, xmax) : null;
+    var ymin = _projeterCoord(box.ymin, delta.dy, delta.echelle);
+    var xmin = _projeterCoord(box.xmin, delta.dx, delta.echelle);
+    var ymax = _projeterCoord(box.ymax, delta.dy, delta.echelle);
+    var xmax = _projeterCoord(box.xmax, delta.dx, delta.echelle);
+    // Extrait le template depuis la grille exacte au départ de la capture (là où Gemini est pixel-exact),
+    // puis recale immédiatement la boîte sur la trame courante si la scène a glissé pendant la latence IA.
+    final grilleCap = captureId != 0 ? _grillesCapture[captureId] : null;
+    Float32List? tpl = grilleCap != null
+        ? extraireTemplateLabel(grilleCap, box.ymin, box.xmin, box.ymax, box.xmax)
+        : null;
+    if (tpl != null && _precedente != null && captureId != 0) {
+      final predCx = (((xmin + xmax) * 0.5) * grilleW).round();
+      final predCy = ((ymin + (ymax - ymin) * 0.56) * grilleH).round();
+      final snap = chercherTemplateLabel(
+        _precedente!,
+        tpl,
+        predX: predCx,
+        predY: predCy,
+        rx: 14,
+        ry: 10,
+      );
+      if (snap.zncc >= 0.72) {
+        final sdx = (snap.cx - predCx) / grilleW;
+        final sdy = (snap.cy - predCy) / grilleH;
+        ymin += sdy;
+        ymax += sdy;
+        xmin += sdx;
+        xmax += sdx;
+      }
+    } else if (tpl == null && _precedente != null) {
+      tpl = extraireTemplateLabel(_precedente!, ymin, xmin, ymax, xmax);
+    }
     final cand = AncreBouteilleAr(
       bouteille: bSerree,
       ymin: ymin,
@@ -1169,8 +1203,8 @@ class TrackerArRayon {
     return (cx: bx, cy: by, zncc: best);
   }
 
-  /// Affinage individuel par bouteille (`±7×5 px`, ZNCC ≥ 0,74) : annule la parallaxe perspective
-  /// et évince les ancres devenues obsolètes lorsque leur étiquette n'est plus là (`echecsTemplate >= 6`).
+  /// Affinage individuel par bouteille (`±7×5 px`, ZNCC ≥ 0,72) : annule la parallaxe perspective
+  /// et évince les ancres devenues obsolètes lorsque leur étiquette n'est plus là (`echecsTemplate >= 5`).
   Set<int> _affinerAncresParTemplates(
     Uint8List grille, {
     double vitesseNorm = 0.0,
@@ -1179,7 +1213,7 @@ class TrackerArRayon {
     final verrouillees = <int>{};
     final aEvincer = <int>[];
     var traitees = 0;
-    final peutVerifierAbsence = nettete >= seuilNetteteAr && vitesseNorm < 0.25;
+    final peutVerifierAbsence = nettete >= seuilNetteteAr && vitesseNorm < 0.18;
     for (var i = 0; i < _ancres.length && traitees < 10; i++) {
       final a = _ancres[i];
       if (!a.estVisible || a.templateLabel == null) continue;
@@ -1195,7 +1229,7 @@ class TrackerArRayon {
         rx: 7,
         ry: 5,
       );
-      if (res.zncc >= 0.74) {
+      if (res.zncc >= 0.72) {
         verrouillees.add(i);
         final dx = ((res.cx - predX) / grilleW) * 0.52;
         final dy = ((res.cy - predY) / grilleH) * 0.52;
@@ -1204,14 +1238,17 @@ class TrackerArRayon {
         } else if (a.echecsTemplate != 0) {
           _ancres[i] = a.avec(echecsTemplate: 0);
         }
-      } else if (peutVerifierAbsence &&
+      } else if (res.zncc < 0.55 &&
+          peutVerifierAbsence &&
           a.centre.dx >= 0.08 &&
           a.centre.dx <= 0.92 &&
           a.centre.dy >= 0.08 &&
           a.centre.dy <= 0.92) {
+        // Un reflet verre/LED (ZNCC 0,55..0,71) ne compte pas comme une absence :
+        // on n'évince que si l'étiquette a réellement disparu face à une caméra stable.
         final echecs = a.echecsTemplate + 1;
         _ancres[i] = a.avec(echecsTemplate: echecs);
-        if (echecs >= 6) {
+        if (echecs >= 5) {
           aEvincer.add(i);
         }
       }
@@ -1330,19 +1367,21 @@ class TrackerArRayon {
     }
   }
 
-  static bool _memeAncre(AncreBouteilleAr a, AncreBouteilleAr b) {
-    final dx = (a.centre.dx - b.centre.dx).abs();
-    final dy = (a.centre.dy - b.centre.dy).abs();
+  static double _iouAncres(AncreBouteilleAr a, AncreBouteilleAr b) {
     final ix0 = math.max(a.xmin, b.xmin);
     final iy0 = math.max(a.ymin, b.ymin);
     final ix1 = math.min(a.xmax, b.xmax);
     final iy1 = math.min(a.ymax, b.ymax);
-    var iou = 0.0;
-    if (ix1 > ix0 && iy1 > iy0) {
-      final inter = (ix1 - ix0) * (iy1 - iy0);
-      final union = a.largeur * a.hauteur + b.largeur * b.hauteur - inter;
-      if (union > 0) iou = inter / union;
-    }
+    if (ix1 <= ix0 || iy1 <= iy0) return 0.0;
+    final inter = (ix1 - ix0) * (iy1 - iy0);
+    final union = a.largeur * a.hauteur + b.largeur * b.hauteur - inter;
+    return union > 0 ? inter / union : 0.0;
+  }
+
+  static bool _memeAncre(AncreBouteilleAr a, AncreBouteilleAr b) {
+    final dx = (a.centre.dx - b.centre.dx).abs();
+    final dy = (a.centre.dy - b.centre.dy).abs();
+    final iou = _iouAncres(a, b);
     // Même capture IA : ne jamais fusionner deux bouteilles voisines ni deux « Bandol » distincts côte à côte.
     if (a.zoneId == b.zoneId && a.zoneId != 0) {
       return iou >= 0.55;
@@ -1354,11 +1393,22 @@ class TrackerArRayon {
     if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.90 && dy <= 0.75) {
       return true;
     }
+    // Tolère une erreur OCR de millésime entre deux scans distincts si les ancres sont proches.
+    if (_memeIdentiteVin(a.bouteille, b.bouteille, ignorerMillesime: true) && dx <= 0.35 && dy <= 0.30) {
+      return true;
+    }
     return false;
   }
 
-  static bool _memeIdentiteVin(BouteilleEnRayon a, BouteilleEnRayon b) {
-    if (a.vin.vintage != null && b.vin.vintage != null && a.vin.vintage != b.vin.vintage) {
+  static bool _memeIdentiteVin(
+    BouteilleEnRayon a,
+    BouteilleEnRayon b, {
+    bool ignorerMillesime = false,
+  }) {
+    if (!ignorerMillesime &&
+        a.vin.vintage != null &&
+        b.vin.vintage != null &&
+        a.vin.vintage != b.vin.vintage) {
       return false;
     }
     // Ne jamais fusionner deux couleurs différentes d'une même cuvée côte à côte (ex. Rosé + Blanc).

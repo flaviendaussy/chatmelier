@@ -184,6 +184,107 @@ void main() {
         'Bandol',
       ]);
     });
+
+    test('translation latérale pure : correction optique intégrale (alpha = 1.0) sans retard', () {
+      final tracker = TrackerArRayon();
+      final g1 = _grilleTexturee(seed: 3);
+      // Crée g2 décalée de -6 px horizontalement par rapport à g1 (la caméra a glissé à droite).
+      const shiftX = -6;
+      final g2 = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
+      for (var y = 0; y < TrackerArRayon.grilleH; y++) {
+        for (var x = 0; x < TrackerArRayon.grilleW; x++) {
+          final sx = (x - shiftX).clamp(0, TrackerArRayon.grilleW - 1);
+          g2[y * TrackerArRayon.grilleW + x] = g1[y * TrackerArRayon.grilleW + sx];
+        }
+      }
+      final t0 = DateTime(2026, 12, 29, 13, 0, 0);
+      tracker.traiterTrameOptique(g1, t0);
+      final c1 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c1, [
+        _vin(id: 'lat', nom: 'Bandol', xmin: 0.40, xmax: 0.58, ymin: 0.25, ymax: 0.65),
+      ]);
+      final xAvant = tracker.ancres.first.centre.dx;
+      tracker.traiterTrameOptique(g2, t0.add(const Duration(milliseconds: 67)));
+      final xApres = tracker.ancres.first.centre.dx;
+      expect(xApres - xAvant, closeTo(shiftX / TrackerArRayon.grilleW, 0.015));
+    });
+
+    test('snap template immédiat sur la grille capturée au départ d’une requête IA en vol', () {
+      final tracker = TrackerArRayon();
+      final g1 = _grilleTexturee(seed: 7);
+      // Glisse g2 de +8 px horizontalement et -4 px verticalement pendant la latence IA.
+      const shiftX = 8;
+      const shiftY = -4;
+      final g2 = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
+      for (var y = 0; y < TrackerArRayon.grilleH; y++) {
+        final sy = (y - shiftY).clamp(0, TrackerArRayon.grilleH - 1);
+        for (var x = 0; x < TrackerArRayon.grilleW; x++) {
+          final sx = (x - shiftX).clamp(0, TrackerArRayon.grilleW - 1);
+          g2[y * TrackerArRayon.grilleW + x] = g1[sy * TrackerArRayon.grilleW + sx];
+        }
+      }
+      final t0 = DateTime(2026, 12, 29, 13, 1, 0);
+      tracker.traiterTrameOptique(g1, t0);
+      final c1 = tracker.demarrerCaptureZone();
+      // La trame courante avance à g2 (le template de g1 reste mémorisé dans _grillesCapture[c1]).
+      tracker.traiterTrameOptique(g2, t0.add(const Duration(milliseconds: 100)));
+      // La réponse IA renvoie la boîte dans le repère de g1.
+      tracker.integrerResultatCapture(c1, [
+        _vin(id: 'snap1', nom: 'Pur Ju', xmin: 0.35, xmax: 0.53, ymin: 0.25, ymax: 0.65),
+      ]);
+      expect(tracker.ancres.length, 1);
+      final a = tracker.ancres.first;
+      expect(a.templateLabel, isNotNull);
+      // La position finale doit suivre le glissement réel de g1 vers g2.
+      expect(a.centre.dx, closeTo(0.44 + shiftX / TrackerArRayon.grilleW, 0.02));
+      expect(a.centre.dy, closeTo(0.25 + 0.40 * 0.45 + shiftY / TrackerArRayon.grilleH, 0.025));
+    });
+
+    test('dédup inter-scans tolère un millésime OCR différent proche sans fusionner deux voisins de même scan', () {
+      final tracker = TrackerArRayon();
+      BouteilleEnRayon vinMill({
+        required String id,
+        required String nom,
+        required int millesime,
+        required double xmin,
+        required double xmax,
+        String producteur = 'Domaine Thevenot Le Brun',
+      }) =>
+          BouteilleEnRayon(
+            vin: MenuWine(
+              id: id,
+              name: nom,
+              producer: producteur,
+              vintage: millesime,
+              wineType: 'white',
+              bottlePrice: 16.0,
+              devise: 'GBP',
+            ),
+            photoIndex: 0,
+            boite: BoiteBouteille(ymin: 0.26, xmin: xmin, ymax: 0.64, xmax: xmax),
+          );
+
+      // Deux bouteilles distinctes dans la MÊME capture avec millésime différent restent séparées.
+      final c1 = tracker.demarrerCaptureZone();
+      tracker.integrerResultatCapture(c1, [
+        vinMill(id: 'a1', nom: "Perles d'Or", millesime: 2020, xmin: 0.20, xmax: 0.36),
+        vinMill(id: 'a2', nom: "Perles d'Or", millesime: 2022, xmin: 0.42, xmax: 0.58),
+      ]);
+      expect(tracker.ancres.length, 2);
+
+      // Nouveau scan proche avec millésime OCR erroné (2020 ↔ 2022) : fusionne sur l'ancre proche.
+      final tracker2 = TrackerArRayon();
+      final s1 = tracker2.demarrerCaptureZone();
+      tracker2.integrerResultatCapture(s1, [
+        vinMill(id: 'p1', nom: "Perles d'Or", millesime: 2020, xmin: 0.45, xmax: 0.61),
+      ]);
+      final s2 = tracker2.demarrerCaptureZone();
+      tracker2.integrerResultatCapture(s2, [
+        vinMill(id: 'p2', nom: "Perles d'Or", millesime: 2022, xmin: 0.52, xmax: 0.68),
+      ]);
+      expect(tracker2.ancres.length, 1);
+      expect(tracker2.ancres.first.bouteille.vin.vintage, 2022);
+    });
   });
 
   group('RayonAugmenteScreen — panorama assemblé (Balayage)', () {

@@ -624,7 +624,7 @@ Do not add any other key.`
 function consigneRayonAr(): string {
   return `You are Chatmelier reading a live-AR viewfinder snapshot of wine bottles on a shelf.
 Be ULTRA-FAST and ACCURATE: scan left-to-right every readable distinct bottle in view (merge identical side-by-side facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
-COLOR & IDENTITY RULE: Never invent a producer from a monogram (omit "p" if unsure). Verify wine color "t" carefully from printed words/grapes (Blanc/Aligoté/Alvarinho/Chardonnay->"w", Rosé->"p", Rouge/Gamay/Pinot Noir/Syrah->"r", Brut/Champagne/Crémant->"s"), liquid tint, and cuvée identity — never assume white just from a white label or red just from dark glass.
+COLOR & IDENTITY RULE: Never invent a producer from a monogram or substitute a famous producer (e.g. Tempier, Pibarnon) when the printed text is partial or differs (omit "p" if unsure). NEVER guess or hallucinate a vintage: omit "y" unless all 4 digits are clearly legible on the label. Verify wine color "t" carefully from printed words/grapes (Blanc/Aligoté/Alvarinho/Chardonnay->"w", Rosé->"p", Rouge/Gamay/Pinot Noir/Syrah->"r", Brut/Champagne/Crémant->"s"), liquid tint, and cuvée identity — never assume white just from a white label or red just from dark glass.
 SPEED RULE (STRICT): OMIT every optional key whose value is null, 0, empty, or "fc": 1. Never output null fields or prose keys.
 Return STRICTLY compact JSON (ALWAYS emit "c" FIRST before "v"):
 {"c": ISO 4217 currency ("EUR","GBP","USD"...), "v": [

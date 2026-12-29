@@ -215,6 +215,29 @@ class BoiteNoireAr {
     });
   }
 
+  /// Enregistre le résultat compact d'une passe OCR native (ML Kit / Vision) pour le diagnostic hors-ligne.
+  void noterOcrLocal({
+    required int nbLignes,
+    required int dureeMs,
+    required int nbMatchs,
+    List<String> extraits = const [],
+    int? tMs,
+  }) {
+    if (!_active) return;
+    final courts = [
+      for (final s in extraits.take(8))
+        if (s.trim().isNotEmpty) (s.trim().length > 40 ? s.trim().substring(0, 40) : s.trim()),
+    ];
+    _log({
+      't_ms': tMs ?? _tMs(),
+      'type': 'ocr_local',
+      'nb_lignes': nbLignes,
+      'duree_ms': dureeMs,
+      'nb_matchs': nbMatchs,
+      if (courts.isNotEmpty) 'extraits': courts,
+    });
+  }
+
   void noterVinFlux({
     required int captureId,
     required BouteilleEnRayon bouteille,

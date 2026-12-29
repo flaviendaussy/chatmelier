@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/cache_collectif_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
+import 'package:chatmelier/features/rayon_scan/domain/boite_noire_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
 import 'package:chatmelier/features/rayon_scan/domain/empreinte_etiquette.dart';
 import 'package:chatmelier/features/rayon_scan/domain/encodeur_trame_camera.dart';
@@ -350,6 +352,93 @@ void main() {
       expect(tracker.ancres.first.bouteille.vin.name, 'Château La Rouvière');
       expect(tracker.ancres.first.bouteille.vin.producer, 'Domaines Bunan');
       expect(tracker.ancres.first.bouteille.vin.bottlePrice, 24.0);
+    });
+  });
+
+  group('V12 Correctif M&S — élagage hors-champ, éviction sans template, télémétrie OCR et résolution adaptative', () {
+    test('traiterTrameOptique élague immédiatement une ancre partie loin hors-champ (y = -0.65)', () {
+      final tracker = TrackerArRayon();
+      tracker.restaurerEtatInitialPourRejeu(
+        ancres: const [
+          AncreBouteilleAr(
+            bouteille: BouteilleEnRayon(
+              vin: MenuWine(id: 'off', name: 'Fantôme', producer: 'Domaine Test', wineType: 'red'),
+            ),
+            ymin: -0.80,
+            xmin: 0.25,
+            ymax: -0.45,
+            xmax: 0.42,
+            zoneId: 0,
+          ),
+        ],
+      );
+      expect(tracker.ancres.length, 1);
+      final grille = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
+      tracker.traiterTrameOptique(grille, DateTime(2026, 12, 29, 14, 35, 0));
+      expect(tracker.ancres, isEmpty);
+    });
+
+    test('une ancre visible sans templateLabel sur scène vide (sans contour) est évincée après 6 vérifications', () {
+      final tracker = TrackerArRayon();
+      tracker.restaurerEtatInitialPourRejeu(
+        ancres: const [
+          AncreBouteilleAr(
+            bouteille: BouteilleEnRayon(
+              vin: MenuWine(id: 'notpl', name: 'Fantôme Sans Template', producer: 'Domaine Test', wineType: 'red'),
+            ),
+            ymin: 0.25,
+            xmin: 0.43,
+            ymax: 0.65,
+            xmax: 0.58,
+            zoneId: 0,
+          ),
+        ],
+      );
+      // Scène nette avec texture non périodique sur les deux colonnes latérales (col 32 et col 88 → 6 inliers NCC)
+      // et zone centrale totalement vide (x = 44..74 = 0.37..0.62) autour de l'ancre sans template.
+      final g = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH)..fillRange(0, TrackerArRayon.grilleW * TrackerArRayon.grilleH, 120);
+      for (var y = 10; y < TrackerArRayon.grilleH - 10; y++) {
+        for (var x = 6; x < TrackerArRayon.grilleW - 6; x++) {
+          if (x >= 44 && x <= 74) continue;
+          g[y * TrackerArRayon.grilleW + x] = ((x * 17 + y * 31 + (x * y) ~/ 5) % 256);
+        }
+      }
+      final t0 = DateTime(2026, 12, 29, 14, 36, 0);
+      tracker.traiterTrameOptique(g, t0);
+      expect(tracker.ancres.length, 1);
+      for (var i = 1; i <= 14; i++) {
+        tracker.traiterTrameOptique(g, t0.add(Duration(milliseconds: i * 100)));
+      }
+      expect(tracker.ancres, isEmpty);
+    });
+
+    test('BoiteNoireAr.noterOcrLocal est sérialisé dans le zip V2 (type == ocr_local)', () {
+      final bn = BoiteNoireAr();
+      bn.demarrer(screenW: 450, screenH: 1000);
+      bn.noterOcrLocal(
+        nbLignes: 3,
+        dureeMs: 28,
+        nbMatchs: 1,
+        extraits: const ['CHATEAU LA ROUVIERE', 'BANDOL 2024', '£24.00'],
+        tMs: 500,
+      );
+      final archive = ZipDecoder().decodeBytes(bn.encoderArchiveBytes());
+      final telFile = archive.files.firstWhere((f) => f.name == 'telemetry.json');
+      final tel = jsonDecode(utf8.decode(telFile.content as List<int>)) as Map<String, dynamic>;
+      final evts = (tel['evenements'] as List).cast<Map>();
+      final ocrEvt = evts.firstWhere((e) => e['type'] == 'ocr_local');
+      expect(ocrEvt['nb_lignes'], 3);
+      expect(ocrEvt['duree_ms'], 28);
+      expect(ocrEvt['nb_matchs'], 1);
+      expect(ocrEvt['extraits'], ['CHATEAU LA ROUVIERE', 'BANDOL 2024', '£24.00']);
+      bn.annuler();
+    });
+
+    test('résolution adaptative 4G : 800 px nominal et 640 px réseau lent', () {
+      expect(EncodeurTrameCamera.dimensionMaxAr, 800);
+      expect(EncodeurTrameCamera.qualiteJpegAr, 72);
+      expect(EncodeurTrameCamera.dimensionMaxArReseauLent, 640);
+      expect(EncodeurTrameCamera.qualiteJpegArReseauLent, 66);
     });
   });
 }

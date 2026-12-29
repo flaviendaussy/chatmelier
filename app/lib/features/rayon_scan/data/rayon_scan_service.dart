@@ -955,6 +955,7 @@ class RayonScanService {
     final token = client.auth.currentSession?.accessToken;
     final transport = http.Client();
     var aEmis = false;
+    var reponseNonSse = false;
     var nbVinsEmis = 0;
     int? premierVinClientMs;
     String? devise;
@@ -983,7 +984,7 @@ class RayonScanService {
         ],
       });
 
-      final rep = await transport.send(req).timeout(const Duration(seconds: 30));
+      final rep = await transport.send(req).timeout(const Duration(seconds: 9));
       if (rep.statusCode == 429) {
         final corpsErr = await rep.stream.bytesToString();
         final j = _jsonOuNull(corpsErr);
@@ -994,11 +995,17 @@ class RayonScanService {
       }
       final ct = rep.headers['content-type'] ?? '';
       if (rep.statusCode != 200 || !ct.contains('text/event-stream')) {
+        reponseNonSse = true;
         throw http.ClientException('SSE AR indisponible (${rep.statusCode})');
       }
 
       var tampon = '';
-      await for (final morceau in rep.stream.transform(utf8.decoder)) {
+      final flux = rep.stream.transform(utf8.decoder).timeout(const Duration(seconds: 7));
+      await for (final morceau in flux) {
+        if (DateTime.now().difference(debut).inSeconds >= 16) {
+          if (aEmis) break;
+          throw TimeoutException('Flux SSE AR trop lent');
+        }
         tampon += morceau;
         final lignes = tampon.split('\n');
         tampon = lignes.removeLast();
@@ -1079,7 +1086,13 @@ class RayonScanService {
         );
         return;
       }
-      AppLogger.info('RAYON_AR_SSE', 'Repli AR classique : $e');
+      if (!reponseNonSse) {
+        // Ne jamais relancer un second appel de 35 s sur timeout / coupure 4G (gel de 65 s en magasin).
+        AppLogger.info('RAYON_AR_SSE', 'Arrêt rapide flux AR : $e');
+        throw ErreurDite(tr('Réseau trop lent ou instable pour la Loupe AR.',
+            'Network too slow or unstable for Live AR Loupe.'));
+      }
+      AppLogger.info('RAYON_AR_SSE', 'Repli AR classique (non-SSE) : $e');
       final res = await analyserZoneAr(
         rawBytes: jpeg,
         languageCode: languageCode,

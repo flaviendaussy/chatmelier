@@ -699,6 +699,10 @@ class TrackerArRayon {
         : (maintenant.difference(_debutStabilite!).inMilliseconds / dureeStabiliteRequise.inMilliseconds)
             .clamp(0.0, 1.0);
 
+    if (_ancres.isNotEmpty || _masques.isNotEmpty) {
+      _elaguerHorsChamp();
+    }
+
     return EtatSuiviAr(
       suiviValide: _suiviValide,
       inliers: _derniersInliers,
@@ -1239,7 +1243,22 @@ class TrackerArRayon {
     final peutVerifierAbsence = nettete >= seuilNetteteAr && vitesseNorm < 0.18;
     for (var i = 0; i < _ancres.length && traitees < 10; i++) {
       final a = _ancres[i];
-      if (!a.estVisible || a.templateLabel == null) continue;
+      if (!a.estVisible) continue;
+      if (a.templateLabel == null) {
+        if (!peutVerifierAbsence) continue;
+        traitees++;
+        final aContourProche = _derniersContours.any(
+          (c) => (c.centre.dx - a.centre.dx).abs() <= 0.08 && (c.centre.dy - a.centre.dy).abs() <= 0.14,
+        );
+        if (aContourProche) {
+          if (a.echecsTemplate != 0) _ancres[i] = a.avec(echecsTemplate: 0);
+        } else {
+          final echecs = a.echecsTemplate + 1;
+          _ancres[i] = a.avec(echecsTemplate: echecs);
+          if (echecs >= 6) aEvincer.add(i);
+        }
+        continue;
+      }
       traitees++;
       final c = a.centreEtiquette;
       final predX = (c.dx * grilleW).round();
@@ -1261,12 +1280,7 @@ class TrackerArRayon {
         } else if (a.echecsTemplate != 0) {
           _ancres[i] = a.avec(echecsTemplate: 0);
         }
-      } else if (res.zncc < 0.55 &&
-          peutVerifierAbsence &&
-          a.centre.dx >= 0.08 &&
-          a.centre.dx <= 0.92 &&
-          a.centre.dy >= 0.08 &&
-          a.centre.dy <= 0.92) {
+      } else if (res.zncc < 0.55 && peutVerifierAbsence) {
         // Un reflet verre/LED (ZNCC 0,55..0,71) ne compte pas comme une absence :
         // on n'évince que si l'étiquette a réellement disparu face à une caméra stable.
         final echecs = a.echecsTemplate + 1;

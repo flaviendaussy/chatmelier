@@ -54,10 +54,14 @@ class TrameCameraBrute {
 class EncodeurTrameCamera {
   EncodeurTrameCamera._();
 
-  /// 1024 px / q=78 : +82 % de pixels sur les étiquettes pour réduire les fautes OCR (ex. Menade /
-  /// La Rouvière) tout en restant autour de ~80–110 Ko par zone AR.
-  static const int dimensionMaxAr = 1024;
-  static const int qualiteJpegAr = 78;
+  /// 800 px / q=72 : ~50–65 Ko (3× plus léger que 1024/q78 sur 4G en supermarché),
+  /// tout en gardant les étiquettes nettes pour Gemini et l'OCR natif parallèle.
+  static const int dimensionMaxAr = 800;
+  static const int qualiteJpegAr = 72;
+
+  /// Repli adaptatif automatique lorsque la 4G intérieure est lente (~30 Ko).
+  static const int dimensionMaxArReseauLent = 640;
+  static const int qualiteJpegArReseauLent = 66;
 
   /// Encode [trame] hors du fil principal (retourne `null` si le format n'est pas exploitable).
   static Future<Uint8List?> encoderJpegEnArrierePlan(TrameCameraBrute trame) =>

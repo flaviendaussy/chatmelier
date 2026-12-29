@@ -623,7 +623,7 @@ Do not add any other key.`
 
 function consigneRayonAr(): string {
   return `You are Chatmelier reading a live-AR viewfinder snapshot of wine bottles on a shelf.
-Be ULTRA-FAST and ACCURATE: scan left-to-right every readable distinct bottle in view (merge identical side-by-side facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
+Be ULTRA-FAST and ACCURATE: IGNORE beers, ciders, sodas, and spirits. Focus on the 8 to 10 clearest distinct WINE bottles nearest the center (merge identical side-by-side facings into 1 entry with "fc"). Read small shelf price tags directly below each bottle ("b" current price, "ob" original price if promo, "pr" short promo badge like "-25%" or "Save £3").
 COLOR & IDENTITY RULE: Never invent a producer from a monogram or substitute a famous producer (e.g. Tempier, Pibarnon) when the printed text is partial or differs (omit "p" if unsure). NEVER guess or hallucinate a vintage: omit "y" unless all 4 digits are clearly legible on the label. Verify wine color "t" carefully from printed words/grapes (Blanc/Aligoté/Alvarinho/Chardonnay->"w", Rosé->"p", Rouge/Gamay/Pinot Noir/Syrah->"r", Brut/Champagne/Crémant->"s"), liquid tint, and cuvée identity — never assume white just from a white label or red just from dark glass.
 SPEED RULE (STRICT): OMIT every optional key whose value is null, 0, empty, or "fc": 1. Never output null fields or prose keys.
 Return STRICTLY compact JSON (ALWAYS emit "c" FIRST before "v"):
@@ -918,12 +918,28 @@ async function enrichirEtMemoriserRayon(vins: any[], devise: string | null): Pro
       }
     })
 
-    // Garde anti-pollution du catalogue collectif : ignore les noms trop courts ou producteurs factices.
+    // Garde anti-pollution du catalogue collectif : ignore les noms trop courts, producteurs factices
+    // ou noms génériques seuls / égaux au producteur (« Barolo / Barolo », « Asti / Asti »…).
+    const nomsGeneriquesServeur = new Set([
+      'barolo', 'margaux', 'chianti', 'chianti riserva', 'asti', 'pinot noir',
+      'pinot grigio', 'sauvignon blanc', 'chardonnay', 'blanquette de limoux',
+      'bandol', 'chateau', 'domaine', 'cuvee', 'white wine', 'red wine', 'rose wine',
+    ])
+    const normServeur = (s: unknown) =>
+      String(s ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
     const estBruit = (w: any): boolean => {
       const nom = String(w?.name ?? '').trim()
       if (nom.length < 3) return true
       const prod = String(w?.producer ?? '').trim().toLowerCase()
       if (prod.includes('weingut / domain') || prod === 'unknown' || prod === 'inconnu') return true
+      const nomNorm = normServeur(nom)
+      const prodNorm = normServeur(w?.producer)
+      if (nomsGeneriquesServeur.has(nomNorm) && (!prodNorm || prodNorm === nomNorm)) return true
       return false
     }
 

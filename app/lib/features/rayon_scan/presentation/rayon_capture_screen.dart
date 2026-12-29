@@ -134,7 +134,6 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   ({double y0, double y1})? _bandeDernierClicheAr;
   TrameCameraBrute? _derniereTrameAr;
   DateTime _derniereMajTrameAr = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime _dernierEssaiCacheAr = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _dernierEssaiOcrAr = DateTime.fromMillisecondsSinceEpoch(0);
   bool _ocrEnCours = false;
   List<LigneOcrAr> _dernieresLignesOcrAr = const <LigneOcrAr>[];
@@ -513,56 +512,11 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       _boiteNoire.noterGrilleOptique(grille);
     }
     final etat = _trackerAr.traiterTrameOptique(grille, maintenant);
-
-    // V6 : Verrouillage instantané (< 3 ms, 0 € IA, hors-ligne possible) via le cache visuel collectif
-    // sur les contours de bouteilles physiques non encore ancrés !
-    var etatActuel = etat;
-    if (etat.suiviValide &&
-        etat.nettete >= TrackerArRayon.seuilNetteteAr &&
-        etat.nbBouteillesNonAncrees > 0 &&
-        maintenant.difference(_dernierEssaiCacheAr).inMilliseconds >= 380) {
-      final cache = ref.read(cacheCollectifRayonProvider);
-      if (cache.estPret) {
-        _dernierEssaiCacheAr = maintenant;
-        final trameCache = _copierTrameCamera(image);
-        if (trameCache != null) {
-          final reconnues = cache.reconnaitreDepuisTrame(
-            trameCache,
-            etat.contoursDetectes,
-            _trackerAr.ancres,
-          );
-          if (reconnues.isNotEmpty) {
-            final enrichies = _enrichirLocalement(reconnues, devise: _deviseAr);
-            var nbAjoutees = 0;
-            for (final b in enrichies) {
-              if (_trackerAr.integrerAncreCacheLocal(b)) nbAjoutees++;
-            }
-            if (nbAjoutees > 0) {
-              HapticFeedback.selectionClick();
-              _boiteNoire.noterCacheHit(
-                nbHits: nbAjoutees,
-                noms: [for (final b in enrichies) b.vin.name],
-                bouteilles: enrichies,
-              );
-              etatActuel = EtatSuiviAr(
-                suiviValide: etat.suiviValide,
-                inliers: etat.inliers,
-                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-                estStable: etat.estStable,
-                progressionStabilite: etat.progressionStabilite,
-                nettete: etat.nettete,
-                ancres: _trackerAr.ancres,
-                contoursDetectes: _trackerAr.derniersContours,
-                nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
-              );
-            }
-          }
-        }
-      }
-    }
+    final etatActuel = etat;
 
     // V11 : Passe OCR native non-bloquante (~25–40 ms hors-ligne, 0 € IA) toutes les 650 ms :
-    // croise le texte lu sur les étiquettes avec Cave/Journal → Cache collectif → Base embarquée.
+    // croise le texte lu sur les étiquettes avec Cave/Journal → Cache collectif fiable → Base embarquée.
+    // (Le cache couleur 4×4 autonome a été coupé car il hallucinait sur des chips/Prosecco.)
     if (etatActuel.suiviValide &&
         etatActuel.nettete >= TrackerArRayon.seuilNetteteAr &&
         etatActuel.nbBouteillesNonAncrees > 0 &&
@@ -575,12 +529,17 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         final contoursSnap = etatActuel.contoursDetectes;
         unawaited(() async {
           try {
+            final swOcr = Stopwatch()..start();
             final jpg = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcr);
             if (jpg == null || jpg.isEmpty || !mounted || _mode != ModeCaptureRayon.loupeAr) return;
             final lignes = await ref.read(ocrArServiceProvider).reconnaitreTexte(jpg);
+            swOcr.stop();
             if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
             _dernieresLignesOcrAr = lignes;
-            if (lignes.isEmpty) return;
+            if (lignes.isEmpty) {
+              _boiteNoire.noterOcrLocal(nbLignes: 0, dureeMs: swOcr.elapsedMilliseconds, nbMatchs: 0);
+              return;
+            }
             final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
             final entreesCache = ref.read(cacheCollectifRayonProvider).entreesFiables;
             final reconnues = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
@@ -590,31 +549,38 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               contexteCave: contexteCave,
               entreesCache: entreesCache,
             );
-            if (reconnues.isEmpty) return;
-            final enrichies = _enrichirLocalement(reconnues, devise: _deviseAr);
             var nbAjoutees = 0;
-            for (final b in enrichies) {
-              if (_trackerAr.integrerAncreCacheLocal(b)) nbAjoutees++;
+            if (reconnues.isNotEmpty) {
+              final enrichies = _enrichirLocalement(reconnues, devise: _deviseAr);
+              for (final b in enrichies) {
+                if (_trackerAr.integrerAncreCacheLocal(b)) nbAjoutees++;
+              }
+              if (nbAjoutees > 0 && mounted) {
+                HapticFeedback.selectionClick();
+                _boiteNoire.noterCacheHit(
+                  nbHits: nbAjoutees,
+                  noms: [for (final b in enrichies) b.vin.name],
+                  bouteilles: enrichies,
+                );
+                _etatAr = EtatSuiviAr(
+                  suiviValide: _etatAr.suiviValide,
+                  inliers: _etatAr.inliers,
+                  zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                  estStable: _etatAr.estStable,
+                  progressionStabilite: _etatAr.progressionStabilite,
+                  nettete: _etatAr.nettete,
+                  ancres: _trackerAr.ancres,
+                  contoursDetectes: _trackerAr.derniersContours,
+                  nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+                );
+              }
             }
-            if (nbAjoutees > 0 && mounted) {
-              HapticFeedback.selectionClick();
-              _boiteNoire.noterCacheHit(
-                nbHits: nbAjoutees,
-                noms: [for (final b in enrichies) b.vin.name],
-                bouteilles: enrichies,
-              );
-              _etatAr = EtatSuiviAr(
-                suiviValide: _etatAr.suiviValide,
-                inliers: _etatAr.inliers,
-                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-                estStable: _etatAr.estStable,
-                progressionStabilite: _etatAr.progressionStabilite,
-                nettete: _etatAr.nettete,
-                ancres: _trackerAr.ancres,
-                contoursDetectes: _trackerAr.derniersContours,
-                nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
-              );
-            }
+            _boiteNoire.noterOcrLocal(
+              nbLignes: lignes.length,
+              dureeMs: swOcr.elapsedMilliseconds,
+              nbMatchs: nbAjoutees,
+              extraits: [for (final l in lignes) l.texte],
+            );
           } catch (_) {
             // OCR local optionnel : ne doit jamais perturber le flux caméra AR.
           } finally {
@@ -710,7 +676,13 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       _captureManuelleArDemandee = false;
       // Snapshot immédiat des plans RAM de la trame live → encodage JPEG 800 px en isolat
       // SANS jamais couper le flux caméra ni appeler takePicture() (zéro coupure vidéo !).
-      final trame = _copierTrameCamera(image);
+      final dimCap = _reseauLentAr
+          ? EncodeurTrameCamera.dimensionMaxArReseauLent
+          : EncodeurTrameCamera.dimensionMaxAr;
+      final qualCap = _reseauLentAr
+          ? EncodeurTrameCamera.qualiteJpegArReseauLent
+          : EncodeurTrameCamera.qualiteJpegAr;
+      final trame = _copierTrameCamera(image, dimensionMax: dimCap, qualiteJpeg: qualCap);
       _derniereTrameAr = trame;
       _derniereMajTrameAr = maintenant;
       unawaited(_capturerEtAnalyserZoneAr(trameInstant: trame));
@@ -820,6 +792,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     final trameBase = trameInstant ?? _derniereTrameAr;
     // Recadrage vertical intelligent autour des rangées détectées (+50 % netteté utile dans 1 tuile 760 px !)
     final bandeActive = DetecteurContoursBouteilles.calculerRecadrageVerticalActif(_trackerAr.derniersContours);
+    final dimCible = _reseauLentAr
+        ? EncodeurTrameCamera.dimensionMaxArReseauLent
+        : EncodeurTrameCamera.dimensionMaxAr;
+    final qualCible = _reseauLentAr
+        ? EncodeurTrameCamera.qualiteJpegArReseauLent
+        : EncodeurTrameCamera.qualiteJpegAr;
     final trame = (trameBase != null && bandeActive != null)
         ? TrameCameraBrute(
             largeur: trameBase.largeur,
@@ -834,12 +812,29 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             plan2: trameBase.plan2,
             bytesPerRow2: trameBase.bytesPerRow2,
             pixelStride2: trameBase.pixelStride2,
-            dimensionMax: trameBase.dimensionMax,
-            qualiteJpeg: trameBase.qualiteJpeg,
+            dimensionMax: dimCible,
+            qualiteJpeg: qualCible,
             cropY0: bandeActive.y0,
             cropY1: bandeActive.y1,
           )
-        : trameBase;
+        : (trameBase != null && _reseauLentAr
+            ? TrameCameraBrute(
+                largeur: trameBase.largeur,
+                hauteur: trameBase.hauteur,
+                estBgra: trameBase.estBgra,
+                rotationDegres: trameBase.rotationDegres,
+                plan0: trameBase.plan0,
+                bytesPerRow0: trameBase.bytesPerRow0,
+                plan1: trameBase.plan1,
+                bytesPerRow1: trameBase.bytesPerRow1,
+                pixelStride1: trameBase.pixelStride1,
+                plan2: trameBase.plan2,
+                bytesPerRow2: trameBase.bytesPerRow2,
+                pixelStride2: trameBase.pixelStride2,
+                dimensionMax: dimCible,
+                qualiteJpeg: qualCible,
+              )
+            : trameBase);
     final bandeEnvoyee = (trameBase != null && bandeActive != null) ? bandeActive : null;
 
     // 1. Chemin ultra-fluide : encodage direct de la trame RAM dans un isolat (0 coupure flux vidéo).
@@ -1025,7 +1020,11 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               );
               setState(() {
                 _analyseZoneArEnCours = false;
-                _reseauLentAr = evt.dureeMs >= 9500;
+                if (evt.dureeMs >= 5500) {
+                  _reseauLentAr = true;
+                } else if (evt.dureeMs < 4500) {
+                  _reseauLentAr = false;
+                }
               });
               if (!completer.isCompleted) completer.complete();
             }
@@ -1033,7 +1032,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         },
         onError: (Object err) {
           _trackerAr.annulerCaptureZone(captureId);
-          _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 5));
+          _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
           _boiteNoire.noterScanIa(captureId: captureId, phase: 'erreur', dureeMs: dernierMs, erreur: '$err');
           if (mounted) {
             setState(() {
@@ -1064,7 +1063,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       await completer.future;
     } catch (e) {
       _trackerAr.annulerCaptureZone(captureId);
-      _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 5));
+      _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
       if (mounted) {
         setState(() {
           _analyseZoneArEnCours = false;

@@ -11,9 +11,11 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/providers/auth_provider.dart';
+import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/services/fonctions_ia.dart' show LimiteIaAtteinte;
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/currency_helper.dart';
@@ -860,16 +862,61 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       final zip = await _boiteNoire.arreterEtExporterZip();
       if (mounted) setState(() => _secondesRec = 0);
       if (zip != null && mounted) {
+        var envoye = false;
+        var tailleMo = '0.0';
         try {
-          await Share.shareXFiles(
-            [XFile(zip.path)],
-            subject: 'Chatmelier AR debug',
-          );
+          final octets = await zip.readAsBytes();
+          tailleMo = (octets.length / (1024 * 1024)).toStringAsFixed(1);
+          final client = ref.read(supabaseProvider);
+          final user = client.auth.currentUser;
+          if (user != null && octets.isNotEmpty && octets.length <= 50 * 1024 * 1024) {
+            final nomFichier = zip.uri.pathSegments.isNotEmpty
+                ? zip.uri.pathSegments.last
+                : 'ar_debug_${DateTime.now().millisecondsSinceEpoch}.zip';
+            final cheminDistant = '${user.id}/$nomFichier';
+            await client.storage
+                .from('ar-debug-sessions')
+                .uploadBinary(
+                  cheminDistant,
+                  octets,
+                  fileOptions: const FileOptions(contentType: 'application/zip', upsert: true),
+                )
+                .timeout(const Duration(seconds: 30));
+            envoye = true;
+          }
         } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Export boîte noire : ${zip.path} ($e)')),
+          AppLogger.info('AR_DEBUG_UPLOAD', 'Envoi Supabase différé, repli partage : $e');
+        }
+        if (!mounted) return;
+        if (envoye) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 5),
+              content: Text(tr(
+                'Session AR envoyée ({taille} Mo)',
+                'AR session uploaded ({taille} MB)',
+                {'taille': tailleMo},
+              )),
+              action: SnackBarAction(
+                label: tr('Partager', 'Share'),
+                onPressed: () {
+                  Share.shareXFiles([XFile(zip.path)], subject: 'Chatmelier AR debug');
+                },
+              ),
+            ),
+          );
+        } else {
+          try {
+            await Share.shareXFiles(
+              [XFile(zip.path)],
+              subject: 'Chatmelier AR debug',
             );
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Export boîte noire : ${zip.path} ($e)')),
+              );
+            }
           }
         }
       }

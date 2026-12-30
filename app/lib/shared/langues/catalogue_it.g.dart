@@ -12234,4 +12234,5 @@ const Map<String, String> catalogueIt = {
   'Lecture locale prête · complétion IA…': 'Lettura locale pronta · completamento IA…',
   'Mode hors-ligne · reconnu localement': 'Modalità offline · riconosciuto localmente',
   'Catalogue codes-barres : données issues en partie d\'Open Food Facts (licence ODbL 1.0 — world.openfoodfacts.org).': 'Catalogo codici a barre: dati provenienti in parte da Open Food Facts (licenza ODbL 1.0 — world.openfoodfacts.org).',
+  'Session AR envoyée ({taille} Mo)': 'Sessione AR inviata ({taille} MB)',
 };

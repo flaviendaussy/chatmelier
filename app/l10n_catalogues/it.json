@@ -73396,5 +73396,11 @@
     "en": "Barcode catalog: includes data from Open Food Facts (ODbL 1.0 license — world.openfoodfacts.org).",
     "it": "Catalogo codici a barre: dati provenienti in parte da Open Food Facts (licenza ODbL 1.0 — world.openfoodfacts.org).",
     "ou": "lib/features/auth/presentation/profile_screen.dart"
+  },
+  {
+    "fr": "Session AR envoyée ({taille} Mo)",
+    "en": "AR session uploaded ({taille} MB)",
+    "it": "Sessione AR inviata ({taille} MB)",
+    "ou": "lib/features/rayon_scan/presentation/rayon_capture_screen.dart"
   }
 ]

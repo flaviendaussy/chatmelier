@@ -934,13 +934,49 @@ class RayonScanService {
     );
   }
 
+  /// Construit le payload JSON compact pour `scan-menu` (`mode: 'rayon_ar_ocr'`),
+  /// en joignant optionnellement les 48 floats visuels (`v`) pour la fusion hybride `pg_trgm` + `pgvector`.
+  @visibleForTesting
+  static Map<String, dynamic> construirePayloadOcrAr({
+    required List<({int index, ColonneOcrBouteille colonne})> colonnes,
+    String languageCode = 'fr',
+    Map<int, List<double>> empreintesVisuelles = const {},
+  }) {
+    final payloadCols = [
+      for (final c in colonnes)
+        {
+          'i': c.index,
+          't': c.colonne.texte.length > 260 ? c.colonne.texte.substring(0, 260) : c.colonne.texte,
+          if (c.colonne.millesime != null) 'y': c.colonne.millesime,
+          if (c.colonne.prixLu != null) 'p': c.colonne.prixLu,
+          if (c.colonne.couleurIndice != null) 'col': c.colonne.couleurIndice,
+          if (empreintesVisuelles[c.index] case final vec?
+              when vec.length == EmpreinteEtiquette.dimension && vec.every((x) => x.isFinite))
+            'v': [for (final x in vec) double.parse(x.toStringAsFixed(3))],
+          'bb': [
+            c.colonne.boite.ymin,
+            c.colonne.boite.xmin,
+            c.colonne.boite.ymax,
+            c.colonne.boite.xmax,
+          ],
+        },
+    ];
+    return {
+      'mode': 'rayon_ar_ocr',
+      'languageCode': languageCode,
+      'colonnes': payloadCols,
+    };
+  }
+
   /// Voie OCR-First ultra-légère (`mode: 'rayon_ar_ocr'`, ~600 octets texte-only, zéro JPEG) :
-  /// identifie les bouteilles à partir du texte déjà extrait sur l'appareil par ML Kit / Apple Vision.
+  /// identifie les bouteilles à partir du texte déjà extrait sur l'appareil par ML Kit / Apple Vision,
+  /// avec fusion hybride optionnelle `pg_trgm` + `pgvector` HNSW via [empreintesVisuelles].
   /// Réutilise le client HTTP persistant (`keep-alive`) et échoue vite (`7 s`).
   Future<({List<BouteilleEnRayon> bouteilles, List<int> indicesNonResolus, String? devise, int dureeMs})>
       analyserZoneArParOcr({
     required List<({int index, ColonneOcrBouteille colonne})> colonnes,
     String languageCode = 'fr',
+    Map<int, List<double>> empreintesVisuelles = const {},
   }) async {
     if (colonnes.isEmpty) {
       return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
@@ -951,27 +987,11 @@ class RayonScanService {
       return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
     }
 
-    final payloadCols = [
-      for (final c in colonnes)
-        {
-          'i': c.index,
-          't': c.colonne.texte.length > 260 ? c.colonne.texte.substring(0, 260) : c.colonne.texte,
-          if (c.colonne.millesime != null) 'y': c.colonne.millesime,
-          if (c.colonne.prixLu != null) 'p': c.colonne.prixLu,
-          if (c.colonne.couleurIndice != null) 'col': c.colonne.couleurIndice,
-          'bb': [
-            c.colonne.boite.ymin,
-            c.colonne.boite.xmin,
-            c.colonne.boite.ymax,
-            c.colonne.boite.xmax,
-          ],
-        },
-    ];
-    final corps = jsonEncode({
-      'mode': 'rayon_ar_ocr',
-      'languageCode': languageCode,
-      'colonnes': payloadCols,
-    });
+    final corps = jsonEncode(construirePayloadOcrAr(
+      colonnes: colonnes,
+      languageCode: languageCode,
+      empreintesVisuelles: empreintesVisuelles,
+    ));
 
     final uri = Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu');
     final token = client.auth.currentSession?.accessToken;

@@ -31248,6 +31248,12 @@
     "ou": "lib/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart:856"
   },
   {
+    "fr": "Mémoire locale active · toucher pour mode Photo",
+    "en": "Local memory active · tap for Photo mode",
+    "es": "Memoria local activa · toca para modo Foto",
+    "ou": "lib/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart:859"
+  },
+  {
     "fr": "Lecture en direct…",
     "en": "Reading live…",
     "es": "Leyendo en directo…",

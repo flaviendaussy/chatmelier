@@ -215,6 +215,16 @@ class BoiteNoireAr {
     });
   }
 
+  /// Journalise une fermeture de boucle Visual SLAM réussie (re-verrouillage instantané d'une zone).
+  void noterRelocSlam({required int nbAncres, int? tMs}) {
+    if (!_active) return;
+    _log({
+      't_ms': tMs ?? _tMs(),
+      'type': 'reloc_slam',
+      'nb_ancres': nbAncres,
+    });
+  }
+
   /// Enregistre le résultat compact d'une passe OCR native (ML Kit / Vision) et du détecteur neuronal.
   void noterOcrLocal({
     required int nbLignes,

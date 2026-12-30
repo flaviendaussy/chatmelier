@@ -1036,7 +1036,7 @@ serve(avecLesCouts(async (req) => {
     // Mode OCR-First texte-only (~600 octets, zéro image JPEG) pour la Loupe AR sur 4G intérieure faible.
     if (mode === 'rayon_ar_ocr') {
       const brutes = Array.isArray(body.colonnes) ? body.colonnes : []
-      type ColonneOcr = { i: number; t: string; y?: number; p?: number; col?: string; bb: [number, number, number, number] }
+      type ColonneOcr = { i: number; t: string; y?: number; p?: number; col?: string; v?: number[]; bb: [number, number, number, number] }
       const colonnes: ColonneOcr[] = []
       const parIdx = new Map<number, ColonneOcr>()
       for (const raw of brutes.slice(0, 12)) {
@@ -1050,12 +1050,17 @@ serve(avecLesCouts(async (req) => {
         const y = Number((raw as any).y)
         const p = Number((raw as any).p)
         const colStr = typeof (raw as any).col === 'string' && (raw as any).col.trim() ? String((raw as any).col).trim().slice(0, 12) : undefined
+        const vRaw = (raw as any).v
+        const vecVisuel = Array.isArray(vRaw) && vRaw.length === 48 && vRaw.every((x: unknown) => Number.isFinite(Number(x)))
+          ? vRaw.map((x: unknown) => Number(x))
+          : undefined
         const entry: ColonneOcr = {
           i: idx,
           t: txt,
           ...(Number.isInteger(y) && y >= 1950 && y <= 2029 ? { y } : {}),
           ...(Number.isFinite(p) && p >= 2 && p <= 5000 ? { p } : {}),
           ...(colStr ? { col: colStr } : {}),
+          ...(vecVisuel ? { v: vecVisuel } : {}),
           bb: [nums[0], nums[1], nums[2], nums[3]],
         }
         colonnes.push(entry)
@@ -1111,14 +1116,50 @@ serve(avecLesCouts(async (req) => {
           const aJetonCommun = jetonsCand.some((t) => jetonsOcr.has(t))
           const couleurOk = couleurCompatible(col.col, top?.type_vin)
           if (scoreTop >= 0.58 && margeOk && aJetonCommun && couleurOk) {
-            return { col, hit: top }
+            return { col, hit: top, source: 'db_trgm' as const }
           }
-          return { col, hit: null }
+          // AR V15 : Fusion hybride `pg_trgm` (0,42..0,58) + `pgvector` HNSW (score_visuel >= 0,89).
+          if (col.v) {
+            const jetonsOcrSet = jetonsOcr
+            const candidatsTexte = data.filter((cand: any) => {
+              const s = Number(cand?.score_similarite ?? 0)
+              if (s < 0.42) return false
+              if (!couleurCompatible(col.col, cand?.type_vin)) return false
+              const jc = jetonsDistinctifsTrgm(`${cand?.producteur ?? ''} ${cand?.nom ?? ''}`)
+              return jc.some((t) => jetonsOcrSet.has(t))
+            })
+            if (candidatsTexte.length > 0) {
+              try {
+                const { data: vecData, error: vecErr } = await supabase.rpc('rechercher_vins_rayon_par_vecteur', {
+                  p_vecteur: col.v,
+                  p_limit: 5,
+                  p_seuil: 0.86,
+                })
+                if (!vecErr && Array.isArray(vecData) && vecData.length > 0) {
+                  const vecParCle = new Map<string, number>()
+                  for (const vh of vecData) {
+                    const cle = String(vh?.cle_vin ?? '')
+                    const sv = Number(vh?.score_visuel ?? 0)
+                    if (cle && sv >= 0.89) vecParCle.set(cle, sv)
+                  }
+                  const matchHybride = candidatsTexte.find((cand: any) =>
+                    vecParCle.has(String(cand?.cle_vin ?? '')),
+                  )
+                  if (matchHybride) {
+                    return { col, hit: matchHybride, source: 'db_hybrid' as const }
+                  }
+                }
+              } catch (_) {
+                // Repli silencieux vers Gemini si la recherche vectorielle échoue.
+              }
+            }
+          }
+          return { col, hit: null, source: null }
         }),
       )
       for (const r of lookupsTrgm) {
         if (r.status !== 'fulfilled') continue
-        const { col, hit } = r.value
+        const { col, hit, source } = r.value
         if (!hit) {
           colonnesRestantes.push(col)
           continue
@@ -1166,19 +1207,19 @@ serve(avecLesCouts(async (req) => {
           ...(typeof hit.prix_median === 'number' ? { prix_constate_median: hit.prix_median } : {}),
           ...(typeof hit.prix_min === 'number' ? { prix_constate_min: hit.prix_min } : {}),
           ...(typeof hit.nb_observations === 'number' ? { nb_observations_comm: hit.nb_observations } : {}),
-          source: 'db_trgm',
+          source: source ?? 'db_trgm',
           box_2d: [col.bb[0], col.bb[1], col.bb[2], col.bb[3]],
           photo_index: 0,
         })
       }
 
-      // 0 appel Gemini, 0 € si toutes les colonnes ont été identifiées avec certitude par `pg_trgm` !
+      // 0 appel Gemini, 0 € si toutes les colonnes ont été identifiées avec certitude par `pg_trgm` / `pgvector` !
       if (colonnesRestantes.length === 0 && vinsDb.length > 0) {
         return reponse({
           currency: deviseDb,
           wines: vinsDb,
           unresolved_indices: [],
-          modele: 'pg_trgm',
+          modele: 'pg_trgm_vector',
           duree_ms: Date.now() - debutOcr,
           couts: [],
         })

@@ -43,6 +43,7 @@ import '../data/rayons_recents_store.dart';
 import '../domain/boite_noire_ar.dart';
 import '../domain/detecteur_balayage_rayon.dart';
 import '../domain/detecteur_contours_bouteilles.dart';
+import '../domain/empreinte_etiquette.dart';
 import '../domain/encodeur_trame_camera.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/moteur_accords_plats.dart';
@@ -123,7 +124,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
   // État V3/V5 Loupe AR Live
   StreamSubscription<GyroscopeEvent>? _gyroSub;
+  StreamSubscription<AccelerometerEvent>? _accelSub;
   StreamSubscription<EvenementZoneAr>? _fluxZoneArSub;
+  int _dernierNbRelocSlamLog = 0;
   bool _analyseZoneArEnCours = false;
   bool _reseauLentAr = false;
   bool _modeHaloAr = false;
@@ -259,6 +262,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _timerFocus?.cancel();
     _timerFlash?.cancel();
     _gyroSub?.cancel();
+    _accelSub?.cancel();
     _fluxZoneArSub?.cancel();
     _chronoRec?.cancel();
     _etatArNotifier.dispose();
@@ -402,6 +406,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Future<void> _demarrerLoupeAr() async {
     Usage.trace('scan_rayon_loupe_ar');
     _trackerAr.reinitialiser();
+    _dernierNbRelocSlamLog = 0;
     _boiteNoire.noterReset(raison: 'demarrer_loupe');
     _evCourantAr = -0.7;
     _tramesSombresAr = 0;
@@ -463,6 +468,25 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       );
     } catch (_) {}
 
+    // 1b. Horizon gravitaire doux (accéléromètre) pour garder les étiquettes alignées sur la vraie horizontale.
+    _accelSub?.cancel();
+    try {
+      _accelSub = accelerometerEventStream(samplingPeriod: SensorInterval.normalInterval).listen(
+        (event) {
+          if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
+          final aCorrige = _trackerAr.integrerAccelerometre(
+            ax: event.x,
+            ay: event.y,
+            az: event.z,
+          );
+          if (aCorrige && _trackerAr.ancres.isNotEmpty) {
+            _etatAr = _etatAr.copierAvecAncres(List.unmodifiable(_trackerAr.ancres));
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+
     // 2. Flux optique 15 Hz pour recalage NCC + détection micro-pause 0,4 s
     await _lancerFluxOptiqueAr();
   }
@@ -470,6 +494,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   Future<void> _arreterLoupeAr() async {
     _gyroSub?.cancel();
     _gyroSub = null;
+    _accelSub?.cancel();
+    _accelSub = null;
     _fluxZoneArSub?.cancel();
     _fluxZoneArSub = null;
     _captureManuelleArDemandee = false;
@@ -518,6 +544,10 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     }
     final etat = _trackerAr.traiterTrameOptique(grille, maintenant);
     final etatActuel = etat;
+    if (_trackerAr.nbRelocSlam > _dernierNbRelocSlamLog) {
+      _dernierNbRelocSlamLog = _trackerAr.nbRelocSlam;
+      _boiteNoire.noterRelocSlam(nbAncres: _trackerAr.ancres.length);
+    }
 
     // V14 (« Œil bionique ») : Encode 1 seul JPEG 640 px puis lance EN PARALLÈLE :
     // 1) le détecteur neuronal natif de bouteilles (Android LiteRT EfficientDet-Lite0 / iOS Vision) ;
@@ -582,6 +612,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               ancresExistantes: _trackerAr.ancres,
               contexteCave: contexteCave,
               entreesCache: entreesCache,
+              extracteurEmpreinteColonne: (boite) =>
+                  EmpreinteEtiquette.extraireDepuisTrameCamera(trameOcr, boite),
             );
             var nbAjoutees = 0;
             if (reconnues.isNotEmpty) {
@@ -942,9 +974,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         zoom: _zoomCourant,
       );
       try {
+        final empreintesCols = <int, List<double>>{};
+        if (trameBase != null) {
+          for (final c in colonnesCloud) {
+            final emp = EmpreinteEtiquette.extraireDepuisTrameCamera(trameBase, c.colonne.boite);
+            if (emp != null && emp.length == EmpreinteEtiquette.dimension) {
+              empreintesCols[c.index] = emp;
+            }
+          }
+        }
         final repOcr = await ref.read(rayonScanServiceProvider).analyserZoneArParOcr(
               colonnes: colonnesCloud,
               languageCode: lang,
+              empreintesVisuelles: empreintesCols,
             );
         if (!mounted) return;
         dernierMs = repOcr.dureeMs;

@@ -5209,6 +5209,7 @@ const Map<String, String> catalogueEs = {
   'vs #1': 'vs n.º 1',
   'Lumière faible · toucher pour la torche': 'Poca luz · toca para la linterna',
   'Réseau lent en magasin — toucher pour passer en mode Photo': 'Red lenta en tienda — toca para pasar a modo Foto',
+  'Mémoire locale active · toucher pour mode Photo': 'Memoria local activa · toca para modo Foto',
   'Lecture en direct…': 'Leyendo en directo…',
   'Visez calmement une fraction de seconde': 'Mantén firme un instante para leer',
   'Meuble virtuel du rayon': 'Estantería virtual del lineal',

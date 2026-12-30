@@ -541,6 +541,174 @@ def cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    sessions_dir = Path(args.sessions_dir).expanduser()
+    zips = sorted(sessions_dir.glob("*.zip"))
+    if not zips:
+        print(f"Aucun .zip dans {sessions_dir}.")
+        return 0
+
+    print(f"\n━━━ Audit flywheel AR ({len(zips)} session(s) dans {sessions_dir}) ━━━")
+    tot_scans = 0
+    tot_erreurs = 0
+    tot_slam = 0
+    tot_neuraux_passes = 0
+    tot_hits_locaux = 0
+    voies_glob: dict[str, int] = {}
+    durees_glob: list[float] = []
+
+    for zp in zips:
+        try:
+            with zipfile.ZipFile(zp) as zf:
+                t = json.loads(zf.read("telemetry.json"))
+        except Exception as exc:
+            print(f"  • {zp.name} : illisible ({exc})")
+            continue
+
+        fmt = t.get("format") or t.get("meta", {}).get("format") or 1
+        duree_s = (t.get("duree_ms") or 0) / 1000.0
+        events = t.get("events") or t.get("evenements") or []
+        voies: dict[str, int] = {}
+        durees: list[float] = []
+        erreurs = 0
+        ocr_passes = 0
+        ocr_lignes = 0
+        hits_locaux = 0
+        max_neuraux = 0
+        reloc_slam = 0
+
+        for ev in events:
+            if not isinstance(ev, dict):
+                continue
+            typ = ev.get("type")
+            if typ == "scan_ia":
+                phase = ev.get("phase")
+                voie = str(ev.get("voie") or "vision_sse")
+                if phase == "envoi":
+                    voies[voie] = voies.get(voie, 0) + 1
+                    voies_glob[voie] = voies_glob.get(voie, 0) + 1
+                    tot_scans += 1
+                elif phase == "fin":
+                    d = ev.get("duree_ms")
+                    if isinstance(d, (int, float)) and d > 0:
+                        durees.append(float(d))
+                        durees_glob.append(float(d))
+                elif phase == "erreur":
+                    erreurs += 1
+                    tot_erreurs += 1
+            elif typ == "ocr_local":
+                ocr_passes += 1
+                ocr_lignes += int(ev.get("nb_lignes") or 0)
+                hits_locaux += int(ev.get("nb_matchs") or 0)
+                tot_hits_locaux += int(ev.get("nb_matchs") or 0)
+                if "nb_neuraux" in ev and ev.get("nb_neuraux") is not None:
+                    tot_neuraux_passes += 1
+                    max_neuraux = max(max_neuraux, int(ev.get("nb_neuraux") or 0))
+            elif typ == "reloc_slam":
+                reloc_slam += 1
+                tot_slam += 1
+
+        med_ms = sorted(durees)[len(durees) // 2] if durees else 0.0
+        max_ms = max(durees) if durees else 0.0
+        voies_txt = ", ".join(f"{k}={v}" for k, v in sorted(voies.items())) or "aucun"
+        print(
+            f"  • {zp.stem} (v{fmt}, {duree_s:.1f}s) : voies=[{voies_txt}] | "
+            f"RTT med={med_ms:.0f}ms max={max_ms:.0f}ms | err={erreurs} | "
+            f"ocr={ocr_passes} ({ocr_lignes} lig, {hits_locaux} hits, maxNeur={max_neuraux}) | "
+            f"slam={reloc_slam}"
+        )
+
+    taux_err = (tot_erreurs / tot_scans * 100.0) if tot_scans else 0.0
+    med_g = sorted(durees_glob)[len(durees_glob) // 2] if durees_glob else 0.0
+    print("\nSynthèse globale :")
+    print(f"  • Appels IA : {tot_scans} ({', '.join(f'{k}={v}' for k, v in sorted(voies_glob.items())) or '-'})")
+    print(f"  • Taux d'erreur/timeout réseau : {taux_err:.1f}% | RTT médiane : {med_g:.0f} ms")
+    print(f"  • Hits locaux OCR+DB : {tot_hits_locaux} | Passes avec détecteur neural : {tot_neuraux_passes} | Loop closures SLAM : {tot_slam}")
+    return 0
+
+
+def cmd_export_dataset(args: argparse.Namespace) -> int:
+    sessions_dir = Path(args.sessions_dir).expanduser()
+    out_dir = Path(args.out).expanduser().resolve()
+    repo_root = REPO_ROOT.resolve()
+    if out_dir == repo_root or repo_root in out_dir.parents:
+        print(
+            f"Refus de sécurité : --out ({out_dir}) ne doit PAS être à l'intérieur du dépôt Git public ({repo_root}).",
+            file=sys.stderr,
+        )
+        return 2
+
+    zips = sorted(sessions_dir.glob("*.zip"))
+    if not zips:
+        print(f"Aucun .zip dans {sessions_dir}.")
+        return 0
+
+    images_dir = out_dir / "images"
+    labels_dir = out_dir / "labels"
+    images_dir.mkdir(parents=True, exist_ok=True)
+    labels_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest: list[dict[str, Any]] = []
+    nb_boxes = 0
+
+    for zp in zips:
+        try:
+            with zipfile.ZipFile(zp) as zf:
+                t = json.loads(zf.read("telemetry.json"))
+                frames_meta = t.get("frames") or t.get("images") or []
+                for idx, fm in enumerate(frames_meta):
+                    if not isinstance(fm, dict):
+                        continue
+                    ancres = fm.get("ancres") or []
+                    boxes_valides = []
+                    wines_meta = []
+                    for a in ancres:
+                        if not isinstance(a, dict):
+                            continue
+                        bb = a.get("bb")
+                        if not isinstance(bb, list) or len(bb) != 4:
+                            continue
+                        y0, x0, y1, x1 = (max(0.0, min(1.0, float(v))) for v in bb)
+                        w = x1 - x0
+                        h = y1 - y0
+                        if w < 0.02 or h < 0.04:
+                            continue
+                        cx = x0 + w * 0.5
+                        cy = y0 + h * 0.5
+                        boxes_valides.append(f"0 {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
+                        wines_meta.append({
+                            "name": a.get("n", ""),
+                            "producer": a.get("p", ""),
+                            "vintage": a.get("m"),
+                            "wine_type": a.get("ty", ""),
+                            "bbox_yxyx": [y0, x0, y1, x1],
+                        })
+                    if not boxes_valides:
+                        continue
+                    nom_img = fm.get("fichier") or fm.get("file") or ""
+                    if not nom_img or nom_img not in zf.namelist():
+                        continue
+                    stem_out = f"{zp.stem}_f{idx:03d}"
+                    (images_dir / f"{stem_out}.jpg").write_bytes(zf.read(nom_img))
+                    (labels_dir / f"{stem_out}.txt").write_text("\n".join(boxes_valides) + "\n", encoding="utf-8")
+                    nb_boxes += len(boxes_valides)
+                    manifest.append({
+                        "image": f"images/{stem_out}.jpg",
+                        "label": f"labels/{stem_out}.txt",
+                        "session": zp.stem,
+                        "wines": wines_meta,
+                    })
+        except Exception as exc:
+            print(f"  [ignoré] {zp.name} : {exc}", file=sys.stderr)
+
+    (out_dir / "dataset.json").write_text(
+        json.dumps({"nb_images": len(manifest), "nb_boxes": nb_boxes, "items": manifest}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(f"Dataset YOLO/COCO exporté hors dépôt : {out_dir} ({len(manifest)} image(s), {nb_boxes} boîte(s) annotée(s))")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Banc d'essai AR hors-ligne Chatmelier")
     parser.add_argument("--sessions-dir", default=str(DEFAULT_SESSIONS_DIR), help="Dossier local des .zip (hors Git)")
@@ -560,6 +728,13 @@ def main() -> int:
     p_render.add_argument("session", nargs="?", default="", help="Nom de la session (sans .zip)")
     p_render.add_argument("--out", default="", help="Chemin du fichier HTML de sortie")
     p_render.set_defaults(func=cmd_render)
+
+    p_audit = sub.add_parser("audit", help="Audite toutes les sessions AR (voies IA, RTT, OCR, SLAM)")
+    p_audit.set_defaults(func=cmd_audit)
+
+    p_export = sub.add_parser("export-dataset", help="Exporte un dataset YOLO/COCO annoté HORS du dépôt public")
+    p_export.add_argument("--out", default=str(Path.home() / "Documents" / "Chatmelier" / "ar_dataset"), help="Dossier de sortie (hors repo)")
+    p_export.set_defaults(func=cmd_export_dataset)
 
     args = parser.parse_args()
     return args.func(args)

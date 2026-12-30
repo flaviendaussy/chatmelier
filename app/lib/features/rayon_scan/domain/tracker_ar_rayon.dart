@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Rect;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../../shared/utils/sans_accents.dart';
+import 'banque_images_cles_ar.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
 import 'rayon_scanne.dart';
@@ -381,6 +382,10 @@ class TrackerArRayon {
   final List<AncreBouteilleAr> _ancres = [];
   final List<AncreMasqueeAr> _masques = [];
   final SuiveurBoitesBouteillesAr _suiveurBoites = SuiveurBoitesBouteillesAr();
+  final BanqueImagesClesAr _banqueSlam = BanqueImagesClesAr();
+  int _nbRelocSlam = 0;
+  double? _angleGraviteLissee;
+  DateTime _derniereRelocSlamLe = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _derniereDetectionNeuraleLe = DateTime.fromMillisecondsSinceEpoch(0);
   bool _detecteurNeuralActif = false;
   List<ContourBouteilleDetecte> _derniersContours = const [];
@@ -401,6 +406,8 @@ class TrackerArRayon {
   double get dernierDyOptique => _dernierDyOptique;
   double get fovHorizontalEstime => _fovHorizontalEstime;
   double get fovVerticalEstime => _fovVerticalEstime;
+  int get nbImagesClesSlam => _banqueSlam.taille;
+  int get nbRelocSlam => _nbRelocSlam;
 
   /// Restaure un état initial capturé en milieu de session (ex. bouton `REC` activé après un premier scan)
   /// pour le rejeu déterministe hors-ligne dans le banc d'essai AR.
@@ -553,6 +560,10 @@ class TrackerArRayon {
     _ancres.clear();
     _masques.clear();
     _suiveurBoites.reinitialiser();
+    _banqueSlam.reinitialiser();
+    _nbRelocSlam = 0;
+    _angleGraviteLissee = null;
+    _derniereRelocSlamLe = DateTime.fromMillisecondsSinceEpoch(0);
     _derniereDetectionNeuraleLe = DateTime.fromMillisecondsSinceEpoch(0);
     _detecteurNeuralActif = false;
     _derniersContours = const [];
@@ -653,6 +664,31 @@ class TrackerArRayon {
     return true;
   }
 
+  /// Aligne doucement le roulis AR sur l'horizon gravitaire réel (accéléromètre `sensors_plus`).
+  /// Ignore les secousses de marche et les positions quasi à plat.
+  bool integrerAccelerometre({
+    required double ax,
+    required double ay,
+    required double az,
+  }) {
+    final norm = math.sqrt(ax * ax + ay * ay + az * az);
+    if (!norm.isFinite || norm < 8.3 || norm > 11.3 || ay.abs() < 4.5) return false;
+    final roulis = math.atan2(ax, ay).clamp(-0.6, 0.6).toDouble();
+    final prev = _angleGraviteLissee;
+    if (prev == null) {
+      _angleGraviteLissee = roulis;
+      return false;
+    }
+    final nouv = prev * 0.92 + roulis * 0.08;
+    _angleGraviteLissee = nouv;
+    final delta = nouv - prev;
+    if (delta.abs() >= 0.0025 && delta.abs() <= 0.05 && _ancres.isNotEmpty) {
+      _appliquerTranslation(0.0, 0.0, rotationRad: -delta * 0.35);
+      return true;
+    }
+    return false;
+  }
+
   /// Recale le suivi par corrélation optique multi-patchs NCC (`15 Hz`) et évalue la stabilité
   /// (`0,4 s`) pour auto-déclencher la lecture d'une zone non couverte.
   EtatSuiviAr traiterTrameOptique(Uint8List grille, DateTime maintenant) {
@@ -717,10 +753,17 @@ class TrackerArRayon {
     _derniereTrame = maintenant;
     _compteurTramesOptiques++;
 
-    // V6 : 1) Re-localisation instantanée par templates 15×19 après coupure / regard détourné ;
-    //      2) Détection des contours bouteilles + affinage individuel par template + aimantage X (~7,5 Hz).
-    if (_suiviValide && _aSubiCoupureSuivi && _ancres.isNotEmpty && nettete >= seuilNetteteAr) {
-      if (_relocaliserDepuisTemplates(grille)) {
+    // V6/V15 : 1) Re-localisation instantanée par templates 15×19 après coupure / regard détourné,
+    //             puis repli Visual SLAM Loop Closure (banque d'images-clés 30×40) ;
+    //          2) Détection des contours bouteilles + affinage individuel par template + aimantage X (~7,5 Hz).
+    if ((_aSubiCoupureSuivi || !_suiviValide) && _ancres.isNotEmpty && nettete >= seuilNetteteAr) {
+      var relocalise = _suiviValide && _relocaliserDepuisTemplates(grille);
+      if (!relocalise &&
+          _banqueSlam.taille > 0 &&
+          maintenant.difference(_derniereRelocSlamLe).inMilliseconds >= 600) {
+        relocalise = _relocaliserDepuisBanqueSlam(grille, maintenant);
+      }
+      if (relocalise) {
         _aSubiCoupureSuivi = false;
       }
     }
@@ -854,6 +897,9 @@ class TrackerArRayon {
       _balayerAncresObsoletes(captureId, aEteRecalee: aEteRecalee);
     }
     _elaguerHorsChamp();
+    if (_precedente != null && _ancres.any((a) => a.estVisible)) {
+      _banqueSlam.enregistrerImageCle(_precedente!, _ancres, DateTime.now());
+    }
     _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
       _derniersContours,
       _ancres.map((a) => a.centre),
@@ -890,6 +936,9 @@ class TrackerArRayon {
       _balayerAncresObsoletes(captureId, aEteRecalee: aEteRecalee);
     }
     _elaguerHorsChamp();
+    if (_precedente != null && _ancres.any((a) => a.estVisible)) {
+      _banqueSlam.enregistrerImageCle(_precedente!, _ancres, DateTime.now());
+    }
     _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
       _derniersContours,
       _ancres.map((a) => a.centre),
@@ -1447,6 +1496,37 @@ class TrackerArRayon {
       return true;
     }
     return false;
+  }
+
+  /// Fermeture de boucle Visual SLAM : retrouve une étagère déjà scannée dans [_banqueSlam]
+  /// et replace exactement toutes ses bouteilles en `< 2 ms` (`0 €` IA).
+  bool _relocaliserDepuisBanqueSlam(Uint8List grille, DateTime maintenant) {
+    final hit = _banqueSlam.relocaliser(grille);
+    if (hit == null) return false;
+    var recalees = 0;
+    for (final refAncre in hit.imageCle.ancres) {
+      final idx = _ancres.indexWhere((a) => a.bouteille.vin.id == refAncre.vinId);
+      if (idx < 0) continue;
+      final cur = _ancres[idx];
+      _ancres[idx] = AncreBouteilleAr(
+        bouteille: cur.bouteille,
+        ymin: refAncre.ymin + hit.dy,
+        xmin: refAncre.xmin + hit.dx,
+        ymax: refAncre.ymax + hit.dy,
+        xmax: refAncre.xmax + hit.dx,
+        zoneId: cur.zoneId,
+        templateLabel: cur.templateLabel,
+        depuisCache: cur.depuisCache,
+        echecsTemplate: 0,
+      );
+      recalees++;
+    }
+    if (recalees == 0) return false;
+    _suiviValide = true;
+    _aSubiCoupureSuivi = false;
+    _nbRelocSlam++;
+    _derniereRelocSlamLe = maintenant;
+    return true;
   }
 
   void _appliquerTranslation(double dx, double dy, {double echelle = 1.0, double rotationRad = 0.0}) {

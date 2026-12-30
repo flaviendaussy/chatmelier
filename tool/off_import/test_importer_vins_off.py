@@ -256,6 +256,64 @@ class TestImporterVinsOff(unittest.TestCase):
         })
         self.assertIsNone(aromatise)
 
+    def test_filtres_multilingues_et_appellations_europe(self) -> None:
+        bruits_eu = [
+            ("Riesling Alkoholfrei", "Weingut Test", ["en:wines", "en:white-wines"], ["en:germany"]),
+            ("Aceto Balsamico di Modena", "Ponti", ["en:wines", "en:condiments"], ["en:italy"]),
+            ("Vinagre de Vino Tinto", "Borges", ["en:wines"], ["en:spain"]),
+            ("Vino Tinto Sin Alcohol", "Torres Natureo", ["en:wines", "en:red-wines"], ["en:spain"]),
+            ("Winzer Glühwein Rot", "Gerstacker", ["en:wines", "en:red-wines"], ["en:germany"]),
+            ("Birra Artigianale", "Baladin", ["en:wines"], ["en:italy"]),
+            ("Cerveza Especial", "Estrella", ["en:wines"], ["en:spain"]),
+            ("Tinto de Verano Limón", "Don Simon", ["en:wines"], ["en:spain"]),
+            ("Spumante Analcolico", "Santero", ["en:wines", "en:sparkling-wines"], ["en:italy"]),
+        ]
+        for nom, marque, cats, countries in bruits_eu:
+            row, raison = off.transformer_produit({
+                "code": "3536650601009",
+                "product_name": nom,
+                "brands": [f"xx:{marque}"],
+                "categories": cats,
+                "countries": countries,
+            })
+            self.assertIsNone(row, f"Aurait dû rejeter : {nom} (raison={raison})")
+
+        brunello, _ = off.transformer_produit({
+            "code": "8002793000504",
+            "product_name": "Brunello di Montalcino",
+            "brands": ["xx:Banfi"],
+            "categories": ["en:wines", "en:red-wines"],
+            "countries": ["en:italy"],
+        })
+        self.assertIsNotNone(brunello)
+        assert brunello is not None
+        self.assertEqual(brunello["type_vin"], "red")
+        self.assertEqual(brunello["appellation"], "Brunello di Montalcino")
+
+        mosel, _ = off.transformer_produit({
+            "code": "3536650501002",
+            "product_name": "Mosel Riesling",
+            "brands": ["xx:Dr. Loosen"],
+            "categories": ["en:wines", "en:white-wines"],
+            "countries": ["en:germany"],
+        })
+        self.assertIsNotNone(mosel)
+        assert mosel is not None
+        self.assertEqual(mosel["type_vin"], "white")
+        self.assertEqual(mosel["appellation"], "Mosel")
+
+        priorat, _ = off.transformer_produit({
+            "code": "8410302107697",
+            "product_name": "Priorat Les Terrasses",
+            "brands": ["xx:Alvaro Palacios"],
+            "categories": ["en:wines", "en:red-wines"],
+            "countries": ["en:spain"],
+        })
+        self.assertIsNotNone(priorat)
+        assert priorat is not None
+        self.assertEqual(priorat["type_vin"], "red")
+        self.assertEqual(priorat["appellation"], "Priorat")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,7 @@ from typing import Any
 SEARCH_URL = "https://search.openfoodfacts.org/search"
 USER_AGENT = "Chatmelier/1.39 (ODbL wine catalog import)"
 PAGE_SIZE = 100
-REQUEST_PAUSE_S = 0.15
+REQUEST_PAUSE_S = 0.08
 MAX_RETRIES = 4
 DEFAULT_MAX_ROWS = 3500
 
@@ -72,6 +72,43 @@ QUERIES: list[tuple[str, str, int]] = [
     ("Top scans >= 2", 'categories:"en:wines" AND unique_scans_n:>=2', 12),
 ]
 
+QUERIES_ELARGIES: list[tuple[str, str, int]] = [
+    ("Monde rouge", 'categories:"en:red-wines"', 35),
+    ("Monde blanc", 'categories:"en:white-wines"', 19),
+    ("Monde rosé", 'categories:"en:rose-wines"', 11),
+    ("Monde effervescent", 'categories:"en:sparkling-wines"', 15),
+    ("Monde champagne", 'categories:"en:champagnes"', 9),
+    ("Monde fortifiés", 'categories:"en:fortified-wines"', 4),
+    ("Monde moelleux", 'categories:"en:sweet-wines"', 3),
+    (
+        "FR hors couleur",
+        'categories:"en:wines" AND countries:"en:france" '
+        'AND NOT categories:"en:red-wines" '
+        'AND NOT categories:"en:white-wines" '
+        'AND NOT categories:"en:rose-wines" '
+        'AND NOT categories:"en:sparkling-wines"',
+        63,
+    ),
+    ("Italie", 'categories:"en:wines" AND countries:"en:italy"', 33),
+    ("Allemagne", 'categories:"en:wines" AND countries:"en:germany"', 19),
+    ("Espagne", 'categories:"en:wines" AND countries:"en:spain"', 15),
+    ("Suisse", 'categories:"en:wines" AND countries:"en:switzerland"', 12),
+    ("Belgique", 'categories:"en:wines" AND countries:"en:belgium"', 9),
+    ("Royaume-Uni", 'categories:"en:wines" AND countries:"en:united-kingdom"', 6),
+    ("États-Unis", 'categories:"en:wines" AND countries:"en:united-states"', 8),
+    ("Australie", 'categories:"en:wines" AND countries:"en:australia"', 3),
+    ("Portugal", 'categories:"en:wines" AND countries:"en:portugal"', 1),
+    (
+        "CL/AR/ZA/NZ",
+        'categories:"en:wines" AND ('
+        'countries:"en:chile" OR countries:"en:argentina" '
+        'OR countries:"en:south-africa" OR countries:"en:new-zealand"'
+        ')',
+        2,
+    ),
+    ("Bordeaux", 'categories:"en:bordeaux-wines"', 10),
+]
+
 WEIGHT_UNITS = {"g", "kg", "mg", "oz", "lb"}
 
 BLACKLIST_CATEGORY_SUBSTRINGS = (
@@ -85,6 +122,8 @@ BLACKLIST_CATEGORY_SUBSTRINGS = (
     "rum", "vodka", "gin", "liqueur", "juice", "jus", "soda", "syrup",
     "sirop", "ice-cream", "sorbet", "meal", "prepared-meal", "soup",
     "pasta", "fish", "seafood", "snack", "vinegars", "jam-",
+    "aceto", "essig", "vinagre", "alkoholfrei", "analcolico", "sin-alcohol",
+    "birra", "cerveza", "sidra", "gluehwein", "traubensaft", "apfelwein",
 )
 
 # Motifs recherchés sur le texte normalisé (minuscules sans accents).
@@ -110,7 +149,12 @@ BLACKLIST_KEYWORDS_RE = re.compile(
     r"rose\s+fraise|rose\s+litchi|rose\s+passion|rose\s+cerise|rose\s+mangue|"
     r"rose\s+citron|blanc\s+pamplemousse|blanc\s+peche|rouge\s+grenadine|"
     r"vin\s+pamplemousse|vin\s+peche|vin\s+framboise|fraise\s+grenadine|"
-    r"framboise\s+grenadine"
+    r"framboise\s+grenadine|"
+    r"aceto|essig|vinagre|alkoholfrei\w*|sin\s+alcohol|senza\s+alcol|analcolico|"
+    r"zero\s+alcool|birra|cerveza|bier|sidra|apfelwein|traubensaft|mosto|"
+    r"gluehwein|sugo|salsa|marmellata|formaggio|salame|wurst|kase|kaese|senf|"
+    r"tinto\s+de\s+verano|kalimotxo|lambrusco\s*0|freixenet\s*0|codorniu\s*0|"
+    r"prosecco\s*0|martini\s*0|spumante\s+analcolico"
     r")(?:$|[^a-z0-9])"
 )
 
@@ -309,6 +353,30 @@ APPELLATION_RULES: list[tuple[str, str | None, str, str, str, list[str], dict[st
     ("porto", "fortified", "Porto", "Douro", "Portugal", ["Touriga Nacional", "Touriga Franca"], {"fortified": _m(6, 5, 9, 9, 5, 3, 0, 9)}),
     ("marlborough", "white", "Marlborough", "Marlborough", "Nouvelle-Zélande", ["Sauvignon Blanc"], {"white": _m(0, 9, 4, 8, 0, 7, 0, 1)}),
     ("mendoza", "red", "Mendoza", "Mendoza", "Argentine", ["Malbec"], {"red": _m(6, 5, 7, 8, 4, 3, 0, 1)}),
+    ("brunello di montalcino", "red", "Brunello di Montalcino", "Toscane", "Italie", ["Sangiovese"], {"red": _m(8, 7, 8, 7, 6, 6, 0, 1)}),
+    ("montepulciano d abruzzo", "red", "Montepulciano d'Abruzzo", "Abruzzes", "Italie", ["Montepulciano"], {"red": _m(6, 6, 7, 8, 3, 4, 0, 1)}),
+    ("montepulciano", "red", "Montepulciano", "Italie", "Italie", ["Montepulciano"], {"red": _m(6, 6, 7, 7, 3, 4, 0, 1)}),
+    ("nero d avola", "red", "Nero d'Avola", "Sicile", "Italie", ["Nero d'Avola"], {"red": _m(6, 6, 7, 8, 3, 4, 0, 1)}),
+    ("franciacorta", "sparkling", "Franciacorta", "Lombardie", "Italie", ["Chardonnay", "Pinot Nero"], {"sparkling": _m(0, 9, 4, 6, 1, 8, 4, 1)}),
+    ("lambrusco", "sparkling", "Lambrusco", "Émilie-Romagne", "Italie", ["Lambrusco"], {"sparkling": _m(3, 7, 4, 8, 0, 3, 0, 4)}),
+    ("lugana", "white", "Lugana", "Lombardie", "Italie", ["Turbiana"], {"white": _m(0, 8, 4, 6, 0, 8, 1, 1)}),
+    ("vermentino", "white", "Vermentino", "Méditerranée", "Italie", ["Vermentino"], {"white": _m(0, 8, 4, 7, 0, 8, 0, 1)}),
+    ("mosel", "white", "Mosel", "Moselle", "Allemagne", ["Riesling"], {"white": _m(0, 9, 3, 8, 0, 9, 0, 4)}),
+    ("rheingau", "white", "Rheingau", "Rheingau", "Allemagne", ["Riesling"], {"white": _m(0, 9, 4, 7, 0, 9, 0, 2)}),
+    ("pfalz", "white", "Pfalz", "Palatinat", "Allemagne", ["Riesling"], {"white": _m(0, 8, 4, 7, 0, 8, 0, 2)}),
+    ("spatburgunder", "red", "Spätburgunder", "Allemagne", "Allemagne", ["Pinot Noir"], {"red": _m(4, 7, 5, 8, 2, 5, 0, 1)}),
+    ("gruner veltliner", "white", "Grüner Veltliner", "Basse-Autriche", "Autriche", ["Grüner Veltliner"], {"white": _m(0, 8, 4, 6, 0, 8, 0, 1)}),
+    ("priorat", "red", "Priorat", "Catalogne", "Espagne", ["Garnacha", "Cariñena"], {"red": _m(8, 6, 9, 8, 6, 7, 0, 1)}),
+    ("toro", "red", "Toro", "Castille-et-León", "Espagne", ["Tinta de Toro"], {"red": _m(8, 5, 9, 8, 5, 4, 0, 1)}),
+    ("jumilla", "red", "Jumilla", "Murcie", "Espagne", ["Monastrell"], {"red": _m(7, 5, 8, 8, 4, 3, 0, 1)}),
+    ("navarra", "red", "Navarra", "Navarre", "Espagne", ["Garnacha", "Tempranillo"], {"red": _m(5, 6, 6, 7, 3, 4, 0, 1)}),
+    ("penedes", None, "Penedès", "Catalogne", "Espagne", [], {"red": _m(6, 6, 6, 7, 3, 4, 0, 1), "white": _m(0, 7, 4, 7, 1, 6, 0, 1)}),
+    ("barossa", "red", "Barossa Valley", "Australie-Méridionale", "Australie", ["Shiraz"], {"red": _m(8, 5, 9, 9, 6, 3, 0, 2)}),
+    ("mclaren vale", "red", "McLaren Vale", "Australie-Méridionale", "Australie", ["Shiraz"], {"red": _m(7, 5, 8, 9, 5, 3, 0, 2)}),
+    ("stellenbosch", "red", "Stellenbosch", "Cap-Occidental", "Afrique du Sud", ["Cabernet Sauvignon"], {"red": _m(7, 6, 8, 8, 5, 5, 0, 1)}),
+    ("napa valley", "red", "Napa Valley", "Californie", "États-Unis", ["Cabernet Sauvignon"], {"red": _m(8, 5, 9, 9, 7, 3, 0, 2)}),
+    ("sonoma", "red", "Sonoma", "Californie", "États-Unis", ["Pinot Noir"], {"red": _m(5, 7, 6, 8, 4, 4, 0, 1)}),
+    ("central otago", "red", "Central Otago", "Otago", "Nouvelle-Zélande", ["Pinot Noir"], {"red": _m(5, 7, 6, 8, 3, 6, 0, 1)}),
 ]
 
 # Règles cépages (appliquées si aucune appellation n'est reconnue, ou pour compléter cépage/type).
@@ -710,6 +778,8 @@ def transformer_produit(hit: dict[str, Any]) -> tuple[dict[str, Any] | None, str
     padded_nom = f" {nom_norm} "
     if not cepages:
         for motif, _gtype, g_nom, g_metriques in GRAPE_RULES:
+            if motif == "sauvignon" and "cabernet" in nom_norm:
+                continue
             if f" {motif} " in padded_nom:
                 cepages.append(g_nom)
                 if not regle_app:
@@ -816,23 +886,44 @@ def fetch_page(query: str, page: int) -> dict[str, Any]:
     raise RuntimeError(f"Échec Search-a-licious après {MAX_RETRIES} tentatives ({query} p.{page}) : {last_err}")
 
 
-def collecter_off() -> list[dict[str, Any]]:
-    bruts: list[dict[str, Any]] = []
-    for label, q, max_pages in QUERIES:
+def _completude_hit(hit: dict[str, Any]) -> tuple[int, int, int, int]:
+    scans = hit.get("unique_scans_n")
+    return (
+        int(scans) if isinstance(scans, (int, float)) else 0,
+        1 if hit.get("brands") else 0,
+        1 if (hit.get("product_name_fr") or hit.get("product_name_en") or hit.get("product_name")) else 0,
+        len(hit.get("categories") or []),
+    )
+
+
+def collecter_off(queries: list[tuple[str, str, int]] | None = None) -> list[dict[str, Any]]:
+    plan = queries if queries is not None else QUERIES
+    par_code: dict[str, dict[str, Any]] = {}
+    bruts_sans_code = 0
+    total_bruts = 0
+    for label, q, max_pages in plan:
         nb_label = 0
         for page in range(1, max_pages + 1):
             data = fetch_page(q, page)
             hits = data.get("hits") or []
             if not hits:
                 break
-            bruts.extend(hits)
+            for h in hits:
+                total_bruts += 1
+                code = str(h.get("code") or "").strip()
+                if not code:
+                    bruts_sans_code += 1
+                    continue
+                if code not in par_code or _completude_hit(h) > _completude_hit(par_code[code]):
+                    par_code[code] = h
             nb_label += len(hits)
             count = data.get("count") or 0
             if page * PAGE_SIZE >= count:
                 break
             time.sleep(REQUEST_PAUSE_S)
-        print(f"  [OFF] {label:<20} : {nb_label:>4} bruts récupérés", flush=True)
-    return bruts
+        print(f"  [OFF] {label:<20} : {nb_label:>4} bruts récupérés (uniques={len(par_code)})", flush=True)
+    print(f"  [OFF] Total brut={total_bruts}, codes uniques={len(par_code)}, sans_code={bruts_sans_code}", flush=True)
+    return list(par_code.values())
 
 
 def generer_sql(rows: list[dict[str, Any]]) -> str:
@@ -1049,15 +1140,92 @@ def afficher_rapport(bruts: int, rejets: collections.Counter[str], rows: list[di
             print(f"  {r['ean13']} | {r['type_vin']:<9} | {r['devise'] or '---':<3} | scans={r['popularite_externe']:<3} | {r['producteur'] or '—'} — {r['nom']} ({r['appellation'] or 'sans AOC'})")
 
 
+def generer_batch_sql(rows: list[dict[str, Any]], batch_idx: int, total_batches: int) -> str:
+    lignes: list[str] = [
+        f"-- Lot Open Food Facts (ODbL 1.0) {batch_idx}/{total_batches} — {len(rows)} références (idempotent).",
+        "BEGIN;",
+        "CREATE TEMP TABLE _off_import_tmp (",
+        "  cle_vin TEXT NOT NULL,",
+        "  nom TEXT NOT NULL,",
+        "  producteur TEXT,",
+        "  type_vin TEXT NOT NULL,",
+        "  appellation TEXT,",
+        "  region TEXT,",
+        "  pays TEXT,",
+        "  cepages JSONB NOT NULL,",
+        "  metriques JSONB NOT NULL,",
+        "  est_mdd BOOLEAN NOT NULL,",
+        "  devise TEXT,",
+        "  ean13 TEXT NOT NULL,",
+        "  popularite_externe INTEGER NOT NULL",
+        ") ON COMMIT DROP;",
+        "",
+        "INSERT INTO _off_import_tmp ("
+        "cle_vin, nom, producteur, type_vin, appellation, region, pays, "
+        "cepages, metriques, est_mdd, devise, ean13, popularite_externe"
+        ") VALUES",
+    ]
+    vals: list[str] = []
+    for r in rows:
+        cepages_json = json.dumps(r["cepages"], ensure_ascii=False)
+        metriques_json = json.dumps(r["metriques"], ensure_ascii=False, separators=(",", ":"))
+        vals.append(
+            f"  ({sql_str(r['cle_vin'])}, {sql_str(r['nom'])}, {sql_str(r['producteur'])}, "
+            f"{sql_str(r['type_vin'])}, {sql_str(r['appellation'])}, {sql_str(r['region'])}, "
+            f"{sql_str(r['pays'])}, {sql_str(cepages_json)}::jsonb, {sql_str(metriques_json)}::jsonb, "
+            f"{'TRUE' if r['est_mdd'] else 'FALSE'}, {sql_str(r['devise'])}, "
+            f"{sql_str(r['ean13'])}, {int(r['popularite_externe'])})"
+        )
+    lignes.append(",\n".join(vals) + ";")
+    lignes.extend([
+        "",
+        "UPDATE public.catalogue_rayons_communautaire c",
+        "SET ean13 = s.ean13,",
+        "    popularite_externe = GREATEST(COALESCE(c.popularite_externe, 0), s.popularite_externe)",
+        "FROM _off_import_tmp s",
+        "WHERE c.cle_vin = s.cle_vin",
+        "  AND c.ean13 IS NULL",
+        "  AND NOT EXISTS (",
+        "    SELECT 1 FROM public.catalogue_rayons_communautaire x WHERE x.ean13 = s.ean13",
+        "  );",
+        "",
+        "INSERT INTO public.catalogue_rayons_communautaire (",
+        "  cle_vin, nom, producteur, millesime, type_vin, appellation, region, pays,",
+        "  cepages, metriques, est_mdd, devise, nb_observations, ean13,",
+        "  source_catalogue, popularite_externe, vu_premiere_fois, vu_derniere_fois",
+        ")",
+        "SELECT",
+        "  s.cle_vin, s.nom, s.producteur, NULL, s.type_vin, s.appellation, s.region, s.pays,",
+        "  s.cepages, s.metriques, s.est_mdd, s.devise, 1, s.ean13,",
+        "  'openfoodfacts', s.popularite_externe, now(), now()",
+        "FROM _off_import_tmp s",
+        "WHERE public.est_nom_vin_rayon_fiable(s.nom, s.producteur)",
+        "  AND NOT EXISTS (",
+        "    SELECT 1 FROM public.catalogue_rayons_communautaire x WHERE x.ean13 = s.ean13",
+        "  )",
+        "ON CONFLICT (cle_vin) DO NOTHING;",
+        "COMMIT;",
+        "",
+    ])
+    return "\n".join(lignes)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Import propre de vins FR/UK depuis Open Food Facts (ODbL).")
-    parser.add_argument("--output", required=True, help="Chemin de la migration SQL à écrire.")
+    parser = argparse.ArgumentParser(description="Import propre de vins FR/UK/EU depuis Open Food Facts (ODbL).")
+    parser.add_argument("--output", help="Chemin de la migration SQL unique à écrire.")
+    parser.add_argument("--batches-dir", help="Dossier où écrire des lots SQL autonomes batch_001.sql…")
+    parser.add_argument("--batch-size", type=int, default=400, help="Nombre de lignes par lot SQL.")
+    parser.add_argument("--mode", choices=["standard", "elargi"], default="standard", help="Jeu de requêtes OFF.")
     parser.add_argument("--max-rows", type=int, default=DEFAULT_MAX_ROWS, help="Nombre max de références retenues.")
     parser.add_argument("--report", action="store_true", help="Afficher le rapport d'audit détaillé.")
     args = parser.parse_args()
 
-    print("Collecte Open Food Facts (Search-a-licious)...", flush=True)
-    bruts = collecter_off()
+    if not args.output and not args.batches_dir:
+        parser.error("Spécifier --output et/ou --batches-dir.")
+
+    queries = QUERIES_ELARGIES if args.mode == "elargi" else QUERIES
+    print(f"Collecte Open Food Facts (Search-a-licious, mode={args.mode})...", flush=True)
+    bruts = collecter_off(queries)
 
     rejets: collections.Counter[str] = collections.Counter()
     candidats: list[dict[str, Any]] = []
@@ -1072,12 +1240,28 @@ def main() -> int:
     if args.report:
         afficher_rapport(len(bruts), rejets, rows)
 
-    sql = generer_sql(rows)
-    out_path = pathlib.Path(args.output)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(sql, encoding="utf-8")
-    size_ko = out_path.stat().st_size / 1024
-    print(f"\nMigration écrite : {out_path} ({size_ko:.1f} Ko, {len(rows)} lignes)")
+    if args.output:
+        sql = generer_sql(rows)
+        out_path = pathlib.Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(sql, encoding="utf-8")
+        size_ko = out_path.stat().st_size / 1024
+        print(f"\nMigration écrite : {out_path} ({size_ko:.1f} Ko, {len(rows)} lignes)")
+
+    if args.batches_dir:
+        bdir = pathlib.Path(args.batches_dir)
+        if bdir.exists():
+            for old in bdir.glob("batch_*.sql"):
+                old.unlink()
+        bdir.mkdir(parents=True, exist_ok=True)
+        bsz = max(1, args.batch_size)
+        nb_batches = (len(rows) + bsz - 1) // bsz
+        for idx in range(nb_batches):
+            chunk = rows[idx * bsz : (idx + 1) * bsz]
+            bpath = bdir / f"batch_{idx + 1:03d}.sql"
+            bpath.write_text(generer_batch_sql(chunk, idx + 1, nb_batches), encoding="utf-8")
+        total_ko = sum(p.stat().st_size for p in bdir.glob("batch_*.sql")) / 1024
+        print(f"Lots écrits : {nb_batches} fichiers dans {bdir} ({total_ko:.1f} Ko au total, {len(rows)} lignes)")
     return 0
 
 

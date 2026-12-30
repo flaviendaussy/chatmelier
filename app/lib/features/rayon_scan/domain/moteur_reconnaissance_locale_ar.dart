@@ -23,6 +23,9 @@ class ColonneOcrBouteille {
   final int? millesime;
   final String? couleurIndice;
   final double? prixLu;
+  final double? prixBarreLu;
+  final String? mentionPromoLue;
+  final String? promoLotLu;
 
   const ColonneOcrBouteille({
     required this.boite,
@@ -31,6 +34,9 @@ class ColonneOcrBouteille {
     this.millesime,
     this.couleurIndice,
     this.prixLu,
+    this.prixBarreLu,
+    this.mentionPromoLue,
+    this.promoLotLu,
   });
 }
 
@@ -262,18 +268,67 @@ class MoteurReconnaissanceLocaleAr {
     return null;
   }
 
-  static double? _extrairePrixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) {
+  static final RegExp _regexPromoLot = RegExp(
+    r'\b(?:\d\s*(?:for|pour)\s*(?:[£€$]|chf)?\s*\d{1,3}(?:[.,]\d{1,2})?(?:\s*(?:€|£|\$|chf))?|buy\s+\d+\s+save\s+\d+%)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _regexPromoMention = RegExp(
+    r'(?:-\s*\d{1,2}\s*%|save\s*(?:[£€$]\s*\d+(?:[.,]\d{1,2})?|\d+%)|clubcard|nectar|sparks|was\s*[£€$]\s*\d)',
+    caseSensitive: false,
+  );
+
+  /// AR V17 : Analyse enrichie du bandeau prix sous la bouteille (`+24 %` en Y, `±6 %` en X)
+  /// capturant prix actuel, prix barré (`Was £14` / `£10`), remise fidélité (Clubcard/Nectar/Sparks)
+  /// et offre par lot (`2 for £18`, `3 pour 2`, `Buy 6 save 25%`).
+  static ({double? prix, double? prixBarre, String? mentionPromo, String? promoLot})
+      _extraireInfosPrixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) {
+    final prixTrouves = <double>[];
+    String? promoLot;
+    String? mentionPromo;
+
     for (final l in toutesLignes) {
-      final aligneX = l.centreX >= boite.xmin - 0.05 && l.centreX <= boite.xmax + 0.05;
-      final sousOuDans = l.centreY >= boite.ymin + boite.hauteur * 0.65 && l.centreY <= (boite.ymax + 0.16).clamp(0.0, 1.0);
+      final aligneX = l.centreX >= boite.xmin - 0.06 && l.centreX <= boite.xmax + 0.06;
+      final sousOuDans = l.centreY >= boite.ymin + boite.hauteur * 0.65 &&
+          l.centreY <= (boite.ymax + 0.24).clamp(0.0, 1.0);
       if (!aligneX || !sousOuDans) continue;
-      final m = _regexPrix.firstMatch(l.texte);
-      if (m == null) continue;
-      final brut = (m.group(2) ?? m.group(3) ?? '').replaceAll(',', '.');
-      final val = double.tryParse(brut);
-      if (val != null && val >= 2.0 && val <= 5000.0) return val;
+      final txt = l.texte.trim();
+      if (txt.isEmpty) continue;
+
+      if (promoLot == null) {
+        final mLot = _regexPromoLot.firstMatch(txt);
+        if (mLot != null) promoLot = mLot.group(0)!.trim();
+      }
+      if (mentionPromo == null) {
+        final mPromo = _regexPromoMention.firstMatch(txt);
+        if (mPromo != null) {
+          mentionPromo = txt.length > 40 ? txt.substring(0, 40) : txt;
+        }
+      }
+      final txtSansLot = txt.replaceAll(_regexPromoLot, ' ');
+      for (final m in _regexPrix.allMatches(txtSansLot)) {
+        final brut = (m.group(2) ?? m.group(3) ?? '').replaceAll(',', '.');
+        final val = double.tryParse(brut);
+        if (val != null && val >= 2.0 && val <= 5000.0) {
+          if (!prixTrouves.any((p) => (p - val).abs() < 0.01)) {
+            prixTrouves.add(val);
+          }
+        }
+      }
     }
-    return null;
+
+    if (prixTrouves.isEmpty) {
+      return (prix: null, prixBarre: null, mentionPromo: mentionPromo, promoLot: promoLot);
+    }
+    if (prixTrouves.length == 1) {
+      return (prix: prixTrouves.first, prixBarre: null, mentionPromo: mentionPromo, promoLot: promoLot);
+    }
+    prixTrouves.sort();
+    return (
+      prix: prixTrouves.first,
+      prixBarre: prixTrouves.last > prixTrouves.first ? prixTrouves.last : null,
+      mentionPromo: mentionPromo,
+      promoLot: promoLot,
+    );
   }
 
   /// Regroupe les lignes OCR brutes par bouteille physique (contour existant ou colonne verticale).
@@ -316,13 +371,17 @@ class MoteurReconnaissanceLocaleAr {
       final texte = [for (final x in ls) x.texte].join(' ');
       final norm = _norm(texte);
       final boite = c.boite;
+      final infosPrix = _extraireInfosPrixSousBoite(boite, lignes);
       resultat.add(ColonneOcrBouteille(
         boite: boite,
         lignes: ls,
         texte: texte,
         millesime: _extraireMillesime(texte),
         couleurIndice: _deduireCouleur(norm),
-        prixLu: _extrairePrixSousBoite(boite, lignes),
+        prixLu: infosPrix.prix,
+        prixBarreLu: infosPrix.prixBarre,
+        mentionPromoLue: infosPrix.mentionPromo,
+        promoLotLu: infosPrix.promoLot,
       ));
     }
 
@@ -365,13 +424,17 @@ class MoteurReconnaissanceLocaleAr {
       );
       final texte = [for (final x in g) x.texte].join(' ');
       final norm = _norm(texte);
+      final infosPrix = _extraireInfosPrixSousBoite(boite, lignes);
       resultat.add(ColonneOcrBouteille(
         boite: boite,
         lignes: g,
         texte: texte,
         millesime: _extraireMillesime(texte),
         couleurIndice: _deduireCouleur(norm),
-        prixLu: _extrairePrixSousBoite(boite, lignes),
+        prixLu: infosPrix.prix,
+        prixBarreLu: infosPrix.prixBarre,
+        mentionPromoLue: infosPrix.mentionPromo,
+        promoLotLu: infosPrix.promoLot,
       ));
     }
 
@@ -438,6 +501,9 @@ class MoteurReconnaissanceLocaleAr {
           devise: match.devise,
         ),
         boite: col.boite,
+        prixBarre: col.prixBarreLu,
+        mentionPromo: col.mentionPromoLue,
+        promoLot: col.promoLotLu,
         cleVin: cle,
         prixConstateMedian: match.prixConstateMedian,
         prixConstateMin: match.prixConstateMin,

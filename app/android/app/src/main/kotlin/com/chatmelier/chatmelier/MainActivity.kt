@@ -19,6 +19,8 @@ import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : FlutterActivity() {
     private val ocrExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -57,73 +59,156 @@ class MainActivity : FlutterActivity() {
                         repondre(emptyList())
                         return@execute
                     }
-                    val w = bmp.width.toDouble()
-                    val h = bmp.height.toDouble()
-                    try {
-                        val recognizer = textRecognizer ?: TextRecognition
-                            .getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                            .also { textRecognizer = it }
-                        val image = InputImage.fromBitmap(bmp, 0)
-                        recognizer.process(image)
-                            .addOnSuccessListener { visionText ->
-                                val out = ArrayList<Map<String, Any>>()
-                                for (block in visionText.textBlocks) {
-                                    for (line in block.lines) {
-                                        val txt = line.text.trim()
-                                        val box = line.boundingBox ?: continue
-                                        if (txt.isEmpty()) continue
-                                        out.add(
-                                            mapOf(
-                                                "t" to txt,
-                                                "y0" to (box.top / h).coerceIn(0.0, 1.0),
-                                                "x0" to (box.left / w).coerceIn(0.0, 1.0),
-                                                "y1" to (box.bottom / h).coerceIn(0.0, 1.0),
-                                                "x1" to (box.right / w).coerceIn(0.0, 1.0),
-                                            )
-                                        )
-                                    }
-                                }
-                                repondre(out)
-                            }
-                            .addOnFailureListener {
-                                repondre(emptyList())
-                            }
-                            .addOnCompleteListener {
-                                try {
-                                    if (!bmp.isRecycled) bmp.recycle()
-                                } catch (_: Throwable) {
-                                }
-                            }
-                    } catch (_: Throwable) {
+                    executerOcrSurBitmap(bmp) { lignes ->
                         try {
                             if (!bmp.isRecycled) bmp.recycle()
                         } catch (_: Throwable) {
                         }
-                        repondre(emptyList())
+                        repondre(lignes)
                     }
                 }
             }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.chatmelier/detecteur_ar")
             .setMethodCallHandler { call, result ->
-                if (call.method != "detecterBouteilles") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
-                }
-                val bytes = call.argument<ByteArray>("bytes")
-                if (bytes == null || bytes.isEmpty()) {
-                    result.success(emptyList<Map<String, Double>>())
-                    return@setMethodCallHandler
-                }
-                detectorExecutor.execute {
-                    val out = try {
-                        executerDetectionBouteilles(bytes)
-                    } catch (_: Throwable) {
-                        emptyList()
+                when (call.method) {
+                    "detecterBouteilles" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.success(emptyList<Map<String, Double>>())
+                            return@setMethodCallHandler
+                        }
+                        detectorExecutor.execute {
+                            val out = try {
+                                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
+                                    emptyList()
+                                } else {
+                                    try {
+                                        executerDetectionSurBitmap(bmp)
+                                    } finally {
+                                        try {
+                                            if (!bmp.isRecycled) bmp.recycle()
+                                        } catch (_: Throwable) {
+                                        }
+                                    }
+                                }
+                            } catch (_: Throwable) {
+                                emptyList()
+                            }
+                            runOnUiThread { result.success(out) }
+                        }
                     }
-                    runOnUiThread { result.success(out) }
+
+                    // AR V17 : 1 seul décodage Bitmap pour EfficientDet-Lite0 + ML Kit en parallèle.
+                    "analyserTrameAr" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.success(
+                                mapOf(
+                                    "boites" to emptyList<Map<String, Double>>(),
+                                    "lignes" to emptyList<Map<String, Any>>(),
+                                )
+                            )
+                            return@setMethodCallHandler
+                        }
+                        detectorExecutor.execute {
+                            val bmp = try {
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
+                                runOnUiThread {
+                                    result.success(
+                                        mapOf(
+                                            "boites" to emptyList<Map<String, Double>>(),
+                                            "lignes" to emptyList<Map<String, Any>>(),
+                                        )
+                                    )
+                                }
+                                return@execute
+                            }
+
+                            val restant = AtomicInteger(2)
+                            val boitesOut = AtomicReference<List<Map<String, Double>>>(emptyList())
+                            val lignesOut = AtomicReference<List<Map<String, Any>>>(emptyList())
+
+                            fun terminerUneBranche() {
+                                if (restant.decrementAndGet() == 0) {
+                                    try {
+                                        if (!bmp.isRecycled) bmp.recycle()
+                                    } catch (_: Throwable) {
+                                    }
+                                    runOnUiThread {
+                                        result.success(
+                                            mapOf(
+                                                "boites" to boitesOut.get(),
+                                                "lignes" to lignesOut.get(),
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            ocrExecutor.execute {
+                                executerOcrSurBitmap(bmp) { lignes ->
+                                    lignesOut.set(lignes)
+                                    terminerUneBranche()
+                                }
+                            }
+
+                            boitesOut.set(
+                                try {
+                                    executerDetectionSurBitmap(bmp)
+                                } catch (_: Throwable) {
+                                    emptyList()
+                                }
+                            )
+                            terminerUneBranche()
+                        }
+                    }
+
+                    else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun executerOcrSurBitmap(bmp: Bitmap, onDone: (List<Map<String, Any>>) -> Unit) {
+        val w = bmp.width.toDouble()
+        val h = bmp.height.toDouble()
+        try {
+            val recognizer = textRecognizer ?: TextRecognition
+                .getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                .also { textRecognizer = it }
+            val image = InputImage.fromBitmap(bmp, 0)
+            recognizer.process(image)
+                .addOnSuccessListener { visionText ->
+                    val out = ArrayList<Map<String, Any>>()
+                    for (block in visionText.textBlocks) {
+                        for (line in block.lines) {
+                            val txt = line.text.trim()
+                            val box = line.boundingBox ?: continue
+                            if (txt.isEmpty()) continue
+                            out.add(
+                                mapOf(
+                                    "t" to txt,
+                                    "y0" to (box.top / h).coerceIn(0.0, 1.0),
+                                    "x0" to (box.left / w).coerceIn(0.0, 1.0),
+                                    "y1" to (box.bottom / h).coerceIn(0.0, 1.0),
+                                    "x1" to (box.right / w).coerceIn(0.0, 1.0),
+                                )
+                            )
+                        }
+                    }
+                    onDone(out)
+                }
+                .addOnFailureListener {
+                    onDone(emptyList())
+                }
+        } catch (_: Throwable) {
+            onDone(emptyList())
+        }
     }
 
     private fun chargerModeleBouteilles(): Interpreter? {
@@ -146,12 +231,10 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun executerDetectionBouteilles(bytes: ByteArray): List<Map<String, Double>> {
+    private fun executerDetectionSurBitmap(decoded: Bitmap): List<Map<String, Double>> {
         val interpreter = chargerModeleBouteilles() ?: return emptyList()
-        var decoded: Bitmap? = null
         var scaled: Bitmap? = null
         try {
-            decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return emptyList()
             val inputTensor = interpreter.getInputTensor(0)
             val inputShape = inputTensor.shape() // [1, H, W, 3]
             val targetH = if (inputShape.size >= 3 && inputShape[1] > 0) inputShape[1] else 320
@@ -199,7 +282,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
             if (boxesIdx < 0 || pairIndices.size < 2) {
-                // Fallback standard : [0]=boxes, [1]=classes, [2]=scores, [3]=count
                 boxesIdx = 0
                 pairIndices.clear()
                 pairIndices.add(1)
@@ -277,10 +359,6 @@ class MainActivity : FlutterActivity() {
         } finally {
             try {
                 if (scaled != null && scaled !== decoded && !scaled.isRecycled) scaled.recycle()
-            } catch (_: Throwable) {
-            }
-            try {
-                if (decoded != null && !decoded.isRecycled) decoded.recycle()
             } catch (_: Throwable) {
             }
         }

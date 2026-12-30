@@ -405,6 +405,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
   Future<void> _demarrerLoupeAr() async {
     Usage.trace('scan_rayon_loupe_ar');
+    try {
+      unawaited(ref.read(rayonScanServiceProvider).prechaufferReseauAr());
+      unawaited(ref.read(cacheCollectifRayonProvider).precharger());
+    } catch (_) {
+      // Pré-chauffe strictement opportuniste (ne bloque jamais l'ouverture de la Loupe AR).
+    }
     _trackerAr.reinitialiser();
     _trackerAr.onEvictionAncre = (nom, raison, echecs) {
       _boiteNoire.noterEvictionAncre(nom: nom, raison: raison, echecs: echecs);
@@ -579,15 +585,24 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             final swOcr = Stopwatch()..start();
             final jpg = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcr);
             if (jpg == null || jpg.isEmpty || !mounted || _mode != ModeCaptureRayon.loupeAr) return;
-            final resultats = await Future.wait<dynamic>([
-              ref.read(detecteurBouteillesArServiceProvider).detecterBouteillesAvecStatut(jpg),
-              ref.read(ocrArServiceProvider).reconnaitreTexte(jpg),
-            ]);
+            final fusionRes =
+                await ref.read(detecteurBouteillesArServiceProvider).analyserTrameAr(jpg);
+            late final ({bool actif, List<ContourBouteilleDetecte> contours}) detRes;
+            late final List<LigneOcrAr> lignes;
+            if (fusionRes != null) {
+              detRes = (actif: fusionRes.detecteurActif, contours: fusionRes.boites);
+              lignes = fusionRes.lignes;
+            } else {
+              final resultats = await Future.wait<dynamic>([
+                ref.read(detecteurBouteillesArServiceProvider).detecterBouteillesAvecStatut(jpg),
+                ref.read(ocrArServiceProvider).reconnaitreTexte(jpg),
+              ]);
+              detRes = resultats[0] as ({bool actif, List<ContourBouteilleDetecte> contours});
+              lignes = resultats[1] as List<LigneOcrAr>;
+            }
             swOcr.stop();
             if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
-            final detRes = resultats[0] as ({bool actif, List<ContourBouteilleDetecte> contours});
             final boitesNeurales = detRes.contours;
-            final lignes = resultats[1] as List<LigneOcrAr>;
             if (detRes.actif) {
               // Appelle toujours injecterContoursNeuraux même si vide (chips/sol) pour bloquer l'heuristique.
               _trackerAr.injecterContoursNeuraux(boitesNeurales, DateTime.now());
@@ -971,12 +986,21 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         );
         final jpgA = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcrA);
         if (jpgA != null && jpgA.isNotEmpty) {
-          final resA = await Future.wait<dynamic>([
-            ref.read(detecteurBouteillesArServiceProvider).detecterBouteillesAvecStatut(jpgA),
-            ref.read(ocrArServiceProvider).reconnaitreTexte(jpgA),
-          ]);
-          final detA = resA[0] as ({bool actif, List<ContourBouteilleDetecte> contours});
-          final lues = resA[1] as List<LigneOcrAr>;
+          final fusionA =
+              await ref.read(detecteurBouteillesArServiceProvider).analyserTrameAr(jpgA);
+          late final ({bool actif, List<ContourBouteilleDetecte> contours}) detA;
+          late final List<LigneOcrAr> lues;
+          if (fusionA != null) {
+            detA = (actif: fusionA.detecteurActif, contours: fusionA.boites);
+            lues = fusionA.lignes;
+          } else {
+            final resA = await Future.wait<dynamic>([
+              ref.read(detecteurBouteillesArServiceProvider).detecterBouteillesAvecStatut(jpgA),
+              ref.read(ocrArServiceProvider).reconnaitreTexte(jpgA),
+            ]);
+            detA = resA[0] as ({bool actif, List<ContourBouteilleDetecte> contours});
+            lues = resA[1] as List<LigneOcrAr>;
+          }
           if (detA.actif && mounted) {
             _trackerAr.injecterContoursNeuraux(detA.contours, DateTime.now());
           }

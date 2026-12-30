@@ -117,6 +117,20 @@ class RayonScanService {
     _httpPersistant = null;
   }
 
+  /// AR V17 : Ouvre et réchauffe la connexion DNS/TCP/TLS `keep-alive` vers `scan-menu`
+  /// dès l'ouverture de la Loupe AR (économise ~600–1 500 ms sur la toute 1re étagère en 4G).
+  Future<void> prechaufferReseauAr() async {
+    if (_client == null) return;
+    try {
+      final uri = Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu');
+      final req = http.Request('OPTIONS', uri);
+      final rep = await _obtenirHttpPersistant().send(req).timeout(const Duration(seconds: 4));
+      await rep.stream.drain<void>();
+    } catch (_) {
+      // Pré-chauffage purement opportuniste : ne doit jamais gêner ou afficher d'erreur.
+    }
+  }
+
   /// Enregistre les octets d'aperçu en mémoire pour le web ou un essai sans disque.
   static final Map<String, Uint8List> _apercusMemoire = {};
 

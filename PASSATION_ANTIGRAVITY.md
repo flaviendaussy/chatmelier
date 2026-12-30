@@ -2,7 +2,8 @@
 
 Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** après la livraison des chantiers
 **AR V11 → V17 (« Œil bionique », SLAM, Boîte Noire V3)**, **catalogue supermarchés massif (103 → 11 476 vins, Open Food Facts ODbL 1.0)**,
-**Mode Photo hybride 3 étages (V18)**, **stockage privé temporaire des zips AR (`ar-debug-sessions`)** et **déblocage TestFlight iPhone (`macos-26`)**.
+**Mode Photo hybride 3 étages (V18)**, **stockage privé temporaire des zips AR (`ar-debug-sessions`)**, **déblocage TestFlight iPhone (`macos-26`)**
+et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 + script `pull_ar_sessions.py`)**.
 
 À lire en complément :
 1. `CLAUDE.md` : garde-fous, commandes GitHub Actions, règles base et sécurité.
@@ -15,10 +16,10 @@ Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** a
 
 | Plateforme | Version | Commit / Run CI | État |
 |---|---|---|---|
-| **Android (piste interne Play Store)** | **`1.39.1+130`** | `197dd71` · run `52792265299` | **`success`** — AR V11→V17 + Mode Photo hybride V18 + crédit ODbL + upload auto zips `Rec` (`persist: false` sur le `SnackBar`) |
-| **iPhone (TestFlight interne)** | **`1.39.1+129`** | `1eaa403` · run `52771704549` (`macos-26`) | **`success`** — même périmètre complet (seul `persist: false` sur le `SnackBar` diffère avec Android `+130`) |
-| **Web (GitHub Pages)** | **`1.39.1+130`** | `197dd71` · run `52792266821` | **`success`** |
-| **Supabase (prod)** | À jour (115 migrations) | `1eaa403` · run `52771698146` | **`success`** — jusqu'à `20261230190000_bucket_ar_debug_sessions.sql` (`pgvector` HNSW + `pg_trgm` GIN actifs) |
+| **Android (piste interne Play Store)** | **`1.39.1+131`** | Commit V20 (en cours de déploiement depuis `+130` `197dd71` · `52792265299`) | AR V20 : quota dédié + verrou anti-spam + resync cache `< 200` + filtre génériques + zip compact 10 Hz / 90 s |
+| **iPhone (TestFlight interne)** | **`1.39.1+131`** | Commit V20 (en cours de déploiement depuis `+129` `1eaa403` · `52771704549` `macos-26`) | AR V20 + correctif critique OCR Apple Vision (`minimumTextHeight = 0.012`) |
+| **Web (GitHub Pages)** | **`1.39.1+131`** | Commit V20 (déploiement auto sur push depuis `+130` `197dd71` · `52792266821`) | Synchronisé |
+| **Supabase (prod)** | À jour (116 migrations) | `20261230200000_quota_ar_et_hygiene_catalogue.sql` + `scan-menu` | Déploiement lancé via `supabase-deploy.yml` |
 | **Testeurs externes / Site officiel / Store prod** | Non promus | — | Aucune promotion sans accord explicite de Flavien |
 
 **Numéro marketing :** garder **`1.39.1`** hors gros changement majeur (incrémenter uniquement `+build`, selon la consigne de Flavien).
@@ -60,9 +61,20 @@ Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** a
 - **Boîte Noire AR V3 (`BoiteNoireAr`, format 3) & banc de rejeu (`tool/ar_bench/bench_ar.py`) :**
   - Enregistre `accel.bin`, `ocr_local` (`lignes` + `boites_neurales` rejouables), `blq`, `ev`, `slam_k`, `modele`, `nb_db_hits`, `eviction_ancre`.
   - Sessions privées **hors dépôt public** dans `~/Documents/Chatmelier/ar_sessions/` ; `bench_ar.py` (`run`, `audit`, `export-dataset`) refuse tout chemin à l'intérieur du dépôt.
-  - Dernier score agrégé (6 sessions) : `rescan_err 4.268%`, `dup 0.262%`, `inliers 5.333`, `suivi valide 72.717%`, `bloated 0`, `fovSpan 0.38`.
+  - **Récupération autonome Storage :** `tool/ar_bench/pull_ar_sessions.py` (lit `~/.chatmelier/ar_storage.env` hors dépôt, chmod 600 ; options `--init`, `--list`, `--audit`, `--purge-days`, `--delete-after-pull`).
+  - **Score agrégé (7 sessions dont la 1re vraie session iPhone V3 `chatmelier_ar_debug_2026-12-30T17-56-22`) :**
+    - Agrégat : `rescan_err 10.221%` (p95 `12.854%`), `IoU 0.092`, `dup 10.869%`, `hors-champ 11.37%`, `gigue 0.216%`, `inliers 5.571`, `suivi valide 75.543%`, `bloated 0`, `fovSpan 0.38`.
+    - Session iPhone V3 seule (`616` trames, `2247` gyro, `45 s`) : `ancres live<=19 -> replay=7`, **`dup=74.51%`**, **`rescan_err=45.94%`**, `ocr=89 passes (44 lig, 0 hits, maxNeur=24)`, `slam=0`, `evict=[balayage_obsolete:13, template_perdu:8]`, `blq=[analyse:45%, instable:36%, backoff:19%, pret:1%]`.
+- **Correctifs AR V20 (`1.39.1+131`) issus de l'analyse réelle iPhone V3 :**
+  1. **Quota dédié `scan_rayon_ar` (`150/j` compte, `10/j` anonyme)** dans `20261230200000_quota_ar_et_hygiene_catalogue.sql` + `scan-menu/index.ts` (`rayon_ar` et `rayon_ar_ocr` consommaient `scan_carte` = 12/j ; `public.est_admin()` exempte les admins).
+  2. **Verrou anti-spam `LimiteIaAtteinte`** dans `rayon_capture_screen.dart` (`_quotaArAtteint` + helper `_signalerQuotaArAtteint` + `SnackBar` unique `persist: false` + coupe Passe B / Passe C1 collage / Passe C2 SSE).
+  3. **Resync complète cache `< 200` entrées** dans `CacheCollectifRayon.precharger()` (`seuilSyncComplete = 200` : contourne le TTL et `p_depuis` si le cache local est resté bloqué à ~80 vins).
+  4. **OCR Apple Vision iPhone** dans `app/ios/Runner/AppDelegate.swift` : `minimumTextHeight = 0.012` ajouté sur `reconnaitreTexte` et `analyserTrameAr` (avant : défaut `0.03125` ≈ 25 px, ne lisait que les bandeaux `SAVE`/`20%`).
+  5. **Hygiène génériques renforcée** (SQL `est_nom_vin_rayon_fiable` + purge bruit communautaire, `scan-menu/index.ts` `nomsGeneriquesServeur`, `EmpreinteEtiquette._nomsGeneriques`).
+  6. **Zip Boîte Noire compact + timeout upload 90 s** (`maxGrillesOptiques = 340`, `intervalleGrilleMs = 100`, timeout Storage `30 s -> 90 s`).
+  - Tests ajoutés : `app/test/features/rayon_scan/v20_ar_ios_quota_cache_test.dart`.
 - **Upload automatique des zips `Rec` vers Supabase (`20261230190000_bucket_ar_debug_sessions.sql`) :**
-  - Dès l'arrêt de **Rec** dans `rayon_capture_screen.dart`, le `.zip` est envoyé dans `<user_id>/<fichier>.zip` du bucket privé `ar-debug-sessions` (timeout 30 s, `SnackBar` avec `persist: false` + action `Partager`).
+  - Dès l'arrêt de **Rec** dans `rayon_capture_screen.dart`, le `.zip` est envoyé dans `<user_id>/<fichier>.zip` du bucket privé `ar-debug-sessions` (timeout **90 s** depuis `+131`, `SnackBar` avec `persist: false` + action `Partager`).
   - Repli automatique vers la feuille de partage native (`Share.shareXFiles`) si hors-ligne ou erreur.
   - RPCs admin : `public.admin_lister_ar_debug_sessions()` et `public.admin_purger_ar_debug_expires(14)`.
 
@@ -89,13 +101,14 @@ Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** a
 
 ## 3. Priorités immédiates pour la suite
 
-1. **Télécharger et analyser le 1er zip AR reçu dans `ar-debug-sessions`** (30/12 à 17h56 UTC, et tout nouveau zip déposé depuis) :
-   - Lister via `SELECT * FROM public.admin_lister_ar_debug_sessions();` (en contexte admin / Dashboard Supabase).
-   - Télécharger dans `~/Documents/Chatmelier/ar_sessions/` (**hors dépôt public !**).
-   - Lancer `python3 tool/ar_bench/bench_ar.py audit` et `python3 tool/ar_bench/bench_ar.py run`.
-   - Comparer en réel **iOS Apple Vision** vs **Android EfficientDet-Lite0** pour corriger les défauts concrets constatés.
-2. **Suivre les retours terrain sur Android `+130` et TestFlight `+129`** : vitesse du Mode Photo hybride, part des hits local / `pg_trgm` / Gemini dans les logs `RAYON_PHOTO_HYBRIDE` et `RAYON_AR`, précision des prix/promos bandeau.
-3. **Purger périodiquement le bucket temporaire** `ar-debug-sessions` (`SELECT public.admin_purger_ar_debug_expires(14);`).
+1. **Réduire `dup` (`74.51%`) et `rescan_err` (`45.94%`) sur la vraie session iPhone V3 (`chatmelier_ar_debug_2026-12-30T17-56-22`) :**
+   - C'est la priorité n°1 : le banc `bench_ar.py run` reproduit maintenant ce cas réel en boucle locale (sans attendre un nouvel enregistrement).
+   - Investiguer pourquoi l'iPhone accumule `dup=74.51%`, `evict=[balayage_obsolete:13, template_perdu:8]` et `slam=0` malgré 616 trames / 2247 gyro / 24 boîtes neurales.
+2. **Valider les builds `1.39.1+131` (Android + iPhone TestFlight) et la migration `20261230200000` + `scan-menu` :**
+   - Vérifier que les runs GitHub Actions `supabase-deploy.yml`, `ios.yml` (`macos-26`) et `android.yml` passent au vert.
+   - Vérifier en base `app_config.quotas_ia` (`scan_rayon_ar: {compte: 150, anonyme: 10}`) et la purge des lignes génériques/coquilles.
+   - Sur le prochain zip iPhone post-`+131`, vérifier la hausse des lignes OCR (`minimumTextHeight = 0.012`), le passage `cache_local_taille` de `80` à `2500`, le poids du zip (~4–6 Mo) et l'absence de `429`.
+3. **Utiliser `tool/ar_bench/pull_ar_sessions.py`** (après init unique de `~/.chatmelier/ar_storage.env` hors dépôt) pour tirer et purger les futurs zips (`--list`, `--audit`, `--purge-days 14`).
 4. **Décisions en attente de Flavien :**
    - Passer le dépôt `flaviendaussy/chatmelier` en privé *(vérifier avec lui l'impact coût des minutes macOS Actions pour `ios.yml`)* ;
    - Ouvrir le scan de rayon à d'autres testeurs (via la console admin `acces_fonctionnalites`, sans retirer la garde tant qu'il ne le demande pas) ;
@@ -115,7 +128,7 @@ Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** a
 - **Tests garde-fous CI :**
   - `bandeaux_qui_se_ferment_test.dart` exige `persist: false` sur tout `SnackBar` contenant une `action:`.
   - `catalogue_es_test.dart` / `catalogue_it_test.dart` + `python3 tool/langues/convertir.py --essai` exigent les traductions ES/IT (tutoiement) de chaque `tr()` / `trSi()` / `Phrase()` ajoutée (`catalogue_{es,it}.g.dart` + `app/l10n_catalogues/{es,it}.json`).
-  - `python3 tool/verifier_droits_des_tables.py` contrôle les **115 migrations**.
+  - `python3 tool/verifier_droits_des_tables.py` contrôle les **116 migrations**.
 - **Gradle local vs CI :** le JDK 21 local fait échouer `./gradlew` sur `:file_picker` ; la CI Android utilise JDK 17 et passe au vert.
 - **Conventions :**
   - `export PATH=~/snap/flutter/common/flutter/bin:$PATH`

@@ -170,6 +170,7 @@ class CacheCollectifRayon {
   static const String _cleSync = 'chatmelier_cache_visuel_rayons_sync_v2';
   static const String _nomFichierGzip = 'chatmelier_cache_rayons_v3.json.gz';
   static const int maxEntrees = 2500;
+  static const int seuilSyncComplete = 200;
   static const Duration ttlSync = Duration(hours: 6);
 
   final SupabaseClient? _client;
@@ -209,7 +210,8 @@ class CacheCollectifRayon {
     final client = _client;
     if (client == null || _syncEnCours) return;
     final frais = _derniereSync != null && DateTime.now().difference(_derniereSync!) < ttlSync;
-    if (!forcerReseau && frais && _parCle.isNotEmpty) return;
+    final cacheSousDimensionne = _parCle.length < seuilSyncComplete;
+    if (!forcerReseau && frais && !cacheSousDimensionne) return;
 
     _syncEnCours = true;
     try {
@@ -217,7 +219,7 @@ class CacheCollectifRayon {
       try {
         final paramsV3 = <String, dynamic>{
           'p_limit': maxEntrees,
-          if (_derniereSync != null && _parCle.length >= 20)
+          if (_derniereSync != null && !cacheSousDimensionne)
             'p_depuis': _derniereSync!.toUtc().toIso8601String(),
           if (devise != null && devise.trim().length == 3) 'p_devise': devise.trim().toUpperCase(),
           if (pays != null && pays.trim().isNotEmpty) 'p_pays': pays.trim(),
@@ -227,7 +229,7 @@ class CacheCollectifRayon {
         // Repli silencieux tant que la migration V14 n'est pas encore déployée côté serveur.
         final params = <String, dynamic>{
           'p_limit': 400,
-          if (_derniereSync != null && _parCle.length >= 20)
+          if (_derniereSync != null && !cacheSousDimensionne)
             'p_depuis': _derniereSync!.toUtc().toIso8601String(),
           if (devise != null && devise.trim().length == 3) 'p_devise': devise.trim().toUpperCase(),
           if (pays != null && pays.trim().isNotEmpty) 'p_pays': pays.trim(),

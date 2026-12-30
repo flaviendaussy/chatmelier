@@ -39,6 +39,12 @@ class EmpreinteEtiquette {
     'sauvignon blanc', 'pinot noir', 'pinot gris', 'cotes du rhone',
     'bandol rouge', 'bandol blanc', 'bandol rose', 'chilean red', 'french red',
     'grand cru', 'premier cru', 'appellation controlee',
+    'malbec', 'shiraz', 'rioja', 'chianti', 'chianti riserva', 'pinot grigio',
+    'prosecco', 'cava', 'valpolicella', 'primitivo', 'tempranillo', 'zinfandel',
+    'viognier', 'gewurztraminer', 'muscadet', 'sauternes', 'barolo', 'barbaresco',
+    'amarone', 'cabernet sauvignon', 'vinho verde', 'albarino', 'gavi', 'soave',
+    'chateauneuf du pape', 'cotes du rhone villages', 'cotes de provence',
+    'margaux', 'asti', 'blanquette de limoux',
   };
 
   static final RegExp _horsAlphaNum = RegExp(r'[^a-z0-9]+');

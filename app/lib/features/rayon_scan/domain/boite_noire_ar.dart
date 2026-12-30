@@ -67,7 +67,8 @@ class BoiteNoireAr {
   static const int maxEvenements = 5000;
   static const int maxSamplesGyro = 4500;
   static const int maxSamplesAccel = 2000;
-  static const int maxGrillesOptiques = 680;
+  static const int maxGrillesOptiques = 340;
+  static const int intervalleGrilleMs = 100;
   static const int intervalleSnapshotMs = 450;
 
   bool _active = false;
@@ -222,13 +223,19 @@ class BoiteNoireAr {
     int? tMs,
     int largeur = TrackerArRayon.grilleW,
     int hauteur = TrackerArRayon.grilleH,
+    bool? respecterCadence,
   }) {
     if (!_active || _grilles.length >= maxGrillesOptiques) return;
     if (grille.length != largeur * hauteur) return;
+    final t = tMs ?? _tMs();
+    final appliquerCadence = respecterCadence ?? (tMs == null);
+    if (appliquerCadence && _grillesTMs.isNotEmpty && (t - _grillesTMs.last) < intervalleGrilleMs) {
+      return;
+    }
     _grilleW = largeur;
     _grilleH = hauteur;
     _grilles.add(Uint8List.fromList(grille));
-    _grillesTMs.add(tMs ?? _tMs());
+    _grillesTMs.add(t);
   }
 
   void noterZoom({required double ratio, required double zoomCourant, int? tMs}) {

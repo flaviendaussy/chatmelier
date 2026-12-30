@@ -940,9 +940,21 @@ async function enrichirEtMemoriserRayon(vins: any[], devise: string | null): Pro
     // Garde anti-pollution du catalogue collectif : ignore les noms trop courts, producteurs factices
     // ou noms génériques seuls / égaux au producteur (« Barolo / Barolo », « Asti / Asti »…).
     const nomsGeneriquesServeur = new Set([
-      'barolo', 'margaux', 'chianti', 'chianti riserva', 'asti', 'pinot noir',
-      'pinot grigio', 'sauvignon blanc', 'chardonnay', 'blanquette de limoux',
-      'bandol', 'chateau', 'domaine', 'cuvee', 'white wine', 'red wine', 'rose wine',
+      'chateau', 'domaine', 'clos', 'maison', 'cuvee', 'bandol', 'bordeaux',
+      'bourgogne', 'champagne', 'chablis', 'sancerre', 'provence', 'alsace',
+      'loire', 'rhone', 'cassis', 'rouge', 'blanc', 'rose', 'wine', 'vin',
+      'red', 'white', 'aligote', 'chardonnay', 'sauvignon', 'pinot', 'merlot',
+      'syrah', 'grenache', 'cabernet', 'riesling', 'chenin',
+      'white wine', 'red wine', 'rose wine', 'vin rouge', 'vin blanc', 'vin rose',
+      'sauvignon blanc', 'pinot noir', 'pinot gris', 'cotes du rhone',
+      'bandol rouge', 'bandol blanc', 'bandol rose', 'chilean red', 'french red',
+      'grand cru', 'premier cru', 'appellation controlee',
+      'malbec', 'shiraz', 'rioja', 'chianti', 'chianti riserva', 'pinot grigio',
+      'prosecco', 'cava', 'valpolicella', 'primitivo', 'tempranillo', 'zinfandel',
+      'viognier', 'gewurztraminer', 'muscadet', 'sauternes', 'barolo', 'barbaresco',
+      'amarone', 'cabernet sauvignon', 'vinho verde', 'albarino', 'gavi', 'soave',
+      'chateauneuf du pape', 'cotes du rhone villages', 'cotes de provence',
+      'margaux', 'asti', 'blanquette de limoux',
     ])
     const normServeur = (s: unknown) =>
       String(s ?? '')
@@ -1225,7 +1237,7 @@ serve(avecLesCouts(async (req) => {
         })
       }
 
-      const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_carte') : null
+      const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_rayon_ar') : null
       if (quotaAtteint) return quotaAtteint
 
       const apiKey = Deno.env.get('GEMINI_API_KEY')
@@ -1300,7 +1312,8 @@ serve(avecLesCouts(async (req) => {
       Array.isArray(imagesBase64) && imagesBase64.length > 0 ? imagesBase64 : [imageBase64], 6)
     if (imageRefusee) return imageRefusee
     if (imageParts.length === 0) return reponse({ error: 'Aucune image valide fournie' }, 400)
-    const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_carte') : null
+    const fonctionQuota = mode === 'rayon_ar' ? 'scan_rayon_ar' : 'scan_carte'
+    const quotaAtteint = personne ? await compterAuQuota(supabase, fonctionQuota) : null
     if (quotaAtteint) return quotaAtteint
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')

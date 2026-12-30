@@ -69,6 +69,7 @@ import Vision
           request.recognitionLevel = .accurate
           request.usesLanguageCorrection = true
           request.recognitionLanguages = ["fr-FR", "en-US", "es-ES", "it-IT"]
+          request.minimumTextHeight = 0.012
 
           let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
           do {
@@ -175,6 +176,7 @@ import Vision
             textRequest.recognitionLevel = .accurate
             textRequest.usesLanguageCorrection = true
             textRequest.recognitionLanguages = ["fr-FR", "en-US", "es-ES", "it-IT"]
+            textRequest.minimumTextHeight = 0.012
             do {
               try handler.perform([rectRequest, textRequest])
             } catch {

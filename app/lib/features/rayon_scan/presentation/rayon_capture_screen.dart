@@ -130,6 +130,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   StreamSubscription<EvenementZoneAr>? _fluxZoneArSub;
   int _dernierNbRelocSlamLog = 0;
   bool _analyseZoneArEnCours = false;
+  bool _quotaArAtteint = false;
   bool _reseauLentAr = false;
   bool _modeHaloAr = false;
   FiltreLoupeAr _filtreAr = FiltreLoupeAr.tout;
@@ -420,6 +421,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _dernierNbRelocSlamLog = 0;
     _boiteNoire.noterReset(raison: 'demarrer_loupe');
     _evCourantAr = -0.7;
+    _quotaArAtteint = false;
     _tramesSombresAr = 0;
     _tramesSurexAr = 0;
     _tramesBasseLumiereAr = 0;
@@ -739,7 +741,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       final lum = TrackerArRayon.calculerLuminanceMoyenne(grille);
       final String bloqueur = _trackerAr.plafondAtteint
           ? 'plafond'
-          : _analyseZoneArEnCours
+          : _quotaArAtteint
+              ? 'quota'
+              : _analyseZoneArEnCours
               ? 'analyse'
               : maintenant.isBefore(_prochainEssaiReseauAr)
                   ? 'backoff'
@@ -787,10 +791,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         etatActuel.sceneContientBouteilles &&
         !etatActuel.zoneCouranteCouverte &&
         !_analyseZoneArEnCours &&
+        !_quotaArAtteint &&
         !_trackerAr.plafondAtteint &&
         !maintenant.isBefore(_prochainEssaiReseauAr);
     final declenchementManuel = _captureManuelleArDemandee &&
         !_analyseZoneArEnCours &&
+        !_quotaArAtteint &&
         !_trackerAr.plafondAtteint;
 
     if (declenchementAuto || declenchementManuel) {
@@ -881,7 +887,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                   octets,
                   fileOptions: const FileOptions(contentType: 'application/zip', upsert: true),
                 )
-                .timeout(const Duration(seconds: 30));
+                .timeout(const Duration(seconds: 90));
             envoye = true;
           }
         } catch (e) {
@@ -950,9 +956,31 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     });
   }
 
+  void _signalerQuotaArAtteint(LimiteIaAtteinte e) {
+    final dejaSignale = _quotaArAtteint;
+    _quotaArAtteint = true;
+    if (!mounted) return;
+    setState(() => _analyseZoneArEnCours = false);
+    if (!dejaSignale) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          content: Text(e.message()),
+        ),
+      );
+    }
+  }
+
   Future<void> _capturerEtAnalyserZoneAr({TrameCameraBrute? trameInstant}) async {
     final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized || _analyseZoneArEnCours || _trackerAr.plafondAtteint) return;
+    if (ctrl == null ||
+        !ctrl.value.isInitialized ||
+        _analyseZoneArEnCours ||
+        _quotaArAtteint ||
+        _trackerAr.plafondAtteint) {
+      return;
+    }
 
     final captureId = _trackerAr.demarrerCaptureZone();
     setState(() => _analyseZoneArEnCours = true);
@@ -1155,7 +1183,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         }
       } on LimiteIaAtteinte catch (e) {
         _trackerAr.annulerCaptureZone(captureId);
-        if (mounted) setState(() => _analyseZoneArEnCours = false);
+        _signalerQuotaArAtteint(e);
         AppLogger.warning('RAYON_AR', 'Quota IA atteint (OCR-First) : $e');
         return;
       } on TimeoutException {
@@ -1260,6 +1288,13 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 }
               },
               onError: (Object err) {
+                if (err is LimiteIaAtteinte) {
+                  _trackerAr.annulerCaptureZone(captureId);
+                  _signalerQuotaArAtteint(err);
+                  AppLogger.warning('RAYON_AR', 'Quota IA atteint (collage) : $err');
+                  if (!completerC.isCompleted) completerC.complete();
+                  return;
+                }
                 _boiteNoire.noterScanIa(
                   captureId: captureId,
                   phase: 'erreur',
@@ -1273,7 +1308,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               },
             );
             await completerC.future;
-            if (mounted && !_analyseZoneArEnCours) return;
+            if (_quotaArAtteint || (mounted && !_analyseZoneArEnCours)) return;
           } catch (_) {}
         }
       }
@@ -1578,8 +1613,14 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         },
         onError: (Object err) {
           _trackerAr.annulerCaptureZone(captureId);
-          _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
           _boiteNoire.noterScanIa(captureId: captureId, phase: 'erreur', dureeMs: dernierMs, erreur: '$err');
+          if (err is LimiteIaAtteinte) {
+            _signalerQuotaArAtteint(err);
+            AppLogger.warning('RAYON_AR', 'Quota IA atteint (vision SSE) : $err');
+            if (!completer.isCompleted) completer.complete();
+            return;
+          }
+          _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
           if (mounted) {
             setState(() {
               _analyseZoneArEnCours = false;
@@ -1609,6 +1650,11 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       await completer.future;
     } catch (e) {
       _trackerAr.annulerCaptureZone(captureId);
+      if (e is LimiteIaAtteinte) {
+        _signalerQuotaArAtteint(e);
+        AppLogger.warning('RAYON_AR', 'Quota IA atteint (vision SSE) : $e');
+        return;
+      }
       _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
       if (mounted) {
         setState(() {

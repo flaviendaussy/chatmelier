@@ -222,27 +222,27 @@ class MainActivity : FlutterActivity() {
 
             interpreter.runForMultipleInputsOutputs(arrayOf(inputBuffer), outputsMap)
 
+            val aHasClass = pairA[0].any { it > 1.01f }
+            val bHasClass = pairB[0].any { it > 1.01f }
             val name0 = interpreter.getOutputTensor(pairIndices[0]).name().lowercase()
             val name1 = interpreter.getOutputTensor(pairIndices[1]).name().lowercase()
-            var classesArr: FloatArray
-            var scoresArr: FloatArray
-            if (name0.contains("class") || name0.endsWith(":1")) {
+            val classesArr: FloatArray
+            val scoresArr: FloatArray
+            if (aHasClass && !bHasClass) {
                 classesArr = pairA[0]
                 scoresArr = pairB[0]
-            } else if (name1.contains("class") || name1.endsWith(":1")) {
+            } else if (bHasClass && !aHasClass) {
+                classesArr = pairB[0]
+                scoresArr = pairA[0]
+            } else if (name0.contains("class") || name0.contains("category") || name0.endsWith(":2")) {
+                classesArr = pairA[0]
+                scoresArr = pairB[0]
+            } else if (name1.contains("class") || name1.contains("category") || name1.endsWith(":2")) {
                 classesArr = pairB[0]
                 scoresArr = pairA[0]
             } else {
-                // Secours post-inférence : celui contenant une valeur > 1.01 est forcément `classes`.
-                val aHasClass = pairA[0].any { it > 1.01f }
-                val bHasClass = pairB[0].any { it > 1.01f }
-                if (aHasClass && !bHasClass) {
-                    classesArr = pairA[0]
-                    scoresArr = pairB[0]
-                } else {
-                    classesArr = pairB[0]
-                    scoresArr = pairA[0]
-                }
+                classesArr = pairA[0]
+                scoresArr = pairB[0]
             }
 
             val nb = if (countIdx >= 0) countArr[0].toInt().coerceIn(0, maxDet) else maxDet

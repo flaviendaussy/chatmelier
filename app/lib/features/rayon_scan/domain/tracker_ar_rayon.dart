@@ -333,11 +333,17 @@ class EtatSuiviAr {
 /// 3. **Compensation de latence (`T(t_capture → t_reponse)`)** : cumule le déplacement
 ///    pendant les `2–4 s` d'appel serveur pour poser les nouvelles bulles exactement sur les
 ///    bouteilles à leur position *actuelle* ;
-/// 4. **Cache spatial & plafond 6 zones** : évite de relire une zone déjà ancrée.
+/// 4. **Cache spatial** : évite de relire une zone déjà ancrée.
 class TrackerArRayon {
   static const int grilleW = 120;
   static const int grilleH = 160;
-  static const int maxZonesParSession = 12;
+
+  /// Nombre de scans par session, ou `null` : pas de plafond (décision de Flavien, 30/12/2026, le temps
+  /// des essais ; un rayon large demande deux ou trois scans par vue). La limite du serveur reste.
+  final int? maxZonesParSession;
+
+  TrackerArRayon({this.maxZonesParSession});
+
   /// Micro-pause courte (`240 ms`) pour un verrouillage vif et naturel en magasin.
   static const Duration dureeStabiliteRequise = Duration(milliseconds: 240);
 
@@ -374,6 +380,7 @@ class TrackerArRayon {
   DateTime? _derniereFinCapture;
   int _cooldownCaptureMs = 850;
   int _scansVidesDeSuite = 0;
+  bool _prochainScanEnPhoto = false;
   double _vitesseLissee = 0.0;
   bool _suiviValideTramePrecedente = true;
   int _tramesInstablesConsecutives = 0;
@@ -421,7 +428,11 @@ class TrackerArRayon {
   void Function(String nom, String raison, int? echecs)? onEvictionAncre;
 
   int get zonesAnalysees => _zonesAnalysees;
-  bool get plafondAtteint => _zonesAnalysees >= maxZonesParSession;
+  bool get plafondAtteint => _zonesAnalysees >= (maxZonesParSession ?? double.infinity);
+
+  /// Vrai après une lecture par texte incomplète : le scan suivant doit être une photo. C'est ce qui
+  /// empêche une étiquette relue en boucle de relancer des requêtes sans fin, avec ou sans plafond.
+  bool get prochainScanEnPhoto => _prochainScanEnPhoto;
   List<AncreBouteilleAr> get ancres => List.unmodifiable(_ancres);
   List<AncreMasqueeAr> get masques => List.unmodifiable(_masques);
   List<ContourBouteilleDetecte> get derniersContours => _derniersContours;
@@ -563,6 +574,7 @@ class TrackerArRayon {
     _derniereTrame = null;
     _dernierGyro = null;
     _scansVidesDeSuite = 0;
+    _prochainScanEnPhoto = false;
     _suiviValideTramePrecedente = true;
     _debutStabilite = null;
     _derniereFinCapture = null;
@@ -932,16 +944,19 @@ class TrackerArRayon {
               zonesCouvertes: _zonesCouvertes,
             ) >=
             4;
-    // Le scan compte toujours dans le plafond de la session, même s'il n'a pas tout lu : sans cela, une
-    // étiquette relue en boucle relancerait des requêtes payantes sans fin.
+    // Après une lecture par texte incomplète, le scan suivant sera une photo : elle, couvre sa zone.
+    _prochainScanEnPhoto = resteALire;
     if (_capturesComptees.add(captureId)) {
       _zonesAnalysees++;
       if (!resteALire) {
+        // La photo de deux étagères va d'un bord à l'autre, en pleine définition : les bouteilles des côtés
+        // sont lues aussi, il ne faut pas reprendre la même photo pour elles.
+        final marge = bande == null ? 0.12 : 0.03;
         _zonesCouvertes.add((
-          x0: _projeterCoord(0.12, delta.dx, delta.echelle),
-          y0: _projeterCoord(math.max(0.12, bande?.y0 ?? 0.12), delta.dy, delta.echelle),
-          x1: _projeterCoord(0.88, delta.dx, delta.echelle),
-          y1: _projeterCoord(math.min(0.88, bande?.y1 ?? 0.88), delta.dy, delta.echelle),
+          x0: _projeterCoord(marge, delta.dx, delta.echelle),
+          y0: _projeterCoord(bande?.y0 ?? 0.12, delta.dy, delta.echelle),
+          x1: _projeterCoord(1.0 - marge, delta.dx, delta.echelle),
+          y1: _projeterCoord(bande?.y1 ?? 0.88, delta.dy, delta.echelle),
         ));
       }
     }
@@ -1323,9 +1338,11 @@ class TrackerArRayon {
 
   /// Les deux étagères à photographier maintenant sur un rayon large, ou `null` pour le cadre entier
   /// (rayon serré, tout est lu, ou premier essai resté vide : on change alors de cadrage).
-  ({double y0, double y1})? bandeRayonLargeALire() {
+  ({double y0, double y1})? bandeRayonLargeALire() => _etageresALire()?.bande;
+
+  ({bool paireLisible, ({double y0, double y1})? bande})? _etageresALire() {
     if (!rayonLarge || _scansVidesDeSuite == 1) return null;
-    return DetecteurContoursBouteilles.calculerBandeRayonLarge(
+    return DetecteurContoursBouteilles.choisirEtageres(
       _derniersContours,
       aLire: (c) =>
           DetecteurContoursBouteilles.compterNonAncrees(
@@ -1340,7 +1357,12 @@ class TrackerArRayon {
   /// Vrai si au moins 72 % de la fenêtre active `[0.12..0.88] × [0.15..0.85]` est déjà couverte
   /// par une zone lue **ET** qu'il n'y a pas au moins 2 bouteilles physiques non ancrées en vue
   /// (ainsi, dès qu'on se décale vers 2 nouvelles bouteilles à gauche/droite, le scan repart !).
+  /// Sur un rayon large, la question est plus simple : reste-t-il deux étagères qui valent une photo ?
   bool zoneCentraleDejaCouverte() {
+    if (_zonesCouvertes.isNotEmpty || _ancres.isNotEmpty) {
+      final etageres = _etageresALire();
+      if (etageres != null && etageres.paireLisible) return etageres.bande == null;
+    }
     if (_zonesCouvertes.isEmpty) {
       // Si toutes les bouteilles physiques visibles ont déjà été reconnues via le cache collectif,
       // inutile de lancer un appel IA !

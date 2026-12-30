@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,18 +7,31 @@ import 'package:chatmelier/features/journal/presentation/widgets/perfect_tasting
 
 void main() {
   group('estDegustationParfaite', () {
-    test('retourne vrai uniquement pour 10/10 sur un vin sans défaut', () {
-      expect(estDegustationParfaite(note: 10.0), isTrue);
-      expect(estDegustationParfaite(note: 10.0, defaut: null), isTrue);
-      expect(estDegustationParfaite(note: 10.0, defaut: '   '), isTrue);
+    test('vrai uniquement à 100 % d\'acuité, sur un vin sans défaut', () {
+      expect(estDegustationParfaite(acuite: 100), isTrue);
+      expect(estDegustationParfaite(acuite: 100, defaut: null), isTrue);
+      expect(estDegustationParfaite(acuite: 100, defaut: '   '), isTrue);
     });
 
-    test('retourne faux sous 10/10, sans note, ou sur un vin avec défaut', () {
-      expect(estDegustationParfaite(note: null), isFalse);
-      expect(estDegustationParfaite(note: 9.5), isFalse);
-      expect(estDegustationParfaite(note: 9.9), isFalse);
-      expect(estDegustationParfaite(note: 10.0, defaut: 'bouchonne'), isFalse);
-      expect(estDegustationParfaite(note: 10.0, defaut: 'oxyde'), isFalse);
+    test('faux sous 100 %, sans acuité, ou sur un vin avec défaut', () {
+      expect(estDegustationParfaite(acuite: null), isFalse);
+      expect(estDegustationParfaite(acuite: 10), isFalse);
+      expect(estDegustationParfaite(acuite: 99), isFalse);
+      expect(estDegustationParfaite(acuite: 100, defaut: 'bouchonne'), isFalse);
+      expect(estDegustationParfaite(acuite: 100, defaut: 'oxyde'), isFalse);
+    });
+
+    // Flavien, 30/12 : « Le dab ne doit pas sortir sur le 10/10 de note donné à un vin ! »
+    test('seul le questionnaire, qui mesure l\'acuité, peut lancer le dab', () {
+      final appelants = [
+        for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+          if (f.path.endsWith('.dart') &&
+              !f.path.endsWith('perfect_tasting_dab_dialog.dart') &&
+              RegExp(r'PerfectTastingDabDialog\.(planifierSiParfaite|celebrerSiParfaite|show)\b')
+                  .hasMatch(f.readAsStringSync()))
+            f.uri.pathSegments.last,
+      ];
+      expect(appelants, ['tasting_questionnaire_sheet.dart']);
     });
   });
 
@@ -31,18 +45,18 @@ void main() {
                 onPressed: () {
                   unawaited(PerfectTastingDabDialog.celebrerSiParfaite(
                     context,
-                    note: 10.0,
+                    acuite: 100,
                     nomDuVin: 'Château Margaux 2015',
                   ));
                 },
-                child: const Text('Noter 10'),
+                child: const Text('Cent'),
               ),
             ),
           ),
         ),
       );
 
-      await tester.tap(find.text('Noter 10'));
+      await tester.tap(find.text('Cent'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
@@ -63,7 +77,7 @@ void main() {
       expect(find.byType(PerfectTastingDabDialog), findsNothing);
     });
 
-    testWidgets('ne s\'ouvre pas sous 10/10 ni si un défaut est signalé', (tester) async {
+    testWidgets('ne s\'ouvre pas sous 100 % ni si un défaut est signalé', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -71,13 +85,13 @@ void main() {
               builder: (context) => Column(
                 children: [
                   ElevatedButton(
-                    onPressed: () => PerfectTastingDabDialog.celebrerSiParfaite(context, note: 9.5, nomDuVin: 'A'),
-                    child: const Text('Noter 9.5'),
+                    onPressed: () => PerfectTastingDabDialog.celebrerSiParfaite(context, acuite: 99, nomDuVin: 'A'),
+                    child: const Text('Presque'),
                   ),
                   ElevatedButton(
                     onPressed: () => PerfectTastingDabDialog.celebrerSiParfaite(
                       context,
-                      note: 10.0,
+                      acuite: 100,
                       defaut: 'bouchonne',
                       nomDuVin: 'B',
                     ),
@@ -90,7 +104,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Noter 9.5'));
+      await tester.tap(find.text('Presque'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(PerfectTastingDabDialog), findsNothing);
 
@@ -112,7 +126,7 @@ void main() {
                   onPressed: () {
                     PerfectTastingDabDialog.planifierSiParfaite(
                       context,
-                      note: 10.0,
+                      acuite: 100,
                       nomDuVin: 'Romanée-Conti 2018',
                     );
                     unawaited(PerfectTastingDabDialog.attendreFinSiEnCours().then((_) => termine = true));

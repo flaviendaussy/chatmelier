@@ -66,6 +66,10 @@ void main() {
     for (final zipFile in fichiers) {
       final stem = zipFile.uri.pathSegments.last.replaceAll(RegExp(r'\.zip$', caseSensitive: false), '');
       final replay = _rejouerArchive(zipFile, stem);
+      final simules = <Map<String, dynamic>>[];
+      _rejouerArchive(zipFile, stem, scansSimules: simules);
+      (replay.summary['kpis'] as Map<String, dynamic>)['nb_scans_simules'] = simules.length;
+      replay.fullJson['scans_simules'] = simules;
       resultatsSessions.add(replay.summary);
 
       final outFile = File('${outDir.path}/$stem.replay.json');
@@ -111,7 +115,13 @@ class _ResultatRejeu {
   const _ResultatRejeu(this.summary, this.fullJson);
 }
 
-_ResultatRejeu _rejouerArchive(File zipFile, String stem) {
+/// Durée d'une réponse de l'IA dans la simulation : la médiane des scans réels qui ont rendu des vins.
+const int _reponseSimuleeMs = 3000;
+
+/// Avec [scansSimules], les scans et les réponses enregistrés sont ignorés : le banc déclenche lui-même,
+/// aux conditions de l'écran, et note quand et quelles étagères partiraient. Il suppose que chaque photo
+/// rend au moins un vin ; il ne dit rien de ce que l'IA lirait.
+_ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dynamic>>? scansSimules}) {
   final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
   final parNom = <String, ArchiveFile>{
     for (final f in archive.files)
@@ -187,6 +197,32 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     }
   }
 
+  // 2b. L'instant réel de chaque photo. La boîte noire note l'heure d'ENVOI, 0,1 à 1,3 s après la prise de
+  // vue (OCR, encodage) ; si le téléphone bouge entre-temps, toutes les bulles rejouées sont décalées.
+  final instantsPhoto = <int, int>{};
+  if (aGrillesV2) {
+    final grilles = [
+      for (final ev in timeline)
+        if (ev.kind == 'grille')
+          (tMs: ev.tMs, grille: (ev.payload as ({Uint8List grille, String? frameFile, Map<String, dynamic>? frameEvt})).grille),
+    ];
+    for (final e in evenements) {
+      if (e['type'] != 'scan_ia' || e['phase'] != 'envoi') continue;
+      final cid = (e['capture_id'] as num?)?.toInt() ?? 0;
+      final envoi = (e['t_ms'] as num?)?.toInt() ?? 0;
+      instantsPhoto.putIfAbsent(cid, () => envoi);
+      final photo = parNom[e['scan_file']];
+      if (photo == null || e['voie'] == 'vision_collage') continue;
+      final instant = _instantDeLaPhoto(Uint8List.fromList(photo.content as List<int>), e['bande'], envoi, grilles);
+      if (instant != null) instantsPhoto[cid] = math.min(instantsPhoto[cid]!, instant);
+    }
+    if (scansSimules == null) {
+      for (final MapEntry(key: cid, value: tMs) in instantsPhoto.entries) {
+        timeline.add(_EvtTimeline(tMs, 3, 'debut_capture', cid));
+      }
+    }
+  }
+
   // 3. Événements JSON (frames, zoom, reset, vin_flux, scan_ia)
   for (final e in evenements) {
     final tMs = (e['t_ms'] as num?)?.toInt() ?? 0;
@@ -212,10 +248,12 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
       case 'reset':
         timeline.add(_EvtTimeline(tMs, 1, 'reset', e));
       case 'vin_flux':
+        if (scansSimules != null) break;
         final cid = (e['capture_id'] as num?)?.toInt();
         if (cid != null) capturesAvecVinFlux.add(cid);
         timeline.add(_EvtTimeline(tMs, 3, 'vin_flux', e));
       case 'scan_ia':
+        if (scansSimules != null) break;
         timeline.add(_EvtTimeline(tMs, 3, 'scan_ia', e));
       case 'ocr_local':
         timeline.add(_EvtTimeline(tMs, 2, 'ocr_local', e));
@@ -254,6 +292,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
   final origine = DateTime.utc(2026, 1, 1);
   final mapCaptures = <int, int>{};
   final bandesLarges = <int, ({double y0, double y1})>{};
+
+  ({int cid, int finMs, ({double y0, double y1})? bande})? scanSimule;
 
   // Accumulateurs KPI
   final rescanErrorsPct = <double>[];
@@ -327,6 +367,22 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         xmax: meilleure.xmax,
       );
       rescanIous.add(boxA.iou(bb));
+    }
+  }
+
+  // Écart horizontal entre la bulle affichée par le téléphone et la même bulle rejouée (noms uniques à
+  // l'écran) : mesure la fidélité du rejeu, pas la qualité du suivi.
+  final ecartsAuDirectPct = <double>[];
+  void mesurerEcartAuDirect(Map<String, dynamic> frameEvt) {
+    final direct = <String, List<BoiteBouteille>>{};
+    for (final a in ((frameEvt['ancres'] as List?) ?? const []).whereType<Map>()) {
+      final bb = _boiteDepuisListe(a['bb']);
+      if (bb != null) direct.putIfAbsent((a['n'] ?? '').toString(), () => []).add(bb);
+    }
+    for (final a in tracker.ancres) {
+      final d = direct[a.bouteille.vin.name];
+      if (d == null || d.length != 1 || !a.estVisible) continue;
+      ecartsAuDirectPct.add((((d.single.xmin + d.single.xmax) - (a.xmin + a.xmax)) * 0.5).abs() * 100.0);
     }
   }
 
@@ -463,6 +519,26 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         final etat = tracker.traiterTrameOptique(payload.grille, maintenant);
         dernierEtat = etat;
         nbTramesOptiques++;
+        if (scansSimules != null) {
+          final enVol = scanSimule;
+          if (enVol != null && ev.tMs >= enVol.finMs) {
+            tracker.finaliserCaptureFlux(enVol.cid, nbVinsRecus: 1, bande: enVol.bande, maintenant: maintenant);
+            scanSimule = null;
+          } else if (enVol == null &&
+              etat.estStable &&
+              etat.sceneContientBouteilles &&
+              !etat.zoneCouranteCouverte &&
+              !tracker.plafondAtteint) {
+            final bande = tracker.bandeRayonLargeALire();
+            scansSimules.add({
+              't_ms': ev.tMs,
+              'fin_ms': ev.tMs + _reponseSimuleeMs,
+              'rayon_large': tracker.rayonLarge,
+              if (bande != null) 'bande': [_r(bande.y0, 3), _r(bande.y1, 3)],
+            });
+            scanSimule = (cid: tracker.demarrerCaptureZone(), finMs: ev.tMs + _reponseSimuleeMs, bande: bande);
+          }
+        }
         if (etat.suiviValide) nbTramesSuiviValide++;
         if (etat.estStable) nbTramesStables++;
         if (tracker.rayonLarge) nbTramesRayonLarge++;
@@ -525,7 +601,14 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
       case 'frame_snap':
         final frameEvt = ev.payload as Map<String, dynamic>;
         analyserLiveFrame(frameEvt);
+        mesurerEcartAuDirect(frameEvt);
         enregistrerTraceFrame(ev.tMs, frameEvt, dernierEtat);
+      case 'debut_capture':
+        final cid = ev.payload as int;
+        if (!mapCaptures.containsKey(cid)) {
+          nbScansIa++;
+          mapCaptures[cid] = tracker.demarrerCaptureZone();
+        }
       case 'vin_flux':
         final e = ev.payload as Map<String, dynamic>;
         final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
@@ -595,6 +678,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     'nb_reloc_slam': tracker.nbRelocSlam,
     'nb_evictions': nbEvictions,
     'evictions_par_raison': evictionsParRaison,
+    'ecart_au_direct_pct': ecartsAuDirectPct.isEmpty ? null : _r(_percentile(ecartsAuDirectPct, 0.5), 2),
     'premier_pret_ms': premierPretMs,
     'pret_apres_vide_ms': delaisApresVideMs.isEmpty
         ? null
@@ -680,6 +764,7 @@ Map<String, dynamic> _agreger(List<Map<String, dynamic>> sessions) {
     'duplicate_frame_rate': moy('duplicate_frame_rate'),
     'dup_rangee_rate': moy('dup_rangee_rate'),
     'ancres_visibles_moy': moy('ancres_visibles_moy'),
+    'ecart_au_direct_pct': moy('ecart_au_direct_pct'),
     'ancres_calees_pct': moy('ancres_calees_pct'),
     'nb_evictions': somme('nb_evictions'),
     'nb_reloc_slam': somme('nb_reloc_slam'),
@@ -694,6 +779,54 @@ Map<String, dynamic> _agreger(List<Map<String, dynamic>> sessions) {
     'suivi_valide_pct': moy('suivi_valide_pct'),
     'fov_span_max': maxVal('fov_span'),
   };
+}
+
+/// L'heure de la grille optique la plus ressemblante à la photo envoyée, dans la seconde et demie qui
+/// précède l'envoi ; `null` si aucune ne lui ressemble vraiment.
+int? _instantDeLaPhoto(
+  Uint8List jpeg,
+  Object? bande,
+  int envoiMs,
+  List<({int tMs, Uint8List grille})> grilles,
+) {
+  const w = TrackerArRayon.grilleW;
+  const h = TrackerArRayon.grilleH;
+  var y0 = 0;
+  var y1 = h;
+  if (bande is List && bande.length == 2) {
+    y0 = ((bande[0] as num) * h).floor().clamp(0, h - 10);
+    y1 = ((bande[1] as num) * h).ceil().clamp(y0 + 10, h);
+  }
+  final photo = _decoderJpegEnGrille(jpeg, w, y1 - y0);
+  if (photo == null) return null;
+  int? meilleur;
+  var note = 0.70;
+  for (final g in grilles) {
+    if (g.tMs < envoiMs - 1500 || g.tMs > envoiMs) continue;
+    final n = _ressemblance(photo, Uint8List.sublistView(g.grille, y0 * w, y1 * w));
+    if (n > note) {
+      note = n;
+      meilleur = g.tMs;
+    }
+  }
+  return meilleur;
+}
+
+double _ressemblance(Uint8List a, Uint8List b) {
+  var sa = 0.0, sb = 0.0, saa = 0.0, sbb = 0.0, sab = 0.0;
+  var n = 0;
+  for (var i = 0; i < a.length && i < b.length; i += 3) {
+    final x = a[i].toDouble(), y = b[i].toDouble();
+    sa += x;
+    sb += y;
+    saa += x * x;
+    sbb += y * y;
+    sab += x * y;
+    n++;
+  }
+  final va = saa - sa * sa / n;
+  final vb = sbb - sb * sb / n;
+  return va < 1 || vb < 1 ? 0.0 : (sab - sa * sb / n) / math.sqrt(va * vb);
 }
 
 Uint8List? _decoderJpegEnGrille(Uint8List jpegBytes, int w, int h) {

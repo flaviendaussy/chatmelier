@@ -50,6 +50,8 @@ METRICS_SPEC = [
     ("re_scan_fiable_median_pct", "Dérive (vins fiables)", "min", "%"),
     ("ancres_calees_pct", "Ancres sur l'étiquette", "max", "%"),
     ("ancres_visibles_moy", "Ancres visibles moy.", "max", ""),
+    # Fidélité du rejeu : écart entre la bulle affichée par le téléphone et la même bulle rejouée.
+    ("ecart_au_direct_pct", "Écart au téléphone", "min", "%"),
     ("nb_evictions", "Évictions", "min", ""),
     ("nb_reloc_slam", "Boucles refermées", "max", ""),
     ("premier_pret_ms", "Premier instant prêt", "min", " ms"),

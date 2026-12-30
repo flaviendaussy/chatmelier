@@ -104,9 +104,16 @@ void main() {
       expect(etat.suiviValide, isFalse);
     });
 
-    test('plafond dur à 6 zones par session AR', () {
-      final tracker = TrackerArRayon();
-      for (var i = 0; i < TrackerArRayon.maxZonesParSession; i++) {
+    test('sans plafond par défaut ; avec un plafond, il coupe au bon scan', () {
+      final libre = TrackerArRayon();
+      for (var i = 0; i < 40; i++) {
+        libre.integrerResultatCapture(libre.demarrerCaptureZone(), [_vinAr('v$i', 'Vin $i', 0.2, 0.2, 0.3, 0.5)]);
+      }
+      expect(libre.zonesAnalysees, 40);
+      expect(libre.plafondAtteint, isFalse);
+
+      final tracker = TrackerArRayon(maxZonesParSession: 12);
+      for (var i = 0; i < 12; i++) {
         expect(tracker.plafondAtteint, isFalse);
         final cid = tracker.demarrerCaptureZone();
         tracker.integrerResultatCapture(cid, [_vinAr('v$i', 'Vin $i', 0.2, 0.2, 0.3, 0.5)]);

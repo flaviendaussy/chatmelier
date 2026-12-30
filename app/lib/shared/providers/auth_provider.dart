@@ -58,6 +58,9 @@ class FonctionnaliteBeta {
   static const String scanRayon = 'scan_rayon';
   static const String boiteNoireAr = 'boite_noire_ar';
 
+  /// Lu par le serveur seul (`consommer_quota_ia`, migration 20261230210000) : l'app n'a rien à vérifier.
+  static const String sansLimite = 'sans_limite';
+
   static const List<({String code, String titre, String description})> toutes = [
     (
       code: scanRayon,
@@ -68,6 +71,11 @@ class FonctionnaliteBeta {
       code: boiteNoireAr,
       titre: 'Boîte noire AR (bouton REC)',
       description: 'Permet d\'enregistrer images + télémétrie AR pour diagnostiquer un appareil.',
+    ),
+    (
+      code: sansLimite,
+      titre: 'Sans limite par jour',
+      description: 'Scans et questions à l\'IA sans limite quotidienne, comme l\'administrateur. N\'ouvre pas la console.',
     ),
   ];
 }

@@ -20,7 +20,6 @@ import 'journal_screen.dart';
 import '../data/degustation_rapide.dart';
 import '../data/tasting_deletion_service.dart';
 import 'modifier_ma_note_sheet.dart';
-import 'widgets/perfect_tasting_dab_dialog.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../../config/router.dart';
@@ -103,14 +102,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
       content: Text(tr('Note changée : {n}/10. Votre palais suit.', 'Rating changed: {n}/10. Your palate follows.',
           {'n': nouvelle % 1 == 0 ? nouvelle.toInt() : nouvelle.toStringAsFixed(1)})),
     ));
-    if (mounted && estDegustationParfaite(note: nouvelle, defaut: entree.fault)) {
-      PerfectTastingDabDialog.planifierSiParfaite(
-        context,
-        note: nouvelle,
-        defaut: entree.fault,
-        nomDuVin: nom,
-      );
-    }
   }
 
   @override

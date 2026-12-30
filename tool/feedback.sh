@@ -321,7 +321,7 @@ case "${1:---last}" in
 
   --around)
     [ $# -ge 2 ] || { echo "❌ --around attend un instant : \"2026-09-23 19:07\"" >&2; exit 1; }
-    instant="${2//\'/}"; minutes="${3:-15}"; nom="${4//\'/\'\'}"
+    instant="${2//\'/}"; minutes="${3:-15}"; nom="${4:-}"; nom="${nom//\'/\'\'}"
     case "$minutes" in ''|*[!0-9]*) echo "❌ « $minutes » n'est pas un nombre de minutes" >&2; exit 1 ;; esac
     filtre=""
     [ -n "$nom" ] && filtre="AND p.display_name ILIKE '%$nom%'"

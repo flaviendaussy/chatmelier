@@ -237,7 +237,7 @@ void main() {
     });
 
     test('prend les deux étagères du centre, prix compris', () {
-      final b = DetecteurContoursBouteilles.calculerBandeRayonLarge(rayon, aLire: (_) => true)!;
+      final b = DetecteurContoursBouteilles.choisirEtageres(rayon, aLire: (_) => true).bande!;
       expect(b.y0, closeTo(0.25, 0.001));
       expect(b.y1, closeTo(0.73, 0.001));
     });
@@ -264,6 +264,42 @@ void main() {
       expect(tracker.zoneCentraleDejaCouverte(), isTrue);
     });
 
+    test('la même vue ne repart pas en photo ; un vrai déplacement, si', () {
+      final tracker = TrackerArRayon();
+      final t = DateTime.utc(2026);
+      void voir(List<ContourBouteilleDetecte> contours) {
+        tracker.injecterContoursNeuraux(contours, t);
+        tracker.injecterContoursNeuraux(contours, t);
+      }
+
+      voir(rayon);
+      final vues = <double>[];
+      while (tracker.bandeRayonLargeALire() != null && vues.length < 6) {
+        final bande = tracker.bandeRayonLargeALire()!;
+        vues.add(bande.y0);
+        tracker.finaliserCaptureFlux(tracker.demarrerCaptureZone(), nbVinsRecus: 1, bande: bande, maintenant: t);
+      }
+      expect(vues.toSet(), hasLength(vues.length), reason: 'jamais deux fois les mêmes étagères');
+      expect(vues.length, lessThanOrEqualTo(3));
+      expect(tracker.zoneCentraleDejaCouverte(), isTrue);
+
+      // Une seule bouteille par étagère entre par le bord : on attend. La moitié du cadre : on relit.
+      final decale = TrackerArRayon();
+      decale.injecterContoursNeuraux(rayon, t);
+      decale.injecterContoursNeuraux(rayon, t);
+      final bande = decale.bandeRayonLargeALire()!;
+      final centrales = [for (final c in rayon) if (c.centre.dy > bande.y0 && c.centre.dy < bande.y1) c];
+      bool lue(ContourBouteilleDetecte c, double depuis) => c.centre.dx < depuis;
+      expect(
+        DetecteurContoursBouteilles.choisirEtageres(centrales, aLire: (c) => !lue(c, 0.80)).bande,
+        isNull,
+      );
+      expect(
+        DetecteurContoursBouteilles.choisirEtageres(centrales, aLire: (c) => !lue(c, 0.50)).bande,
+        isNotNull,
+      );
+    });
+
     test('après un scan vide, change de cadrage : le cadre entier', () {
       final tracker = TrackerArRayon();
       final t = DateTime.utc(2026);
@@ -285,11 +321,12 @@ void main() {
       expect(tracker.ancres, hasLength(1));
       expect(tracker.zoneCentraleDejaCouverte(), isFalse);
 
-      // … mais il compte dans le plafond : la même étiquette relue ne relance pas des scans sans fin.
-      for (var i = 0; i < 20 && !tracker.plafondAtteint; i++) {
-        tracker.finaliserCaptureFlux(tracker.demarrerCaptureZone(), nbVinsRecus: 1, lectureParTexte: true, maintenant: t);
-      }
-      expect(tracker.plafondAtteint, isTrue);
+      // … et le scan suivant est une photo, qui couvre sa zone : la même étiquette ne tourne pas en boucle.
+      expect(tracker.prochainScanEnPhoto, isTrue);
+      final photo = tracker.demarrerCaptureZone();
+      tracker.finaliserCaptureFlux(photo, nbVinsRecus: 1, maintenant: t);
+      expect(tracker.prochainScanEnPhoto, isFalse);
+      expect(tracker.zoneCentraleDejaCouverte(), isTrue);
     });
   });
 

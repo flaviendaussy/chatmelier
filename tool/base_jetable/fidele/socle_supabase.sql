@@ -3,7 +3,7 @@ CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service
 CREATE ROLE supabase_auth_admin NOLOGIN; CREATE ROLE chatmelier_feedback_ro NOLOGIN;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin, chatmelier_feedback_ro;
 CREATE SCHEMA extensions; CREATE EXTENSION pgcrypto WITH SCHEMA extensions; CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions;
-CREATE EXTENSION vector WITH SCHEMA public;
+CREATE EXTENSION vector WITH SCHEMA public; CREATE EXTENSION pg_trgm WITH SCHEMA public;
 GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role, supabase_auth_admin;
 CREATE SCHEMA auth; GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role, supabase_auth_admin;
 CREATE TABLE auth.users (

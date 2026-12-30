@@ -2,6 +2,18 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.39.1+133] — 2026-12-30 — Loupe AR : plus de plafond de scans par session (Labo Rayon)
+
+### 🍷 Ce qui change pour vous
+- **Le dab du Chatmelier salue votre dégustation, plus la note du vin** : il sort quand votre acuité sensorielle atteint 100 % (nez et bouche sans une faute), que le vin vous ait plu ou non. Un 10/10 ne le déclenche plus nulle part.
+
+### 🔧 Essais privés (Labo Rayon) — rien ne change pour les autres écrans
+- **Plus de plafond de 12 scans par session**, le temps des essais (`TrackerArRayon.maxZonesParSession`, `null` par défaut). La limite du serveur reste.
+- **Jamais deux fois la même photo** : sur un rayon large, l'app choisit les deux étagères les moins lues, compte aussi les bouteilles des bords, et ne repart que si au moins 3 bouteilles et un quart de la paire restent à lire.
+- **Après une lecture par texte incomplète, le scan suivant est une photo** : une étiquette relue en boucle ne relance plus de requêtes.
+- **Un testeur peut être dispensé des limites du jour** sans devenir administrateur : accès anticipé « Sans limite par jour » dans la console (`sans_limite`, migration `20261230210000_testeurs_sans_limite.sql`).
+- **Banc de rejeu** : chaque photo est replacée à l'instant où elle a été prise, et non à son envoi (0,1 à 1,3 s plus tard). L'écart avec les bulles du téléphone passe de 6,9 à 0,14 % de l'écran sur l'iPhone. Les déclenchements sont aussi simulés (`nb_scans_simules`).
+
 ## [v1.39.1+132] — 2026-12-30 — Loupe AR : les photos de l'iPhone en couleur, et un rayon large enfin lisible (Labo Rayon)
 
 ### 🔧 Essais privés (Labo Rayon) — rien ne change pour les autres écrans

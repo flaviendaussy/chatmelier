@@ -24438,15 +24438,15 @@
     "ou": "lib/features/journal/presentation/widgets/ce_que_ce_verre_a_appris.dart:81"
   },
   {
-    "fr": "Dégustation parfaite • 10/10",
-    "en": "Perfect tasting • 10/10",
-    "it": "Degustazione perfetta • 10/10",
+    "fr": "Dégustation parfaite • acuité 100 %",
+    "en": "Perfect tasting • 100% acuity",
+    "it": "Degustazione perfetta • acutezza 100%",
     "ou": "lib/features/journal/presentation/widgets/perfect_tasting_dab_dialog.dart:199"
   },
   {
-    "fr": "Le Chatmelier célèbre votre 10/10 avec un dab",
-    "en": "The Chatmelier celebrates your 10/10 with a dab",
-    "it": "Il Chatmelier festeggia il tuo 10/10 con un dab",
+    "fr": "Le Chatmelier célèbre votre acuité de 100 % avec un dab",
+    "en": "The Chatmelier celebrates your 100% acuity with a dab",
+    "it": "Il Chatmelier festeggia la tua acutezza del 100% con un dab",
     "ou": "lib/features/journal/presentation/widgets/perfect_tasting_dab_dialog.dart:247"
   },
   {
@@ -24456,9 +24456,9 @@
     "ou": "lib/features/journal/presentation/widgets/perfect_tasting_dab_dialog.dart:262"
   },
   {
-    "fr": "Un 10/10, ça ne s'invente pas : le Chatmelier s'incline et sort son plus beau dab.",
-    "en": "A 10/10 is rare air: the Chatmelier bows and pulls out his finest dab.",
-    "it": "Un 10/10 non si improvvisa: il Chatmelier si inchina e sfodera il suo miglior dab.",
+    "fr": "Nez et bouche sans une faute : le Chatmelier s'incline et sort son plus beau dab.",
+    "en": "Nose and palate, not one miss: the Chatmelier bows and pulls out his finest dab.",
+    "it": "Naso e bocca senza un errore: il Chatmelier si inchina e sfodera il suo miglior dab.",
     "ou": "lib/features/journal/presentation/widgets/perfect_tasting_dab_dialog.dart:294"
   },
   {
@@ -31146,15 +31146,15 @@
     "ou": "lib/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart:559"
   },
   {
-    "fr": "{n}/{t} vins · {z}/{max} zones",
-    "en": "{n}/{t} wines · {z}/{max} zones",
-    "it": "{n}/{t} vini · {z}/{max} zone",
+    "fr": "{n}/{t} vins · zones : {z}",
+    "en": "{n}/{t} wines · zones: {z}",
+    "it": "{n}/{t} vini · zone: {z}",
     "ou": "lib/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart:572"
   },
   {
-    "fr": "{n} vins ancrés · {z}/{max} zones",
-    "en": "{n} wines anchored · {z}/{max} zones",
-    "it": "{n} vini ancorati · {z}/{max} zone",
+    "fr": "{n} vins ancrés · zones : {z}",
+    "en": "{n} wines anchored · zones: {z}",
+    "it": "{n} vini ancorati · zone: {z}",
     "ou": "lib/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart:582"
   },
   {

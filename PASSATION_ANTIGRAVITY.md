@@ -113,31 +113,49 @@ en la retirant (l'essai doit alors échouer).
 |---|---|---|
 | **Photos iPhone en noir et blanc** (constat ajouté : les 9 scans ont R = G = B) — iOS livre 2 plans (NV12), le code en attendait 3 | `TrameCameraBrute.depuisPlans`, plage vidéo BT.709, partagé par le JPEG, le collage et l'empreinte | essais de couleur ; **à confirmer sur un vrai iPhone** |
 | Étiquettes de 35×45 px sur rayon large | `bandeRayonLargeALire()` : deux étagères à 1080 px (~84 px par étiquette), 720 px en réseau lent, cadre entier à 1280 px après un scan vide | bande contrôlée à l'œil sur 5 sessions ; **lecture par l'IA non mesurable hors ligne** (les scans enregistrés font 450×800) |
-| « Malbec » fusionné entre trois étagères | `_memeVinSurLaRangee` : même rangée (`dy <= 0.14`), et même prix si le nom est générique | bulles visibles iPhone 1,00 → 1,36 en moyenne |
+| « Malbec » fusionné entre trois étagères | `_memeVinSurLaRangee` : même rangée (`dy <= 0.14`), et même prix si le nom est générique | bulles visibles iPhone 1,04 → 1,47 en moyenne |
 | 11,4 s sans bulle | un scan vide : 0,8 s puis 2,2 s ; pas de requête pour « SAVE 20% » ; vitesse relue dès que le suivi revient | prêt après scan vide : 2 536 → 1 105 ms |
-| Évictions `balayage_obsolete` / `template_perdu` | une étiquette encore vue n'est plus balayée ; le bord de l'écran ne compte plus comme une perte ; recherche large avant d'effacer | Android 28/12 : 18 → 16 évictions, 62,9 → 63,7 % des bulles sur leur étiquette |
+| Évictions `balayage_obsolete` / `template_perdu` | une étiquette encore vue n'est plus balayée ; le bord de l'écran ne compte plus comme une perte ; recherche large avant d'effacer | Android 28/12 : 19 → 18 évictions ; bulles visibles 2,13 → 2,22, dont 54,0 → 52,4 % sur leur étiquette, soit autant de bulles justes |
 
 ### Ce que l'analyse a écarté
 - **`rescan_err` 47,97 %** : aucune observation fiable dans les 7 sessions. Il compare des « Malbec » et des « Rioja » voisins, ce
   n'est pas de la dérive. Lire `re_scan_fiable_median_pct`.
 - **`slam = 0` sur iPhone** : normal. La banque d'images reconnaît 61 vues, mais les bulles étaient déjà à moins de 6 % de leur place.
-  Le recalage continu a été essayé puis **retiré** : Android passait de 62,9 à 60,5 % de bulles sur leur étiquette.
+  Le recalage continu a été essayé puis **retiré** : Android passait de 62,9 à 60,5 % de bulles sur leur étiquette (mesuré avant la correction du banc du 30/12 au soir : à refaire si on y revient).
 - **Seuil de stabilité de 240 ms** : inchangé. Le téléphone bougeait vraiment jusqu'à 2 s (gyroscope à 2,7 rad/s).
 
 ### Lire le banc
 - `duplicate_frame_rate` **remonte sur l'iPhone (13,8 %) par définition** : il compte comme doublon le même nom sur deux étagères.
   Regarder `dup_rangee_rate` (0 partout).
-- `offscreen_leak_rate` iPhone 31,98 → 37,99 % : des bulles gardées en mémoire après leur sortie du cadre, invisibles à l'écran.
+- `offscreen_leak_rate` iPhone 34,9 → 58,1 % : des bulles gardées en mémoire après leur sortie du cadre, invisibles à l'écran.
 - Avant V22, le rejeu mélangeait l'heure réelle et celle de la session : la gigue n'était pas mesurée après le premier scan.
   C'est la seule alerte côté Android : session du 27/12, `anchor_jitter_pct` 0 → 1,313, une première mesure sur une archive à une
   image par seconde, pas une dégradation. Les autres mesures Android sont égales ou meilleures.
+
+- **Correction du 30/12 au soir, à connaître avant de citer un ancien chiffre** : la boîte noire note l'heure d'ENVOI d'une photo, 0,1 à 1,3 s après
+  la prise de vue. Le banc posait les bulles à l'heure d'envoi : toutes étaient décalées (6,9 % de l'écran sur l'iPhone). Il retrouve
+  maintenant l'instant de la photo en la comparant aux grilles ; `ecart_au_direct_pct` est à 0,14 % sur l'iPhone, 5 % sur Android 28/12.
+  Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
+- `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
+
+### `1.39.1+133` (30/12/2026)
+- Demande de Flavien : **plus de plafond de scans par session** « pour l'instant » (`TrackerArRayon(maxZonesParSession: …)` pour le remettre).
+  Garde-fous qui restent : la limite du serveur (`scan_rayon_ar`, 150 par jour, admins exemptés), la règle des étagères déjà lues
+  (`choisirEtageres`), et `prochainScanEnPhoto` après une lecture par texte incomplète.
+- **Le dab** : `estDegustationParfaite(acuite:, defaut:)` = 100 % d'acuité sur un vin sain. Flavien, 30/12 : « Le dab ne doit pas sortir sur
+  le 10/10 de note donné à un vin ! » Seul le questionnaire le lance (un essai le vérifie) ; le badge `degust_perfection` reste lié à la note.
+- **Testeur sans limite du jour** : migration `20261230210000_testeurs_sans_limite.sql` (`consommer_quota_ia` dispense aussi l'accès
+  `sans_limite`), interrupteur « Sans limite par jour » sur la fiche d'une personne dans la console. Ne jamais passer un testeur
+  administrateur pour ça : il verrait la console. À déployer (`supabase-deploy.yml`, à blanc d'abord), puis à allumer par Flavien.
+- Bases jetables : `pg_trgm` manquait à la base fidèle, et l'essai `20261226160000` ne posait pas sa session (il échouait) ; réparés.
+  `base_fidele.sh a_venir` bute encore sur `20261230160000` (table temporaire hors transaction) : nommer les migrations neuves.
+- Limite connue : une bulle posée sur une étiquette cachée par une collerette « SAVE » est perdue en ~0,7 s (le « Malbec £8 » du bas, à 27 s).
 
 ### À faire ensuite
 1. **Une session iPhone et une Android en `+132`, devant un rayon large**, puis `pull_ar_sessions.py --audit` : couleurs présentes,
    événements `rayon_large` et `bande`, producteurs lus, lignes OCR en hausse, `cache_local_taille` à 2500.
 2. L'OCR embarqué tourne à 640 px sur le cadre entier : il ne lit presque rien sur un rayon large. Le passer sur la bande est la suite logique.
-3. Le plafond de 12 zones par session (`maxZonesParSession`) se remplit deux à trois fois plus vite sur un rayon large.
-4. **Décisions en attente de Flavien** : dépôt en privé (coût des minutes macOS), ouverture du scan de rayon à d'autres testeurs,
+3. **Décisions en attente de Flavien** : dépôt en privé (coût des minutes macOS), ouverture du scan de rayon à d'autres testeurs,
    promotion externe (`promouvoir.yml`) et site officiel, petit backlog (`phone_dial_code.dart`, garde Vin Jaune, prénoms dans des
    logs, `taste_evidence_sheet.dart`).
 
@@ -154,7 +172,7 @@ en la retirant (l'essai doit alors échouer).
 - **Tests garde-fous CI :**
   - `bandeaux_qui_se_ferment_test.dart` exige `persist: false` sur tout `SnackBar` contenant une `action:`.
   - `catalogue_es_test.dart` / `catalogue_it_test.dart` + `python3 tool/langues/convertir.py --essai` exigent les traductions ES/IT (tutoiement) de chaque `tr()` / `trSi()` / `Phrase()` ajoutée (`catalogue_{es,it}.g.dart` + `app/l10n_catalogues/{es,it}.json`).
-  - `python3 tool/verifier_droits_des_tables.py` contrôle les **116 migrations**.
+  - `python3 tool/verifier_droits_des_tables.py` contrôle les **117 migrations**.
 - **Gradle local vs CI :** le JDK 21 local fait échouer `./gradlew` sur `:file_picker` ; la CI Android utilise JDK 17 et passe au vert.
 - **Conventions :**
   - `export PATH=~/snap/flutter/common/flutter/bin:$PATH`

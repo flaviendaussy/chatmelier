@@ -337,26 +337,32 @@ class DetecteurContoursBouteilles {
     return hauteurs[hauteurs.length ~/ 2] <= 0.25;
   }
 
-  /// Sur un rayon large, la bande verticale des **deux étagères voisines** à lire maintenant : les plus
-  /// proches du centre qui ont encore au moins 2 bouteilles [aLire]. `null` s'il n'y en a pas, ou si les
-  /// deux étagères remplissent déjà presque le cadre.
-  static ({double y0, double y1})? calculerBandeRayonLarge(
+  /// Sur un rayon large, les **deux étagères voisines** à photographier maintenant : celles qui ont le plus
+  /// de bouteilles [aLire], et à nombre voisin les plus proches du centre.
+  ///
+  /// `bande` est `null` si plus rien ne vaut une photo : moins de 3 bouteilles à lire, ou moins d'un quart
+  /// de la paire (deux bouteilles qui entrent par le bord ne relancent pas un scan des mêmes étagères).
+  /// `paireLisible` est faux si aucune paire ne tient dans 68 % du cadre : la règle ordinaire s'applique.
+  static ({bool paireLisible, ({double y0, double y1})? bande}) choisirEtageres(
     List<ContourBouteilleDetecte> contours, {
     required bool Function(ContourBouteilleDetecte) aLire,
   }) {
     final r = rangees(contours);
     ({double y0, double y1})? choix;
-    var meilleur = double.infinity;
+    var paireLisible = false;
+    var meilleur = 0.0;
     for (var i = 0; i + 1 < r.length; i++) {
       final paire = [...r[i], ...r[i + 1]];
-      if (paire.where(aLire).length < 2) continue;
       // 2 % au-dessus des goulots, 6 % sous les bouteilles : l'étiquette de prix est sur la tablette.
       final y0 = paire.map((c) => c.ymin).reduce(math.min) - 0.02;
       final y1 = paire.map((c) => c.ymax).reduce(math.max) + 0.06;
       if (y1 - y0 > 0.68) continue;
-      final ecart = ((y0 + y1) * 0.5 - 0.5).abs();
-      if (ecart < meilleur) {
-        meilleur = ecart;
+      paireLisible = true;
+      final nb = paire.where(aLire).length;
+      if (nb < 3 || nb < paire.length * 0.25) continue;
+      final note = nb * (1.0 - ((y0 + y1) * 0.5 - 0.5).abs());
+      if (note > meilleur) {
+        meilleur = note;
         // Jamais moins de 40 % de la hauteur : au-delà, la caméra n'a plus de détail à donner.
         final manque = math.max(0.0, 0.40 - (y1 - y0)) * 0.5;
         choix = (
@@ -365,6 +371,6 @@ class DetecteurContoursBouteilles {
         );
       }
     }
-    return choix;
+    return (paireLisible: paireLisible, bande: choix);
   }
 }

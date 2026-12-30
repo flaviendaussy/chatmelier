@@ -572,19 +572,17 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                                 etat.ancres.isNotEmpty
                                     ? (nbMasques > 0
                                         ? tr(
-                                            '{n}/{t} vins · {z}/{max} zones',
-                                            '{n}/{t} wines · {z}/{max} zones',
+                                            '{n}/{t} vins · zones : {z}',
+                                            '{n}/{t} wines · zones: {z}',
                                             {
                                               'n': etat.ancres.length,
                                               't': etat.ancres.length + nbMasques,
                                               'z': zonesAnalysees,
-                                              'max': TrackerArRayon.maxZonesParSession,
                                             },
                                           )
-                                        : tr('{n} vins ancrés · {z}/{max} zones', '{n} wines anchored · {z}/{max} zones', {
+                                        : tr('{n} vins ancrés · zones : {z}', '{n} wines anchored · zones: {z}', {
                                             'n': etat.ancres.length,
                                             'z': zonesAnalysees,
-                                            'max': TrackerArRayon.maxZonesParSession,
                                           }))
                                     : tr('Loupe AR · visez le rayon', 'AR Loupe · aim at the shelf'),
                                 style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),

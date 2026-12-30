@@ -7,17 +7,18 @@ import 'package:flutter/services.dart';
 import '../../../../config/navigator_keys.dart';
 import '../../../../shared/utils/langue.dart';
 
-/// Asset WebP animé du Chatmelier qui fait un dab sur une dégustation parfaite (10/10 sain).
+/// Asset WebP animé du Chatmelier qui fait un dab sur une dégustation parfaite (100 % d'acuité).
 const String chatmelierDabAsset = 'assets/animations/chatmelier_dab_square.webp';
 
-/// Une dégustation est dite « parfaite » lorsqu'elle atteint 10/10 sur un vin sans défaut
-/// (même règle que le badge `degust_perfection`).
-bool estDegustationParfaite({required double? note, String? defaut}) =>
-    note != null && note >= 10.0 && (defaut == null || defaut.trim().isEmpty);
+/// Une dégustation est dite « parfaite » quand l'acuité sensorielle atteint 100 % sur un vin sans défaut :
+/// c'est le dégustateur qu'on félicite, jamais le vin (Flavien, 30/12 : « le dab ne doit pas sortir sur le
+/// 10/10 de note donné à un vin »). Aimer un vin n'a rien d'un exploit ; le décrire sans faute, si.
+bool estDegustationParfaite({required int? acuite, String? defaut}) =>
+    acuite != null && acuite >= 100 && (defaut == null || defaut.trim().isEmpty);
 
-/// Célébration dédiée à une dégustation parfaite (10/10) : le Chatmelier exécute un dab
+/// Célébration dédiée à une dégustation parfaite (100 % d'acuité) : le Chatmelier exécute un dab
 /// entouré d'étoiles dorées. Se coordonne avec `BadgeUnlockTracker` pour ne jamais
-/// superposer deux fenêtres si le 10/10 débloque aussi un badge.
+/// superposer deux fenêtres si la dégustation débloque aussi un badge.
 class PerfectTastingDabDialog extends StatefulWidget {
   final String? nomDuVin;
 
@@ -36,24 +37,26 @@ class PerfectTastingDabDialog extends StatefulWidget {
 
   /// Planifie la célébration à la fin de l'image courante tout en réservant le verrou
   /// immédiatement : ainsi `BadgeUnlockTracker` attend toujours le dab même après un
-  /// `Navigator.pop` ou `context.go('/')`.
+  /// `Navigator.pop` ou `context.go('/')`. [apres] laisse le temps de voir le compteur arriver à 100 %.
   static void planifierSiParfaite(
     BuildContext? context, {
-    required double? note,
+    required int? acuite,
     String? defaut,
     String? nomDuVin,
+    Duration apres = Duration.zero,
   }) {
-    if (!estDegustationParfaite(note: note, defaut: defaut)) return;
+    if (!estDegustationParfaite(acuite: acuite, defaut: defaut)) return;
     if (_enCours != null) return;
     final fin = Completer<void>();
     _enCours = fin.future;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
+        if (apres > Duration.zero) await Future<void>.delayed(apres);
         final rootCtx = rootNavigatorKey.currentContext;
         final cible = (rootCtx != null && rootCtx.mounted)
             ? rootCtx
             : (context != null && context.mounted ? context : null);
-        if (cible != null) {
+        if (cible != null && cible.mounted) {
           await _ouvrirDialogue(cible, nomDuVin: nomDuVin);
         }
       } finally {
@@ -63,16 +66,16 @@ class PerfectTastingDabDialog extends StatefulWidget {
     });
   }
 
-  /// Ouvre la célébration si et seulement si la dégustation est parfaite (10/10, vin sain).
+  /// Ouvre la célébration si et seulement si la dégustation est parfaite (100 % d'acuité, vin sain).
   /// Utilise le navigateur racine quand il est monté afin de survivre à la fermeture de la
   /// feuille ou de l'écran qui vient d'enregistrer la note.
   static Future<void> celebrerSiParfaite(
     BuildContext? context, {
-    required double? note,
+    required int? acuite,
     String? defaut,
     String? nomDuVin,
   }) async {
-    if (!estDegustationParfaite(note: note, defaut: defaut)) return;
+    if (!estDegustationParfaite(acuite: acuite, defaut: defaut)) return;
     if (_enCours != null) return;
     final rootCtx = rootNavigatorKey.currentContext;
     final cible = (rootCtx != null && rootCtx.mounted)
@@ -187,7 +190,7 @@ class _PerfectTastingDabDialogState extends State<PerfectTastingDabDialog> with 
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Étiquette dorée 10/10
+                    // Étiquette dorée
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
                       decoration: BoxDecoration(
@@ -196,7 +199,7 @@ class _PerfectTastingDabDialogState extends State<PerfectTastingDabDialog> with 
                         border: Border.all(color: _or.withValues(alpha: 0.55)),
                       ),
                       child: Text(
-                        tr('Dégustation parfaite • 10/10', 'Perfect tasting • 10/10'),
+                        tr('Dégustation parfaite • acuité 100 %', 'Perfect tasting • 100% acuity'),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
@@ -244,8 +247,8 @@ class _PerfectTastingDabDialogState extends State<PerfectTastingDabDialog> with 
                                 width: 198,
                                 height: 198,
                                 fit: BoxFit.cover,
-                                semanticLabel: tr('Le Chatmelier célèbre votre 10/10 avec un dab',
-                                    'The Chatmelier celebrates your 10/10 with a dab'),
+                                semanticLabel: tr('Le Chatmelier célèbre votre acuité de 100 % avec un dab',
+                                    'The Chatmelier celebrates your 100% acuity with a dab'),
                                 errorBuilder: (_, __, ___) => const Center(
                                   child: Icon(Icons.emoji_events_rounded, color: _or, size: 72),
                                 ),
@@ -292,8 +295,8 @@ class _PerfectTastingDabDialogState extends State<PerfectTastingDabDialog> with 
                       ),
                       child: Text(
                         tr(
-                          'Un 10/10, ça ne s\'invente pas : le Chatmelier s\'incline et sort son plus beau dab.',
-                          'A 10/10 is rare air: the Chatmelier bows and pulls out his finest dab.',
+                          'Nez et bouche sans une faute : le Chatmelier s\'incline et sort son plus beau dab.',
+                          'Nose and palate, not one miss: the Chatmelier bows and pulls out his finest dab.',
                         ),
                         textAlign: TextAlign.center,
                         style: TextStyle(

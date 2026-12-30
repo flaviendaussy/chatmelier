@@ -67,7 +67,7 @@ abstract final class BadgeUnlockTracker {
       final visibles = ref.read(badgesVisiblesProvider) && await BadgePreferences.sontVisibles();
       if (!visibles || !celebrer) return nouveaux;
 
-      // Si une dégustation parfaite (10/10) vient de lancer le dab du Chatmelier,
+      // Si une dégustation parfaite (100 % d'acuité) vient de lancer le dab du Chatmelier,
       // attendre sa fermeture pour ne pas superposer les deux célébrations.
       await PerfectTastingDabDialog.attendreFinSiEnCours();
 

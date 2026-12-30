@@ -36,7 +36,7 @@ BEGIN
   ON CONFLICT (id) DO UPDATE SET is_admin = excluded.is_admin;
 
   -- 3. Un non-admin est refusé
-  PERFORM set_config('request.jwt.claim.sub', v_user::text, true);
+  PERFORM public.essai_session(v_user);
   BEGIN
     PERFORM public.admin_definir_fonctionnalite(v_user, 'scan_rayon', true);
     RAISE EXCEPTION 'Un non-admin ne doit pas pouvoir s''offrir scan_rayon';
@@ -47,7 +47,7 @@ BEGIN
   END;
 
   -- 4. L'admin offre puis retire scan_rayon
-  PERFORM set_config('request.jwt.claim.sub', v_admin::text, true);
+  PERFORM public.essai_session(v_admin);
   v_res := public.admin_definir_fonctionnalite(v_user, 'scan_rayon', true);
   IF NOT ('scan_rayon' = ANY(v_res)) THEN
     RAISE EXCEPTION 'scan_rayon devrait être présent après activation';

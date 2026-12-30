@@ -8,6 +8,7 @@ import 'package:chatmelier/features/journal/data/degustations_partagees.dart';
 import 'package:chatmelier/features/journal/domain/question_pour_vous.dart';
 import 'package:chatmelier/features/journal/domain/tasting_questionnaire_result.dart';
 import 'package:chatmelier/features/journal/presentation/tasting_questionnaire_sheet.dart';
+import 'package:chatmelier/features/journal/presentation/widgets/perfect_tasting_dab_dialog.dart';
 import 'package:chatmelier/features/journal/presentation/widgets/pour_vous.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
 import 'package:chatmelier/shared/providers/supabase_provider.dart';
@@ -163,6 +164,49 @@ void main() {
     expect(QuestionPourVous.axes('blanc'), contains(r.jugements.keys.single));
     expect(r.idealMoment, '', reason: 'le moment n\'a pas été choisi');
     expect(r.isExpressMode, isFalse);
+  });
+
+  // Flavien : « je viens d'avoir une acuité sensorielle 100 % mais je n'ai pas eu le dab » (28/12), puis
+  // « le dab ne doit pas sortir sur le 10/10 de note donné à un vin » (30/12).
+  Future<void> blancDecrit(WidgetTester tester, {required List<String> aromes, required bool curseurs, required String visage}) async {
+    await _ouvrir(tester, type: 'white');
+    await _toucher(tester, find.text('Commencer (1)'));
+    for (final a in aromes) {
+      await _toucher(tester, find.textContaining(a).first);
+    }
+    await _toucher(tester, find.text('Suivant'));
+    if (curseurs) {
+      // Un Chablis dans son style : vif, assez léger, plutôt long.
+      for (final (i, v) in [(0, 0.8), (1, 0.4), (2, 0.7)]) {
+        tester.widget<Slider>(find.byType(Slider).at(i)).onChanged!(v);
+        await tester.pump();
+      }
+    }
+    await _toucher(tester, find.text('Suivant'));
+    await _toucher(tester, find.text('Suivant'));
+    await _toucher(tester, find.text(visage).first);
+    await tester.ensureVisible(find.text('Valider & Terminer'));
+    await tester.tap(find.text('Valider & Terminer'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('100 % d\'acuité : le dab sort, même sur un vin peu aimé', (tester) async {
+    await blancDecrit(tester,
+        aromes: const ['Agrumes', 'Fruits blancs', 'Floral', 'Minéral'], curseurs: true, visage: '😕');
+    expect(find.text('100 %'), findsOneWidget);
+    expect(find.byType(PerfectTastingDabDialog), findsOneWidget);
+    await tester.tap(find.text('Santé !'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(PerfectTastingDabDialog), findsNothing);
+  });
+
+  testWidgets('la meilleure note, sans 100 % d\'acuité : pas de dab', (tester) async {
+    await blancDecrit(tester, aromes: const ['Agrumes'], curseurs: false, visage: '😍');
+    expect(find.text('100 %'), findsNothing);
+    expect(find.byType(PerfectTastingDabDialog), findsNothing);
   });
 
   testWidgets('en express, un rouge : une question « pour vous », et rien de supposé (V2.6)', (tester) async {

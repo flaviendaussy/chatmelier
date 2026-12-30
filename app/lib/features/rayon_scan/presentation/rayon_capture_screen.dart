@@ -1080,7 +1080,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     var ocrTimeoutReseau = false;
     List<int> indicesNonResolus = const [];
 
-    if (!kIsWeb && colonnesCloud.isNotEmpty) {
+    if (!kIsWeb && colonnesCloud.isNotEmpty && !_trackerAr.prochainScanEnPhoto) {
       final tailleApprox = colonnesCloud.fold<int>(64, (s, c) => s + c.colonne.texte.length + 52);
       _boiteNoire.noterScanIa(
         captureId: captureId,

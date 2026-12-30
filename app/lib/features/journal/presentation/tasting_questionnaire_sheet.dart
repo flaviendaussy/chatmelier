@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/chatmelier_waiting_stage.dart';
@@ -690,20 +691,25 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
       // All done! Finalize tasting & checkout
       await _finalizeTastingAndCheckout();
       if (mounted) {
-        final principal = _resultatDuMaitreDeCave();
+        final l10n = AppLocalizations.of(context)!;
         final nomComplet = '${widget.wineName}${widget.vintage != null ? ' ${widget.vintage}' : ''}';
         setState(() {
           _isSaving = false;
           _isCompleted = true;
         });
-        if (estDegustationParfaite(note: principal?.noteOutOf10, defaut: _defaut)) {
-          PerfectTastingDabDialog.planifierSiParfaite(
-            context,
-            note: principal?.noteOutOf10,
-            defaut: _defaut,
-            nomDuVin: nomComplet,
-          );
-        }
+        // Le dab salue une acuité de 100 % (n'importe qui à table), jamais une note de 10/10 (Flavien, 30/12).
+        // Il laisse d'abord le compteur de l'acuité arriver au bout.
+        final acuites = [
+          for (final p in _selectedProfiles)
+            if (_completedResults[p.id] case final r?) _rapportDe(r, l10n).acuityScore,
+        ];
+        PerfectTastingDabDialog.planifierSiParfaite(
+          context,
+          acuite: acuites.isEmpty ? null : acuites.reduce(math.max),
+          defaut: _defaut,
+          nomDuVin: nomComplet,
+          apres: const Duration(milliseconds: 1200),
+        );
       }
     }
   }
@@ -2307,21 +2313,44 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     conteneur.invalidate(tastingLogProvider);
   }
 
+  Wine get _vinDuDebrief => Wine(
+        id: widget.wineId ?? 'temp',
+        name: widget.wineName,
+        vintage: widget.vintage,
+        producer: widget.producer,
+        region: widget.region ?? '',
+        country: 'France',
+        type: widget.wineType ?? 'red',
+        grapes: (widget.wineGrapes ?? []).map((g) => Grape(name: g, pct: null)).toList(),
+      );
+
+  /// Le débrief d'un dégustateur : l'acuité affichée à la fin, et celle qui déclenche le dab.
+  TastingPedagogyReport _rapportDe(TastingQuestionnaireResult res, AppLocalizations l10n) =>
+      TastingPedagogyEngine.analyze(
+        wine: _vinDuDebrief,
+        userRating: res.noteOutOf10,
+        userAromas: res.perceivedAromas.map((aId) {
+          final opt = TastingQuestionnaireResult.aromaOptions.firstWhere(
+            (a) => a.id == aId,
+            orElse: () => AromaOption(id: aId, label: aId, emoji: '🍇'),
+          );
+          return '${opt.emoji} ${opt.localizedLabel(l10n)}';
+        }).toList(),
+        customAromas: res.customAromas,
+        userComment: res.whatLikedMost.join(', '),
+        userAcidity: res.acidity,
+        userTannins: res.tannins,
+        userBody: res.body,
+        userLength: res.length,
+        perceivedAromaIds: res.perceivedAromas.toSet(),
+      );
+
   Widget _buildCompletionView() {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final vintageStr = widget.vintage != null ? ' ${widget.vintage}' : '';
 
-    final wineObj = Wine(
-      id: widget.wineId ?? 'temp',
-      name: widget.wineName,
-      vintage: widget.vintage,
-      producer: widget.producer,
-      region: widget.region ?? '',
-      country: 'France',
-      type: widget.wineType ?? 'red',
-      grapes: (widget.wineGrapes ?? []).map((g) => Grape(name: g, pct: null)).toList(),
-    );
+    final wineObj = _vinDuDebrief;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -2488,26 +2517,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           final isSynced = _syncedFriendNames.contains(profile.name);
           final displayName = _profileDisplayName(profile);
 
-          final report = res != null
-              ? TastingPedagogyEngine.analyze(
-                  wine: wineObj,
-                  userRating: res.noteOutOf10,
-                  userAromas: res.perceivedAromas.map((aId) {
-                    final opt = TastingQuestionnaireResult.aromaOptions.firstWhere(
-                      (a) => a.id == aId,
-                      orElse: () => AromaOption(id: aId, label: aId, emoji: '🍇'),
-                    );
-                    return '${opt.emoji} ${opt.localizedLabel(l10n)}';
-                  }).toList(),
-                  customAromas: res.customAromas,
-                  userComment: res.whatLikedMost.join(', '),
-                  userAcidity: res.acidity,
-                  userTannins: res.tannins,
-                  userBody: res.body,
-                  userLength: res.length,
-                  perceivedAromaIds: res.perceivedAromas.toSet(),
-                )
-              : null;
+          final report = res != null ? _rapportDe(res, l10n) : null;
 
           final personaSubtitle = profile.isPrimary
               ? l10n.tastingCellarMaster

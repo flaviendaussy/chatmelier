@@ -84,5 +84,7 @@ SELECT point, CASE WHEN fait THEN 'tout est en place' ELSE '❌ À REGARDER' END
                                           AND to_regclass('public.profils_plats_communautaires') IS NOT NULL
                                           AND (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.profils_plats_communautaires'))
                                           AND NOT has_table_privilege('anon', 'public.profils_plats_communautaires', 'SELECT')
-                                          AND NOT has_table_privilege('authenticated', 'public.profils_plats_communautaires', 'INSERT'))
+                                          AND NOT has_table_privilege('authenticated', 'public.profils_plats_communautaires', 'INSERT')),
+  ('testeurs sans limite',              (SELECT prosrc LIKE '%sans_limite%' AND prosrc LIKE '%est_admin()%' FROM pg_proc WHERE oid = to_regprocedure('public.consommer_quota_ia(text)'))
+                                          AND has_function_privilege('authenticated', 'public.consommer_quota_ia(text)', 'EXECUTE'))
 ) AS v(point, fait);

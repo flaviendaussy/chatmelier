@@ -417,7 +417,7 @@ void main() {
       expect(parNom.containsKey('grids.bin'), isTrue);
 
       final telemetry = jsonDecode(utf8.decode(parNom['telemetry.json']!.content as List<int>)) as Map<String, dynamic>;
-      expect(telemetry['format'], 2);
+      expect(telemetry['format'], BoiteNoireAr.formatVersion);
       expect(telemetry['nb_grilles'], 2);
       expect(telemetry['nb_samples_gyro'], 2);
       expect((telemetry['grids_meta'] as Map)['t_ms'], [15, 80]);

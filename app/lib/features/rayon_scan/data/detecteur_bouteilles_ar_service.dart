@@ -7,20 +7,31 @@ import '../domain/detecteur_contours_bouteilles.dart';
 /// Service natif Web-safe de détection neuronale de bouteilles / étiquettes :
 /// - **Android** : Google LiteRT `EfficientDet-Lite0` (COCO `bottle`) en mémoire embarquée (`0 €`, hors-ligne) ;
 /// - **iOS** : Apple `Vision` (`VNDetectRectanglesRequest`, zéro CocoaPods) ;
-/// - **Web / tests** : retourne silencieusement `const []`.
+/// - **Web / tests** : retourne silencieusement `actif: false, contours: []`.
 class DetecteurBouteillesArService {
   static const MethodChannel _channel = MethodChannel('com.chatmelier/detecteur_ar');
 
   bool _indisponible = false;
 
-  Future<List<ContourBouteilleDetecte>> detecterBouteilles(Uint8List jpegBytes) async {
-    if (kIsWeb || _indisponible || jpegBytes.isEmpty) return const [];
+  bool get estDisponible => !kIsWeb && !_indisponible;
+
+  /// Appelle le détecteur natif et distingue explicitement :
+  /// - `actif: true` avec `contours: []` (le réseau neuronal tourne et ne voit AUCUNE bouteille : chips/sol/mur !) ;
+  /// - `actif: false` (Web, canal indisponible ou erreur plateforme → repli heuristique autorisé).
+  Future<({bool actif, List<ContourBouteilleDetecte> contours})> detecterBouteillesAvecStatut(
+    Uint8List jpegBytes,
+  ) async {
+    if (kIsWeb || _indisponible || jpegBytes.isEmpty) {
+      return (actif: false, contours: const <ContourBouteilleDetecte>[]);
+    }
     try {
       final raw = await _channel.invokeMethod<List<dynamic>>(
         'detecterBouteilles',
         {'bytes': jpegBytes},
       );
-      if (raw == null || raw.isEmpty) return const [];
+      if (raw == null) {
+        return (actif: false, contours: const <ContourBouteilleDetecte>[]);
+      }
       final out = <ContourBouteilleDetecte>[];
       for (final item in raw) {
         if (item is! Map) continue;
@@ -50,16 +61,21 @@ class DetecteurBouteillesArService {
           estNeural: true,
         ));
       }
-      return out;
+      return (actif: true, contours: out);
     } on MissingPluginException {
       _indisponible = true;
-      return const [];
+      return (actif: false, contours: const <ContourBouteilleDetecte>[]);
     } on PlatformException {
       _indisponible = true;
-      return const [];
+      return (actif: false, contours: const <ContourBouteilleDetecte>[]);
     } catch (_) {
-      return const [];
+      return (actif: false, contours: const <ContourBouteilleDetecte>[]);
     }
+  }
+
+  Future<List<ContourBouteilleDetecte>> detecterBouteilles(Uint8List jpegBytes) async {
+    final res = await detecterBouteillesAvecStatut(jpegBytes);
+    return res.contours;
   }
 }
 

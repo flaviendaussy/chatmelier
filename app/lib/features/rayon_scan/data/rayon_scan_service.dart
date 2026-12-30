@@ -972,19 +972,40 @@ class RayonScanService {
   /// identifie les bouteilles à partir du texte déjà extrait sur l'appareil par ML Kit / Apple Vision,
   /// avec fusion hybride optionnelle `pg_trgm` + `pgvector` HNSW via [empreintesVisuelles].
   /// Réutilise le client HTTP persistant (`keep-alive`) et échoue vite (`7 s`).
-  Future<({List<BouteilleEnRayon> bouteilles, List<int> indicesNonResolus, String? devise, int dureeMs})>
+  Future<({
+    List<BouteilleEnRayon> bouteilles,
+    List<int> indicesNonResolus,
+    String? devise,
+    int dureeMs,
+    String? modele,
+    int nbDbHits,
+  })>
       analyserZoneArParOcr({
     required List<({int index, ColonneOcrBouteille colonne})> colonnes,
     String languageCode = 'fr',
     Map<int, List<double>> empreintesVisuelles = const {},
   }) async {
     if (colonnes.isEmpty) {
-      return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
+      return (
+        bouteilles: const <BouteilleEnRayon>[],
+        indicesNonResolus: const <int>[],
+        devise: null,
+        dureeMs: 0,
+        modele: null,
+        nbDbHits: 0,
+      );
     }
     if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
     final client = _client;
     if (client == null) {
-      return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
+      return (
+        bouteilles: const <BouteilleEnRayon>[],
+        indicesNonResolus: const <int>[],
+        devise: null,
+        dureeMs: 0,
+        modele: null,
+        nbDbHits: 0,
+      );
     }
 
     final corps = jsonEncode(construirePayloadOcrAr(
@@ -1029,6 +1050,13 @@ class RayonScanService {
       ));
       final devise = ScannedMenu.normaliserDevise(donnees['currency']);
       final bruts = (donnees['wines'] as List?) ?? const [];
+      var nbDbHits = 0;
+      for (final raw in bruts) {
+        if (raw is Map && (raw['source'] == 'db_trgm' || raw['source'] == 'db_hybrid')) {
+          nbDbHits++;
+        }
+      }
+      final modeleOcr = donnees['modele']?.toString();
       final parsees = [
         for (final b in parserBouteillesServeur(bruts, devise: devise))
           _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
@@ -1040,13 +1068,15 @@ class RayonScanService {
       ];
       AppLogger.info(
         'RAYON_OCR',
-        'OCR-First (${donnees['modele'] ?? '?'}) : ${parsees.length} vin(s), ${nonResolus.length} ambigu(s) • ${corps.length} o • ${dureeMs}ms',
+        'OCR-First (${modeleOcr ?? '?'}) : ${parsees.length} vin(s) ($nbDbHits DB), ${nonResolus.length} ambigu(s) • ${corps.length} o • ${dureeMs}ms',
       );
       return (
         bouteilles: parsees,
         indicesNonResolus: nonResolus,
         devise: devise,
         dureeMs: dureeMs,
+        modele: modeleOcr,
+        nbDbHits: nbDbHits,
       );
     } catch (e) {
       if (e is LimiteIaAtteinte || e is ErreurDite) rethrow;

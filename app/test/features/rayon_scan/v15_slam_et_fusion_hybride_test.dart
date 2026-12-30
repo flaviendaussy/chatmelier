@@ -121,8 +121,9 @@ void main() {
       final gFlou = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH)..fillRange(0, TrackerArRayon.grilleW * TrackerArRayon.grilleH, 120);
       tracker.traiterTrameOptique(gFlou, t0.add(const Duration(milliseconds: 150)));
 
-      // Retour sur la trame d'origine → fermeture de boucle SLAM.
-      tracker.traiterTrameOptique(gRef, t0.add(const Duration(milliseconds: 900)));
+      // Retour sur une trame décalée de +12 px (+0.10 > 0.08) → fermeture de boucle SLAM.
+      final gShift = _genererGrilleTexturee(shiftX: 12, shiftY: -8);
+      tracker.traiterTrameOptique(gShift, t0.add(const Duration(milliseconds: 900)));
       expect(tracker.nbRelocSlam, greaterThanOrEqualTo(1));
     });
 

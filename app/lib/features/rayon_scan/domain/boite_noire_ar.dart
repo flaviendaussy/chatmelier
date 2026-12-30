@@ -7,14 +7,17 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
+import '../data/ocr_ar_service.dart';
+import 'detecteur_contours_bouteilles.dart';
 import 'rayon_scanne.dart';
 import 'tracker_ar_rayon.dart';
 
-/// Assemble l'archive `.zip` V2 dans une fonction top-level pure (compatible `Isolate.run`)
+/// Assemble l'archive `.zip` V3 dans une fonction top-level pure (compatible `Isolate.run`)
 /// afin de ne jamais figer le thread UI lors de la compression deflate de `grids.bin`.
 Uint8List _construireZipBoiteNoire({
   required Uint8List telemetryJsonBytes,
   required Uint8List gyroBytes,
+  required Uint8List accelBytes,
   required List<Uint8List> grilles,
   required List<({String nom, Uint8List bytes})> images,
   required List<({String nom, Uint8List bytes})> scans,
@@ -23,6 +26,9 @@ Uint8List _construireZipBoiteNoire({
   archive.addFile(ArchiveFile('telemetry.json', telemetryJsonBytes.length, telemetryJsonBytes));
   if (gyroBytes.isNotEmpty) {
     archive.addFile(ArchiveFile('gyro.bin', gyroBytes.length, gyroBytes));
+  }
+  if (accelBytes.isNotEmpty) {
+    archive.addFile(ArchiveFile('accel.bin', accelBytes.length, accelBytes));
   }
   if (grilles.isNotEmpty) {
     final total = grilles.fold<int>(0, (acc, g) => acc + g.length);
@@ -43,21 +49,24 @@ Uint8List _construireZipBoiteNoire({
   return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
-/// Enregistreur « Boîte noire AR » V2 (réservé admin / testeurs `boite_noire_ar`, `+0 ko` DEX).
+/// Enregistreur « Boîte noire AR » V3 (réservé admin / testeurs `boite_noire_ar`, `+0 ko` DEX).
 ///
-/// Format V2 conçu pour le **rejeu déterministe bit-exact** dans le banc d'essai hors-ligne :
-/// - `telemetry.json` : méta-données initiales (ancres, zoom, FOV), événements `frame`, `ncc`,
-///   `zoom`, `reset`, `cache_hit`, `vin_flux`, `scan_ia` (avec `masques` et métadonnées vins) ;
+/// Format V3 rétrocompatible V1/V2 conçu pour le **rejeu déterministe complet** (capteurs + OCR + neural + SLAM) :
+/// - `telemetry.json` : méta-données (version, cache local, détecteur neural, ancres, zoom, FOV),
+///   événements `frame`, `ncc` (avec `blq`, `lum`, `ev`, `slam_k`), `ocr_local` (lignes + `boites_neurales`),
+///   `zoom`, `reset`, `reloc_slam`, `eviction_ancre`, `cache_hit`, `vin_flux`, `scan_ia` (`modele`, `nb_db_hits`, `nb_non_resolus`) ;
 /// - `gyro.bin` : flux gyroscope 50 Hz compact (`[int32 t_ms, float32 wx, wy, wz]` LE, 16 o/échantillon) ;
-/// - `grids.bin` : grilles luminance `120×160` sans perte (~15 Hz) pour rejouer NCC/contours/templates ;
+/// - `accel.bin` : flux accéléromètre (`[int32 t_ms, float32 ax, ay, az]` LE, 16 o/échantillon, cap 2000) ;
+/// - `grids.bin` : grilles luminance `120×160` sans perte (~15 Hz) pour rejouer NCC/contours/templates/SLAM ;
 /// - `frames/fNNN.jpg` : aperçus couleur `360 px` toutes les `450 ms` (max 90) pour le lecteur comparatif ;
 /// - `scans/sNN.jpg` : images exactes envoyées à l'IA (max 15).
 class BoiteNoireAr {
-  static const int formatVersion = 2;
+  static const int formatVersion = 3;
   static const int maxImages = 90;
   static const int maxScansIa = 15;
-  static const int maxEvenements = 3000;
+  static const int maxEvenements = 5000;
   static const int maxSamplesGyro = 4500;
+  static const int maxSamplesAccel = 2000;
   static const int maxGrillesOptiques = 680;
   static const int intervalleSnapshotMs = 450;
 
@@ -73,6 +82,9 @@ class BoiteNoireAr {
   final BytesBuilder _gyroBytes = BytesBuilder(copy: false);
   int _nbSamplesGyro = 0;
 
+  final BytesBuilder _accelBytes = BytesBuilder(copy: false);
+  int _nbSamplesAccel = 0;
+
   final List<Uint8List> _grilles = [];
   final List<int> _grillesTMs = [];
   int _grilleW = TrackerArRayon.grilleW;
@@ -81,6 +93,7 @@ class BoiteNoireAr {
   bool get estActive => _active;
   int get nbImages => _images.length;
   int get nbSamplesGyro => _nbSamplesGyro;
+  int get nbSamplesAccel => _nbSamplesAccel;
   int get nbGrillesOptiques => _grilles.length;
   int get dureeSecondes => _debut == null ? 0 : DateTime.now().difference(_debut!).inSeconds;
 
@@ -92,6 +105,9 @@ class BoiteNoireAr {
     int sensorOrientation = 0,
     double? ratioPreview,
     String? plateforme,
+    String? appVersion,
+    int? tailleCacheLocal,
+    bool? detecteurNeuralDispo,
     List<AncreBouteilleAr> ancresInitiales = const [],
     double? zoomInitial,
     double? fovHInitial,
@@ -112,6 +128,9 @@ class BoiteNoireAr {
       'sensor_orientation': sensorOrientation,
       'ratio_preview': ratioPreview,
       'plateforme': plateforme ?? (kIsWeb ? 'web' : Platform.operatingSystem),
+      if (appVersion != null && appVersion.isNotEmpty) 'app_version': appVersion,
+      if (tailleCacheLocal != null) 'cache_local_taille': tailleCacheLocal,
+      if (detecteurNeuralDispo != null) 'detecteur_neural_dispo': detecteurNeuralDispo,
       if (zoomInitial != null) 'zoom_initial': double.parse(zoomInitial.toStringAsFixed(3)),
       if (fovHInitial != null) 'fov_h_initial': double.parse(fovHInitial.toStringAsFixed(4)),
       if (fovVInitial != null) 'fov_v_initial': double.parse(fovVInitial.toStringAsFixed(4)),
@@ -182,6 +201,22 @@ class BoiteNoireAr {
     _nbSamplesGyro++;
   }
 
+  void noterAccelerometre({
+    required double ax,
+    required double ay,
+    required double az,
+    int? tMs,
+  }) {
+    if (!_active || _nbSamplesAccel >= maxSamplesAccel) return;
+    final bd = ByteData(16);
+    bd.setInt32(0, tMs ?? _tMs(), Endian.little);
+    bd.setFloat32(4, ax, Endian.little);
+    bd.setFloat32(8, ay, Endian.little);
+    bd.setFloat32(12, az, Endian.little);
+    _accelBytes.add(bd.buffer.asUint8List());
+    _nbSamplesAccel++;
+  }
+
   void noterGrilleOptique(
     Uint8List grille, {
     int? tMs,
@@ -225,19 +260,49 @@ class BoiteNoireAr {
     });
   }
 
-  /// Enregistre le résultat compact d'une passe OCR native (ML Kit / Vision) et du détecteur neuronal.
+  /// Journalise l'éviction d'une ancre et sa raison (`template_perdu`, `sans_contour`, `balayage_obsolete`, `hors_champ`).
+  void noterEvictionAncre({
+    required String nom,
+    required String raison,
+    int? echecs,
+    int? tMs,
+  }) {
+    if (!_active) return;
+    _log({
+      't_ms': tMs ?? _tMs(),
+      'type': 'eviction_ancre',
+      'nom': nom.length > 60 ? nom.substring(0, 60) : nom,
+      'raison': raison,
+      if (echecs != null) 'echecs': echecs,
+    });
+  }
+
+  /// Enregistre le résultat complet d'une passe OCR native + détecteur neuronal pour rejeu hors-ligne V3.
   void noterOcrLocal({
     required int nbLignes,
     required int dureeMs,
     required int nbMatchs,
     int? nbNeuraux,
     List<String> extraits = const [],
+    List<LigneOcrAr> lignes = const [],
+    List<ContourBouteilleDetecte> boitesNeurales = const [],
     int? tMs,
   }) {
     if (!_active) return;
     final courts = [
       for (final s in extraits.take(8))
         if (s.trim().isNotEmpty) (s.trim().length > 40 ? s.trim().substring(0, 40) : s.trim()),
+    ];
+    final lignesSer = [
+      for (final l in lignes.take(40))
+        {
+          't': l.texte.length > 64 ? l.texte.substring(0, 64) : l.texte,
+          'bb': [_r(l.ymin, 3), _r(l.xmin, 3), _r(l.ymax, 3), _r(l.xmax, 3)],
+        },
+    ];
+    final boitesSer = [
+      for (final b in boitesNeurales.take(24))
+        [_r(b.ymin, 3), _r(b.xmin, 3), _r(b.ymax, 3), _r(b.xmax, 3), _r(b.confiance, 2)],
     ];
     _log({
       't_ms': tMs ?? _tMs(),
@@ -247,6 +312,8 @@ class BoiteNoireAr {
       'nb_matchs': nbMatchs,
       if (nbNeuraux != null) 'nb_neuraux': nbNeuraux,
       if (courts.isNotEmpty) 'extraits': courts,
+      if (lignesSer.isNotEmpty) 'lignes': lignesSer,
+      if (boitesSer.isNotEmpty) 'boites_neurales': boitesSer,
     });
   }
 
@@ -292,13 +359,18 @@ class BoiteNoireAr {
     double? fovH,
     int? nbContours,
     double? zoom,
+    String? bloqueurScan,
+    double? luminance,
+    double? ev,
+    int? nbSlamCles,
+    int? tMs,
   }) {
     if (!_active) return;
     final now = DateTime.now();
-    if (now.difference(_dernierSample).inMilliseconds < 250) return;
+    if (tMs == null && now.difference(_dernierSample).inMilliseconds < 250) return;
     _dernierSample = now;
     _log({
-      't_ms': _tMs(),
+      't_ms': tMs ?? _tMs(),
       'type': 'ncc',
       'dx': _r(dx, 4),
       'dy': _r(dy, 4),
@@ -310,6 +382,10 @@ class BoiteNoireAr {
       if (fovH != null) 'fov_h': _r(fovH, 3),
       if (nbContours != null) 'nb_contours': nbContours,
       if (zoom != null) 'zoom': _r(zoom, 2),
+      if (bloqueurScan != null) 'blq': bloqueurScan,
+      if (luminance != null) 'lum': _r(luminance, 1),
+      if (ev != null) 'ev': _r(ev, 2),
+      if (nbSlamCles != null) 'slam_k': nbSlamCles,
     });
   }
 
@@ -337,11 +413,15 @@ class BoiteNoireAr {
     int? bytesEnvoyes,
     String? erreur,
     String? voie,
+    String? modele,
+    int? nbDbHits,
+    int? nbNonResolus,
     List<Map<String, dynamic>>? vinsBruts,
     List<BoiteBouteille>? masques,
     Uint8List? jpegEnvoye,
     ({double y0, double y1})? bande,
     double? zoom,
+    int? tMs,
   }) {
     if (!_active) return;
     String? scanFile;
@@ -351,7 +431,7 @@ class BoiteNoireAr {
       _scans.add((nom: scanFile, bytes: jpegEnvoye));
     }
     _log({
-      't_ms': _tMs(),
+      't_ms': tMs ?? _tMs(),
       'type': 'scan_ia',
       'capture_id': captureId,
       'phase': phase,
@@ -360,6 +440,9 @@ class BoiteNoireAr {
       if (bytesEnvoyes != null) 'bytes_envoyes': bytesEnvoyes,
       if (erreur != null) 'erreur': erreur,
       if (voie != null) 'voie': voie,
+      if (modele != null && modele.isNotEmpty) 'modele': modele,
+      if (nbDbHits != null) 'nb_db_hits': nbDbHits,
+      if (nbNonResolus != null) 'nb_non_resolus': nbNonResolus,
       if (vinsBruts != null) 'vins': vinsBruts,
       if (masques != null && masques.isNotEmpty)
         'masques': [
@@ -385,6 +468,7 @@ class BoiteNoireAr {
       'nb_images': _images.length,
       'nb_grilles': _grilles.length,
       'nb_samples_gyro': _nbSamplesGyro,
+      'nb_samples_accel': _nbSamplesAccel,
       if (_grilles.isNotEmpty)
         'grids_meta': {
           'w': _grilleW,
@@ -396,11 +480,12 @@ class BoiteNoireAr {
     return Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(map)));
   }
 
-  /// Encode l'archive `.zip` V2 en mémoire (utile pour les tests unitaires sans `path_provider`).
+  /// Encode l'archive `.zip` V3 en mémoire (utile pour les tests unitaires sans `path_provider`).
   @visibleForTesting
   Uint8List encoderArchiveBytes() => _construireZipBoiteNoire(
         telemetryJsonBytes: _encoderTelemetryJson(),
         gyroBytes: _gyroBytes.toBytes(),
+        accelBytes: _accelBytes.toBytes(),
         grilles: List<Uint8List>.from(_grilles),
         images: List<({String nom, Uint8List bytes})>.from(_images),
         scans: List<({String nom, Uint8List bytes})>.from(_scans),
@@ -414,6 +499,7 @@ class BoiteNoireAr {
 
     final telemetryJsonBytes = _encoderTelemetryJson();
     final gyroBytes = _gyroBytes.takeBytes();
+    final accelBytes = _accelBytes.takeBytes();
     final grilles = List<Uint8List>.from(_grilles);
     final images = List<({String nom, Uint8List bytes})>.from(_images);
     final scans = List<({String nom, Uint8List bytes})>.from(_scans);
@@ -423,6 +509,7 @@ class BoiteNoireAr {
         ? _construireZipBoiteNoire(
             telemetryJsonBytes: telemetryJsonBytes,
             gyroBytes: gyroBytes,
+            accelBytes: accelBytes,
             grilles: grilles,
             images: images,
             scans: scans,
@@ -430,6 +517,7 @@ class BoiteNoireAr {
         : await Isolate.run(() => _construireZipBoiteNoire(
               telemetryJsonBytes: telemetryJsonBytes,
               gyroBytes: gyroBytes,
+              accelBytes: accelBytes,
               grilles: grilles,
               images: images,
               scans: scans,
@@ -459,6 +547,8 @@ class BoiteNoireAr {
     _scans.clear();
     _gyroBytes.clear();
     _nbSamplesGyro = 0;
+    _accelBytes.clear();
+    _nbSamplesAccel = 0;
     _grilles.clear();
     _grillesTMs.clear();
   }

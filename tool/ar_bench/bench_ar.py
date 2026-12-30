@@ -569,6 +569,10 @@ def cmd_audit(args: argparse.Namespace) -> int:
         duree_s = (t.get("duree_ms") or 0) / 1000.0
         events = t.get("events") or t.get("evenements") or []
         voies: dict[str, int] = {}
+        modeles: dict[str, int] = {}
+        evictions: dict[str, int] = {}
+        bloqueurs: dict[str, int] = {}
+        db_hits = 0
         durees: list[float] = []
         erreurs = 0
         ocr_passes = 0
@@ -593,6 +597,10 @@ def cmd_audit(args: argparse.Namespace) -> int:
                     if isinstance(d, (int, float)) and d > 0:
                         durees.append(float(d))
                         durees_glob.append(float(d))
+                    mod = ev.get("modele")
+                    if isinstance(mod, str) and mod:
+                        modeles[mod] = modeles.get(mod, 0) + 1
+                    db_hits += int(ev.get("nb_db_hits") or 0)
                 elif phase == "erreur":
                     erreurs += 1
                     tot_erreurs += 1
@@ -607,15 +615,34 @@ def cmd_audit(args: argparse.Namespace) -> int:
             elif typ == "reloc_slam":
                 reloc_slam += 1
                 tot_slam += 1
+            elif typ == "eviction_ancre":
+                rsn = str(ev.get("raison") or "inconnu")
+                evictions[rsn] = evictions.get(rsn, 0) + 1
+            elif typ == "ncc":
+                blq = ev.get("blq")
+                if isinstance(blq, str) and blq:
+                    bloqueurs[blq] = bloqueurs.get(blq, 0) + 1
 
         med_ms = sorted(durees)[len(durees) // 2] if durees else 0.0
         max_ms = max(durees) if durees else 0.0
         voies_txt = ", ".join(f"{k}={v}" for k, v in sorted(voies.items())) or "aucun"
+        extra_parts = []
+        if modeles or db_hits:
+            mod_txt = ", ".join(f"{k}:{v}" for k, v in sorted(modeles.items())) or "-"
+            extra_parts.append(f"modeles=[{mod_txt}] dbHits={db_hits}")
+        if evictions:
+            ev_txt = ", ".join(f"{k}:{v}" for k, v in sorted(evictions.items()))
+            extra_parts.append(f"evict=[{ev_txt}]")
+        if bloqueurs:
+            tot_b = sum(bloqueurs.values()) or 1
+            blq_txt = ", ".join(f"{k}:{round(v * 100 / tot_b)}%" for k, v in sorted(bloqueurs.items(), key=lambda x: -x[1]))
+            extra_parts.append(f"blq=[{blq_txt}]")
+        extra_str = (" | " + " | ".join(extra_parts)) if extra_parts else ""
         print(
             f"  • {zp.stem} (v{fmt}, {duree_s:.1f}s) : voies=[{voies_txt}] | "
             f"RTT med={med_ms:.0f}ms max={max_ms:.0f}ms | err={erreurs} | "
             f"ocr={ocr_passes} ({ocr_lignes} lig, {hits_locaux} hits, maxNeur={max_neuraux}) | "
-            f"slam={reloc_slam}"
+            f"slam={reloc_slam}{extra_str}"
         )
 
     taux_err = (tot_erreurs / tot_scans * 100.0) if tot_scans else 0.0

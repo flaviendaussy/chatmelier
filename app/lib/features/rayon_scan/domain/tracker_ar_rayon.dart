@@ -396,6 +396,9 @@ class TrackerArRayon {
   double _dernierDxOptique = 0.0;
   double _dernierDyOptique = 0.0;
 
+  /// Callback optionnel de diagnostic (Boîte Noire V3 / banc AR) appelé à chaque éviction d'ancre.
+  void Function(String nom, String raison, int? echecs)? onEvictionAncre;
+
   int get zonesAnalysees => _zonesAnalysees;
   bool get plafondAtteint => _zonesAnalysees >= maxZonesParSession;
   List<AncreBouteilleAr> get ancres => List.unmodifiable(_ancres);
@@ -759,6 +762,7 @@ class TrackerArRayon {
     if ((_aSubiCoupureSuivi || !_suiviValide) && _ancres.isNotEmpty && nettete >= seuilNetteteAr) {
       var relocalise = _suiviValide && _relocaliserDepuisTemplates(grille);
       if (!relocalise &&
+          !_suiviValide &&
           _banqueSlam.taille > 0 &&
           maintenant.difference(_derniereRelocSlamLe).inMilliseconds >= 600) {
         relocalise = _relocaliserDepuisBanqueSlam(grille, maintenant);
@@ -972,7 +976,11 @@ class TrackerArRayon {
       // on conserve les voisines non superposées et on ne balaie que celles hors bande
       // ou qui chevauchent directement une lecture fraîche (IoU ≥ 0,25).
       final recouverteParNeuf = !aEteRecalee && c.dx >= gx0 && c.dx <= gx1 && c.dy >= gy0 && c.dy <= gy1;
-      return horsBande || recouverteParNeuf || chevaucheNeuf;
+      final evincer = horsBande || recouverteParNeuf || chevaucheNeuf;
+      if (evincer) {
+        onEvictionAncre?.call(a.bouteille.vin.name, 'balayage_obsolete', a.echecsTemplate);
+      }
+      return evincer;
     });
   }
 
@@ -1225,7 +1233,13 @@ class TrackerArRayon {
   }
 
   void _elaguerHorsChamp() {
-    _ancres.removeWhere((a) => a.centre.dx < -1.2 || a.centre.dx > 2.2 || a.centre.dy < -0.55 || a.centre.dy > 1.45);
+    _ancres.removeWhere((a) {
+      final hors = a.centre.dx < -1.2 || a.centre.dx > 2.2 || a.centre.dy < -0.55 || a.centre.dy > 1.45;
+      if (hors) {
+        onEvictionAncre?.call(a.bouteille.vin.name, 'hors_champ', a.echecsTemplate);
+      }
+      return hors;
+    });
     _masques.removeWhere((m) => m.centre.dx < -1.2 || m.centre.dx > 2.2 || m.centre.dy < -0.55 || m.centre.dy > 1.45);
   }
 
@@ -1421,7 +1435,10 @@ class TrackerArRayon {
     if (aEvincer.isNotEmpty) {
       final evincees = <Offset>[];
       for (final idx in aEvincer.reversed) {
-        evincees.add(_ancres[idx].centre);
+        final a = _ancres[idx];
+        final raison = a.templateLabel == null ? 'sans_contour' : 'template_perdu';
+        onEvictionAncre?.call(a.bouteille.vin.name, raison, a.echecsTemplate);
+        evincees.add(a.centre);
         _ancres.removeAt(idx);
       }
       // Retire les zones couvertes recouvrant une ancre évincée afin de relancer un scan propre.
@@ -1500,15 +1517,16 @@ class TrackerArRayon {
 
   /// Fermeture de boucle Visual SLAM : retrouve une étagère déjà scannée dans [_banqueSlam]
   /// et replace exactement toutes ses bouteilles en `< 2 ms` (`0 €` IA).
+  /// Exige ZNCC >= 0,82, dérive >= 0,08 et absence de chevauchement (IoU < 0,30) pour éviter tout doublon.
   bool _relocaliserDepuisBanqueSlam(Uint8List grille, DateTime maintenant) {
     final hit = _banqueSlam.relocaliser(grille);
-    if (hit == null) return false;
+    if (hit == null || hit.zncc < 0.82) return false;
     var recalees = 0;
     for (final refAncre in hit.imageCle.ancres) {
       final idx = _ancres.indexWhere((a) => a.bouteille.vin.id == refAncre.vinId);
       if (idx < 0) continue;
       final cur = _ancres[idx];
-      _ancres[idx] = AncreBouteilleAr(
+      final cible = AncreBouteilleAr(
         bouteille: cur.bouteille,
         ymin: refAncre.ymin + hit.dy,
         xmin: refAncre.xmin + hit.dx,
@@ -1519,6 +1537,20 @@ class TrackerArRayon {
         depuisCache: cur.depuisCache,
         echecsTemplate: 0,
       );
+      final dx = cible.centre.dx - cur.centre.dx;
+      final dy = cible.centre.dy - cur.centre.dy;
+      final dist = math.sqrt(dx * dx + dy * dy);
+      if (dist < 0.08) continue;
+      var chevauche = false;
+      for (var j = 0; j < _ancres.length; j++) {
+        if (j == idx) continue;
+        if (_iouAncres(_ancres[j], cible) >= 0.30) {
+          chevauche = true;
+          break;
+        }
+      }
+      if (chevauche) continue;
+      _ancres[idx] = cible;
       recalees++;
     }
     if (recalees == 0) return false;

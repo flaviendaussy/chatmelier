@@ -8,7 +8,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
+import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
+import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
+import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_locale_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
 import 'package:chatmelier/shared/utils/sans_accents.dart';
@@ -148,6 +152,22 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     }
   }
 
+  // 1b. Accéléromètre (V3 `accel.bin`)
+  final accelFile = parNom['accel.bin'];
+  if (accelFile != null) {
+    final bytes = Uint8List.fromList(accelFile.content as List<int>);
+    final bd = ByteData.sublistView(bytes);
+    final n = bytes.length ~/ 16;
+    for (var i = 0; i < n; i++) {
+      final off = i * 16;
+      final tMs = bd.getInt32(off, Endian.little);
+      final ax = bd.getFloat32(off + 4, Endian.little);
+      final ay = bd.getFloat32(off + 8, Endian.little);
+      final az = bd.getFloat32(off + 12, Endian.little);
+      timeline.add(_EvtTimeline(tMs, 0, 'accel', (ax: ax, ay: ay, az: az)));
+    }
+  }
+
   // 2. Grilles optiques 15 Hz sans perte (V2 `grids.bin`)
   final gridsFile = parNom['grids.bin'];
   final gridsMeta = (telemetry['grids_meta'] as Map?)?.cast<String, dynamic>();
@@ -196,6 +216,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         timeline.add(_EvtTimeline(tMs, 3, 'vin_flux', e));
       case 'scan_ia':
         timeline.add(_EvtTimeline(tMs, 3, 'scan_ia', e));
+      case 'ocr_local':
+        timeline.add(_EvtTimeline(tMs, 2, 'ocr_local', e));
     }
   }
 
@@ -206,6 +228,9 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
 
   // Initialisation du tracker
   final tracker = TrackerArRayon();
+  var nbEvictions = 0;
+  var ocrReplayHits = 0;
+  tracker.onEvictionAncre = (_, __, ___) => nbEvictions++;
   final ancresInitialesRaw = ((meta['ancres_initiales'] as List?) ?? const []).whereType<Map>();
   final ancresInitiales = <AncreBouteilleAr>[];
   var idGen = 1;
@@ -344,6 +369,63 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
           omegaZ: g.wz,
           maintenant: maintenant,
         );
+      case 'accel':
+        final a = ev.payload as ({double ax, double ay, double az});
+        tracker.integrerAccelerometre(ax: a.ax, ay: a.ay, az: a.az);
+      case 'ocr_local':
+        final e = ev.payload as Map<String, dynamic>;
+        final boitesRaw = (e['boites_neurales'] as List?) ?? const [];
+        final boitesNeurales = <ContourBouteilleDetecte>[];
+        for (final br in boitesRaw) {
+          if (br is List && br.length >= 4) {
+            final y0 = (br[0] as num).toDouble();
+            final x0 = (br[1] as num).toDouble();
+            final y1 = (br[2] as num).toDouble();
+            final x1 = (br[3] as num).toDouble();
+            final s = br.length >= 5 ? (br[4] as num).toDouble() : 0.6;
+            final h = (y1 - y0).clamp(0.01, 1.0);
+            boitesNeurales.add(ContourBouteilleDetecte(
+              xmin: x0,
+              ymin: y0,
+              xmax: x1,
+              ymax: y1,
+              labelYmin: y0 + h * 0.28,
+              labelYmax: y0 + h * 0.80,
+              confiance: s,
+              estNeural: true,
+            ));
+          }
+        }
+        if (e.containsKey('boites_neurales') || boitesNeurales.isNotEmpty) {
+          tracker.injecterContoursNeuraux(boitesNeurales, maintenant);
+        }
+        final lignesRaw = (e['lignes'] as List?) ?? const [];
+        if (lignesRaw.isNotEmpty) {
+          final lignes = <LigneOcrAr>[];
+          for (final lr in lignesRaw) {
+            if (lr is! Map) continue;
+            final txt = (lr['t'] ?? '').toString();
+            final bb = lr['bb'];
+            if (txt.isEmpty || bb is! List || bb.length != 4) continue;
+            lignes.add(LigneOcrAr(
+              texte: txt,
+              ymin: (bb[0] as num).toDouble(),
+              xmin: (bb[1] as num).toDouble(),
+              ymax: (bb[2] as num).toDouble(),
+              xmax: (bb[3] as num).toDouble(),
+            ));
+          }
+          if (lignes.isNotEmpty) {
+            final hits = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
+              lignes: lignes,
+              contours: tracker.derniersContours,
+              ancresExistantes: tracker.ancres,
+              contexteCave: const ContexteDeCave(),
+              entreesCache: const [],
+            );
+            ocrReplayHits += hits.length;
+          }
+        }
       case 'zoom':
         final z = ev.payload as Map<String, dynamic>;
         final ratio = (z['ratio'] as num?)?.toDouble();
@@ -417,8 +499,10 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         final phase = (e['phase'] as String?) ?? '';
         final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
         if (phase == 'envoi') {
-          nbScansIa++;
-          mapCaptures[rawCid] = tracker.demarrerCaptureZone();
+          if (!mapCaptures.containsKey(rawCid)) {
+            nbScansIa++;
+            mapCaptures[rawCid] = tracker.demarrerCaptureZone();
+          }
         } else if (phase == 'fin') {
           if (!mapCaptures.containsKey(rawCid)) nbScansIa++;
           final trackerCid = mapCaptures.putIfAbsent(rawCid, tracker.demarrerCaptureZone);
@@ -458,6 +542,9 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     'nb_samples_gyro': nbSamplesGyro,
     'nb_scans_ia': nbScansIa,
     'nb_ancres_final': nbAncresFinal,
+    'nb_reloc_slam': tracker.nbRelocSlam,
+    'nb_evictions': nbEvictions,
+    'ocr_replay_hits': ocrReplayHits,
     'nb_rescan_obs': rescanErrorsPct.length,
     're_scan_err_median_pct': _r(_percentile(rescanErrorsPct, 0.5), 2),
     're_scan_err_p95_pct': _r(_percentile(rescanErrorsPct, 0.95), 2),

@@ -103,23 +103,43 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
 
 ---
 
-## 3. Priorités immédiates pour la suite
+## 3. AR V22 (`1.39.1+132`, 30/12/2026) — ce qui est fait, ce qui reste
 
-1. **Les 3 nouveaux constats issus de l'inspection vidéo / images de la vraie session iPhone V3 (`17-56-22`) :**
-   - **Résolution trop basse sur rayon large (`scans/s01..s06` en `450×800` px, `s07..s09` en `360×640` px) :** sur 4 étagères (~30–35 bouteilles), chaque étiquette ne fait plus que **~35×45 px** → `flash-lite` ne lit que les gros cépages (`Malbec`, `Rioja`) et loupe les producteurs et bouteilles sombres. **Action :** monter la résolution à `1080–1280` px ou recadrer sur les 2 étagères centrales quand `nbContours >= 14`.
-   - **Sur-fusion V21 entre étagères distinctes (`dy <= 0.14 || generique`) :** sur le scan de `26,8 s`, Gemini a renvoyé `20` vins dont `14` nommés `Malbec` sur **3 étagères différentes** (`£8` en haut, `£10` au milieu, `£8` en bas) que la clause `|| generique` fusionne en **1 seule ancre**. **Action :** restreindre la dédup de facings V21 à la **même rangée** (`dy <= 0.14` + prix compatible).
-   - **Amorçage trop lent (`0 → 11,4 s` sans bulle) & saccades :** `2,3 s` d'attente de stabilité + 1er scan de `3,25 s` à `0` vin + cooldown `2,2 s` (`_cooldownCaptureMs = 2200` dans `tracker_ar_rayon.dart`). Côté saccades du lecteur HTML : les snapshots `frames/fNNN.jpg` sont pris toutes les **`529 ms` (~1,9 fps)** par construction, alors que le gyro tourne à `50 Hz` (seulement `2` sauts NCC `> 4 %` sur `159` mesures, gigue `0,216 %`) ; la vraie saccade logique vient des **`13` évictions `balayage_obsolete` + `8` `template_perdu`**. **Action :** abaisser le seuil de stabilité initial et le cooldown après scan vide (`2,2 s → 0,8 s`), puis réduire `balayage_obsolete` / `template_perdu`.
-2. **Livrer AR V21 (`8f69b05`, déjà sur `master`) + les 3 fixes ci-dessus dans `1.39.1+132` :**
-   - `dup` est déjà tombé à **`0.0%`** sur la session iPhone V3 (`0.224%` agrégé, `hors-champ -40%`).
-   - Isoler aussi dans `banc_ar_replay_test.dart` la part de `rescan_err` (`47.97%`) due aux multi-facings génériques vs vraie dérive optique, et vérifier `slam=0` (seuil `zncc` sur iOS ?).
-3. **Tester un nouvel enregistrement iPhone en `1.39.1+131` (déjà vert sur TestFlight & Android interne) :**
-   - Vérifier sur le prochain zip tiré via `pull_ar_sessions.py --audit` : hausse des lignes OCR (`minimumTextHeight = 0.012`), `cache_local_taille` passé de `80` à `2500`, poids du zip (~4–6 Mo) et absence de `429`.
-   - `tool/ar_bench/pull_ar_sessions.py` est **déjà configuré et testé** avec la clé `sb_secret_...` dans `~/.chatmelier/ar_storage.env` (hors dépôt ; `--list`, `--audit`, `--purge-days 14`).
-4. **Décisions en attente de Flavien :**
-   - Passer le dépôt `flaviendaussy/chatmelier` en privé *(vérifier avec lui l'impact coût des minutes macOS Actions pour `ios.yml`)* ;
-   - Ouvrir le scan de rayon à d'autres testeurs (via la console admin `acces_fonctionnalites`, sans retirer la garde tant qu'il ne le demande pas) ;
-   - Promotion vers les testeurs externes (`promouvoir.yml`) + synchronisation du site officiel (`./build_and_sync_web.sh`) ;
-   - Petit backlog restant : `phone_dial_code.dart`, garde Vin Jaune, quelques prénoms dans des logs, `taste_evidence_sheet.dart`, espace disque local.
+### Fait, et comment c'est prouvé
+Banc de rejeu sur les 7 sessions, 21 essais dans `v22_rayon_large_et_couleur_iphone_test.dart`, chaque correction vérifiée
+en la retirant (l'essai doit alors échouer).
+
+| Constat de la session iPhone `17-56-22` | Correction | Mesure |
+|---|---|---|
+| **Photos iPhone en noir et blanc** (constat ajouté : les 9 scans ont R = G = B) — iOS livre 2 plans (NV12), le code en attendait 3 | `TrameCameraBrute.depuisPlans`, plage vidéo BT.709, partagé par le JPEG, le collage et l'empreinte | essais de couleur ; **à confirmer sur un vrai iPhone** |
+| Étiquettes de 35×45 px sur rayon large | `bandeRayonLargeALire()` : deux étagères à 1080 px (~84 px par étiquette), 720 px en réseau lent, cadre entier à 1280 px après un scan vide | bande contrôlée à l'œil sur 5 sessions ; **lecture par l'IA non mesurable hors ligne** (les scans enregistrés font 450×800) |
+| « Malbec » fusionné entre trois étagères | `_memeVinSurLaRangee` : même rangée (`dy <= 0.14`), et même prix si le nom est générique | bulles visibles iPhone 1,00 → 1,36 en moyenne |
+| 11,4 s sans bulle | un scan vide : 0,8 s puis 2,2 s ; pas de requête pour « SAVE 20% » ; vitesse relue dès que le suivi revient | prêt après scan vide : 2 536 → 1 105 ms |
+| Évictions `balayage_obsolete` / `template_perdu` | une étiquette encore vue n'est plus balayée ; le bord de l'écran ne compte plus comme une perte ; recherche large avant d'effacer | Android 28/12 : 18 → 16 évictions, 62,9 → 63,7 % des bulles sur leur étiquette |
+
+### Ce que l'analyse a écarté
+- **`rescan_err` 47,97 %** : aucune observation fiable dans les 7 sessions. Il compare des « Malbec » et des « Rioja » voisins, ce
+  n'est pas de la dérive. Lire `re_scan_fiable_median_pct`.
+- **`slam = 0` sur iPhone** : normal. La banque d'images reconnaît 61 vues, mais les bulles étaient déjà à moins de 6 % de leur place.
+  Le recalage continu a été essayé puis **retiré** : Android passait de 62,9 à 60,5 % de bulles sur leur étiquette.
+- **Seuil de stabilité de 240 ms** : inchangé. Le téléphone bougeait vraiment jusqu'à 2 s (gyroscope à 2,7 rad/s).
+
+### Lire le banc
+- `duplicate_frame_rate` **remonte sur l'iPhone (13,8 %) par définition** : il compte comme doublon le même nom sur deux étagères.
+  Regarder `dup_rangee_rate` (0 partout).
+- `offscreen_leak_rate` iPhone 31,98 → 37,99 % : des bulles gardées en mémoire après leur sortie du cadre, invisibles à l'écran.
+- Avant V22, le rejeu mélangeait l'heure réelle et celle de la session : la gigue n'était pas mesurée après le premier scan.
+  C'est la seule alerte côté Android : session du 27/12, `anchor_jitter_pct` 0 → 1,313, une première mesure sur une archive à une
+  image par seconde, pas une dégradation. Les autres mesures Android sont égales ou meilleures.
+
+### À faire ensuite
+1. **Une session iPhone et une Android en `+132`, devant un rayon large**, puis `pull_ar_sessions.py --audit` : couleurs présentes,
+   événements `rayon_large` et `bande`, producteurs lus, lignes OCR en hausse, `cache_local_taille` à 2500.
+2. L'OCR embarqué tourne à 640 px sur le cadre entier : il ne lit presque rien sur un rayon large. Le passer sur la bande est la suite logique.
+3. Le plafond de 12 zones par session (`maxZonesParSession`) se remplit deux à trois fois plus vite sur un rayon large.
+4. **Décisions en attente de Flavien** : dépôt en privé (coût des minutes macOS), ouverture du scan de rayon à d'autres testeurs,
+   promotion externe (`promouvoir.yml`) et site officiel, petit backlog (`phone_dial_code.dart`, garde Vin Jaune, prénoms dans des
+   logs, `taste_evidence_sheet.dart`).
 
 ---
 

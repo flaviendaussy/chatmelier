@@ -159,7 +159,7 @@ class MoteurReconnaissanceLocaleAr {
     if (colonnes.isEmpty) return const [];
     final eligibles = <ColonneOcrBouteille>[];
     for (final col in colonnes) {
-      final nbLettres = _lettresSeules.allMatches(col.texte).length;
+      final nbLettres = _lettresSeules.allMatches(_sansPromo(col.texte)).length;
       if (nbLettres < 4) continue;
       final cx = col.boite.xmin + col.boite.largeur * 0.5;
       final cy = col.boite.ymin + col.boite.hauteur * 0.45;
@@ -177,6 +177,25 @@ class MoteurReconnaissanceLocaleAr {
     final gardees = eligibles.take(maxColonnes).toList();
     return [for (var i = 0; i < gardees.length; i++) (index: i, colonne: gardees[i])];
   }
+
+  /// Les mots des collerettes et des bandeaux de prix. Seuls, ils ne nomment aucun vin : les envoyer à
+  /// l'IA coûtait 1,4 s d'attente et un scan de la limite du jour pour lire « SAVE 20% ».
+  static const Set<String> _motsDePromo = {
+    'save', 'saver', 'savers', 'saving', 'savings', 'sparks', 'clubcard', 'nectar', 'offer', 'offers',
+    'special', 'deal', 'deals', 'price', 'prices', 'only', 'was', 'now', 'any', 'each', 'buy', 'for',
+    'mix', 'match', 'new', 'wine', 'wines', 'promo', 'promotion', 'offre', 'offres', 'remise', 'lot',
+    'prix', 'soit', 'economisez', 'achetes', 'gratuit', 'gratuite', 'carte', 'fidelite', 'vin', 'vins',
+    'ahorra', 'oferta', 'precio', 'sconto', 'offerta', 'prezzo', 'under',
+  };
+
+  /// [texte] sans les mots de promo, à une lettre près pour les mots d'au moins 5 lettres (« SAVEN »).
+  static String _sansPromo(String texte) => [
+        for (final mot in _norm(texte).split(' '))
+          if (!_motsDePromo.contains(mot) &&
+              !(mot.length >= 5 &&
+                  _motsDePromo.any((p) => p.length >= 5 && TrackerArRayon.distanceEditionAuPlus1(mot, p))))
+            mot,
+      ].join(' ');
 
   static String _norm(String? s) =>
       s == null || s.isEmpty ? '' : sansAccents(s).toLowerCase().replaceAll(_horsAlphaNum, ' ').trim();

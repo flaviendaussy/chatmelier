@@ -830,24 +830,17 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   }) {
     if (image.planes.isEmpty) return null;
     final estBgra = image.format.group == ImageFormatGroup.bgra8888;
-    final p0 = image.planes[0];
-    final p1 = image.planes.length > 1 ? image.planes[1] : null;
-    final p2 = image.planes.length > 2 ? image.planes[2] : null;
     final sensorRot = _controller?.description.sensorOrientation ?? 0;
     final rot = (!estBgra && image.width > image.height) ? sensorRot : 0;
-    return TrameCameraBrute(
+    return TrameCameraBrute.depuisPlans(
       largeur: image.width,
       hauteur: image.height,
       estBgra: estBgra,
       rotationDegres: rot,
-      plan0: Uint8List.fromList(p0.bytes),
-      bytesPerRow0: p0.bytesPerRow,
-      plan1: p1 != null ? Uint8List.fromList(p1.bytes) : null,
-      bytesPerRow1: p1?.bytesPerRow ?? 0,
-      pixelStride1: p1?.bytesPerPixel ?? 1,
-      plan2: p2 != null ? Uint8List.fromList(p2.bytes) : null,
-      bytesPerRow2: p2?.bytesPerRow ?? 0,
-      pixelStride2: p2?.bytesPerPixel ?? 1,
+      plans: [
+        for (final p in image.planes)
+          (octets: p.bytes, octetsParLigne: p.bytesPerRow, octetsParPixel: p.bytesPerPixel),
+      ],
       dimensionMax: dimensionMax,
       qualiteJpeg: qualiteJpeg,
       cropY0: cropY0,
@@ -1044,22 +1037,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             DateTime.now().difference(_dernieresLignesOcrArLe).inMilliseconds >= 450) &&
         trameBase != null) {
       try {
-        final trameOcrA = TrameCameraBrute(
-          largeur: trameBase.largeur,
-          hauteur: trameBase.hauteur,
-          estBgra: trameBase.estBgra,
-          rotationDegres: trameBase.rotationDegres,
-          plan0: trameBase.plan0,
-          bytesPerRow0: trameBase.bytesPerRow0,
-          plan1: trameBase.plan1,
-          bytesPerRow1: trameBase.bytesPerRow1,
-          pixelStride1: trameBase.pixelStride1,
-          plan2: trameBase.plan2,
-          bytesPerRow2: trameBase.bytesPerRow2,
-          pixelStride2: trameBase.pixelStride2,
-          dimensionMax: 640,
-          qualiteJpeg: 70,
-        );
+        final trameOcrA = trameBase.recadree(dimensionMax: 640, qualiteJpeg: 70);
         final jpgA = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcrA);
         if (jpgA != null && jpgA.isNotEmpty) {
           final fusionA =
@@ -1139,7 +1117,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
         // Succès complet OCR-First : finalisation instantanée sans jamais uploader de photo !
         if (repOcr.bouteilles.isNotEmpty && indicesNonResolus.isEmpty) {
-          _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length);
+          _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length, lectureParTexte: true);
           _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
           if (trameBase != null) {
             unawaited(EncodeurTrameCamera.encoderJpegEnArrierePlan(trameBase).then((jpg) {
@@ -1316,7 +1294,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
     // Si OCR-First a déjà résolu au moins 1 vin (et le collage a échoué ou timeout), on termine proprement.
     if (bouteillesRecues.isNotEmpty) {
-      _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length);
+      _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length, lectureParTexte: true);
       _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
       if (trameBase != null) {
         unawaited(EncodeurTrameCamera.encoderJpegEnArrierePlan(trameBase).then((jpg) {
@@ -1374,52 +1352,30 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     // ── V13 Passe C2 : Repli complet Vision SSE (800/640 px, timeouts 9 s / 7 s / 16 s) ──
     Uint8List? bytes;
     var dejaRedimensionne = false;
-    // Recadrage vertical intelligent autour des rangées détectées (+50 % netteté utile !)
-    final bandeActive = DetecteurContoursBouteilles.calculerRecadrageVerticalActif(_trackerAr.derniersContours);
-    final dimCible = _reseauLentAr
-        ? EncodeurTrameCamera.dimensionMaxArReseauLent
-        : EncodeurTrameCamera.dimensionMaxAr;
-    final qualCible = _reseauLentAr
-        ? EncodeurTrameCamera.qualiteJpegArReseauLent
-        : EncodeurTrameCamera.qualiteJpegAr;
-    final trame = (trameBase != null && bandeActive != null)
-        ? TrameCameraBrute(
-            largeur: trameBase.largeur,
-            hauteur: trameBase.hauteur,
-            estBgra: trameBase.estBgra,
-            rotationDegres: trameBase.rotationDegres,
-            plan0: trameBase.plan0,
-            bytesPerRow0: trameBase.bytesPerRow0,
-            plan1: trameBase.plan1,
-            bytesPerRow1: trameBase.bytesPerRow1,
-            pixelStride1: trameBase.pixelStride1,
-            plan2: trameBase.plan2,
-            bytesPerRow2: trameBase.bytesPerRow2,
-            pixelStride2: trameBase.pixelStride2,
-            dimensionMax: dimCible,
-            qualiteJpeg: qualCible,
-            cropY0: bandeActive.y0,
-            cropY1: bandeActive.y1,
-          )
-        : (trameBase != null && _reseauLentAr
-            ? TrameCameraBrute(
-                largeur: trameBase.largeur,
-                hauteur: trameBase.hauteur,
-                estBgra: trameBase.estBgra,
-                rotationDegres: trameBase.rotationDegres,
-                plan0: trameBase.plan0,
-                bytesPerRow0: trameBase.bytesPerRow0,
-                plan1: trameBase.plan1,
-                bytesPerRow1: trameBase.bytesPerRow1,
-                pixelStride1: trameBase.pixelStride1,
-                plan2: trameBase.plan2,
-                bytesPerRow2: trameBase.bytesPerRow2,
-                pixelStride2: trameBase.pixelStride2,
-                dimensionMax: dimCible,
-                qualiteJpeg: qualCible,
-              )
-            : trameBase);
-    final bandeEnvoyee = (trameBase != null && bandeActive != null) ? bandeActive : null;
+    // Rayon large : deux étagères à la fois en pleine définition, sinon les étiquettes sont illisibles.
+    // Ailleurs : recadrage vertical serré autour des rangées détectées (+50 % netteté utile).
+    final rayonLarge = _trackerAr.rayonLarge;
+    final bandeLarge = trameBase == null ? null : _trackerAr.bandeRayonLargeALire();
+    final bandeEnvoyee = trameBase == null
+        ? null
+        : (bandeLarge ??
+            DetecteurContoursBouteilles.calculerRecadrageVerticalActif(_trackerAr.derniersContours));
+    final dimCible = switch ((rayonLarge, bandeLarge != null, _reseauLentAr)) {
+      (true, true, false) => EncodeurTrameCamera.dimensionMaxArBandeLarge,
+      (true, true, true) => EncodeurTrameCamera.dimensionMaxArBandeLargeReseauLent,
+      (true, false, false) => EncodeurTrameCamera.dimensionMaxArRayonLargeEntier,
+      (true, false, true) => EncodeurTrameCamera.dimensionMaxAr,
+      (false, _, false) => EncodeurTrameCamera.dimensionMaxAr,
+      (false, _, true) => EncodeurTrameCamera.dimensionMaxArReseauLent,
+    };
+    final trame = trameBase?.recadree(
+      dimensionMax: dimCible,
+      qualiteJpeg: _reseauLentAr
+          ? EncodeurTrameCamera.qualiteJpegArReseauLent
+          : (rayonLarge ? EncodeurTrameCamera.qualiteJpegArRayonLarge : EncodeurTrameCamera.qualiteJpegAr),
+      cropY0: bandeEnvoyee?.y0 ?? 0.0,
+      cropY1: bandeEnvoyee?.y1 ?? 1.0,
+    );
 
     // 1. Chemin ultra-fluide : encodage direct de la trame RAM dans un isolat (0 coupure flux vidéo).
     if (trame != null) {
@@ -1466,6 +1422,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       bytesEnvoyes: bytes.length,
       jpegEnvoye: bytes,
       bande: bandeEnvoyee,
+      rayonLarge: rayonLarge,
       zoom: _zoomCourant,
     );
 
@@ -1570,6 +1527,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 captureId,
                 masques: evt.masques,
                 nbVinsRecus: vinsRecus.length,
+                bande: bandeLarge,
               );
               _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
               if (bouteillesRecues.isNotEmpty && bytes != null && bytes.isNotEmpty) {
@@ -1632,7 +1590,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         },
         onDone: () {
           if (_analyseZoneArEnCours && mounted) {
-            _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length);
+            _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length, bande: bandeLarge);
             _etatAr = EtatSuiviAr(
               suiviValide: _etatAr.suiviValide,
               inliers: _etatAr.inliers,

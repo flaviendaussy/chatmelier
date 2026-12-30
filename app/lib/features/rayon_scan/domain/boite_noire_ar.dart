@@ -427,6 +427,7 @@ class BoiteNoireAr {
     List<BoiteBouteille>? masques,
     Uint8List? jpegEnvoye,
     ({double y0, double y1})? bande,
+    bool rayonLarge = false,
     double? zoom,
     int? tMs,
   }) {
@@ -457,6 +458,7 @@ class BoiteNoireAr {
         ],
       if (scanFile != null) 'scan_file': scanFile,
       if (bande != null) 'bande': [_r(bande.y0, 3), _r(bande.y1, 3)],
+      if (rayonLarge) 'rayon_large': true,
       if (zoom != null) 'zoom': _r(zoom, 2),
     });
   }

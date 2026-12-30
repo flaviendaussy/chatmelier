@@ -44,6 +44,31 @@ METRICS_SPEC = [
     ("inliers_median", "Inliers médian", "max", ""),
     ("suivi_valide_pct", "Suivi valide", "max", "%"),
     ("fov_span_max", "Dérive FOV max", "min", " rad"),
+    # Mesures de la V22 : le vrai doublon (même vin, même prix, même rangée), la vraie dérive
+    # (identité fiable relue par une autre capture) et la part des ancres restées sur leur étiquette.
+    ("dup_rangee_rate", "Doublons de rangée", "min", "%"),
+    ("re_scan_fiable_median_pct", "Dérive (vins fiables)", "min", "%"),
+    ("ancres_calees_pct", "Ancres sur l'étiquette", "max", "%"),
+    ("ancres_visibles_moy", "Ancres visibles moy.", "max", ""),
+    ("nb_evictions", "Évictions", "min", ""),
+    ("nb_reloc_slam", "Boucles refermées", "max", ""),
+    ("premier_pret_ms", "Premier instant prêt", "min", " ms"),
+    ("pret_apres_vide_ms", "Prêt après scan vide", "min", " ms"),
+]
+
+# Ce qui ne doit reculer sur AUCUNE session (la moyenne cache une session qui se dégrade).
+METRIQUES_PAR_SESSION = [
+    ("re_scan_err_median_pct", "min", 0.5),
+    ("re_scan_fiable_median_pct", "min", 0.5),
+    ("dup_rangee_rate", "min", 0.2),
+    ("bloated_box_frames", "min", 0),
+    ("offscreen_leak_rate", "min", 0.5),
+    ("anchor_jitter_pct", "min", 0.05),
+    ("inliers_median", "max", 0),
+    ("suivi_valide_pct", "max", 0.3),
+    ("stable_pct", "max", 0.5),
+    ("ancres_calees_pct", "max", 1.0),
+    ("fov_span", "min", 0.01),
 ]
 
 
@@ -145,6 +170,25 @@ def _print_deltas(current: dict[str, Any], baseline: dict[str, Any] | None) -> N
         )
 
 
+def _print_regressions(current: dict[str, Any], baseline: dict[str, Any]) -> None:
+    ref = {s["session"]: s.get("kpis", {}) for s in baseline.get("sessions", [])}
+    lignes = []
+    for s in current.get("sessions", []):
+        avant = ref.get(s["session"])
+        if not avant:
+            continue
+        for key, sens, tolerance in METRIQUES_PAR_SESSION:
+            a, b = avant.get(key), s.get("kpis", {}).get(key)
+            if a is None or b is None:
+                continue
+            recul = (b - a) if sens == "min" else (a - b)
+            if recul > tolerance + 1e-9:
+                lignes.append(f"  ❌ {s['session'][-19:]} : {key} {a} → {b}")
+    print("\nRégressions par session :" if lignes else "\nAucune régression par session ✅")
+    for ligne in lignes:
+        print(ligne)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     sessions_dir = Path(args.sessions_dir).expanduser()
     out_dir = Path(args.out_dir).expanduser() if args.out_dir else sessions_dir / "_out"
@@ -173,6 +217,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     current = json.loads(scorecard_path.read_text(encoding="utf-8"))
     baseline = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.exists() else None
     _print_deltas(current, baseline)
+    if baseline:
+        _print_regressions(current, baseline)
 
     if args.save_baseline:
         shutil.copyfile(scorecard_path, baseline_path)

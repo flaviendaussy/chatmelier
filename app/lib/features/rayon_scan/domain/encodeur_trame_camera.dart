@@ -21,6 +21,9 @@ class TrameCameraBrute {
   final Uint8List? plan2;
   final int bytesPerRow2;
   final int pixelStride2;
+
+  /// Vrai si la luminance est en plage vidéo `16..235` (iPhone), faux en pleine plage (Android).
+  final bool plageVideo;
   final int dimensionMax;
   final int qualiteJpeg;
 
@@ -43,11 +46,133 @@ class TrameCameraBrute {
     this.plan2,
     this.bytesPerRow2 = 0,
     this.pixelStride2 = 1,
+    this.plageVideo = false,
     this.dimensionMax = EncodeurTrameCamera.dimensionMaxAr,
     this.qualiteJpeg = EncodeurTrameCamera.qualiteJpegAr,
     this.cropY0 = 0.0,
     this.cropY1 = 1.0,
   });
+
+  /// Copie les plans bruts d'une `CameraImage`.
+  ///
+  /// Android livre trois plans (`Y`, `Cb`, `Cr`) ; l'iPhone n'en livre que **deux** : `Y`, puis `Cb` et `Cr`
+  /// entrelacés (`420YpCbCr8BiPlanarVideoRange`). Attendre trois plans faisait partir toutes les
+  /// photos de l'iPhone en noir et blanc : la couleur du vin et l'empreinte de l'étiquette étaient perdues.
+  factory TrameCameraBrute.depuisPlans({
+    required int largeur,
+    required int hauteur,
+    required bool estBgra,
+    required List<({Uint8List octets, int octetsParLigne, int? octetsParPixel})> plans,
+    int rotationDegres = 0,
+    int dimensionMax = EncodeurTrameCamera.dimensionMaxAr,
+    int qualiteJpeg = EncodeurTrameCamera.qualiteJpegAr,
+    double cropY0 = 0.0,
+    double cropY1 = 1.0,
+  }) {
+    final entrelace = !estBgra && plans.length == 2;
+    final p1 = plans.length > 1 ? plans[1] : null;
+    final p2 = plans.length > 2 ? plans[2] : null;
+    final copie1 = p1 == null ? null : Uint8List.fromList(p1.octets);
+    return TrameCameraBrute(
+      largeur: largeur,
+      hauteur: hauteur,
+      estBgra: estBgra,
+      rotationDegres: rotationDegres,
+      plan0: Uint8List.fromList(plans[0].octets),
+      bytesPerRow0: plans[0].octetsParLigne,
+      plan1: copie1,
+      bytesPerRow1: p1?.octetsParLigne ?? 0,
+      pixelStride1: entrelace ? 2 : (p1?.octetsParPixel ?? 1),
+      plan2: entrelace
+          ? (copie1!.length > 1 ? Uint8List.sublistView(copie1, 1) : null)
+          : (p2 == null ? null : Uint8List.fromList(p2.octets)),
+      bytesPerRow2: entrelace ? p1!.octetsParLigne : (p2?.octetsParLigne ?? 0),
+      pixelStride2: entrelace ? 2 : (p2?.octetsParPixel ?? 1),
+      plageVideo: entrelace,
+      dimensionMax: dimensionMax,
+      qualiteJpeg: qualiteJpeg,
+      cropY0: cropY0,
+      cropY1: cropY1,
+    );
+  }
+
+  /// La même trame (mêmes plans, sans copie), encodée à une autre taille ou recadrée autrement.
+  TrameCameraBrute recadree({
+    required int dimensionMax,
+    required int qualiteJpeg,
+    double cropY0 = 0.0,
+    double cropY1 = 1.0,
+  }) =>
+      TrameCameraBrute(
+        largeur: largeur,
+        hauteur: hauteur,
+        estBgra: estBgra,
+        rotationDegres: rotationDegres,
+        plan0: plan0,
+        bytesPerRow0: bytesPerRow0,
+        plan1: plan1,
+        bytesPerRow1: bytesPerRow1,
+        pixelStride1: pixelStride1,
+        plan2: plan2,
+        bytesPerRow2: bytesPerRow2,
+        pixelStride2: pixelStride2,
+        plageVideo: plageVideo,
+        dimensionMax: dimensionMax,
+        qualiteJpeg: qualiteJpeg,
+        cropY0: cropY0,
+        cropY1: cropY1,
+      );
+
+  /// Couleur `0xRRGGBB` du pixel capteur `(sx, sy)`, ou `-1` hors du plan.
+  int rgbCapteur(int sx, int sy) {
+    if (estBgra) {
+      final i = sy * bytesPerRow0 + sx * 4;
+      if (i < 0 || i + 2 >= plan0.length) return -1;
+      return (plan0[i + 2] << 16) | (plan0[i + 1] << 8) | plan0[i];
+    }
+    final yi = sy * bytesPerRow0 + sx;
+    if (yi < 0 || yi >= plan0.length) return -1;
+    return rgbDepuisLuminance(plan0[yi], sx, sy);
+  }
+
+  /// La luminance [yp] habillée de la couleur du pixel capteur `(sx, sy)` (trames YUV seulement).
+  int rgbDepuisLuminance(int yp, int sx, int sy) {
+    final u = plan1;
+    final v = plan2;
+    var cb = 0;
+    var cr = 0;
+    if (u != null && v != null) {
+      final ui = (sy >> 1) * bytesPerRow1 + (sx >> 1) * pixelStride1;
+      final vi = (sy >> 1) * bytesPerRow2 + (sx >> 1) * pixelStride2;
+      if (ui < u.length && vi < v.length) {
+        cb = u[ui] - 128;
+        cr = v[vi] - 128;
+      }
+    }
+    final int r;
+    final int g;
+    final int b;
+    if (plageVideo) {
+      // BT.709, plage vidéo : la matrice du flux 1080p de l'iPhone.
+      final y = 1192 * (yp - 16);
+      r = (y + 1836 * cr) >> 10;
+      g = (y - 218 * cb - 546 * cr) >> 10;
+      b = (y + 2163 * cb) >> 10;
+    } else {
+      r = yp + ((1436 * cr) >> 10);
+      g = yp - ((352 * cb + 731 * cr) >> 10);
+      b = yp + ((1814 * cb) >> 10);
+    }
+    return (r.clamp(0, 255) << 16) | (g.clamp(0, 255) << 8) | b.clamp(0, 255);
+  }
+
+  /// Couleur `0xRRGGBB` du pixel `(px, py)` dans l'orientation portrait finale, ou `-1`.
+  int rgbPortrait(int px, int py) => switch (((rotationDegres % 360) + 360) % 360) {
+        90 => rgbCapteur(py, hauteur - 1 - px),
+        180 => rgbCapteur(largeur - 1 - px, hauteur - 1 - py),
+        270 => rgbCapteur(largeur - 1 - py, px),
+        _ => rgbCapteur(px, py),
+      };
 }
 
 /// Encodeur 100 % Dart pur (`+0 ko` DEX) qui transforme directement une trame caméra en RAM
@@ -64,6 +189,14 @@ class EncodeurTrameCamera {
   /// Repli adaptatif automatique lorsque la 4G intérieure est lente (~30 Ko).
   static const int dimensionMaxArReseauLent = 640;
   static const int qualiteJpegArReseauLent = 66;
+
+  /// Rayon large (~30 bouteilles sur 4 étagères) : à 800 px, une étiquette ne fait que ~35×45 px et le
+  /// producteur est illisible. Deux étagères à la fois, dans toute la définition de la caméra (1080 px de
+  /// large) : ~84 px par étiquette. Le cadre entier, quand il le faut, part en 1280 px.
+  static const int dimensionMaxArBandeLarge = 1080;
+  static const int dimensionMaxArBandeLargeReseauLent = 720;
+  static const int dimensionMaxArRayonLargeEntier = 1280;
+  static const int qualiteJpegArRayonLarge = 70;
 
   /// Encode [trame] hors du fil principal (retourne `null` si le format n'est pas exploitable).
   static Future<Uint8List?> encoderJpegEnArrierePlan(TrameCameraBrute trame) =>
@@ -94,102 +227,78 @@ class EncodeurTrameCamera {
     final outW = math.max(1, (portW * echelle).round());
     final outH = math.max(1, (cropSrcH * echelle).round());
 
-    final pxMap = Int32List(outW);
-    for (var ox = 0; ox < outW; ox++) {
-      pxMap[ox] = (((ox + 0.5) / outW) * portW).floor().clamp(0, portW - 1);
+    // Une réduction forte moyenne `n × n` points par pixel : n'en garder qu'un seul (l'ancien calcul)
+    // hachait les lettres fines des étiquettes, tout en gonflant le JPEG avec du bruit.
+    final reduction = cropSrcH / outH;
+    final n = reduction >= 2.5 ? 3 : (reduction >= 1.35 ? 2 : 1);
+    // Chaque axe du portrait ne dépend que d'un axe du capteur : l'orientation se calcule une fois par
+    // colonne et par ligne, pas par pixel.
+    final inverseX = rot == 90 || rot == 180;
+    final inverseY = rot == 180 || rot == 270;
+    final capX = Int32List(outW * n);
+    for (var i = 0; i < capX.length; i++) {
+      final px = (((i + 0.5) / capX.length) * portW).floor().clamp(0, portW - 1);
+      capX[i] = inverseX ? portW - 1 - px : px;
     }
-    final pyMap = Int32List(outH);
+    final capY = Int32List(outH * n);
+    for (var i = 0; i < capY.length; i++) {
+      final py = ((cy0 + ((i + 0.5) / capY.length) * cropSpan) * portH).floor().clamp(0, portH - 1);
+      capY[i] = inverseY ? portH - 1 - py : py;
+    }
+
+    final rgb = Uint8List(outW * outH * 3);
+    final plan0 = t.plan0;
+    var o = 0;
     for (var oy = 0; oy < outH; oy++) {
-      pyMap[oy] = ((cy0 + ((oy + 0.5) / outH) * cropSpan) * portH).floor().clamp(0, portH - 1);
-    }
-
-    final im = img.Image(width: outW, height: outH);
-    final srcW = t.largeur;
-    final srcH = t.hauteur;
-
-    if (t.estBgra) {
-      final len = t.plan0.length;
-      for (var oy = 0; oy < outH; oy++) {
-        final py = pyMap[oy];
-        for (var ox = 0; ox < outW; ox++) {
-          final px = pxMap[ox];
-          late final int sx;
-          late final int sy;
-          switch (rot) {
-            case 90:
-              sx = py;
-              sy = srcH - 1 - px;
-            case 180:
-              sx = srcW - 1 - px;
-              sy = srcH - 1 - py;
-            case 270:
-              sx = srcW - 1 - py;
-              sy = px;
-            default:
-              sx = px;
-              sy = py;
+      for (var ox = 0; ox < outW; ox++, o += 3) {
+        if (t.estBgra) {
+          var r = 0;
+          var g = 0;
+          var b = 0;
+          var lus = 0;
+          for (var j = 0; j < n; j++) {
+            for (var i = 0; i < n; i++) {
+              final cx = capX[ox * n + i];
+              final cy = capY[oy * n + j];
+              final c = permute ? t.rgbCapteur(cy, cx) : t.rgbCapteur(cx, cy);
+              if (c < 0) continue;
+              r += c >> 16;
+              g += (c >> 8) & 0xFF;
+              b += c & 0xFF;
+              lus++;
+            }
           }
-          final idx = sy * t.bytesPerRow0 + sx * 4;
-          if (idx + 2 < len) {
-            final b = t.plan0[idx];
-            final g = t.plan0[idx + 1];
-            final r = t.plan0[idx + 2];
-            im.setPixelRgb(ox, oy, r, g, b);
+          if (lus == 0) continue;
+          rgb[o] = r ~/ lus;
+          rgb[o + 1] = g ~/ lus;
+          rgb[o + 2] = b ~/ lus;
+          continue;
+        }
+        // YUV : la caméra ne donne qu'une couleur pour quatre pixels ; seule la luminance se moyenne.
+        var somme = 0;
+        var lus = 0;
+        for (var j = 0; j < n; j++) {
+          final cy = capY[oy * n + j];
+          for (var i = 0; i < n; i++) {
+            final cx = capX[ox * n + i];
+            final idx = permute ? cx * t.bytesPerRow0 + cy : cy * t.bytesPerRow0 + cx;
+            if (idx >= plan0.length) continue;
+            somme += plan0[idx];
+            lus++;
           }
         }
-      }
-    } else {
-      final uPlan = t.plan1;
-      final vPlan = t.plan2;
-      final yLen = t.plan0.length;
-      final hasUv = uPlan != null && vPlan != null && uPlan.isNotEmpty && vPlan.isNotEmpty;
-      final uLen = uPlan?.length ?? 0;
-      final vLen = vPlan?.length ?? 0;
-
-      for (var oy = 0; oy < outH; oy++) {
-        final py = pyMap[oy];
-        for (var ox = 0; ox < outW; ox++) {
-          final px = pxMap[ox];
-          late final int sx;
-          late final int sy;
-          switch (rot) {
-            case 90:
-              sx = py;
-              sy = srcH - 1 - px;
-            case 180:
-              sx = srcW - 1 - px;
-              sy = srcH - 1 - py;
-            case 270:
-              sx = srcW - 1 - py;
-              sy = px;
-            default:
-              sx = px;
-              sy = py;
-          }
-          final yIdx = sy * t.bytesPerRow0 + sx;
-          if (yIdx >= yLen) continue;
-          final yp = t.plan0[yIdx];
-          if (!hasUv) {
-            im.setPixelRgb(ox, oy, yp, yp, yp);
-            continue;
-          }
-          final uvX = sx >> 1;
-          final uvY = sy >> 1;
-          final uIdx = uvY * t.bytesPerRow1 + uvX * t.pixelStride1;
-          final vIdx = uvY * t.bytesPerRow2 + uvX * t.pixelStride2;
-          if (uIdx >= uLen || vIdx >= vLen) {
-            im.setPixelRgb(ox, oy, yp, yp, yp);
-            continue;
-          }
-          final up = uPlan[uIdx] - 128;
-          final vp = vPlan[vIdx] - 128;
-          final r = (yp + ((1436 * vp) >> 10)).clamp(0, 255);
-          final g = (yp - ((352 * up + 731 * vp) >> 10)).clamp(0, 255);
-          final b = (yp + ((1814 * up) >> 10)).clamp(0, 255);
-          im.setPixelRgb(ox, oy, r, g, b);
-        }
+        if (lus == 0) continue;
+        final mx = capX[ox * n + (n >> 1)];
+        final my = capY[oy * n + (n >> 1)];
+        final c = permute
+            ? t.rgbDepuisLuminance(somme ~/ lus, my, mx)
+            : t.rgbDepuisLuminance(somme ~/ lus, mx, my);
+        rgb[o] = c >> 16;
+        rgb[o + 1] = (c >> 8) & 0xFF;
+        rgb[o + 2] = c & 0xFF;
       }
     }
+    final im = img.Image.fromBytes(width: outW, height: outH, bytes: rgb.buffer, numChannels: 3);
 
     return Uint8List.fromList(img.encodeJpg(im, quality: t.qualiteJpeg.clamp(45, 92)));
   }
@@ -205,14 +314,6 @@ class EncodeurTrameCamera {
     final permute = rot == 90 || rot == 270;
     final portW = permute ? t.hauteur : t.largeur;
     final portH = permute ? t.largeur : t.hauteur;
-    final srcW = t.largeur;
-    final srcH = t.hauteur;
-    final yLen = t.plan0.length;
-    final uPlan = t.plan1;
-    final vPlan = t.plan2;
-    final hasUv = !t.estBgra && uPlan != null && vPlan != null && uPlan.isNotEmpty && vPlan.isNotEmpty;
-    final uLen = uPlan?.length ?? 0;
-    final vLen = vPlan?.length ?? 0;
 
     const maxH = 440;
     const maxW = 220;
@@ -247,51 +348,8 @@ class EncodeurTrameCamera {
         for (var ox = 0; ox < o.w; ox++) {
           final pxNorm = bx.xmin + ((ox + 0.5) / o.w) * (bx.xmax - bx.xmin);
           final px = (pxNorm * portW).floor().clamp(0, portW - 1);
-          late final int sx;
-          late final int sy;
-          switch (rot) {
-            case 90:
-              sx = py;
-              sy = srcH - 1 - px;
-            case 180:
-              sx = srcW - 1 - px;
-              sy = srcH - 1 - py;
-            case 270:
-              sx = srcW - 1 - py;
-              sy = px;
-            default:
-              sx = px;
-              sy = py;
-          }
-          if (t.estBgra) {
-            final idx = sy * t.bytesPerRow0 + sx * 4;
-            if (idx + 2 < yLen) {
-              canvas.setPixelRgb(offsetX + ox, oy, t.plan0[idx + 2], t.plan0[idx + 1], t.plan0[idx]);
-            }
-          } else {
-            final yIdx = sy * t.bytesPerRow0 + sx;
-            if (yIdx >= yLen) continue;
-            final yp = t.plan0[yIdx];
-            if (!hasUv) {
-              canvas.setPixelRgb(offsetX + ox, oy, yp, yp, yp);
-            } else {
-              final uvX = sx >> 1;
-              final uvY = sy >> 1;
-              final uIdx = uvY * t.bytesPerRow1 + uvX * t.pixelStride1;
-              final vIdx = uvY * t.bytesPerRow2 + uvX * t.pixelStride2;
-              if (uIdx < uLen && vIdx < vLen) {
-                final up = uPlan[uIdx] - 128;
-                final vp = vPlan[vIdx] - 128;
-                canvas.setPixelRgb(
-                  offsetX + ox,
-                  oy,
-                  (yp + ((1436 * vp) >> 10)).clamp(0, 255),
-                  (yp - ((352 * up + 731 * vp) >> 10)).clamp(0, 255),
-                  (yp + ((1814 * up) >> 10)).clamp(0, 255),
-                );
-              }
-            }
-          }
+          final c = t.rgbPortrait(px, py);
+          if (c >= 0) canvas.setPixelRgb(offsetX + ox, oy, c >> 16, (c >> 8) & 0xFF, c & 0xFF);
         }
       }
       tranches.add((

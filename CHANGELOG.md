@@ -2,6 +2,17 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.39.1+132] — 2026-12-30 — Loupe AR : les photos de l'iPhone en couleur, et un rayon large enfin lisible (Labo Rayon)
+
+### 🔧 Essais privés (Labo Rayon) — rien ne change pour les autres écrans
+- **iPhone : les photos partaient en noir et blanc.** iOS livre la couleur en deux plans, le code en attendait trois. La couleur du vin et l'empreinte des étiquettes reviennent (`TrameCameraBrute.depuisPlans`, plage vidéo BT.709).
+- **Rayon large : deux étagères à la fois, à 1080 px** au lieu de quatre étagères à 800 px (au moins 14 petites bouteilles sur 3 étagères). Les étagères voisines partent au scan suivant ; seule la bande envoyée compte comme lue. Après un scan vide, le cadre entier part en 1280 px.
+- **Réduction d'image par moyenne** et non plus un point sur deux : les petites lettres restent lisibles et les photos pèsent environ 25 % de moins à taille égale.
+- **Un nom générique (« Malbec », « Rioja ») ne se regroupe plus que sur sa rangée et à prix égal** : trois étagères de Malbec font trois bulles.
+- **Une bulle dont l'étiquette est encore à l'écran ne disparaît plus** parce que l'IA ne l'a pas recitée, ni parce qu'elle touche le bord ; une étiquette « perdue » est cherchée plus loin avant d'être effacée.
+- **Démarrage plus rapide** : 0,8 s au lieu de 2,2 s après un premier scan vide ; une collerette « SAVE 20% » ne part plus à l'IA.
+- **Banc de rejeu** : l'heure de la session remplace l'heure réelle (la gigue n'était pas mesurée après le premier scan), régressions affichées par session, nouvelles mesures (`dup_rangee_rate`, `ancres_calees_pct`, `re_scan_fiable_median_pct`, évictions par raison).
+
 ## [v1.38.0+116] — 2026-12-27 — Ouverture instantanée « Déboucher », chameau détective en consultation et AR anti-dérive
 
 ### 🍷 Ce qui change pour vous

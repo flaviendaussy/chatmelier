@@ -314,4 +314,57 @@ class DetecteurContoursBouteilles {
     if (span < 0.38 || span > 0.82) return null;
     return (y0: y0, y1: y1);
   }
+
+  /// Les rangées de bouteilles visibles, de haut en bas (deux rangées sont séparées par un vide de plus
+  /// de 6 % entre les centres). Les rangées de moins de 3 contours sont du bruit : un carrelage, une affiche.
+  static List<List<ContourBouteilleDetecte>> rangees(List<ContourBouteilleDetecte> contours) {
+    final tries = [...contours]..sort((a, b) => a.centre.dy.compareTo(b.centre.dy));
+    final out = <List<ContourBouteilleDetecte>>[];
+    for (final c in tries) {
+      if (out.isEmpty || c.centre.dy - out.last.last.centre.dy > 0.06) out.add([]);
+      out.last.add(c);
+    }
+    return [for (final r in out) if (r.length >= 3) r];
+  }
+
+  /// Un rayon de magasin pris de loin : au moins 14 petites bouteilles sur au moins 3 étagères.
+  ///
+  /// Le nombre seul ne suffit pas : devant six bouteilles sur un plan de travail, les joints du carrelage
+  /// donnent 14 contours et plus une fois sur trois (mesuré sur les sessions Android).
+  static bool estRayonLarge(List<ContourBouteilleDetecte> contours) {
+    if (contours.length < 14 || rangees(contours).length < 3) return false;
+    final hauteurs = [for (final c in contours) c.hauteur]..sort();
+    return hauteurs[hauteurs.length ~/ 2] <= 0.25;
+  }
+
+  /// Sur un rayon large, la bande verticale des **deux étagères voisines** à lire maintenant : les plus
+  /// proches du centre qui ont encore au moins 2 bouteilles [aLire]. `null` s'il n'y en a pas, ou si les
+  /// deux étagères remplissent déjà presque le cadre.
+  static ({double y0, double y1})? calculerBandeRayonLarge(
+    List<ContourBouteilleDetecte> contours, {
+    required bool Function(ContourBouteilleDetecte) aLire,
+  }) {
+    final r = rangees(contours);
+    ({double y0, double y1})? choix;
+    var meilleur = double.infinity;
+    for (var i = 0; i + 1 < r.length; i++) {
+      final paire = [...r[i], ...r[i + 1]];
+      if (paire.where(aLire).length < 2) continue;
+      // 2 % au-dessus des goulots, 6 % sous les bouteilles : l'étiquette de prix est sur la tablette.
+      final y0 = paire.map((c) => c.ymin).reduce(math.min) - 0.02;
+      final y1 = paire.map((c) => c.ymax).reduce(math.max) + 0.06;
+      if (y1 - y0 > 0.68) continue;
+      final ecart = ((y0 + y1) * 0.5 - 0.5).abs();
+      if (ecart < meilleur) {
+        meilleur = ecart;
+        // Jamais moins de 40 % de la hauteur : au-delà, la caméra n'a plus de détail à donner.
+        final manque = math.max(0.0, 0.40 - (y1 - y0)) * 0.5;
+        choix = (
+          y0: (y0 - manque).clamp(0.0, 0.60).toDouble(),
+          y1: (y1 + manque).clamp(0.40, 1.0).toDouble(),
+        );
+      }
+    }
+    return choix;
+  }
 }

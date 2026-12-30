@@ -12,6 +12,7 @@ import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
 import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
+import 'package:chatmelier/features/rayon_scan/domain/empreinte_etiquette.dart';
 import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_locale_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
@@ -229,8 +230,12 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
   // Initialisation du tracker
   final tracker = TrackerArRayon();
   var nbEvictions = 0;
+  final evictionsParRaison = <String, int>{};
   var ocrReplayHits = 0;
-  tracker.onEvictionAncre = (_, __, ___) => nbEvictions++;
+  tracker.onEvictionAncre = (_, raison, __) {
+    nbEvictions++;
+    evictionsParRaison[raison] = (evictionsParRaison[raison] ?? 0) + 1;
+  };
   final ancresInitialesRaw = ((meta['ancres_initiales'] as List?) ?? const []).whereType<Map>();
   final ancresInitiales = <AncreBouteilleAr>[];
   var idGen = 1;
@@ -248,10 +253,14 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
 
   final origine = DateTime.utc(2026, 1, 1);
   final mapCaptures = <int, int>{};
+  final bandesLarges = <int, ({double y0, double y1})>{};
 
   // Accumulateurs KPI
   final rescanErrorsPct = <double>[];
   final rescanIous = <double>[];
+  // Même mesure, mais sur la seule vraie dérive : une identité fiable (jamais « Malbec » seul, qui
+  // peut désigner la bouteille d'à côté) relue par une AUTRE capture que celle qui l'a posée.
+  final rescanFiablesPct = <double>[];
   final jitterPct = <double>[];
   final inliersList = <int>[];
   final contoursList = <int>[];
@@ -260,7 +269,15 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
   var nbTramesOptiques = 0;
   var nbTramesSuiviValide = 0;
   var nbTramesStables = 0;
+  var nbTramesRayonLarge = 0;
   var nbTramesDup = 0;
+  var nbTramesDupRangee = 0;
+  var nbAncresVisibles = 0;
+  var nbAncresVerifiables = 0;
+  var nbAncresCalees = 0;
+  int? premierPretMs;
+  int? finScanVideMs;
+  final delaisApresVideMs = <int>[];
   var nbTramesBloated = 0;
   var nbTramesOffscreen = 0;
   var maxBoxW = 0.0;
@@ -278,7 +295,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
   EtatSuiviAr? dernierEtat;
   final traceFrames = <Map<String, dynamic>>[];
 
-  void mesurerRescan(BouteilleEnRayon b) {
+  void mesurerRescan(BouteilleEnRayon b, int captureCourante) {
     final bb = b.boite;
     if (bb == null) return;
     final idB = _cleIdentite(b);
@@ -287,6 +304,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     final cyB = (bb.ymin + bb.ymax) * 0.5;
     AncreBouteilleAr? meilleure;
     var bestDist = double.infinity;
+    var bestDistFiable = double.infinity;
+    final fiable = EmpreinteEtiquette.estIdentiteFiable(nom: b.vin.name, producteur: b.vin.producer);
     for (final a in tracker.ancres) {
       if (_cleIdentite(a.bouteille) != idB) continue;
       final cxA = (a.xmin + a.xmax) * 0.5;
@@ -296,7 +315,9 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         bestDist = d;
         meilleure = a;
       }
+      if (fiable && a.zoneId != captureCourante && d < bestDistFiable) bestDistFiable = d;
     }
+    if (bestDistFiable.isFinite) rescanFiablesPct.add(bestDistFiable * 100.0);
     if (meilleure != null) {
       rescanErrorsPct.add(bestDist * 100.0);
       final boxA = BoiteBouteille(
@@ -333,6 +354,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
 
   void enregistrerTraceFrame(int tMs, Map<String, dynamic> frameEvt, EtatSuiviAr? etat) {
     final ancresCourantes = tracker.ancres;
+    final bandeLarge = tracker.bandeRayonLargeALire();
     traceFrames.add({
       't_ms': tMs,
       'file': frameEvt['file'],
@@ -354,6 +376,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
       'suivi_valide': etat?.suiviValide ?? true,
       'fov_h': _r(tracker.fovHorizontalEstime, 3),
       'nb_ancres': ancresCourantes.length,
+      if (tracker.rayonLarge) 'rayon_large': true,
+      if (bandeLarge != null) 'bande_large': [_r(bandeLarge.y0, 3), _r(bandeLarge.y1, 3)],
     });
   }
 
@@ -441,6 +465,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         nbTramesOptiques++;
         if (etat.suiviValide) nbTramesSuiviValide++;
         if (etat.estStable) nbTramesStables++;
+        if (tracker.rayonLarge) nbTramesRayonLarge++;
         inliersList.add(etat.inliers);
         contoursList.add(etat.contoursDetectes.length);
         fovList.add(tracker.fovHorizontalEstime);
@@ -472,6 +497,23 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
           }
         }
         prevStableCentres = etat.estStable ? curCentres : {};
+        if (etat.estStable && etat.sceneContientBouteilles) {
+          premierPretMs ??= ev.tMs;
+          final finVide = finScanVideMs;
+          if (finVide != null) {
+            delaisApresVideMs.add(ev.tMs - finVide);
+            finScanVideMs = null;
+          }
+        }
+        if (_doublonDeRangee(etat.ancres)) nbTramesDupRangee++;
+        for (final a in etat.ancres) {
+          if (!a.estVisible) continue;
+          nbAncresVisibles++;
+          final calee = _ancreCalee(payload.grille, a);
+          if (calee == null) continue;
+          nbAncresVerifiables++;
+          if (calee) nbAncresCalees++;
+        }
         if (hasDup) nbTramesDup++;
         if (hasBloated) nbTramesBloated++;
         if (hasOffscreen) nbTramesOffscreen++;
@@ -491,7 +533,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         final vinMap = (e['vin'] as Map?)?.cast<String, dynamic>();
         if (vinMap != null) {
           final b = _bouteilleDepuisJson(vinMap, idGen++);
-          mesurerRescan(b);
+          mesurerRescan(b, trackerCid);
           tracker.integrerVinEnFlux(trackerCid, b);
         }
       case 'scan_ia':
@@ -499,6 +541,10 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
         final phase = (e['phase'] as String?) ?? '';
         final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
         if (phase == 'envoi') {
+          final bd = e['bande'];
+          if (e['rayon_large'] == true && bd is List && bd.length == 2) {
+            bandesLarges[rawCid] = (y0: (bd[0] as num).toDouble(), y1: (bd[1] as num).toDouble());
+          }
           if (!mapCaptures.containsKey(rawCid)) {
             nbScansIa++;
             mapCaptures[rawCid] = tracker.demarrerCaptureZone();
@@ -510,7 +556,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
           if (!capturesAvecVinFlux.contains(rawCid)) {
             for (final v in vins) {
               final b = _bouteilleDepuisJson(v.cast<String, dynamic>(), idGen++);
-              mesurerRescan(b);
+              mesurerRescan(b, trackerCid);
               tracker.integrerVinEnFlux(trackerCid, b);
             }
           }
@@ -523,7 +569,11 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
             trackerCid,
             masques: masques,
             nbVinsRecus: vins.length,
+            bande: bandesLarges.remove(rawCid),
+            lectureParTexte: e['voie'] == 'ocr_texte',
+            maintenant: maintenant,
           );
+          if (vins.isEmpty && masques.isEmpty) finScanVideMs ??= ev.tMs;
           mapCaptures.remove(rawCid);
         } else if (phase == 'erreur') {
           final trackerCid = mapCaptures.remove(rawCid);
@@ -544,6 +594,16 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     'nb_ancres_final': nbAncresFinal,
     'nb_reloc_slam': tracker.nbRelocSlam,
     'nb_evictions': nbEvictions,
+    'evictions_par_raison': evictionsParRaison,
+    'premier_pret_ms': premierPretMs,
+    'pret_apres_vide_ms': delaisApresVideMs.isEmpty
+        ? null
+        : (delaisApresVideMs.reduce((a, b) => a + b) / delaisApresVideMs.length).round(),
+    'nb_rescan_fiables': rescanFiablesPct.length,
+    're_scan_fiable_median_pct': rescanFiablesPct.isEmpty ? null : _r(_percentile(rescanFiablesPct, 0.5), 2),
+    'dup_rangee_rate': _r(_pct(nbTramesDupRangee, nbTramesOptiques), 2),
+    'ancres_visibles_moy': _r(nbTramesOptiques == 0 ? 0 : nbAncresVisibles / nbTramesOptiques, 2),
+    'ancres_calees_pct': nbAncresVerifiables == 0 ? null : _r(_pct(nbAncresCalees, nbAncresVerifiables), 1),
     'ocr_replay_hits': ocrReplayHits,
     'nb_rescan_obs': rescanErrorsPct.length,
     're_scan_err_median_pct': _r(_percentile(rescanErrorsPct, 0.5), 2),
@@ -559,6 +619,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem) {
     'contours_median': _r(_percentile(contoursList.map((e) => e.toDouble()).toList(), 0.5), 1),
     'suivi_valide_pct': _r(_pct(nbTramesSuiviValide, nbTramesOptiques), 1),
     'stable_pct': _r(_pct(nbTramesStables, nbTramesOptiques), 1),
+    'rayon_large_pct': _r(_pct(nbTramesRayonLarge, nbTramesOptiques), 1),
     'fov_min': _r(fovMin, 3),
     'fov_max': _r(fovMax, 3),
     'fov_span': _r(fovMax - fovMin, 3),
@@ -615,7 +676,15 @@ Map<String, dynamic> _agreger(List<Map<String, dynamic>> sessions) {
     're_scan_err_median_pct': moy('re_scan_err_median_pct'),
     're_scan_err_p95_pct': moy('re_scan_err_p95_pct'),
     're_scan_iou_median': moy('re_scan_iou_median'),
+    're_scan_fiable_median_pct': moy('re_scan_fiable_median_pct'),
     'duplicate_frame_rate': moy('duplicate_frame_rate'),
+    'dup_rangee_rate': moy('dup_rangee_rate'),
+    'ancres_visibles_moy': moy('ancres_visibles_moy'),
+    'ancres_calees_pct': moy('ancres_calees_pct'),
+    'nb_evictions': somme('nb_evictions'),
+    'nb_reloc_slam': somme('nb_reloc_slam'),
+    'premier_pret_ms': moy('premier_pret_ms'),
+    'pret_apres_vide_ms': moy('pret_apres_vide_ms'),
     'bloated_box_frames': somme('bloated_box_frames'),
     'max_box_w': maxVal('max_box_w'),
     'max_box_h': maxVal('max_box_h'),
@@ -724,6 +793,39 @@ String _cleIdentite(BouteilleEnRayon b) {
   final p = _normCle(b.vin.producer);
   if (n.isEmpty && p.isEmpty) return '';
   return p.isEmpty ? n : '$p|$n';
+}
+
+/// Un vrai doublon : le même vin, au même prix, deux fois sur la MÊME rangée. Deux « Malbec » sur deux
+/// étagères (£8 et £10) sont deux vins : le taux historique (`duplicate_frame_rate`) les confond.
+bool _doublonDeRangee(List<AncreBouteilleAr> ancres) {
+  for (var i = 0; i < ancres.length; i++) {
+    final cle = _cleIdentite(ancres[i].bouteille);
+    if (cle.isEmpty) continue;
+    for (var j = i + 1; j < ancres.length; j++) {
+      if (_cleIdentite(ancres[j].bouteille) != cle) continue;
+      if ((ancres[i].centre.dy - ancres[j].centre.dy).abs() > 0.14) continue;
+      final pa = ancres[i].bouteille.vin.bottlePrice;
+      final pb = ancres[j].bouteille.vin.bottlePrice;
+      if (pa == null || pb == null || (pa - pb).abs() < 0.01) return true;
+    }
+  }
+  return false;
+}
+
+/// L'ancre est-elle encore sur son étiquette dans [grille] ? `null` quand on ne peut pas le dire.
+bool? _ancreCalee(Uint8List grille, AncreBouteilleAr a) {
+  final tpl = a.templateLabel;
+  if (tpl == null) return null;
+  final c = a.centreEtiquette;
+  final x = (c.dx * TrackerArRayon.grilleW).round();
+  final y = (c.dy * TrackerArRayon.grilleH).round();
+  if (x < TrackerArRayon.tplHalfW + 1 ||
+      x >= TrackerArRayon.grilleW - TrackerArRayon.tplHalfW - 1 ||
+      y < TrackerArRayon.tplHalfH + 1 ||
+      y >= TrackerArRayon.grilleH - TrackerArRayon.tplHalfH - 1) {
+    return null;
+  }
+  return TrackerArRayon.chercherTemplateLabel(grille, tpl, predX: x, predY: y, rx: 3, ry: 3).zncc >= 0.72;
 }
 
 double _pct(int num, int den) => den <= 0 ? 0.0 : (num * 100.0) / den;

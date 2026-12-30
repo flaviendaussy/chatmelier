@@ -155,6 +155,10 @@ class AncreBouteilleAr {
   /// malgré une vue nette et immobile avec la bouteille bien dans le cadre.
   final int echecsTemplate;
 
+  /// Vrai si la dernière vérification optique a retrouvé l'étiquette à l'endroit de la bulle :
+  /// l'image confirme l'ancre, même quand l'IA ne cite pas ce vin au scan suivant.
+  final bool etiquetteVue;
+
   const AncreBouteilleAr({
     required this.bouteille,
     required this.ymin,
@@ -165,6 +169,7 @@ class AncreBouteilleAr {
     this.templateLabel,
     this.depuisCache = false,
     this.echecsTemplate = 0,
+    this.etiquetteVue = false,
   });
 
   double get largeur => (xmax - xmin).clamp(0.01, 2.0);
@@ -196,6 +201,7 @@ class AncreBouteilleAr {
         templateLabel: templateLabel,
         depuisCache: depuisCache,
         echecsTemplate: echecsTemplate,
+        etiquetteVue: etiquetteVue,
       );
     }
     var nxMin = xmin, nxMax = xmax, nyMin = ymin, nyMax = ymax;
@@ -231,6 +237,7 @@ class AncreBouteilleAr {
         templateLabel: templateLabel,
         depuisCache: depuisCache,
         echecsTemplate: echecsTemplate,
+        etiquetteVue: etiquetteVue,
       );
     }
     // Borne la taille d'une boîte sous mise à l'échelle radiale pour éviter toute explosion
@@ -249,6 +256,7 @@ class AncreBouteilleAr {
       templateLabel: templateLabel,
       depuisCache: depuisCache,
       echecsTemplate: echecsTemplate,
+      etiquetteVue: etiquetteVue,
     );
   }
 
@@ -257,6 +265,7 @@ class AncreBouteilleAr {
     Float32List? templateLabel,
     bool? depuisCache,
     int? echecsTemplate,
+    bool? etiquetteVue,
   }) =>
       AncreBouteilleAr(
         bouteille: bouteille ?? this.bouteille,
@@ -268,6 +277,7 @@ class AncreBouteilleAr {
         templateLabel: templateLabel ?? this.templateLabel,
         depuisCache: depuisCache ?? this.depuisCache,
         echecsTemplate: echecsTemplate ?? this.echecsTemplate,
+        etiquetteVue: etiquetteVue ?? this.etiquetteVue,
       );
 }
 
@@ -342,7 +352,16 @@ class TrackerArRayon {
   /// Vitesse optique normalisée maximale (en largeurs d'écran/s) considérée stable à main levée.
   static const double seuilVitesseStable = 0.15;
   static const double seuilNetteteAr = 5.5;
+
+  /// Attente après un scan sans aucun vin : courte la première fois (l'autofocus, un passant), longue
+  /// ensuite, pour ne pas brûler la limite du jour devant un rayon qui n'a rien à lire.
+  static const int cooldownPremierScanVideMs = 800;
+  static const int cooldownScansVidesMs = 2200;
   static const int minInliersOptiques = 4;
+
+  /// Ressemblance exigée pour redéplacer une bulle dont l'étiquette semblait perdue : plus haute que le
+  /// calage fin (0,72), car la recherche est large et les étiquettes d'un rayon se ressemblent.
+  static const double seuilEtiquetteRetrouvee = 0.82;
 
   static const int tplHalfW = 7; // 15 px de large (~12,5 % écran)
   static const int tplHalfH = 9; // 19 px de haut (~12 % écran)
@@ -354,7 +373,9 @@ class TrackerArRayon {
   DateTime? _debutStabilite;
   DateTime? _derniereFinCapture;
   int _cooldownCaptureMs = 850;
+  int _scansVidesDeSuite = 0;
   double _vitesseLissee = 0.0;
+  bool _suiviValideTramePrecedente = true;
   int _tramesInstablesConsecutives = 0;
   int _compteurTramesOptiques = 0;
   bool _aSubiCoupureSuivi = false;
@@ -541,6 +562,8 @@ class TrackerArRayon {
     _precedente = null;
     _derniereTrame = null;
     _dernierGyro = null;
+    _scansVidesDeSuite = 0;
+    _suiviValideTramePrecedente = true;
     _debutStabilite = null;
     _derniereFinCapture = null;
     _cooldownCaptureMs = 850;
@@ -800,7 +823,11 @@ class TrackerArRayon {
 
     // Évaluation de la micro-pause nette (240 ms) avec lissage de vitesse et tolérance
     // d'une trame isolée : évite qu'un micro-tremblement main levée bloque les scans suivants.
-    _vitesseLissee = _derniereTrame == null ? vitesseNorm : (_vitesseLissee * 0.55 + vitesseNorm * 0.45);
+    // Tant que le suivi est perdu, la vitesse vaut 1,0 par convention, pas par mesure : la lisser ensuite
+    // ferait attendre 4 trames de trop (~270 ms) à une caméra déjà immobile. On repart de la mesure.
+    final reprise = _suiviValide && !_suiviValideTramePrecedente;
+    _vitesseLissee = reprise ? vitesseNorm : (_vitesseLissee * 0.55 + vitesseNorm * 0.45);
+    _suiviValideTramePrecedente = _suiviValide;
     final enCooldown = _derniereFinCapture != null &&
         maintenant.difference(_derniereFinCapture!).inMilliseconds < _cooldownCaptureMs;
     final immobileEtNet = !enCooldown &&
@@ -871,30 +898,52 @@ class TrackerArRayon {
 
   /// Clôture une capture streamée (compte la zone + enregistre les emplacements masqués).
   /// Si [nbVinsRecus] vaut `0` et [masques] est vide (autofocus qui pompe, passant devant la caméra),
-  /// la zone n'est PAS bloquée comme « couverte » et un cooldown plus doux (`2,2 s`) est appliqué.
+  /// la zone n'est PAS bloquée comme « couverte » : on réessaie vite une fois (`0,8 s`), puis plus
+  /// doucement (`2,2 s`), car chaque scan compte dans la limite du jour.
+  /// [bande] : les étagères réellement envoyées sur un rayon large ; seules celles-ci comptent comme lues.
+  /// [lectureParTexte] : la voie texte ne lit que les étiquettes que l'OCR a su déchiffrer. S'il reste
+  /// des bouteilles autour, la zone n'est pas marquée comme lue : le scan suivant les photographie.
+  /// [maintenant] : l'heure de la session (le rejeu hors ligne) ; par défaut, l'heure réelle.
   void finaliserCaptureFlux(
     int captureId, {
     List<BoiteBouteille> masques = const [],
     int? nbVinsRecus,
+    ({double y0, double y1})? bande,
+    bool lectureParTexte = false,
+    DateTime? maintenant,
   }) {
+    final fin = maintenant ?? DateTime.now();
     final delta = _deltaBorne(_capturesEnVol.remove(captureId));
     _grillesCapture.remove(captureId);
     final aEteRecalee = _capturesRecalees.remove(captureId);
-    _derniereFinCapture = DateTime.now();
+    _derniereFinCapture = fin;
     if (nbVinsRecus == 0 && masques.isEmpty) {
       _capturesComptees.remove(captureId);
-      _cooldownCaptureMs = 2200;
+      _scansVidesDeSuite++;
+      _cooldownCaptureMs = _scansVidesDeSuite == 1 ? cooldownPremierScanVideMs : cooldownScansVidesMs;
       return;
     }
+    _scansVidesDeSuite = 0;
     _cooldownCaptureMs = 850;
+    final resteALire = lectureParTexte &&
+        DetecteurContoursBouteilles.compterNonAncrees(
+              _derniersContours,
+              _ancres.map((a) => a.centre),
+              zonesCouvertes: _zonesCouvertes,
+            ) >=
+            4;
+    // Le scan compte toujours dans le plafond de la session, même s'il n'a pas tout lu : sans cela, une
+    // étiquette relue en boucle relancerait des requêtes payantes sans fin.
     if (_capturesComptees.add(captureId)) {
       _zonesAnalysees++;
-      _zonesCouvertes.add((
-        x0: _projeterCoord(0.12, delta.dx, delta.echelle),
-        y0: _projeterCoord(0.12, delta.dy, delta.echelle),
-        x1: _projeterCoord(0.88, delta.dx, delta.echelle),
-        y1: _projeterCoord(0.88, delta.dy, delta.echelle),
-      ));
+      if (!resteALire) {
+        _zonesCouvertes.add((
+          x0: _projeterCoord(0.12, delta.dx, delta.echelle),
+          y0: _projeterCoord(math.max(0.12, bande?.y0 ?? 0.12), delta.dy, delta.echelle),
+          x1: _projeterCoord(0.88, delta.dx, delta.echelle),
+          y1: _projeterCoord(math.min(0.88, bande?.y1 ?? 0.88), delta.dy, delta.echelle),
+        ));
+      }
     }
     _integrerMasques(captureId, masques, delta);
     if ((nbVinsRecus ?? 0) > 0) {
@@ -902,7 +951,7 @@ class TrackerArRayon {
     }
     _elaguerHorsChamp();
     if (_precedente != null && _ancres.any((a) => a.estVisible)) {
-      _banqueSlam.enregistrerImageCle(_precedente!, _ancres, DateTime.now());
+      _banqueSlam.enregistrerImageCle(_precedente!, _ancres, fin);
     }
     _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
       _derniersContours,
@@ -975,7 +1024,15 @@ class TrackerArRayon {
       // Si cette capture a recalé toute une zone voisine (même étagère confirmée),
       // on conserve les voisines non superposées et on ne balaie que celles hors bande
       // ou qui chevauchent directement une lecture fraîche (IoU ≥ 0,25).
-      final recouverteParNeuf = !aEteRecalee && c.dx >= gx0 && c.dx <= gx1 && c.dy >= gy0 && c.dy <= gy1;
+      // Une ancre que l'image confirme encore (`etiquetteVue`) reste aussi : l'IA ne cite que les 8 à 10
+      // bouteilles les plus lisibles, son silence ne prouve pas que le vin a quitté l'étagère.
+      final confirmee = a.etiquetteVue && c.dx >= -0.25 && c.dx <= 1.25;
+      final recouverteParNeuf = !aEteRecalee &&
+          !confirmee &&
+          c.dx >= gx0 &&
+          c.dx <= gx1 &&
+          c.dy >= gy0 &&
+          c.dy <= gy1;
       final evincer = horsBande || recouverteParNeuf || chevaucheNeuf;
       if (evincer) {
         onEvictionAncre?.call(a.bouteille.vin.name, 'balayage_obsolete', a.echecsTemplate);
@@ -1215,14 +1272,15 @@ class TrackerArRayon {
           }
         }
       }
-      // Supprime tout autre doublon résiduel du même vin dans la scène
-      // (dans la même capture, uniquement si c'est strictement le même facing).
+      // Supprime tout autre doublon résiduel du même vin, selon la même règle que la fusion :
+      // un nom générique ne vaut que sur sa rangée, sinon l'étagère du dessous disparaîtrait ici.
+      final gardee = _ancres[idxExistant];
       for (var i = _ancres.length - 1; i >= 0; i--) {
-        if (i == idxExistant) continue;
+        if (identical(_ancres[i], gardee)) continue;
         final autre = _ancres[i];
         final memeCap = captureId != 0 && autre.zoneId == captureId;
-        final estDoublon = memeCap
-            ? _memeIdentiteStricteFacing(autre.bouteille, garde)
+        final estDoublon = memeCap || _unNomGenerique(autre, gardee)
+            ? _memeVinSurLaRangee(autre, gardee, memeCapture: memeCap)
             : _memeIdentiteVin(autre.bouteille, garde);
         if (estDoublon) {
           _ancres.removeAt(i);
@@ -1260,6 +1318,25 @@ class TrackerArRayon {
     _masques.removeWhere((m) => m.centre.dx < -1.2 || m.centre.dx > 2.2 || m.centre.dy < -0.55 || m.centre.dy > 1.45);
   }
 
+  /// Vrai devant un rayon de magasin pris de loin (≥ 14 petites bouteilles sur ≥ 3 étagères).
+  bool get rayonLarge => DetecteurContoursBouteilles.estRayonLarge(_derniersContours);
+
+  /// Les deux étagères à photographier maintenant sur un rayon large, ou `null` pour le cadre entier
+  /// (rayon serré, tout est lu, ou premier essai resté vide : on change alors de cadrage).
+  ({double y0, double y1})? bandeRayonLargeALire() {
+    if (!rayonLarge || _scansVidesDeSuite == 1) return null;
+    return DetecteurContoursBouteilles.calculerBandeRayonLarge(
+      _derniersContours,
+      aLire: (c) =>
+          DetecteurContoursBouteilles.compterNonAncrees(
+            [c],
+            _ancres.map((a) => a.centre),
+            zonesCouvertes: _zonesCouvertes,
+          ) >
+          0,
+    );
+  }
+
   /// Vrai si au moins 72 % de la fenêtre active `[0.12..0.88] × [0.15..0.85]` est déjà couverte
   /// par une zone lue **ET** qu'il n'y a pas au moins 2 bouteilles physiques non ancrées en vue
   /// (ainsi, dès qu'on se décale vers 2 nouvelles bouteilles à gauche/droite, le scan repart !).
@@ -1273,20 +1350,19 @@ class TrackerArRayon {
       return false;
     }
     if (_nbBouteillesNonAncrees >= 2) return false;
+    // Part de la fenêtre active couverte par l'ENSEMBLE des zones lues : sur un rayon large, deux lectures
+    // de deux étagères valent une lecture entière.
     const rx0 = 0.12, ry0 = 0.15, rx1 = 0.88, ry1 = 0.85;
-    const aireCible = (rx1 - rx0) * (ry1 - ry0);
-    var meilleurRecouvrement = 0.0;
-    for (final z in _zonesCouvertes) {
-      final ix0 = math.max(rx0, z.x0);
-      final iy0 = math.max(ry0, z.y0);
-      final ix1 = math.min(rx1, z.x1);
-      final iy1 = math.min(ry1, z.y1);
-      if (ix1 > ix0 && iy1 > iy0) {
-        final frac = ((ix1 - ix0) * (iy1 - iy0)) / aireCible;
-        if (frac > meilleurRecouvrement) meilleurRecouvrement = frac;
+    const pas = 16;
+    var couverts = 0;
+    for (var iy = 0; iy < pas; iy++) {
+      final y = ry0 + (iy + 0.5) / pas * (ry1 - ry0);
+      for (var ix = 0; ix < pas; ix++) {
+        final x = rx0 + (ix + 0.5) / pas * (rx1 - rx0);
+        if (_zonesCouvertes.any((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) couverts++;
       }
     }
-    return meilleurRecouvrement >= 0.72;
+    return couverts >= 0.72 * pas * pas;
   }
 
   /// Extrait un template luminance `15×19` centré et normalisé L2 sur le cœur d'étiquette.
@@ -1435,17 +1511,23 @@ class TrackerArRayon {
         final dx = ((res.cx - predX) / grilleW) * 0.52;
         final dy = ((res.cy - predY) / grilleH) * 0.52;
         if (dx.abs() > 0.0025 || dy.abs() > 0.0025) {
-          _ancres[i] = a.avec(echecsTemplate: 0).translater(dx, dy);
-        } else if (a.echecsTemplate != 0) {
-          _ancres[i] = a.avec(echecsTemplate: 0);
+          _ancres[i] = a.avec(echecsTemplate: 0, etiquetteVue: true).translater(dx, dy);
+        } else if (a.echecsTemplate != 0 || !a.etiquetteVue) {
+          _ancres[i] = a.avec(echecsTemplate: 0, etiquetteVue: true);
         }
-      } else if (res.zncc < 0.55 && peutVerifierAbsence) {
+      } else if (res.zncc < 0.55 && peutVerifierAbsence && _etiquetteEntiere(predX, predY)) {
         // Un reflet verre/LED (ZNCC 0,55..0,71) ne compte pas comme une absence :
         // on n'évince que si l'étiquette a réellement disparu face à une caméra stable.
         final echecs = a.echecsTemplate + 1;
-        _ancres[i] = a.avec(echecsTemplate: echecs);
+        _ancres[i] = a.avec(echecsTemplate: echecs, etiquetteVue: false);
         if (echecs >= 5) {
-          aEvincer.add(i);
+          final retrouvee = _retrouverEtiquette(grille, i);
+          if (retrouvee != null) {
+            verrouillees.add(i);
+            _ancres[i] = a.avec(echecsTemplate: 0, etiquetteVue: true).translater(retrouvee.dx, retrouvee.dy);
+          } else {
+            aEvincer.add(i);
+          }
         }
       }
     }
@@ -1464,6 +1546,42 @@ class TrackerArRayon {
           ));
     }
     return verrouillees;
+  }
+
+  /// L'étiquette tient-elle entière dans l'image, avec un peu de marge ? Au bord, la fenêtre de
+  /// comparaison sort du cadre : une note basse dit que la bouteille quitte l'écran, pas l'étagère.
+  static bool _etiquetteEntiere(int cx, int cy) =>
+      cx >= tplHalfW + _margeBordPx &&
+      cx < grilleW - tplHalfW - _margeBordPx &&
+      cy >= tplHalfH + _margeBordPx &&
+      cy < grilleH - tplHalfH - _margeBordPx;
+
+  static const int _margeBordPx = 5;
+
+  /// Dernière chance avant d'effacer une bulle : son étiquette est souvent encore à l'écran, un peu plus
+  /// loin que la recherche fine (`±7×5 px`). Cherche à `±24×16 px` et rend le déplacement à appliquer,
+  /// ou `null` si l'étiquette est vraiment partie ou si une autre bulle occupe déjà la place.
+  Offset? _retrouverEtiquette(Uint8List grille, int index) {
+    final a = _ancres[index];
+    final c = a.centreEtiquette;
+    final predX = (c.dx * grilleW).round();
+    final predY = (c.dy * grilleH).round();
+    final res = chercherTemplateLabel(
+      grille,
+      a.templateLabel!,
+      predX: predX,
+      predY: predY,
+      rx: 24,
+      ry: 16,
+      pasGrossier: 2,
+    );
+    if (res.zncc < seuilEtiquetteRetrouvee) return null;
+    final d = Offset((res.cx - predX) / grilleW, (res.cy - predY) / grilleH);
+    final cible = a.translater(d.dx, d.dy);
+    for (var j = 0; j < _ancres.length; j++) {
+      if (j != index && _iouAncres(_ancres[j], cible) >= 0.30) return null;
+    }
+    return d;
   }
 
   /// Aimantage doux sur les contours physiques détectés (`alpha = 0,20`) pour les ancres non
@@ -1651,22 +1769,15 @@ class TrackerArRayon {
     final dy = (a.centre.dy - b.centre.dy).abs();
     final iou = _iouAncres(a, b);
     // Même capture IA : déduplique les facings strictement identiques côte à côte (supermarché)
-    // sans jamais fusionner deux producteurs distincts (ex. deux Bandol voisins).
+    // sans jamais fusionner deux producteurs distincts (deux Bandol voisins) ni deux étagères.
     if (a.zoneId == b.zoneId && a.zoneId != 0) {
-      if (iou >= 0.55) return true;
-      if (_memeIdentiteStricteFacing(a.bouteille, b.bouteille)) {
-        final generique = !EmpreinteEtiquette.estIdentiteFiable(
-          nom: a.bouteille.vin.name,
-          producteur: a.bouteille.vin.producer,
-        );
-        if (dy <= 0.14 || generique) return true;
-      }
-      return false;
+      return iou >= 0.55 || _memeVinSurLaRangee(a, b, memeCapture: true);
     }
     // Captures différentes : seuil spatial resserré + IoU + identité vin normalisée anti-rangée fantôme.
     final seuilDx = math.min(0.055, 0.45 * math.min(a.largeur, b.largeur));
     if (dx <= seuilDx && dy <= 0.09) return true;
     if (iou >= 0.35) return true;
+    if (_unNomGenerique(a, b)) return dx <= 0.90 && _memeVinSurLaRangee(a, b, memeCapture: false);
     if (_memeIdentiteVin(a.bouteille, b.bouteille) && dx <= 0.90 && dy <= 0.75) {
       return true;
     }
@@ -1675,6 +1786,35 @@ class TrackerArRayon {
       return true;
     }
     return false;
+  }
+
+  /// Écart vertical maximal entre deux bouteilles posées sur la même étagère.
+  static const double _memeRangeeDy = 0.14;
+
+  /// « Malbec », « Rioja » ou « Bordeaux » seul : un nom que trois vins d'un même rayon peuvent porter.
+  static bool _unNomGenerique(AncreBouteilleAr a, AncreBouteilleAr b) => [a, b].any(
+        (x) => !EmpreinteEtiquette.estIdentiteFiable(
+          nom: x.bouteille.vin.name,
+          producteur: x.bouteille.vin.producer,
+        ),
+      );
+
+  /// Le même vin répété côte à côte (les facings d'un supermarché) : la même étagère, et le même prix
+  /// quand le nom est générique. Un « Malbec » à £8 en haut et un « Malbec » à £10 au milieu sont deux
+  /// vins : les fondre en une seule bulle faisait disparaître une étagère entière.
+  static bool _memeVinSurLaRangee(AncreBouteilleAr a, AncreBouteilleAr b, {required bool memeCapture}) {
+    if ((a.centre.dy - b.centre.dy).abs() > _memeRangeeDy) return false;
+    final memeNom = memeCapture
+        ? _memeIdentiteStricteFacing(a.bouteille, b.bouteille)
+        : _memeIdentiteVin(a.bouteille, b.bouteille);
+    return memeNom && (!_unNomGenerique(a, b) || _prixCompatibles(a.bouteille, b.bouteille));
+  }
+
+  /// Vrai si l'un des deux prix manque, ou s'ils sont égaux au centime près.
+  static bool _prixCompatibles(BouteilleEnRayon a, BouteilleEnRayon b) {
+    final pa = a.vin.bottlePrice;
+    final pb = b.vin.bottlePrice;
+    return pa == null || pb == null || (pa - pb).abs() < 0.01;
   }
 
   static bool _memeIdentiteVin(
@@ -1709,7 +1849,7 @@ class TrackerArRayon {
       // Tolère 1 caractère d'écart OCR sur un nom d'au moins 5 lettres (ex. « Menuda » ↔ « Menude »).
       for (final x in ta) {
         if (x.length < 5) continue;
-        if (tb.any((y) => y.length >= 5 && _distanceEditionAuPlus1(x, y))) {
+        if (tb.any((y) => y.length >= 5 && distanceEditionAuPlus1(x, y))) {
           communs++;
           break;
         }
@@ -1722,7 +1862,8 @@ class TrackerArRayon {
     return communs >= 1 && (communs == minLen || (communs >= 2 && communs / minLen >= 0.65));
   }
 
-  static bool _distanceEditionAuPlus1(String a, String b) {
+  /// Vrai si les deux mots ne diffèrent que d'une lettre au plus (ajoutée, ôtée ou remplacée).
+  static bool distanceEditionAuPlus1(String a, String b) {
     if ((a.length - b.length).abs() > 1) return false;
     if (a == b) return true;
     var i = 0, j = 0, diff = 0;

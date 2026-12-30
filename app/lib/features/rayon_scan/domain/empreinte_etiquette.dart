@@ -184,12 +184,6 @@ class EmpreinteEtiquette {
     final rs = List<double>.filled(16, 0.0);
     final gs = List<double>.filled(16, 0.0);
     final bs = List<double>.filled(16, 0.0);
-    final yLen = t.plan0.length;
-    final uPlan = t.plan1;
-    final vPlan = t.plan2;
-    final hasUv = !t.estBgra && uPlan != null && vPlan != null && uPlan.isNotEmpty && vPlan.isNotEmpty;
-    final uLen = uPlan?.length ?? 0;
-    final vLen = vPlan?.length ?? 0;
 
     // 3×3 sous-échantillons par cellule de la grille 4×4 = 144 pixels lus → ~0,15 ms !
     var cell = 0;
@@ -218,37 +212,12 @@ class EmpreinteEtiquette {
                 iy = (pyNorm * t.hauteur).floor().clamp(0, t.hauteur - 1);
             }
 
-            if (t.estBgra) {
-              final idx = iy * t.bytesPerRow0 + ix * 4;
-              if (idx + 2 < yLen) {
-                sb += t.plan0[idx];
-                sg += t.plan0[idx + 1];
-                sr += t.plan0[idx + 2];
-                n++;
-              }
-            } else {
-              final yIdx = iy * t.bytesPerRow0 + ix;
-              if (yIdx < yLen) {
-                final yp = t.plan0[yIdx];
-                if (!hasUv) {
-                  sr += yp;
-                  sg += yp;
-                  sb += yp;
-                  n++;
-                } else {
-                  final uIdx = (iy >> 1) * t.bytesPerRow1 + (ix >> 1) * t.pixelStride1;
-                  final vIdx = (iy >> 1) * t.bytesPerRow2 + (ix >> 1) * t.pixelStride2;
-                  if (uIdx < uLen && vIdx < vLen) {
-                    final up = uPlan[uIdx] - 128;
-                    final vp = vPlan[vIdx] - 128;
-                    sr += (yp + ((1436 * vp) >> 10)).clamp(0, 255);
-                    sg += (yp - ((352 * up + 731 * vp) >> 10)).clamp(0, 255);
-                    sb += (yp + ((1814 * up) >> 10)).clamp(0, 255);
-                    n++;
-                  }
-                }
-              }
-            }
+            final c = t.rgbCapteur(ix, iy);
+            if (c < 0) continue;
+            sr += c >> 16;
+            sg += (c >> 8) & 0xFF;
+            sb += c & 0xFF;
+            n++;
           }
         }
         final inv = n > 0 ? 1.0 / (n * 255.0) : 0.0;

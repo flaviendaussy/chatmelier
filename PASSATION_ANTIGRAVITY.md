@@ -16,10 +16,10 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
 
 | Plateforme | Version | Commit / Run CI | État |
 |---|---|---|---|
-| **Android (piste interne Play Store)** | **`1.39.1+131`** | Commit V20 (en cours de déploiement depuis `+130` `197dd71` · `52792265299`) | AR V20 : quota dédié + verrou anti-spam + resync cache `< 200` + filtre génériques + zip compact 10 Hz / 90 s |
-| **iPhone (TestFlight interne)** | **`1.39.1+131`** | Commit V20 (en cours de déploiement depuis `+129` `1eaa403` · `52771704549` `macos-26`) | AR V20 + correctif critique OCR Apple Vision (`minimumTextHeight = 0.012`) |
-| **Web (GitHub Pages)** | **`1.39.1+131`** | Commit V20 (déploiement auto sur push depuis `+130` `197dd71` · `52792266821`) | Synchronisé |
-| **Supabase (prod)** | À jour (116 migrations) | `20261230200000_quota_ar_et_hygiene_catalogue.sql` + `scan-menu` | Déploiement lancé via `supabase-deploy.yml` |
+| **Android (piste interne Play Store)** | **`1.39.1+131`** | `68de5fe` · run `52833416324` | **`success`** — AR V20 : quota dédié + verrou anti-spam + resync cache `< 200` + filtre génériques + zip compact 10 Hz / 90 s |
+| **iPhone (TestFlight interne)** | **`1.39.1+131`** | `68de5fe` · run `52833411919` (`macos-26`) | **`success`** — AR V20 + correctif critique OCR Apple Vision (`minimumTextHeight = 0.012`) |
+| **Web (GitHub Pages)** | **`1.39.1+131`** | `68de5fe` | Synchronisé |
+| **Supabase (prod)** | À jour (116 migrations) | `68de5fe` · run `52833406929` | **`success`** — `scan_rayon_ar = {"compte": 150, "anonyme": 10}`, `23` lignes bruitées purgées, `11 453` vins |
 | **Testeurs externes / Site officiel / Store prod** | Non promus | — | Aucune promotion sans accord explicite de Flavien |
 
 **Numéro marketing :** garder **`1.39.1`** hors gros changement majeur (incrémenter uniquement `+build`, selon la consigne de Flavien).
@@ -105,13 +105,16 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
 
 ## 3. Priorités immédiates pour la suite
 
-1. **Livrer AR V21 dans `1.39.1+132` puis investiguer `rescan_err` / `hors-champ` (`6.779%`) :**
-   - `dup` est déjà tombé à **`0.0%`** sur la vraie session iPhone V3 (`0.224%` agrégé, `hors-champ -40%`).
-   - Prochain axe de recherche sur `chatmelier_ar_debug_2026-12-30T17-56-22` : isoler dans `banc_ar_replay_test.dart` la part de `rescan_err` (`47.97%`) due aux **multi-facings de noms génériques** vs vraie dérive optique, et comprendre `evict=[balayage_obsolete:13, template_perdu:8]` / `slam=0` (seuil `zncc` sur iOS ?).
-2. **Valider les builds `1.39.1+131` (Android + iPhone TestFlight) et la migration `20261230200000` + `scan-menu` :**
-   - Vérifier que les runs GitHub Actions `ios.yml` (`52833411919`, `macos-26`) et `android.yml` (`52833416324`) passent au vert (`supabase-deploy.yml` `52833406929` est déjà **`success`** : `scan_rayon_ar` = `150/10`, `23` lignes bruitées purgées, `total_catalogue` = `11 453`).
-   - Sur le prochain zip iPhone post-`+131`, vérifier la hausse des lignes OCR (`minimumTextHeight = 0.012`), le passage `cache_local_taille` de `80` à `2500`, le poids du zip (~4–6 Mo) et l'absence de `429`.
-3. **Utiliser `tool/ar_bench/pull_ar_sessions.py`** (déjà configuré et testé avec clé `sb_secret_...` dans `~/.chatmelier/ar_storage.env` hors dépôt !) pour tirer et purger les futurs zips (`--list`, `--audit`, `--purge-days 14`).
+1. **Les 3 nouveaux constats issus de l'inspection vidéo / images de la vraie session iPhone V3 (`17-56-22`) :**
+   - **Résolution trop basse sur rayon large (`scans/s01..s06` en `450×800` px, `s07..s09` en `360×640` px) :** sur 4 étagères (~30–35 bouteilles), chaque étiquette ne fait plus que **~35×45 px** → `flash-lite` ne lit que les gros cépages (`Malbec`, `Rioja`) et loupe les producteurs et bouteilles sombres. **Action :** monter la résolution à `1080–1280` px ou recadrer sur les 2 étagères centrales quand `nbContours >= 14`.
+   - **Sur-fusion V21 entre étagères distinctes (`dy <= 0.14 || generique`) :** sur le scan de `26,8 s`, Gemini a renvoyé `20` vins dont `14` nommés `Malbec` sur **3 étagères différentes** (`£8` en haut, `£10` au milieu, `£8` en bas) que la clause `|| generique` fusionne en **1 seule ancre**. **Action :** restreindre la dédup de facings V21 à la **même rangée** (`dy <= 0.14` + prix compatible).
+   - **Amorçage trop lent (`0 → 11,4 s` sans bulle) & saccades :** `2,3 s` d'attente de stabilité + 1er scan de `3,25 s` à `0` vin + cooldown `2,2 s` (`_cooldownCaptureMs = 2200` dans `tracker_ar_rayon.dart`). Côté saccades du lecteur HTML : les snapshots `frames/fNNN.jpg` sont pris toutes les **`529 ms` (~1,9 fps)** par construction, alors que le gyro tourne à `50 Hz` (seulement `2` sauts NCC `> 4 %` sur `159` mesures, gigue `0,216 %`) ; la vraie saccade logique vient des **`13` évictions `balayage_obsolete` + `8` `template_perdu`**. **Action :** abaisser le seuil de stabilité initial et le cooldown après scan vide (`2,2 s → 0,8 s`), puis réduire `balayage_obsolete` / `template_perdu`.
+2. **Livrer AR V21 (`8f69b05`, déjà sur `master`) + les 3 fixes ci-dessus dans `1.39.1+132` :**
+   - `dup` est déjà tombé à **`0.0%`** sur la session iPhone V3 (`0.224%` agrégé, `hors-champ -40%`).
+   - Isoler aussi dans `banc_ar_replay_test.dart` la part de `rescan_err` (`47.97%`) due aux multi-facings génériques vs vraie dérive optique, et vérifier `slam=0` (seuil `zncc` sur iOS ?).
+3. **Tester un nouvel enregistrement iPhone en `1.39.1+131` (déjà vert sur TestFlight & Android interne) :**
+   - Vérifier sur le prochain zip tiré via `pull_ar_sessions.py --audit` : hausse des lignes OCR (`minimumTextHeight = 0.012`), `cache_local_taille` passé de `80` à `2500`, poids du zip (~4–6 Mo) et absence de `429`.
+   - `tool/ar_bench/pull_ar_sessions.py` est **déjà configuré et testé** avec la clé `sb_secret_...` dans `~/.chatmelier/ar_storage.env` (hors dépôt ; `--list`, `--audit`, `--purge-days 14`).
 4. **Décisions en attente de Flavien :**
    - Passer le dépôt `flaviendaussy/chatmelier` en privé *(vérifier avec lui l'impact coût des minutes macOS Actions pour `ios.yml`)* ;
    - Ouvrir le scan de rayon à d'autres testeurs (via la console admin `acces_fonctionnalites`, sans retirer la garde tant qu'il ne le demande pas) ;

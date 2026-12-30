@@ -3,7 +3,7 @@
 Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** après la livraison des chantiers
 **AR V11 → V17 (« Œil bionique », SLAM, Boîte Noire V3)**, **catalogue supermarchés massif (103 → 11 476 vins, Open Food Facts ODbL 1.0)**,
 **Mode Photo hybride 3 étages (V18)**, **stockage privé temporaire des zips AR (`ar-debug-sessions`)**, **déblocage TestFlight iPhone (`macos-26`)**
-et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 + script `pull_ar_sessions.py`)**.
+**AR V20 (`1.39.1+131`)** et **AR V21 + V22 (`1.39.1+132`, livrée par Claude, § 3)**.
 
 À lire en complément :
 1. `CLAUDE.md` : garde-fous, commandes GitHub Actions, règles base et sécurité.
@@ -16,9 +16,9 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
 
 | Plateforme | Version | Commit / Run CI | État |
 |---|---|---|---|
-| **Android (piste interne Play Store)** | **`1.39.1+131`** | `68de5fe` · run `52833416324` | **`success`** — AR V20 : quota dédié + verrou anti-spam + resync cache `< 200` + filtre génériques + zip compact 10 Hz / 90 s |
-| **iPhone (TestFlight interne)** | **`1.39.1+131`** | `68de5fe` · run `52833411919` (`macos-26`) | **`success`** — AR V20 + correctif critique OCR Apple Vision (`minimumTextHeight = 0.012`) |
-| **Web (GitHub Pages)** | **`1.39.1+131`** | `68de5fe` | Synchronisé |
+| **Android (piste interne Play Store)** | **`1.39.1+132`** | `d39ece9` · run `52851569853` | **`success`** — AR V21 + V22 (§ 3) |
+| **iPhone (TestFlight interne)** | **`1.39.1+132`** | `d39ece9` · run `52851574642` (`macos-26`) | **`success`** — AR V21 + V22 (§ 3) ; photos en couleur à confirmer sur l'appareil |
+| **Web (GitHub Pages)** | **`1.39.1+131`** | `68de5fe` | Inchangé : V22 poussée avec `[skip ci]`, la Loupe AR ne tourne pas sur le web |
 | **Supabase (prod)** | À jour (116 migrations) | `68de5fe` · run `52833406929` | **`success`** — `scan_rayon_ar = {"compte": 150, "anonyme": 10}`, `23` lignes bruitées purgées, `11 453` vins |
 | **Testeurs externes / Site officiel / Store prod** | Non promus | — | Aucune promotion sans accord explicite de Flavien |
 
@@ -65,7 +65,7 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
   - **Score agrégé (7 sessions dont la 1re vraie session iPhone V3 `chatmelier_ar_debug_2026-12-30T17-56-22`) :**
     - Avant V21 (sur `68de5fe`) : `dup 10.869%` (iPhone **`74.51%`**), `hors-champ 11.37%`, `rescan_err 10.221%` (iPhone `45.94%`), `inliers 5.571`, `suivi valide 75.543%`.
     - **Après V21 (mesuré sur banc AR 7 sessions, 0 régression Android) :** `dup` **`0.224%`** (**✅ iPhone `74.51% → 0.0%`**), `hors-champ` **`6.779%`** (**`-40%`**), `rescan_err 10.511%` (p95 `12.837%`, iPhone `47.97%`), `IoU 0.092`, `gigue 0.216%`, `inliers 5.571`, `suivi valide 75.543%`, `bloated 0`, `fovSpan 0.38`.
-- **Correctifs AR V21 (sur `master`, pas encore embarqués dans le build `+131` — à inclure dans `+132`) :**
+- **Correctifs AR V21 (embarqués dans `+132`, puis resserrés par la V22, § 3) :**
   1. **Déduplication des facings supermarché (`tracker_ar_rayon.dart`) :** ajout de `_memeIdentiteStricteFacing` (même nom/producteur/couleur/millésime normalisés) ; dans `_memeAncre` pour une même capture, fusionne les facings strictement identiques (sans jamais fusionner deux producteurs distincts comme deux Bandol voisins) et garde la boîte du facing le plus proche de `x = 0.5`.
   2. **Garde recalage global sur génériques (`tracker_ar_rayon.dart`) :** le recalage global de dérive (`snapDx, snapDy` appliqué aux voisines d'une ancienne zone) exige désormais `EmpreinteEtiquette.estIdentiteFiable(nom, producteur)` — un `Malbec`/`Rioja` seul ne téléporte plus les autres ancres hors écran.
   - Tests ajoutés : `app/test/features/rayon_scan/v21_facings_et_recalage_test.dart` (`152/152` tests `rayon_scan/` verts, `flutter analyze` 0 issue).

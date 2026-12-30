@@ -12231,4 +12231,7 @@ const Map<String, String> catalogueEs = {
   'Autour de vous': 'A tu alrededor',
   'Chercher un lieu': 'Buscar un lugar',
   'Aucun lieu de ce nom. Tapez-le à la main.': 'Ningún lugar con ese nombre. Escríbelo a mano.',
+  'Lecture locale prête · complétion IA…': 'Lectura local lista · completando con IA…',
+  'Mode hors-ligne · reconnu localement': 'Modo sin conexión · reconocido localmente',
+  'Catalogue codes-barres : données issues en partie d\'Open Food Facts (licence ODbL 1.0 — world.openfoodfacts.org).': 'Catálogo de códigos de barras: datos procedentes en parte de Open Food Facts (licencia ODbL 1.0 — world.openfoodfacts.org).',
 };

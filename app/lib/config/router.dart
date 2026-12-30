@@ -316,6 +316,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ecran = RayonAugmenteScreen(rayon: extra);
           } else if (extra is ({RayonScanne rayon, Stream<EvenementFluxRayon>? flux})) {
             ecran = RayonAugmenteScreen(rayon: extra.rayon, fluxEnCours: extra.flux);
+          } else if (extra is ({RayonScanne rayon, Stream<EvenementFluxRayon>? flux, bool horsLigne})) {
+            ecran = RayonAugmenteScreen(
+              rayon: extra.rayon,
+              fluxEnCours: extra.flux,
+              initialHorsLigne: extra.horsLigne,
+            );
           } else if (extra is Map) {
             try {
               ecran = RayonAugmenteScreen(rayon: RayonScanne.fromJson(carteDepuisExtra(extra)));

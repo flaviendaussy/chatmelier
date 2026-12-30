@@ -19,13 +19,16 @@ import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../auth/data/ai_cost_tracker_service.dart';
+import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_flagging_engine.dart';
 import '../../menu_scan/domain/menu_wine.dart';
+import '../domain/analyseur_photo_rayon_local.dart';
 import '../domain/empreinte_etiquette.dart';
 import '../domain/moteur_reconnaissance_locale_ar.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tuileur_photo_rayon.dart';
 import 'cache_collectif_rayon.dart';
+import 'detecteur_bouteilles_ar_service.dart';
 import 'rayons_recents_store.dart';
 
 final rayonScanServiceProvider = Provider<RayonScanService>((ref) {
@@ -42,6 +45,8 @@ class EvenementFluxRayon {
   final int bandesTotales;
   final bool termine;
   final String? etape;
+  final bool horsLigne;
+  final int nbReconnuesLocalement;
 
   const EvenementFluxRayon({
     required this.rayonPartiel,
@@ -49,6 +54,8 @@ class EvenementFluxRayon {
     required this.bandesTotales,
     required this.termine,
     this.etape,
+    this.horsLigne = false,
+    this.nbReconnuesLocalement = 0,
   });
 }
 
@@ -281,10 +288,11 @@ class RayonScanService {
     return resultatFinal;
   }
 
-  /// Streaming progressif SSE bande par bande (Rayon WOW V4) :
-  /// émet un [EvenementFluxRayon] dès que la 1re zone est lue (~3,5–4 s) pour ouvrir la photo
-  /// augmentée immédiatement, puis ajoute les bouteilles des autres zones en direct.
-  /// Retombe proprement sur [analyserPhotos] si le flux SSE n'est pas disponible.
+  /// Analyse hybride 3 étages pour le mode Photo complet :
+  /// 1. **Étage 1 (Offline instantané, `< 0,6 s`, `0 €`)** : détecteur natif + OCR + cache local 2 500 vins ;
+  /// 2. **Étage 2 (Serveur `pg_trgm` + `pgvector`, `~0,3 s`, `0 €`)** : résout les inconnues sur 11 466 vins ;
+  /// 3. **Étage 3 (Gemini SSE ciblé)** : envoyé uniquement sur les bandes non couvertes à 100 %,
+  ///    avec repli hors-ligne gracieux si le réseau coupe.
   Stream<EvenementFluxRayon> analyserPhotosEnFlux({
     required List<SourcePhotoRayon> sources,
     String languageCode = 'fr',
@@ -292,29 +300,11 @@ class RayonScanService {
     String? platInitial,
     double? budgetMaxInitial,
     bool estBalayage = false,
+    ContexteDeCave contexteCave = const ContexteDeCave(),
+    AnalyseurTramePhotoFn? analyseurTrameLocal,
   }) async* {
     if (sources.isEmpty) {
       throw ErreurDite(tr('Prenez au moins une photo du rayon.', 'Take at least one photo of the shelf.'));
-    }
-    if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
-
-    final client = _client;
-    if (client == null || AppConstants.supabaseUrl.isEmpty) {
-      final rayon = await analyserPhotos(
-        sources: sources,
-        languageCode: languageCode,
-        nomMagasinHint: nomMagasinHint,
-        platInitial: platInitial,
-        budgetMaxInitial: budgetMaxInitial,
-        estBalayage: estBalayage,
-      );
-      yield EvenementFluxRayon(
-        rayonPartiel: rayon,
-        bandesLues: 1,
-        bandesTotales: 1,
-        termine: true,
-      );
-      return;
     }
 
     final rayonId = const Uuid().v4();
@@ -349,27 +339,13 @@ class RayonScanService {
     final bandesEnvoyees = [for (final t in tuiles) ...t.bandes].take(6).toList();
     final scanneLe = DateTime.now();
 
-    var jeton = client.auth.currentSession?.accessToken;
-    if (jeton == null) {
-      try {
-        jeton = (await client.auth.signInAnonymously()).session?.accessToken;
-      } catch (_) {}
-    }
-
-    final corps = <String, dynamic>{
-      'mode': 'rayon',
-      'stream': true,
-      'languageCode': languageCode,
-      'imagesBase64': [for (final b in bandesEnvoyees) base64Encode(b.jpegBytes)],
-      'bandes': [for (final b in bandesEnvoyees) b.metadonneesServeur()],
-    };
-
-    final transport = http.Client();
     final accumulees = <BouteilleEnRayon>[];
     String? devise;
     String? nomMagasin = _nonVide(nomMagasinHint);
     var bandesLues = 0;
     var aRecuFlux = false;
+    var nbLocales = 0;
+    var nbDbHits = 0;
 
     RayonScanne construireRayon() {
       final dedupliquees = [
@@ -392,6 +368,223 @@ class RayonScanService {
         estBalayage: estBalayage || photosMeta.length >= 2,
       );
     }
+
+    // ─── Étage 1 : passe 100 % offline sur les bandes de 1536 px ──────────────
+    if (_cacheCollectif != null) {
+      try {
+        await _cacheCollectif.chargerDisqueSiBesoin();
+      } catch (_) {}
+    }
+    final detecteurDefaut = analyseurTrameLocal == null ? DetecteurBouteillesArService() : null;
+    final resLocal = await AnalyseurPhotoRayonLocal.analyserBandes(
+      bandes: bandesEnvoyees,
+      contexteCave: contexteCave,
+      entreesCache: _cacheCollectif?.entreesFiables ?? const [],
+      analyseurNatif: analyseurTrameLocal ??
+          (jpeg) async {
+            final r = await detecteurDefaut!.analyserTrameAr(jpeg);
+            if (r == null) return null;
+            return (boites: r.boites, lignes: r.lignes);
+          },
+    );
+
+    final bandesCompleteesParOcr = <int>{};
+    var bandesPourGemini = AnalyseurPhotoRayonLocal.filtrerBandesPourGemini(
+      bandesEnvoyees: bandesEnvoyees,
+      bilansBandes: resLocal.bilansBandes,
+    );
+
+    if (resLocal.bouteilles.isNotEmpty) {
+      accumulees.addAll(resLocal.bouteilles);
+      nbLocales = resLocal.bouteilles.length;
+      if (bandesPourGemini.isEmpty) {
+        AppLogger.info(
+          'RAYON_PHOTO_HYBRIDE',
+          '100 % local en ${resLocal.dureeMs}ms : $nbLocales bouteille(s), 0/${bandesEnvoyees.length} bande(s) Gemini',
+        );
+        yield EvenementFluxRayon(
+          rayonPartiel: construireRayon(),
+          bandesLues: bandesEnvoyees.length,
+          bandesTotales: bandesEnvoyees.length,
+          termine: true,
+          nbReconnuesLocalement: nbLocales,
+        );
+        return;
+      }
+      yield EvenementFluxRayon(
+        rayonPartiel: construireRayon(),
+        bandesLues: 0,
+        bandesTotales: bandesEnvoyees.length,
+        termine: false,
+        nbReconnuesLocalement: nbLocales,
+        etape: tr('Lecture locale prête · complétion IA…', 'Local scan ready · AI completing…'),
+      );
+    }
+
+    if (!await AccordIa.obtenir()) {
+      if (accumulees.isNotEmpty) {
+        yield EvenementFluxRayon(
+          rayonPartiel: construireRayon(),
+          bandesLues: bandesEnvoyees.length,
+          bandesTotales: bandesEnvoyees.length,
+          termine: true,
+          horsLigne: true,
+          nbReconnuesLocalement: nbLocales,
+        );
+        return;
+      }
+      throw ErreurDite(AccordIa.refus);
+    }
+
+    final client = _client;
+    if (client == null || AppConstants.supabaseUrl.isEmpty) {
+      if (accumulees.isNotEmpty) {
+        yield EvenementFluxRayon(
+          rayonPartiel: construireRayon(),
+          bandesLues: bandesEnvoyees.length,
+          bandesTotales: bandesEnvoyees.length,
+          termine: true,
+          horsLigne: true,
+          nbReconnuesLocalement: nbLocales,
+        );
+        return;
+      }
+      final rayon = await analyserPhotos(
+        sources: sources,
+        languageCode: languageCode,
+        nomMagasinHint: nomMagasinHint,
+        platInitial: platInitial,
+        budgetMaxInitial: budgetMaxInitial,
+        estBalayage: estBalayage,
+      );
+      yield EvenementFluxRayon(
+        rayonPartiel: rayon,
+        bandesLues: 1,
+        bandesTotales: 1,
+        termine: true,
+      );
+      return;
+    }
+
+    // ─── Étage 2 : passe serveur `pg_trgm` + `pgvector` sur 11 466 vins (0 €) ──
+    if (resLocal.colonnesInconnues.isNotEmpty) {
+      final lotOcr = resLocal.colonnesInconnues.take(18).toList();
+      final payloadCols = [
+        for (var k = 0; k < lotOcr.length; k++) (index: k, colonne: lotOcr[k].colonne),
+      ];
+      final empreintesMap = <int, List<double>>{
+        for (var k = 0; k < lotOcr.length; k++)
+          if (lotOcr[k].empreinteVisuelle case final vec?) k: vec,
+      };
+      try {
+        final resOcr = await analyserZoneArParOcr(
+          colonnes: payloadCols,
+          languageCode: languageCode,
+          empreintesVisuelles: empreintesMap,
+        );
+        devise ??= resOcr.devise;
+        nbDbHits = resOcr.nbDbHits;
+        if (resOcr.bouteilles.isNotEmpty) {
+          for (final b in resOcr.bouteilles) {
+            var photoIdx = b.photoIndex;
+            if (b.boite != null) {
+              final bcx = b.boite!.xmin + b.boite!.largeur * 0.5;
+              final bcy = b.boite!.ymin + b.boite!.hauteur * 0.45;
+              var bestDist = double.infinity;
+              for (final c in lotOcr) {
+                final ccx = c.colonne.boite.xmin + c.colonne.boite.largeur * 0.5;
+                final ccy = c.colonne.boite.ymin + c.colonne.boite.hauteur * 0.45;
+                final d = (bcx - ccx).abs() + (bcy - ccy).abs();
+                if (d < bestDist) {
+                  bestDist = d;
+                  photoIdx = c.photoIndex;
+                }
+              }
+            }
+            accumulees.add(b.copyWith(photoIndex: photoIdx));
+          }
+          // Vérifie si une bande (>= 4 détections) vient d'être résolue à 100 % par Étage 2.
+          final nonResolusSet = resOcr.indicesNonResolus.toSet();
+          final toutesDansLot = lotOcr.length == resLocal.colonnesInconnues.length;
+          if (toutesDansLot) {
+            final inconnuesRestantesParBande = <int>{
+              for (final idx in nonResolusSet)
+                if (idx >= 0 && idx < lotOcr.length) lotOcr[idx].bandeIndex,
+            };
+            for (final bilan in resLocal.bilansBandes) {
+              if (bilan.nbDetectees >= 4 && !inconnuesRestantesParBande.contains(bilan.bandeIndex)) {
+                bandesCompleteesParOcr.add(bilan.bandeIndex);
+              }
+            }
+            bandesPourGemini = AnalyseurPhotoRayonLocal.filtrerBandesPourGemini(
+              bandesEnvoyees: bandesEnvoyees,
+              bilansBandes: resLocal.bilansBandes,
+              bandesCompleteesParServeurOcr: bandesCompleteesParOcr,
+            );
+          }
+          if (bandesPourGemini.isEmpty) {
+            AppLogger.info(
+              'RAYON_PHOTO_HYBRIDE',
+              'Local + DB complets : local=$nbLocales, db_hits=$nbDbHits, 0/${bandesEnvoyees.length} bande(s) Gemini (${resLocal.dureeMs}ms local)',
+            );
+            yield EvenementFluxRayon(
+              rayonPartiel: construireRayon(),
+              bandesLues: bandesEnvoyees.length,
+              bandesTotales: bandesEnvoyees.length,
+              termine: true,
+              nbReconnuesLocalement: nbLocales,
+            );
+            return;
+          }
+          yield EvenementFluxRayon(
+            rayonPartiel: construireRayon(),
+            bandesLues: bandesCompleteesParOcr.length,
+            bandesTotales: bandesEnvoyees.length,
+            termine: false,
+            nbReconnuesLocalement: nbLocales,
+            etape: tr('Lecture locale prête · complétion IA…', 'Local scan ready · AI completing…'),
+          );
+        }
+      } on LimiteIaAtteinte {
+        if (accumulees.isNotEmpty) {
+          yield EvenementFluxRayon(
+            rayonPartiel: construireRayon(),
+            bandesLues: bandesEnvoyees.length,
+            bandesTotales: bandesEnvoyees.length,
+            termine: true,
+            horsLigne: true,
+            nbReconnuesLocalement: nbLocales,
+          );
+          return;
+        }
+        rethrow;
+      } catch (e) {
+        AppLogger.info('RAYON_PHOTO_OCR', 'Étage 2 ignoré (repli Gemini) : $e');
+      }
+    }
+
+    AppLogger.info(
+      'RAYON_PHOTO_HYBRIDE',
+      'Étage 1=${resLocal.dureeMs}ms ($nbLocales locales), Étage 2 db_hits=$nbDbHits -> Étage 3 Gemini : ${bandesPourGemini.length}/${bandesEnvoyees.length} bande(s)',
+    );
+
+    // ─── Étage 3 : flux SSE Gemini uniquement sur les bandes restantes ────────
+    var jeton = client.auth.currentSession?.accessToken;
+    if (jeton == null) {
+      try {
+        jeton = (await client.auth.signInAnonymously()).session?.accessToken;
+      } catch (_) {}
+    }
+
+    final corps = <String, dynamic>{
+      'mode': 'rayon',
+      'stream': true,
+      'languageCode': languageCode,
+      'imagesBase64': [for (final b in bandesPourGemini) base64Encode(b.jpegBytes)],
+      'bandes': [for (final b in bandesPourGemini) b.metadonneesServeur()],
+    };
+
+    final transport = http.Client();
 
     try {
       final req = http.Request('POST', Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu'));
@@ -528,6 +721,17 @@ class RayonScanService {
       if (!rep.ok) {
         if (rep.limiteAtteinte) throw LimiteIaAtteinte(limite: rep.limite, anonyme: rep.anonyme);
         if (rep.sansAccord) throw ErreurDite(AccordIa.refus);
+        if (accumulees.isNotEmpty) {
+          yield EvenementFluxRayon(
+            rayonPartiel: construireRayon(),
+            bandesLues: bandesEnvoyees.length,
+            bandesTotales: bandesEnvoyees.length,
+            termine: true,
+            horsLigne: true,
+            nbReconnuesLocalement: nbLocales,
+          );
+          return;
+        }
         throw ErreurDite(rep.erreur == 'reseau'
             ? tr('Connexion interrompue devant le rayon. Réessayez dans un instant.',
                 'Connection dropped in the aisle. Try again in a moment.')

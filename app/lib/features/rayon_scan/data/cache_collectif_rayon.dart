@@ -190,6 +190,15 @@ class CacheCollectifRayon {
   bool get estPret => _indexListe.isNotEmpty;
   List<EntreeCacheVisuelRayon> get entreesFiables => _indexListe;
 
+  /// Charge le cache gzip déjà présent sur le téléphone sans aucun appel réseau (~10–20 ms).
+  Future<void> chargerDisqueSiBesoin() async {
+    if (_indexListe.isNotEmpty) return;
+    if (!_chargeLocalFait) {
+      await _chargerLocal();
+      _chargeLocalFait = true;
+    }
+  }
+
   /// Charge instantanément le cache local (`SharedPreferences`), puis rafraîchit en arrière-plan
   /// depuis `charger_empreintes_rayons_populaires` (priorité devise/pays + delta incrémental).
   Future<void> precharger({bool forcerReseau = false, String? devise, String? pays}) async {

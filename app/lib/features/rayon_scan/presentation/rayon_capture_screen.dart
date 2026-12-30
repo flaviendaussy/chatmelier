@@ -2253,12 +2253,14 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     });
 
     final service = ref.read(rayonScanServiceProvider);
+    final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
     final fluxSource = service.analyserPhotosEnFlux(
       sources: [for (final p in _photos) SourcePhotoRayon(chemin: p.chemin, octets: p.octets)],
       languageCode: lang,
       platInitial: _plat,
       budgetMaxInitial: _budgetMax,
       estBalayage: enBalayage,
+      contexteCave: contexteCave,
     );
 
     // Contrôleur mono-abonné : met en tampon tout événement SSE (y compris `fin`) qui arriverait
@@ -2328,7 +2330,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
           _lotFileAttenteEnCoursId = null;
         }
         if (!mounted) return;
-        context.pushReplacement('/scan/rayon/result', extra: premier.rayonPartiel);
+        context.pushReplacement(
+          '/scan/rayon/result',
+          extra: premier.horsLigne
+              ? (rayon: premier.rayonPartiel, flux: null, horsLigne: true)
+              : premier.rayonPartiel,
+        );
       } else {
         if (_lotFileAttenteEnCoursId != null) {
           unawaited(ref.read(fileAttentePhotosRayonProvider.notifier).retirer(_lotFileAttenteEnCoursId!));

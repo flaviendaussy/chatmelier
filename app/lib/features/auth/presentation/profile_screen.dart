@@ -709,7 +709,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final isFr = Localizations.localeOf(context).languageCode == 'fr';
     _showLegalDialog(
       trSi(isFr, 'Conditions Générales d\'Utilisation', 'Terms of Service'),
-      trSi(
+      '${trSi(
           isFr,
           'En vigueur au 1er décembre 2026\n\n'
               '1. LE SERVICE\n'
@@ -738,7 +738,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               'There is zero tolerance for objectionable content, harassment or impersonation. Report or block a member from Friends → ⋮: every report is reviewed within 24 hours, and the offending account may be deleted.\n\n'
               '6. YOUR ACCOUNT\n'
               'You can download your data and delete your account at any time, from Profile → Account.\n\n'
-              'Full text: https://chatmelier.github.io/terms.html'),
+              'Full text: https://chatmelier.github.io/terms.html')}\n\n${tr('Catalogue codes-barres : données issues en partie d\'Open Food Facts (licence ODbL 1.0 — world.openfoodfacts.org).', 'Barcode catalog: includes data from Open Food Facts (ODbL 1.0 license — world.openfoodfacts.org).')}',
     );
   }
 

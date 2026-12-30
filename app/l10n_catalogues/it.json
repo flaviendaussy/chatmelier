@@ -73378,5 +73378,23 @@
     "en": "No place by that name. Type it in.",
     "it": "Nessun luogo con questo nome. Scrivilo a mano.",
     "ou": "lib/shared/widgets/tous_les_lieux_sheet.dart:65"
+  },
+  {
+    "fr": "Lecture locale prête · complétion IA…",
+    "en": "Local scan ready · AI completing…",
+    "it": "Lettura locale pronta · completamento IA…",
+    "ou": "lib/features/rayon_scan/data/rayon_scan_service.dart"
+  },
+  {
+    "fr": "Mode hors-ligne · reconnu localement",
+    "en": "Offline mode · recognized locally",
+    "it": "Modalità offline · riconosciuto localmente",
+    "ou": "lib/features/rayon_scan/presentation/rayon_augmente_screen.dart"
+  },
+  {
+    "fr": "Catalogue codes-barres : données issues en partie d'Open Food Facts (licence ODbL 1.0 — world.openfoodfacts.org).",
+    "en": "Barcode catalog: includes data from Open Food Facts (ODbL 1.0 license — world.openfoodfacts.org).",
+    "it": "Catalogo codici a barre: dati provenienti in parte da Open Food Facts (licenza ODbL 1.0 — world.openfoodfacts.org).",
+    "ou": "lib/features/auth/presentation/profile_screen.dart"
   }
 ]

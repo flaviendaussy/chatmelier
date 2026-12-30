@@ -67,7 +67,15 @@ class RayonAugmenteScreen extends ConsumerStatefulWidget {
   /// que l'utilisateur parcourt déjà les premières bouteilles.
   final Stream<EvenementFluxRayon>? fluxEnCours;
 
-  const RayonAugmenteScreen({super.key, required this.rayon, this.fluxEnCours});
+  /// Vrai si le scan s'est terminé sur les données locales (réseau absent ou coupé).
+  final bool initialHorsLigne;
+
+  const RayonAugmenteScreen({
+    super.key,
+    required this.rayon,
+    this.fluxEnCours,
+    this.initialHorsLigne = false,
+  });
 
   @override
   ConsumerState<RayonAugmenteScreen> createState() => _RayonAugmenteScreenState();
@@ -107,6 +115,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
 
   StreamSubscription<EvenementFluxRayon>? _fluxSub;
   bool _fluxEnCours = false;
+  late bool _horsLigne = widget.initialHorsLigne;
   int _bandesLues = 0;
   int _bandesTotales = 0;
 
@@ -141,6 +150,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
             _bandesLues = evt.bandesLues;
             _bandesTotales = evt.bandesTotales;
             _fluxEnCours = !evt.termine;
+            _horsLigne = _horsLigne || evt.horsLigne;
             _cacheCle = null;
           });
           if (evt.termine) {
@@ -805,6 +815,37 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
+                      color: surPhoto ? const Color(0xFFFFE7A3) : accentLisible(context, _or),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!_fluxEnCours && _horsLigne) ...[
+            const SizedBox(height: 6),
+            Container(
+              key: const Key('rayon_bandeau_hors_ligne'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _or.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _or.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 13,
+                    color: surPhoto ? const Color(0xFFFFE7A3) : accentLisible(context, _or),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr('Mode hors-ligne · reconnu localement', 'Offline mode · recognized locally'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                       color: surPhoto ? const Color(0xFFFFE7A3) : accentLisible(context, _or),
                     ),
                   ),

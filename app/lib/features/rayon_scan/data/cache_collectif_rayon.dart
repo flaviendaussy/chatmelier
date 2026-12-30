@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show GZipDecoder, GZipEncoder;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -101,7 +105,7 @@ class EntreeCacheVisuelRayon {
         if (prixMin != null) 'pmin': prixMin,
         if (devise != null) 'd': devise,
         'obs': nbObservations,
-        'e': empreinte,
+        if (empreinte.length == EmpreinteEtiquette.dimension) 'e': empreinte,
         if (empreinteTexture != null && empreinteTexture!.length == EmpreinteEtiquette.dimensionTexture)
           'et': empreinteTexture,
         if (vuLe != null) 'vu': vuLe!.toUtc().toIso8601String(),
@@ -110,13 +114,13 @@ class EntreeCacheVisuelRayon {
   static EntreeCacheVisuelRayon? fromJson(Map<String, dynamic> j) {
     final cle = (j['c'] ?? j['cle_vin'] ?? '').toString().trim();
     final nom = (j['n'] ?? j['nom'] ?? '').toString().trim();
-    final empRaw = j['e'] ?? j['empreinte_visuelle'];
-    if (cle.length < 3 || nom.isEmpty || empRaw is! List || empRaw.length != EmpreinteEtiquette.dimension) {
+    if (cle.length < 3 || nom.isEmpty) {
       return null;
     }
-    final emp = <double>[
-      for (final x in empRaw) (x as num?)?.toDouble() ?? 0.0,
-    ];
+    final empRaw = j['e'] ?? j['empreinte_visuelle'];
+    final List<double> emp = (empRaw is List && empRaw.length == EmpreinteEtiquette.dimension)
+        ? <double>[for (final x in empRaw) (x as num?)?.toDouble() ?? 0.0]
+        : const <double>[];
     final texRaw = j['et'];
     final tex = (texRaw is List && texRaw.length == EmpreinteEtiquette.dimensionTexture)
         ? <double>[for (final x in texRaw) (x as num?)?.toDouble() ?? 0.0]
@@ -164,12 +168,14 @@ class EntreeCacheVisuelRayon {
 class CacheCollectifRayon {
   static const String _clePrefs = 'chatmelier_cache_visuel_rayons_v2';
   static const String _cleSync = 'chatmelier_cache_visuel_rayons_sync_v2';
-  static const int maxEntrees = 500;
+  static const String _nomFichierGzip = 'chatmelier_cache_rayons_v3.json.gz';
+  static const int maxEntrees = 2500;
   static const Duration ttlSync = Duration(hours: 6);
 
   final SupabaseClient? _client;
   final Map<String, EntreeCacheVisuelRayon> _parCle = {};
   List<EntreeCacheVisuelRayon> _indexListe = const [];
+  List<EntreeCacheVisuelRayon> _indexVisuelListe = const [];
   Float32List _matrice = Float32List(0);
   Float32List _matriceTexture = Float32List(0);
   Uint8List _aTexture = Uint8List(0);
@@ -198,14 +204,27 @@ class CacheCollectifRayon {
 
     _syncEnCours = true;
     try {
-      final params = <String, dynamic>{
-        'p_limit': 400,
-        if (_derniereSync != null && _parCle.length >= 20)
-          'p_depuis': _derniereSync!.toUtc().toIso8601String(),
-        if (devise != null && devise.trim().length == 3) 'p_devise': devise.trim().toUpperCase(),
-        if (pays != null && pays.trim().isNotEmpty) 'p_pays': pays.trim(),
-      };
-      final data = await client.rpc('charger_empreintes_rayons_populaires', params: params);
+      dynamic data;
+      try {
+        final paramsV3 = <String, dynamic>{
+          'p_limit': maxEntrees,
+          if (_derniereSync != null && _parCle.length >= 20)
+            'p_depuis': _derniereSync!.toUtc().toIso8601String(),
+          if (devise != null && devise.trim().length == 3) 'p_devise': devise.trim().toUpperCase(),
+          if (pays != null && pays.trim().isNotEmpty) 'p_pays': pays.trim(),
+        };
+        data = await client.rpc('charger_catalogue_rayon_compact', params: paramsV3);
+      } catch (_) {
+        // Repli silencieux tant que la migration V14 n'est pas encore déployée côté serveur.
+        final params = <String, dynamic>{
+          'p_limit': 400,
+          if (_derniereSync != null && _parCle.length >= 20)
+            'p_depuis': _derniereSync!.toUtc().toIso8601String(),
+          if (devise != null && devise.trim().length == 3) 'p_devise': devise.trim().toUpperCase(),
+          if (pays != null && pays.trim().isNotEmpty) 'p_pays': pays.trim(),
+        };
+        data = await client.rpc('charger_empreintes_rayons_populaires', params: params);
+      }
       if (data is List && data.isNotEmpty) {
         var ajouts = 0;
         for (final row in data) {
@@ -213,7 +232,7 @@ class CacheCollectifRayon {
           final e = EntreeCacheVisuelRayon.fromJson(Map<String, dynamic>.from(row));
           if (e != null && EmpreinteEtiquette.estIdentiteFiable(nom: e.nom, producteur: e.producteur)) {
             final local = _parCle[e.cleVin];
-            _parCle[e.cleVin] = (local != null && local.empreinteTexture != null && e.empreinteTexture == null)
+            _parCle[e.cleVin] = (local != null)
                 ? EntreeCacheVisuelRayon(
                     cleVin: e.cleVin,
                     nom: e.nom,
@@ -230,8 +249,10 @@ class CacheCollectifRayon {
                     prixMin: e.prixMin,
                     devise: e.devise,
                     nbObservations: e.nbObservations,
-                    empreinte: e.empreinte,
-                    empreinteTexture: local.empreinteTexture,
+                    empreinte: e.empreinte.length == EmpreinteEtiquette.dimension
+                        ? e.empreinte
+                        : local.empreinte,
+                    empreinteTexture: e.empreinteTexture ?? local.empreinteTexture,
                     vuLe: e.vuLe,
                   )
                 : e;
@@ -253,9 +274,10 @@ class CacheCollectifRayon {
   }
 
   /// Injecte directement des entrées (utile pour les tests unitaires ou le remplissage immédiat).
+  /// Accepte aussi les entrées text-only (`empreinte` vide) pour l'OCR local offline.
   void chargerEntreesEnMemoire(Iterable<EntreeCacheVisuelRayon> entrees) {
     for (final e in entrees) {
-      if (e.empreinte.length == EmpreinteEtiquette.dimension) {
+      if (e.empreinte.isEmpty || e.empreinte.length == EmpreinteEtiquette.dimension) {
         _parCle[e.cleVin] = e;
       }
     }
@@ -398,7 +420,7 @@ class CacheCollectifRayon {
     List<double>? cibleTexture,
     List<List<double>>? variantesTexture,
   }) {
-    final n = _indexListe.length;
+    final n = _indexVisuelListe.length;
     if (n == 0 || cible.length != EmpreinteEtiquette.dimension) return null;
 
     final vecteurs = <List<double>>[
@@ -455,7 +477,7 @@ class CacheCollectifRayon {
       }
     }
     if (bestIdx == -1) return null;
-    final entree = _indexListe[bestIdx];
+    final entree = _indexVisuelListe[bestIdx];
     if (!EmpreinteEtiquette.estIdentiteFiable(nom: entree.nom, producteur: entree.producteur)) {
       return null;
     }
@@ -591,11 +613,17 @@ class CacheCollectifRayon {
       _indexListe = liste;
     }
 
-    final mat = Float32List(_indexListe.length * EmpreinteEtiquette.dimension);
-    final matTex = Float32List(_indexListe.length * EmpreinteEtiquette.dimensionTexture);
-    final aTex = Uint8List(_indexListe.length);
-    for (var i = 0; i < _indexListe.length; i++) {
-      final emp = _indexListe[i].empreinte;
+    final visuelles = <EntreeCacheVisuelRayon>[
+      for (final e in _indexListe)
+        if (e.empreinte.length == EmpreinteEtiquette.dimension) e,
+    ];
+    _indexVisuelListe = visuelles;
+
+    final mat = Float32List(visuelles.length * EmpreinteEtiquette.dimension);
+    final matTex = Float32List(visuelles.length * EmpreinteEtiquette.dimensionTexture);
+    final aTex = Uint8List(visuelles.length);
+    for (var i = 0; i < visuelles.length; i++) {
+      final emp = visuelles[i].empreinte;
       final base = i * EmpreinteEtiquette.dimension;
       var normSq = 0.0;
       for (var d = 0; d < EmpreinteEtiquette.dimension; d++) {
@@ -605,7 +633,7 @@ class CacheCollectifRayon {
       for (var d = 0; d < EmpreinteEtiquette.dimension; d++) {
         mat[base + d] = (emp[d] * inv).toDouble();
       }
-      final tex = _indexListe[i].empreinteTexture;
+      final tex = visuelles[i].empreinteTexture;
       if (tex != null && tex.length == EmpreinteEtiquette.dimensionTexture) {
         final baseTex = i * EmpreinteEtiquette.dimensionTexture;
         var tNormSq = 0.0;
@@ -628,10 +656,25 @@ class CacheCollectifRayon {
 
   Future<void> _chargerLocal() async {
     try {
+      String? brut;
       final prefs = await SharedPreferences.getInstance();
-      final brut = prefs.getString(_clePrefs);
       final syncStr = prefs.getString(_cleSync);
       if (syncStr != null) _derniereSync = DateTime.tryParse(syncStr);
+
+      if (!kIsWeb) {
+        try {
+          final dir = await getApplicationSupportDirectory();
+          final file = File('${dir.path}/$_nomFichierGzip');
+          if (await file.exists()) {
+            final compressed = await file.readAsBytes();
+            final decoded = const GZipDecoder().decodeBytes(compressed);
+            brut = utf8.decode(decoded);
+          }
+        } catch (_) {
+          // Repli automatique vers SharedPreferences (ex. essais unitaires sans path_provider).
+        }
+      }
+      brut ??= prefs.getString(_clePrefs);
       if (brut == null || brut.isEmpty) return;
       final liste = jsonDecode(brut);
       if (liste is! List) return;
@@ -663,9 +706,24 @@ class CacheCollectifRayon {
 
   Future<void> _sauvegarderLocal() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
       final payload = jsonEncode([for (final e in _indexListe) e.toJson()]);
-      await prefs.setString(_clePrefs, payload);
+      var ecritFichier = false;
+      if (!kIsWeb) {
+        try {
+          final dir = await getApplicationSupportDirectory();
+          final file = File('${dir.path}/$_nomFichierGzip');
+          final rawBytes = utf8.encode(payload);
+          final compressed = const GZipEncoder().encode(rawBytes);
+          await file.writeAsBytes(compressed, flush: true);
+          ecritFichier = true;
+        } catch (_) {
+          ecritFichier = false;
+        }
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (!ecritFichier) {
+        await prefs.setString(_clePrefs, payload);
+      }
       if (_derniereSync != null) {
         await prefs.setString(_cleSync, _derniereSync!.toUtc().toIso8601String());
       }

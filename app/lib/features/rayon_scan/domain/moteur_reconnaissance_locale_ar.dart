@@ -175,6 +175,30 @@ class MoteurReconnaissanceLocaleAr {
   static String _norm(String? s) =>
       s == null || s.isEmpty ? '' : sansAccents(s).toLowerCase().replaceAll(_horsAlphaNum, ' ').trim();
 
+  /// Similarité de Jaccard par trigrammes de caractères sur chaînes normalisées (`[0..1]`).
+  /// Tolère les fautes OCR courantes (`Chatean Pibarnon`, `Dornaine Tempier`…).
+  static double similariteTrigrammes(String a, String b) {
+    final na = _norm(a);
+    final nb = _norm(b);
+    if (na.length < 3 || nb.length < 3) return 0.0;
+    if (na == nb) return 1.0;
+    Set<String> trigs(String s) {
+      final pad = '  $s ';
+      final out = <String>{};
+      for (var i = 0; i <= pad.length - 3; i++) {
+        out.add(pad.substring(i, i + 3));
+      }
+      return out;
+    }
+
+    final ta = trigs(na);
+    final tb = trigs(nb);
+    if (ta.isEmpty || tb.isEmpty) return 0.0;
+    final inter = ta.intersection(tb).length;
+    final union = ta.length + tb.length - inter;
+    return union > 0 ? inter / union : 0.0;
+  }
+
   static Set<String> _jetonsDistinctifs(String? s) {
     final n = _norm(s);
     if (n.isEmpty) return const {};
@@ -362,6 +386,7 @@ class MoteurReconnaissanceLocaleAr {
     required List<AncreBouteilleAr> ancresExistantes,
     required ContexteDeCave contexteCave,
     required List<EntreeCacheVisuelRayon> entreesCache,
+    List<double>? Function(BoiteBouteille boite)? extracteurEmpreinteColonne,
   }) {
     if (lignes.isEmpty) return const [];
     final colonnes = regrouperLignesParBouteille(lignes, contours);
@@ -377,6 +402,7 @@ class MoteurReconnaissanceLocaleAr {
       );
       if (dejaAncree) continue;
 
+      final empCol = extracteurEmpreinteColonne?.call(col.boite);
       final match = _resoudreColonne(
         col.texte,
         millesimeOcr: col.millesime,
@@ -384,6 +410,7 @@ class MoteurReconnaissanceLocaleAr {
         prixLu: col.prixLu,
         contexteCave: contexteCave,
         entreesCache: entreesCache,
+        empreinteVisuelleColonne: empCol,
       );
       if (match == null) continue;
       final cle = match.cleVin ??
@@ -501,6 +528,7 @@ class MoteurReconnaissanceLocaleAr {
     double? prixLu,
     required ContexteDeCave contexteCave,
     required List<EntreeCacheVisuelRayon> entreesCache,
+    List<double>? empreinteVisuelleColonne,
   }) {
     final norm = _norm(texteBrut);
     if (norm.length < 4) return null;
@@ -510,7 +538,16 @@ class MoteurReconnaissanceLocaleAr {
 
     // Niveau 1 : Cave & Journal de dégustation de l'utilisateur
     _CorrespondanceLocale? best;
-    var bestScore = 0;
+    double bestScore = 0.0;
+
+    bool couleurCompatible(String? cOcr, String cRef) {
+      if (cOcr == null || cOcr.isEmpty || cRef.isEmpty) return true;
+      final o = cOcr.toLowerCase();
+      final r = cRef.toLowerCase();
+      if ((o == 'white' && r == 'red') || (o == 'red' && r == 'white')) return false;
+      if ((o == 'white' && r == 'rose') || (o == 'red' && r == 'sparkling')) return false;
+      return true;
+    }
 
     void evaluerCandidat({
       required String nom,
@@ -529,17 +566,45 @@ class MoteurReconnaissanceLocaleAr {
       double? prixConstateMedian,
       double? prixConstateMin,
       int? nbObservationsComm,
+      List<double>? empreinteCandidat,
     }) {
       if (!EmpreinteEtiquette.estIdentiteFiable(nom: nom, producteur: producteur)) return;
-      final jetonsRef = _jetonsDistinctifs('${producteur ?? ''} $nom');
+      if (!couleurCompatible(couleurOcr, typeVin)) return;
+      final refTexte = '${producteur ?? ''} $nom';
+      final jetonsRef = _jetonsDistinctifs(refTexte);
       if (jetonsRef.isEmpty) return;
 
       final communs = _compterJetonsCommuns(jetonsOcr, jetonsRef);
-      final matchFort = communs.nb >= 2 ||
+      final matchDirect = communs.nb >= 2 ||
           (communs.nb == 1 && communs.meilleurJeton != null && _estJetonForteSingularite(communs.meilleurJeton!));
-      if (!matchFort) return;
 
-      final score = communs.nb * 100 + (communs.nbExact * 20) + (4 - niveau) * 10 + (communs.longueurTotale);
+      // Second filet trigramme tolérant 1–2 fautes d'OCR (« Chatean Pibarnon », « Dornaine Tempier »).
+      var matchTrigramme = false;
+      var simTrig = 0.0;
+      if (!matchDirect) {
+        simTrig = similariteTrigrammes(texteBrut, refTexte);
+        final aJetonLongProche = jetonsRef.any((r) =>
+            r.length >= 6 &&
+            !_motsGeneriquesAppellation.contains(r) &&
+            jetonsOcr.any((o) => o.length >= 5 && _distanceEditionAuPlus1(o, r)));
+        matchTrigramme = simTrig >= 0.56 && aJetonLongProche;
+      }
+      if (!matchDirect && !matchTrigramme) return;
+
+      // Fusion tardive OCR + visuel (reranking uniquement, jamais autonome) quand deux candidats sont proches.
+      double bonusVisuel = 0.0;
+      if (empreinteVisuelleColonne != null &&
+          empreinteVisuelleColonne.length == EmpreinteEtiquette.dimension &&
+          empreinteCandidat != null &&
+          empreinteCandidat.length == EmpreinteEtiquette.dimension) {
+        final simVis = EmpreinteEtiquette.similariteCosinus(empreinteVisuelleColonne, empreinteCandidat);
+        if (simVis > 0) bonusVisuel = simVis * 15.0; // équivaut à +0.15 relatif sur base ~100
+      }
+
+      final scoreBase = matchDirect
+          ? (communs.nb * 100.0 + communs.nbExact * 20.0 + communs.longueurTotale)
+          : (85.0 + simTrig * 60.0 + communs.longueurTotale);
+      final score = scoreBase + (4 - niveau) * 10.0 + bonusVisuel;
       if (score > bestScore) {
         bestScore = score;
         best = _CorrespondanceLocale(
@@ -585,7 +650,7 @@ class MoteurReconnaissanceLocaleAr {
     }
     if (best != null) return best;
 
-    // Niveau 2 : Cache collectif / local fiable
+    // Niveau 2 : Cache collectif / local fiable (jusqu'à 2 500 vins)
     for (final e in entreesCache) {
       if (!EmpreinteEtiquette.estIdentiteFiable(nom: e.nom, producteur: e.producteur)) continue;
       evaluerCandidat(
@@ -605,6 +670,7 @@ class MoteurReconnaissanceLocaleAr {
         prixConstateMedian: e.prixMedian,
         prixConstateMin: e.prixMin,
         nbObservationsComm: e.nbObservations,
+        empreinteCandidat: e.empreinte,
       );
     }
     if (best != null) return best;

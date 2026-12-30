@@ -1,6 +1,8 @@
 package com.chatmelier.chatmelier
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -8,12 +10,22 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.tensorflow.lite.DataType
+import org.tensorflow.lite.Interpreter
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.MappedByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val ocrExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val detectorExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var textRecognizer: TextRecognizer? = null
+    private var bottleInterpreter: Interpreter? = null
+    private var bottleModelLoadFailed = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -91,6 +103,187 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.chatmelier/detecteur_ar")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "detecterBouteilles") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val bytes = call.argument<ByteArray>("bytes")
+                if (bytes == null || bytes.isEmpty()) {
+                    result.success(emptyList<Map<String, Double>>())
+                    return@setMethodCallHandler
+                }
+                detectorExecutor.execute {
+                    val out = try {
+                        executerDetectionBouteilles(bytes)
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
+                    runOnUiThread { result.success(out) }
+                }
+            }
+    }
+
+    private fun chargerModeleBouteilles(): Interpreter? {
+        bottleInterpreter?.let { return it }
+        if (bottleModelLoadFailed) return null
+        return try {
+            val afd = assets.openFd("efficientdet_lite0.tflite")
+            val mapped: MappedByteBuffer = FileInputStream(afd.fileDescriptor).use { fis ->
+                fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
+            }
+            afd.close()
+            val options = Interpreter.Options().setNumThreads(4)
+            Interpreter(mapped, options).also {
+                it.allocateTensors()
+                bottleInterpreter = it
+            }
+        } catch (_: Throwable) {
+            bottleModelLoadFailed = true
+            null
+        }
+    }
+
+    private fun executerDetectionBouteilles(bytes: ByteArray): List<Map<String, Double>> {
+        val interpreter = chargerModeleBouteilles() ?: return emptyList()
+        var decoded: Bitmap? = null
+        var scaled: Bitmap? = null
+        try {
+            decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return emptyList()
+            val inputTensor = interpreter.getInputTensor(0)
+            val inputShape = inputTensor.shape() // [1, H, W, 3]
+            val targetH = if (inputShape.size >= 3 && inputShape[1] > 0) inputShape[1] else 320
+            val targetW = if (inputShape.size >= 3 && inputShape[2] > 0) inputShape[2] else 320
+            scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+
+            val isFloat = inputTensor.dataType() == DataType.FLOAT32
+            val bytesPerChannel = if (isFloat) 4 else 1
+            val inputBuffer = ByteBuffer
+                .allocateDirect(targetW * targetH * 3 * bytesPerChannel)
+                .order(ByteOrder.nativeOrder())
+
+            val pixels = IntArray(targetW * targetH)
+            scaled.getPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
+            for (px in pixels) {
+                val r = Color.red(px)
+                val g = Color.green(px)
+                val b = Color.blue(px)
+                if (isFloat) {
+                    inputBuffer.putFloat(r / 255.0f)
+                    inputBuffer.putFloat(g / 255.0f)
+                    inputBuffer.putFloat(b / 255.0f)
+                } else {
+                    inputBuffer.put(r.toByte())
+                    inputBuffer.put(g.toByte())
+                    inputBuffer.put(b.toByte())
+                }
+            }
+            inputBuffer.rewind()
+
+            val outCount = interpreter.outputTensorCount
+            if (outCount < 4) return emptyList()
+
+            var boxesIdx = -1
+            var countIdx = -1
+            val pairIndices = ArrayList<Int>(2)
+            for (i in 0 until outCount) {
+                val sh = interpreter.getOutputTensor(i).shape()
+                if (sh.size == 3 && sh[2] == 4) {
+                    boxesIdx = i
+                } else if (sh.size == 1 && sh[0] == 1) {
+                    countIdx = i
+                } else if (sh.size == 2 && sh[0] == 1) {
+                    pairIndices.add(i)
+                }
+            }
+            if (boxesIdx < 0 || pairIndices.size < 2) {
+                // Fallback standard : [0]=boxes, [1]=classes, [2]=scores, [3]=count
+                boxesIdx = 0
+                pairIndices.clear()
+                pairIndices.add(1)
+                pairIndices.add(2)
+                countIdx = 3
+            }
+
+            val boxShape = interpreter.getOutputTensor(boxesIdx).shape()
+            val maxDet = if (boxShape.size >= 2 && boxShape[1] > 0) boxShape[1] else 25
+            val boxesArr = Array(1) { Array(maxDet) { FloatArray(4) } }
+            val pairA = Array(1) { FloatArray(maxDet) }
+            val pairB = Array(1) { FloatArray(maxDet) }
+            val countArr = FloatArray(1)
+
+            val outputsMap = HashMap<Int, Any>()
+            outputsMap[boxesIdx] = boxesArr
+            outputsMap[pairIndices[0]] = pairA
+            outputsMap[pairIndices[1]] = pairB
+            if (countIdx >= 0) outputsMap[countIdx] = countArr
+
+            interpreter.runForMultipleInputsOutputs(arrayOf(inputBuffer), outputsMap)
+
+            val name0 = interpreter.getOutputTensor(pairIndices[0]).name().lowercase()
+            val name1 = interpreter.getOutputTensor(pairIndices[1]).name().lowercase()
+            var classesArr: FloatArray
+            var scoresArr: FloatArray
+            if (name0.contains("class") || name0.endsWith(":1")) {
+                classesArr = pairA[0]
+                scoresArr = pairB[0]
+            } else if (name1.contains("class") || name1.endsWith(":1")) {
+                classesArr = pairB[0]
+                scoresArr = pairA[0]
+            } else {
+                // Secours post-inférence : celui contenant une valeur > 1.01 est forcément `classes`.
+                val aHasClass = pairA[0].any { it > 1.01f }
+                val bHasClass = pairB[0].any { it > 1.01f }
+                if (aHasClass && !bHasClass) {
+                    classesArr = pairA[0]
+                    scoresArr = pairB[0]
+                } else {
+                    classesArr = pairB[0]
+                    scoresArr = pairA[0]
+                }
+            }
+
+            val nb = if (countIdx >= 0) countArr[0].toInt().coerceIn(0, maxDet) else maxDet
+            val resultats = ArrayList<Map<String, Double>>()
+            for (i in 0 until nb) {
+                val score = scoresArr[i]
+                val classId = Math.round(classesArr[i])
+                // COCO labelmap index 43 = "bottle" (efficientdet_lite0_detection_metadata_1.tflite).
+                if (classId != 43 || score < 0.26f) continue
+                val y0 = boxesArr[0][i][0].toDouble().coerceIn(0.0, 1.0)
+                val x0 = boxesArr[0][i][1].toDouble().coerceIn(0.0, 1.0)
+                val y1 = boxesArr[0][i][2].toDouble().coerceIn(0.0, 1.0)
+                val x1 = boxesArr[0][i][3].toDouble().coerceIn(0.0, 1.0)
+                val w = x1 - x0
+                val h = y1 - y0
+                if (w < 0.025 || w > 0.48 || h < 0.08 || h > 0.95) continue
+                if (h / w < 1.05) continue
+                resultats.add(
+                    mapOf(
+                        "x0" to x0,
+                        "y0" to y0,
+                        "x1" to x1,
+                        "y1" to y1,
+                        "ly0" to (y0 + 0.28 * h).coerceIn(0.0, 1.0),
+                        "ly1" to (y0 + 0.80 * h).coerceIn(0.0, 1.0),
+                        "s" to score.toDouble(),
+                    )
+                )
+            }
+            resultats.sortByDescending { it["s"] ?: 0.0 }
+            return if (resultats.size > 24) resultats.subList(0, 24) else resultats
+        } finally {
+            try {
+                if (scaled != null && scaled !== decoded && !scaled.isRecycled) scaled.recycle()
+            } catch (_: Throwable) {
+            }
+            try {
+                if (decoded != null && !decoded.isRecycled) decoded.recycle()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -99,7 +292,13 @@ class MainActivity : FlutterActivity() {
             textRecognizer = null
         } catch (_: Throwable) {
         }
+        try {
+            bottleInterpreter?.close()
+            bottleInterpreter = null
+        } catch (_: Throwable) {
+        }
         ocrExecutor.shutdown()
+        detectorExecutor.shutdown()
         super.onDestroy()
     }
 }

@@ -8,6 +8,7 @@ import '../../../shared/utils/sans_accents.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
 import 'rayon_scanne.dart';
+import 'suiveur_boites_bouteilles_ar.dart';
 import 'tuileur_photo_rayon.dart';
 
 /// Projection géométrique exacte entre les coordonnées normalisées `[0..1]` de l'image caméra
@@ -379,6 +380,9 @@ class TrackerArRayon {
   final List<({double x0, double y0, double x1, double y1})> _zonesCouvertes = [];
   final List<AncreBouteilleAr> _ancres = [];
   final List<AncreMasqueeAr> _masques = [];
+  final SuiveurBoitesBouteillesAr _suiveurBoites = SuiveurBoitesBouteillesAr();
+  DateTime _derniereDetectionNeuraleLe = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _detecteurNeuralActif = false;
   List<ContourBouteilleDetecte> _derniersContours = const [];
   int _nbBouteillesNonAncrees = 0;
 
@@ -423,6 +427,69 @@ class TrackerArRayon {
     _precedente = null;
     _gyroDxDepuisOptique = 0.0;
     _gyroDyDepuisOptique = 0.0;
+  }
+
+  /// Injecte des détections neurales (Android LiteRT EfficientDet-Lite0 / iOS Vision)
+  /// dans le suiveur multi-trames ByteTrack, prend la priorité sur l'heuristique (0 faux positifs
+  /// sur chips/étagères vides) et recale doucement les ancres existantes.
+  void injecterContoursNeuraux(
+    List<ContourBouteilleDetecte> contoursNeuraux,
+    DateTime maintenant,
+  ) {
+    _detecteurNeuralActif = true;
+    _derniereDetectionNeuraleLe = maintenant;
+    _suiveurBoites.fusionnerDetections(contoursNeuraux, sourceNeurale: true);
+    _derniersContours = _suiveurBoites.contoursConfirmes;
+    if (_derniersContours.any((c) => c.confiance >= 0.42)) {
+      _tramesSansContour = 0;
+    } else if (_derniersContours.isEmpty) {
+      _tramesSansContour = (_tramesSansContour + 1).clamp(0, 60);
+    }
+
+    // Recalage doux des ancres visibles vers le centre de la boîte neurale correspondante.
+    if (_ancres.isNotEmpty && _derniersContours.isNotEmpty) {
+      for (var i = 0; i < _ancres.length; i++) {
+        final a = _ancres[i];
+        if (!a.estVisible) continue;
+        ContourBouteilleDetecte? meilleure;
+        var meilleurScore = 0.0;
+        for (final c in _derniersContours) {
+          if (c.confiance < 0.30) continue;
+          final ix0 = math.max(a.xmin, c.xmin);
+          final iy0 = math.max(a.ymin, c.ymin);
+          final ix1 = math.min(a.xmax, c.xmax);
+          final iy1 = math.min(a.ymax, c.ymax);
+          double iou = 0.0;
+          if (ix1 > ix0 && iy1 > iy0) {
+            final inter = (ix1 - ix0) * (iy1 - iy0);
+            final union = a.largeur * a.hauteur + c.largeur * c.hauteur - inter;
+            iou = union > 0 ? inter / union : 0.0;
+          }
+          final dx = (c.centre.dx - a.centre.dx).abs();
+          final dy = (c.centre.dy - a.centre.dy).abs();
+          final ok = iou >= 0.22 || (dx <= 0.06 && dy <= 0.12);
+          if (!ok) continue;
+          final sc = iou > 0 ? iou : (1.0 - (dx + dy));
+          if (sc > meilleurScore) {
+            meilleurScore = sc;
+            meilleure = c;
+          }
+        }
+        if (meilleure != null) {
+          final nudgeX = (meilleure.centre.dx - a.centre.dx) * 0.25;
+          final nudgeY = (meilleure.centre.dy - a.centre.dy) * 0.25;
+          if (nudgeX.abs() > 0.002 || nudgeY.abs() > 0.002) {
+            _ancres[i] = a.translater(nudgeX, nudgeY);
+          }
+        }
+      }
+    }
+
+    _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
+      _derniersContours,
+      _ancres.map((a) => a.centre),
+      zonesCouvertes: _zonesCouvertes,
+    );
   }
 
   /// Met à jour les métadonnées d'une ancre déjà suivie après correction manuelle par l'utilisateur.
@@ -485,6 +552,9 @@ class TrackerArRayon {
     _zonesCouvertes.clear();
     _ancres.clear();
     _masques.clear();
+    _suiveurBoites.reinitialiser();
+    _derniereDetectionNeuraleLe = DateTime.fromMillisecondsSinceEpoch(0);
+    _detecteurNeuralActif = false;
     _derniersContours = const [];
     _nbBouteillesNonAncrees = 0;
     _zonesAnalysees = 0;
@@ -654,8 +724,17 @@ class TrackerArRayon {
         _aSubiCoupureSuivi = false;
       }
     }
+    final neuralRecent = _detecteurNeuralActif &&
+        maintenant.difference(_derniereDetectionNeuraleLe).inMilliseconds < 1200;
     if (_compteurTramesOptiques % 2 == 1 || _derniersContours.isEmpty) {
-      _derniersContours = DetecteurContoursBouteilles.detecter(grille, largeur: grilleW, hauteur: grilleH);
+      if (neuralRecent) {
+        // Priorité au détecteur neuronal : ne pas laisser l'heuristique créer de faux contours.
+        _derniersContours = _suiveurBoites.contoursConfirmes;
+      } else {
+        final bruts = DetecteurContoursBouteilles.detecter(grille, largeur: grilleW, hauteur: grilleH);
+        _suiveurBoites.fusionnerDetections(bruts, sourceNeurale: false);
+        _derniersContours = _suiveurBoites.contoursConfirmes;
+      }
       if (_derniersContours.any((c) => c.confiance >= 0.42)) {
         _tramesSansContour = 0;
       } else {
@@ -1379,6 +1458,10 @@ class TrackerArRayon {
     }
     for (var i = 0; i < _masques.length; i++) {
       _masques[i] = _masques[i].translater(dx, dy, echelle: s, rotationRad: r);
+    }
+    _suiveurBoites.predireMouvement(dx, dy, echelle: s, rotationRad: r);
+    if (_detecteurNeuralActif) {
+      _derniersContours = _suiveurBoites.contoursConfirmes;
     }
     for (var i = 0; i < _zonesCouvertes.length; i++) {
       final z = _zonesCouvertes[i];

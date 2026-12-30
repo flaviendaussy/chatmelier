@@ -215,11 +215,12 @@ class BoiteNoireAr {
     });
   }
 
-  /// Enregistre le résultat compact d'une passe OCR native (ML Kit / Vision) pour le diagnostic hors-ligne.
+  /// Enregistre le résultat compact d'une passe OCR native (ML Kit / Vision) et du détecteur neuronal.
   void noterOcrLocal({
     required int nbLignes,
     required int dureeMs,
     required int nbMatchs,
+    int? nbNeuraux,
     List<String> extraits = const [],
     int? tMs,
   }) {
@@ -234,6 +235,7 @@ class BoiteNoireAr {
       'nb_lignes': nbLignes,
       'duree_ms': dureeMs,
       'nb_matchs': nbMatchs,
+      if (nbNeuraux != null) 'nb_neuraux': nbNeuraux,
       if (courts.isNotEmpty) 'extraits': courts,
     });
   }

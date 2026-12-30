@@ -34,6 +34,7 @@ import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../offline/data/coupure_reseau.dart';
 import '../../scan/presentation/viseur_dore.dart';
 import '../data/cache_collectif_rayon.dart';
+import '../data/detecteur_bouteilles_ar_service.dart';
 import '../data/file_attente_photos_rayon.dart';
 import '../data/ocr_ar_service.dart';
 import '../data/panier_rayon_provider.dart';
@@ -137,7 +138,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   DateTime _derniereMajTrameAr = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _dernierEssaiOcrAr = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _dernieresLignesOcrArLe = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _dernierHitLocalArLe = DateTime.fromMillisecondsSinceEpoch(0);
   bool _ocrEnCours = false;
+  bool _detecteurEnCours = false;
   List<LigneOcrAr> _dernieresLignesOcrAr = const <LigneOcrAr>[];
   DateTime _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
   double _evCourantAr = -0.7;
@@ -516,17 +519,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     final etat = _trackerAr.traiterTrameOptique(grille, maintenant);
     final etatActuel = etat;
 
-    // V11 : Passe OCR native non-bloquante (~25–40 ms hors-ligne, 0 € IA) toutes les 650 ms :
-    // croise le texte lu sur les étiquettes avec Cave/Journal → Cache collectif fiable → Base embarquée.
-    // (Le cache couleur 4×4 autonome a été coupé car il hallucinait sur des chips/Prosecco.)
-    if (etatActuel.suiviValide &&
+    // V14 (« Œil bionique ») : Encode 1 seul JPEG 640 px puis lance EN PARALLÈLE :
+    // 1) le détecteur neuronal natif de bouteilles (Android LiteRT EfficientDet-Lite0 / iOS Vision) ;
+    // 2) l'OCR natif (ML Kit / Apple Vision) → Cave/Journal → Cache offline 2 500 vins → Base embarquée.
+    if (!kIsWeb &&
+        etatActuel.suiviValide &&
         etatActuel.nettete >= TrackerArRayon.seuilNetteteAr &&
-        etatActuel.nbBouteillesNonAncrees > 0 &&
         !_ocrEnCours &&
-        maintenant.difference(_dernierEssaiOcrAr).inMilliseconds >= 650) {
+        !_detecteurEnCours &&
+        maintenant.difference(_dernierEssaiOcrAr).inMilliseconds >= 450) {
       final trameOcr = _copierTrameCamera(image, dimensionMax: 640, qualiteJpeg: 70);
       if (trameOcr != null) {
         _ocrEnCours = true;
+        _detecteurEnCours = true;
         _dernierEssaiOcrAr = maintenant;
         final contoursSnap = etatActuel.contoursDetectes;
         unawaited(() async {
@@ -534,20 +539,46 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             final swOcr = Stopwatch()..start();
             final jpg = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcr);
             if (jpg == null || jpg.isEmpty || !mounted || _mode != ModeCaptureRayon.loupeAr) return;
-            final lignes = await ref.read(ocrArServiceProvider).reconnaitreTexte(jpg);
+            final resultats = await Future.wait<dynamic>([
+              ref.read(detecteurBouteillesArServiceProvider).detecterBouteilles(jpg),
+              ref.read(ocrArServiceProvider).reconnaitreTexte(jpg),
+            ]);
             swOcr.stop();
             if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
+            final boitesNeurales = resultats[0] as List<ContourBouteilleDetecte>;
+            final lignes = resultats[1] as List<LigneOcrAr>;
+            if (boitesNeurales.isNotEmpty) {
+              _trackerAr.injecterContoursNeuraux(boitesNeurales, DateTime.now());
+              _etatAr = EtatSuiviAr(
+                suiviValide: _etatAr.suiviValide,
+                inliers: _etatAr.inliers,
+                zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                estStable: _etatAr.estStable,
+                progressionStabilite: _etatAr.progressionStabilite,
+                nettete: _etatAr.nettete,
+                ancres: _trackerAr.ancres,
+                contoursDetectes: _trackerAr.derniersContours,
+                nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+              );
+            }
             _dernieresLignesOcrAr = lignes;
             _dernieresLignesOcrArLe = DateTime.now();
             if (lignes.isEmpty) {
-              _boiteNoire.noterOcrLocal(nbLignes: 0, dureeMs: swOcr.elapsedMilliseconds, nbMatchs: 0);
+              _boiteNoire.noterOcrLocal(
+                nbLignes: 0,
+                dureeMs: swOcr.elapsedMilliseconds,
+                nbMatchs: 0,
+                nbNeuraux: boitesNeurales.length,
+              );
               return;
             }
+            final contoursPourOcr =
+                boitesNeurales.isNotEmpty ? _trackerAr.derniersContours : contoursSnap;
             final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
             final entreesCache = ref.read(cacheCollectifRayonProvider).entreesFiables;
             final reconnues = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
               lignes: lignes,
-              contours: contoursSnap,
+              contours: contoursPourOcr,
               ancresExistantes: _trackerAr.ancres,
               contexteCave: contexteCave,
               entreesCache: entreesCache,
@@ -559,6 +590,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                 if (_trackerAr.integrerAncreCacheLocal(b)) nbAjoutees++;
               }
               if (nbAjoutees > 0 && mounted) {
+                _dernierHitLocalArLe = DateTime.now();
                 HapticFeedback.selectionClick();
                 _boiteNoire.noterCacheHit(
                   nbHits: nbAjoutees,
@@ -582,12 +614,14 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               nbLignes: lignes.length,
               dureeMs: swOcr.elapsedMilliseconds,
               nbMatchs: nbAjoutees,
+              nbNeuraux: boitesNeurales.length,
               extraits: [for (final l in lignes) l.texte],
             );
           } catch (_) {
-            // OCR local optionnel : ne doit jamais perturber le flux caméra AR.
+            // Détecteur / OCR locaux optionnels : ne doivent jamais perturber le flux caméra AR.
           } finally {
             _ocrEnCours = false;
+            _detecteurEnCours = false;
           }
         }());
       }
@@ -867,7 +901,15 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         );
         final jpgA = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcrA);
         if (jpgA != null && jpgA.isNotEmpty) {
-          final lues = await ref.read(ocrArServiceProvider).reconnaitreTexte(jpgA);
+          final resA = await Future.wait<dynamic>([
+            ref.read(detecteurBouteillesArServiceProvider).detecterBouteilles(jpgA),
+            ref.read(ocrArServiceProvider).reconnaitreTexte(jpgA),
+          ]);
+          final detsA = resA[0] as List<ContourBouteilleDetecte>;
+          final lues = resA[1] as List<LigneOcrAr>;
+          if (detsA.isNotEmpty && mounted) {
+            _trackerAr.injecterContoursNeuraux(detsA, DateTime.now());
+          }
           if (lues.isNotEmpty) {
             lignesOcrA = lues;
             if (mounted) {
@@ -2346,6 +2388,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                     analyseEnCours: _analyseZoneArEnCours,
                     plafondAtteint: _trackerAr.plafondAtteint,
                     reseauLent: _reseauLentAr,
+                    memoireLocaleActive:
+                        DateTime.now().difference(_dernierHitLocalArLe).inSeconds < 15,
                     modeHalo: _modeHaloAr,
                     zonesAnalysees: _trackerAr.zonesAnalysees,
                     filtre: _filtreAr,

@@ -1061,7 +1061,129 @@ serve(avecLesCouts(async (req) => {
         colonnes.push(entry)
         parIdx.set(idx, entry)
       }
-      if (colonnes.length === 0) return reponse({ error: 'Aucune colonne OCR valide' }, 400)
+      const debutOcr = Date.now()
+      const colonnesPourIa = colonnes.slice(0, 10)
+      // AR V14 : Pré-résolution serveur 0 € via `pg_trgm` avant tout appel Gemini.
+      const stopwordsTrgm = new Set([
+        'chateau', 'domaine', 'domaines', 'clos', 'maison', 'vin', 'vins', 'wine', 'wines',
+        'grand', 'grands', 'cru', 'premier', 'appellation', 'controlee', 'protegee',
+        'aop', 'aoc', 'igp', 'doc', 'docg', 'rouge', 'blanc', 'rose', 'red', 'white',
+        'cuvee', 'reserve', 'selection', 'brut', 'sec', 'france', 'les', 'des', 'une',
+        'saint', 'sainte', 'vieilles', 'vignes', 'estate', 'bottled', 'famille',
+      ])
+      const normTrgm = (s: unknown) =>
+        String(s ?? '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim()
+      const jetonsDistinctifsTrgm = (s: unknown) =>
+        normTrgm(s)
+          .split(' ')
+          .filter((t) => t.length >= 4 && !stopwordsTrgm.has(t) && !/^\d+$/.test(t))
+      const couleurCompatible = (indice: string | undefined, typeDb: unknown): boolean => {
+        if (!indice) return true
+        const c = normTrgm(indice)
+        const t = normTrgm(typeDb)
+        if (!c || !t) return true
+        if ((c === 'white' && t === 'red') || (c === 'red' && t === 'white')) return false
+        if ((c === 'white' && t === 'rose') || (c === 'red' && t === 'sparkling')) return false
+        return true
+      }
+
+      const vinsDb: any[] = []
+      const colonnesRestantes: ColonneOcr[] = []
+      let deviseDb: string | null = null
+      const lookupsTrgm = await Promise.allSettled(
+        colonnesPourIa.map(async (col) => {
+          const { data, error } = await supabase.rpc('rechercher_vins_rayon_par_texte', {
+            p_requete: col.t,
+            p_limit: 3,
+          })
+          if (error || !Array.isArray(data) || data.length === 0) return { col, hit: null }
+          const top = data[0]
+          const scoreTop = Number(top?.score_similarite ?? 0)
+          const scoreSecond = data[1] ? Number(data[1]?.score_similarite ?? 0) : 0
+          const margeOk = !data[1] || (scoreTop - scoreSecond) >= 0.08
+          const jetonsOcr = new Set(jetonsDistinctifsTrgm(col.t))
+          const jetonsCand = jetonsDistinctifsTrgm(`${top?.producteur ?? ''} ${top?.nom ?? ''}`)
+          const aJetonCommun = jetonsCand.some((t) => jetonsOcr.has(t))
+          const couleurOk = couleurCompatible(col.col, top?.type_vin)
+          if (scoreTop >= 0.58 && margeOk && aJetonCommun && couleurOk) {
+            return { col, hit: top }
+          }
+          return { col, hit: null }
+        }),
+      )
+      for (const r of lookupsTrgm) {
+        if (r.status !== 'fulfilled') continue
+        const { col, hit } = r.value
+        if (!hit) {
+          colonnesRestantes.push(col)
+          continue
+        }
+        const dev = typeof hit.devise === 'string' && /^[A-Z]{3}$/.test(hit.devise.trim())
+          ? hit.devise.trim()
+          : null
+        if (!deviseDb && dev) deviseDb = dev
+        const mRaw = hit.metriques && typeof hit.metriques === 'object' ? hit.metriques : {}
+        const typeVin = String(hit.type_vin ?? 'red').toLowerCase()
+        const blancOuBulles = typeVin === 'white' || typeVin === 'sparkling'
+        vinsDb.push({
+          id: crypto.randomUUID(),
+          name: String(hit.nom ?? '').trim(),
+          producer: String(hit.producteur ?? '').trim(),
+          vintage: col.y ?? (Number.isInteger(hit.millesime) ? hit.millesime : null),
+          wine_type: typeVin,
+          appellation: hit.appellation ?? null,
+          region: hit.region ?? null,
+          country: hit.pays ?? null,
+          grapes: Array.isArray(hit.cepages) ? hit.cepages : [],
+          bottle_price: col.p ?? (typeof hit.prix_median === 'number' ? hit.prix_median : null),
+          bottle_ml: 750,
+          glass_prices: [],
+          metrics: {
+            tannins: blancOuBulles ? 0 : (Number(mRaw.tannins) || 5),
+            acidity: Number(mRaw.acidity) || 5,
+            body: Number(mRaw.body) || 5,
+            fruit: Number(mRaw.fruit) || 5,
+            oak: Number(mRaw.oak) || 3,
+            minerality: Number(mRaw.minerality) || 5,
+            butteriness: Number(mRaw.butteriness) || 0,
+            sweetness: Number(mRaw.sweetness) || 1,
+          },
+          tags: [],
+          sommelier_comment: '',
+          food_pairings: [],
+          is_gem: false,
+          gem_reason: null,
+          is_deal: false,
+          deal_reason: null,
+          estimated_retail_price: null,
+          ...(hit.est_mdd === true ? { is_private_label: true } : {}),
+          cle_vin: hit.cle_vin,
+          ...(typeof hit.prix_median === 'number' ? { prix_constate_median: hit.prix_median } : {}),
+          ...(typeof hit.prix_min === 'number' ? { prix_constate_min: hit.prix_min } : {}),
+          ...(typeof hit.nb_observations === 'number' ? { nb_observations_comm: hit.nb_observations } : {}),
+          source: 'db_trgm',
+          box_2d: [col.bb[0], col.bb[1], col.bb[2], col.bb[3]],
+          photo_index: 0,
+        })
+      }
+
+      // 0 appel Gemini, 0 € si toutes les colonnes ont été identifiées avec certitude par `pg_trgm` !
+      if (colonnesRestantes.length === 0 && vinsDb.length > 0) {
+        return reponse({
+          currency: deviseDb,
+          wines: vinsDb,
+          unresolved_indices: [],
+          modele: 'pg_trgm',
+          duree_ms: Date.now() - debutOcr,
+          couts: [],
+        })
+      }
+
       const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_carte') : null
       if (quotaAtteint) return quotaAtteint
 
@@ -1073,8 +1195,9 @@ serve(avecLesCouts(async (req) => {
         ? { modele: rOcr.modele, reflexion: typeof rOcr.reflexion === 'string' ? rOcr.reflexion : 'minimal' }
         : { modele: 'flash-lite', reflexion: 'minimal' }
       const langueOcr = langueDe(languageCode)
+      const ciblesIa = colonnesRestantes.length > 0 ? colonnesRestantes : colonnesPourIa
       const colsCompact = JSON.stringify(
-        colonnes.slice(0, 10).map((c) => ({
+        ciblesIa.map((c) => ({
           i: c.i,
           t: c.t,
           ...(c.y !== undefined ? { y: c.y } : {}),
@@ -1082,7 +1205,6 @@ serve(avecLesCouts(async (req) => {
           ...(c.col ? { col: c.col } : {}),
         })),
       )
-      const debutOcr = Date.now()
       const appel = await appelerGemini(apiKey, reglageOcr, (niveau) => ({
         contents: [{ role: 'user', parts: [{ text: consigneRayonArOcr(colsCompact) }] }],
         generationConfig: {
@@ -1097,9 +1219,9 @@ serve(avecLesCouts(async (req) => {
 
       const resultat = lireJson(texteDeLaReponse(appel.data) || '{}')
       const rawVins = Array.isArray(resultat?.v) ? resultat.v : []
-      const deviseOcr = typeof resultat?.c === 'string' && /^[A-Z]{3}$/.test(resultat.c.trim())
+      const deviseOcr = (typeof resultat?.c === 'string' && /^[A-Z]{3}$/.test(resultat.c.trim())
         ? resultat.c.trim()
-        : null
+        : null) ?? deviseDb
       const deplie = deplier({ c: deviseOcr, v: rawVins }, langueOcr, [])
       const vinsAvecBoite = (Array.isArray(deplie.wines) ? deplie.wines : []).map((w: any, k: number) => {
         const srcIdx = Number(rawVins[k]?.i)
@@ -1121,7 +1243,7 @@ serve(avecLesCouts(async (req) => {
 
       return reponse({
         currency: deviseOcr,
-        wines: vinsEnrichis,
+        wines: [...vinsDb, ...vinsEnrichis],
         unresolved_indices: Array.from(new Set(unresolved)),
         modele: appel.modele,
         duree_ms: Date.now() - debutOcr,

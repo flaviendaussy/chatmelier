@@ -36,6 +36,7 @@ class LoupeArRayonOverlay extends StatefulWidget {
   final bool analyseEnCours;
   final bool plafondAtteint;
   final bool reseauLent;
+  final bool memoireLocaleActive;
   final bool modeHalo;
   final int zonesAnalysees;
   final FiltreLoupeAr filtre;
@@ -83,6 +84,7 @@ class LoupeArRayonOverlay extends StatefulWidget {
     required this.analyseEnCours,
     required this.plafondAtteint,
     required this.reseauLent,
+    this.memoireLocaleActive = false,
     this.modeHalo = false,
     required this.zonesAnalysees,
     required this.filtre,
@@ -853,8 +855,11 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
-                      tr('Réseau lent en magasin — toucher pour passer en mode Photo',
-                          'Slow store network — tap to switch to Photo mode'),
+                      widget.memoireLocaleActive
+                          ? tr('Mémoire locale active · toucher pour mode Photo',
+                              'Local memory active · tap for Photo mode')
+                          : tr('Réseau lent en magasin — toucher pour passer en mode Photo',
+                              'Slow store network — tap to switch to Photo mode'),
                       style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
                     ),
                   ),

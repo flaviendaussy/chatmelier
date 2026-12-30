@@ -14,6 +14,7 @@ class ContourBouteilleDetecte {
   final double labelYmin;
   final double labelYmax;
   final double confiance;
+  final bool estNeural;
 
   const ContourBouteilleDetecte({
     required this.xmin,
@@ -23,6 +24,7 @@ class ContourBouteilleDetecte {
     required this.labelYmin,
     required this.labelYmax,
     required this.confiance,
+    this.estNeural = false,
   });
 
   double get largeur => (xmax - xmin).clamp(0.01, 1.0);

@@ -59,6 +59,10 @@ android {
         resValues = true
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String?
@@ -97,6 +101,7 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
 }
 
 gradle.taskGraph.whenReady {

@@ -30,3 +30,7 @@
 
 # Play Core (deferred components not used)
 -dontwarn com.google.android.play.core.**
+
+# LiteRT / TensorFlow Lite (détecteur bouteilles AR)
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

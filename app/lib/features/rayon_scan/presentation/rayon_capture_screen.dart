@@ -892,6 +892,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 5),
+              persist: false,
               content: Text(tr(
                 'Session AR envoyée ({taille} Mo)',
                 'AR session uploaded ({taille} MB)',

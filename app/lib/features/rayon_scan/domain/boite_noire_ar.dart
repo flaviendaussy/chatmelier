@@ -324,6 +324,7 @@ class BoiteNoireAr {
     int? nbVins,
     int? bytesEnvoyes,
     String? erreur,
+    String? voie,
     List<Map<String, dynamic>>? vinsBruts,
     List<BoiteBouteille>? masques,
     Uint8List? jpegEnvoye,
@@ -346,6 +347,7 @@ class BoiteNoireAr {
       if (nbVins != null) 'nb_vins': nbVins,
       if (bytesEnvoyes != null) 'bytes_envoyes': bytesEnvoyes,
       if (erreur != null) 'erreur': erreur,
+      if (voie != null) 'voie': voie,
       if (vinsBruts != null) 'vins': vinsBruts,
       if (masques != null && masques.isNotEmpty)
         'masques': [

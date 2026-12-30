@@ -541,11 +541,12 @@ function langueDe(code: unknown): Langue {
 // L'ardoise d'un bar à vins (V2.3 · J4) : même lecture que la carte, mais les prix d'une
 // ardoise sont le plus souvent au verre, et l'écriture à la main.
 // Le rayon d'un supermarché ou caviste (V1/V2) et sa variante rapide Loupe AR live (V3).
-type Mode = 'carte' | 'ardoise' | 'rayon' | 'rayon_ar'
+type Mode = 'carte' | 'ardoise' | 'rayon' | 'rayon_ar' | 'rayon_ar_ocr'
 
 function modeDe(v: unknown): Mode {
   const s = String(v ?? '').toLowerCase()
   if (s === 'ardoise') return 'ardoise'
+  if (s === 'rayon_ar_ocr') return 'rayon_ar_ocr'
   if (s === 'rayon_ar') return 'rayon_ar'
   if (s === 'rayon') return 'rayon'
   return 'carte'
@@ -639,6 +640,24 @@ Return STRICTLY compact JSON (ALWAYS emit "c" FIRST before "v"):
    "m": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness] ints 0..10}
 ], "u": [[ymin, xmin, ymax, xmax], ...]}
 Include "u" ONLY for visible bottles whose label is unreadable/glared/partially hidden (omit "u" if none). Never invent a wine or price.`
+}
+
+function consigneRayonArOcr(colonnesJson: string): string {
+  return `You are Chatmelier, an expert sommelier identifying wine bottles from on-device OCR text extracted per bottle column on a supermarket shelf.
+Input columns (JSON): ${colonnesJson}
+Each entry has: "i" (column index), "t" (raw OCR text from the label), optional "y" (4-digit year), optional "p" (shelf price), optional "col" (color clue).
+RULES:
+- Ignore beers, ciders, sodas, spirits, food tags, or unreadable noise (omit them from both "v" and "un").
+- NEVER invent or substitute a famous producer (e.g. Tempier, Pibarnon) if the OCR text does not support it. NEVER guess a vintage absent from the OCR text.
+- If a column clearly looks like wine text but is too fragmented/cursive/ambiguous to identify reliably, put its integer index "i" in "un" (do NOT guess it in "v").
+- For every identifiable wine column, emit one object in "v" referencing its exact "i". Omit optional keys if null/empty.
+Return STRICTLY compact JSON:
+{"c": ISO 4217 currency if detectable ("EUR","GBP","USD","CHF"), "v": [
+  {"i": int, "n": wine name, "p": producer, "y": vintage int, "t": "r"|"w"|"p"|"s"|"d"|"f",
+   "a": appellation, "rg": French region, "co": French country, "g": [grapes],
+   "b": price number, "mdd": 1 if store own-brand,
+   "m": [tannins, acidity, body, fruit, oak, minerality, butteriness, sweetness] ints 0..10}
+], "un": [int indices of ambiguous wine columns]}`
 }
 
 function consigne(langue: Langue, mode: Mode = 'carte', lieux: string[] = []): string {
@@ -1013,6 +1032,106 @@ serve(avecLesCouts(async (req) => {
     const { imageBase64, imagesBase64, languageCode = 'fr' } = body
     const mode = modeDe(body.mode)
     const lieux = lieuxProches(body.lieux_proches)
+
+    // Mode OCR-First texte-only (~600 octets, zéro image JPEG) pour la Loupe AR sur 4G intérieure faible.
+    if (mode === 'rayon_ar_ocr') {
+      const brutes = Array.isArray(body.colonnes) ? body.colonnes : []
+      type ColonneOcr = { i: number; t: string; y?: number; p?: number; col?: string; bb: [number, number, number, number] }
+      const colonnes: ColonneOcr[] = []
+      const parIdx = new Map<number, ColonneOcr>()
+      for (const raw of brutes.slice(0, 12)) {
+        if (!raw || typeof raw !== 'object') continue
+        const idx = Number((raw as any).i)
+        const txt = String((raw as any).t ?? '').trim().slice(0, 300)
+        const bbRaw = (raw as any).bb
+        if (!Number.isInteger(idx) || txt.length < 2 || !Array.isArray(bbRaw) || bbRaw.length !== 4) continue
+        const nums = bbRaw.map((x: unknown) => Math.max(0, Math.min(1, Number(x))))
+        if (nums.some((n: number) => !Number.isFinite(n))) continue
+        const y = Number((raw as any).y)
+        const p = Number((raw as any).p)
+        const colStr = typeof (raw as any).col === 'string' && (raw as any).col.trim() ? String((raw as any).col).trim().slice(0, 12) : undefined
+        const entry: ColonneOcr = {
+          i: idx,
+          t: txt,
+          ...(Number.isInteger(y) && y >= 1950 && y <= 2029 ? { y } : {}),
+          ...(Number.isFinite(p) && p >= 2 && p <= 5000 ? { p } : {}),
+          ...(colStr ? { col: colStr } : {}),
+          bb: [nums[0], nums[1], nums[2], nums[3]],
+        }
+        colonnes.push(entry)
+        parIdx.set(idx, entry)
+      }
+      if (colonnes.length === 0) return reponse({ error: 'Aucune colonne OCR valide' }, 400)
+      const quotaAtteint = personne ? await compterAuQuota(supabase, 'scan_carte') : null
+      if (quotaAtteint) return quotaAtteint
+
+      const apiKey = Deno.env.get('GEMINI_API_KEY')
+      if (!apiKey) return reponse({ error: 'erreur_serveur' }, 503)
+
+      const rOcr = config.modeles_ia?.scan_rayon_ar
+      const reglageOcr: Reglage = rOcr && typeof rOcr.modele === 'string'
+        ? { modele: rOcr.modele, reflexion: typeof rOcr.reflexion === 'string' ? rOcr.reflexion : 'minimal' }
+        : { modele: 'flash-lite', reflexion: 'minimal' }
+      const langueOcr = langueDe(languageCode)
+      const colsCompact = JSON.stringify(
+        colonnes.slice(0, 10).map((c) => ({
+          i: c.i,
+          t: c.t,
+          ...(c.y !== undefined ? { y: c.y } : {}),
+          ...(c.p !== undefined ? { p: c.p } : {}),
+          ...(c.col ? { col: c.col } : {}),
+        })),
+      )
+      const debutOcr = Date.now()
+      const appel = await appelerGemini(apiKey, reglageOcr, (niveau) => ({
+        contents: [{ role: 'user', parts: [{ text: consigneRayonArOcr(colsCompact) }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+          maxOutputTokens: 1600,
+          ...(niveau ? { thinkingConfig: { thinkingLevel: niveau } } : {}),
+        },
+      }), 12_000, (data) => {
+        try { lireJson(texteDeLaReponse(data)); return true } catch { return false }
+      })
+
+      const resultat = lireJson(texteDeLaReponse(appel.data) || '{}')
+      const rawVins = Array.isArray(resultat?.v) ? resultat.v : []
+      const deviseOcr = typeof resultat?.c === 'string' && /^[A-Z]{3}$/.test(resultat.c.trim())
+        ? resultat.c.trim()
+        : null
+      const deplie = deplier({ c: deviseOcr, v: rawVins }, langueOcr, [])
+      const vinsAvecBoite = (Array.isArray(deplie.wines) ? deplie.wines : []).map((w: any, k: number) => {
+        const srcIdx = Number(rawVins[k]?.i)
+        const col = Number.isInteger(srcIdx) ? parIdx.get(srcIdx) : undefined
+        if (!col) return null
+        return {
+          ...w,
+          vintage: w.vintage ?? col.y ?? null,
+          bottle_price: w.bottle_price ?? col.p ?? null,
+          box_2d: [col.bb[0], col.bb[1], col.bb[2], col.bb[3]],
+          photo_index: 0,
+        }
+      }).filter((w: any) => w !== null)
+      const vinsEnrichis = await enrichirEtMemoriserRayon(vinsAvecBoite, deviseOcr)
+      const unresolved = (Array.isArray(resultat?.un) ? resultat.un : [])
+        .map((x: unknown) => Number(x))
+        .filter((n: number) => Number.isInteger(n) && parIdx.has(n))
+        .slice(0, 6)
+
+      return reponse({
+        currency: deviseOcr,
+        wines: vinsEnrichis,
+        unresolved_indices: Array.from(new Set(unresolved)),
+        modele: appel.modele,
+        duree_ms: Date.now() - debutOcr,
+        couts: [{
+          fonction: 'rayon_ar_ocr',
+          modele: appel.modele,
+          usageMetadata: appel.data.usageMetadata ?? null,
+        }],
+      })
+    }
 
     const { parts: imageParts, refus: imageRefusee } = imagesPourGemini(
       Array.isArray(imagesBase64) && imagesBase64.length > 0 ? imagesBase64 : [imageBase64], 6)

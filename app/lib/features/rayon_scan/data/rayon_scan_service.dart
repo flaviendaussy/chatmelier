@@ -22,6 +22,7 @@ import '../../auth/data/ai_cost_tracker_service.dart';
 import '../../menu_scan/domain/menu_flagging_engine.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../domain/empreinte_etiquette.dart';
+import '../domain/moteur_reconnaissance_locale_ar.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tuileur_photo_rayon.dart';
 import 'cache_collectif_rayon.dart';
@@ -105,6 +106,16 @@ class RayonScanService {
   final FonctionsIa _ia;
   final SupabaseClient? _client;
   final CacheCollectifRayon? _cacheCollectif;
+  http.Client? _httpPersistant;
+
+  http.Client _obtenirHttpPersistant() => _httpPersistant ??= http.Client();
+
+  void _reinitialiserHttpPersistant() {
+    try {
+      _httpPersistant?.close();
+    } catch (_) {}
+    _httpPersistant = null;
+  }
 
   /// Enregistre les octets d'aperçu en mémoire pour le web ou un essai sans disque.
   static final Map<String, Uint8List> _apercusMemoire = {};
@@ -923,6 +934,107 @@ class RayonScanService {
     );
   }
 
+  /// Voie OCR-First ultra-légère (`mode: 'rayon_ar_ocr'`, ~600 octets texte-only, zéro JPEG) :
+  /// identifie les bouteilles à partir du texte déjà extrait sur l'appareil par ML Kit / Apple Vision.
+  /// Réutilise le client HTTP persistant (`keep-alive`) et échoue vite (`7 s`).
+  Future<({List<BouteilleEnRayon> bouteilles, List<int> indicesNonResolus, String? devise, int dureeMs})>
+      analyserZoneArParOcr({
+    required List<({int index, ColonneOcrBouteille colonne})> colonnes,
+    String languageCode = 'fr',
+  }) async {
+    if (colonnes.isEmpty) {
+      return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
+    }
+    if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
+    final client = _client;
+    if (client == null) {
+      return (bouteilles: const <BouteilleEnRayon>[], indicesNonResolus: const <int>[], devise: null, dureeMs: 0);
+    }
+
+    final payloadCols = [
+      for (final c in colonnes)
+        {
+          'i': c.index,
+          't': c.colonne.texte.length > 260 ? c.colonne.texte.substring(0, 260) : c.colonne.texte,
+          if (c.colonne.millesime != null) 'y': c.colonne.millesime,
+          if (c.colonne.prixLu != null) 'p': c.colonne.prixLu,
+          if (c.colonne.couleurIndice != null) 'col': c.colonne.couleurIndice,
+          'bb': [
+            c.colonne.boite.ymin,
+            c.colonne.boite.xmin,
+            c.colonne.boite.ymax,
+            c.colonne.boite.xmax,
+          ],
+        },
+    ];
+    final corps = jsonEncode({
+      'mode': 'rayon_ar_ocr',
+      'languageCode': languageCode,
+      'colonnes': payloadCols,
+    });
+
+    final uri = Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu');
+    final token = client.auth.currentSession?.accessToken;
+    final debut = DateTime.now();
+    try {
+      final transport = _obtenirHttpPersistant();
+      final rep = await transport
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': AppConstants.supabaseAnonKey,
+              if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+            },
+            body: corps,
+          )
+          .timeout(const Duration(seconds: 7));
+      final dureeMs = DateTime.now().difference(debut).inMilliseconds;
+      if (rep.statusCode == 429) {
+        final j = _jsonOuNull(rep.body);
+        throw LimiteIaAtteinte(
+          limite: (j?['limite'] as num?)?.toInt() ?? 0,
+          anonyme: j?['anonyme'] == true,
+        );
+      }
+      if (rep.statusCode != 200) {
+        throw http.ClientException('OCR cloud HTTP ${rep.statusCode}');
+      }
+      final donnees = _jsonOuNull(rep.body);
+      if (donnees == null) {
+        throw http.ClientException('OCR cloud JSON invalide');
+      }
+      unawaited(Future.wait(
+        AiCostTrackerService().enregistrerCoutsServeur(donnees, client.auth.currentUser?.id),
+      ));
+      final devise = ScannedMenu.normaliserDevise(donnees['currency']);
+      final bruts = (donnees['wines'] as List?) ?? const [];
+      final parsees = [
+        for (final b in parserBouteillesServeur(bruts, devise: devise))
+          _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
+      ];
+      final unRaw = (donnees['unresolved_indices'] as List?) ?? const [];
+      final nonResolus = [
+        for (final u in unRaw)
+          if (u is num) u.toInt(),
+      ];
+      AppLogger.info(
+        'RAYON_OCR',
+        'OCR-First (${donnees['modele'] ?? '?'}) : ${parsees.length} vin(s), ${nonResolus.length} ambigu(s) • ${corps.length} o • ${dureeMs}ms',
+      );
+      return (
+        bouteilles: parsees,
+        indicesNonResolus: nonResolus,
+        devise: devise,
+        dureeMs: dureeMs,
+      );
+    } catch (e) {
+      if (e is LimiteIaAtteinte || e is ErreurDite) rethrow;
+      _reinitialiserHttpPersistant();
+      rethrow;
+    }
+  }
+
   /// Streaming SSE bouteille par bouteille en mode Loupe AR (`mode: 'rayon_ar'`, `stream: true`) :
   /// chaque bouteille est émise dès que Gemini finit son objet JSON (~1,0–1,6 s pour la 1re bulle !),
   /// avec repli automatique transparent sur [analyserZoneAr] si le SSE n'est pas disponible.
@@ -953,7 +1065,7 @@ class RayonScanService {
 
     final uri = Uri.parse('${AppConstants.supabaseUrl}/functions/v1/scan-menu');
     final token = client.auth.currentSession?.accessToken;
-    final transport = http.Client();
+    final transport = _obtenirHttpPersistant();
     var aEmis = false;
     var reponseNonSse = false;
     var nbVinsEmis = 0;
@@ -1087,6 +1199,7 @@ class RayonScanService {
         return;
       }
       if (!reponseNonSse) {
+        _reinitialiserHttpPersistant();
         // Ne jamais relancer un second appel de 35 s sur timeout / coupure 4G (gel de 65 s en magasin).
         AppLogger.info('RAYON_AR_SSE', 'Arrêt rapide flux AR : $e');
         throw ErreurDite(tr('Réseau trop lent ou instable pour la Loupe AR.',
@@ -1103,8 +1216,6 @@ class RayonScanService {
         yield EvenementZoneAr(bouteille: b, devise: res.devise, dureeMs: res.dureeMs);
       }
       yield EvenementZoneAr(masques: res.masques, devise: res.devise, dureeMs: res.dureeMs, termine: true);
-    } finally {
-      transport.close();
     }
   }
 

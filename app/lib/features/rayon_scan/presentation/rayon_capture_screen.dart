@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/providers/auth_provider.dart';
+import '../../../shared/services/fonctions_ia.dart' show LimiteIaAtteinte;
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/currency_helper.dart';
 import '../../../shared/utils/langue.dart';
@@ -135,6 +136,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   TrameCameraBrute? _derniereTrameAr;
   DateTime _derniereMajTrameAr = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _dernierEssaiOcrAr = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _dernieresLignesOcrArLe = DateTime.fromMillisecondsSinceEpoch(0);
   bool _ocrEnCours = false;
   List<LigneOcrAr> _dernieresLignesOcrAr = const <LigneOcrAr>[];
   DateTime _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
@@ -536,6 +538,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
             swOcr.stop();
             if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
             _dernieresLignesOcrAr = lignes;
+            _dernieresLignesOcrArLe = DateTime.now();
             if (lignes.isEmpty) {
               _boiteNoire.noterOcrLocal(nbLignes: 0, dureeMs: swOcr.elapsedMilliseconds, nbMatchs: 0);
               return;
@@ -787,10 +790,322 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     final captureId = _trackerAr.demarrerCaptureZone();
     setState(() => _analyseZoneArEnCours = true);
 
+    final trameBase = trameInstant ?? _derniereTrameAr;
+    final lang = mounted ? Localizations.localeOf(context).languageCode : 'fr';
+    final vinsRecus = <Map<String, dynamic>>[];
+    final bouteillesRecues = <BouteilleEnRayon>[];
+    var dernierMs = 0;
+
+    void integrerVinRecu(BouteilleEnRayon brut, int ms, {bool appliquerGardeOcr = false, List<LigneOcrAr> lignesOcr = const []}) {
+      final contexteCave = ref.read(cellarContextProvider).valueOrNull ?? const ContexteDeCave();
+      final cacheLocal = ref.read(cacheCollectifRayonProvider);
+      final verifiee = (appliquerGardeOcr && lignesOcr.isNotEmpty)
+          ? MoteurReconnaissanceLocaleAr.corrigerHallucinationIa(
+              brut,
+              lignesOcr,
+              contexteCave: contexteCave,
+              entreesCache: cacheLocal.entreesFiables,
+            )
+          : brut;
+      final enrichieCache = cacheLocal.enrichirLocalementParCle(verifiee);
+      final enrichies = _enrichirLocalement([enrichieCache], devise: _deviseAr);
+      if (enrichies.isEmpty) return;
+      final b = enrichies.first;
+      if (b.envie != null) {
+        HapticFeedback.heavyImpact();
+      } else if (vinsRecus.isEmpty) {
+        HapticFeedback.lightImpact();
+      }
+      bouteillesRecues.add(b);
+      vinsRecus.add({
+        'n': b.vin.name,
+        if (b.vin.producer.isNotEmpty) 'p': b.vin.producer,
+        if (b.vin.wineType.isNotEmpty) 'ty': b.vin.wineType,
+        if (b.vin.vintage != null) 'm': b.vin.vintage,
+        if (b.vin.bottlePrice != null) 'pr': b.vin.bottlePrice,
+        if ((b.vin.devise ?? '').isNotEmpty) 'cu': b.vin.devise,
+        'ms': ms,
+        if (b.boite != null) 'bb': [b.boite!.ymin, b.boite!.xmin, b.boite!.ymax, b.boite!.xmax],
+      });
+      _boiteNoire.noterVinFlux(captureId: captureId, bouteille: b, dureeMs: ms);
+      _trackerAr.integrerVinEnFlux(captureId, b);
+      _etatAr = EtatSuiviAr(
+        suiviValide: _etatAr.suiviValide,
+        inliers: _etatAr.inliers,
+        zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+        estStable: false,
+        progressionStabilite: 0,
+        nettete: _etatAr.nettete,
+        ancres: _trackerAr.ancres,
+        contoursDetectes: _trackerAr.derniersContours,
+        nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+      );
+    }
+
+    // ── V13 Passe A : OCR local rapide (~25 ms) pour la voie OCR-First (~600 octets texte-only) ──
+    var lignesOcrA = _dernieresLignesOcrAr;
+    if (!kIsWeb &&
+        (lignesOcrA.isEmpty ||
+            DateTime.now().difference(_dernieresLignesOcrArLe).inMilliseconds >= 450) &&
+        trameBase != null) {
+      try {
+        final trameOcrA = TrameCameraBrute(
+          largeur: trameBase.largeur,
+          hauteur: trameBase.hauteur,
+          estBgra: trameBase.estBgra,
+          rotationDegres: trameBase.rotationDegres,
+          plan0: trameBase.plan0,
+          bytesPerRow0: trameBase.bytesPerRow0,
+          plan1: trameBase.plan1,
+          bytesPerRow1: trameBase.bytesPerRow1,
+          pixelStride1: trameBase.pixelStride1,
+          plan2: trameBase.plan2,
+          bytesPerRow2: trameBase.bytesPerRow2,
+          pixelStride2: trameBase.pixelStride2,
+          dimensionMax: 640,
+          qualiteJpeg: 70,
+        );
+        final jpgA = await EncodeurTrameCamera.encoderJpegEnArrierePlan(trameOcrA);
+        if (jpgA != null && jpgA.isNotEmpty) {
+          final lues = await ref.read(ocrArServiceProvider).reconnaitreTexte(jpgA);
+          if (lues.isNotEmpty) {
+            lignesOcrA = lues;
+            if (mounted) {
+              _dernieresLignesOcrAr = lues;
+              _dernieresLignesOcrArLe = DateTime.now();
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // ── V13 Passe B : Envoi OCR-First texte-only (~600 octets, ~0,5 s, zéro JPEG sur 4G faible) ──
+    final colonnesBrutes = lignesOcrA.isEmpty
+        ? const <ColonneOcrBouteille>[]
+        : MoteurReconnaissanceLocaleAr.regrouperLignesParBouteille(lignesOcrA, _trackerAr.derniersContours);
+    final colonnesCloud = MoteurReconnaissanceLocaleAr.preparerColonnesPourOcrCloud(
+      colonnes: colonnesBrutes,
+      ancresExistantes: _trackerAr.ancres,
+    );
+    var ocrTimeoutReseau = false;
+    List<int> indicesNonResolus = const [];
+
+    if (!kIsWeb && colonnesCloud.isNotEmpty) {
+      final tailleApprox = colonnesCloud.fold<int>(64, (s, c) => s + c.colonne.texte.length + 52);
+      _boiteNoire.noterScanIa(
+        captureId: captureId,
+        phase: 'envoi',
+        voie: 'ocr_texte',
+        bytesEnvoyes: tailleApprox,
+        zoom: _zoomCourant,
+      );
+      try {
+        final repOcr = await ref.read(rayonScanServiceProvider).analyserZoneArParOcr(
+              colonnes: colonnesCloud,
+              languageCode: lang,
+            );
+        if (!mounted) return;
+        dernierMs = repOcr.dureeMs;
+        if (repOcr.devise != null) {
+          _deviseAr ??= repOcr.devise;
+          _trackerAr.appliquerDeviseManquante(_deviseAr!);
+        }
+        for (final b in repOcr.bouteilles) {
+          integrerVinRecu(b, repOcr.dureeMs);
+        }
+        indicesNonResolus = repOcr.indicesNonResolus;
+
+        // Succès complet OCR-First : finalisation instantanée sans jamais uploader de photo !
+        if (repOcr.bouteilles.isNotEmpty && indicesNonResolus.isEmpty) {
+          _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length);
+          _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
+          if (trameBase != null) {
+            unawaited(EncodeurTrameCamera.encoderJpegEnArrierePlan(trameBase).then((jpg) {
+              if (jpg != null && jpg.isNotEmpty && mounted) {
+                _dernierClicheAr = jpg;
+                _bandeDernierClicheAr = null;
+                unawaited(ref.read(rayonScanServiceProvider).uploaderEmpreintesArEnArrierePlan(
+                      jpg,
+                      bouteillesRecues,
+                    ));
+              }
+            }).catchError((_) {}));
+          }
+          _boiteNoire.noterScanIa(
+            captureId: captureId,
+            phase: 'fin',
+            voie: 'ocr_texte',
+            dureeMs: repOcr.dureeMs,
+            nbVins: vinsRecus.length,
+            vinsBruts: vinsRecus,
+          );
+          _etatAr = EtatSuiviAr(
+            suiviValide: _etatAr.suiviValide,
+            inliers: _etatAr.inliers,
+            zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+            estStable: false,
+            progressionStabilite: 0,
+            nettete: _etatAr.nettete,
+            ancres: _trackerAr.ancres,
+            contoursDetectes: _trackerAr.derniersContours,
+            nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+          );
+          setState(() {
+            _analyseZoneArEnCours = false;
+            _reseauLentAr = repOcr.dureeMs >= 5500;
+          });
+          return;
+        }
+      } on LimiteIaAtteinte catch (e) {
+        _trackerAr.annulerCaptureZone(captureId);
+        if (mounted) setState(() => _analyseZoneArEnCours = false);
+        AppLogger.warning('RAYON_AR', 'Quota IA atteint (OCR-First) : $e');
+        return;
+      } on TimeoutException {
+        ocrTimeoutReseau = true;
+      } catch (e) {
+        AppLogger.info('RAYON_AR', 'Repli depuis OCR-First : $e');
+      }
+    }
+
+    // ── V13 Passe C1 : Mini-Crop Collage chirurgical (~14–22 Ko) sur 1..3 bouteilles ambiguës ──
+    if (indicesNonResolus.isNotEmpty && trameBase != null && !ocrTimeoutReseau) {
+      final boitesAmbigues = <BoiteBouteille>[
+        for (final idx in indicesNonResolus.take(3))
+          if (colonnesCloud.any((c) => c.index == idx))
+            colonnesCloud.firstWhere((c) => c.index == idx).colonne.boite,
+      ];
+      if (boitesAmbigues.isNotEmpty) {
+        final collage = await EncodeurTrameCamera.encoderVignettesCollageEnArrierePlan(
+          trameBase,
+          boitesAmbigues,
+        );
+        if (collage != null && collage.jpeg.isNotEmpty && mounted) {
+          _boiteNoire.noterScanIa(
+            captureId: captureId,
+            phase: 'envoi',
+            voie: 'vision_collage',
+            bytesEnvoyes: collage.jpeg.length,
+            jpegEnvoye: collage.jpeg,
+            zoom: _zoomCourant,
+          );
+          try {
+            final completerC = Completer<void>();
+            _fluxZoneArSub?.cancel();
+            _fluxZoneArSub = ref
+                .read(rayonScanServiceProvider)
+                .analyserZoneArEnFlux(
+                  rawBytes: collage.jpeg,
+                  languageCode: lang,
+                  dejaRedimensionne: true,
+                )
+                .listen(
+              (evt) {
+                if (!mounted) return;
+                dernierMs = evt.dureeMs;
+                if (evt.devise != null) {
+                  _deviseAr ??= evt.devise;
+                  _trackerAr.appliquerDeviseManquante(_deviseAr!);
+                }
+                if (evt.bouteille?.boite != null) {
+                  final bx = evt.bouteille!.boite!;
+                  final cx = (bx.xmin + bx.xmax) * 0.5;
+                  final tranche = collage.tranches.firstWhere(
+                    (tr) => cx >= tr.sx0 && cx <= tr.sx1,
+                    orElse: () => collage.tranches.first,
+                  );
+                  final spanX = (tranche.sx1 - tranche.sx0).clamp(0.05, 1.0);
+                  final ox = tranche.origine;
+                  final reprojected = BoiteBouteille(
+                    ymin: (ox.ymin + bx.ymin.clamp(0.0, 1.0) * (ox.ymax - ox.ymin)).clamp(0.0, 1.0),
+                    xmin: (ox.xmin + ((bx.xmin - tranche.sx0) / spanX).clamp(0.0, 1.0) * (ox.xmax - ox.xmin)).clamp(0.0, 1.0),
+                    ymax: (ox.ymin + bx.ymax.clamp(0.0, 1.0) * (ox.ymax - ox.ymin)).clamp(0.0, 1.0),
+                    xmax: (ox.xmin + ((bx.xmax - tranche.sx0) / spanX).clamp(0.0, 1.0) * (ox.xmax - ox.xmin)).clamp(0.0, 1.0),
+                  );
+                  integrerVinRecu(evt.bouteille!.copyWith(boite: reprojected), evt.dureeMs);
+                }
+                if (evt.termine) {
+                  _trackerAr.finaliserCaptureFlux(
+                    captureId,
+                    masques: evt.masques,
+                    nbVinsRecus: vinsRecus.length,
+                  );
+                  _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
+                  _boiteNoire.noterScanIa(
+                    captureId: captureId,
+                    phase: 'fin',
+                    voie: 'vision_collage',
+                    dureeMs: evt.dureeMs,
+                    nbVins: vinsRecus.length,
+                    vinsBruts: vinsRecus,
+                    masques: evt.masques,
+                  );
+                  _etatAr = EtatSuiviAr(
+                    suiviValide: _etatAr.suiviValide,
+                    inliers: _etatAr.inliers,
+                    zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
+                    estStable: false,
+                    progressionStabilite: 0,
+                    nettete: _etatAr.nettete,
+                    ancres: _trackerAr.ancres,
+                    contoursDetectes: _trackerAr.derniersContours,
+                    nbBouteillesNonAncrees: _trackerAr.nbBouteillesNonAncrees,
+                  );
+                  setState(() {
+                    _analyseZoneArEnCours = false;
+                    if (evt.dureeMs >= 5500) {
+                      _reseauLentAr = true;
+                    } else if (evt.dureeMs < 4500) {
+                      _reseauLentAr = false;
+                    }
+                  });
+                  if (!completerC.isCompleted) completerC.complete();
+                }
+              },
+              onError: (_) {
+                if (!completerC.isCompleted) completerC.complete();
+              },
+              onDone: () {
+                if (!completerC.isCompleted) completerC.complete();
+              },
+            );
+            await completerC.future;
+            if (mounted && !_analyseZoneArEnCours) return;
+          } catch (_) {}
+        }
+      }
+    }
+
+    // Si OCR-First a déjà résolu au moins 1 vin (et le collage a échoué ou timeout), on termine proprement.
+    if (bouteillesRecues.isNotEmpty) {
+      _trackerAr.finaliserCaptureFlux(captureId, nbVinsRecus: vinsRecus.length);
+      _prochainEssaiReseauAr = DateTime.fromMillisecondsSinceEpoch(0);
+      if (mounted) {
+        setState(() {
+          _analyseZoneArEnCours = false;
+          _reseauLentAr = ocrTimeoutReseau || dernierMs >= 5500;
+        });
+      }
+      return;
+    }
+
+    if (ocrTimeoutReseau) {
+      _trackerAr.annulerCaptureZone(captureId);
+      _prochainEssaiReseauAr = DateTime.now().add(const Duration(seconds: 2));
+      _boiteNoire.noterScanIa(captureId: captureId, phase: 'erreur', voie: 'ocr_texte', erreur: 'timeout');
+      if (mounted) {
+        setState(() {
+          _analyseZoneArEnCours = false;
+          _reseauLentAr = true;
+        });
+      }
+      return;
+    }
+
+    // ── V13 Passe C2 : Repli complet Vision SSE (800/640 px, timeouts 9 s / 7 s / 16 s) ──
     Uint8List? bytes;
     var dejaRedimensionne = false;
-    final trameBase = trameInstant ?? _derniereTrameAr;
-    // Recadrage vertical intelligent autour des rangées détectées (+50 % netteté utile dans 1 tuile 760 px !)
+    // Recadrage vertical intelligent autour des rangées détectées (+50 % netteté utile !)
     final bandeActive = DetecteurContoursBouteilles.calculerRecadrageVerticalActif(_trackerAr.derniersContours);
     final dimCible = _reseauLentAr
         ? EncodeurTrameCamera.dimensionMaxArReseauLent
@@ -878,16 +1193,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _boiteNoire.noterScanIa(
       captureId: captureId,
       phase: 'envoi',
+      voie: 'vision_sse',
       bytesEnvoyes: bytes.length,
       jpegEnvoye: bytes,
       bande: bandeEnvoyee,
       zoom: _zoomCourant,
     );
-
-    final lang = mounted ? Localizations.localeOf(context).languageCode : 'fr';
-    final vinsRecus = <Map<String, dynamic>>[];
-    final bouteillesRecues = <BouteilleEnRayon>[];
-    var dernierMs = 0;
 
     // V11 : OCR natif lancé en parallèle de Gemini (~25 ms vs ~1 500 ms) comme garde-fou anti-hallucination.
     var lignesOcrCapture = _dernieresLignesOcrAr;
@@ -1002,6 +1313,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               _boiteNoire.noterScanIa(
                 captureId: captureId,
                 phase: 'fin',
+                voie: 'vision_sse',
                 dureeMs: evt.dureeMs,
                 nbVins: vinsRecus.length,
                 vinsBruts: vinsRecus,

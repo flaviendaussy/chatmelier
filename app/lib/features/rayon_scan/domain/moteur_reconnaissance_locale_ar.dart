@@ -106,11 +106,71 @@ class MoteurReconnaissanceLocaleAr {
   };
 
   static final RegExp _horsAlphaNum = RegExp(r'[^a-z0-9]+');
+  static final RegExp _lettresSeules = RegExp(r'[a-zA-ZÀ-ÿ]');
   static final RegExp _regexMillesime = RegExp(r'\b(19[5-9]\d|20[0-2]\d)\b');
   static final RegExp _regexPrix = RegExp(
     r'(?:(€|£|\$|chf)\s*(\d{1,3}(?:[.,]\d{1,2})?))|(?:(\d{1,3}(?:[.,]\d{1,2})?)\s*(€|£|\$|chf))',
     caseSensitive: false,
   );
+
+  // Index inversés paresseux pour une résolution locale < 1 ms même sur un grand catalogue embarqué.
+  static Map<String, List<int>>? _indexDomainesParJeton;
+  static Map<String, List<int>>? _indexCuveesParJeton;
+
+  static void _assurerIndex() {
+    if (_indexDomainesParJeton != null && _indexCuveesParJeton != null) return;
+    final domIdx = <String, List<int>>{};
+    const doms = FichesDomainesResolver.tousDomaines;
+    for (var i = 0; i < doms.length; i++) {
+      final vus = <String>{};
+      for (final al in doms[i].alias) {
+        for (final t in _jetonsDistinctifs(al)) {
+          if (vus.add(t)) domIdx.putIfAbsent(t, () => []).add(i);
+        }
+      }
+    }
+    final cuvIdx = <String, List<int>>{};
+    const cuvs = FichesCuveesResolver.toutesCuvees;
+    for (var i = 0; i < cuvs.length; i++) {
+      final vus = <String>{};
+      for (final al in cuvs[i].alias) {
+        for (final t in _jetonsDistinctifs(al)) {
+          if (vus.add(t)) cuvIdx.putIfAbsent(t, () => []).add(i);
+        }
+      }
+    }
+    _indexDomainesParJeton = domIdx;
+    _indexCuveesParJeton = cuvIdx;
+  }
+
+  /// Sélectionne et priorise les colonnes OCR non encore ancrées pour l'envoi ultra-léger
+  /// OCR-First (~600 octets) vers `scan-menu` (`mode: 'rayon_ar_ocr'`).
+  static List<({int index, ColonneOcrBouteille colonne})> preparerColonnesPourOcrCloud({
+    required List<ColonneOcrBouteille> colonnes,
+    required List<AncreBouteilleAr> ancresExistantes,
+    int maxColonnes = 10,
+  }) {
+    if (colonnes.isEmpty) return const [];
+    final eligibles = <ColonneOcrBouteille>[];
+    for (final col in colonnes) {
+      final nbLettres = _lettresSeules.allMatches(col.texte).length;
+      if (nbLettres < 4) continue;
+      final cx = col.boite.xmin + col.boite.largeur * 0.5;
+      final cy = col.boite.ymin + col.boite.hauteur * 0.45;
+      final dejaAncree = ancresExistantes.any(
+        (a) => (a.centre.dx - cx).abs() <= 0.065 && (a.centre.dy - cy).abs() <= 0.14,
+      );
+      if (dejaAncree) continue;
+      eligibles.add(col);
+    }
+    eligibles.sort((a, b) {
+      final da = ((a.boite.xmin + a.boite.largeur * 0.5) - 0.5).abs();
+      final db = ((b.boite.xmin + b.boite.largeur * 0.5) - 0.5).abs();
+      return da.compareTo(db);
+    });
+    final gardees = eligibles.take(maxColonnes).toList();
+    return [for (var i = 0; i < gardees.length; i++) (index: i, colonne: gardees[i])];
+  }
 
   static String _norm(String? s) =>
       s == null || s.isEmpty ? '' : sansAccents(s).toLowerCase().replaceAll(_horsAlphaNum, ' ').trim();
@@ -549,9 +609,16 @@ class MoteurReconnaissanceLocaleAr {
     }
     if (best != null) return best;
 
-    // Niveau 3a : Grandes cuvées / parcellaires vérifiés (avec respect strict de `requisDomaine`)
+    // Niveau 3a : Grandes cuvées / parcellaires vérifiés (avec respect strict de `requisDomaine`, indexé)
+    _assurerIndex();
     final appFiche = CarnetTerroirResolver.trouverFiche(nom: texteBrut);
-    for (final c in FichesCuveesResolver.toutesCuvees) {
+    final cuvIndices = <int>{};
+    for (final t in jetonsOcr) {
+      final liste = _indexCuveesParJeton![t];
+      if (liste != null) cuvIndices.addAll(liste);
+    }
+    for (final ci in cuvIndices) {
+      final c = FichesCuveesResolver.toutesCuvees[ci];
       if (c.requisDomaine.isNotEmpty) {
         final okDom = c.requisDomaine.any((r) {
           final rn = _norm(r);
@@ -582,12 +649,18 @@ class MoteurReconnaissanceLocaleAr {
       }
     }
 
-    // Niveau 3b : Domaines embarqués vérifiés (alias ≥ 6 car. ou ≥ 2 mots, jamais une simple appellation seule)
+    // Niveau 3b : Domaines embarqués vérifiés (indexé par jeton distinctif, jamais une simple appellation seule)
     String? bestDomNom;
     String? bestDomRegion;
     String? bestDomPays;
     var bestDomLen = 0;
-    for (final d in FichesDomainesResolver.tousDomaines) {
+    final domIndices = <int>{};
+    for (final t in jetonsOcr) {
+      final liste = _indexDomainesParJeton![t];
+      if (liste != null) domIndices.addAll(liste);
+    }
+    for (final di in domIndices) {
+      final d = FichesDomainesResolver.tousDomaines[di];
       for (final al in d.alias) {
         final an = _norm(al);
         if (an.isEmpty) continue;

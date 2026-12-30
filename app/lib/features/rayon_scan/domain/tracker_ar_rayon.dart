@@ -1168,25 +1168,36 @@ class TrackerArRayon {
           promoLot: bSerree.promoLot ?? ancien.bouteille.promoLot,
         );
       }
+      final memeCapture = captureId != 0 && ancien.zoneId == captureId;
+      final garderBoiteAncienne =
+          memeCapture && (ancien.centre.dx - 0.5).abs() <= (cand.centre.dx - 0.5).abs();
       final estEncoreCache = depuisCache && ancien.depuisCache;
       final snapDx = cand.centre.dx - ancien.centre.dx;
       final snapDy = cand.centre.dy - ancien.centre.dy;
       _ancres[idxExistant] = AncreBouteilleAr(
         bouteille: garde,
-        ymin: cand.ymin,
-        xmin: cand.xmin,
-        ymax: cand.ymax,
-        xmax: cand.xmax,
+        ymin: garderBoiteAncienne ? ancien.ymin : cand.ymin,
+        xmin: garderBoiteAncienne ? ancien.xmin : cand.xmin,
+        ymax: garderBoiteAncienne ? ancien.ymax : cand.ymax,
+        xmax: garderBoiteAncienne ? ancien.xmax : cand.xmax,
         zoneId: captureId != 0 ? captureId : ancien.zoneId,
-        templateLabel: tpl ?? ancien.templateLabel,
+        templateLabel: garderBoiteAncienne
+            ? (ancien.templateLabel ?? tpl)
+            : (tpl ?? ancien.templateLabel),
         depuisCache: estEncoreCache,
       );
-      // Recalage global de dérive : si un vin déjà connu d'une zone précédente est relu
+      // Recalage global de dérive : si un vin FIABLE déjà connu d'une zone précédente est relu
       // avec une vraie dérive de scène (≥ 14 % d'écran, ex. dérive verticale du gyro sur la table),
       // on recale d'un coup toutes les autres ancres de cette ancienne zone sur la vraie rangée !
+      // Ne jamais recaler sur un nom générique seul (« Malbec », « Rioja »…) qui peut matcher une autre étagère.
       final normSnap = math.sqrt(snapDx * snapDx + snapDy * snapDy);
+      final identiteRecalageFiable = EmpreinteEtiquette.estIdentiteFiable(
+        nom: garde.vin.name,
+        producteur: garde.vin.producer,
+      );
       if (captureId != 0 &&
           ancien.zoneId != captureId &&
+          identiteRecalageFiable &&
           _capturesRecalees.add(captureId) &&
           normSnap >= 0.14 &&
           snapDx.abs() <= 0.55 &&
@@ -1204,10 +1215,16 @@ class TrackerArRayon {
           }
         }
       }
-      // Supprime tout autre doublon résiduel du même vin dans la scène.
+      // Supprime tout autre doublon résiduel du même vin dans la scène
+      // (dans la même capture, uniquement si c'est strictement le même facing).
       for (var i = _ancres.length - 1; i >= 0; i--) {
         if (i == idxExistant) continue;
-        if (_memeIdentiteVin(_ancres[i].bouteille, garde)) {
+        final autre = _ancres[i];
+        final memeCap = captureId != 0 && autre.zoneId == captureId;
+        final estDoublon = memeCap
+            ? _memeIdentiteStricteFacing(autre.bouteille, garde)
+            : _memeIdentiteVin(autre.bouteille, garde);
+        if (estDoublon) {
           _ancres.removeAt(i);
         }
       }
@@ -1610,13 +1627,41 @@ class TrackerArRayon {
     return union > 0 ? inter / union : 0.0;
   }
 
+  static bool _memeIdentiteStricteFacing(BouteilleEnRayon a, BouteilleEnRayon b) {
+    if (a.vin.vintage != null && b.vin.vintage != null && a.vin.vintage != b.vin.vintage) {
+      return false;
+    }
+    if (a.vin.wineType.isNotEmpty &&
+        b.vin.wineType.isNotEmpty &&
+        a.vin.wineType.toLowerCase() != b.vin.wineType.toLowerCase()) {
+      return false;
+    }
+    String norm(String s) => sansAccents(s)
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+    final nomA = norm(a.vin.name);
+    final nomB = norm(b.vin.name);
+    if (nomA.isEmpty || nomA != nomB) return false;
+    return norm(a.vin.producer) == norm(b.vin.producer);
+  }
+
   static bool _memeAncre(AncreBouteilleAr a, AncreBouteilleAr b) {
     final dx = (a.centre.dx - b.centre.dx).abs();
     final dy = (a.centre.dy - b.centre.dy).abs();
     final iou = _iouAncres(a, b);
-    // Même capture IA : ne jamais fusionner deux bouteilles voisines ni deux « Bandol » distincts côte à côte.
+    // Même capture IA : déduplique les facings strictement identiques côte à côte (supermarché)
+    // sans jamais fusionner deux producteurs distincts (ex. deux Bandol voisins).
     if (a.zoneId == b.zoneId && a.zoneId != 0) {
-      return iou >= 0.55;
+      if (iou >= 0.55) return true;
+      if (_memeIdentiteStricteFacing(a.bouteille, b.bouteille)) {
+        final generique = !EmpreinteEtiquette.estIdentiteFiable(
+          nom: a.bouteille.vin.name,
+          producteur: a.bouteille.vin.producer,
+        );
+        if (dy <= 0.14 || generique) return true;
+      }
+      return false;
     }
     // Captures différentes : seuil spatial resserré + IoU + identité vin normalisée anti-rangée fantôme.
     final seuilDx = math.min(0.055, 0.45 * math.min(a.largeur, b.largeur));

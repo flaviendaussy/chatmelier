@@ -63,8 +63,12 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
   - Sessions privées **hors dépôt public** dans `~/Documents/Chatmelier/ar_sessions/` ; `bench_ar.py` (`run`, `audit`, `export-dataset`) refuse tout chemin à l'intérieur du dépôt.
   - **Récupération autonome Storage :** `tool/ar_bench/pull_ar_sessions.py` (lit `~/.chatmelier/ar_storage.env` hors dépôt, chmod 600 ; options `--init`, `--list`, `--audit`, `--purge-days`, `--delete-after-pull`).
   - **Score agrégé (7 sessions dont la 1re vraie session iPhone V3 `chatmelier_ar_debug_2026-12-30T17-56-22`) :**
-    - Agrégat : `rescan_err 10.221%` (p95 `12.854%`), `IoU 0.092`, `dup 10.869%`, `hors-champ 11.37%`, `gigue 0.216%`, `inliers 5.571`, `suivi valide 75.543%`, `bloated 0`, `fovSpan 0.38`.
-    - Session iPhone V3 seule (`616` trames, `2247` gyro, `45 s`) : `ancres live<=19 -> replay=7`, **`dup=74.51%`**, **`rescan_err=45.94%`**, `ocr=89 passes (44 lig, 0 hits, maxNeur=24)`, `slam=0`, `evict=[balayage_obsolete:13, template_perdu:8]`, `blq=[analyse:45%, instable:36%, backoff:19%, pret:1%]`.
+    - Avant V21 (sur `68de5fe`) : `dup 10.869%` (iPhone **`74.51%`**), `hors-champ 11.37%`, `rescan_err 10.221%` (iPhone `45.94%`), `inliers 5.571`, `suivi valide 75.543%`.
+    - **Après V21 (mesuré sur banc AR 7 sessions, 0 régression Android) :** `dup` **`0.224%`** (**✅ iPhone `74.51% → 0.0%`**), `hors-champ` **`6.779%`** (**`-40%`**), `rescan_err 10.511%` (p95 `12.837%`, iPhone `47.97%`), `IoU 0.092`, `gigue 0.216%`, `inliers 5.571`, `suivi valide 75.543%`, `bloated 0`, `fovSpan 0.38`.
+- **Correctifs AR V21 (sur `master`, pas encore embarqués dans le build `+131` — à inclure dans `+132`) :**
+  1. **Déduplication des facings supermarché (`tracker_ar_rayon.dart`) :** ajout de `_memeIdentiteStricteFacing` (même nom/producteur/couleur/millésime normalisés) ; dans `_memeAncre` pour une même capture, fusionne les facings strictement identiques (sans jamais fusionner deux producteurs distincts comme deux Bandol voisins) et garde la boîte du facing le plus proche de `x = 0.5`.
+  2. **Garde recalage global sur génériques (`tracker_ar_rayon.dart`) :** le recalage global de dérive (`snapDx, snapDy` appliqué aux voisines d'une ancienne zone) exige désormais `EmpreinteEtiquette.estIdentiteFiable(nom, producteur)` — un `Malbec`/`Rioja` seul ne téléporte plus les autres ancres hors écran.
+  - Tests ajoutés : `app/test/features/rayon_scan/v21_facings_et_recalage_test.dart` (`152/152` tests `rayon_scan/` verts, `flutter analyze` 0 issue).
 - **Correctifs AR V20 (`1.39.1+131`) issus de l'analyse réelle iPhone V3 :**
   1. **Quota dédié `scan_rayon_ar` (`150/j` compte, `10/j` anonyme)** dans `20261230200000_quota_ar_et_hygiene_catalogue.sql` + `scan-menu/index.ts` (`rayon_ar` et `rayon_ar_ocr` consommaient `scan_carte` = 12/j ; `public.est_admin()` exempte les admins).
   2. **Verrou anti-spam `LimiteIaAtteinte`** dans `rayon_capture_screen.dart` (`_quotaArAtteint` + helper `_signalerQuotaArAtteint` + `SnackBar` unique `persist: false` + coupe Passe B / Passe C1 collage / Passe C2 SSE).
@@ -101,14 +105,13 @@ et **AR V20 (`1.39.1+131` : correctifs issus de la 1re vraie session iPhone V3 +
 
 ## 3. Priorités immédiates pour la suite
 
-1. **Réduire `dup` (`74.51%`) et `rescan_err` (`45.94%`) sur la vraie session iPhone V3 (`chatmelier_ar_debug_2026-12-30T17-56-22`) :**
-   - C'est la priorité n°1 : le banc `bench_ar.py run` reproduit maintenant ce cas réel en boucle locale (sans attendre un nouvel enregistrement).
-   - Investiguer pourquoi l'iPhone accumule `dup=74.51%`, `evict=[balayage_obsolete:13, template_perdu:8]` et `slam=0` malgré 616 trames / 2247 gyro / 24 boîtes neurales.
+1. **Livrer AR V21 dans `1.39.1+132` puis investiguer `rescan_err` / `hors-champ` (`6.779%`) :**
+   - `dup` est déjà tombé à **`0.0%`** sur la vraie session iPhone V3 (`0.224%` agrégé, `hors-champ -40%`).
+   - Prochain axe de recherche sur `chatmelier_ar_debug_2026-12-30T17-56-22` : isoler dans `banc_ar_replay_test.dart` la part de `rescan_err` (`47.97%`) due aux **multi-facings de noms génériques** vs vraie dérive optique, et comprendre `evict=[balayage_obsolete:13, template_perdu:8]` / `slam=0` (seuil `zncc` sur iOS ?).
 2. **Valider les builds `1.39.1+131` (Android + iPhone TestFlight) et la migration `20261230200000` + `scan-menu` :**
-   - Vérifier que les runs GitHub Actions `supabase-deploy.yml`, `ios.yml` (`macos-26`) et `android.yml` passent au vert.
-   - Vérifier en base `app_config.quotas_ia` (`scan_rayon_ar: {compte: 150, anonyme: 10}`) et la purge des lignes génériques/coquilles.
+   - Vérifier que les runs GitHub Actions `ios.yml` (`52833411919`, `macos-26`) et `android.yml` (`52833416324`) passent au vert (`supabase-deploy.yml` `52833406929` est déjà **`success`** : `scan_rayon_ar` = `150/10`, `23` lignes bruitées purgées, `total_catalogue` = `11 453`).
    - Sur le prochain zip iPhone post-`+131`, vérifier la hausse des lignes OCR (`minimumTextHeight = 0.012`), le passage `cache_local_taille` de `80` à `2500`, le poids du zip (~4–6 Mo) et l'absence de `429`.
-3. **Utiliser `tool/ar_bench/pull_ar_sessions.py`** (après init unique de `~/.chatmelier/ar_storage.env` hors dépôt) pour tirer et purger les futurs zips (`--list`, `--audit`, `--purge-days 14`).
+3. **Utiliser `tool/ar_bench/pull_ar_sessions.py`** (déjà configuré et testé avec clé `sb_secret_...` dans `~/.chatmelier/ar_storage.env` hors dépôt !) pour tirer et purger les futurs zips (`--list`, `--audit`, `--purge-days 14`).
 4. **Décisions en attente de Flavien :**
    - Passer le dépôt `flaviendaussy/chatmelier` en privé *(vérifier avec lui l'impact coût des minutes macOS Actions pour `ios.yml`)* ;
    - Ouvrir le scan de rayon à d'autres testeurs (via la console admin `acces_fonctionnalites`, sans retirer la garde tant qu'il ne le demande pas) ;

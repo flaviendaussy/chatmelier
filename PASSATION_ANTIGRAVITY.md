@@ -1,85 +1,124 @@
-# Passation Antigravity → Prochain agent (26/12/2026)
+# Passation Antigravity → Claude (30/12/2026)
 
-Ce fichier fait le point exact sur l'état de **Chatmelier** au 26/12/2026 après la livraison des chantiers
-**Lot 3**, **Labo Rayon Supermarché V1 / V2 / V3 (interne admin uniquement)** et **Lot 4 (Carnet Terroir mondial sourcé)**.
+Ce fichier fait le point exact sur l'état de **Chatmelier** au **30/12/2026** après la livraison des chantiers
+**AR V11 → V17 (« Œil bionique », SLAM, Boîte Noire V3)**, **catalogue supermarchés massif (103 → 11 476 vins, Open Food Facts ODbL 1.0)**,
+**Mode Photo hybride 3 étages (V18)**, **stockage privé temporaire des zips AR (`ar-debug-sessions`)** et **déblocage TestFlight iPhone (`macos-26`)**.
 
 À lire en complément :
 1. `CLAUDE.md` : garde-fous, commandes GitHub Actions, règles base et sécurité.
 2. `VERSIONING_AND_RELEASE_RULES.md` et `CHANGELOG.md`.
-3. **Le dépôt `flaviendaussy/chatmelier` est encore PUBLIC** : jamais de secret, jamais d'identifiant utilisateur ou email en dur, jamais de donnée de production dans le code ou les journaux CI. *(Flavien souhaite passer le dépôt en privé plus tard — le garder en tête.)*
+3. **Le dépôt `flaviendaussy/chatmelier` est encore PUBLIC** : jamais de secret, jamais d'identifiant utilisateur ou email en dur, jamais de donnée privée de production dans le code, les docs ou les journaux CI. *(Flavien souhaite passer le dépôt en privé plus tard — le garder en tête.)*
 
 ---
 
-## 1. État exact des environnements (26/12/2026)
+## 1. État exact des environnements (30/12/2026)
 
-| Plateforme | Version | État |
-|---|---|---|
-| **Piste interne Android & TestFlight interne iOS** | **`1.34.0+112`** | Embarque confidentialité + Lot 3 + Lot 4 Carnet Terroir mondial + Labo Rayon V1/V2/V3 (verrouillé admin uniquement) |
-| **Testeurs externes** (tests fermés Android, TestFlight externe) | `1.28.1+105` | Rien promu sans l'accord explicite de Flavien (`gh workflow run promouvoir.yml -f build=112`) |
-| **Site officiel (`chatmelier.github.io`) & miroir GitHub Pages** | `1.32.1+110` | Non mis à jour automatiquement (commits poussés avec `[skip ci]`) — synchroniser le site officiel **avec** la promotion de l'app |
-| **Supabase (prod)** | À jour | Toutes migrations jusqu'à `20261226100000_envies_domaines_appellations.sql` appliquées (`51874659886`) ; `scan-menu`, `scan-label` et `taches-ia` redéployées avec `ancre_du_vin.js` 1945–2024 |
-| **App Store / Play Store production** | Jamais soumis | Uniquement sur demande explicite de Flavien |
+| Plateforme | Version | Commit / Run CI | État |
+|---|---|---|---|
+| **Android (piste interne Play Store)** | **`1.39.1+130`** | `197dd71` · run `52792265299` | **`success`** — AR V11→V17 + Mode Photo hybride V18 + crédit ODbL + upload auto zips `Rec` (`persist: false` sur le `SnackBar`) |
+| **iPhone (TestFlight interne)** | **`1.39.1+129`** | `1eaa403` · run `52771704549` (`macos-26`) | **`success`** — même périmètre complet (seul `persist: false` sur le `SnackBar` diffère avec Android `+130`) |
+| **Web (GitHub Pages)** | **`1.39.1+130`** | `197dd71` · run `52792266821` | **`success`** |
+| **Supabase (prod)** | À jour (115 migrations) | `1eaa403` · run `52771698146` | **`success`** — jusqu'à `20261230190000_bucket_ar_debug_sessions.sql` (`pgvector` HNSW + `pg_trgm` GIN actifs) |
+| **Testeurs externes / Site officiel / Store prod** | Non promus | — | Aucune promotion sans accord explicite de Flavien |
 
----
+**Numéro marketing :** garder **`1.39.1`** hors gros changement majeur (incrémenter uniquement `+build`, selon la consigne de Flavien).
 
-## 2. Ce qui a été bâti et validé le 25–26/12/2026
-
-### A. Lot 3 — « À découvrir », liste d'envies étendue & 698 domaines officiels
-- **Moteur local `RecommandationsPalais`** (0 € IA, honnêteté stricte : aucun pourcentage sous 3 dégustations notées par couleur, explications en texte reliées aux vins aimés, sélecteur de pays, pas de nouveau graphe — les courbes de goût restent l'unique graphe du palais).
-- **Liste d'envies étendue** (`vin` / `domaine` / `appellation`), migration `20261226100000_envies_domaines_appellations.sql` appliquée en production, reconnaissance automatique dans le scan de carte et le scan de rayon.
-- **698/698 domaines officiels reconnus** par leur nom officiel.
-
-### B. Laboratoire Rayon Supermarché / Caviste V1 + V2 + V3 (**strictement interne admin**)
-- **Verrouillage interne strict (`isAdminProvider` ← `profiles.is_admin` côté serveur)** :
-  - Portes masquées pour tous les non-admins dans `ce_soir_screen.dart` et `scan_screen.dart`.
-  - Garde de route `_GardeAdminRayon` dans `router.dart` sur `/scan/rayon` et `/scan/rayon/result`.
-  - Badge `INTERNE` sur les écrans de capture. Vérifié par `ce_soir_test.dart` (non-admin masqué / admin visible).
-- **`+0 ko` DEX** (zéro nouvelle dépendance native, réutilise `camera`, `image`, `sensors_plus`) pour rester sous le seuil Android de 10 Mo DEX (échéance Play Store 15/02/2027).
-- **V1 « Photo (1–3) »** :
-  - Tuilage parallèle multi-isolats (`Future.wait`, `TuileurPhotoRayon` bandes 1800 px chevauchantes).
-  - Prompt serveur compact `mode: 'rayon'` (`scan-menu/index.ts`, `gemini-3.8-flash`, `temperature: 0.1`, omission des champs nuls/vides) : mesuré sur vrai rayon Waitrose 5 étagères en **13,6 s** avec **61 détections, 30 prix, 22 promos, 11 MDD** (contre ~20–24 s avant).
-  - Écran `RayonAugmenteScreen` : enrichissement local mémoïsé (Palais V4, Apogée, Cave/Journal, Envies Lot 3, 698 domaines, Carnet Terroir, accords locaux synthétisés par `FoodPairingEngine`), **solveur anti-collision 2D déterministe** (`SolveurBullesRayon`) + filets de liaison + projecteur + micro-points sur toutes les bouteilles + **localisation animée par zoom** (`Localiser sur la photo`) + filtre couleur + recherche instantanée en mode Liste + écran d'analyse laser doré + contrôles caméra pro (torche, zoom optique `1×/1.5×/2×`, tap-to-focus).
-- **V2 « Balayage continu (5–10 s) »** :
-  - `DetecteurBalayageRayon` 100 % Dart pur (5 Hz, vitesse + netteté + barre de progression horizontale + flash doré & haptique à chaque section capturée `S1..S5`), ruban de sections panoramique et Top 5 unifié de l'allée avec repère d'étagère (`Section 2 · Milieu`).
-- **V3a « Loupe AR Live »** :
-  - `TrackerArRayon` 100 % Dart pur : gyroscope 50 Hz + 9 patchs NCC 15 Hz avec lissage doux sur corrections optiques + compensation exacte de latence `T(t_capture → t_reponse)` + cache spatial + plafond dur 6 zones/session.
-  - Mode serveur dédié `mode: 'rayon_ar'` sous **`gemini-3.8-flash`** (le test empirique sur `flash-lite` a révélé des erreurs de prix et d'hallucinations ; `flash` a livré **10/10 bouteilles et 10/10 prix exacts** ; surchargeable via `app_config.modeles_ia.scan_rayon_ar` sans redéploiement).
-  - `LoupeArRayonOverlay` 60 fps : crochets dorés + filets + bulles anti-collision 2D + couronne `#1` + cadre radar doré animé + filtres `Tout | Top | Promos | Envies` + mini-carte 1 tap + bouton **Figer l'écran** + bandeau bascule Photo si réseau lent (`≥ 9,5 s`).
-
-### C. Lot 4 — Carnet Terroir mondial sourcé (« une adresse par fait »)
-- **Historique de millésimes étendu dans `qualite_millesime.dart`** :
-  - **1945–2024** : Bordeaux (Rive Gauche, Rive Droite, Sauternes), Bourgogne rouge, Champagne, Porto Vintage, Piémont, Toscane (`1959–2024` pour Bourgogne blanc).
-  - **1970–2024** : Rhône Nord & Sud, Loire & Loire Doux, Alsace, Jura, Provence/Bandol, Rioja, Ribera del Duero, Moselle, Napa Valley, Barossa.
-  - `ancre_du_vin.js` recompilé (`582 Ko, 27 sources`) et déployé dans `scan-label` et `taches-ia`.
-- **257 chroniques météo & style sourcées sur 20 zones mondiales** (`chroniques_millesimes_{provence,bordeaux,bourgogne_champagne,rhone_loire_alsace_jura,italie,europe_monde}.dart`), **100 % avec `sourceUrl` vérifiée HTTP 200** (zéro lien Google Search).
-- **78 grandes cuvées & parcellaires emblématiques** (`fiches_cuvees_{bandol_provence,france_classiques,monde}.dart`) avec anti-homonymie stricte (`requisDomaine`) et lien officiel vérifié.
-- **`CarnetTerroirSheet._piedSource`** affiche désormais un lien officiel cliquable vérifié (`Icons.verified_outlined` + `launchUrl`) uniquement si `sourceUrl` https est présente (`Icons.menu_book_outlined` sinon).
-- **Traductions complètes ES & IT** : `12 069 / 12 069` chaînes (`0` manquante, `0` conversion hors `tr()`, tutoiement vérifié, zéro `bodega` hors noms propres en italien).
+**État live de la base rayons & stockage AR :**
+- `public.catalogue_rayons_communautaire` : **11 476 vins** (**9 235** codes-barres EAN-8/EAN-13 GS1 valides, **90** empreintes `vecteur_visuel` collectées dont +10 nouvelles le 30/12, table ~11 Mo / base ~70 Mo) :
+  - `openfoodfacts` : **9 218** (licence ODbL 1.0, FR/UK/EU/Monde)
+  - `terroir_chatmelier` : **1 442** (domaines & grandes cuvées embarqués)
+  - `communaute` : **806+** (best-sellers supermarchés FR/UK + backfill `public.wines` + vrais scans)
+- Bucket privé Supabase Storage **`ar-debug-sessions`** (`public: false`, limite 50 Mo, MIME `zip` uniquement, RLS propriétaire + admin, purge 14 j) : **1er zip déjà reçu en production le 30/12/2026 à 17h56 UTC**.
 
 ---
 
-## 3. Ce qui attend Flavien / la suite
+## 2. Ce qui a été bâti du 26 au 30/12/2026 (`+112` → `+130`)
 
-1. **Essayer la `1.34.0+112`** sur Android (piste interne) et iPhone (TestFlight) :
-   - Tester en conditions réelles devant un rayon les modes **Photo**, **Balayage** et **Loupe AR** (uniquement visibles avec son compte admin).
-   - Vérifier sur iPhone que l'inscription push après « Autoriser » écrit bien « Téléphone inscrit aux notifications ».
-   - Quand il valide, promouvoir la `112` aux testeurs (`gh workflow run promouvoir.yml -R flaviendaussy/chatmelier -f build=112`) et synchroniser le site officiel (`./build_and_sync_web.sh`) **en même temps** (pour la page de confidentialité).
-2. **Passer le dépôt `flaviendaussy/chatmelier` en privé** quand Flavien le décidera (attention : sur GitHub privé, les minutes macOS Actions pour `ios.yml` sont facturées au-delà du quota gratuit ; à vérifier avec lui avant de basculer).
-3. **Ouvrir le scan de rayon aux testeurs** uniquement quand Flavien le demandera (retirer `isAdminProvider` / `_GardeAdminRayon` et le badge `INTERNE`).
-4. **Petites améliorations toujours au backlog** (issues de `PASSATION_ANTIGRAVITY.md` du 25/12) :
-   - Indicatif téléphonique `phone_dial_code.dart` (rectangle France trop large pour Barcelone/Bruxelles/Genève/Turin).
-   - Durée de garde Vin Jaune (à sourcer avant d'ajuster).
-   - Prénoms encore écrits dans quelques logs (`gift_exit_sheet.dart`, `tasting_questionnaire_sheet.dart`, `taste_profile_service.dart`, `friends_repository.dart`) : demander à Flavien s'il veut les ôter ou les mentionner sur la page de confidentialité.
-   - `taste_evidence_sheet.dart` (quelques traces en français dans d'autres langues), alertes admin « | Capture: … », titre vin sans millésime `(NM (2026))`, import multi-vins sur une ligne, `correctionsDeLaCarteProvider`, `WineServiceAdvisor.detailedTip`.
-   - Étape 4 apogées (`./tool/feedback.sh --ecarts-apogees`) et captures des magasins (`~/Documents/Chatmelier/captures/outil`).
-   - Espace disque local (`/` proche de la saturation : demander avant de purger les caches).
+### A. Expérience & Console admin
+- **Bouton flottant Chat Sommelier** (design A2, police Cormorant) + correctif yeux/oreilles du chameau en thème clair.
+- **Journal de dégustation** : suppression possible d'une tuile dans la zone « À noter ».
+- **Droits par personne (`public.acces_fonctionnalites`)** : activation/retrait des fonctionnalités `scan_rayon` et `boite_noire_ar` depuis la console admin (helper SQL `public.peut_deposer_ar_debug()`).
+
+### B. Moteur AR V11 → V17 (« Œil bionique » + SLAM + Boîte Noire V3)
+- **Détecteurs neuronaux natifs embarqués (`0 €`, hors-ligne) :**
+  - Android : LiteRT `1.4.2` + `efficientdet_lite0.tflite` (~4,5 Mo en assets, ordre tenseurs `classes`/`scores` corrigé dans `882ccd0`).
+  - iOS : Apple `Vision` (`VNDetectRectanglesRequest`, zéro CocoaPods).
+- **Fusion native 1 seul décodage image `analyserTrameAr(bytes)`** :
+  - Android (`app/android/app/src/main/kotlin/com/chatmelier/chatmelier/MainActivity.kt`) : 1 `Bitmap` partagé entre EfficientDet-Lite0 et ML Kit en parallèle (`AtomicInteger(2)` + `AtomicReference`, jamais `@Volatile` sur variable locale Kotlin).
+  - iOS (`app/ios/Runner/AppDelegate.swift`) : 1 `CGImage` dans `VNImageRequestHandler.perform([rectRequest, textRequest])`.
+  - Pont Dart Web-safe (`detecteur_bouteilles_ar_service.dart`) avec repli transparent vers les 2 appels séparés.
+- **Suiveur & stabilité optique :**
+  - `SuiveurBoitesBouteillesAr` (ByteTrack 2 passes) + `TrackerArRayon` (gyro 50 Hz, **9 patchs NCC `3×3`** — ne pas passer en `4×3`, régression doublons mesurée sur banc AR).
+  - Horizon gravitaire (`integrerAccelerometre`) et **Visual SLAM loop closure** (`banque_images_cles_ar.dart`) avec garde anti-doublon (`!_suiviValide`, `zncc >= 0.82`, dérive `>= 0.08`, collision `IoU >= 0.30`).
+- **Voie OCR-First hybride (`scan-menu/index.ts`, `mode: 'rayon_ar_ocr'`) :**
+  - Pré-résolution serveur **`0 €`** via `pg_trgm` GIN (`idx_catalogue_rayons_trgm`, `rechercher_vins_rayon_par_texte`) + `pgvector` HNSW (`idx_catalogue_rayons_vecteur_hnsw`, `rechercher_vins_rayon_par_vecteur`).
+  - Repli mini-crops collage Gemini uniquement sur les colonnes non résolues.
+  - Pré-chauffe réseau TLS `keep-alive` (`prechaufferReseauAr()` via `OPTIONS`, timeout 4 s) à l'ouverture de la Loupe AR.
+- **Parser prix & promos sur bandeau d'étagère (`moteur_reconnaissance_locale_ar.dart`) :**
+  - Extraction `prixBarre`, `mentionPromo`, `promoLot` (`Was £14 / £10`, `Sparks`, `Clubcard`, `Nectar`, `-25%`, `2 for £18`, `3 pour 2`, jusqu'à `+0.24` Y sous la bouteille).
+  - Retire le segment de lot (`2 for £18`) avant d'extraire les prix unitaires pour éviter les faux prix barrés.
+- **Boîte Noire AR V3 (`BoiteNoireAr`, format 3) & banc de rejeu (`tool/ar_bench/bench_ar.py`) :**
+  - Enregistre `accel.bin`, `ocr_local` (`lignes` + `boites_neurales` rejouables), `blq`, `ev`, `slam_k`, `modele`, `nb_db_hits`, `eviction_ancre`.
+  - Sessions privées **hors dépôt public** dans `~/Documents/Chatmelier/ar_sessions/` ; `bench_ar.py` (`run`, `audit`, `export-dataset`) refuse tout chemin à l'intérieur du dépôt.
+  - Dernier score agrégé (6 sessions) : `rescan_err 4.268%`, `dup 0.262%`, `inliers 5.333`, `suivi valide 72.717%`, `bloated 0`, `fovSpan 0.38`.
+- **Upload automatique des zips `Rec` vers Supabase (`20261230190000_bucket_ar_debug_sessions.sql`) :**
+  - Dès l'arrêt de **Rec** dans `rayon_capture_screen.dart`, le `.zip` est envoyé dans `<user_id>/<fichier>.zip` du bucket privé `ar-debug-sessions` (timeout 30 s, `SnackBar` avec `persist: false` + action `Partager`).
+  - Repli automatique vers la feuille de partage native (`Share.shareXFiles`) si hors-ligne ou erreur.
+  - RPCs admin : `public.admin_lister_ar_debug_sessions()` et `public.admin_purger_ar_debug_expires(14)`.
+
+### C. Catalogue massif (103 → 11 476 vins) & Mode Photo hybride 3 étages (V18)
+- **Pré-peuplement FR/UK + backfill `public.wines`** (`20261230150000_prepeuplement_catalogue_rayons_supermarche.sql`, `103 → 643`).
+- **Import propre Open Food Facts (ODbL 1.0, zéro image, zéro scraping de sites de supermarchés)** :
+  - `tool/off_import/importer_vins_off.py` + `tool/off_import/test_importer_vins_off.py` (`7/7` tests verts).
+  - API Search-a-licious (`search.openfoodfacts.org/search`), validation clé GS1 EAN-8/EAN-13, filtres anti-bruit multilingues (FR/EN/DE/IT/ES/CH/BE : sans alcool, vinaigres, confitures, mirin, sangria, cubis, aromatisés, OCR prix cassés), déduction couleur/appellation/cépages/métriques.
+  - Migrations idempotentes : `20261230160000_import_vins_openfoodfacts_fr_uk.sql` (`+3 483`) et `20261230180000_import_vins_openfoodfacts_elargi_delta.sql` (`+5 742` delta).
+- **Best-sellers UK + Terroir Chatmelier + index GIN `pg_trgm`** :
+  - `tool/off_import/exporter_terroir_catalogue.py` → `20261230170000_catalogue_gin_uk_terroir.sql` (`+183` UK curatés, `+1 442` domaines/cuvées embarqués).
+  - `rechercher_vins_rayon_par_texte` utilise désormais `%` + `Bitmap Index Scan on idx_catalogue_rayons_trgm` (`~20,1 ms` à froid sur 11 466 lignes).
+  - `charger_catalogue_rayon_compact` priorise en **4 paliers** : `0` empreinte visuelle → `1` communauté / observés → `2` Open Food Facts → `3` `terroir_chatmelier` (déjà embarqué dans l'app mobile).
+- **Mode Photo hybride 3 étages (`V18`)** :
+  - `CacheCollectifRayon.chargerDisqueSiBesoin()` + `AnalyseurPhotoRayonLocal` (`analyseur_photo_rayon_local.dart`, pur Dart Web-safe).
+  - `RayonScanService.analyserPhotosEnFlux` :
+    1. **Étage 1 (Offline instantané, `< 0,6 s`, `0 €`)** : détecteur natif + OCR + cache local 2 500 vins sur chaque bande 1536 px.
+    2. **Étage 2 (Serveur `pg_trgm` + `pgvector`, `0 €`)** : résout les colonnes inconnues sur 11 476 vins.
+    3. **Étage 3 (Gemini SSE ciblé)** : saute toute bande prudemment couverte à 100 % (`>= 4` détections, `0` inconnue) ; vrai repli hors-ligne (`rayon_bandeau_hors_ligne` dans `RayonAugmenteScreen`) si le réseau coupe.
+  - Mention légale *Open Food Facts (licence ODbL 1.0 — world.openfoodfacts.org)* ajoutée dans les CGU (`profile_screen.dart` + ES/IT).
+  - Tests dédiés : `v17_prechauffe_fusion_prix_test.dart` et `v18_photo_hybride_offline_test.dart` (**151/151** tests rayon + ES/IT verts).
 
 ---
 
-## 4. Règles essentielles à conserver
+## 3. Priorités immédiates pour la suite
 
-- **Commandes `gh`** : toujours passer `-R flaviendaussy/chatmelier` (3 remotes configurés).
-- **`flutter` PATH** : `export PATH=~/snap/flutter/common/flutter/bin:$PATH`.
-- **Jamais `dart format`** sur un fichier existant ; jamais deux `flutter test` en parallèle dans `app/`.
-- **Jamais libérer un `TextEditingController` juste après `await showModalBottomSheet/showDialog`** (utiliser un `StatefulWidget` dédié ; contrôlé par `dialogues_liberes_a_la_fermeture_test.dart`).
-- **Toute modification de `wine_world/` ou `qualite_millesime.dart`** exige `python3 tool/reference/compiler_ancre.py` + redéploiement de `scan-label,taches-ia`.
+1. **Télécharger et analyser le 1er zip AR reçu dans `ar-debug-sessions`** (30/12 à 17h56 UTC, et tout nouveau zip déposé depuis) :
+   - Lister via `SELECT * FROM public.admin_lister_ar_debug_sessions();` (en contexte admin / Dashboard Supabase).
+   - Télécharger dans `~/Documents/Chatmelier/ar_sessions/` (**hors dépôt public !**).
+   - Lancer `python3 tool/ar_bench/bench_ar.py audit` et `python3 tool/ar_bench/bench_ar.py run`.
+   - Comparer en réel **iOS Apple Vision** vs **Android EfficientDet-Lite0** pour corriger les défauts concrets constatés.
+2. **Suivre les retours terrain sur Android `+130` et TestFlight `+129`** : vitesse du Mode Photo hybride, part des hits local / `pg_trgm` / Gemini dans les logs `RAYON_PHOTO_HYBRIDE` et `RAYON_AR`, précision des prix/promos bandeau.
+3. **Purger périodiquement le bucket temporaire** `ar-debug-sessions` (`SELECT public.admin_purger_ar_debug_expires(14);`).
+4. **Décisions en attente de Flavien :**
+   - Passer le dépôt `flaviendaussy/chatmelier` en privé *(vérifier avec lui l'impact coût des minutes macOS Actions pour `ios.yml`)* ;
+   - Ouvrir le scan de rayon à d'autres testeurs (via la console admin `acces_fonctionnalites`, sans retirer la garde tant qu'il ne le demande pas) ;
+   - Promotion vers les testeurs externes (`promouvoir.yml`) + synchronisation du site officiel (`./build_and_sync_web.sh`) ;
+   - Petit backlog restant : `phone_dial_code.dart`, garde Vin Jaune, quelques prénoms dans des logs, `taste_evidence_sheet.dart`, espace disque local.
+
+---
+
+## 4. Pièges & règles critiques à respecter
+
+- **`app/l10n_catalogues/--stat.json`** : fichier non suivi parasite — **NE JAMAIS commiter**.
+- **`ios.yml` (`xcode-27` saturé)** : 6 échecs d'affilée avec `The job was not acquired by Runner of type hosted`. Tant que l'échéance Apple SDK iOS 27 (**avril 2027**) n'est pas arrivée, lancer avec :
+  `gh workflow run ios.yml -R flaviendaussy/chatmelier -f envoyer=true -f runner=macos-26` (repli `macos-15` disponible).
+- **`android.yml`** : toujours passer `-f piste=internal -f statut=completed`.
+- **`supabase-deploy.yml`** : **ne se déclenche pas sur push** — toujours lancer manuellement :
+  `gh workflow run supabase-deploy.yml -R flaviendaussy/chatmelier -f dry_run=false -f migrations=true -f fonctions=`.
+- **Tests garde-fous CI :**
+  - `bandeaux_qui_se_ferment_test.dart` exige `persist: false` sur tout `SnackBar` contenant une `action:`.
+  - `catalogue_es_test.dart` / `catalogue_it_test.dart` + `python3 tool/langues/convertir.py --essai` exigent les traductions ES/IT (tutoiement) de chaque `tr()` / `trSi()` / `Phrase()` ajoutée (`catalogue_{es,it}.g.dart` + `app/l10n_catalogues/{es,it}.json`).
+  - `python3 tool/verifier_droits_des_tables.py` contrôle les **115 migrations**.
+- **Gradle local vs CI :** le JDK 21 local fait échouer `./gradlew` sur `:file_picker` ; la CI Android utilise JDK 17 et passe au vert.
+- **Conventions :**
+  - `export PATH=~/snap/flutter/common/flutter/bin:$PATH`
+  - Toujours passer `-R flaviendaussy/chatmelier` à `gh`.
+  - Jamais `dart format` sur fichiers existants ; jamais deux commandes `flutter` en parallèle dans `app/`.
+  - Toute modification de `wine_world/` ou `qualite_millesime.dart` exige `python3 tool/reference/compiler_ancre.py` + redéploiement de `scan-label,taches-ia`.

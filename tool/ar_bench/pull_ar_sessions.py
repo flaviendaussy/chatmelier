@@ -4,7 +4,7 @@
 Bucket privé : ``ar-debug-sessions``.
 Aucun secret n'est stocké dans le dépôt : les identifiants sont lus depuis
 ``~/.chatmelier/ar_storage.env`` (chmod 600) ou les variables d'environnement
-``SUPABASE_URL`` / ``SUPABASE_SERVICE_ROLE_KEY``.
+``SUPABASE_URL`` / ``SUPABASE_SECRET_KEY`` (ou ``SUPABASE_SERVICE_ROLE_KEY``).
 
 Exemples :
   python3 tool/ar_bench/pull_ar_sessions.py --init
@@ -63,14 +63,16 @@ def _lire_identifiants() -> tuple[str, str]:
     fichier = _charger_env(ENV_FILE)
     url = (os.environ.get("SUPABASE_URL") or fichier.get("SUPABASE_URL") or "").rstrip("/")
     cle = (
-        os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        os.environ.get("SUPABASE_SECRET_KEY")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or fichier.get("SUPABASE_SECRET_KEY")
         or fichier.get("SUPABASE_SERVICE_ROLE_KEY")
         or ""
     ).strip()
     if not url or not cle:
         print(
             f"Identifiants manquants ({ENV_FILE} ou variables SUPABASE_URL / "
-            "SUPABASE_SERVICE_ROLE_KEY).\n"
+            "SUPABASE_SECRET_KEY).\n"
             "Lance `python3 tool/ar_bench/pull_ar_sessions.py --init` pour les instructions.",
             file=sys.stderr,
         )
@@ -84,10 +86,11 @@ def _req(
     cle: str,
     payload: dict[str, Any] | None = None,
 ) -> bytes:
-    headers = {
-        "Authorization": f"Bearer {cle}",
-        "apikey": cle,
-    }
+    headers = {"apikey": cle}
+    # Les nouvelles clés opaques `sb_secret_...` s'envoient uniquement via `apikey`
+    # (sans `Authorization: Bearer`, réservé aux JWT legacy `service_role`).
+    if not cle.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {cle}"
     data: bytes | None = None
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
@@ -197,7 +200,7 @@ def _afficher_init() -> None:
         "Répertoire prêt (0700). Crée le fichier hors dépôt avec ces 3 lignes :\n\n"
         f"  cat > {ENV_FILE} <<'EOF'\n"
         "  SUPABASE_URL=https://fvnybncauhbpsnikzeeq.supabase.co\n"
-        "  SUPABASE_SERVICE_ROLE_KEY=COLLE_TA_CLE_SERVICE_ROLE_ICI\n"
+        "  SUPABASE_SECRET_KEY=COLLE_TA_CLE_SB_SECRET_ICI\n"
         "  EOF\n"
         f"  chmod 600 {ENV_FILE}\n"
     )

@@ -67,7 +67,8 @@ jobs:
           def version(cle):
               return tuple(int(x) for x in re.findall(r"\d+", cle.split("iOS")[-1]))
           for cle in sorted((c for c in appareils if "iOS" in c), key=version, reverse=True):
-              iphones = [a for a in appareils[cle] if a["name"].startswith("iPhone")]
+              # Un modèle pliant (« Duo ») a deux écrans : la capture ne sait pas lequel prendre.
+              iphones = [a for a in appareils[cle] if a["name"].startswith("iPhone") and "Duo" not in a["name"]]
               grands = [a for a in iphones if "Pro Max" in a["name"]] or iphones
               if grands:
                   print(grands[-1]["udid"]); print(grands[-1]["name"], cle, file=sys.stderr); break

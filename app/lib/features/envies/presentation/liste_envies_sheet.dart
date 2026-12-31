@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/currency_helper.dart';
@@ -7,6 +10,8 @@ import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/usage.dart';
 import '../../cellar/domain/wine.dart';
+import '../../scan/data/historique_consultations.dart';
+import '../../scan/presentation/demander_la_couleur.dart';
 import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
@@ -14,6 +19,7 @@ import '../../terroir/domain/fiches_domaines_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../data/envies_repository.dart';
 import '../domain/envie_vin.dart';
+import '../domain/fiche_dune_envie.dart';
 import 'ajouter_une_envie_sheet.dart';
 
 /// Feuille de consultation et gestion de la liste d'envies (`public.envies_vins` : vins, domaines, appellations).
@@ -68,6 +74,29 @@ class _ListeEnviesSheetState extends ConsumerState<ListeEnviesSheet> {
       );
       CarnetTerroirSheet.montrer(context, vin: vin);
     }
+  }
+
+  /// Un vin repéré : sa fiche, telle qu'elle avait été lue si ce téléphone l'a gardée (28/12, « Je souhaiterais
+  /// voir la fiche de ce vin »). Sans lecture : ce que l'envie sait, et la couleur se demande si elle manque.
+  Future<void> _ouvrirLaFiche(BuildContext context, EnvieVin e) async {
+    // Le routeur, pris tant que la feuille est là.
+    final routeur = GoRouter.of(context);
+    Usage.trace('envie_fiche');
+    var lues = const <FicheConsultee>[];
+    try {
+      lues = await ref.read(historiqueConsultationsProvider.future);
+    } catch (_) {/* sans l'historique, la fiche minimale */}
+    var fiche = FicheDUneEnvie.dejaLue(e, [for (final f in lues) f.vin]);
+    if (fiche == null) {
+      var couleur = (e.couleur ?? '').trim();
+      if (couleur.isEmpty) {
+        if (!context.mounted) return;
+        couleur = await DemanderLaCouleur.montrer(context, FicheDUneEnvie.minimale(e, ''), depuisLaRecherche: true) ?? '';
+        if (couleur.isEmpty) return;
+      }
+      fiche = FicheDUneEnvie.minimale(e, couleur);
+    }
+    unawaited(routeur.push('/scan/consulter', extra: {'scanResult': fiche, 'recherche': true}));
   }
 
   IconData _iconeType(EnvieVin e) {
@@ -280,7 +309,7 @@ class _ListeEnviesSheetState extends ConsumerState<ListeEnviesSheet> {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        onTap: peutOuvrirCarnet ? () => _ouvrirCarnetSiDisponible(context, e) : null,
+        onTap: () => peutOuvrirCarnet ? _ouvrirCarnetSiDisponible(context, e) : _ouvrirLaFiche(context, e),
         leading: Icon(
           _iconeType(e),
           color: e.estAchete ? Colors.green : _or,

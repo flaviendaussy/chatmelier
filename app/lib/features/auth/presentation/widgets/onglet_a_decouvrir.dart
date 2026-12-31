@@ -40,6 +40,9 @@ class OngletADecouvrir extends ConsumerStatefulWidget {
 
 class _OngletADecouvrirState extends ConsumerState<OngletADecouvrir> {
   String? _paysSelectionne;
+
+  /// L'onglet a été dessiné une fois : le premier calcul peut commencer.
+  bool _pret = false;
   String? _couleurSelectionnee;
   bool _modePasDeCote = false;
   bool _memoOuvert = true;
@@ -180,6 +183,19 @@ class _OngletADecouvrirState extends ConsumerState<OngletADecouvrir> {
     final cave = ref.watch(bouteillesDeMesCavesProvider).valueOrNull ?? const <Bottle>[];
     final envies = ref.watch(enviesProvider).valueOrNull ?? const <EnvieVin>[];
     final masques = ref.watch(decouvertesMasqueesProvider);
+
+    // Le premier calcul passe en revue cinq cents terroirs : l'onglet s'ouvre d'abord, puis il se remplit. Il
+    // semblait bloqué (28/12).
+    if (!_pret && !DecouverteTerroirsService.dejaEvalue(widget.palais, modeleV3)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _pret = true);
+      });
+      return const SizedBox(
+        key: ValueKey('decouvrir-en-cours'),
+        height: 260,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
 
     final resultat = DecouverteTerroirsService.calculer(
       palais: widget.palais,

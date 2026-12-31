@@ -117,6 +117,12 @@ class FonctionsIa {
         }
         return ReponseIa._(donnees: donnees);
       } on FunctionException catch (e) {
+        // Statut 0 : aucune réponse n'est arrivée (`FunctionsFetchException`). C'est le réseau, pas le serveur : le
+        // 28/12, une étiquette photographiée sans réseau s'annonçait comme une panne.
+        if (e.status == 0) {
+          AppLogger.warning('IA', '$fonction injoignable : pas de réponse (${e.details ?? 'réseau'})');
+          return const ReponseIa._(erreur: 'reseau');
+        }
         final details = e.details is Map ? Map<String, dynamic>.from(e.details as Map) : const <String, dynamic>{};
         if (e.status == 401 && !dejaRejoue && _assurerUneSession != null) {
           dejaRejoue = true;

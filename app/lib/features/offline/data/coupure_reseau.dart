@@ -13,6 +13,8 @@ bool estUneCoupureReseau(Object erreur) {
   if (erreur is TimeoutException || erreur is http.ClientException || erreur is AuthRetryableFetchException) {
     return true;
   }
+  // Une fonction du serveur restée sans réponse (`FunctionsFetchException`).
+  if (erreur is FunctionException && erreur.status == 0) return true;
   final texte = erreur.toString();
   const signes = [
     'SocketException', 'Failed host lookup', 'Connection refused', 'Connection closed', 'Connection reset',

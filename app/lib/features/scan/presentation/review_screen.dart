@@ -21,9 +21,11 @@ import '../../cellar/domain/apogee_saisie.dart';
 import '../../cellar/domain/wine.dart';
 import 'est_ce_pour_moi.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
+import '../data/etiquettes_en_attente.dart';
 import '../data/scan_service.dart';
 import '../domain/completion_par_le_web.dart';
 import '../domain/description_en_route.dart';
+import '../domain/mode_de_scan.dart';
 import '../domain/scan_result.dart';
 import '../../journal/presentation/external_tasting_dialog.dart';
 import '../../offline/presentation/chatmelier_offline_antenna_widget.dart';
@@ -123,6 +125,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Bottle? _duplicateBottle;
   bool _dismissDuplicate = false;
   bool _ignoreUndetected = false;
+
+  /// Sans réseau, la photo est gardée : elle se lira à son retour.
+  bool _photoGardee = false;
 
   bool get _isUndetected {
     if (_ignoreUndetected) return false;
@@ -310,12 +315,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (!isOnline) isOnline = await ref.read(connectivityServiceProvider).checkConnection();
     if (!mounted) return null;
     if (!isOnline) {
-      setState(() {
-        _isAnalyzing = false;
-        _analysisError = 'offline';
-      });
+      await _garderPourPlusTard();
       return null;
     }
+    // Pris avant d'attendre : l'écran peut être fermé quand la lecture revient.
+    final attente = ref.read(etiquettesEnAttenteProvider.notifier);
 
     setState(() {
       _isAnalyzing = true;
@@ -350,6 +354,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         },
       );
       if (!description.isCompleted) description.complete(result);
+      unawaited(attente.noterLue(result, octets: widget.imageBytes, chemin: widget.imagePath));
 
       if (mounted && !_videoAbandonnee) {
         unawaited(ref.read(compteurDeScansProvider.notifier).noterUnScan());
@@ -375,6 +380,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     } catch (e, stack) {
       final enRoute = _descriptionEnRoute;
       if (enRoute != null && !enRoute.isCompleted) enRoute.complete(null);
+      if (e is EtiquetteSansReseau) {
+        if (mounted && !_videoAbandonnee) await _garderPourPlusTard();
+        return null;
+      }
       AppLogger.error('REVIEW_SCREEN', 'Image scan failed', e, stack);
       if (mounted && !_videoAbandonnee) {
         setState(() {
@@ -390,6 +399,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       }
     }
   }
+
+  Future<void> _garderPourPlusTard() async {
+    final gardee = await ref
+        .read(etiquettesEnAttenteProvider.notifier)
+        .garder(octets: widget.imageBytes, chemin: widget.imagePath, mode: ModeDeScan.ajouter);
+    if (!mounted) return;
+    setState(() {
+      _photoGardee = gardee;
+      _isAnalyzing = false;
+      _analysisError = 'offline';
+    });
+  }
+
+  /// La bouteille est en cave : sa photo n'attend plus.
+  void _rangerLaPhoto(ProviderContainer conteneur) => unawaited(
+      conteneur.read(etiquettesEnAttenteProvider.notifier).ranger(octets: widget.imageBytes, chemin: widget.imagePath));
 
   void _remplirDepuis(ScanResult result) {
     _scanResult = result;
@@ -860,6 +885,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       
       final cellarId = conteneur.read(currentCellarIdProvider);
       if (cellarId != null) conteneur.invalidate(bottlesProvider(cellarId));
+      _rangerLaPhoto(conteneur);
 
       AppLogger.info('REVIEW_SCREEN', 'Updated stock for bottle ${_duplicateBottle!.id} to $newQty');
 
@@ -1176,6 +1202,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       // « Error saving bottle », sans confirmation ni rafraîchissement (edith, 22/09, deux fois).
       conteneur.read(currentCellarIdProvider.notifier).state = cellarId;
       notifyCellarChangedIn(conteneur, cellarId);
+      _rangerLaPhoto(conteneur);
 
       if (mounted) {
         final l10n = AppLocalizations.of(context);
@@ -1431,7 +1458,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               children: [
                 ChatmelierOfflineAntennaWidget(
                   title: tr('Chatmelier cherche du réseau...', 'Chatmelier is looking for a connection...'),
-                  message: tr('La détection photo automatique par IA a besoin d\'une connexion internet. Vous pouvez saisir les détails manuellement ou réessayer dès que le réseau revient.', 'Automatic photo recognition needs an internet connection. You can enter the details by hand, or try again once you\'re back online.'),
+                  message: _photoGardee
+                      ? tr('Votre photo est gardée : Chatmelier la lira dès que le réseau revient, et vous le dira. Vous pouvez passer à la bouteille suivante.', 'Your photo is saved: Chatmelier will read it as soon as you\'re back online, and will tell you. You can move on to the next bottle.')
+                      : tr('La détection photo automatique par IA a besoin d\'une connexion internet. Vous pouvez saisir les détails manuellement ou réessayer dès que le réseau revient.', 'Automatic photo recognition needs an internet connection. You can enter the details by hand, or try again once you\'re back online.'),
                   onRetry: () async {
                     final online = await ref.read(connectivityServiceProvider).checkConnection();
                     if (online && mounted) {
@@ -1440,6 +1469,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
+                if (_photoGardee) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('bouteille-suivante'),
+                      style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: Text(tr('Bouteille suivante', 'Next bottle'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      onPressed: () => context.pop(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -1540,7 +1583,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  trSi(isFr, 'Chatmelier n\'a pas réussi à identifier l\'étiquette sur cette photo. Elle est peut-être trop sombre, floue ou avec des reflets.', 'Chatmelier could not identify the label on this photo. It may be too dark, blurry, or have reflections.'),
+                  // Une panne se dit telle quelle : la photo n'y est pour rien (28/12).
+                  _analysisError ??
+                      trSi(isFr, 'Chatmelier n\'a pas réussi à identifier l\'étiquette sur cette photo. Elle est peut-être trop sombre, floue ou avec des reflets.', 'Chatmelier could not identify the label on this photo. It may be too dark, blurry, or have reflections.'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: isDark ? Colors.white70 : Colors.black87,

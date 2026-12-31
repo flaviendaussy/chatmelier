@@ -75,7 +75,7 @@ bool plusRecenteDisponible(String version, VersionDisponible? disponible, {bool 
 bool get surIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 final versionDisponibleProvider = FutureProvider<VersionDisponible?>((ref) async {
-  // Le web se sert toujours de la dernière version publiée.
+  // Le web n'a pas de magasin : une page restée ouverte se voit proposer de se recharger (`PageWebAJour`).
   if (kIsWeb) return null;
   try {
     final client = ref.read(supabaseProvider);

@@ -1,3 +1,4 @@
+import '../../features/scan/data/etiquettes_en_attente.dart';
 import '../../features/scan/data/historique_consultations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,6 +69,7 @@ void oublierLeCompte(ProviderContainer c) {
     recentMenusProvider,
     // Les vins consultés au scan (05/12) : jamais ceux du compte d'avant.
     historiqueConsultationsProvider,
+    etiquettesEnAttenteProvider,
     verresDeLaSoireeStoreProvider,
     verresDeLaSoireeProvider,
     invitationsNoteesProvider,

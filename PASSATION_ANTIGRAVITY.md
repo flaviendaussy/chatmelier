@@ -138,7 +138,15 @@ en la retirant (l'essai doit alors échouer).
   Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
 - `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
 
-### `1.39.1+133` (30/12/2026)
+### `1.40.0+134` (31/12/2026), prête, à publier sur accord de Flavien
+- Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase.
+- **`FunctionException` de statut 0 = réseau coupé** (`FonctionsIa` rend `reseau`, `estUneCoupureReseau` rend vrai). Avant, l'écran
+  accusait la photo. Tout nouvel appel à une fonction du serveur doit faire la différence.
+- `EtiquettesEnAttente` (`features/scan/data/`) : la sonde de `ConnectivityService` lance la lecture. Une étiquette lue reste dans la
+  liste jusqu'à l'enregistrement. La photo se nomme par son empreinte, jamais par un chemin (celui d'iOS change à chaque mise à jour).
+- `PageWebAJour` : l'adresse du site vient de `document.baseURI`. `Uri.base` est l'adresse de la page, et `version.json` ne s'y trouve pas.
+
+### `1.39.1+133` (30/12/2026), publiée (Android interne, TestFlight)
 - Demande de Flavien : **plus de plafond de scans par session** « pour l'instant » (`TrackerArRayon(maxZonesParSession: …)` pour le remettre).
   Garde-fous qui restent : la limite du serveur (`scan_rayon_ar`, 150 par jour, admins exemptés), la règle des étagères déjà lues
   (`choisirEtageres`), et `prochainScanEnPhoto` après une lecture par texte incomplète.
@@ -146,7 +154,7 @@ en la retirant (l'essai doit alors échouer).
   le 10/10 de note donné à un vin ! » Seul le questionnaire le lance (un essai le vérifie) ; le badge `degust_perfection` reste lié à la note.
 - **Testeur sans limite du jour** : migration `20261230210000_testeurs_sans_limite.sql` (`consommer_quota_ia` dispense aussi l'accès
   `sans_limite`), interrupteur « Sans limite par jour » sur la fiche d'une personne dans la console. Ne jamais passer un testeur
-  administrateur pour ça : il verrait la console. À déployer (`supabase-deploy.yml`, à blanc d'abord), puis à allumer par Flavien.
+  administrateur pour ça : il verrait la console. Déployée le 30/12 ; à allumer par Flavien.
 - Bases jetables : `pg_trgm` manquait à la base fidèle, et l'essai `20261226160000` ne posait pas sa session (il échouait) ; réparés.
   `base_fidele.sh a_venir` bute encore sur `20261230160000` (table temporaire hors transaction) : nommer les migrations neuves.
 - Limite connue : une bulle posée sur une étiquette cachée par une collerette « SAVE » est perdue en ~0,7 s (le « Malbec £8 » du bas, à 27 s).

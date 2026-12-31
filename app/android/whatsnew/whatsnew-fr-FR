@@ -1,3 +1,5 @@
-• Le dab du Chatmelier récompense maintenant votre dégustation, plus la note du vin : il sort quand votre acuité sensorielle atteint 100 %.
-• « Déboucher » s'ouvre tout de suite, même sans réseau.
-• Correctifs de fluidité et de fiabilité.
+• Scanner sans réseau : la photo de l'étiquette est gardée, et lue dès que le réseau revient.
+• Un vin noté avec la mauvaise couleur se corrige depuis la dégustation (menu ⋮).
+• Touchez un vin de votre liste d'envies pour ouvrir sa fiche.
+• « À découvrir » s'ouvre tout de suite dans les courbes de goût.
+• Dans le journal, la bulle du sommelier ne cache plus « Noter un vin ».

@@ -18,6 +18,20 @@ import '../domain/region_contradiction.dart';
 import '../domain/grounded_verification_budget.dart';
 import '../../../shared/utils/message_derreur.dart';
 
+/// L'étiquette ne dit pas sa couleur : la question se pose à la personne, écran ouvert. Une lecture de fond s'arrête
+/// là ; deviner donnait un rosé pour un blanc.
+class CouleurADemander implements Exception {
+  final ScanResult lu;
+  const CouleurADemander(this.lu);
+}
+
+/// La lecture n'a pas atteint le serveur : la photo est bonne, elle se relira. À ne pas confondre avec une étiquette
+/// illisible : le 28/12, l'écran conseillait de reprendre une photo qui n'avait jamais été envoyée.
+class EtiquetteSansReseau extends ErreurDite {
+  EtiquetteSansReseau()
+      : super(tr('pas de réseau, ou un réseau trop lent. Réessayez dans un instant.', 'no connection, or too slow. Try again in a moment.'));
+}
+
 class ScanService {
   final SupabaseClient _client;
   final FonctionsIa _ia;
@@ -110,6 +124,11 @@ class ScanService {
       // Une description manquée ne se garde pas : la même photo la redemandera.
       if (complet) await ScanCacheService().cacheResult(sha256Hash, resultat);
       return resultat;
+    } on CouleurADemander {
+      rethrow;
+    } on EtiquetteSansReseau {
+      AppLogger.warning('SCAN_AI', 'Étiquette non lue : pas de réseau');
+      rethrow;
     } catch (e, stack) {
       AppLogger.error('SCAN_AI', 'All scan methods failed for image: $effectivePath', e, stack);
       rethrow;
@@ -137,6 +156,7 @@ class ScanService {
     }, delai: const Duration(seconds: 40));
     if (!r1.ok) {
       if (r1.aDire != null) throw ErreurDite(r1.aDire!);
+      if (r1.erreur == 'reseau') throw EtiquetteSansReseau();
       throw ErreurDite(tr(
           'Analyse de l\'étiquette impossible. Vérifiez votre connexion ou saisissez les informations manuellement.',
           'The label couldn\'t be analysed. Check your connection or enter the details manually.'));
@@ -200,6 +220,7 @@ class ScanService {
       return resultat;
     }
     if (r.aDire != null) throw ErreurDite(r.aDire!);
+    if (r.erreur == 'reseau') throw EtiquetteSansReseau();
     throw ErreurDite(tr(
         'Analyse de l\'étiquette impossible. Vérifiez votre connexion ou saisissez les informations manuellement.',
         'The label couldn\'t be analysed. Check your connection or enter the details manually.'));

@@ -78,6 +78,49 @@ class SignauxDeDegustation {
     };
   }
 
+  /// Le chemin inverse de [depuisQuestionnaire] et [depuisGorgee] : ce que la personne avait dit du vin,
+  /// relu de sa dégustation. `null` si elle n'avait rien dit.
+  static TastingQuestionnaireResult? versQuestionnaire(
+    Map<String, dynamic>? signaux, {
+    required double note,
+    required String profileId,
+    required String profileName,
+  }) {
+    if (signaux == null || signaux.isEmpty) return null;
+    Set<String> ensemble(String cle) => {
+          if (signaux[cle] case final List<dynamic> l) for (final e in l) '$e',
+        };
+    double? mesure(String cle) => switch (signaux['mesures']) {
+          final Map<dynamic, dynamic> m when m[cle] is num => (m[cle] as num).toDouble(),
+          _ => null,
+        };
+    return TastingQuestionnaireResult(
+      emojiImpression: 2,
+      noteOutOf10: note,
+      perceivedAromas: ensemble('aromes'),
+      aromaIntensity: 0.5,
+      acidity: mesure('acidity'),
+      tannins: mesure('tannins'),
+      body: mesure('body'),
+      oak: mesure('oak'),
+      mineralite: mesure('mineralite'),
+      effervescence: mesure('effervescence'),
+      length: 0.5,
+      wouldBuyAgain: signaux['racheter']?.toString() ?? '',
+      idealMoment: signaux['moment']?.toString() ?? '',
+      whatLikedMost: ensemble('aime'),
+      whatDislikedMost: ensemble('aime_pas'),
+      jugements: {
+        if (signaux['jugements'] case final Map<dynamic, dynamic> j) for (final e in j.entries) '${e.key}': '${e.value}',
+      },
+      mouthfeelTexture: signaux['texture']?.toString(),
+      fruitProfile: signaux['fruit']?.toString(),
+      isExpressMode: signaux['express'] == true,
+      profileId: profileId,
+      profileName: profileName,
+    );
+  }
+
   /// Figement du profil estimé du vin au jour de la dégustation (0..10 par axe + famille).
   /// Retourne `null` pour un spiritueux / non-vin sans famille de palais.
   static Map<String, dynamic>? snapshotVin(Wine vin, {DateTime? le}) {

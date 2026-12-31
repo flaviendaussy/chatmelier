@@ -13,12 +13,17 @@ import '../../cellar/domain/wine_service_advisor.dart';
 import '../../cellar/presentation/terroir_map_view.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
+import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/wine_type_badge.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
 import '../../../shared/widgets/grape_chart.dart';
 import 'journal_screen.dart';
 import '../data/degustation_rapide.dart';
 import '../data/tasting_deletion_service.dart';
+import '../data/correction_de_couleur.dart';
+import '../../recherche/domain/recherche_de_vin.dart';
+import '../../cellar/domain/vins_connus/vins_connus.dart';
+import 'corriger_la_couleur_sheet.dart';
 import 'modifier_ma_note_sheet.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
@@ -47,6 +52,9 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
   /// La note corrigée, tant que l'écran est ouvert (l'entrée reçue est immuable).
   double? _note;
   double? get _noteAffichee => _note ?? _entree.displayRating;
+
+  /// La couleur corrigée, tant que l'écran est ouvert.
+  String? _couleur;
 
   /// Notée depuis la carte « Noter cette dégustation », tant que l'écran est ouvert.
   bool _noteeIci = false;
@@ -80,6 +88,33 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
 
   /// Sa propre dégustation, d'un vin sain : sa note se corrige.
   bool get _noteModifiable => _entree.estDe(ref.read(monIdentifiantProvider)) && _entree.fault == null;
+
+  /// Sa propre dégustation, d'un vin (28/12) : un rosé rangé en blanc se corrige d'ici, même bu.
+  bool get _couleurModifiable =>
+      _entree.estDe(ref.read(monIdentifiantProvider)) && CorrigerLaCouleurSheet.concerne(_couleur ?? _entree.wineType ?? _wine?.type);
+
+  Future<void> _corrigerLaCouleur() async {
+    final conteneur = ProviderScope.containerOf(context, listen: false);
+    final entree = _entree;
+    final nom = '${entree.wineName ?? tr('Vin', 'Wine')}${entree.vintage != null && entree.vintage! > 0 ? ' ${entree.vintage}' : ''}';
+    final actuelle = _couleur ?? entree.wineType ?? _wine?.type;
+    final type = await CorrigerLaCouleurSheet.demander(context, vin: nom, actuelle: actuelle);
+    if (type == null || !mounted) return;
+    final messager = ScaffoldMessenger.of(context);
+    setState(() => _couleur = type);
+    try {
+      final corrige = await CorrectionDeCouleur.appliquer(conteneur,
+          entree: entree, fiche: _wine, type: type, note: _noteAffichee);
+      if (mounted) setState(() => _wine = corrige);
+      messager.showSnackBar(SnackBar(
+        content: Text(tr('Couleur corrigée : {c}.', 'Colour corrected: {c}.',
+            {'c': RechercheDeVin.libelleDeCouleur(VinsConnus.couleurDe(type) ?? '').toLowerCase()})),
+      ));
+    } catch (e) {
+      if (mounted) setState(() => _couleur = actuelle);
+      messager.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+    }
+  }
 
   Future<void> _modifierLaNote() async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
@@ -144,7 +179,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
           region: _entree.region ?? '',
           country: _entree.country ?? '',
           appellation: _entree.appellation,
-          type: _entree.wineType ?? 'red',
+          type: _couleur ?? _entree.wineType ?? 'red',
         );
       });
     }
@@ -312,7 +347,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     final vintageStr = (entry.vintage != null && entry.vintage! > 0)
         ? '${entry.vintage}'
         : (trSi(isFr, 'Non Millésimé (NM)', 'Non-Vintage (NV)'));
-    final wineType = entry.wineType ?? wine?.type ?? 'red';
+    final wineType = _couleur ?? entry.wineType ?? wine?.type ?? 'red';
     // Bu ensemble, et pas encore noté par moi : ni la note de l'autre, ni ses mots (`NoteMasquee`).
     final masquee = ref.watch(noteMasqueeProvider)(_entree);
     final ratingStr = masquee ? '🙈' : _formatRatingScore(_noteAffichee);
@@ -354,6 +389,7 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                 tooltip: trSi(isFr, 'Plus d\'options', 'More options'),
                 onSelected: (v) {
                   if (v == 'note') _modifierLaNote();
+                  if (v == 'couleur') _corrigerLaCouleur();
                   if (v == 'supprimer') _confirmerSuppression(isFr: isFr);
                 },
                 itemBuilder: (context) => [
@@ -364,7 +400,18 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                         children: [
                           const Icon(Icons.star_outline, size: 20),
                           const SizedBox(width: 12),
-                          Text(tr('Modifier ma note', 'Change my rating')),
+                          Flexible(child: Text(tr('Modifier ma note', 'Change my rating'))),
+                        ],
+                      ),
+                    ),
+                  if (_couleurModifiable)
+                    PopupMenuItem(
+                      value: 'couleur',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.palette_outlined, size: 20),
+                          const SizedBox(width: 12),
+                          Flexible(child: Text(tr('Corriger la couleur', 'Correct the colour'))),
                         ],
                       ),
                     ),

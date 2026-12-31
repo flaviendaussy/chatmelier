@@ -2,6 +2,22 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.40.0+134] — 2026-12-31 — Scanner sans réseau, corriger une couleur, « À découvrir » sans attente
+
+### 🍷 Ce qui change pour vous
+- **Scanner sans réseau** : une étiquette photographiée en cave sans connexion est gardée sur le téléphone, puis lue dès que le réseau revient (« Réseau revenu : Morgon 2021 », avec « Voir »). Vous pouvez photographier les bouteilles à la suite : elles vous attendent sur l'écran du scan, dans « Étiquettes gardées ».
+- **Corriger la couleur d'un vin** depuis une dégustation : menu ⋮, « Corriger la couleur ». La fiche, l'apogée et vos goûts suivent.
+- **Un vin repéré s'ouvre** : toucher un vin de la liste d'envies ouvre sa fiche.
+- **« À découvrir » s'ouvre tout de suite** dans les courbes de goût, et changer de pays ou de couleur ne fait plus attendre.
+- **Journal** : la bulle du sommelier ne cache plus « Noter un vin ».
+- **Sur le web** : une page restée ouverte propose de se recharger quand une nouvelle version est en ligne.
+
+### 🔧 Sous le capot
+- **Une coupure de réseau n'est plus prise pour une panne** : sans réponse, la bibliothèque Supabase rend un « HTTP 0 » (`FunctionsFetchException`) que `FonctionsIa` classait en erreur du serveur. L'écran conseillait alors de reprendre une photo « trop sombre ». Vaut aussi pour les cartes et le rayon.
+- `EtiquettesEnAttente` : 30 photos au plus, une passe de lecture par minute, trois refus du serveur au plus, rangement par compte ; une étiquette qui ne dit pas sa couleur attend votre réponse au lieu d'être devinée. Rien n'est gardé dans un navigateur.
+- `CorrectionDeCouleur` : la bouteille, le vecteur du vin et le palais sont recalculés comme si la bonne couleur avait été connue.
+- `DecouverteTerroirsService` : les domaines ne se cherchent que pour les terroirs affichés, mêmes résultats sur huit filtres (en débogage, première ouverture de 8,0 à 1,6 s ; filtres de 0,5–7 s à 0,05–0,17 s). Banc : `test/_bench/banc_onglets_du_palais_test.dart`.
+
 ## [v1.39.1+133] — 2026-12-30 — Loupe AR : plus de plafond de scans par session (Labo Rayon)
 
 ### 🍷 Ce qui change pour vous

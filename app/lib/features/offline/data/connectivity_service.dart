@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../presentation/sync_provider.dart';
+import '../../scan/data/etiquettes_en_attente.dart';
 import '../../../config/constants.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/providers/cellar_provider.dart';
@@ -126,6 +127,7 @@ class ConnectivityService {
     }
     _ref.read(lecturesDuServeurProvider).reprendre();
     _triggerAutoSyncIfPending();
+    unawaited(_ref.read(etiquettesEnAttenteProvider.notifier).lireCeQuiAttend());
   }
 
   void _handleOfflineCandidate() {

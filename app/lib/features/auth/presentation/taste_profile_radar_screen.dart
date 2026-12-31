@@ -93,6 +93,8 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
   /// La famille regardée (V2.6 → V4) : celle qu'on a choisie, sinon la mieux connue du palais affiché.
   String? _famille;
 
+  final Map<String, ProviderSubscription<AsyncValue<List<TastingEntry>>>> _vinsDesAmis = {};
+
   String _familleDe(TasteProfile p) => _famille ?? p.familleDominante;
 
   String _familleV2De(TasteProfile p) {
@@ -767,6 +769,8 @@ class _TasteProfileRadarScreenState extends ConsumerState<TasteProfileRadarScree
     if (!profil.isPrimary) {
       final compte = profil.friendUserId;
       if (compte == null || compte.isEmpty) return null;
+      // Gardés tant que l'écran est ouvert : changer d'onglet les redemandait au serveur (28/12).
+      _vinsDesAmis[compte] ??= ref.listenManual(vinsGoutesDUnAmiProvider(compte), (_, __) {});
       final journal = ref.watch(vinsGoutesDUnAmiProvider(compte)).valueOrNull ?? const <TastingEntry>[];
       return journal.isEmpty ? null : CarteDesGouts.pour(profil, famille, journal);
     }

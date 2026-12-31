@@ -17,7 +17,9 @@ import '../../monetization/domain/reglages_de_la_pub.dart';
 import '../../monetization/proposer_une_video.dart';
 import '../../offline/data/connectivity_service.dart';
 import '../../offline/presentation/sync_provider.dart';
+import '../data/etiquettes_en_attente.dart';
 import '../data/scan_service.dart';
+import '../domain/mode_de_scan.dart';
 import '../domain/scan_result.dart';
 import 'demander_la_couleur.dart';
 
@@ -25,6 +27,9 @@ import 'demander_la_couleur.dart';
 enum IssueDeLecture {
   lue,
   horsLigne,
+
+  /// Pas de réseau, et la photo est gardée : elle se lira à son retour.
+  gardee,
 
   /// La vidéo qui finance la lecture a été déclinée.
   declinee,
@@ -46,11 +51,24 @@ class LectureDEtiquette {
     WidgetRef ref, {
     required String imagePath,
     Uint8List? imageBytes,
+    required ModeDeScan mode,
     void Function(ScanResult lu)? onLecture,
   }) async {
+    // Pris avant tout `await`, comme les autres.
+    final attente = ref.read(etiquettesEnAttenteProvider.notifier);
+    Future<({ScanResult? resultat, IssueDeLecture issue, String? erreur})> sansReseau() async => (
+          resultat: null,
+          issue: await attente.garder(octets: imageBytes, chemin: imagePath, mode: mode) ? IssueDeLecture.gardee : IssueDeLecture.horsLigne,
+          erreur: null,
+        );
+    // Lue : consultée, elle n'attend plus ; à ajouter ou à noter, elle attend l'enregistrement.
+    void lueALEcran(ScanResult r) => unawaited(mode == ModeDeScan.consulter
+        ? attente.ranger(octets: imageBytes, chemin: imagePath)
+        : attente.noterLue(r, octets: imageBytes, chemin: imagePath));
+
     var enLigne = ref.read(isOnlineProvider);
     if (!enLigne) enLigne = await ref.read(connectivityServiceProvider).checkConnection();
-    if (!enLigne) return (resultat: null, issue: IssueDeLecture.horsLigne, erreur: null);
+    if (!enLigne) return sansReseau();
     if (!context.mounted) return (resultat: null, issue: IssueDeLecture.echec, erreur: null);
 
     final supabase = ref.read(supabaseProvider);
@@ -94,6 +112,7 @@ class LectureDEtiquette {
         final r = await lecture();
         unawaited(PolitiquePub.compterUnScanEtiquette(uid));
         unawaited(compteurScans.noterUnScan());
+        lueALEcran(r);
         return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
       }
 
@@ -138,7 +157,10 @@ class LectureDEtiquette {
       final r = await enCours;
       unawaited(PolitiquePub.compterUnScanEtiquette(uid));
       unawaited(compteurScans.noterUnScan());
+      lueALEcran(r);
       return (resultat: r, issue: IssueDeLecture.lue, erreur: null);
+    } on EtiquetteSansReseau {
+      return sansReseau();
     } catch (e, pile) {
       AppLogger.error('SCAN_LECTURE', 'Lecture d\'étiquette impossible', e, pile);
       final phrase = e is ErreurDite && e.phrase == AccordIa.refus ? AccordIa.refus : messageDErreur(e);
@@ -150,6 +172,8 @@ class LectureDEtiquette {
   static String explication(IssueDeLecture issue, String? erreur) => switch (issue) {
         IssueDeLecture.horsLigne => tr('Hors ligne : la lecture de l\'étiquette demande du réseau.',
             'Offline: reading the label needs a connection.'),
+        IssueDeLecture.gardee => tr('Pas de réseau : la photo est gardée, Chatmelier la lira dès qu\'il revient.',
+            'No connection: the photo is saved, Chatmelier will read it as soon as it\'s back.'),
         IssueDeLecture.declinee => tr('Lecture annulée.', 'Reading cancelled.'),
         IssueDeLecture.interrompue => tr('Vidéo interrompue : l\'étiquette n\'a pas été lue.',
             'Video interrupted: the label was not read.'),

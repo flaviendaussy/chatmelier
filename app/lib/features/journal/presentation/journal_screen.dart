@@ -346,6 +346,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           ),
         ],
       ),
+      // Sur un téléphone, la bulle du sommelier occupe le coin droit et recouvrait ce bouton (28/12).
+      floatingActionButtonLocation: Responsive.isMobile(context) ? FloatingActionButtonLocation.startFloat : null,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'journal_external_tasting_fab',
         onPressed: () => ExternalTastingDialog.show(context),

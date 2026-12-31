@@ -19,6 +19,7 @@ import '../domain/cellar_concentration.dart';
 import '../../cellar/domain/wine.dart';
 import '../../friends/domain/friend.dart';
 import '../../journal/domain/questionnaire_de_degustation.dart';
+import '../../journal/domain/signaux_de_degustation.dart';
 import '../../journal/domain/tasting_questionnaire_result.dart';
 import 'palais_distant.dart';
 import 'corrections_de_la_carte.dart';
@@ -287,6 +288,28 @@ class TasteProfileService {
     // personne a parlé ([sansCibles], « axe:rouge:tannin »).
     bool correction = false,
     Set<String> sansCibles = const {},
+  }) =>
+      _apprendreDeLaNote(
+        nameOrId: nameOrId,
+        wine: wine,
+        rating: rating,
+        hadFault: hadFault,
+        tastingId: tastingId,
+        correction: correction,
+        sansCibles: sansCibles,
+      );
+
+  Future<void> _apprendreDeLaNote({
+    required String nameOrId,
+    required Wine wine,
+    required double rating,
+    bool hadFault = false,
+    String? tastingId,
+    bool correction = false,
+    Set<String> sansCibles = const {},
+    // Ce que la personne avait dit du vin, redit quand il change de famille (`corrigerLaCouleur`).
+    Map<String, String> jugements = const {},
+    Map<String, double> Function(String famille)? mesures,
   }) async {
     if (hadFault) {
       AppLogger.info('TASTE_PROFILE', 'Dégustation ignorée (vin défectueux)');
@@ -354,6 +377,8 @@ class TasteProfileService {
           updated,
           famille: famille,
           note: rating,
+          jugements: jugements,
+          mesures: mesures?.call(famille) ?? const {},
           vin: ProfilDuVin.deLaCave(wine),
           source: 'degustation',
           tastingId: tastingId,
@@ -429,6 +454,47 @@ class TasteProfileService {
       );
     } catch (e) {
       AppLogger.warning('TASTE_PROFILE', 'Note corrigée non apprise : $e');
+    }
+  }
+
+  /// Le vin n'était pas de la couleur que sa fiche disait (Flavien, 28/12 : un rosé rangé en blanc).
+  ///
+  /// Le palais apprend par famille : les rouges d'un côté, les blancs, rosés et bulles de l'autre. Dans la
+  /// même famille, seul le profil du vin change : c'est la note, réapprise. D'une famille à l'autre, tout ce
+  /// que cette dégustation avait appris du mauvais côté est défait, et ce que la personne avait dit du vin
+  /// ([signaux], `tasting_log.sensory_signals`) est redit du bon.
+  Future<void> corrigerLaCouleur({
+    required String tastingId,
+    required Wine avant,
+    required Wine vin,
+    required double note,
+    Map<String, dynamic>? signaux,
+  }) async {
+    if (TasteProfile.familleDe(avant.type) == TasteProfile.familleDe(vin.type)) {
+      return corrigerLaNote(tastingId: tastingId, vin: vin, note: note);
+    }
+    try {
+      final registre = await TasteEvidenceLedger.ouvrir();
+      final moi = await getPrimaryProfile();
+      final toutes = registre.pourDegustation(tastingId, profil: moi.id);
+      if (toutes.isNotEmpty) {
+        final r = TasteUndo.annuler(profil: moi, contributions: toutes, registre: registre);
+        await updateProfile(r.profil.copyWith(questionnairesCompleted: moi.questionnairesCompleted));
+        // Ce qu'une dégustation plus récente a recouvert ne se défait pas : sa trace reste, elle dit vrai.
+        await registre.remplacer(tastingId, [for (final e in toutes) if (r.nonDefaites.contains(e.cible)) e], profil: moi.id);
+      }
+      final dit = SignauxDeDegustation.versQuestionnaire(signaux, note: note, profileId: moi.id, profileName: moi.name);
+      await _apprendreDeLaNote(
+        nameOrId: moi.id,
+        wine: vin,
+        rating: note,
+        tastingId: tastingId,
+        correction: true,
+        jugements: dit == null ? const {} : ApprentissageDuPalais.jugementsDe(dit.jugements, dit.whatDislikedMost),
+        mesures: dit == null ? null : (famille) => _mesuresDe(dit, famille),
+      );
+    } catch (e) {
+      AppLogger.warning('TASTE_PROFILE', 'Couleur corrigée non apprise : $e');
     }
   }
 

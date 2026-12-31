@@ -39,6 +39,8 @@ class NettoyageDeSession {
     'chatmelier_recent_menus_v1',
     // Les vins consultés au scan (05/12) : sur ce téléphone, pour ce compte.
     'chatmelier_consultations_recentes_v1',
+    // Les étiquettes photographiées sans réseau (31/12).
+    'chatmelier_etiquettes_en_attente_v1',
     'chatmelier_rappel_deguster_v1',
     'chatmelier_friends_cache_v2',
     'chatmelier_dismissed_notification_ids_v1',

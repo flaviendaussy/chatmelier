@@ -25,9 +25,11 @@ import '../../journal/data/degustation_rapide.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../../offline/presentation/sync_provider.dart';
 import '../../journal/presentation/tasting_questionnaire_sheet.dart';
+import '../data/etiquettes_en_attente.dart';
 import '../data/scan_service.dart';
 import '../domain/correspondance_en_cave.dart';
 import '../domain/rappel_de_degustation.dart';
+import '../domain/mode_de_scan.dart';
 import '../domain/scan_result.dart';
 import 'lecture_d_etiquette.dart';
 
@@ -148,6 +150,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
       ref,
       imagePath: widget.imagePath,
       imageBytes: widget.imageBytes,
+      mode: ModeDeScan.deguster,
       onLecture: (lu) {
         if (!mounted) return;
         setState(() {
@@ -295,6 +298,7 @@ class _DegustationDiffereeScreenState extends ConsumerState<DegustationDiffereeS
         enLigne = r.enLigne;
       }
       _enregistre = true;
+      unawaited(conteneur.read(etiquettesEnAttenteProvider.notifier).ranger(octets: widget.imageBytes, chemin: widget.imagePath));
       if (!noterTout) Usage.trace('scan_deguster_plus_tard');
 
       // La photo part au stockage en arrière-plan : jamais un chemin du téléphone dans la base.

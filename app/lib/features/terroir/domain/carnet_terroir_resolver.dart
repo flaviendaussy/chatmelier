@@ -48,6 +48,12 @@ class CarnetTerroirResolver {
   static String _norm(String? s) =>
       s == null || s.isEmpty ? '' : sansAccents(s).replaceAll(_horsMots, ' ').trim();
 
+  /// Les noms de chaque fiche, normalisés une fois : les refaire pour chaque vin de la cave coûtait
+  /// des centaines de millisecondes à « À découvrir » et à l'atlas (28/12).
+  static final List<(FicheAppellation, List<String>)> _aliasNormes = [
+    for (final f in toutesFiches) (f, [for (final al in f.alias) _norm(al)]),
+  ];
+
   static bool _contientMot(String textePad, String cible) => textePad.contains(' $cible ');
 
   static String _couleur(String? type) {
@@ -86,16 +92,16 @@ class CarnetTerroirResolver {
       (nom, true),
       if (!aAppellationExplicite) (region, false),
     ];
+    final memePays = <String, bool>{};
     for (final (champ, strict) in champs) {
       final n = _norm(champ);
       if (n.length < 3) continue;
       final pad = ' $n ';
       FicheAppellation? meilleure;
       var bestLen = 0;
-      for (final f in toutesFiches) {
-        if (!WineWorld.memePays(f.pays, pays)) continue;
-        for (final al in f.alias) {
-          final a = _norm(al);
+      for (final (f, alias) in _aliasNormes) {
+        if (!(memePays[f.pays] ??= WineWorld.memePays(f.pays, pays))) continue;
+        for (final a in alias) {
           if (a.length <= bestLen) continue;
           if (strict && a.length < 5) continue;
           if (_contientMot(pad, a)) {

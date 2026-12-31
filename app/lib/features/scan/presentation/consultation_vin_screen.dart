@@ -46,6 +46,7 @@ import '../data/historique_consultations.dart';
 import '../data/scan_service.dart';
 import '../domain/completion_par_le_web.dart';
 import '../domain/correspondance_en_cave.dart';
+import '../domain/mode_de_scan.dart';
 import '../domain/scan_result.dart';
 import 'est_ce_pour_moi.dart';
 import 'magasin_de_la_consultation.dart';
@@ -123,6 +124,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
       ref,
       imagePath: widget.imagePath,
       imageBytes: widget.imageBytes,
+      mode: ModeDeScan.consulter,
       onLecture: (lu) {
         if (!mounted) return;
         setState(() {

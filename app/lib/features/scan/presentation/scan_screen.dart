@@ -16,6 +16,7 @@ import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../data/historique_consultations.dart';
 import '../domain/mode_de_scan.dart';
+import 'etiquettes_en_attente_sheet.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
   /// Le mode choisi en arrivant (`/scan?mode=…`, 05/12) ; il se change sur la caméra.
@@ -390,6 +391,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _selecteurDeMode(),
+                const Padding(padding: EdgeInsets.only(top: 8), child: PastilleEtiquettesEnAttente()),
                 if (_mode == ModeDeScan.consulter &&
                     (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
                   TextButton.icon(
@@ -879,23 +881,29 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
               ),
             ),
           ),
-          if (_mode == ModeDeScan.consulter &&
-              (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + (ref.watch(isOnlineProvider) ? 60 : 112),
-              left: 16,
-              child: TextButton.icon(
-                key: const ValueKey('consultes-recemment'),
-                onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
-                icon: const Icon(Icons.history, color: Colors.white, size: 18),
-                label: Text(tr('Consultés récemment', 'Recently looked up'),
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5)),
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                ),
-              ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + (ref.watch(isOnlineProvider) ? 60 : 112),
+            left: 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const PastilleEtiquettesEnAttente(),
+                if (_mode == ModeDeScan.consulter &&
+                    (ref.watch(historiqueConsultationsProvider).valueOrNull ?? const []).isNotEmpty)
+                  TextButton.icon(
+                    key: const ValueKey('consultes-recemment'),
+                    onPressed: () => _consultesRecemment(ref.read(historiqueConsultationsProvider).valueOrNull ?? const []),
+                    icon: const Icon(Icons.history, color: Colors.white, size: 18),
+                    label: Text(tr('Consultés récemment', 'Recently looked up'),
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                  ),
+              ],
             ),
+          ),
           // L'éclair du diaphragme, 120 ms, au déclenchement (03/12).
           IgnorePointer(
             child: AnimatedOpacity(

@@ -67,8 +67,9 @@ class RecommendationTerroir {
   /// 2 à 3 points sensoriels communs concrets (fraîcheur, tanins fins, bois discret…).
   final List<String> traitsCommuns;
 
-  /// 2 à 4 domaines vérifiés de cette appellation / région à guetter sur place.
-  final List<FicheDomaineEmbarquee> domainesVerifies;
+  /// Jusqu'à trois domaines vérifiés de cette appellation / région à guetter sur place. Cherchés à la demande :
+  /// les chercher pour les cinq cents terroirs évalués, quand dix-huit s'affichent, coûtait 80 % du calcul (28/12).
+  List<FicheDomaineEmbarquee> get domainesVerifies => DecouverteTerroirsService._domainesPourFiche(fiche);
 
   /// Vin canonique permettant d'ouvrir le Carnet Terroir complet en 1 tap.
   final Wine vinCanonique;
@@ -86,7 +87,6 @@ class RecommendationTerroir {
     required this.estDansEnvies,
     required this.vinsProches,
     required this.traitsCommuns,
-    required this.domainesVerifies,
     required this.vinCanonique,
   });
 
@@ -272,6 +272,40 @@ class DecouverteTerroirsService {
     );
   }
 
+  static final Map<String, List<String>> _couleursParFiche = {};
+  static final Map<String, ({List<String> cepages, Wine vin, WineTasteRadarMetrics profil})> _canoniques = {};
+
+  static ({List<String> cepages, Wine vin, WineTasteRadarMetrics profil}) _canonique(FicheAppellation fiche, String couleur) {
+    final cepages = _cepagesPour(fiche, couleur);
+    final vin = _vinCanonique(fiche, couleur, cepages);
+    return (cepages: cepages, vin: vin, profil: ProfilDuVinDeCave.estimer(vin));
+  }
+
+  /// Ce que ce palais donne à chaque terroir : le même tant que ni le palais, ni le modèle, ni la langue (les
+  /// phrases) ne changent. Changer de pays ou de couleur, ou ajouter une envie, ne le refait pas.
+  static (TasteProfile?, ModelePalaisV3?, String)? _evaluePour;
+  static Map<String, ExplicationDuScore?> _evaluations = {};
+
+  /// Tous les terroirs y sont passés, et pas ceux d'un pays ou d'une couleur seulement.
+  static bool _toutEvalue = false;
+
+  /// Vrai si les terroirs ont déjà été évalués pour ce palais : l'affichage est alors immédiat.
+  static bool dejaEvalue(TasteProfile? palais, ModelePalaisV3? modele) =>
+      _toutEvalue &&
+      identical(_evaluePour?.$1, palais) &&
+      identical(_evaluePour?.$2, modele) &&
+      _evaluePour?.$3 == Langue.code;
+
+  static Map<String, ExplicationDuScore?> _evaluationsPour(TasteProfile? palais, ModelePalaisV3? modele) {
+    final pour = _evaluePour;
+    if (pour == null || !identical(pour.$1, palais) || !identical(pour.$2, modele) || pour.$3 != Langue.code) {
+      _evaluePour = (palais, modele, Langue.code);
+      _evaluations = {};
+      _toutEvalue = false;
+    }
+    return _evaluations;
+  }
+
   static ExplicationDuScore? _evaluer(Wine vin, TasteProfile? palais, ModelePalaisV3? modeleV3) {
     if (modeleV3 != null && modeleV3.aDesSignauxV3) {
       final v3 = ExplicationDuScore.pourUnVinAvecModele(vin, palais, modeleV3);
@@ -333,15 +367,23 @@ class DecouverteTerroirsService {
     return traits.take(3).toList();
   }
 
-  static List<FicheDomaineEmbarquee> _domainesPourFiche(FicheAppellation fiche) {
+  /// Les fiches embarquées ne changent pas pendant que l'app tourne : ce qu'on en tire se garde.
+  static final Map<String, List<FicheDomaineEmbarquee>> _domainesParFiche = {};
+  static final List<({FicheDomaineEmbarquee d, String region, String lieu, String parcelles})> _domainesNormes = [
+    for (final d in FichesDomainesResolver.tousDomaines)
+      (d: d, region: _norm(d.region), lieu: _norm(d.lieu.fr), parcelles: d.parcellesCles.map(_norm).join(' ')),
+  ];
+
+  static List<FicheDomaineEmbarquee> _domainesPourFiche(FicheAppellation fiche) =>
+      _domainesParFiche[fiche.id] ??= _chercherLesDomaines(fiche);
+
+  static List<FicheDomaineEmbarquee> _chercherLesDomaines(FicheAppellation fiche) {
     final nomCourt = _norm(_nomSansStatut(fiche.nomOfficiel));
     final aliasNorm = {nomCourt, ...fiche.alias.map(_norm)}.where((s) => s.length >= 3).toSet();
+    final memePays = <String, bool>{};
     final candidats = <({FicheDomaineEmbarquee d, int prio})>[];
-    for (final d in FichesDomainesResolver.tousDomaines) {
-      if (!WineWorld.memePays(d.pays, fiche.pays)) continue;
-      final reg = _norm(d.region);
-      final lieu = _norm(d.lieu.fr);
-      final parcelles = d.parcellesCles.map(_norm).join(' ');
+    for (final (:d, region: reg, :lieu, :parcelles) in _domainesNormes) {
+      if (!(memePays[d.pays] ??= WineWorld.memePays(d.pays, fiche.pays))) continue;
       var score = 0;
       if (aliasNorm.any((a) => reg.contains(a) || a.contains(reg) && reg.length >= 4)) {
         score += 3;
@@ -465,6 +507,7 @@ class DecouverteTerroirsService {
     // 4. Évaluer chaque (FicheAppellation, couleur) éligible.
     final couleurFiltree = filtreCouleur == null ? null : _familleCouleur(filtreCouleur);
     final toutesRecos = <RecommendationTerroir>[];
+    final evaluations = _evaluationsPour(palais, modeleV3);
 
     for (final fiche in CarnetTerroirResolver.toutesFiches) {
       if (filtrePays != null && filtrePays.isNotEmpty && !WineWorld.memePays(fiche.pays, filtrePays)) {
@@ -473,8 +516,7 @@ class DecouverteTerroirsService {
       final dejaExplore = terroirsConnus.contains(fiche.id);
       if (dejaExplore && !inclureDejaExplores && filtrePays == null) continue;
 
-      final couleurs = couleursDe(fiche);
-      for (final c in couleurs) {
+      for (final c in _couleursParFiche[fiche.id] ??= couleursDe(fiche)) {
         if (couleurFiltree != null && c != couleurFiltree) continue;
         // Par défaut (sans filtre couleur), éviter les fortifiés/doux si jamais goûtés sauf si demandés.
         if (couleurFiltree == null && (c == 'fortified' || c == 'sweet') && (comptesCouleur[c] ?? 0) == 0) {
@@ -483,10 +525,8 @@ class DecouverteTerroirsService {
         final cleMasq = '${fiche.id}:$c';
         if (idsMasques.contains(cleMasq)) continue;
 
-        final cepages = _cepagesPour(fiche, c);
-        final vinCan = _vinCanonique(fiche, c, cepages);
-        final profilCan = ProfilDuVinDeCave.estimer(vinCan);
-        final eval = _evaluer(vinCan, palais, modeleV3);
+        final (:cepages, vin: vinCan, profil: profilCan) = _canoniques[cleMasq] ??= _canonique(fiche, c);
+        final eval = evaluations.putIfAbsent(cleMasq, () => _evaluer(vinCan, palais, modeleV3));
 
         final nbDeg = comptesCouleur[c] ?? 0;
         final fiable = nbDeg >= seuilDegustationsPourPourcentage && eval != null;
@@ -543,11 +583,12 @@ class DecouverteTerroirsService {
           estDansEnvies: enviesTerroirIds.contains(fiche.id),
           vinsProches: [for (final p in topProches) p.vin],
           traitsCommuns: traits,
-          domainesVerifies: _domainesPourFiche(fiche),
           vinCanonique: vinCan,
         ));
       }
     }
+
+    if (couleurFiltree == null && (filtrePays == null || filtrePays.isEmpty)) _toutEvalue = true;
 
     // 5. Filtrer selon le mode (Valeur sûre vs Pas de côté) avec repli doux si peu d'entrées dans un pays.
     var retenues = [

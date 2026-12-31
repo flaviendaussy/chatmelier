@@ -1,95 +1,81 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
-import '../data/ocr_ar_service.dart';
-import 'detecteur_contours_bouteilles.dart';
-import 'rayon_scanne.dart';
 import 'tracker_ar_rayon.dart';
 
-/// Assemble l'archive `.zip` V3 dans une fonction top-level pure (compatible `Isolate.run`)
-/// afin de ne jamais figer le thread UI lors de la compression deflate de `grids.bin`.
-Uint8List _construireZipBoiteNoire({
-  required Uint8List telemetryJsonBytes,
-  required Uint8List gyroBytes,
-  required Uint8List accelBytes,
-  required List<Uint8List> grilles,
-  required List<({String nom, Uint8List bytes})> images,
-  required List<({String nom, Uint8List bytes})> scans,
-}) {
-  final archive = Archive();
-  archive.addFile(ArchiveFile('telemetry.json', telemetryJsonBytes.length, telemetryJsonBytes));
-  if (gyroBytes.isNotEmpty) {
-    archive.addFile(ArchiveFile('gyro.bin', gyroBytes.length, gyroBytes));
+/// Écrit l'archive dans un isolat : trente mégaoctets de photos y passent du disque au disque.
+void _ecrireZip(
+  ({
+    String chemin,
+    List<({String nom, Uint8List octets})> contenus,
+    List<({String nom, String chemin})> fichiers,
+  }) a,
+) {
+  final zip = ZipFileEncoder()..create(a.chemin);
+  for (final c in a.contenus) {
+    zip.addArchiveFile(
+      c.nom.endsWith('.jpg') ? ArchiveFile.noCompress(c.nom, c.octets.length, c.octets) : ArchiveFile.bytes(c.nom, c.octets),
+    );
   }
-  if (accelBytes.isNotEmpty) {
-    archive.addFile(ArchiveFile('accel.bin', accelBytes.length, accelBytes));
+  for (final f in a.fichiers) {
+    if (File(f.chemin).existsSync()) zip.addFileSync(File(f.chemin), f.nom, ZipFileEncoder.store);
   }
-  if (grilles.isNotEmpty) {
-    final total = grilles.fold<int>(0, (acc, g) => acc + g.length);
-    final contig = Uint8List(total);
-    var offset = 0;
-    for (final g in grilles) {
-      contig.setRange(offset, offset + g.length, g);
-      offset += g.length;
-    }
-    archive.addFile(ArchiveFile('grids.bin', contig.length, contig));
-  }
-  for (final im in images) {
-    archive.addFile(ArchiveFile(im.nom, im.bytes.length, im.bytes));
-  }
-  for (final sc in scans) {
-    archive.addFile(ArchiveFile(sc.nom, sc.bytes.length, sc.bytes));
-  }
-  return Uint8List.fromList(ZipEncoder().encode(archive));
+  zip.closeSync();
 }
 
-/// Enregistreur « Boîte noire AR » V3 (réservé admin / testeurs `boite_noire_ar`, `+0 ko` DEX).
+/// L'enregistreur de séance de la Loupe, pour les testeurs (`boite_noire_ar`) : tout ce qu'il faut pour rejouer la
+/// séance à l'identique sur un ordinateur, et pour juger ce que l'écran affichait.
 ///
-/// Format V3 rétrocompatible V1/V2 conçu pour le **rejeu déterministe complet** (capteurs + OCR + neural + SLAM) :
-/// - `telemetry.json` : méta-données (version, cache local, détecteur neural, ancres, zoom, FOV),
-///   événements `frame`, `ncc` (avec `blq`, `lum`, `ev`, `slam_k`), `ocr_local` (lignes + `boites_neurales`),
-///   `zoom`, `reset`, `reloc_slam`, `eviction_ancre`, `cache_hit`, `vin_flux`, `scan_ia` (`modele`, `nb_db_hits`, `nb_non_resolus`) ;
-/// - `gyro.bin` : flux gyroscope 50 Hz compact (`[int32 t_ms, float32 wx, wy, wz]` LE, 16 o/échantillon) ;
-/// - `accel.bin` : flux accéléromètre (`[int32 t_ms, float32 ax, ay, az]` LE, 16 o/échantillon, cap 2000) ;
-/// - `grids.bin` : grilles luminance `120×160` sans perte (~15 Hz) pour rejouer NCC/contours/templates/SLAM ;
-/// - `frames/fNNN.jpg` : aperçus couleur `360 px` toutes les `450 ms` (max 90) pour le lecteur comparatif ;
-/// - `scans/sNN.jpg` : images exactes envoyées à l'IA (max 15).
+/// Le format 3 gardait une petite image du suivi sur deux et des aperçus flous : on ne pouvait ni rejouer exactement,
+/// ni savoir ce qu'une vraie photo aurait donné. Le format 4 garde :
+/// - `telemetry.json` : la séance (téléphone, retards, champ de la caméra) et ses événements, dont, pour chaque image
+///   suivie, où étaient les bulles et ce que le calcul a coûté ; chaque photo (quand, placée où), son texte ligne à
+///   ligne, chaque demande à l'IA, chaque réponse, chaque vin posé et par qui ;
+/// - `grids.bin` : toutes les images du suivi (`120×160`), sans perte ;
+/// - `gyro.bin`, `accel.bin` : `[int32 t_ms, float32 x, y, z]`, à l'heure exacte donnée au suivi ;
+/// - `frames/` : le viseur en couleur (`270×480`), cinq fois par seconde ;
+/// - `photos/` : les vraies photos, telles que l'appareil les a prises ;
+/// - `scans/` : les images envoyées à l'IA.
 class BoiteNoireAr {
-  static const int formatVersion = 3;
-  static const int maxImages = 90;
-  static const int maxScansIa = 15;
-  static const int maxEvenements = 5000;
-  static const int maxSamplesGyro = 4500;
+  static const int formatVersion = 4;
+  static const int maxImages = 230;
+  static const int maxScansIa = 24;
+  static const int maxEvenements = 6000;
+  static const int maxSamplesGyro = 6000;
   static const int maxSamplesAccel = 2000;
-  static const int maxGrillesOptiques = 340;
-  static const int intervalleGrilleMs = 100;
-  static const int intervalleSnapshotMs = 450;
+  static const int maxGrillesOptiques = 750;
+  static const int intervalleSnapshotMs = 200;
+
+  /// Une séance doit pouvoir partir du magasin : cinquante mégaoctets au plus, photos comprises.
+  static const int maxOctetsPhotos = 32 * 1024 * 1024;
 
   bool _active = false;
   DateTime? _debut;
-  DateTime _dernierSnapshot = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime _dernierSample = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime? _dernierSnapshot;
   Map<String, dynamic> _meta = {};
   final List<Map<String, dynamic>> _evenements = [];
-  final List<({String nom, Uint8List bytes})> _images = [];
-  final List<({String nom, Uint8List bytes})> _scans = [];
+  final List<({String nom, Uint8List octets})> _images = [];
+  final List<({String nom, Uint8List octets})> _scans = [];
+  final List<({String nom, String chemin})> _photos = [];
+  final List<Future<void>> _copies = [];
+  int _octetsPhotos = 0;
 
   final BytesBuilder _gyroBytes = BytesBuilder(copy: false);
   int _nbSamplesGyro = 0;
-
   final BytesBuilder _accelBytes = BytesBuilder(copy: false);
   int _nbSamplesAccel = 0;
-
   final List<Uint8List> _grilles = [];
   final List<int> _grillesTMs = [];
-  int _grilleW = TrackerArRayon.grilleW;
-  int _grilleH = TrackerArRayon.grilleH;
+
+  /// Un numéro court par vin, pour noter où est sa bulle à chaque image.
+  final Map<String, int> _numeros = {};
 
   bool get estActive => _active;
   int get nbImages => _images.length;
@@ -108,19 +94,17 @@ class BoiteNoireAr {
     String? plateforme,
     String? appVersion,
     int? tailleCacheLocal,
-    bool? detecteurNeuralDispo,
     List<AncreBouteilleAr> ancresInitiales = const [],
     double? zoomInitial,
     double? fovHInitial,
     double? fovVInitial,
+    num? retardImageMs,
+    num? retardApercuMs,
+    DateTime? maintenant,
   }) {
-    _libererBuffers();
+    _liberer();
     _active = true;
-    _debut = DateTime.now();
-    _dernierSnapshot = DateTime.fromMillisecondsSinceEpoch(0);
-    _dernierSample = DateTime.fromMillisecondsSinceEpoch(0);
-    _grilleW = TrackerArRayon.grilleW;
-    _grilleH = TrackerArRayon.grilleH;
+    _debut = maintenant ?? DateTime.now();
     _meta = {
       'format': formatVersion,
       'demarre_le': _debut!.toIso8601String(),
@@ -129,43 +113,23 @@ class BoiteNoireAr {
       'sensor_orientation': sensorOrientation,
       'ratio_preview': ratioPreview,
       'plateforme': plateforme ?? (kIsWeb ? 'web' : Platform.operatingSystem),
+      if (!kIsWeb) 'systeme': Platform.operatingSystemVersion,
       if (appVersion != null && appVersion.isNotEmpty) 'app_version': appVersion,
       if (tailleCacheLocal != null) 'cache_local_taille': tailleCacheLocal,
-      if (detecteurNeuralDispo != null) 'detecteur_neural_dispo': detecteurNeuralDispo,
-      if (zoomInitial != null) 'zoom_initial': double.parse(zoomInitial.toStringAsFixed(3)),
-      if (fovHInitial != null) 'fov_h_initial': double.parse(fovHInitial.toStringAsFixed(4)),
-      if (fovVInitial != null) 'fov_v_initial': double.parse(fovVInitial.toStringAsFixed(4)),
-      if (ancresInitiales.isNotEmpty)
-        'ancres_initiales': [for (final a in ancresInitiales) _serialiserAncre(a)],
+      if (zoomInitial != null) 'zoom_initial': _r(zoomInitial, 3),
+      if (fovHInitial != null) 'fov_h_initial': _r(fovHInitial),
+      if (fovVInitial != null) 'fov_v_initial': _r(fovVInitial),
+      if (retardImageMs != null) 'retard_image_ms': retardImageMs,
+      if (retardApercuMs != null) 'retard_apercu_ms': retardApercuMs,
+      if (ancresInitiales.isNotEmpty) 'ancres_initiales': [for (final a in ancresInitiales) _ancre(a)],
     };
   }
 
-  int _tMs() => _debut == null ? 0 : DateTime.now().difference(_debut!).inMilliseconds;
+  int _t(DateTime? heure) => (heure ?? DateTime.now()).difference(_debut!).inMilliseconds;
 
-  static double _r(double v, [int dec = 4]) => double.parse(v.toStringAsFixed(dec));
+  static double _r(double v, [int dec = 4]) => v.isFinite ? double.parse(v.toStringAsFixed(dec)) : 0;
 
-  static Map<String, dynamic> _serialiserBouteille(BouteilleEnRayon b) {
-    final v = b.vin;
-    return {
-      'n': v.name,
-      if (v.producer.isNotEmpty) 'p': v.producer,
-      if (v.wineType.isNotEmpty) 'ty': v.wineType,
-      if (v.vintage != null) 'm': v.vintage,
-      if ((v.appellation ?? '').isNotEmpty) 'ap': v.appellation,
-      if (v.bottlePrice != null) 'pr': v.bottlePrice,
-      if ((v.devise ?? '').isNotEmpty) 'cu': v.devise,
-      if (v.userMatchScore != null) 'sc': _r(v.userMatchScore!, 1),
-      if (b.boite != null)
-        'bb': [
-          _r(b.boite!.ymin, 3),
-          _r(b.boite!.xmin, 3),
-          _r(b.boite!.ymax, 3),
-          _r(b.boite!.xmax, 3),
-        ],
-    };
-  }
-
-  static Map<String, dynamic> _serialiserAncre(AncreBouteilleAr a) {
+  static Map<String, dynamic> _ancre(AncreBouteilleAr a) {
     final v = a.bouteille.vin;
     return {
       'n': v.name,
@@ -180,102 +144,166 @@ class BoiteNoireAr {
     };
   }
 
-  bool doitPrendreSnapshot(DateTime maintenant) =>
-      _active &&
-      _images.length < maxImages &&
-      maintenant.difference(_dernierSnapshot).inMilliseconds >= intervalleSnapshotMs;
-
-  void noterGyroscope({
-    required double omegaX,
-    required double omegaY,
-    required double omegaZ,
-    int? tMs,
-  }) {
+  /// L'échantillon à l'heure même où le suivi l'a reçu : le rejeu le lui rendra à l'identique.
+  void noterGyroscope({required double omegaX, required double omegaY, required double omegaZ, DateTime? heure}) {
     if (!_active || _nbSamplesGyro >= maxSamplesGyro) return;
-    final bd = ByteData(16);
-    bd.setInt32(0, tMs ?? _tMs(), Endian.little);
-    bd.setFloat32(4, omegaX, Endian.little);
-    bd.setFloat32(8, omegaY, Endian.little);
-    bd.setFloat32(12, omegaZ, Endian.little);
-    _gyroBytes.add(bd.buffer.asUint8List());
+    _gyroBytes.add(_echantillon(_t(heure), omegaX, omegaY, omegaZ));
     _nbSamplesGyro++;
   }
 
-  void noterAccelerometre({
-    required double ax,
-    required double ay,
-    required double az,
-    int? tMs,
-  }) {
+  void noterAccelerometre({required double ax, required double ay, required double az, DateTime? heure}) {
     if (!_active || _nbSamplesAccel >= maxSamplesAccel) return;
-    final bd = ByteData(16);
-    bd.setInt32(0, tMs ?? _tMs(), Endian.little);
-    bd.setFloat32(4, ax, Endian.little);
-    bd.setFloat32(8, ay, Endian.little);
-    bd.setFloat32(12, az, Endian.little);
-    _accelBytes.add(bd.buffer.asUint8List());
+    _accelBytes.add(_echantillon(_t(heure), ax, ay, az));
     _nbSamplesAccel++;
   }
 
-  void noterGrilleOptique(
+  static Uint8List _echantillon(int t, double x, double y, double z) => (ByteData(16)
+        ..setInt32(0, t, Endian.little)
+        ..setFloat32(4, x, Endian.little)
+        ..setFloat32(8, y, Endian.little)
+        ..setFloat32(12, z, Endian.little))
+      .buffer
+      .asUint8List();
+
+  /// Une image suivie : la grille elle-même, l'état du suivi, et où il a mis chaque bulle.
+  void noterTrame(
     Uint8List grille, {
-    int? tMs,
-    int largeur = TrackerArRayon.grilleW,
-    int hauteur = TrackerArRayon.grilleH,
-    bool? respecterCadence,
+    required DateTime heure,
+    required EtatSuiviAr etat,
+    double dx = 0,
+    double dy = 0,
+    double? fovH,
+    num? retardImageMs,
+    double? zoom,
+    double? ev,
+    int? nbSlamCles,
+    int? calculUs,
+    String? bloqueur,
   }) {
     if (!_active || _grilles.length >= maxGrillesOptiques) return;
-    if (grille.length != largeur * hauteur) return;
-    final t = tMs ?? _tMs();
-    final appliquerCadence = respecterCadence ?? (tMs == null);
-    if (appliquerCadence && _grillesTMs.isNotEmpty && (t - _grillesTMs.last) < intervalleGrilleMs) {
-      return;
-    }
-    _grilleW = largeur;
-    _grilleH = hauteur;
+    if (grille.length != TrackerArRayon.grilleW * TrackerArRayon.grilleH) return;
+    final t = _t(heure);
     _grilles.add(Uint8List.fromList(grille));
     _grillesTMs.add(t);
-  }
-
-  void noterZoom({required double ratio, required double zoomCourant, int? tMs}) {
-    if (!_active) return;
     _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'zoom',
-      'ratio': _r(ratio, 4),
-      'zoom': _r(zoomCourant, 3),
+      't_ms': t,
+      'type': 'ncc',
+      'dx': _r(dx),
+      'dy': _r(dy),
+      'inliers': etat.inliers,
+      'nettete': _r(etat.nettete, 1),
+      'stable': etat.estStable,
+      'couverte': etat.zoneCouranteCouverte,
+      'ancres': etat.ancres.length,
+      if (etat.perdu) 'perdu': true,
+      if (fovH != null) 'fov_h': _r(fovH, 3),
+      if (retardImageMs != null) 'ret': retardImageMs,
+      if (zoom != null) 'zoom': _r(zoom, 2),
+      if (ev != null) 'ev': _r(ev, 2),
+      'lum': _r(TrackerArRayon.calculerLuminanceMoyenne(grille), 1),
+      if (nbSlamCles != null) 'slam_k': nbSlamCles,
+      if (calculUs != null) 'us': calculUs,
+      if (bloqueur != null) 'blq': bloqueur,
+      if (etat.ancres.isNotEmpty)
+        'bulles': [
+          for (final a in etat.ancres)
+            if (!a.horsCarte) [_numero(a), _r(a.centreEtiquette.dx), _r(a.centreEtiquette.dy)],
+        ],
+      if (etat.aLire.isNotEmpty)
+        'marques': [
+          for (final m in etat.aLire)
+            if (!m.horsCarte) [_r(m.centre.dx), _r(m.centre.dy), m.enLecture ? 1 : 0],
+        ],
     });
   }
 
-  void noterReset({String? raison, int? tMs}) {
-    if (!_active) return;
+  int _numero(AncreBouteilleAr a) => _numeros.putIfAbsent(a.bouteille.vin.id, () {
+        final i = _numeros.length + 1;
+        _log({'t_ms': _grillesTMs.last, 'type': 'bulle', 'i': i, ..._ancre(a)});
+        return i;
+      });
+
+  /// Le viseur en couleur, pour regarder la séance.
+  bool doitPrendreSnapshot(DateTime maintenant) =>
+      _active &&
+      _images.length < maxImages &&
+      (_dernierSnapshot == null || maintenant.difference(_dernierSnapshot!).inMilliseconds >= intervalleSnapshotMs);
+
+  void ajouterImage(Uint8List jpeg, {DateTime? heure, List<AncreBouteilleAr> ancres = const []}) {
+    if (!_active || _images.length >= maxImages) return;
+    _dernierSnapshot = heure ?? DateTime.now();
+    final nom = 'frames/f${(_images.length + 1).toString().padLeft(3, '0')}.jpg';
+    _images.add((nom: nom, octets: jpeg));
     _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'reset',
-      if (raison != null) 'raison': raison,
+      't_ms': _t(heure),
+      'type': 'frame',
+      'file': nom,
+      'bytes': jpeg.length,
+      'ancres': [
+        for (final a in ancres)
+          if (!a.horsCarte) _ancre(a),
+      ],
     });
   }
 
-  /// Journalise une fermeture de boucle Visual SLAM réussie (re-verrouillage instantané d'une zone).
-  void noterRelocSlam({required int nbAncres, int? tMs}) {
+  /// Ce que fait le lecteur : photo, texte, demande, réponse, vin posé. [jpeg] : l'image envoyée à l'IA ; [fichier] :
+  /// la photo elle-même, copiée tout de suite.
+  void noterLecture(String quoi, Map<String, Object?> details, {Uint8List? jpeg, String? fichier}) {
     if (!_active) return;
-    _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'reloc_slam',
-      'nb_ancres': nbAncres,
-    });
+    final d = {...details};
+    for (final k in ['depuis', 'jusqua']) {
+      if (d[k] case final int epoch) d[k] = epoch - _debut!.millisecondsSinceEpoch;
+    }
+    if (jpeg != null && _scans.length < maxScansIa) {
+      final nom = 'scans/s${(_scans.length + 1).toString().padLeft(2, '0')}.jpg';
+      _scans.add((nom: nom, octets: jpeg));
+      d['image'] = nom;
+    }
+    if (fichier != null) {
+      try {
+        final taille = File(fichier).lengthSync();
+        if (_octetsPhotos + taille <= maxOctetsPhotos) {
+          _octetsPhotos += taille;
+          final nom = 'photos/p${(_photos.length + 1).toString().padLeft(2, '0')}.jpg';
+          final copie = '${_dossierPhotos.path}/${nom.split('/').last}';
+          _photos.add((nom: nom, chemin: copie));
+          _copies.add(() async {
+            await _dossierPhotos.create(recursive: true);
+            await File(fichier).copy(copie);
+          }()
+              .catchError((_) {}));
+          d['image'] = nom;
+        }
+      } catch (_) {
+        // La photo vient d'être effacée : la séance s'en passe.
+      }
+    }
+    _log({'t_ms': _t(null), 'type': quoi, ...d});
   }
 
-  /// Journalise l'éviction d'une ancre et sa raison (`template_perdu`, `sans_contour`, `balayage_obsolete`, `hors_champ`).
-  void noterEvictionAncre({
-    required String nom,
-    required String raison,
-    int? echecs,
-    int? tMs,
-  }) {
+  Directory get _dossierPhotos => Directory('${Directory.systemTemp.path}/chatmelier_rec');
+
+  void noterZoom({required double ratio, required double zoomCourant, DateTime? heure}) {
+    if (!_active) return;
+    _log({'t_ms': _t(heure), 'type': 'zoom', 'ratio': _r(ratio), 'zoom': _r(zoomCourant, 3)});
+  }
+
+  void noterReset({String? raison, DateTime? heure}) {
+    if (!_active) return;
+    _log({'t_ms': _t(heure), 'type': 'reset', if (raison != null) 'raison': raison});
+  }
+
+  /// Le téléphone s'est retrouvé sur la carte après l'avoir perdue.
+  void noterRelocSlam({required int nbAncres, DateTime? heure}) {
+    if (!_active) return;
+    _log({'t_ms': _t(heure), 'type': 'reloc_slam', 'nb_ancres': nbAncres});
+  }
+
+  /// Une bulle retirée, et pourquoi.
+  void noterEvictionAncre({required String nom, required String raison, int? echecs, DateTime? heure}) {
     if (!_active) return;
     _log({
-      't_ms': tMs ?? _tMs(),
+      't_ms': _t(heure),
       'type': 'eviction_ancre',
       'nom': nom.length > 60 ? nom.substring(0, 60) : nom,
       'raison': raison,
@@ -283,276 +311,96 @@ class BoiteNoireAr {
     });
   }
 
-  /// Enregistre le résultat complet d'une passe OCR native + détecteur neuronal pour rejeu hors-ligne V3.
-  void noterOcrLocal({
-    required int nbLignes,
-    required int dureeMs,
-    required int nbMatchs,
-    int? nbNeuraux,
-    List<String> extraits = const [],
-    List<LigneOcrAr> lignes = const [],
-    List<ContourBouteilleDetecte> boitesNeurales = const [],
-    int? tMs,
-  }) {
-    if (!_active) return;
-    final courts = [
-      for (final s in extraits.take(8))
-        if (s.trim().isNotEmpty) (s.trim().length > 40 ? s.trim().substring(0, 40) : s.trim()),
-    ];
-    final lignesSer = [
-      for (final l in lignes.take(40))
-        {
-          't': l.texte.length > 64 ? l.texte.substring(0, 64) : l.texte,
-          'bb': [_r(l.ymin, 3), _r(l.xmin, 3), _r(l.ymax, 3), _r(l.xmax, 3)],
-        },
-    ];
-    final boitesSer = [
-      for (final b in boitesNeurales.take(24))
-        [_r(b.ymin, 3), _r(b.xmin, 3), _r(b.ymax, 3), _r(b.xmax, 3), _r(b.confiance, 2)],
-    ];
-    _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'ocr_local',
-      'nb_lignes': nbLignes,
-      'duree_ms': dureeMs,
-      'nb_matchs': nbMatchs,
-      if (nbNeuraux != null) 'nb_neuraux': nbNeuraux,
-      if (courts.isNotEmpty) 'extraits': courts,
-      if (lignesSer.isNotEmpty) 'lignes': lignesSer,
-      if (boitesSer.isNotEmpty) 'boites_neurales': boitesSer,
-    });
-  }
-
-  void noterVinFlux({
-    required int captureId,
-    required BouteilleEnRayon bouteille,
-    required int dureeMs,
-    int? tMs,
-  }) {
-    if (!_active) return;
-    _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'vin_flux',
-      'capture_id': captureId,
-      'duree_ms': dureeMs,
-      'vin': _serialiserBouteille(bouteille),
-    });
-  }
-
-  void ajouterImage(Uint8List jpegBytes, {List<AncreBouteilleAr> ancres = const []}) {
-    if (!_active || _images.length >= maxImages) return;
-    _dernierSnapshot = DateTime.now();
-    final idx = _images.length + 1;
-    final nom = 'frames/f${idx.toString().padLeft(3, '0')}.jpg';
-    _images.add((nom: nom, bytes: jpegBytes));
-    _log({
-      't_ms': _tMs(),
-      'type': 'frame',
-      'file': nom,
-      'bytes': jpegBytes.length,
-      'ancres': [for (final a in ancres) _serialiserAncre(a)],
-    });
-  }
-
-  void noterOptique({
-    required double dx,
-    required double dy,
-    required int inliers,
-    required double nettete,
-    required bool stable,
-    required bool couverte,
-    required int nbAncres,
-    double? fovH,
-    int? nbContours,
-    double? zoom,
-    String? bloqueurScan,
-    double? luminance,
-    double? ev,
-    int? nbSlamCles,
-    int? tMs,
-  }) {
-    if (!_active) return;
-    final now = DateTime.now();
-    if (tMs == null && now.difference(_dernierSample).inMilliseconds < 250) return;
-    _dernierSample = now;
-    _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'ncc',
-      'dx': _r(dx, 4),
-      'dy': _r(dy, 4),
-      'inliers': inliers,
-      'nettete': _r(nettete, 1),
-      'stable': stable,
-      'couverte': couverte,
-      'ancres': nbAncres,
-      if (fovH != null) 'fov_h': _r(fovH, 3),
-      if (nbContours != null) 'nb_contours': nbContours,
-      if (zoom != null) 'zoom': _r(zoom, 2),
-      if (bloqueurScan != null) 'blq': bloqueurScan,
-      if (luminance != null) 'lum': _r(luminance, 1),
-      if (ev != null) 'ev': _r(ev, 2),
-      if (nbSlamCles != null) 'slam_k': nbSlamCles,
-    });
-  }
-
-  void noterCacheHit({
-    required int nbHits,
-    List<String> noms = const [],
-    List<BouteilleEnRayon>? bouteilles,
-  }) {
-    if (!_active || nbHits <= 0) return;
-    _log({
-      't_ms': _tMs(),
-      'type': 'cache_hit',
-      'nb_hits': nbHits,
-      if (noms.isNotEmpty) 'noms': noms.take(8).toList(),
-      if (bouteilles != null && bouteilles.isNotEmpty)
-        'bouteilles': [for (final b in bouteilles) _serialiserBouteille(b)],
-    });
-  }
-
-  void noterScanIa({
-    required int captureId,
-    required String phase,
-    int? dureeMs,
-    int? nbVins,
-    int? bytesEnvoyes,
-    String? erreur,
-    String? voie,
-    String? modele,
-    int? nbDbHits,
-    int? nbNonResolus,
-    List<Map<String, dynamic>>? vinsBruts,
-    List<BoiteBouteille>? masques,
-    Uint8List? jpegEnvoye,
-    ({double y0, double y1})? bande,
-    bool rayonLarge = false,
-    double? zoom,
-    int? tMs,
-  }) {
-    if (!_active) return;
-    String? scanFile;
-    if (jpegEnvoye != null && jpegEnvoye.isNotEmpty && _scans.length < maxScansIa) {
-      final idx = _scans.length + 1;
-      scanFile = 'scans/s${idx.toString().padLeft(2, '0')}.jpg';
-      _scans.add((nom: scanFile, bytes: jpegEnvoye));
-    }
-    _log({
-      't_ms': tMs ?? _tMs(),
-      'type': 'scan_ia',
-      'capture_id': captureId,
-      'phase': phase,
-      if (dureeMs != null) 'duree_ms': dureeMs,
-      if (nbVins != null) 'nb_vins': nbVins,
-      if (bytesEnvoyes != null) 'bytes_envoyes': bytesEnvoyes,
-      if (erreur != null) 'erreur': erreur,
-      if (voie != null) 'voie': voie,
-      if (modele != null && modele.isNotEmpty) 'modele': modele,
-      if (nbDbHits != null) 'nb_db_hits': nbDbHits,
-      if (nbNonResolus != null) 'nb_non_resolus': nbNonResolus,
-      if (vinsBruts != null) 'vins': vinsBruts,
-      if (masques != null && masques.isNotEmpty)
-        'masques': [
-          for (final m in masques) [_r(m.ymin, 3), _r(m.xmin, 3), _r(m.ymax, 3), _r(m.xmax, 3)],
-        ],
-      if (scanFile != null) 'scan_file': scanFile,
-      if (bande != null) 'bande': [_r(bande.y0, 3), _r(bande.y1, 3)],
-      if (rayonLarge) 'rayon_large': true,
-      if (zoom != null) 'zoom': _r(zoom, 2),
-    });
-  }
-
   void _log(Map<String, dynamic> evt) {
-    if (_evenements.length < maxEvenements) {
-      _evenements.add(evt);
-    }
+    if (_evenements.length < maxEvenements) _evenements.add(evt);
   }
 
-  Uint8List _encoderTelemetryJson() {
-    final map = <String, dynamic>{
-      'format': formatVersion,
-      'meta': _meta,
-      'duree_ms': _tMs(),
-      'nb_images': _images.length,
-      'nb_grilles': _grilles.length,
-      'nb_samples_gyro': _nbSamplesGyro,
-      'nb_samples_accel': _nbSamplesAccel,
-      if (_grilles.isNotEmpty)
-        'grids_meta': {
-          'w': _grilleW,
-          'h': _grilleH,
-          't_ms': List<int>.from(_grillesTMs),
-        },
-      'evenements': _evenements,
-    };
-    return Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(map)));
-  }
+  Uint8List _telemetrie() => utf8.encode(jsonEncode({
+        'format': formatVersion,
+        'meta': _meta,
+        'duree_ms': _t(null),
+        'nb_images': _images.length,
+        'nb_photos': _photos.length,
+        'nb_grilles': _grilles.length,
+        'nb_samples_gyro': _nbSamplesGyro,
+        'nb_samples_accel': _nbSamplesAccel,
+        if (_grilles.isNotEmpty)
+          'grids_meta': {'w': TrackerArRayon.grilleW, 'h': TrackerArRayon.grilleH, 't_ms': List<int>.of(_grillesTMs)},
+        'evenements': _evenements,
+      }));
 
-  /// Encode l'archive `.zip` V3 en mémoire (utile pour les tests unitaires sans `path_provider`).
-  @visibleForTesting
-  Uint8List encoderArchiveBytes() => _construireZipBoiteNoire(
-        telemetryJsonBytes: _encoderTelemetryJson(),
-        gyroBytes: _gyroBytes.toBytes(),
-        accelBytes: _accelBytes.toBytes(),
-        grilles: List<Uint8List>.from(_grilles),
-        images: List<({String nom, Uint8List bytes})>.from(_images),
-        scans: List<({String nom, Uint8List bytes})>.from(_scans),
-      );
-
-  /// Arrête l'enregistrement et génère une archive `.zip` auto-portante prête au partage.
-  /// La compression deflate s'exécute dans un isolat afin de ne pas bloquer l'interface.
-  Future<File?> arreterEtExporterZip() async {
+  /// Arrête l'enregistrement et écrit la séance dans un fichier `.zip`.
+  Future<File?> arreterEtExporterZip({Directory? dossier}) async {
     if (!_active) return null;
     _active = false;
-
-    final telemetryJsonBytes = _encoderTelemetryJson();
-    final gyroBytes = _gyroBytes.takeBytes();
-    final accelBytes = _accelBytes.takeBytes();
-    final grilles = List<Uint8List>.from(_grilles);
-    final images = List<({String nom, Uint8List bytes})>.from(_images);
-    final scans = List<({String nom, Uint8List bytes})>.from(_scans);
-    _libererBuffers();
-
-    final zipBytes = kIsWeb
-        ? _construireZipBoiteNoire(
-            telemetryJsonBytes: telemetryJsonBytes,
-            gyroBytes: gyroBytes,
-            accelBytes: accelBytes,
-            grilles: grilles,
-            images: images,
-            scans: scans,
-          )
-        : await Isolate.run(() => _construireZipBoiteNoire(
-              telemetryJsonBytes: telemetryJsonBytes,
-              gyroBytes: gyroBytes,
-              accelBytes: accelBytes,
-              grilles: grilles,
-              images: images,
-              scans: scans,
-            ));
-
-    final dir = await getTemporaryDirectory();
+    await Future.wait(_copies);
+    final grilles = BytesBuilder(copy: false);
+    _grilles.forEach(grilles.add);
+    final contenus = [
+      (nom: 'telemetry.json', octets: _telemetrie()),
+      if (_nbSamplesGyro > 0) (nom: 'gyro.bin', octets: _gyroBytes.takeBytes()),
+      if (_nbSamplesAccel > 0) (nom: 'accel.bin', octets: _accelBytes.takeBytes()),
+      if (_grilles.isNotEmpty) (nom: 'grids.bin', octets: grilles.takeBytes()),
+      ..._images,
+      ..._scans,
+    ];
+    final dir = dossier ?? await getTemporaryDirectory();
+    await _jeterAnciennes(dir);
     final ts = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-').substring(0, 19);
-    final file = File('${dir.path}/chatmelier_ar_debug_$ts.zip');
-    await file.writeAsBytes(zipBytes, flush: true);
-    // Copie supplémentaire sur le stockage externe applicatif Android pour récupération directe via `adb pull`.
-    if (!kIsWeb && Platform.isAndroid) {
+    final zip = File('${dir.path}/chatmelier_ar_debug_$ts.zip');
+    final travail = (chemin: zip.path, contenus: contenus, fichiers: [..._photos]);
+    _liberer(garderPhotos: true);
+    await Isolate.run(() => _ecrireZip(travail));
+    await _effacerPhotos();
+    // Une copie que l'on peut reprendre par câble, sans passer par le réseau.
+    if (dossier == null && Platform.isAndroid) {
       try {
-        final extDirs = await getExternalCacheDirectories();
-        if (extDirs != null && extDirs.isNotEmpty) {
-          final arDebugDir = Directory('${extDirs.first.path}/ar_debug');
-          await arDebugDir.create(recursive: true);
-          await File('${arDebugDir.path}/chatmelier_ar_debug_$ts.zip').writeAsBytes(zipBytes, flush: true);
+        final ext = await getExternalCacheDirectories();
+        if (ext != null && ext.isNotEmpty) {
+          final d = await Directory('${ext.first.path}/ar_debug').create(recursive: true);
+          await _jeterAnciennes(d);
+          await zip.copy('${d.path}/${zip.uri.pathSegments.last}');
         }
-      } catch (_) {}
+      } catch (_) {
+        // Pas de mémoire externe : le fichier principal suffit.
+      }
     }
-    return file;
+    return zip;
   }
 
-  void _libererBuffers() {
+  /// Une séance pèse jusqu'à cinquante mégaoctets : le téléphone n'en garde que deux d'avance.
+  static Future<void> _jeterAnciennes(Directory d) async {
+    try {
+      final zips = [
+        await for (final f in d.list())
+          if (f is File && f.path.contains('chatmelier_ar_debug_')) f,
+      ]..sort((a, b) => b.path.compareTo(a.path));
+      for (final f in zips.skip(1)) {
+        await f.delete();
+      }
+    } catch (_) {
+      // Rien à jeter.
+    }
+  }
+
+  Future<void> _effacerPhotos() async {
+    try {
+      if (await _dossierPhotos.exists()) await _dossierPhotos.delete(recursive: true);
+    } catch (_) {
+      // Le système videra ce dossier temporaire lui-même.
+    }
+  }
+
+  void _liberer({bool garderPhotos = false}) {
+    if (!garderPhotos && _photos.isNotEmpty) unawaited(_effacerPhotos());
     _evenements.clear();
     _images.clear();
     _scans.clear();
+    _photos.clear();
+    _copies.clear();
+    _octetsPhotos = 0;
+    _numeros.clear();
+    _dernierSnapshot = null;
     _gyroBytes.clear();
     _nbSamplesGyro = 0;
     _accelBytes.clear();
@@ -563,6 +411,6 @@ class BoiteNoireAr {
 
   void annuler() {
     _active = false;
-    _libererBuffers();
+    _liberer();
   }
 }

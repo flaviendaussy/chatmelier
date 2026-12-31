@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart' show GZipDecoder, GZipEncoder;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -15,11 +14,8 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../menu_scan/domain/menu_wine.dart';
-import '../domain/detecteur_contours_bouteilles.dart';
 import '../domain/empreinte_etiquette.dart';
-import '../domain/encodeur_trame_camera.dart';
 import '../domain/rayon_scanne.dart';
-import '../domain/tracker_ar_rayon.dart';
 
 /// Entrée compacte du cache visuel collectif (« Shazam d'étiquettes » cross-utilisateurs).
 class EntreeCacheVisuelRayon {
@@ -176,10 +172,6 @@ class CacheCollectifRayon {
   final SupabaseClient? _client;
   final Map<String, EntreeCacheVisuelRayon> _parCle = {};
   List<EntreeCacheVisuelRayon> _indexListe = const [];
-  List<EntreeCacheVisuelRayon> _indexVisuelListe = const [];
-  Float32List _matrice = Float32List(0);
-  Float32List _matriceTexture = Float32List(0);
-  Uint8List _aTexture = Uint8List(0);
   DateTime? _derniereSync;
   bool _chargeLocalFait = false;
   bool _syncEnCours = false;
@@ -302,9 +294,27 @@ class CacheCollectifRayon {
     List<double> empreinte, {
     List<double>? empreinteTexture,
   }) {
-    if (empreinte.length != EmpreinteEtiquette.dimension) return;
+    if (!_memoriser(b, empreinte, empreinteTexture)) return;
+    _elaguerEtReindexer();
+    _planifierSauvegarde();
+  }
+
+  /// Retient les vins qu'une photo vient d'apprendre, par leur nom : la prochaine étiquette qui le porte sera reconnue
+  /// sans réseau.
+  void memoriserLecture(Iterable<BouteilleEnRayon> vins) {
+    var appris = false;
+    for (final b in vins) {
+      appris = _memoriser(b, const [], null) || appris;
+    }
+    if (!appris) return;
+    _elaguerEtReindexer();
+    _planifierSauvegarde();
+  }
+
+  bool _memoriser(BouteilleEnRayon b, List<double> empreinte, List<double>? empreinteTexture) {
+    if (empreinte.isNotEmpty && empreinte.length != EmpreinteEtiquette.dimension) return false;
     final v = b.vin;
-    if (!EmpreinteEtiquette.estIdentiteFiable(nom: v.name, producteur: v.producer)) return;
+    if (!EmpreinteEtiquette.estIdentiteFiable(nom: v.name, producteur: v.producer)) return false;
     final cle = b.cleVin ??
         EmpreinteEtiquette.cleVin(
           nom: v.name,
@@ -312,12 +322,14 @@ class CacheCollectifRayon {
           millesime: v.vintage,
           typeVin: v.wineType,
         );
-    if (cle.length < 3 || v.name.trim().isEmpty) return;
+    if (cle.length < 3 || v.name.trim().isEmpty) return false;
 
     final ancien = _parCle[cle];
-    final empFusionnee = ancien != null
-        ? EmpreinteEtiquette.fusionnerMoyenneL2(ancien.empreinte, empreinte)
-        : empreinte;
+    final empFusionnee = ancien == null || ancien.empreinte.isEmpty
+        ? empreinte
+        : empreinte.isEmpty
+            ? ancien.empreinte
+            : EmpreinteEtiquette.fusionnerMoyenneL2(ancien.empreinte, empreinte);
     List<double>? texFusionnee = ancien?.empreinteTexture;
     if (empreinteTexture != null && empreinteTexture.length == EmpreinteEtiquette.dimensionTexture) {
       texFusionnee = (ancien?.empreinteTexture != null &&
@@ -347,8 +359,7 @@ class CacheCollectifRayon {
       empreinteTexture: texFusionnee,
       vuLe: DateTime.now(),
     );
-    _elaguerEtReindexer();
-    _planifierSauvegarde();
+    return true;
   }
 
   /// Remplace localement une entrée corrigée par l'utilisateur tout en conservant l'empreinte
@@ -421,84 +432,6 @@ class CacheCollectifRayon {
     _planifierSauvegarde();
   }
 
-  /// Recherche ultra-rapide (`~0,25 ms` pour 500 vins) sur la matrice contiguë `Float32List`
-  /// avec barrière stricte anti-faux-positifs (`score` + `marge` sur le 2e candidat).
-  /// Accepte plusieurs variantes verticales ([variantes]) d'un même contour pour tolérer un
-  /// léger décalage de cadrage (`±5 %`) tout en gardant une marge stricte entre candidats.
-  ({EntreeCacheVisuelRayon entree, double score, double marge})? rechercherStrict(
-    List<double> cible, {
-    List<List<double>>? variantes,
-    List<double>? cibleTexture,
-    List<List<double>>? variantesTexture,
-  }) {
-    final n = _indexVisuelListe.length;
-    if (n == 0 || cible.length != EmpreinteEtiquette.dimension) return null;
-
-    final vecteurs = <List<double>>[
-      cible,
-      if (variantes != null)
-        for (final v in variantes)
-          if (v.length == EmpreinteEtiquette.dimension) v,
-    ];
-    final vecteursTex = <List<double>?>[
-      (cibleTexture != null && cibleTexture.length == EmpreinteEtiquette.dimensionTexture) ? cibleTexture : null,
-      if (variantes != null)
-        for (var k = 0; k < variantes.length; k++)
-          if (variantes[k].length == EmpreinteEtiquette.dimension)
-            (variantesTexture != null &&
-                    k < variantesTexture.length &&
-                    variantesTexture[k].length == EmpreinteEtiquette.dimensionTexture)
-                ? variantesTexture[k]
-                : null,
-    ];
-
-    var bestIdx = -1;
-    var best = -1.0;
-    var second = -1.0;
-    for (var i = 0; i < n; i++) {
-      final base = i * EmpreinteEtiquette.dimension;
-      final baseTex = i * EmpreinteEtiquette.dimensionTexture;
-      final candATex = i < _aTexture.length && _aTexture[i] == 1;
-      var bestPourVin = -1.0;
-      for (var vIdx = 0; vIdx < vecteurs.length; vIdx++) {
-        final vec = vecteurs[vIdx];
-        var dot = 0.0;
-        for (var d = 0; d < EmpreinteEtiquette.dimension; d++) {
-          dot += vec[d] * _matrice[base + d];
-        }
-        final tex = vIdx < vecteursTex.length ? vecteursTex[vIdx] : null;
-        final double score;
-        if (candATex && tex != null) {
-          var dotTex = 0.0;
-          for (var d = 0; d < EmpreinteEtiquette.dimensionTexture; d++) {
-            dotTex += tex[d] * _matriceTexture[baseTex + d];
-          }
-          score = 0.45 * dot + 0.55 * dotTex;
-        } else {
-          score = dot;
-        }
-        if (score > bestPourVin) bestPourVin = score;
-      }
-      if (bestPourVin > best) {
-        second = best;
-        best = bestPourVin;
-        bestIdx = i;
-      } else if (bestPourVin > second) {
-        second = bestPourVin;
-      }
-    }
-    if (bestIdx == -1) return null;
-    final entree = _indexVisuelListe[bestIdx];
-    if (!EmpreinteEtiquette.estIdentiteFiable(nom: entree.nom, producteur: entree.producteur)) {
-      return null;
-    }
-    final marge = second > -0.5 ? (best - second) : 1.0;
-    final valide = (best >= 0.950 && marge >= 0.035) ||
-        (best >= EmpreinteEtiquette.seuilMatchTresDistinct && marge >= EmpreinteEtiquette.margeTresDistincte);
-    if (!valide) return null;
-    return (entree: entree, score: best, marge: marge);
-  }
-
   /// Enrichit localement (0 ms, hors-ligne possible) une bouteille déjà identifiée par clé
   /// avec le prix constaté médian/min de la mémoire collective si absent.
   BouteilleEnRayon enrichirLocalementParCle(BouteilleEnRayon b) {
@@ -520,91 +453,6 @@ class CacheCollectifRayon {
     );
   }
 
-  /// Tente un verrouillage instantané (`< 3 ms`, `0 €` IA) des contours de bouteilles non encore ancrés
-  /// directement depuis la trame caméra RAM (`TrameCameraBrute`) avec robustesse multi-décalage `±5 %`.
-  List<BouteilleEnRayon> reconnaitreDepuisTrame(
-    TrameCameraBrute trame,
-    List<ContourBouteilleDetecte> contours,
-    List<AncreBouteilleAr> ancresExistantes,
-  ) {
-    if (!estPret || contours.isEmpty) return const [];
-    final reconnues = <BouteilleEnRayon>[];
-    final clesDejaPrises = <String>{
-      for (final a in ancresExistantes)
-        if (a.bouteille.cleVin != null) a.bouteille.cleVin!,
-    };
-
-    var essais = 0;
-    for (final c in contours) {
-      if (essais >= 8) break;
-      if (c.confiance < 0.45) continue;
-      final pt = c.centre;
-      if (pt.dx < 0.06 || pt.dx > 0.94 || pt.dy < 0.12 || pt.dy > 0.92) continue;
-      final dejaAncree = ancresExistantes.any(
-        (a) => (a.centre.dx - pt.dx).abs() <= 0.065 && (a.centre.dy - pt.dy).abs() <= 0.14,
-      );
-      if (dejaAncree) continue;
-
-      essais++;
-      final box = c.boite;
-      final emp0 = EmpreinteEtiquette.extraireDepuisTrameCamera(trame, box);
-      if (emp0 == null) continue;
-      final tex0 = EmpreinteEtiquette.extraireTextureDepuisTrameCamera(trame, box);
-      final dy = box.hauteur * 0.05;
-      final dx = box.largeur * 0.04;
-      final boxHaut = BoiteBouteille(
-        ymin: (box.ymin - dy).clamp(0.0, 0.95),
-        xmin: box.xmin,
-        ymax: (box.ymax - dy).clamp(0.05, 1.0),
-        xmax: box.xmax,
-      );
-      final boxBas = BoiteBouteille(
-        ymin: (box.ymin + dy).clamp(0.0, 0.95),
-        xmin: box.xmin,
-        ymax: (box.ymax + dy).clamp(0.05, 1.0),
-        xmax: box.xmax,
-      );
-      final boxGauche = BoiteBouteille(
-        ymin: box.ymin,
-        xmin: (box.xmin - dx).clamp(0.0, 0.96),
-        ymax: box.ymax,
-        xmax: (box.xmax - dx).clamp(0.04, 1.0),
-      );
-      final boxDroite = BoiteBouteille(
-        ymin: box.ymin,
-        xmin: (box.xmin + dx).clamp(0.0, 0.96),
-        ymax: box.ymax,
-        xmax: (box.xmax + dx).clamp(0.04, 1.0),
-      );
-      final variantes = <List<double>>[];
-      final variantesTex = <List<double>>[];
-      for (final bShift in [boxHaut, boxBas, boxGauche, boxDroite]) {
-        final eShift = EmpreinteEtiquette.extraireDepuisTrameCamera(trame, bShift);
-        if (eShift == null) continue;
-        variantes.add(eShift);
-        final tShift = EmpreinteEtiquette.extraireTextureDepuisTrameCamera(trame, bShift);
-        if (tShift != null) {
-          variantesTex.add(tShift);
-        } else {
-          variantesTex.add(const []);
-        }
-      }
-      final match = rechercherStrict(
-        emp0,
-        variantes: variantes,
-        cibleTexture: tex0,
-        variantesTexture: variantesTex,
-      );
-      if (match == null) continue;
-      if (!EmpreinteEtiquette.estIdentiteFiable(nom: match.entree.nom, producteur: match.entree.producteur)) {
-        continue;
-      }
-      if (!clesDejaPrises.add(match.entree.cleVin)) continue;
-      reconnues.add(match.entree.versBouteille(boite: box));
-    }
-    return reconnues;
-  }
-
   void _elaguerEtReindexer() {
     final liste = _parCle.values.toList()
       ..sort((a, b) {
@@ -623,46 +471,6 @@ class CacheCollectifRayon {
     } else {
       _indexListe = liste;
     }
-
-    final visuelles = <EntreeCacheVisuelRayon>[
-      for (final e in _indexListe)
-        if (e.empreinte.length == EmpreinteEtiquette.dimension) e,
-    ];
-    _indexVisuelListe = visuelles;
-
-    final mat = Float32List(visuelles.length * EmpreinteEtiquette.dimension);
-    final matTex = Float32List(visuelles.length * EmpreinteEtiquette.dimensionTexture);
-    final aTex = Uint8List(visuelles.length);
-    for (var i = 0; i < visuelles.length; i++) {
-      final emp = visuelles[i].empreinte;
-      final base = i * EmpreinteEtiquette.dimension;
-      var normSq = 0.0;
-      for (var d = 0; d < EmpreinteEtiquette.dimension; d++) {
-        normSq += emp[d] * emp[d];
-      }
-      final inv = normSq > 1e-9 ? 1.0 / math.sqrt(normSq) : 0.0;
-      for (var d = 0; d < EmpreinteEtiquette.dimension; d++) {
-        mat[base + d] = (emp[d] * inv).toDouble();
-      }
-      final tex = visuelles[i].empreinteTexture;
-      if (tex != null && tex.length == EmpreinteEtiquette.dimensionTexture) {
-        final baseTex = i * EmpreinteEtiquette.dimensionTexture;
-        var tNormSq = 0.0;
-        for (var d = 0; d < EmpreinteEtiquette.dimensionTexture; d++) {
-          tNormSq += tex[d] * tex[d];
-        }
-        if (tNormSq > 1e-9) {
-          final tInv = 1.0 / math.sqrt(tNormSq);
-          for (var d = 0; d < EmpreinteEtiquette.dimensionTexture; d++) {
-            matTex[baseTex + d] = (tex[d] * tInv).toDouble();
-          }
-          aTex[i] = 1;
-        }
-      }
-    }
-    _matrice = mat;
-    _matriceTexture = matTex;
-    _aTexture = aTex;
   }
 
   Future<void> _chargerLocal() async {

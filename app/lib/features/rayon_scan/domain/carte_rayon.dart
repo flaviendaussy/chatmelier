@@ -64,6 +64,9 @@ class CarteRayon {
   static const double scoreRetour = 0.72;
   static const int plafondImagesCles = 60;
 
+  /// Sans image pendant ce temps, la main a pu passer à d'autres bouteilles.
+  static const int trouMs = 350;
+
   final double ratio;
   final CaleurAr _caleur = CaleurAr();
   final List<ImageCleCarte> _cles = [];
@@ -108,6 +111,14 @@ class CarteRayon {
   ImageCleCarte? get reference => _reference;
   PyramideAr? get derniereImage => _derniere;
   double get retardImageMs => _retardMs;
+
+  /// Assez de mouvements vus pour croire ce retard, et le garder pour la prochaine fois.
+  bool get retardAppris => _poidsRetard >= 45;
+
+  /// Part du retard appris à la visite précédente, sur ce même téléphone.
+  void partirDuRetard(int ms) {
+    if (!retardAppris) _retardMs = ms.clamp(0, (_nbRetards - 1) * _pasRetard).toDouble();
+  }
   double get focale => _focale;
 
   void vider() {
@@ -125,7 +136,7 @@ class CarteRayon {
     _suivi = false;
     _ilesJointes.clear();
     _amorce = false;
-    _netteteHabituelle = 0;
+    _netteteHabituelle = _scoreHabituel = 0;
     _reperes.clear();
     _histoire.clear();
   }
@@ -303,8 +314,9 @@ class CarteRayon {
 
   /// Place une photo sur la carte et en fait une image clé : ce qu'on y lira aura sa place exacte.
   ///
-  /// Son heure exacte est inconnue (entre la demande et la réponse de l'appareil) : on l'essaie contre
-  /// plusieurs moments de cet intervalle, et la ressemblance tranche.
+  /// Son heure exacte est inconnue (entre la demande et la réponse de l'appareil), et elle ne montre pas toujours tout à
+  /// fait ce que montrait le viseur. Devant des bouteilles identiques, décalée d'une bouteille, elle ressemble encore :
+  /// toutes les places possibles sont essayées, et la ressemblance tranche.
   ({Homographie vue, int ile, int cle, double score})? situer(
     Uint8List luma,
     int w,
@@ -315,21 +327,23 @@ class CarteRayon {
     final p = PyramideAr.depuis(luma, w, h, ratio: ratio);
     final moments = [for (final m in _histoire) if (m.t >= depuisMs - 200 && m.t <= jusquaMs + 60) m];
     if (moments.isEmpty) return null;
-    final essais = <({int t, Homographie pose, int ile})>[];
-    final n = math.min(6, moments.length);
-    for (var i = 0; i < n; i++) {
-      essais.add(moments[n == 1 ? 0 : (i * (moments.length - 1) / (n - 1)).round()]);
-    }
-    ({Homographie vue, int ile, double score})? best;
-    for (final portee in [0.10, 0.34]) {
-      for (final m in essais) {
-        final ile = ileActuelle(m.ile);
-        final cle = _meilleureCle(m.pose, ile: ile);
-        if (cle == null) continue;
-        final c = _caler(cle, p, m.pose, portee, scoreMin: portee < 0.2 ? 0.5 : 0.7, recouvrementMin: 0.3);
-        if (c != null && (best == null || c.score > best.score)) best = (vue: c.pose, ile: ile, score: c.score);
+    ({Homographie vue, int ile, double score, double note})? best;
+    for (final m in {moments[moments.length ~/ 2], moments.first, moments.last}) {
+      final ile = ileActuelle(m.ile);
+      final cle = _meilleureCle(m.pose, ile: ile);
+      if (cle == null) continue;
+      for (final c in _places(cle, p, m.pose * cle.monde.inverse())) {
+        final vue = c.h * cle.monde;
+        final loin = [
+          for (final x in moments)
+            if (ileActuelle(x.ile) == ile) (vue * x.pose.inverse()).ecart(Homographie.identite(), ratio),
+        ].reduce(math.min);
+        if (c.score < (loin < 0.2 ? 0.5 : 0.7)) continue;
+        // À ressemblance presque égale, la place la plus proche de ce que montrait le viseur.
+        final note = c.score - 0.1 * loin;
+        if (best == null || note > best.note) best = (vue: vue, ile: ile, score: c.score, note: note);
       }
-      if (best != null) break;
+      if (best != null && best.score >= 0.7) break;
     }
     if (best == null) return null;
     final k = _ajouterCle(p, 100, best.vue, best.ile)..epinglee = true;
@@ -552,11 +566,13 @@ class CarteRayon {
     if (ref.ile != _ile || _recouvrement(prevue * ref.monde.inverse()) < 0.5) {
       ref = _meilleureCle(prevue) ?? ref;
     }
-    var res = _caler(ref, cur, prevue, portee);
+    // Après une perte, ou un trou dans les images (la photo en fait un), on n'est peut-être plus là.
+    final sur = _suivi && tMs - tPrec < trouMs;
+    var res = sur ? _caler(ref, cur, prevue, portee) : _reprendre(ref, cur, prevue);
 
     // 3. En cas d'échec : l'image précédente sert de marchepied, puis on revient à la carte.
     if (res == null) {
-      final relais = _suivi ? _relayer(prec, cur, pas, portee) : null;
+      final relais = sur ? _relayer(prec, cur, pas, portee) : null;
       if (relais != null) {
         final autre = _meilleureCle(relais.pose);
         res = autre == null ? null : _caler(autre, cur, relais.pose, 0.07);
@@ -585,6 +601,7 @@ class CarteRayon {
     _refTemporelle = null;
     _accepter(res.pose, res.score, dt, tPrec, tMs, r);
     _netteteHabituelle += (nettete - _netteteHabituelle) * (_netteteHabituelle == 0 ? 1 : 0.05);
+    _scoreHabituel += (_score - _scoreHabituel) * (_scoreHabituel == 0 ? 1 : 0.1);
     final avant = _reference;
     _affinerReperes(cur, nettete);
     _entretenirCarte(cur, nettete);
@@ -624,6 +641,46 @@ class CarteRayon {
   /// reconnaître qu'on ne sait plus où l'on est.
   static const int _plafondRelais = 40;
   double _netteteHabituelle = 0;
+  double _scoreHabituel = 0;
+
+  /// Après un trou : toujours là, ou bien ailleurs, et alors sans hésitation possible.
+  ({ImageCleCarte? cle, Homographie pose, double score})? _reprendre(ImageCleCarte cle, PyramideAr cur, Homographie prevue) {
+    final h0 = prevue * cle.monde.inverse();
+    final places = _places(cle, cur, h0, portee: 1.2, nombre: 8, recouvrementMin: 0.3);
+    if (places.isEmpty || places.first.score < math.max(scoreRetour, _scoreHabituel - 0.15)) return null;
+    final p = places.first;
+    if (p.h.ecart(h0, ratio) > 0.08 && !_sansAmbiguite(places)) return null;
+    return (cle: cle, pose: p.h * cle.monde, score: p.score);
+  }
+
+  /// Les places d'où [cur] a pu être vue, depuis l'image clé [cle], la plus ressemblante d'abord : devant des bouteilles
+  /// identiques il y en a une par bouteille, et seul un calage complet les départage.
+  List<CalageAr> _places(
+    ImageCleCarte cle,
+    PyramideAr cur,
+    Homographie depart, {
+    double portee = 0.46,
+    int nombre = 6,
+    double recouvrementMin = 0.3,
+  }) {
+    final out = <CalageAr>[], vues = <Homographie>[];
+    for (final d in [
+      depart,
+      for (final d in _caleur.decalagesPossibles(cle.ref, cur, depart, portee, nombre: nombre)) d.h,
+    ]) {
+      if (vues.any((v) => v.ecart(d, ratio) < 0.05)) continue;
+      final c = _caleur.caler(cle.ref, cur, d);
+      vues.add(c.h);
+      if (c.recouvrement >= recouvrementMin) out.add(c);
+    }
+    return out..sort((a, b) => b.score.compareTo(a.score));
+  }
+
+  /// La première place l'emporte-t-elle franchement ? Deux places qui se valent, c'est qu'on n'en sait rien.
+  bool _sansAmbiguite(List<CalageAr> places) {
+    final p = places.first;
+    return !places.any((x) => p.score - x.score < 0.06 && x.h.ecart(p.h, ratio) > 0.08);
+  }
 
   ({ImageCleCarte? cle, Homographie pose, double score})? _caler(
     ImageCleCarte cle,
@@ -689,7 +746,7 @@ class CarteRayon {
     final e = h.echelleEn(0, 0);
     final autre = _meilleureCle(_pose);
     final couvert = math.max(_recouvrement(h), autre == null ? 0.0 : _recouvrement(_pose * autre.monde.inverse()));
-    final posee = nettete >= 8 && (_vitesse < 0.9 || _vitesse < 2.4 && nettete >= 0.75 * _netteteHabituelle);
+    final posee = nettete >= 6.5 && (_vitesse < 0.9 || _vitesse < 2.4 && nettete >= 0.75 * _netteteHabituelle);
     // Les repères existants ne répondent plus ici (parallaxe, lumière, bouteille déplacée) : la vue du moment
     // les remplace.
     final muets = _echecs >= 5;
@@ -768,8 +825,10 @@ class CarteRayon {
     final ailleurs = [for (final k in _cles) if (k.ile != _ile) k];
     if (ailleurs.isEmpty) return;
     final k = ailleurs[_tourIle++ % ailleurs.length];
-    final c = _caleur.caler(k.ref, cur, _caleur.chercherDecalage(k.ref, cur, Homographie.identite(), 0.45), iterFin: 3);
-    if (c.score < scoreRetour || c.recouvrement < 0.35) return;
+    // Une bouteille à côté, et tous les vins de l'autre morceau seraient sur la bouteille voisine.
+    final places = _places(k, cur, Homographie.identite(), nombre: 4, recouvrementMin: 0.35);
+    if (places.isEmpty || places.first.score < scoreRetour || !_sansAmbiguite(places)) return;
+    final c = places.first;
     final passage = (c.h * k.monde).inverse() * _pose;
     final autre = k.ile;
     for (final x in _cles) {
@@ -835,12 +894,13 @@ class CarteRayon {
     _vy *= 0.6;
     _suivi = false;
     _score = 0;
+    if (_perduDepuisMs == null) _doutes = 0;
     final depuis = _perduDepuisMs ??= tMs;
     if (_retrouver(cur, tMs)) return;
     // Rien de connu depuis plus d'une seconde, et l'image est posée : une nouvelle île commence ici.
     final prec = _refTemporelle;
     _refTemporelle = ReferenceAr.depuis(cur);
-    if (tMs - depuis < 900 || prec == null || nettete < 8) return;
+    if (tMs - depuis < 900 || prec == null || nettete < 6.5) return;
     final c = _caleur.caler(prec, cur, _caleur.chercherDecalage(prec, cur, Homographie.identite(), 0.15));
     if (c.score < 0.7 || c.h.ecart(Homographie.identite(), ratio) > 0.12) return;
     _ile = _cles.fold(0, (a, k) => math.max(a, k.ile)) + 1;
@@ -853,28 +913,36 @@ class CarteRayon {
     _vitesse = 0;
   }
 
+  int _doutes = 0;
+
   bool _retrouver(PyramideAr cur, int tMs) {
     // Une esquisse de chaque image clé dit lesquelles valent un vrai calage : les deux plus ressemblantes, et une
     // troisième à tour de rôle, parce que l'esquisse se trompe parfois.
     final n = _cles.length;
     if (n == 0) return false;
-    final debut = n <= 16 ? 0 : _tourRetour;
+    final debut = n <= 8 ? 0 : _tourRetour * 8;
     final vues = <({ImageCleCarte cle, Homographie h, double z})>[];
-    for (var i = 0; i < math.min(16, n); i++) {
+    for (var i = 0; i < math.min(8, n); i++) {
       final k = _cles[(debut + i) % n];
-      final e = _caleur.esquisser(k.ref, cur, Homographie.identite(), 0.45);
-      vues.add((cle: k, h: e.h, z: e.ressemblance));
+      // Rien ne dit que l'on soit resté près de cette image clé : la place la plus ressemblante, où qu'elle soit.
+      final e = _caleur.decalagesPossibles(k.ref, cur, Homographie.identite(), 0.45, nombre: 1).firstOrNull;
+      if (e != null) vues.add((cle: k, h: e.h, z: e.ressemblance));
     }
+    if (vues.isEmpty) return false;
     vues.sort((x, y) => y.z.compareTo(x.z));
     _tourRetour++;
     final essais = [...vues.take(2), if (vues.length > 2) vues[2 + _tourRetour % math.min(3, vues.length - 2)]];
     ({ImageCleCarte cle, CalageAr c})? best;
     for (final v in essais) {
       final c = _caleur.caler(v.cle.ref, cur, v.h, iterFin: 3);
-      if (c.score < scoreRetour || c.recouvrement < 0.35) continue;
-      if (best == null || c.score > best.c.score) best = (cle: v.cle, c: c);
+      if (c.score < scoreRetour || c.recouvrement < 0.35 || c.score <= (best?.c.score ?? 0)) continue;
+      final places = _places(v.cle, cur, c.h, nombre: 3, recouvrementMin: 0.35);
+      if (places.isEmpty || !_sansAmbiguite(places)) continue;
+      best = (cle: v.cle, c: places.first);
     }
     if (best == null) return false;
+    // Une place seulement passable : le temps de quelques images, on regarde s'il n'y a pas mieux ailleurs.
+    if (best.c.score < math.min(0.90, _scoreHabituel - 0.06) && ++_doutes < 5) return false;
     _ile = best.cle.ile;
     _reference = best.cle;
     _pose = best.c.h * best.cle.monde;

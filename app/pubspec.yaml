@@ -1,7 +1,7 @@
 name: chatmelier
 description: A wine cellar management app.
 publish_to: 'none'
-version: 1.41.0+135
+version: 1.42.0+136
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -20,6 +20,9 @@ dependencies:
   image: ^4.5.0
   crypto: ^3.0.3
   camera: ^0.12.0
+  camera_platform_interface: ^2.13.1
+  # Version exacte : la photo de la Loupe s'appuie sur ses classes internes (camera_android_rayon.dart).
+  camera_android_camerax: 0.7.4+6
   cached_network_image: ^3.4.0
   flutter_cache_manager: ^3.4.1
   fl_chart: ^0.70.0
@@ -71,6 +74,11 @@ dev_dependencies:
   # Importés directement par les essais (préférences simulées) et par tool/profil_cpu.dart.
   vm_service: any
   shared_preferences_platform_interface: any
+
+# La photo entière et silencieuse de la Loupe sur iPhone (voir packages/camera_avfoundation/README.md).
+dependency_overrides:
+  camera_avfoundation:
+    path: packages/camera_avfoundation
 
 flutter:
   uses-material-design: true

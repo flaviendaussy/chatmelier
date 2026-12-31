@@ -22,7 +22,8 @@ enum FiltreLoupeAr {
 
 /// Couche visuelle 60 fps de la Loupe AR Live (V5–V8) :
 /// - Projection exacte `BoxFit.cover` (`ProjectionPreviewAr`) : plus aucun décalage sur Android 20:9 ;
-/// - Hystérésis anti-téléportation des bulles (`_rectsPrecedents`) + animation pop-in 220 ms ;
+/// - Une étiquette vue a sa marque avant d'avoir son nom : anneau pendant la lecture, cercle creux si elle est trop loin ;
+/// - Chaque bulle surplombe sa propre bouteille ([BullesDuRayon]) + animation pop-in 220 ms ;
 /// - Pastilles couleur cave (`PastilleDeCouleur` R/B/Ro/Bu) + étiquettes sombres verre fumé sobres ;
 /// - Mode ✨ Halo continu + accord mets-vins + budget max + Duel 1-tap en direct ;
 /// - Clic direct sur la **pastille ronde** (`36×36`), l'**étiquette**, OU la **bouteille** → isolation
@@ -31,14 +32,22 @@ enum FiltreLoupeAr {
 class LoupeArRayonOverlay extends StatefulWidget {
   final EtatSuiviAr etat;
   final List<AncreBouteilleAr> ancresFiltrees;
-  final int nbMasques;
   final double? ratioPreview;
-  final bool analyseEnCours;
+
+  /// L'appareil photo se déclenche : c'est le seul moment où il ne faut pas bouger.
+  final bool photoEnCours;
+
+  /// Une photo est en cours de lecture, sur le téléphone ou par l'IA.
+  final bool lit;
   final bool plafondAtteint;
-  final bool reseauLent;
-  final bool memoireLocaleActive;
+  final bool sansReseau;
+
+  /// Étiquettes qui attendent le retour du réseau.
+  final int nbEnAttente;
+
+  /// L'IA ne répond plus aujourd'hui : seuls les vins que le téléphone connaît s'affichent.
+  final bool telephoneSeul;
   final bool modeHalo;
-  final int zonesAnalysees;
   final FiltreLoupeAr filtre;
   final AncreBouteilleAr? selection;
   final TasteProfile? palais;
@@ -62,7 +71,6 @@ class LoupeArRayonOverlay extends StatefulWidget {
   final ValueChanged<AncreBouteilleAr> onSelectionner;
   final ValueChanged<AncreBouteilleAr> onOuvrirFiche;
   final VoidCallback onFermerSelection;
-  final VoidCallback onBasculerPhoto;
   final VoidCallback? onBasculerHalo;
   final VoidCallback? onChoisirPlat;
   final VoidCallback? onChangerBudget;
@@ -79,14 +87,14 @@ class LoupeArRayonOverlay extends StatefulWidget {
     super.key,
     required this.etat,
     required this.ancresFiltrees,
-    this.nbMasques = 0,
     this.ratioPreview,
-    required this.analyseEnCours,
-    required this.plafondAtteint,
-    required this.reseauLent,
-    this.memoireLocaleActive = false,
+    this.photoEnCours = false,
+    this.lit = false,
+    this.plafondAtteint = false,
+    this.sansReseau = false,
+    this.nbEnAttente = 0,
+    this.telephoneSeul = false,
     this.modeHalo = false,
-    required this.zonesAnalysees,
     required this.filtre,
     required this.selection,
     this.palais,
@@ -110,7 +118,6 @@ class LoupeArRayonOverlay extends StatefulWidget {
     required this.onSelectionner,
     required this.onOuvrirFiche,
     required this.onFermerSelection,
-    required this.onBasculerPhoto,
     this.onBasculerHalo,
     this.onChoisirPlat,
     this.onChangerBudget,
@@ -129,10 +136,35 @@ class LoupeArRayonOverlay extends StatefulWidget {
 }
 
 class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
+  /// La main tremble : au ras d'un bord, une bouteille entre et sort dix fois. Celle qui est déjà montrée garde sa place
+  /// un peu plus loin, sinon son étiquette clignote.
+  static const _margeDejaMontree = 22.0;
+  Set<String> _montrees = const {}, _etiquetees = const {};
+
+  /// Sous le bandeau ou les boutons, une bouteille garde sa pastille mais pas d'étiquette : le filet traverserait tout.
+  bool _aSonEtiquette(String id, double y, {required double haut, required double bas}) {
+    final m = _etiquetees.contains(id) ? _margeDejaMontree : 0.0;
+    return y >= haut - m && y <= bas + m;
+  }
+
   static const _or = Color(0xFFC9A84C);
   static const _emeraude = Color(0xFF26D0A8);
 
-  Map<String, Rect> _rectsPrecedents = {};
+
+  /// Que faire maintenant que la photo d'ici est prise : avancer, ou s'approcher si presque rien ne s'y lit.
+  String? _suite() {
+    final etat = widget.etat;
+    bool aLecran(Offset c) => c.dx > 0.08 && c.dx < 0.92 && c.dy > 0.03 && c.dy < 0.97;
+    final lus = etat.ancres.where((a) => a.estVisible && aLecran(a.centre)).length;
+    final marques = [for (final m in etat.aLire) if (m.estVisible && aLecran(m.centre)) m];
+    final tropLoin = marques.where((m) => !m.enLecture).length;
+    if (lus + marques.length == 0) {
+      return widget.lit ? tr('Lecture… vous pouvez avancer →', 'Reading… you can move along →') : null;
+    }
+    return tropLoin > lus + marques.length - tropLoin
+        ? tr('Approchez-vous pour lire le reste', 'Step closer to read the rest')
+        : tr('→ Avancez pour lire la suite', '→ Move along to read more');
+  }
 
   static String _symboleDevise(String? code) => switch ((code ?? '').toUpperCase()) {
         'GBP' => '£',
@@ -147,13 +179,12 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final botPad = MediaQuery.paddingOf(context).bottom;
     final etat = widget.etat;
     final ancresFiltrees = widget.ancresFiltrees;
-    final nbMasques = widget.nbMasques;
+    final nbEnLecture = etat.aLire.where((m) => m.enLecture).length;
+    final nbTropLoin = etat.aLire.length - nbEnLecture;
     final ratioPreview = widget.ratioPreview;
-    final analyseEnCours = widget.analyseEnCours;
+    final photoEnCours = widget.photoEnCours;
     final plafondAtteint = widget.plafondAtteint;
-    final reseauLent = widget.reseauLent;
     final modeHalo = widget.modeHalo;
-    final zonesAnalysees = widget.zonesAnalysees;
     final selection = widget.selection;
     final palais = widget.palais;
     final platActif = widget.platActif;
@@ -165,7 +196,6 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final onFermer = widget.onFermer;
     final onOuvrirFiche = widget.onOuvrirFiche;
     final onFermerSelection = widget.onFermerSelection;
-    final onBasculerPhoto = widget.onBasculerPhoto;
     final onBasculerHalo = widget.onBasculerHalo;
     final onChoisirPlat = widget.onChoisirPlat;
     final onBasculerRec = widget.onBasculerRec;
@@ -194,35 +224,22 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                 hauteurEcran: h,
                 selectionId: selection?.bouteille.vin.id,
                 platActif: aUnPlat,
+                montrees: _montrees,
               );
+              _montrees = {for (final a in visibles) a.bouteille.vin.id};
+              final etiquetees = [
+                for (final a in visibles)
+                  if (_aSonEtiquette(
+                    a.bouteille.vin.id,
+                    proj.point(a.centreEtiquette).dy,
+                    haut: topPad + 100,
+                    bas: h - botPad - 150,
+                  ))
+                    a,
+              ];
+              _etiquetees = {for (final a in etiquetees) a.bouteille.vin.id};
               final meilleurId = visibles.isNotEmpty ? visibles.first.bouteille.vin.id : null;
               final selId = selection?.bouteille.vin.id;
-
-              // Lorsque la carte détaillée anti-masquage est ouverte (`selId != null`), on masque
-              // les petites bulles flottantes pour ne garder que le cadre doré + les pastilles rondes.
-              final placements = selId != null
-                  ? const <PlacementBulle>[]
-                  : SolveurBullesRayon.resoudre(
-                      cibles: [
-                        for (final a in visibles)
-                          CibleBulleRayon(
-                            id: a.bouteille.vin.id,
-                            ancre: proj.point(a.centreEtiquette),
-                            deuxLignes: true,
-                            miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
-                          ),
-                      ],
-                      largeur: w,
-                      hauteur: h,
-                      margeHaut: topPad + 114,
-                      margeBas: botPad + 158,
-                      largeurBulle: 164,
-                      precedents: _rectsPrecedents,
-                    );
-              _rectsPrecedents = visibles.isEmpty
-                  ? {}
-                  : {for (final p in placements) p.id: p.rect};
-              final parId = {for (final p in placements) p.id: p};
 
               // Position écran réelle de la bouteille sélectionnée pour placer sa carte à l'OPPOSÉ (anti-masquage !)
               double? selNormYEcran;
@@ -251,20 +268,18 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        // 0 ms pré-verrouillage visuel sur les contours physiques des bouteilles pas encore lues
-                        if (selId == null && etat.contoursDetectes.isNotEmpty)
+                        // Les étiquettes vues : un anneau qui bat pendant la lecture, un cercle creux s'il faut s'approcher.
+                        if (selId == null && etat.aLire.isNotEmpty)
                           Positioned.fill(
                             child: IgnorePointer(
                               child: CustomPaint(
-                                painter: _ContoursPreLockPainter(
-                                  rects: [
-                                    for (final c in etat.contoursDetectes)
-                                      if (c.confiance >= 0.45 &&
-                                          !visibles.any((a) =>
-                                              (a.centre.dx - c.centre.dx).abs() <= 0.065 &&
-                                              (a.centre.dy - c.centre.dy).abs() <= 0.14))
-                                        proj.rect(c.xmin, c.ymin, c.xmax, c.ymax),
+                                key: const Key('ar_marques'),
+                                painter: _MarquesPainter(
+                                  marques: [
+                                    for (final m in etat.aLire)
+                                      if (m.estVisible) (centre: proj.point(m.centre), enLecture: m.enLecture),
                                   ],
+                                  phase: DateTime.now().millisecondsSinceEpoch % 1400 / 1400,
                                 ),
                               ),
                             ),
@@ -291,17 +306,6 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                               ),
                             ),
                           ),
-                        if (placements.isNotEmpty)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: CustomPaint(
-                                painter: LignesAncrageRayonPainter(
-                                  placements: placements,
-                                  idFocalise: selId,
-                                ),
-                              ),
-                            ),
-                          ),
                         // Zones cliquables directement sur chaque bouteille + pastille ronde (36×36, zéro IgnorePointer !)
                         for (final ancre in visibles) ...[
                           _zoneBouteilleCliquable(ancre, proj),
@@ -312,16 +316,26 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                             estSelectionne: ancre.bouteille.vin.id == selId,
                           ),
                         ],
-                        // Étiquettes flottantes sobres (verre fumé + pastille couleur cave)
-                        for (final ancre in visibles)
-                          if (parId[ancre.bouteille.vin.id] case final pl?)
-                            _etiquetteFlottante(
-                              context,
-                              ancre,
-                              pl,
-                              estMeilleur: ancre.bouteille.vin.id == meilleurId,
-                              estSelectionne: ancre.bouteille.vin.id == selId,
+                        // Étiquettes flottantes sobres (verre fumé + pastille couleur cave). Carte détaillée ouverte, elles
+                        // s'effacent : il ne reste que le cadre doré et les pastilles rondes.
+                        if (selId == null)
+                          Positioned.fill(
+                            child: BullesDuRayon(
+                              enDirect: true,
+                              margeHaut: topPad + 114,
+                              margeBas: botPad + 158,
+                              bulles: [
+                                for (final a in etiquetees)
+                                  (
+                                    id: a.bouteille.vin.id,
+                                    ancre: proj.point(a.centreEtiquette),
+                                    hauteurBouteille: proj.rect(a.xmin, a.ymin, a.xmax, a.ymax).height,
+                                    miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
+                                    bulle: _etiquetteFlottante(a, estMeilleur: a.bouteille.vin.id == meilleurId),
+                                  ),
+                              ],
                             ),
+                          ),
                       ],
                     ),
                   ),
@@ -375,37 +389,36 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
           ),
         ),
 
-        // 2. Cadre central de stabilisation + faisceau radar doré pendant la lecture IA
-        if (!plafondAtteint && selection == null && (!etat.zoneCouranteCouverte || analyseEnCours))
+        // 2. Au centre, seulement tant qu'il y a une photo à prendre : la lecture, elle, se fait toute seule.
+        if (!plafondAtteint && selection == null && (!etat.zoneCouranteCouverte || photoEnCours))
           Center(
             child: IgnorePointer(
-              child: _CadreScanArAnime(
-                analyseEnCours: analyseEnCours,
-                progressionStabilite: etat.progressionStabilite,
-              ),
+              child: _CadreDeVisee(photoEnCours: photoEnCours, progression: etat.progressionStabilite),
             ),
           ),
 
-        // 3. Indice discret de décalage quand la zone courante est déjà lue
-        if (etat.zoneCouranteCouverte && !analyseEnCours && !plafondAtteint && selection == null)
-          Positioned(
-            right: 14,
-            top: MediaQuery.sizeOf(context).height * 0.46,
-            child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _or.withValues(alpha: 0.55)),
-                ),
-                child: Text(
-                  tr('→ Décalez pour scanner la suite', '→ Pan to scan next'),
-                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+        // 3. La photo est faite : on peut avancer, même si tout n'est pas encore lu.
+        if (etat.zoneCouranteCouverte && !photoEnCours && !plafondAtteint && selection == null)
+          if (_suite() case final suite?)
+            Positioned(
+              right: 14,
+              top: MediaQuery.sizeOf(context).height * 0.46,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _or.withValues(alpha: 0.55)),
+                  ),
+                  child: Text(
+                    suite,
+                    key: const Key('ar_suite'),
+                    style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ),
-          ),
 
         // 3b. Boussole directionnelle vers la meilleure pépite / Envie sortie du champ (gauche ou droite)
         if (selection == null && ancreHorsChamp != null)
@@ -570,35 +583,20 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                etat.ancres.isNotEmpty
-                                    ? (nbMasques > 0
-                                        ? tr(
-                                            '{n}/{t} vins · zones : {z}',
-                                            '{n}/{t} wines · zones: {z}',
-                                            {
-                                              'n': etat.ancres.length,
-                                              't': etat.ancres.length + nbMasques,
-                                              'z': zonesAnalysees,
-                                            },
-                                          )
-                                        : tr('{n} vins ancrés · zones : {z}', '{n} wines anchored · zones: {z}', {
-                                            'n': etat.ancres.length,
-                                            'z': zonesAnalysees,
-                                          }))
-                                    : tr('Loupe AR · visez le rayon', 'AR Loupe · aim at the shelf'),
+                                etat.ancres.isEmpty && etat.aLire.isEmpty
+                                    ? tr('Loupe AR · visez le rayon', 'AR Loupe · aim at the shelf')
+                                    : [
+                                        tr('Vins lus : {n}', 'Wines read: {n}', {'n': etat.ancres.length}),
+                                        if (nbEnLecture > 0) tr('{n} en lecture', '{n} being read', {'n': nbEnLecture}),
+                                      ].join(' · '),
+                                key: const Key('ar_compte'),
                                 style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                               ),
-                              if (etat.ancres.any((a) => a.depuisCache))
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 1),
-                                  child: Text(
-                                    '⚡ ${etat.ancres.where((a) => a.depuisCache).length}',
-                                    style: const TextStyle(
-                                      color: _emeraude,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
+                              if (nbTropLoin > 0)
+                                Text(
+                                  tr('○ {n} à regarder de plus près', '○ {n} to look at more closely', {'n': nbTropLoin}),
+                                  key: const Key('ar_trop_loin'),
+                                  style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                                 ),
                             ],
                           ),
@@ -816,7 +814,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                   ),
                 ),
               ],
-              if (conseillerTorche && onActiverTorche != null && !reseauLent) ...[
+              if (conseillerTorche && onActiverTorche != null && !widget.sansReseau) ...[
                 const SizedBox(height: 8),
                 GestureDetector(
                   key: const Key('ar_conseil_torche'),
@@ -842,25 +840,25 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                   ),
                 ),
               ],
-              if (reseauLent) ...[
+              if (widget.sansReseau || widget.telephoneSeul) ...[
                 const SizedBox(height: 8),
-                GestureDetector(
-                  key: const Key('ar_bascule_photo'),
-                  onTap: onBasculerPhoto,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE65100).withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      widget.memoireLocaleActive
-                          ? tr('Mémoire locale active · toucher pour mode Photo',
-                              'Local memory active · tap for Photo mode')
-                          : tr('Réseau lent en magasin — toucher pour passer en mode Photo',
-                              'Slow store network — tap to switch to Photo mode'),
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
+                Container(
+                  key: const Key('ar_etat_lecture'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A151E).withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFF9800).withValues(alpha: 0.8)),
+                  ),
+                  child: Text(
+                    widget.telephoneSeul
+                        ? tr('Seuls les vins que le téléphone connaît s\'affichent', 'Only wines this phone already knows are shown')
+                        : widget.nbEnAttente > 0
+                            ? tr('Pas de réseau · étiquettes en attente : {n}', 'No connection · labels waiting: {n}',
+                                {'n': widget.nbEnAttente})
+                            : tr('Pas de réseau · nouvel essai…', 'No connection · retrying…'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -874,6 +872,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
   Widget _zoneBouteilleCliquable(AncreBouteilleAr ancre, ProjectionPreviewAr proj) {
     final r = proj.rect(ancre.xmin, ancre.ymin, ancre.xmax, ancre.ymax);
     return Positioned(
+      key: ValueKey('ar_zone_${ancre.bouteille.vin.id}'),
       left: r.left,
       top: r.top,
       width: math.max(32.0, r.width),
@@ -898,6 +897,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final v = ancre.bouteille.vin;
     final couleurVin = _couleurRondeVin(v);
     return Positioned(
+      key: ValueKey('ar_point_${v.id}'),
       left: pos.dx - 18,
       top: pos.dy - 18,
       width: 36,
@@ -928,13 +928,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     );
   }
 
-  Widget _etiquetteFlottante(
-    BuildContext context,
-    AncreBouteilleAr ancre,
-    PlacementBulle placement, {
-    required bool estMeilleur,
-    required bool estSelectionne,
-  }) {
+  Widget _etiquetteFlottante(AncreBouteilleAr ancre, {required bool estMeilleur}) {
     final b = ancre.bouteille;
     final v = b.vin;
     final estEnCave = v.pontDeCave?.type == TypeDeLien.enCave;
@@ -942,7 +936,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final pont = v.pontDeCave;
     final estDecevant = pont?.etaitDecevant == true && pont?.noteSur10 != null;
     final estAime = pont?.etaitAime == true && pont?.noteSur10 != null;
-    final estAccentOr = b.envie != null || estMeilleur || estSelectionne;
+    final estAccentOr = b.envie != null || estMeilleur;
     final couleurBordure = estAccentOr
         ? _or
         : (estDecevant ? const Color(0xFFFF9800).withValues(alpha: 0.72) : Colors.white.withValues(alpha: 0.24));
@@ -965,87 +959,77 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
       if ((v.appellation ?? '').trim().isNotEmpty) v.appellation!.trim(),
     ].join(' · ');
 
-    return Positioned(
-      left: placement.rect.left,
-      top: placement.rect.top,
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey('ar_pop_${v.id}'),
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutBack,
-        builder: (_, pop, child) => Opacity(
-          opacity: pop.clamp(0.0, 1.0),
-          child: Transform.scale(scale: 0.86 + 0.14 * pop, child: child),
-        ),
-        child: GestureDetector(
-          key: Key('ar_bulle_${v.id}'),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            widget.onSelectionner(ancre);
-          },
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 160),
-            scale: estSelectionne ? 1.05 : 1.0,
-            child: Container(
-              constraints: BoxConstraints(maxWidth: placement.rect.width + 8),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161218).withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: couleurBordure,
-                  width: estAccentOr ? 1.6 : 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: estAccentOr ? _or.withValues(alpha: 0.34) : Colors.black54,
-                    blurRadius: estAccentOr ? 12 : 7,
-                  ),
-                ],
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      builder: (_, pop, child) => Opacity(
+        opacity: pop.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 0.86 + 0.14 * pop, child: child),
+      ),
+      child: GestureDetector(
+        key: Key('ar_bulle_${v.id}'),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onSelectionner(ancre);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF161218).withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: couleurBordure,
+              width: estAccentOr ? 1.6 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: estAccentOr ? _or.withValues(alpha: 0.34) : Colors.black54,
+                blurRadius: estAccentOr ? 12 : 7,
               ),
-              child: Column(
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      pastilleDuVin(v),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          v.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5),
-                        ),
-                      ),
-                      if (ancre.depuisCache)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 3),
-                          child: Icon(Icons.bolt_rounded, size: 12, color: _emeraude),
-                        ),
-                      if (b.envie != null)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 3),
-                          child: Icon(Icons.star_rounded, size: 12, color: _or),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    meta.isNotEmpty ? meta.join(' · ') : sousLigne,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: estMeilleur ? const Color(0xFFF7DC8B) : Colors.white.withValues(alpha: 0.78),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10.5,
+                  pastilleDuVin(v),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      v.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5),
                     ),
                   ),
+                  if (ancre.depuisCache)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 3),
+                      child: Icon(Icons.bolt_rounded, size: 12, color: _emeraude),
+                    ),
+                  if (b.envie != null)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 3),
+                      child: Icon(Icons.star_rounded, size: 12, color: _or),
+                    ),
                 ],
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                meta.isNotEmpty ? meta.join(' · ') : sousLigne,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: estMeilleur ? const Color(0xFFF7DC8B) : Colors.white.withValues(alpha: 0.78),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1110,10 +1094,12 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     required double hauteurEcran,
     String? selectionId,
     bool platActif = false,
+    Set<String> montrees = const {},
   }) {
+    double marge(AncreBouteilleAr a) => montrees.contains(a.bouteille.vin.id) ? _margeDejaMontree : 0;
     final visibles = [
       for (final a in toutes)
-        if (!a.horsCarte && proj.pointVisible(a.centreEtiquette, largeurEcran, hauteurEcran)) a,
+        if (!a.horsCarte && proj.pointVisible(a.centreEtiquette, largeurEcran, hauteurEcran, marge: marge(a))) a,
     ]..sort((a, b) {
         if (a.bouteille.vin.id == selectionId) return -1;
         if (b.bouteille.vin.id == selectionId) return 1;
@@ -1124,10 +1110,11 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     for (final cand in visibles) {
       if (retenues.length >= 6) break;
       final pCand = proj.point(cand.centreEtiquette);
+      final k = marge(cand) > 0 ? 0.8 : 1.0;
       final tropProche = retenues.any((r) {
         final pR = proj.point(r.centreEtiquette);
-        return (pCand.dx - pR.dx).abs() < largeurEcran * 0.12 &&
-            (pCand.dy - pR.dy).abs() < hauteurEcran * 0.07;
+        return (pCand.dx - pR.dx).abs() < largeurEcran * 0.12 * k &&
+            (pCand.dy - pR.dy).abs() < hauteurEcran * 0.07 * k;
       });
       if (!tropProche) retenues.add(cand);
     }
@@ -1135,132 +1122,101 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
   }
 }
 
-/// Cadre central animé avec faisceau radar doré pendant l'analyse IA en direct.
-class _CadreScanArAnime extends StatefulWidget {
-  final bool analyseEnCours;
-  final double progressionStabilite;
+/// Le cadre de visée : il se remplit pendant que la main se pose, et demande de ne pas bouger le temps de la photo.
+class _CadreDeVisee extends StatelessWidget {
+  static const _or = Color(0xFFC9A84C);
+  final bool photoEnCours;
+  final double progression;
 
-  const _CadreScanArAnime({
-    required this.analyseEnCours,
-    required this.progressionStabilite,
-  });
+  const _CadreDeVisee({required this.photoEnCours, required this.progression});
 
   @override
-  State<_CadreScanArAnime> createState() => _CadreScanArAnimeState();
+  Widget build(BuildContext context) => Container(
+        width: 248,
+        height: 276,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _or.withValues(alpha: photoEnCours ? 0.95 : 0.45 + 0.4 * progression.clamp(0, 1)),
+            width: photoEnCours ? 2.6 : 1.3,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (photoEnCours || progression > 0.05)
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: CircularProgressIndicator(
+                  value: photoEnCours ? null : progression,
+                  color: _or,
+                  backgroundColor: Colors.white24,
+                  strokeWidth: 2.8,
+                ),
+              ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                photoEnCours
+                    ? tr('Ne bougez plus…', 'Hold still…')
+                    : tr('Visez le rayon, sans bouger un instant', 'Aim at the shelf and hold still a moment'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
-class _CadreScanArAnimeState extends State<_CadreScanArAnime> with SingleTickerProviderStateMixin {
-  static const _or = Color(0xFFC9A84C);
-  late final AnimationController _radar = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
+/// Les étiquettes vues mais pas encore nommées.
+class _MarquesPainter extends CustomPainter {
+  final List<({Offset centre, bool enLecture})> marques;
+  final double phase;
+
+  const _MarquesPainter({required this.marques, required this.phase});
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.analyseEnCours) _radar.repeat(reverse: true);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CadreScanArAnime oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.analyseEnCours && !oldWidget.analyseEnCours) {
-      _radar.repeat(reverse: true);
-    } else if (!widget.analyseEnCours && oldWidget.analyseEnCours) {
-      _radar.stop();
-      _radar.reset();
+  void paint(Canvas canvas, Size size) {
+    final trait = Paint()..style = PaintingStyle.stroke;
+    final ombre = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = Colors.black.withValues(alpha: 0.45);
+    final bat = 0.5 - 0.5 * math.cos(phase * 2 * math.pi);
+    for (final m in marques) {
+      if (m.enLecture) {
+        final rayon = 8.0 + 5 * bat;
+        canvas.drawCircle(m.centre, rayon, ombre..strokeWidth = 3.4);
+        canvas.drawCircle(
+          m.centre,
+          rayon,
+          trait
+            ..color = const Color(0xFFFFD86B).withValues(alpha: 0.95 - 0.55 * bat)
+            ..strokeWidth = 2,
+        );
+        canvas.drawCircle(m.centre, 2.6, Paint()..color = const Color(0xFFFFD86B));
+      } else {
+        canvas.drawCircle(m.centre, 6, ombre..strokeWidth = 3);
+        canvas.drawCircle(
+          m.centre,
+          6,
+          trait
+            ..color = Colors.white.withValues(alpha: 0.85)
+            ..strokeWidth = 1.5,
+        );
+      }
     }
   }
 
   @override
-  void dispose() {
-    _radar.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: 248,
-        height: 276,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: _or.withValues(alpha: widget.analyseEnCours ? 0.92 : 0.52),
-            width: widget.analyseEnCours ? 2.0 : 1.2,
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (widget.analyseEnCours)
-              AnimatedBuilder(
-                animation: _radar,
-                builder: (_, __) {
-                  final y = 14 + _radar.value * (276 - 28);
-                  return Positioned(
-                    top: y,
-                    left: 8,
-                    right: 8,
-                    child: Container(
-                      height: 3,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            _or.withValues(alpha: 0.0),
-                            _or,
-                            const Color(0xFFFFE7A3),
-                            _or,
-                            _or.withValues(alpha: 0.0),
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(color: _or.withValues(alpha: 0.75), blurRadius: 12, spreadRadius: 2),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (!widget.analyseEnCours && widget.progressionStabilite > 0.05)
-                  SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: CircularProgressIndicator(
-                      value: widget.progressionStabilite,
-                      color: _or,
-                      backgroundColor: Colors.white24,
-                      strokeWidth: 2.8,
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    widget.analyseEnCours
-                        ? tr('Lecture en direct…', 'Reading live…')
-                        : tr('Visez calmement une fraction de seconde', 'Hold steady briefly to read'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  bool shouldRepaint(covariant _MarquesPainter old) => old.phase != phase || old.marques != marques;
 }
 
 class _CrochetsArPainter extends CustomPainter {
@@ -1316,37 +1272,6 @@ class _CrochetsArPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CrochetsArPainter old) =>
       old.items != items || old.modeHalo != modeHalo || old.idIsole != idIsole;
-}
-
-/// Pré-verrouillage visuel instantané (`0 ms`) : affiche des coins fins translucides sur les
-/// bouteilles physiques détectées en local avant même le retour de Gemini.
-class _ContoursPreLockPainter extends CustomPainter {
-  final List<Rect> rects;
-  const _ContoursPreLockPainter({required this.rects});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (rects.isEmpty) return;
-    final paint = Paint()
-      ..color = const Color(0xFFC9A84C).withValues(alpha: 0.36)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.25
-      ..strokeCap = StrokeCap.round;
-    for (final r in rects) {
-      final len = math.min(11.0, math.min(r.width, r.height) * 0.24);
-      canvas.drawLine(r.topLeft, r.topLeft + Offset(len, 0), paint);
-      canvas.drawLine(r.topLeft, r.topLeft + Offset(0, len), paint);
-      canvas.drawLine(r.topRight, r.topRight + Offset(-len, 0), paint);
-      canvas.drawLine(r.topRight, r.topRight + Offset(0, len), paint);
-      canvas.drawLine(r.bottomLeft, r.bottomLeft + Offset(len, 0), paint);
-      canvas.drawLine(r.bottomLeft, r.bottomLeft + Offset(0, -len), paint);
-      canvas.drawLine(r.bottomRight, r.bottomRight + Offset(-len, 0), paint);
-      canvas.drawLine(r.bottomRight, r.bottomRight + Offset(0, -len), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ContoursPreLockPainter old) => old.rects != rects;
 }
 
 /// Expose la fonction de colormap continue `✨ Halo` partagée entre Photo, Loupe AR et Meuble Virtuel.

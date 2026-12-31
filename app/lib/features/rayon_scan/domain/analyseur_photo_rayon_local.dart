@@ -161,7 +161,6 @@ class AnalyseurPhotoRayonLocal {
         ancresExistantes: const [],
         contexteCave: contexteCave,
         entreesCache: entreesCache,
-        extracteurEmpreinteColonne: imageDecodee != null ? empreintePour : null,
       );
 
       for (final b in reconnuesBande) {

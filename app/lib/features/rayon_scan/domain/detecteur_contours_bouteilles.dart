@@ -42,11 +42,8 @@ class ContourBouteilleDetecte {
 
 /// Détecteur temps réel de contours de bouteilles et d'étiquettes sur la grille caméra `120×160`.
 ///
-/// Trois rôles en Loupe AR Live :
-/// 1. **Feedback instantané 0 ms** : verrouille visuellement les bouteilles avant même la réponse IA ;
-/// 2. **Aimantage anti-dérive** : recale doucement les ancres horizontales sur l'axe réel des bouteilles ;
-/// 3. **Détection des bouteilles non lues + pré-verrouillage cache collectif** : repère les nouvelles
-///    bouteilles entrées à gauche/droite lors d'un panoramique et permet leur reconnaissance locale.
+/// La Loupe ne lui demande qu'une chose : y a-t-il des bouteilles devant nous ? Il se trompe trop souvent sur leur
+/// place (un carrelage en a douze) pour en décider davantage.
 class DetecteurContoursBouteilles {
   DetecteurContoursBouteilles._();
 
@@ -266,111 +263,5 @@ class DetecteurContoursBouteilles {
       return resultats.sublist(0, maxContours);
     }
     return resultats;
-  }
-
-  /// Compte les contours physiques visibles dans la fenêtre active `[0.06..0.94] × [0.12..0.92]`
-  /// qui ne sont encore couverts ni par une ancre existante, ni (en option) par une zone déjà lue.
-  static int compterNonAncrees(
-    List<ContourBouteilleDetecte> contours,
-    Iterable<Offset> centresAncres, {
-    Iterable<({double x0, double y0, double x1, double y1})> zonesCouvertes = const [],
-  }) {
-    var count = 0;
-    for (final c in contours) {
-      if (c.confiance < 0.45) continue;
-      final pt = c.centre;
-      if (pt.dx < 0.06 || pt.dx > 0.94 || pt.dy < 0.12 || pt.dy > 0.92) continue;
-      final dansZoneLue = zonesCouvertes.any(
-        (z) => pt.dx >= z.x0 && pt.dx <= z.x1 && pt.dy >= z.y0 && pt.dy <= z.y1,
-      );
-      if (dansZoneLue) continue;
-      final couverte = centresAncres.any(
-        (a) => (a.dx - pt.dx).abs() <= 0.065 && (a.dy - pt.dy).abs() <= 0.14,
-      );
-      if (!couverte) count++;
-    }
-    return count;
-  }
-
-  /// Calcule un recadrage vertical serré `[y0..y1]` autour des étagères actives détectées
-  /// lorsque celles-ci n'occupent qu'une partie du viseur (ex. 1–2 rangées sur table ou rayon
-  /// à hauteur d'yeux : élimine plafond/sol/table vide → +50 % de résolution utile sur les étiquettes).
-  /// Retourne `null` si tout le cadre est rempli (rayon 4–5 étagères) ou si trop peu de contours.
-  static ({double y0, double y1})? calculerRecadrageVerticalActif(
-    List<ContourBouteilleDetecte> contours,
-  ) {
-    final fiables = [for (final c in contours) if (c.confiance >= 0.48) c];
-    if (fiables.length < 2) return null;
-    var minY = 1.0;
-    var maxY = 0.0;
-    for (final c in fiables) {
-      if (c.ymin < minY) minY = c.ymin;
-      if (c.ymax > maxY) maxY = c.ymax;
-    }
-    final y0 = (minY - 0.14).clamp(0.0, 0.45);
-    final y1 = (maxY + 0.16).clamp(0.55, 1.0);
-    final span = y1 - y0;
-    // Ne recadre que si on gagne au moins 18 % de pixels utiles tout en gardant un cadre confortable.
-    if (span < 0.38 || span > 0.82) return null;
-    return (y0: y0, y1: y1);
-  }
-
-  /// Les rangées de bouteilles visibles, de haut en bas (deux rangées sont séparées par un vide de plus
-  /// de 6 % entre les centres). Les rangées de moins de 3 contours sont du bruit : un carrelage, une affiche.
-  static List<List<ContourBouteilleDetecte>> rangees(List<ContourBouteilleDetecte> contours) {
-    final tries = [...contours]..sort((a, b) => a.centre.dy.compareTo(b.centre.dy));
-    final out = <List<ContourBouteilleDetecte>>[];
-    for (final c in tries) {
-      if (out.isEmpty || c.centre.dy - out.last.last.centre.dy > 0.06) out.add([]);
-      out.last.add(c);
-    }
-    return [for (final r in out) if (r.length >= 3) r];
-  }
-
-  /// Un rayon de magasin pris de loin : au moins 14 petites bouteilles sur au moins 3 étagères.
-  ///
-  /// Le nombre seul ne suffit pas : devant six bouteilles sur un plan de travail, les joints du carrelage
-  /// donnent 14 contours et plus une fois sur trois (mesuré sur les sessions Android).
-  static bool estRayonLarge(List<ContourBouteilleDetecte> contours) {
-    if (contours.length < 14 || rangees(contours).length < 3) return false;
-    final hauteurs = [for (final c in contours) c.hauteur]..sort();
-    return hauteurs[hauteurs.length ~/ 2] <= 0.25;
-  }
-
-  /// Sur un rayon large, les **deux étagères voisines** à photographier maintenant : celles qui ont le plus
-  /// de bouteilles [aLire], et à nombre voisin les plus proches du centre.
-  ///
-  /// `bande` est `null` si plus rien ne vaut une photo : moins de 3 bouteilles à lire, ou moins d'un quart
-  /// de la paire (deux bouteilles qui entrent par le bord ne relancent pas un scan des mêmes étagères).
-  /// `paireLisible` est faux si aucune paire ne tient dans 68 % du cadre : la règle ordinaire s'applique.
-  static ({bool paireLisible, ({double y0, double y1})? bande}) choisirEtageres(
-    List<ContourBouteilleDetecte> contours, {
-    required bool Function(ContourBouteilleDetecte) aLire,
-  }) {
-    final r = rangees(contours);
-    ({double y0, double y1})? choix;
-    var paireLisible = false;
-    var meilleur = 0.0;
-    for (var i = 0; i + 1 < r.length; i++) {
-      final paire = [...r[i], ...r[i + 1]];
-      // 2 % au-dessus des goulots, 6 % sous les bouteilles : l'étiquette de prix est sur la tablette.
-      final y0 = paire.map((c) => c.ymin).reduce(math.min) - 0.02;
-      final y1 = paire.map((c) => c.ymax).reduce(math.max) + 0.06;
-      if (y1 - y0 > 0.68) continue;
-      paireLisible = true;
-      final nb = paire.where(aLire).length;
-      if (nb < 3 || nb < paire.length * 0.25) continue;
-      final note = nb * (1.0 - ((y0 + y1) * 0.5 - 0.5).abs());
-      if (note > meilleur) {
-        meilleur = note;
-        // Jamais moins de 40 % de la hauteur : au-delà, la caméra n'a plus de détail à donner.
-        final manque = math.max(0.0, 0.40 - (y1 - y0)) * 0.5;
-        choix = (
-          y0: (y0 - manque).clamp(0.0, 0.60).toDouble(),
-          y1: (y1 + manque).clamp(0.40, 1.0).toDouble(),
-        );
-      }
-    }
-    return (paireLisible: paireLisible, bande: choix);
   }
 }

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
 import 'package:chatmelier/features/rayon_scan/data/rayon_scan_service.dart';
-import 'package:chatmelier/features/rayon_scan/domain/banque_images_cles_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_locale_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
@@ -35,70 +34,6 @@ Uint8List _genererGrilleTexturee({
 }
 
 void main() {
-  group('BanqueImagesClesAr (Visual SLAM Loop Closure)', () {
-    test('relocalise une image-clé décalée (+10% X, -5% Y) et rejette une scène différente', () {
-      final banque = BanqueImagesClesAr();
-      final gRef = _genererGrilleTexturee();
-      final t0 = DateTime(2026, 12, 30, 12, 0, 0);
-      const ancre = AncreBouteilleAr(
-        bouteille: BouteilleEnRayon(
-          vin: MenuWine(id: 'v1', name: 'Pibarnon', producer: 'Pibarnon', wineType: 'red'),
-          boite: BoiteBouteille(ymin: 0.25, xmin: 0.20, ymax: 0.72, xmax: 0.34),
-        ),
-        ymin: 0.25,
-        xmin: 0.20,
-        ymax: 0.72,
-        xmax: 0.34,
-        zoneId: 1,
-      );
-
-      banque.enregistrerImageCle(gRef, const [ancre], t0);
-      expect(banque.taille, 1);
-
-      // Trame décalée de +12 px (+10 % de 120) en X et -8 px (-5 % de 160) en Y.
-      final gShift = _genererGrilleTexturee(shiftX: 12, shiftY: -8);
-      final hit = banque.relocaliser(gShift);
-      expect(hit, isNotNull);
-      expect(hit!.zncc, greaterThanOrEqualTo(BanqueImagesClesAr.seuilLoopClosureZncc));
-      expect(hit.dx, closeTo(0.10, 0.04));
-      expect(hit.dy, closeTo(-0.05, 0.04));
-
-      // Scène totalement différente → rejetée.
-      final gAutre = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
-      for (var y = 0; y < TrackerArRayon.grilleH; y++) {
-        for (var x = 0; x < TrackerArRayon.grilleW; x++) {
-          gAutre[y * TrackerArRayon.grilleW + x] =
-              ((x % 16 < 8 ? 220 : 35) * ((y ~/ 20).isEven ? 1 : -1) + 255).clamp(0, 255);
-        }
-      }
-      expect(banque.relocaliser(gAutre), isNull);
-    });
-
-    test('respecte le plafond de 16 images-clés', () {
-      final banque = BanqueImagesClesAr();
-      final t0 = DateTime(2026, 12, 30, 12, 0, 0);
-      const ancre = AncreBouteilleAr(
-        bouteille: BouteilleEnRayon(
-          vin: MenuWine(id: 'v1', name: 'Test', producer: 'Domaine Test', wineType: 'red'),
-          boite: BoiteBouteille(ymin: 0.25, xmin: 0.20, ymax: 0.72, xmax: 0.34),
-        ),
-        ymin: 0.25,
-        xmin: 0.20,
-        ymax: 0.72,
-        xmax: 0.34,
-        zoneId: 1,
-      );
-      for (var i = 0; i < 22; i++) {
-        banque.enregistrerImageCle(
-          _genererGrilleTexturee(seed: i * 5),
-          const [ancre],
-          t0.add(Duration(seconds: i)),
-        );
-      }
-      expect(banque.taille, lessThanOrEqualTo(BanqueImagesClesAr.maxImagesCles));
-    });
-  });
-
   group('TrackerArRayon — retour sur la carte', () {
     test('retrouve le rayon après une perte de suivi', () {
       final tracker = TrackerArRayon();
@@ -126,7 +61,6 @@ void main() {
       tracker.traiterTrameOptique(gShift, t0.add(const Duration(milliseconds: 900)));
       expect(tracker.nbRelocSlam, greaterThanOrEqualTo(1));
     });
-
   });
 
   group('RayonScanService.construirePayloadOcrAr', () {

@@ -1,6 +1,4 @@
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +21,7 @@ import '../../terroir/presentation/carnet_terroir_sheet.dart';
 import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../domain/rayon_scanne.dart';
+import 'image_du_rayon.dart';
 import 'scanner_ean_rayon_sheet.dart';
 
 /// Écran 3 — Fiche bouteille en 1 tap depuis une bulle (ou la liste) d'un rayon scanné.
@@ -478,7 +477,7 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
   Widget _vignetteBouteille(bool isDark) {
     final photo = widget.photo;
     final boite = _b.boite;
-    final provider = _providerPhoto(photo);
+    final provider = imageDuRayon(photo);
     const w = 68.0;
     const h = 94.0;
     if (provider == null || boite == null) {
@@ -879,17 +878,6 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
     } finally {
       if (mounted) setState(() => _ajoutEnvieEnCours = false);
     }
-  }
-
-  static ImageProvider? _providerPhoto(PhotoDuRayon? photo) {
-    if (photo == null || photo.cheminLocal.isEmpty) return null;
-    if (photo.cheminLocal.startsWith('mem://')) {
-      final bytes = RayonScanService.apercuEnMemoire(photo.cheminLocal);
-      return bytes != null ? MemoryImage(bytes) : null;
-    }
-    if (kIsWeb) return null;
-    final file = File(photo.cheminLocal);
-    return file.existsSync() ? FileImage(file) : null;
   }
 
   Widget _badgesRayonV11(bool isDark) {

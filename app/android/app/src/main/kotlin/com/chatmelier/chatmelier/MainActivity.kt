@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
 class MainActivity : FlutterActivity() {
     private val ocrExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val detectorExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val lecteurDeTuiles = LecteurDeTuiles()
     private var textRecognizer: TextRecognizer? = null
     private var bottleInterpreter: Interpreter? = null
     private var bottleModelLoadFailed = false
@@ -33,39 +34,17 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.chatmelier/ocr_ar")
             .setMethodCallHandler { call, result ->
-                if (call.method != "reconnaitreTexte") {
+                val chemin = call.argument<String>("chemin")
+                val zone = listOf("x0", "y0", "x1", "y1").mapNotNull { call.argument<Double>(it) }.toDoubleArray()
+                if (call.method == "prechauffer") {
+                    lecteurDeTuiles.prechauffer()
+                    result.success(null)
+                } else if (call.method != "lireTuile") {
                     result.notImplemented()
-                    return@setMethodCallHandler
-                }
-                val bytes = call.argument<ByteArray>("bytes")
-                if (bytes == null || bytes.isEmpty()) {
+                } else if (chemin == null || zone.size != 4) {
                     result.success(emptyList<Map<String, Any>>())
-                    return@setMethodCallHandler
-                }
-                ocrExecutor.execute {
-                    var replied = false
-                    fun repondre(lignes: List<Map<String, Any>>) {
-                        if (replied) return
-                        replied = true
-                        runOnUiThread { result.success(lignes) }
-                    }
-
-                    val bmp = try {
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    if (bmp == null || bmp.width <= 0 || bmp.height <= 0) {
-                        repondre(emptyList())
-                        return@execute
-                    }
-                    executerOcrSurBitmap(bmp) { lignes ->
-                        try {
-                            if (!bmp.isRecycled) bmp.recycle()
-                        } catch (_: Throwable) {
-                        }
-                        repondre(lignes)
-                    }
+                } else {
+                    lecteurDeTuiles.lire(chemin, zone) { lignes -> runOnUiThread { result.success(lignes) } }
                 }
             }
 
@@ -375,6 +354,7 @@ class MainActivity : FlutterActivity() {
             bottleInterpreter = null
         } catch (_: Throwable) {
         }
+        lecteurDeTuiles.fermer()
         ocrExecutor.shutdown()
         detectorExecutor.shutdown()
         super.onDestroy()

@@ -5,7 +5,9 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/utils/sans_accents.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_wine.dart';
+import '../../cellar/domain/vins_connus/vins_connus.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
+import '../../terroir/domain/fiche_terroir_models.dart';
 import '../../terroir/domain/fiches_cuvees_resolver.dart';
 import '../../terroir/domain/fiches_domaines_resolver.dart';
 import '../data/cache_collectif_rayon.dart';
@@ -13,6 +15,7 @@ import '../data/ocr_ar_service.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
 import 'identite_bouteille_ar.dart';
+import 'nom_sur_etiquette.dart';
 import 'rayon_scanne.dart';
 import 'tracker_ar_rayon.dart';
 
@@ -20,6 +23,9 @@ import 'tracker_ar_rayon.dart';
 class ColonneOcrBouteille {
   final BoiteBouteille boite;
   final List<LigneOcrAr> lignes;
+
+  /// Les lignes de l'étiquette elle-même, sans le rail, quand on sait les séparer.
+  final List<LigneOcrAr> lignesEtiquette;
   final String texte;
   final int? millesime;
   final String? couleurIndice;
@@ -28,9 +34,13 @@ class ColonneOcrBouteille {
   final String? mentionPromoLue;
   final String? promoLotLu;
 
+  /// La monnaie écrite sur le rail (« £ »).
+  final String? deviseLue;
+
   const ColonneOcrBouteille({
     required this.boite,
     required this.lignes,
+    this.lignesEtiquette = const [],
     required this.texte,
     this.millesime,
     this.couleurIndice,
@@ -38,6 +48,7 @@ class ColonneOcrBouteille {
     this.prixBarreLu,
     this.mentionPromoLue,
     this.promoLotLu,
+    this.deviseLue,
   });
 }
 
@@ -78,6 +89,27 @@ class _CorrespondanceLocale {
     this.prixConstateMin,
     this.nbObservationsComm,
   });
+
+  /// Ce vin, tel qu'il est sur cette étiquette-ci.
+  _CorrespondanceLocale sur({int? millesime, String? couleur, double? prix}) => _CorrespondanceLocale(
+        nom: nom,
+        producteur: producteur,
+        millesime: millesime,
+        typeVin: typeVin.isEmpty ? couleur ?? '' : typeVin,
+        appellation: appellation,
+        region: region,
+        pays: pays,
+        cepages: cepages,
+        metriques: metriques,
+        prix: prix,
+        devise: devise,
+        // Une autre année est un autre vin du catalogue.
+        cleVin: millesime == null || millesime == this.millesime ? cleVin : null,
+        niveau: niveau,
+        prixConstateMedian: prixConstateMedian,
+        prixConstateMin: prixConstateMin,
+        nbObservationsComm: nbObservationsComm,
+      );
 }
 
 /// Moteur 100 % Dart pur (`< 3 ms`, hors-ligne, `0 €`) associant les lignes OCR natives
@@ -104,21 +136,30 @@ class MoteurReconnaissanceLocaleAr {
     'et', 'de', 'du', 'la', 'le', 'en', 'au', 'of', 'by', 'the',
   };
 
-  static const Set<String> _motsGeneriquesAppellation = {
-    'bandol', 'bordeaux', 'bourgogne', 'champagne', 'chablis', 'sancerre',
-    'provence', 'alsace', 'loire', 'rhone', 'cassis', 'medoc', 'margaux',
-    'pauillac', 'pomerol', 'chianti', 'barolo', 'rioja', 'douro', 'prosecco',
-    'aligote', 'chardonnay', 'sauvignon', 'pinot', 'merlot', 'syrah',
-    'grenache', 'cabernet', 'riesling', 'chenin', 'mourvedre', 'gamay',
-  };
-
   static final RegExp _horsAlphaNum = RegExp(r'[^a-z0-9]+');
-  static final RegExp _lettresSeules = RegExp(r'[a-zA-ZÀ-ÿ]');
+  static final RegExp _nomDeMaison =
+      RegExp(r'^(chateau|domaine|mas|clos|bodegas?|cantina|tenuta|fattoria|castello|weingut|quinta) ');
   static final RegExp _regexMillesime = RegExp(r'\b(19[5-9]\d|20[0-2]\d)\b');
   static final RegExp _regexPrix = RegExp(
-    r'(?:(€|£|\$|chf)\s*(\d{1,3}(?:[.,]\d{1,2})?))|(?:(\d{1,3}(?:[.,]\d{1,2})?)\s*(€|£|\$|chf))',
+    r'(?:(€|£|\$|chf)\s*(\d{1,4}(?:[.,]\s?\d{1,2})?)(?!\d))|(?:(?<!\d)(\d{1,4}(?:[.,]\s?\d{1,2})?)\s*(€|£|\$|chf))',
     caseSensitive: false,
   );
+
+  /// « 4€50 », « £8 50 » : les centimes écrits à part. « 8€ 75cl » n'en a pas.
+  static final RegExp _centimesAPart = RegExp(
+    r'(\d{1,3})\s*€\s*(\d{2})(?![\d.,]|\s*(?:cl|ml|%))|£\s*(\d{1,3})\s+(\d{2})(?![\d.,]|\s*(?:cl|ml|%))',
+    caseSensitive: false,
+  );
+
+  /// « £850 » : le point d'un prix anglais est si petit que le lecteur de texte le perd.
+  static final RegExp _pointPerdu = RegExp(r'£\s*(\d{1,2})(00|25|49|50|75|79|85|89|90|95|99)(?![\d.,])');
+
+  static final RegExp _nombreADeuxDecimales =
+      RegExp(r'(?<![\d.,])(\d{1,3})[.,]\s?(\d{2})(?![\d.,]|\s*(?:%|°|cl|ml|l\b|kg|g\b))', caseSensitive: false);
+
+  static String _prixEnClair(String t) => t
+      .replaceAllMapped(_centimesAPart, (m) => m[1] != null ? '${m[1]},${m[2]} € ' : '£${m[3]}.${m[4]} ')
+      .replaceAllMapped(_pointPerdu, (m) => int.parse(m[1]!) >= 3 ? '£${m[1]}.${m[2]}' : m[0]!);
 
   // Index inversés paresseux pour une résolution locale < 1 ms même sur un grand catalogue embarqué.
   static Map<String, List<int>>? _indexDomainesParJeton;
@@ -150,37 +191,7 @@ class MoteurReconnaissanceLocaleAr {
     _indexCuveesParJeton = cuvIdx;
   }
 
-  /// Sélectionne et priorise les colonnes OCR non encore ancrées pour l'envoi ultra-léger
-  /// OCR-First (~600 octets) vers `scan-menu` (`mode: 'rayon_ar_ocr'`).
-  static List<({int index, ColonneOcrBouteille colonne})> preparerColonnesPourOcrCloud({
-    required List<ColonneOcrBouteille> colonnes,
-    required List<AncreBouteilleAr> ancresExistantes,
-    int maxColonnes = 10,
-  }) {
-    if (colonnes.isEmpty) return const [];
-    final eligibles = <ColonneOcrBouteille>[];
-    for (final col in colonnes) {
-      final nbLettres = _lettresSeules.allMatches(_sansPromo(col.texte)).length;
-      if (nbLettres < 4) continue;
-      final cx = col.boite.xmin + col.boite.largeur * 0.5;
-      final cy = col.boite.ymin + col.boite.hauteur * 0.45;
-      final dejaAncree = ancresExistantes.any(
-        (a) => (a.centre.dx - cx).abs() <= 0.065 && (a.centre.dy - cy).abs() <= 0.14,
-      );
-      if (dejaAncree) continue;
-      eligibles.add(col);
-    }
-    eligibles.sort((a, b) {
-      final da = ((a.boite.xmin + a.boite.largeur * 0.5) - 0.5).abs();
-      final db = ((b.boite.xmin + b.boite.largeur * 0.5) - 0.5).abs();
-      return da.compareTo(db);
-    });
-    final gardees = eligibles.take(maxColonnes).toList();
-    return [for (var i = 0; i < gardees.length; i++) (index: i, colonne: gardees[i])];
-  }
-
-  /// Les mots des collerettes et des bandeaux de prix. Seuls, ils ne nomment aucun vin : les envoyer à
-  /// l'IA coûtait 1,4 s d'attente et un scan de la limite du jour pour lire « SAVE 20% ».
+  /// Les mots des collerettes et des bandeaux de prix : ils ne nomment aucun vin.
   static const Set<String> _motsDePromo = {
     'save', 'saver', 'savers', 'saving', 'savings', 'sparks', 'clubcard', 'nectar', 'offer', 'offers',
     'special', 'deal', 'deals', 'price', 'prices', 'only', 'was', 'now', 'any', 'each', 'buy', 'for',
@@ -233,9 +244,6 @@ class MoteurReconnaissanceLocaleAr {
         if (t.length >= 3 && !_stopwordsViticoles.contains(t) && int.tryParse(t) == null) t,
     };
   }
-
-  static bool _estJetonForteSingularite(String t) =>
-      t.length >= 7 && !_stopwordsViticoles.contains(t) && !_motsGeneriquesAppellation.contains(t);
 
   static int? _extraireMillesime(String texte, {int minAnnee = 1950}) {
     final matches = _regexMillesime.allMatches(texte);
@@ -301,17 +309,36 @@ class MoteurReconnaissanceLocaleAr {
   /// capturant prix actuel, prix barré (`Was £14` / `£10`), remise fidélité (Clubcard/Nectar/Sparks)
   /// et offre par lot (`2 for £18`, `3 pour 2`, `Buy 6 save 25%`).
   static ({double? prix, double? prixBarre, String? mentionPromo, String? promoLot})
-      _extraireInfosPrixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) {
+      _extraireInfosPrixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) => _infosPrix([
+            for (final l in toutesLignes)
+              if (l.centreX >= boite.xmin - 0.06 &&
+                  l.centreX <= boite.xmax + 0.06 &&
+                  l.centreY >= boite.ymin + boite.hauteur * 0.65 &&
+                  l.centreY <= (boite.ymax + 0.24).clamp(0.0, 1.0))
+                l.texte,
+          ]);
+
+  /// « 7,93 €/L », « £10.67 per 75cl » : le prix ramené au litre n'est ni le prix, ni un ancien prix barré.
+  static final RegExp _regexPrixUnitaire = RegExp(
+    r'(?:/|\bper|\ble|\bau|\bpar|\bal)\s*(?:l\b|lt\b|litre|liter|litro|75\s*cl|70\s*cl|10\s*cl|100\s*ml)',
+    caseSensitive: false,
+  );
+
+  /// [surLeRail] : ces lignes sont celles d'une étiquette de prix, la plus grande d'abord ; un nombre à deux décimales
+  /// y est un prix, même sans son symbole.
+  static ({double? prix, double? prixBarre, String? mentionPromo, String? promoLot}) _infosPrix(
+    List<String> brutes, {
+    bool surLeRail = false,
+  }) {
+    final toutes = [for (final t in brutes) _prixEnClair(t)];
+    final entieres = [for (final t in toutes) if (!_regexPrixUnitaire.hasMatch(t)) t];
+    final lignes = entieres.any(_regexPrix.hasMatch) ? entieres : toutes;
     final prixTrouves = <double>[];
     String? promoLot;
     String? mentionPromo;
 
-    for (final l in toutesLignes) {
-      final aligneX = l.centreX >= boite.xmin - 0.06 && l.centreX <= boite.xmax + 0.06;
-      final sousOuDans = l.centreY >= boite.ymin + boite.hauteur * 0.65 &&
-          l.centreY <= (boite.ymax + 0.24).clamp(0.0, 1.0);
-      if (!aligneX || !sousOuDans) continue;
-      final txt = l.texte.trim();
+    for (final brute in lignes) {
+      final txt = brute.trim();
       if (txt.isEmpty) continue;
 
       if (promoLot == null) {
@@ -326,7 +353,7 @@ class MoteurReconnaissanceLocaleAr {
       }
       final txtSansLot = txt.replaceAll(_regexPromoLot, ' ');
       for (final m in _regexPrix.allMatches(txtSansLot)) {
-        final brut = (m.group(2) ?? m.group(3) ?? '').replaceAll(',', '.');
+        final brut = (m.group(2) ?? m.group(3) ?? '').replaceAll(',', '.').replaceAll(' ', '');
         final val = double.tryParse(brut);
         if (val != null && val >= 2.0 && val <= 5000.0) {
           if (!prixTrouves.any((p) => (p - val).abs() < 0.01)) {
@@ -336,6 +363,14 @@ class MoteurReconnaissanceLocaleAr {
       }
     }
 
+    if (prixTrouves.isEmpty && surLeRail) {
+      final m = entieres
+          .map((t) => _nombreADeuxDecimales.firstMatch(t.replaceAll(_regexPromoLot, ' ')))
+          .nonNulls
+          .firstOrNull;
+      final val = m == null ? null : double.parse('${m[1]}.${m[2]}');
+      if (val != null && val >= 2) prixTrouves.add(val);
+    }
     if (prixTrouves.isEmpty) {
       return (prix: null, prixBarre: null, mentionPromo: mentionPromo, promoLot: promoLot);
     }
@@ -350,6 +385,48 @@ class MoteurReconnaissanceLocaleAr {
       promoLot: promoLot,
     );
   }
+
+  /// Une étiquette déjà séparée de ses voisines, avec l'étiquette de prix qui est la sienne : rien à deviner.
+  static ColonneOcrBouteille colonneDepuisEtiquette({
+    required BoiteBouteille boite,
+    required List<LigneOcrAr> lignes,
+    required List<LigneOcrAr> lignesPrix,
+  }) {
+    final texte = [for (final l in lignes) l.texte].join(' ');
+    // Le nom imprimé sur le rail complète l'étiquette, sans les prix ni les mots de promotion.
+    final rail = _sansPromo([
+      for (final l in lignesPrix)
+        _prixEnClair(l.texte).replaceAll(_regexPrix, ' ').replaceAll(_nombreADeuxDecimales, ' '),
+    ].join(' '));
+    final infos = _infosPrix(
+      [for (final l in [...lignesPrix]..sort((a, b) => b.hauteur.compareTo(a.hauteur))) l.texte],
+      surLeRail: true,
+    );
+    return ColonneOcrBouteille(
+      boite: boite,
+      lignes: [...lignes, ...lignesPrix],
+      lignesEtiquette: lignes,
+      texte: rail.length >= 6 ? '$texte $rail' : texte,
+      millesime: _extraireMillesime(texte) ?? _extraireMillesime(rail),
+      couleurIndice: NomSurEtiquette('$texte $rail').couleur,
+      prixLu: infos.prix,
+      prixBarreLu: infos.prixBarre,
+      mentionPromoLue: infos.mentionPromo,
+      promoLotLu: infos.promoLot,
+      deviseLue: _deviseEcrite([for (final l in lignesPrix) l.texte].join(' ')),
+    );
+  }
+
+  static String? _deviseEcrite(String t) => t.contains('£')
+      ? 'GBP'
+      : t.contains('€')
+          ? 'EUR'
+          : t.toLowerCase().contains('chf')
+              ? 'CHF'
+              : null;
+
+  /// Assez de mots distincts pour nommer un vin sans montrer l'image : un cépage ou une région seuls ne suffisent pas.
+  static bool texteAssezRiche(String texte) => NomSurEtiquette(texte).assezRiche;
 
   /// Regroupe les lignes OCR brutes par bouteille physique (contour existant ou colonne verticale).
   static List<ColonneOcrBouteille> regrouperLignesParBouteille(
@@ -469,7 +546,6 @@ class MoteurReconnaissanceLocaleAr {
     required List<AncreBouteilleAr> ancresExistantes,
     required ContexteDeCave contexteCave,
     required List<EntreeCacheVisuelRayon> entreesCache,
-    List<double>? Function(BoiteBouteille boite)? extracteurEmpreinteColonne,
   }) {
     if (lignes.isEmpty) return const [];
     final colonnes = regrouperLignesParBouteille(lignes, contours);
@@ -485,54 +561,72 @@ class MoteurReconnaissanceLocaleAr {
       );
       if (dejaAncree) continue;
 
-      final empCol = extracteurEmpreinteColonne?.call(col.boite);
-      final match = _resoudreColonne(
-        col.texte,
-        millesimeOcr: col.millesime,
-        couleurOcr: col.couleurIndice,
-        prixLu: col.prixLu,
-        contexteCave: contexteCave,
-        entreesCache: entreesCache,
-        empreinteVisuelleColonne: empCol,
-      );
-      if (match == null) continue;
-      final cle = match.cleVin ??
-          EmpreinteEtiquette.cleVin(
-            nom: match.nom,
-            producteur: match.producteur,
-            millesime: match.millesime,
-            typeVin: match.typeVin,
-          );
-      if (!clesPrises.add('$cle|${centreX.toStringAsFixed(1)}')) continue;
-
-      out.add(BouteilleEnRayon(
-        vin: MenuWine(
-          id: _uuid.v4(),
-          name: match.nom,
-          producer: match.producteur,
-          vintage: match.millesime,
-          wineType: match.typeVin,
-          appellation: match.appellation,
-          region: match.region,
-          country: match.pays,
-          grapes: match.cepages,
-          bottlePrice: col.prixLu ?? match.prix,
-          metrics: match.metriques,
-          devise: match.devise,
-        ),
-        boite: col.boite,
-        prixBarre: col.prixBarreLu,
-        mentionPromo: col.mentionPromoLue,
-        promoLot: col.promoLotLu,
-        cleVin: cle,
-        prixConstateMedian: match.prixConstateMedian,
-        prixConstateMin: match.prixConstateMin,
-        nbObservationsComm: match.nbObservationsComm,
-      ));
+      final b = reconnaitreColonne(col, contexteCave: contexteCave, entreesCache: entreesCache);
+      if (b != null && clesPrises.add('${b.cleVin}|${centreX.toStringAsFixed(1)}')) out.add(b);
     }
 
     return out;
   }
+
+  /// Le vin de cette étiquette, s'il est dans la cave, le journal ou la mémoire collective, et que son nom est
+  /// vraiment écrit dessus.
+  static BouteilleEnRayon? reconnaitreColonne(
+    ColonneOcrBouteille col, {
+    required ContexteDeCave contexteCave,
+    required List<EntreeCacheVisuelRayon> entreesCache,
+  }) =>
+      _bouteille(
+        col,
+        _resoudreColonne(
+          col.texte,
+          lignes: col.lignesEtiquette,
+          millesimeOcr: col.millesime,
+          prixLu: col.prixLu,
+          contexteCave: contexteCave,
+          entreesCache: entreesCache,
+        ),
+      );
+
+  /// Sans réseau, ou la limite du jour atteinte : ce que l'application sait de cette étiquette à elle seule.
+  static BouteilleEnRayon? reconnaitreSansReseau(ColonneOcrBouteille col) => _bouteille(
+        col,
+        _resoudreEmbarque(col.texte,
+            lignes: col.lignesEtiquette, millesimeOcr: col.millesime, prixLu: col.prixLu),
+      );
+
+  static BouteilleEnRayon? _bouteille(ColonneOcrBouteille col, _CorrespondanceLocale? match) => match == null
+      ? null
+      : BouteilleEnRayon(
+          vin: MenuWine(
+            id: _uuid.v4(),
+            name: match.nom,
+            producer: match.producteur,
+            vintage: match.millesime,
+            wineType: match.typeVin,
+            appellation: match.appellation,
+            region: match.region,
+            country: match.pays,
+            grapes: match.cepages,
+            // Le prix de ce rayon-ci, ou rien : celui d'un autre magasin est dans [prixConstateMedian].
+            bottlePrice: col.prixLu,
+            metrics: match.metriques,
+            devise: col.deviseLue ?? match.devise,
+          ),
+          boite: col.boite,
+          prixBarre: col.prixBarreLu,
+          mentionPromo: col.mentionPromoLue,
+          promoLot: col.promoLotLu,
+          cleVin: match.cleVin ??
+              EmpreinteEtiquette.cleVin(
+                nom: match.nom,
+                producteur: match.producteur,
+                millesime: match.millesime,
+                typeVin: match.typeVin,
+              ),
+          prixConstateMedian: match.prixConstateMedian,
+          prixConstateMin: match.prixConstateMin,
+          nbObservationsComm: match.nbObservationsComm,
+        );
 
   /// Garde-fou anti-hallucination : lorsqu'une lecture Gemini contredit totalement l'identité
   /// vérifiée par OCR natif + DB locale dans la même boîte (ex. « Domaine Tempier » renvoyé sur
@@ -558,30 +652,28 @@ class MoteurReconnaissanceLocaleAr {
     if (dansBoite.isEmpty) return brute;
 
     final texte = [for (final l in dansBoite) l.texte].join(' ');
-    final norm = _norm(texte);
     final millesimeOcr = _extraireMillesime(texte, minAnnee: 1980);
-    final couleurOcr = _deduireCouleur(norm);
 
     var majVin = brute.vin;
     var change = false;
 
     // 1. Vérification stricte de l'identité (sans tolérance d'édition pour détecter Thevenet ↔ Thevenot).
     final match = _resoudreColonne(
-      texte,
-      millesimeOcr: millesimeOcr,
-      couleurOcr: couleurOcr,
-      prixLu: brute.vin.bottlePrice,
-      contexteCave: contexteCave,
-      entreesCache: entreesCache,
-    );
+          texte,
+          lignes: dansBoite,
+          millesimeOcr: millesimeOcr,
+          prixLu: brute.vin.bottlePrice,
+          contexteCave: contexteCave,
+          entreesCache: entreesCache,
+        ) ??
+        _resoudreEmbarque(texte, lignes: dansBoite, millesimeOcr: millesimeOcr, prixLu: brute.vin.bottlePrice);
     if (match != null) {
-      final jetonsIa = _jetonsDistinctifs('${brute.vin.producer} ${brute.vin.name}')
-          .difference(_motsGeneriquesAppellation);
-      final jetonsRef = _jetonsDistinctifs('${match.producteur} ${match.nom}')
-          .difference(_motsGeneriquesAppellation);
+      Set<String> propres(String t) => MotsDuVin(_norm(t)).propres;
+      final jetonsIa = propres('${brute.vin.producer} ${brute.vin.name}');
+      final jetonsRef = propres('${match.producteur} ${match.nom}');
       final communsExact = jetonsIa.intersection(jetonsRef);
-      final prodIa = _jetonsDistinctifs(brute.vin.producer).difference(_motsGeneriquesAppellation);
-      final prodRef = _jetonsDistinctifs(match.producteur).difference(_motsGeneriquesAppellation);
+      final prodIa = propres(brute.vin.producer);
+      final prodRef = propres(match.producteur);
       final prodContredit = prodRef.isNotEmpty && prodIa.isNotEmpty && prodIa.intersection(prodRef).isEmpty;
       if (jetonsRef.isNotEmpty && (communsExact.isEmpty || prodContredit)) {
         majVin = majVin.copyWith(
@@ -607,293 +699,196 @@ class MoteurReconnaissanceLocaleAr {
     return change ? brute.copyWith(vin: majVin) : brute;
   }
 
+  static List<VinDeMaCave>? _caveIndexee;
+  static List<VinDejaGoute>? _journalIndexe;
+  static List<EntreeCacheVisuelRayon>? _memoireIndexee;
+  static IndexDesNoms<_CorrespondanceLocale> _indexPerso = IndexDesNoms(const []);
+  static IndexDesNoms<_CorrespondanceLocale> _indexMemoire = IndexDesNoms(const []);
+  static final Expando<(VinAChercher, _CorrespondanceLocale)> _preparees = Expando();
+
+  static void _assurerIndexDesNoms(ContexteDeCave contexte, List<EntreeCacheVisuelRayon> memoire) {
+    if (!identical(_caveIndexee, contexte.cave) || !identical(_journalIndexe, contexte.journal)) {
+      _caveIndexee = contexte.cave;
+      _journalIndexe = contexte.journal;
+      _indexPerso = IndexDesNoms([
+        for (final v in contexte.cave)
+          if (EmpreinteEtiquette.estIdentiteFiable(nom: v.nom, producteur: v.producteur))
+            (
+              VinAChercher(nom: v.nom, producteur: v.producteur, couleur: v.couleur),
+              _CorrespondanceLocale(nom: v.nom, producteur: v.producteur ?? '', typeVin: v.couleur ?? '', niveau: 1),
+            ),
+        for (final j in contexte.journal)
+          if (EmpreinteEtiquette.estIdentiteFiable(nom: j.nom, producteur: j.producteur))
+            (
+              VinAChercher(nom: j.nom, producteur: j.producteur, couleur: j.couleur),
+              _CorrespondanceLocale(nom: j.nom, producteur: j.producteur ?? '', typeVin: j.couleur ?? '', niveau: 1),
+            ),
+      ]);
+    }
+    if (!identical(_memoireIndexee, memoire)) {
+      _memoireIndexee = memoire;
+      // La mémoire est refaite à chaque vin appris : seuls ses nouveaux vins sont à préparer.
+      _indexMemoire = IndexDesNoms([
+        for (final e in memoire)
+          if (EmpreinteEtiquette.estIdentiteFiable(nom: e.nom, producteur: e.producteur))
+            _preparees[e] ??= (
+              VinAChercher(nom: e.nom, producteur: e.producteur, couleur: e.typeVin, prix: e.prixMedian),
+              _CorrespondanceLocale(
+                nom: e.nom,
+                producteur: e.producteur ?? '',
+                millesime: e.millesime,
+                typeVin: e.typeVin,
+                appellation: e.appellation,
+                region: e.region,
+                pays: e.pays,
+                cepages: e.cepages,
+                metriques: e.metriques,
+                prix: e.prixMedian,
+                devise: e.devise,
+                cleVin: e.cleVin,
+                niveau: 2,
+                prixConstateMedian: e.prixMedian,
+                prixConstateMin: e.prixMin,
+                nbObservationsComm: e.nbObservations,
+              ),
+            ),
+      ]);
+    }
+  }
+
+  /// Un vin donné par le serveur ou l'IA d'après le seul texte : ce texte le dit-il vraiment ?
+  static bool texteConfirme(ColonneOcrBouteille col, {required String nom, String? producteur, String? couleur}) =>
+      EmpreinteEtiquette.estIdentiteFiable(nom: nom, producteur: producteur) &&
+      NomSurEtiquette(col.texte, lignes: col.lignesEtiquette, motConnu: _connu)
+              .preuve(VinAChercher(nom: nom, producteur: producteur, couleur: couleur)) !=
+          null;
+
+  /// Une réponse donnée d'après l'image, que l'étiquette lue par le téléphone contredit franchement.
+  static bool texteDement(ColonneOcrBouteille col, {required String nom, String? producteur}) =>
+      NomSurEtiquette(col.texte, lignes: col.lignesEtiquette).dement(VinAChercher(nom: nom, producteur: producteur));
+
+  static bool _connu(String mot) => _indexPerso.connait(mot) || _indexMemoire.connait(mot);
+
   static _CorrespondanceLocale? _resoudreColonne(
     String texteBrut, {
+    List<LigneOcrAr> lignes = const [],
     int? millesimeOcr,
-    String? couleurOcr,
     double? prixLu,
     required ContexteDeCave contexteCave,
     required List<EntreeCacheVisuelRayon> entreesCache,
-    List<double>? empreinteVisuelleColonne,
+  }) {
+    if (_norm(texteBrut).length < 4) return null;
+    _assurerIndexDesNoms(contexteCave, entreesCache);
+    final etiquette = NomSurEtiquette(texteBrut, lignes: lignes, prix: prixLu, motConnu: _connu);
+    final trouve = _indexPerso.chercher(etiquette) ?? _indexMemoire.chercher(etiquette);
+    // Le millésime est celui de cette bouteille-ci, ou rien : pas celui de la cave.
+    return trouve?.vin.sur(millesime: millesimeOcr, couleur: etiquette.couleur, prix: prixLu);
+  }
+
+  /// Les vins et les maisons embarqués dans l'application. On n'y trouve que la maison, ou un grand nom : ni notes,
+  /// ni prix. À ne montrer que lorsque ni l'IA ni la mémoire collective ne peuvent répondre.
+  static _CorrespondanceLocale? _resoudreEmbarque(
+    String texteBrut, {
+    List<LigneOcrAr> lignes = const [],
+    int? millesimeOcr,
+    double? prixLu,
   }) {
     final norm = _norm(texteBrut);
     if (norm.length < 4) return null;
-    final jetonsOcr = _jetonsDistinctifs(texteBrut);
-    if (jetonsOcr.isEmpty) return null;
     final pad = ' $norm ';
+    final e = NomSurEtiquette(texteBrut, lignes: lignes, prix: prixLu, motConnu: _connu);
+    final appellation = CarnetTerroirResolver.trouverFiche(nom: texteBrut);
 
-    // Niveau 1 : Cave & Journal de dégustation de l'utilisateur
-    _CorrespondanceLocale? best;
-    double bestScore = 0.0;
-
-    bool couleurCompatible(String? cOcr, String cRef) {
-      if (cOcr == null || cOcr.isEmpty || cRef.isEmpty) return true;
-      final o = cOcr.toLowerCase();
-      final r = cRef.toLowerCase();
-      if ((o == 'white' && r == 'red') || (o == 'red' && r == 'white')) return false;
-      if ((o == 'white' && r == 'rose') || (o == 'red' && r == 'sparkling')) return false;
-      return true;
-    }
-
-    void evaluerCandidat({
-      required String nom,
-      String? producteur,
-      int? millesime,
-      required String typeVin,
-      String? appellation,
-      String? region,
-      String? pays,
-      List<String> cepages = const [],
-      MenuWineRadarMetrics metriques = const MenuWineRadarMetrics(),
-      double? prix,
-      String? devise,
-      String? cleVin,
-      required int niveau,
-      double? prixConstateMedian,
-      double? prixConstateMin,
-      int? nbObservationsComm,
-      List<double>? empreinteCandidat,
-    }) {
-      if (!EmpreinteEtiquette.estIdentiteFiable(nom: nom, producteur: producteur)) return;
-      if (!couleurCompatible(couleurOcr, typeVin)) return;
-      final refTexte = '${producteur ?? ''} $nom';
-      final jetonsRef = _jetonsDistinctifs(refTexte);
-      if (jetonsRef.isEmpty) return;
-
-      final communs = _compterJetonsCommuns(jetonsOcr, jetonsRef);
-      final matchDirect = communs.nb >= 2 ||
-          (communs.nb == 1 && communs.meilleurJeton != null && _estJetonForteSingularite(communs.meilleurJeton!));
-
-      // Second filet trigramme tolérant 1–2 fautes d'OCR (« Chatean Pibarnon », « Dornaine Tempier »).
-      var matchTrigramme = false;
-      var simTrig = 0.0;
-      if (!matchDirect) {
-        simTrig = similariteTrigrammes(texteBrut, refTexte);
-        final aJetonLongProche = jetonsRef.any((r) =>
-            r.length >= 6 &&
-            !_motsGeneriquesAppellation.contains(r) &&
-            jetonsOcr.any((o) => o.length >= 5 && _distanceEditionAuPlus1(o, r)));
-        matchTrigramme = simTrig >= 0.56 && aJetonLongProche;
-      }
-      if (!matchDirect && !matchTrigramme) return;
-
-      // Fusion tardive OCR + visuel (reranking uniquement, jamais autonome) quand deux candidats sont proches.
-      double bonusVisuel = 0.0;
-      if (empreinteVisuelleColonne != null &&
-          empreinteVisuelleColonne.length == EmpreinteEtiquette.dimension &&
-          empreinteCandidat != null &&
-          empreinteCandidat.length == EmpreinteEtiquette.dimension) {
-        final simVis = EmpreinteEtiquette.similariteCosinus(empreinteVisuelleColonne, empreinteCandidat);
-        if (simVis > 0) bonusVisuel = simVis * 15.0; // équivaut à +0.15 relatif sur base ~100
-      }
-
-      final scoreBase = matchDirect
-          ? (communs.nb * 100.0 + communs.nbExact * 20.0 + communs.longueurTotale)
-          : (85.0 + simTrig * 60.0 + communs.longueurTotale);
-      final score = scoreBase + (4 - niveau) * 10.0 + bonusVisuel;
-      if (score > bestScore) {
-        bestScore = score;
-        best = _CorrespondanceLocale(
-          nom: nom,
-          producteur: producteur ?? '',
-          millesime: millesimeOcr ?? millesime,
-          typeVin: couleurOcr ?? typeVin,
-          appellation: appellation,
-          region: region,
-          pays: pays,
-          cepages: cepages,
-          metriques: metriques,
-          prix: prixLu ?? prix,
-          devise: devise,
-          cleVin: cleVin,
-          niveau: niveau,
-          prixConstateMedian: prixConstateMedian,
-          prixConstateMin: prixConstateMin,
-          nbObservationsComm: nbObservationsComm,
-        );
-      }
-    }
-
-    for (final v in contexteCave.cave) {
-      evaluerCandidat(
-        nom: v.nom,
-        producteur: v.producteur,
-        millesime: v.millesime,
-        typeVin: v.couleur ?? couleurOcr ?? '',
-        prix: v.prixAchat,
-        devise: v.deviseAchat,
-        niveau: 1,
-      );
-    }
-    for (final j in contexteCave.journal) {
-      evaluerCandidat(
-        nom: j.nom,
-        producteur: j.producteur,
-        millesime: j.millesime,
-        typeVin: j.couleur ?? couleurOcr ?? '',
-        niveau: 1,
-      );
-    }
-    if (best != null) return best;
-
-    // Niveau 2 : Cache collectif / local fiable (jusqu'à 2 500 vins)
-    for (final e in entreesCache) {
-      if (!EmpreinteEtiquette.estIdentiteFiable(nom: e.nom, producteur: e.producteur)) continue;
-      evaluerCandidat(
-        nom: e.nom,
-        producteur: e.producteur,
-        millesime: e.millesime,
-        typeVin: e.typeVin,
-        appellation: e.appellation,
-        region: e.region,
-        pays: e.pays,
-        cepages: e.cepages,
-        metriques: e.metriques,
-        prix: e.prixMedian,
-        devise: e.devise,
-        cleVin: e.cleVin,
-        niveau: 2,
-        prixConstateMedian: e.prixMedian,
-        prixConstateMin: e.prixMin,
-        nbObservationsComm: e.nbObservations,
-        empreinteCandidat: e.empreinte,
-      );
-    }
-    if (best != null) return best;
-
-    // Niveau 3a : Grandes cuvées / parcellaires vérifiés (avec respect strict de `requisDomaine`, indexé)
-    _assurerIndex();
-    final appFiche = CarnetTerroirResolver.trouverFiche(nom: texteBrut);
-    final cuvIndices = <int>{};
-    for (final t in jetonsOcr) {
-      final liste = _indexCuveesParJeton![t];
-      if (liste != null) cuvIndices.addAll(liste);
-    }
-    for (final ci in cuvIndices) {
-      final c = FichesCuveesResolver.toutesCuvees[ci];
-      if (c.requisDomaine.isNotEmpty) {
-        final okDom = c.requisDomaine.any((r) {
-          final rn = _norm(r);
-          return rn.length >= 3 && pad.contains(' $rn ');
-        });
-        if (!okDom) continue;
-      }
-      var matchAlias = '';
-      for (final al in c.alias) {
-        final an = _norm(al);
-        if (an.length >= 5 && pad.contains(' $an ') && an.length > matchAlias.length) {
-          matchAlias = an;
-        }
-      }
-      if (matchAlias.isNotEmpty) {
-        final couleur = couleurOcr ?? (c.couleurs.length == 1 ? c.couleurs.first : '');
+    final connu = VinsConnus.trouver(nom: texteBrut, type: e.couleur);
+    if (connu != null) {
+      final v = connu.vin;
+      if ([v.nom, ...v.alias].any((n) => e.preuve(VinAChercher(nom: n, producteur: v.de, couleur: v.couleur)) != null)) {
+        final n = _norm(v.nom);
         return _CorrespondanceLocale(
-          nom: c.nomCuvee,
-          producteur: c.nomDomaine,
+          nom: [
+            v.nom,
+            for (final c in e.mots.cepages)
+              if (MotsDuVin.nomDuCepage(c) case final c when !n.contains(_norm(c))) c,
+          ].join(' '),
+          // Un château est à la fois le vin et la maison.
+          producteur: v.de ?? (_nomDeMaison.hasMatch(n) ? v.nom : ''),
           millesime: millesimeOcr,
-          typeVin: couleur,
-          appellation: appFiche?.nomOfficiel,
-          region: appFiche?.region,
-          pays: c.pays,
+          // Une maison sans cuvée précise fait souvent les trois couleurs.
+          typeVin: e.couleur ?? (v.de != null || v.cepages.isNotEmpty ? v.couleur : ''),
+          appellation: connu.appellation.generique ? appellation?.nomOfficiel : connu.appellation.nom,
+          region: appellation?.region,
+          pays: connu.appellation.pays,
+          cepages: v.cepages,
           prix: prixLu,
           niveau: 3,
         );
       }
     }
 
-    // Niveau 3b : Domaines embarqués vérifiés (indexé par jeton distinctif, jamais une simple appellation seule)
-    String? bestDomNom;
-    String? bestDomRegion;
-    String? bestDomPays;
-    var bestDomLen = 0;
-    final domIndices = <int>{};
-    for (final t in jetonsOcr) {
-      final liste = _indexDomainesParJeton![t];
-      if (liste != null) domIndices.addAll(liste);
-    }
-    for (final di in domIndices) {
-      final d = FichesDomainesResolver.tousDomaines[di];
-      for (final al in d.alias) {
-        final an = _norm(al);
-        if (an.isEmpty) continue;
-        final mots = an.split(' ');
-        if (an.length < 6 && mots.length < 2) continue;
-        if (mots.length == 1 && _motsGeneriquesAppellation.contains(an)) continue;
-        if (pad.contains(' $an ') && an.length > bestDomLen) {
-          bestDomLen = an.length;
-          bestDomNom = d.nomOfficiel;
-          bestDomRegion = d.region;
-          bestDomPays = d.pays;
-        }
-      }
-    }
-    if (bestDomNom != null) {
+    _assurerIndex();
+    final jetons = _jetonsDistinctifs(texteBrut);
+    for (final ci in {for (final t in jetons) ...?_indexCuveesParJeton![t]}) {
+      final c = FichesCuveesResolver.toutesCuvees[ci];
+      bool ecrit(String a) => _norm(a).length >= 3 && pad.contains(' ${_norm(a)} ');
+      if (c.requisDomaine.isNotEmpty && !c.requisDomaine.any(ecrit)) continue;
+      if (!c.alias.any((a) => _norm(a).length >= 5 && ecrit(a))) continue;
       return _CorrespondanceLocale(
-        nom: appFiche != null ? '$bestDomNom ${appFiche.nomOfficiel}' : bestDomNom,
-        producteur: bestDomNom,
+        nom: c.nomCuvee,
+        producteur: c.nomDomaine,
         millesime: millesimeOcr,
-        typeVin: couleurOcr ?? '',
-        appellation: appFiche?.nomOfficiel,
-        region: appFiche?.region ?? bestDomRegion,
-        pays: bestDomPays,
+        typeVin: e.couleur ?? (c.couleurs.length == 1 ? c.couleurs.first : ''),
+        appellation: appellation?.nomOfficiel,
+        region: appellation?.region,
+        pays: c.pays,
         prix: prixLu,
         niveau: 3,
       );
     }
 
-    return null;
-  }
-
-  static ({int nb, int nbExact, int longueurTotale, String? meilleurJeton}) _compterJetonsCommuns(
-    Set<String> ocr,
-    Set<String> ref,
-  ) {
-    var nb = 0;
-    var nbExact = 0;
-    var longTot = 0;
-    String? meilleur;
-    for (final r in ref) {
-      if (ocr.contains(r)) {
-        nb++;
-        nbExact++;
-        longTot += r.length;
-        if (meilleur == null || r.length > meilleur.length) meilleur = r;
-        continue;
-      }
-      if (r.length >= 5) {
-        final hit = ocr.any((o) => o.length >= 5 && _distanceEditionAuPlus1(o, r));
-        if (hit) {
-          nb++;
-          longTot += r.length;
-          if (meilleur == null || r.length > meilleur.length) meilleur = r;
-        }
+    ({FicheDomaineEmbarquee fiche, String alias})? maison;
+    for (final di in {for (final t in jetons) ...?_indexDomainesParJeton![t]}) {
+      final d = FichesDomainesResolver.tousDomaines[di];
+      for (final a in d.alias) {
+        final an = _norm(a);
+        if (!pad.contains(' $an ') || an.length <= (maison?.alias.length ?? 5)) continue;
+        if (e.preuve(VinAChercher(nom: '', producteur: an)) != null) maison = (fiche: d, alias: an);
       }
     }
-    return (nb: nb, nbExact: nbExact, longueurTotale: longTot, meilleurJeton: meilleur);
+    if (maison == null) return null;
+    final producteur = maison.fiche.nomOfficiel.replaceAll(RegExp(r'\s*\(.*\)'), '').trim();
+    return _CorrespondanceLocale(
+      nom: _nomDepuisLEtiquette(producteur, maison.alias, e, appellation?.nomOfficiel),
+      producteur: producteur,
+      millesime: millesimeOcr,
+      typeVin: e.couleur ?? '',
+      appellation: appellation?.nomOfficiel,
+      region: appellation?.region ?? maison.fiche.region,
+      pays: maison.fiche.pays,
+      prix: prixLu,
+      niveau: 3,
+    );
   }
 
-  static bool _distanceEditionAuPlus1(String a, String b) {
-    if ((a.length - b.length).abs() > 1) return false;
-    if (a == b) return true;
-    var i = 0, j = 0, diff = 0;
-    while (i < a.length && j < b.length) {
-      if (a.codeUnitAt(i) == b.codeUnitAt(j)) {
-        i++;
-        j++;
-        continue;
-      }
-      diff++;
-      if (diff > 1) return false;
-      if (a.length == b.length) {
-        i++;
-        j++;
-      } else if (a.length > b.length) {
-        i++;
-      } else {
-        j++;
-      }
-    }
-    if (i < a.length || j < b.length) diff++;
-    return diff <= 1;
+  /// D'un vin dont on ne connaît que la maison, le nom est ce que l'étiquette en dit : la marque, le lieu, le cépage.
+  static String _nomDepuisLEtiquette(String producteur, String alias, NomSurEtiquette e, String? appellation) {
+    String titre(String t) => [
+          for (final m in t.split(' '))
+            const {'de', 'du', 'des', 'del', 'la', 'le', 'les', 'y', 'et', 'di'}.contains(m) || m.isEmpty
+                ? m
+                : m[0].toUpperCase() + m.substring(1),
+        ].join(' ');
+    final marque = _norm(producteur).contains(alias) ? '' : titre(alias);
+    final lieux = [
+      for (final l in (appellation ?? '').split(RegExp(r' & |/')))
+        l.replaceAll(RegExp(r'\s*\(.*\)|\s+(?:AOC|AOP|DOCG|DOCa|DOC|DO|IGT|IGP|GI|AVA|WO)\b.*$'), '').trim(),
+    ].where((l) => l.isNotEmpty && ' ${e.texte} '.contains(' ${_norm(l)} ')).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final nom = [
+      marque,
+      if (lieux.isNotEmpty) lieux.first,
+      for (final c in e.mots.cepages) MotsDuVin.nomDuCepage(c),
+      if (e.couleur == 'rose') 'Rosé',
+    ].where((x) => x.isNotEmpty).join(' ');
+    return nom.isEmpty ? producteur : nom;
   }
 }

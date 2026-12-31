@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:chatmelier/features/journal/domain/degustations_a_noter.dart';
 import 'package:chatmelier/features/journal/domain/tasting_entry.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
-import 'package:chatmelier/features/rayon_scan/domain/boite_noire_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/enrichisseur_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/domain/moteur_accords_plats.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
@@ -207,11 +206,6 @@ void main() {
               ancres: [ancre],
             ),
             ancresFiltrees: [ancre],
-            nbMasques: 2,
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             afficherBoutonRec: true,
@@ -220,7 +214,6 @@ void main() {
             onSelectionner: (a) => cliquee = a,
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
             onBasculerRec: () => recTape = true,
           ),
         ),
@@ -288,17 +281,6 @@ void main() {
 
       final apresSuppression = degustationsANoter([e1, e2], moi: 'u1', maintenant: now, ignorees: {'t1'});
       expect(apresSuppression.map((e) => e.id).toList(), ['t2']);
-    });
-
-    test('BoiteNoireAr enregistre la télémétrie et les snapshots sans exception', () {
-      final rec = BoiteNoireAr();
-      rec.demarrer(screenW: 412, screenH: 915, previewW: 1280, previewH: 720, sensorOrientation: 90, ratioPreview: 0.5625);
-      expect(rec.estActive, isTrue);
-      rec.noterOptique(dx: 0.01, dy: -0.005, inliers: 8, nettete: 22, stable: true, couverte: false, nbAncres: 2);
-      rec.ajouterImage(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]));
-      expect(rec.nbImages, 1);
-      rec.annuler();
-      expect(rec.estActive, isFalse);
     });
   });
 }

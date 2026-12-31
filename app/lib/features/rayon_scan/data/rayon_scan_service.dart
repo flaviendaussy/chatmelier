@@ -86,6 +86,16 @@ class ResultatZoneAr {
   bool get reseauLent => dureeMs >= 9500;
 }
 
+/// Ce que le serveur a reconnu d'après le seul texte des étiquettes, par leur rang.
+typedef LectureParTexte = ({
+  Map<int, BouteilleEnRayon> parIndice,
+  List<int> indicesNonResolus,
+  String? devise,
+  int dureeMs,
+  String? modele,
+  int nbDbHits,
+});
+
 /// Événement temps réel bouteille par bouteille du streaming SSE AR (`mode: 'rayon_ar'`, `stream: true`).
 class EvenementZoneAr {
   final BouteilleEnRayon? bouteille;
@@ -421,7 +431,17 @@ class RayonScanService {
       );
     }
 
+    // Rien ne peut répondre : ce que l'application sait à elle seule vaut mieux que rien.
+    void completerSansReseau() {
+      for (final c in resLocal.colonnesInconnues) {
+        final b = MoteurReconnaissanceLocaleAr.reconnaitreSansReseau(c.colonne);
+        if (b != null) accumulees.add(b.copyWith(photoIndex: c.photoIndex));
+      }
+      nbLocales = accumulees.length;
+    }
+
     if (!await AccordIa.obtenir()) {
+      completerSansReseau();
       if (accumulees.isNotEmpty) {
         yield EvenementFluxRayon(
           rayonPartiel: construireRayon(),
@@ -438,6 +458,7 @@ class RayonScanService {
 
     final client = _client;
     if (client == null || AppConstants.supabaseUrl.isEmpty) {
+      completerSansReseau();
       if (accumulees.isNotEmpty) {
         yield EvenementFluxRayon(
           rayonPartiel: construireRayon(),
@@ -484,25 +505,8 @@ class RayonScanService {
         );
         devise ??= resOcr.devise;
         nbDbHits = resOcr.nbDbHits;
-        if (resOcr.bouteilles.isNotEmpty) {
-          for (final b in resOcr.bouteilles) {
-            var photoIdx = b.photoIndex;
-            if (b.boite != null) {
-              final bcx = b.boite!.xmin + b.boite!.largeur * 0.5;
-              final bcy = b.boite!.ymin + b.boite!.hauteur * 0.45;
-              var bestDist = double.infinity;
-              for (final c in lotOcr) {
-                final ccx = c.colonne.boite.xmin + c.colonne.boite.largeur * 0.5;
-                final ccy = c.colonne.boite.ymin + c.colonne.boite.hauteur * 0.45;
-                final d = (bcx - ccx).abs() + (bcy - ccy).abs();
-                if (d < bestDist) {
-                  bestDist = d;
-                  photoIdx = c.photoIndex;
-                }
-              }
-            }
-            accumulees.add(b.copyWith(photoIndex: photoIdx));
-          }
+        if (resOcr.parIndice.isNotEmpty) {
+          resOcr.parIndice.forEach((k, b) => accumulees.add(b.copyWith(photoIndex: lotOcr[k].photoIndex)));
           // Vérifie si une bande (>= 4 détections) vient d'être résolue à 100 % par Étage 2.
           final nonResolusSet = resOcr.indicesNonResolus.toSet();
           final toutesDansLot = lotOcr.length == resLocal.colonnesInconnues.length;
@@ -721,6 +725,7 @@ class RayonScanService {
       if (!rep.ok) {
         if (rep.limiteAtteinte) throw LimiteIaAtteinte(limite: rep.limite, anonyme: rep.anonyme);
         if (rep.sansAccord) throw ErreurDite(AccordIa.refus);
+        completerSansReseau();
         if (accumulees.isNotEmpty) {
           yield EvenementFluxRayon(
             rayonPartiel: construireRayon(),
@@ -1013,46 +1018,6 @@ class RayonScanService {
     } catch (_) {}
   }
 
-  /// Extrait en arrière-plan (isolat) les empreintes visuelles 48 floats des bouteilles lues
-  /// en mode Loupe AR Live, met à jour le cache collectif local immédiatement ET contribue au
-  /// catalogue collectif serveur pour accélérer les prochains utilisateurs (zéro photo envoyée).
-  Future<void> uploaderEmpreintesArEnArrierePlan(
-    Uint8List jpegBytes,
-    List<BouteilleEnRayon> bouteilles, {
-    ({double y0, double y1})? bandeVerticale,
-  }) async {
-    if (jpegBytes.isEmpty || bouteilles.isEmpty) return;
-    try {
-      final spanY = bandeVerticale != null ? (bandeVerticale.y1 - bandeVerticale.y0) : 1.0;
-      final eligibles = <BouteilleEnRayon>[];
-      for (final b in bouteilles.take(10)) {
-        if (b.boite == null || !EmpreinteEtiquette.estIdentiteFiable(nom: b.vin.name, producteur: b.vin.producer)) {
-          continue;
-        }
-        if (bandeVerticale != null && spanY > 0.1) {
-          // Convertit la boîte plein-cadre vers les coordonnées locales du JPEG recadré verticalement.
-          final bx = b.boite!;
-          final ly0 = ((bx.ymin - bandeVerticale.y0) / spanY).clamp(0.0, 0.96);
-          final ly1 = ((bx.ymax - bandeVerticale.y0) / spanY).clamp(ly0 + 0.04, 1.0);
-          eligibles.add(b.copyWith(boite: BoiteBouteille(ymin: ly0, xmin: bx.xmin, ymax: ly1, xmax: bx.xmax)));
-        } else {
-          eligibles.add(b);
-        }
-      }
-      if (eligibles.isEmpty) return;
-      final empreintes = await compute(_extraireEmpreintesCompletesIsole, (jpegBytes, eligibles));
-      for (var i = 0; i < eligibles.length; i++) {
-        final b = bouteilles.where((x) => x.vin.id == eligibles[i].vin.id).firstOrNull ?? eligibles[i];
-        final emp = empreintes[eligibles[i].vin.id];
-        if (emp == null) continue;
-        _cacheCollectif?.memoriserLocalement(b, emp.couleur, empreinteTexture: emp.texture);
-        if (_client != null) {
-          await enregistrerEnCatalogueCollectif(b, empreinte: emp.couleur);
-        }
-      }
-    } catch (_) {}
-  }
-
   static Map<String, ({List<double> couleur, List<double>? texture})> _extraireEmpreintesCompletesIsole(
     (Uint8List, List<BouteilleEnRayon>) req,
   ) =>
@@ -1152,6 +1117,18 @@ class RayonScanService {
     );
   }
 
+  /// Le serveur ne traite que dix étiquettes par demande.
+  static const int maxEtiquettesParTexte = 10;
+
+  /// Le serveur renvoie le cadre de chaque étiquette sans y toucher : on y met son rang, pour savoir sans erreur
+  /// possible de laquelle parle chaque réponse.
+  static List<double> _cadreDuRang(int k) => [0.0, k / 16, 1.0, (k + 1) / 16];
+  static int? _rangDuCadre(BoiteBouteille? b, int n) {
+    if (b == null || (b.largeur - 1 / 16).abs() > 0.01) return null;
+    final k = (b.xmin * 16).round();
+    return k >= 0 && k < n ? k : null;
+  }
+
   /// Construit le payload JSON compact pour `scan-menu` (`mode: 'rayon_ar_ocr'`),
   /// en joignant optionnellement les 48 floats visuels (`v`) pour la fusion hybride `pg_trgm` + `pgvector`.
   @visibleForTesting
@@ -1160,6 +1137,7 @@ class RayonScanService {
     String languageCode = 'fr',
     Map<int, List<double>> empreintesVisuelles = const {},
   }) {
+    final payloadRang = {for (var k = 0; k < colonnes.length; k++) colonnes[k].index: k};
     final payloadCols = [
       for (final c in colonnes)
         {
@@ -1171,12 +1149,7 @@ class RayonScanService {
           if (empreintesVisuelles[c.index] case final vec?
               when vec.length == EmpreinteEtiquette.dimension && vec.every((x) => x.isFinite))
             'v': [for (final x in vec) double.parse(x.toStringAsFixed(3))],
-          'bb': [
-            c.colonne.boite.ymin,
-            c.colonne.boite.xmin,
-            c.colonne.boite.ymax,
-            c.colonne.boite.xmax,
-          ],
+          'bb': _cadreDuRang(payloadRang[c.index]!),
         },
     ];
     return {
@@ -1190,35 +1163,20 @@ class RayonScanService {
   /// identifie les bouteilles à partir du texte déjà extrait sur l'appareil par ML Kit / Apple Vision,
   /// avec fusion hybride optionnelle `pg_trgm` + `pgvector` HNSW via [empreintesVisuelles].
   /// Réutilise le client HTTP persistant (`keep-alive`) et échoue vite (`7 s`).
-  Future<({
-    List<BouteilleEnRayon> bouteilles,
-    List<int> indicesNonResolus,
-    String? devise,
-    int dureeMs,
-    String? modele,
-    int nbDbHits,
-  })>
-      analyserZoneArParOcr({
+  ///
+  /// Un vin n'est rendu que si son nom est vraiment écrit sur son étiquette ; toutes les autres sont dans
+  /// `indicesNonResolus`.
+  Future<LectureParTexte> analyserZoneArParOcr({
     required List<({int index, ColonneOcrBouteille colonne})> colonnes,
     String languageCode = 'fr',
     Map<int, List<double>> empreintesVisuelles = const {},
   }) async {
-    if (colonnes.isEmpty) {
-      return (
-        bouteilles: const <BouteilleEnRayon>[],
-        indicesNonResolus: const <int>[],
-        devise: null,
-        dureeMs: 0,
-        modele: null,
-        nbDbHits: 0,
-      );
-    }
-    if (!await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
+    if (colonnes.isNotEmpty && !await AccordIa.obtenir()) throw ErreurDite(AccordIa.refus);
     final client = _client;
-    if (client == null) {
+    if (colonnes.isEmpty || client == null) {
       return (
-        bouteilles: const <BouteilleEnRayon>[],
-        indicesNonResolus: const <int>[],
+        parIndice: const <int, BouteilleEnRayon>{},
+        indicesNonResolus: [for (final c in colonnes) c.index],
         devise: null,
         dureeMs: 0,
         modele: null,
@@ -1226,8 +1184,9 @@ class RayonScanService {
       );
     }
 
+    final lot = colonnes.take(maxEtiquettesParTexte).toList();
     final corps = jsonEncode(construirePayloadOcrAr(
-      colonnes: colonnes,
+      colonnes: lot,
       languageCode: languageCode,
       empreintesVisuelles: empreintesVisuelles,
     ));
@@ -1268,28 +1227,37 @@ class RayonScanService {
       ));
       final devise = ScannedMenu.normaliserDevise(donnees['currency']);
       final bruts = (donnees['wines'] as List?) ?? const [];
-      var nbDbHits = 0;
+      final parIndice = <int, BouteilleEnRayon>{};
+      var nbDbHits = 0, ecartes = 0;
       for (final raw in bruts) {
-        if (raw is Map && (raw['source'] == 'db_trgm' || raw['source'] == 'db_hybrid')) {
-          nbDbHits++;
+        if (raw is! Map) continue;
+        final k = _rangDuCadre(BoiteBouteille.fromJson(raw['box_2d']), lot.length);
+        if (k == null || parIndice.containsKey(lot[k].index)) continue;
+        final col = lot[k].colonne;
+        final deLaBase = raw['source'] == 'db_trgm' || raw['source'] == 'db_hybrid';
+        final b = parserBouteillesServeur([
+          // Ce que l'étiquette ne dit pas, la base le complète par le prix d'un autre magasin et l'année d'une autre
+          // bouteille : on ne garde que ce qui a été lu ici.
+          deLaBase ? {...raw, 'vintage': col.millesime, 'bottle_price': col.prixLu} : raw,
+        ], devise: devise).firstOrNull;
+        if (b == null) continue;
+        if (!MoteurReconnaissanceLocaleAr.texteConfirme(col,
+            nom: b.vin.name, producteur: b.vin.producer, couleur: b.vin.wineType)) {
+          ecartes++;
+          continue;
         }
+        if (deLaBase) nbDbHits++;
+        final complet = b.copyWith(boite: col.boite);
+        parIndice[lot[k].index] = _cacheCollectif?.enrichirLocalementParCle(complet) ?? complet;
       }
       final modeleOcr = donnees['modele']?.toString();
-      final parsees = [
-        for (final b in parserBouteillesServeur(bruts, devise: devise))
-          _cacheCollectif?.enrichirLocalementParCle(b) ?? b,
-      ];
-      final unRaw = (donnees['unresolved_indices'] as List?) ?? const [];
-      final nonResolus = [
-        for (final u in unRaw)
-          if (u is num) u.toInt(),
-      ];
+      final nonResolus = [for (final c in colonnes) if (!parIndice.containsKey(c.index)) c.index];
       AppLogger.info(
         'RAYON_OCR',
-        'OCR-First (${modeleOcr ?? '?'}) : ${parsees.length} vin(s) ($nbDbHits DB), ${nonResolus.length} ambigu(s) • ${corps.length} o • ${dureeMs}ms',
+        'Par le texte (${modeleOcr ?? '?'}) : ${parIndice.length}/${lot.length} vin(s) ($nbDbHits de la base, $ecartes écarté(s)) • ${corps.length} o • ${dureeMs}ms',
       );
       return (
-        bouteilles: parsees,
+        parIndice: parIndice,
         indicesNonResolus: nonResolus,
         devise: devise,
         dureeMs: dureeMs,

@@ -1,10 +1,13 @@
 import Flutter
+import ImageIO
 import UIKit
 import UserNotifications
 import Vision
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let lecteurDeTuiles = LecteurDeTuiles()
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -22,62 +25,24 @@ import Vision
         name: "com.chatmelier/ocr_ar",
         binaryMessenger: registrar.messenger()
       )
-      channel.setMethodCallHandler { call, result in
-        guard call.method == "reconnaitreTexte" else {
+      channel.setMethodCallHandler { [lecteurDeTuiles] call, result in
+        if call.method == "prechauffer" {
+          lecteurDeTuiles.prechauffer()
+          result(nil)
+          return
+        }
+        guard call.method == "lireTuile" else {
           result(FlutterMethodNotImplemented)
           return
         }
         guard let args = call.arguments as? [String: Any],
-              let typedBytes = args["bytes"] as? FlutterStandardTypedData,
-              !typedBytes.data.isEmpty else {
+              let chemin = args["chemin"] as? String,
+              let x0 = args["x0"] as? Double, let y0 = args["y0"] as? Double,
+              let x1 = args["x1"] as? Double, let y1 = args["y1"] as? Double else {
           result([])
           return
         }
-        let data = typedBytes.data
-        DispatchQueue.global(qos: .userInitiated).async {
-          guard let cgImage = UIImage(data: data)?.cgImage else {
-            DispatchQueue.main.async { result([]) }
-            return
-          }
-          let request = VNRecognizeTextRequest { req, err in
-            guard err == nil,
-                  let observations = req.results as? [VNRecognizedTextObservation] else {
-              DispatchQueue.main.async { result([]) }
-              return
-            }
-            var out: [[String: Any]] = []
-            for obs in observations {
-              guard let best = obs.topCandidates(1).first else { continue }
-              let txt = best.string.trimmingCharacters(in: .whitespacesAndNewlines)
-              if txt.isEmpty { continue }
-              let bb = obs.boundingBox
-              // Vision utilise l'origine bas-gauche → conversion vers haut-gauche [0..1].
-              let y0 = max(0.0, min(1.0, 1.0 - bb.maxY))
-              let y1 = max(0.0, min(1.0, 1.0 - bb.minY))
-              let x0 = max(0.0, min(1.0, bb.minX))
-              let x1 = max(0.0, min(1.0, bb.maxX))
-              out.append([
-                "t": txt,
-                "y0": y0,
-                "x0": x0,
-                "y1": y1,
-                "x1": x1,
-              ])
-            }
-            DispatchQueue.main.async { result(out) }
-          }
-          request.recognitionLevel = .accurate
-          request.usesLanguageCorrection = true
-          request.recognitionLanguages = ["fr-FR", "en-US", "es-ES", "it-IT"]
-          request.minimumTextHeight = 0.012
-
-          let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
-          do {
-            try handler.perform([request])
-          } catch {
-            DispatchQueue.main.async { result([]) }
-          }
-        }
+        lecteurDeTuiles.lire(chemin, CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)) { result($0) }
       }
     }
 
@@ -193,6 +158,112 @@ import Vision
           }
         }
       }
+    }
+  }
+}
+
+/// Lit le texte d'une tuile de la photo haute définition du rayon.
+///
+/// Les coordonnées reçues et rendues sont celles de la photo dans le bon sens, de 0 à 1. La photo redressée reste en
+/// mémoire le temps que ses tuiles soient lues, puis s'en va.
+final class LecteurDeTuiles {
+  private let ouverture = DispatchQueue(label: "chatmelier.ocr.photo", qos: .userInitiated)
+  private let lecture = OperationQueue()
+  private var cheminOuvert: String?
+  private var photo: CGImage?
+  private var oubli: DispatchWorkItem?
+
+  init() {
+    lecture.maxConcurrentOperationCount = 2
+    lecture.qualityOfService = .userInitiated
+  }
+
+  /// Une image vide pour rien : la première lecture charge le modèle, autant que ce soit avant la première photo.
+  func prechauffer() {
+    lecture.addOperation {
+      let cadre = CGRect(x: 0, y: 0, width: 64, height: 64)
+      guard let toile = CGContext(
+        data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+      ), let vide = toile.makeImage() else { return }
+      _ = Self.lignes(de: vide, cadre: cadre, dans: cadre.size)
+    }
+  }
+
+  func lire(_ chemin: String, _ zone: CGRect, fini: @escaping ([[String: Any]]) -> Void) {
+    lecture.addOperation {
+      let lignes = autoreleasepool { () -> [[String: Any]] in
+        guard let image = self.ouvrir(chemin) else { return [] }
+        let entiere = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let cadre = CGRect(
+          x: zone.minX * entiere.width, y: zone.minY * entiere.height,
+          width: zone.width * entiere.width, height: zone.height * entiere.height
+        ).integral.intersection(entiere)
+        guard !cadre.isEmpty, let tuile = image.cropping(to: cadre) else { return [] }
+        return Self.lignes(de: tuile, cadre: cadre, dans: entiere.size)
+      }
+      DispatchQueue.main.async { fini(lignes) }
+    }
+  }
+
+  private func ouvrir(_ chemin: String) -> CGImage? {
+    ouverture.sync { () -> CGImage? in
+      oubli?.cancel()
+      let travail = DispatchWorkItem { [weak self] in
+        self?.photo = nil
+        self?.cheminOuvert = nil
+      }
+      oubli = travail
+      ouverture.asyncAfter(deadline: .now() + 3, execute: travail)
+      if cheminOuvert == chemin, let ouverte = photo { return ouverte }
+      guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: chemin) as CFURL, nil) else { return nil }
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: 8192,
+      ]
+      photo = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+      cheminOuvert = chemin
+      return photo
+    }
+  }
+
+  private static func lignes(de tuile: CGImage, cadre: CGRect, dans photo: CGSize) -> [[String: Any]] {
+    let demande = VNRecognizeTextRequest()
+    demande.recognitionLevel = .accurate
+    demande.usesLanguageCorrection = true
+    demande.recognitionLanguages = ["fr-FR", "en-US", "es-ES", "it-IT"]
+    demande.minimumTextHeight = 0.008
+    do {
+      try VNImageRequestHandler(cgImage: tuile, orientation: .up, options: [:]).perform([demande])
+    } catch {
+      return []
+    }
+    // Vision compte depuis le bas à gauche de la tuile.
+    func x(_ v: CGFloat) -> Double { Double(min(1, max(0, (cadre.minX + v * cadre.width) / photo.width))) }
+    func y(_ v: CGFloat) -> Double { Double(min(1, max(0, (cadre.minY + (1 - v) * cadre.height) / photo.height))) }
+
+    return (demande.results ?? []).compactMap { vue -> [String: Any]? in
+      guard let lue = vue.topCandidates(1).first else { return nil }
+      let texte = lue.string
+      var mots: [[Any]] = []
+      var debut = texte.startIndex
+      while debut < texte.endIndex {
+        let fin = texte[debut...].firstIndex(of: " ") ?? texte.endIndex
+        if debut < fin, let mot = try? lue.boundingBox(for: debut..<fin) {
+          mots.append([String(texte[debut..<fin]), x(mot.boundingBox.minX), x(mot.boundingBox.maxX)])
+        }
+        debut = fin < texte.endIndex ? texte.index(after: fin) : texte.endIndex
+      }
+      return [
+        "t": texte,
+        "y0": y(vue.boundingBox.maxY),
+        "x0": x(vue.boundingBox.minX),
+        "y1": y(vue.boundingBox.minY),
+        "x1": x(vue.boundingBox.maxX),
+        "m": mots,
+      ]
     }
   }
 }

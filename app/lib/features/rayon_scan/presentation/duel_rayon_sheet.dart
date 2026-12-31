@@ -1,6 +1,4 @@
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,9 +11,9 @@ import '../../auth/presentation/widgets/courbes_de_gout.dart';
 import '../../auth/presentation/widgets/vin_sur_mes_courbes.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
-import '../data/rayon_scan_service.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/rayon_scanne.dart';
+import 'image_du_rayon.dart';
 
 enum GagnantDuel { gauche, droite, egalite }
 
@@ -823,7 +821,7 @@ class DuelRayonSheet extends ConsumerWidget {
   }
 
   Widget _vignette(PhotoDuRayon? photo, BoiteBouteille? boite, bool isDark) {
-    final prov = _providerPhoto(photo);
+    final prov = imageDuRayon(photo);
     const w = 44.0;
     const h = 62.0;
     if (prov == null || boite == null) {
@@ -855,14 +853,4 @@ class DuelRayonSheet extends ConsumerWidget {
     );
   }
 
-  static ImageProvider? _providerPhoto(PhotoDuRayon? photo) {
-    if (photo == null || photo.cheminLocal.isEmpty) return null;
-    if (photo.cheminLocal.startsWith('mem://')) {
-      final bytes = RayonScanService.apercuEnMemoire(photo.cheminLocal);
-      return bytes != null ? MemoryImage(bytes) : null;
-    }
-    if (kIsWeb) return null;
-    final f = File(photo.cheminLocal);
-    return f.existsSync() ? FileImage(f) : null;
-  }
 }

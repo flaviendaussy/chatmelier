@@ -112,10 +112,10 @@ void main() {
       );
       cache.remplacerLocalement(ancienneCle: 'ancien|vin|2020|red', corrigee: corrigee);
       expect(cache.taille, 1);
-      final hit = cache.rechercherStrict(emp);
-      expect(hit, isNotNull);
-      expect(hit!.entree.nom, 'Nouveau Nom');
-      expect(hit.entree.prixMedian, 15.0);
+      final garde = cache.entreesFiables.single;
+      expect(garde.empreinte, emp);
+      expect(garde.nom, 'Nouveau Nom');
+      expect(garde.prixMedian, 15.0);
     });
   });
 

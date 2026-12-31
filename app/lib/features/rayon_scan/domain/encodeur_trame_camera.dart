@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:image/image.dart' as img;
 
-import 'rayon_scanne.dart';
 
 /// Paquet immuable transférable vers un isolat (`compute`) contenant les plans bruts
 /// d'une trame `CameraImage` déjà en RAM (Android YUV420 ou iOS BGRA8888).
@@ -186,18 +185,6 @@ class EncodeurTrameCamera {
   static const int dimensionMaxAr = 800;
   static const int qualiteJpegAr = 72;
 
-  /// Repli adaptatif automatique lorsque la 4G intérieure est lente (~30 Ko).
-  static const int dimensionMaxArReseauLent = 640;
-  static const int qualiteJpegArReseauLent = 66;
-
-  /// Rayon large (~30 bouteilles sur 4 étagères) : à 800 px, une étiquette ne fait que ~35×45 px et le
-  /// producteur est illisible. Deux étagères à la fois, dans toute la définition de la caméra (1080 px de
-  /// large) : ~84 px par étiquette. Le cadre entier, quand il le faut, part en 1280 px.
-  static const int dimensionMaxArBandeLarge = 1080;
-  static const int dimensionMaxArBandeLargeReseauLent = 720;
-  static const int dimensionMaxArRayonLargeEntier = 1280;
-  static const int qualiteJpegArRayonLarge = 70;
-
   /// Encode [trame] hors du fil principal (retourne `null` si le format n'est pas exploitable).
   static Future<Uint8List?> encoderJpegEnArrierePlan(TrameCameraBrute trame) =>
       compute(encoderJpegSynchrone, trame);
@@ -302,74 +289,4 @@ class EncodeurTrameCamera {
 
     return Uint8List.fromList(img.encodeJpg(im, quality: t.qualiteJpeg.clamp(45, 92)));
   }
-
-  /// Recadre de 1 à 3 boîtes de bouteilles ambiguës (marge `±3 %`) et les juxtapose côte à côte
-  /// dans un seul JPEG compact (`hauteur max 440 px`, `largeur max 220 px` / vignette, q=74 → ~14–22 Ko)
-  /// avec la carte de reprojection `[sx0..sx1] → origine` vers le repère plein-cadre `[0..1]`.
-  static ({Uint8List jpeg, List<({double sx0, double sx1, BoiteBouteille origine})> tranches})?
-      encoderVignettesCollage(TrameCameraBrute t, List<BoiteBouteille> boites) {
-    if (t.largeur <= 0 || t.hauteur <= 0 || t.plan0.isEmpty || boites.isEmpty) return null;
-    final cibleBoites = boites.take(3).toList();
-    final rot = ((t.rotationDegres % 360) + 360) % 360;
-    final permute = rot == 90 || rot == 270;
-    final portW = permute ? t.hauteur : t.largeur;
-    final portH = permute ? t.largeur : t.hauteur;
-
-    const maxH = 440;
-    const maxW = 220;
-    final origines = <({BoiteBouteille box, int w, int h})>[];
-    var totalW = 0;
-    for (final b in cibleBoites) {
-      final bx = BoiteBouteille(
-        ymin: (b.ymin - 0.03).clamp(0.0, 0.94),
-        xmin: (b.xmin - 0.03).clamp(0.0, 0.94),
-        ymax: (b.ymax + 0.03).clamp(0.06, 1.0),
-        xmax: (b.xmax + 0.03).clamp(0.06, 1.0),
-      );
-      final cw = math.max(1.0, (bx.xmax - bx.xmin) * portW);
-      final ch = math.max(1.0, (bx.ymax - bx.ymin) * portH);
-      final sc = math.min(maxW / cw, maxH / ch);
-      final vw = math.max(40, (cw * sc).round().clamp(40, maxW));
-      final vh = math.max(80, (ch * sc).round().clamp(80, maxH));
-      origines.add((box: bx, w: vw, h: vh));
-      totalW += vw;
-    }
-    if (origines.isEmpty || totalW <= 0) return null;
-    final outH = origines.fold<int>(0, (m, o) => math.max(m, o.h));
-    final canvas = img.Image(width: totalW, height: outH);
-    final tranches = <({double sx0, double sx1, BoiteBouteille origine})>[];
-
-    var offsetX = 0;
-    for (final o in origines) {
-      final bx = o.box;
-      for (var oy = 0; oy < o.h; oy++) {
-        final pyNorm = bx.ymin + ((oy + 0.5) / o.h) * (bx.ymax - bx.ymin);
-        final py = (pyNorm * portH).floor().clamp(0, portH - 1);
-        for (var ox = 0; ox < o.w; ox++) {
-          final pxNorm = bx.xmin + ((ox + 0.5) / o.w) * (bx.xmax - bx.xmin);
-          final px = (pxNorm * portW).floor().clamp(0, portW - 1);
-          final c = t.rgbPortrait(px, py);
-          if (c >= 0) canvas.setPixelRgb(offsetX + ox, oy, c >> 16, (c >> 8) & 0xFF, c & 0xFF);
-        }
-      }
-      tranches.add((
-        sx0: offsetX / totalW,
-        sx1: (offsetX + o.w) / totalW,
-        origine: bx,
-      ));
-      offsetX += o.w;
-    }
-
-    final jpg = Uint8List.fromList(img.encodeJpg(canvas, quality: 74));
-    return (jpeg: jpg, tranches: tranches);
-  }
-
-  /// Version arrière-plan (isolat) de [encoderVignettesCollage].
-  static Future<({Uint8List jpeg, List<({double sx0, double sx1, BoiteBouteille origine})> tranches})?>
-      encoderVignettesCollageEnArrierePlan(TrameCameraBrute t, List<BoiteBouteille> boites) =>
-          compute(_encoderCollageIsole, (t, boites));
-
-  static ({Uint8List jpeg, List<({double sx0, double sx1, BoiteBouteille origine})> tranches})?
-      _encoderCollageIsole((TrameCameraBrute, List<BoiteBouteille>) req) =>
-          encoderVignettesCollage(req.$1, req.$2);
 }

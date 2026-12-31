@@ -2,207 +2,269 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Position finale d'une bulle flottante après résolution 2D des collisions.
+/// Une étiquette flottante à poser près de sa bouteille.
+class CibleBulleRayon {
+  final String id;
+
+  /// Le milieu de l'étiquette de la bouteille, à l'écran.
+  final Offset ancre;
+  final Size taille;
+
+  /// La hauteur de la bouteille à l'écran : la bulle se pose sur son épaule, pas sur son nom.
+  final double hauteurBouteille;
+  final bool miseEnAvant;
+
+  const CibleBulleRayon({
+    required this.id,
+    required this.ancre,
+    required this.taille,
+    this.hauteurBouteille = 0,
+    this.miseEnAvant = false,
+  });
+}
+
 class PlacementBulle {
   final String id;
   final Offset ancre;
   final Rect rect;
   final bool miseEnAvant;
 
-  const PlacementBulle({
-    required this.id,
-    required this.ancre,
-    required this.rect,
-    this.miseEnAvant = false,
-  });
+  const PlacementBulle({required this.id, required this.ancre, required this.rect, this.miseEnAvant = false});
+
+  /// Le bout du filet qui relie la bouteille à sa bulle.
+  Offset get attache => SolveurBullesRayon.attache(ancre, rect);
 }
 
-/// Entrée du solveur de placement anti-collision pour les vues Rayon Augmenté (V1/V2) et Loupe AR (V3).
-class CibleBulleRayon {
-  final String id;
-  final Offset ancre;
-  final bool deuxLignes;
-  final bool miseEnAvant;
-
-  const CibleBulleRayon({
-    required this.id,
-    required this.ancre,
-    this.deuxLignes = false,
-    this.miseEnAvant = false,
-  });
-}
-
-/// Résout en 2D le placement des bulles autour des bouteilles sans jamais les laisser se chevaucher,
-/// tout en restant strictement dans les marges de sécurité du viseur ou de la photo.
+/// Pose chaque bulle sur SA bouteille : au-dessus de l'étiquette, centrée, et un rang plus haut si la voisine gêne.
+///
+/// Une bulle posée à côté de sa bouteille est posée sur une autre : elle lui prête un nom et un prix qui ne sont pas
+/// les siens. La bulle surplombe donc toujours le point qu'elle décrit, et n'en cache aucun autre.
 class SolveurBullesRayon {
   SolveurBullesRayon._();
 
+  static const double _ecart = 6.0;
+  static const double _bord = 6.0;
+
+  /// Les premières [cibles] sont servies d'abord. [precedents] : la pose de l'image d'avant, quand le rayon bouge.
   static List<PlacementBulle> resoudre({
     required List<CibleBulleRayon> cibles,
     required double largeur,
     required double hauteur,
     double margeHaut = 10.0,
     double margeBas = 12.0,
-    double largeurBulle = 152.0,
-    Map<String, Rect>? precedents,
+    Map<String, PlacementBulle> precedents = const {},
   }) {
-    if (cibles.isEmpty || largeur <= 0 || hauteur <= 0) return const [];
-    final maxW = math.min(largeurBulle, math.max(96.0, largeur - 16.0));
-    const minX = 6.0;
-    final maxX = math.max(minX, largeur - maxW - 6.0);
-    final minY = margeHaut.clamp(0.0, math.max(0.0, hauteur - 56.0));
-    final maxYGlobal = math.max(minY + 36.0, hauteur - margeBas);
-    const ecart = 6.0;
-
-    final rects = <Rect>[];
+    if (largeur <= 0 || hauteur <= 0) return const [];
+    final posees = <PlacementBulle>[];
     for (final c in cibles) {
-      final pillH = c.deuxLignes ? 46.0 : 32.0;
-      final xDroite = (c.ancre.dx + 14.0).clamp(minX, maxX).toDouble();
-      final xGauche = (c.ancre.dx - maxW - 14.0).clamp(minX, maxX).toDouble();
-      // Hystérésis gauche/droite : évite la téléportation d'une bulle près de la ligne médiane.
-      final prevRect = precedents?[c.id];
-      final bool prefDroite;
-      if (prevRect != null) {
-        final etaitADroite = prevRect.center.dx >= c.ancre.dx;
-        prefDroite = etaitADroite ? c.ancre.dx <= largeur * 0.64 : c.ancre.dx < largeur * 0.44;
-      } else {
-        prefDroite = c.ancre.dx < largeur * 0.54;
-      }
-      final y = (c.ancre.dy - pillH / 2).clamp(minY, math.max(minY, maxYGlobal - pillH)).toDouble();
+      final avant = precedents[c.id];
+      final w = c.taille.width;
+      final h = c.taille.height;
+      final hautMin = math.min(margeHaut, math.max(0.0, hauteur - h));
+      final hautMax = math.max(hautMin, hauteur - margeBas - h);
+      final gaucheMax = math.max(_bord, largeur - w - _bord);
+      final degagement = (c.hauteurBouteille * 0.17).clamp(14.0, 60.0);
 
-      final rectPref = Rect.fromLTWH(prefDroite ? xDroite : xGauche, y, maxW, pillH);
-      final rectAlt = Rect.fromLTWH(prefDroite ? xGauche : xDroite, y, maxW, pillH);
-      final chevPref = rects.any((r) => r.inflate(ecart / 2).overlaps(rectPref.inflate(ecart / 2)));
-      final chevAlt = rects.any((r) => r.inflate(ecart / 2).overlaps(rectAlt.inflate(ecart / 2)));
-
-      // Si le côté préféré est encombré mais le côté opposé est libre, bascule proprement !
-      rects.add(chevPref && !chevAlt ? rectAlt : rectPref);
-    }
-
-    // Balayage vertical déterministe (haut → bas, puis bas → haut) sur chaque paire qui se chevauche en X.
-    final ordre = List<int>.generate(rects.length, (i) => i)
-      ..sort((a, b) => rects[a].top.compareTo(rects[b].top));
-
-    for (var k = 0; k < ordre.length; k++) {
-      final idx = ordre[k];
-      var r = rects[idx];
-      for (var p = 0; p < k; p++) {
-        final prev = rects[ordre[p]];
-        final chevX = r.left < prev.right + ecart && r.right + ecart > prev.left;
-        if (chevX && r.top < prev.bottom + ecart) {
-          final ny = (prev.bottom + ecart).clamp(minY, math.max(minY, maxYGlobal - r.height)).toDouble();
-          r = Rect.fromLTWH(r.left, ny, r.width, r.height);
-        }
-      }
-      rects[idx] = r;
-    }
-
-    // Passe retour si une bulle a atteint le bas : remonte en cascade les bulles au-dessus.
-    for (var k = ordre.length - 2; k >= 0; k--) {
-      final idx = ordre[k];
-      var r = rects[idx];
-      for (var p = k + 1; p < ordre.length; p++) {
-        final next = rects[ordre[p]];
-        final chevX = r.left < next.right + ecart && r.right + ecart > next.left;
-        if (chevX && r.bottom + ecart > next.top) {
-          final ny = (next.top - ecart - r.height).clamp(minY, math.max(minY, maxYGlobal - r.height)).toDouble();
-          r = Rect.fromLTWH(r.left, ny, r.width, r.height);
-        }
-      }
-      rects[idx] = r;
-    }
-
-    // Amortissement vertical léger (lerp 0.55) si la bulle reste du même côté sans chevauchement.
-    if (precedents != null && precedents.isNotEmpty) {
-      for (var i = 0; i < rects.length; i++) {
-        final prevRect = precedents[cibles[i].id];
-        if (prevRect == null) continue;
-        final ancreX = cibles[i].ancre.dx;
-        final memeCote = (prevRect.center.dx >= ancreX) == (rects[i].center.dx >= ancreX);
-        if (!memeCote) continue;
-        final deltaY = rects[i].top - prevRect.top;
-        if (deltaY.abs() >= 64.0 || deltaY.abs() < 0.5) continue;
-        final ny = (prevRect.top + deltaY * 0.55)
-            .clamp(minY, math.max(minY, maxYGlobal - rects[i].height))
-            .toDouble();
-        final cand = Rect.fromLTWH(rects[i].left, ny, rects[i].width, rects[i].height);
-        var chev = false;
-        for (var j = 0; j < i; j++) {
-          if (rects[j].inflate(ecart / 2).overlaps(cand.inflate(ecart / 2))) {
-            chev = true;
-            break;
+      var meilleure = Rect.zero;
+      var moindre = double.infinity;
+      final rangs = (hauteur / (h + _ecart)).ceil();
+      for (var rang = 0; rang <= rangs; rang++) {
+        final pas = degagement + rang * (h + _ecart);
+        for (final dessous in const [false, true]) {
+          final haut = (dessous ? c.ancre.dy + pas : c.ancre.dy - pas - h).clamp(hautMin, hautMax);
+          for (final cote in const [0.0, -0.32, 0.32]) {
+            final r = Rect.fromLTWH((c.ancre.dx - w * (0.5 + cote)).clamp(_bord, gaucheMax), haut, w, h);
+            final cout = _cout(c, r, dessous, degagement, posees, cibles, avant);
+            if (cout < moindre) {
+              moindre = cout;
+              meilleure = r;
+            }
           }
         }
-        if (!chev) rects[i] = cand;
+        // Les rangs suivants sont plus loin : inutile d'y aller si la place est déjà bonne.
+        if (moindre < 0.6 * (rang + 1) * (h + _ecart)) break;
       }
+      // Quand la bulle change de rang, elle y glisse ; elle suit sa bouteille à chaque image.
+      final decalage = meilleure.center - c.ancre;
+      final d = avant == null ? decalage : Offset.lerp(avant.rect.center - avant.ancre, decalage, 0.35)!;
+      posees.add(PlacementBulle(
+        id: c.id,
+        ancre: c.ancre,
+        rect: Rect.fromCenter(center: c.ancre + d, width: w, height: h),
+        miseEnAvant: c.miseEnAvant,
+      ));
     }
+    return posees;
+  }
 
-    return [
-      for (var i = 0; i < cibles.length; i++)
-        PlacementBulle(
-          id: cibles[i].id,
-          ancre: cibles[i].ancre,
-          rect: rects[i],
-          miseEnAvant: cibles[i].miseEnAvant,
-        ),
-    ];
+  static double _cout(
+    CibleBulleRayon c,
+    Rect r,
+    bool dessous,
+    double degagement,
+    List<PlacementBulle> posees,
+    List<CibleBulleRayon> cibles,
+    PlacementBulle? avant,
+  ) {
+    final ecartY = math.max(0.0, math.max(r.top - c.ancre.dy, c.ancre.dy - r.bottom));
+    var cout = (r.center.dx - c.ancre.dx).abs() * 0.5 + (ecartY - degagement).abs() * 0.6 + (dessous ? 16 : 0);
+    if (r.inflate(4).contains(c.ancre)) cout += 40;
+    for (final p in posees) {
+      if (p.rect.inflate(_ecart / 2).overlaps(r.inflate(_ecart / 2))) cout += 1000;
+      // Un filet qui passe derrière une autre bulle semble s'y arrêter.
+      if (_traverse(c.ancre, attache(c.ancre, r), p.rect) || _traverse(p.ancre, p.attache, r)) cout += 45;
+    }
+    for (final autre in cibles) {
+      if (autre.id != c.id && r.inflate(9).contains(autre.ancre)) cout += 60;
+    }
+    if (avant != null) {
+      cout += math.min(30.0, ((r.center - c.ancre) - (avant.rect.center - avant.ancre)).distance * 0.3);
+    }
+    return cout;
+  }
+
+  static Offset attache(Offset ancre, Rect r) => Offset(
+        ancre.dx.clamp(math.min(r.left + 10, r.center.dx), math.max(r.right - 10, r.center.dx)),
+        ancre.dy.clamp(r.top, r.bottom),
+      );
+
+  static bool _traverse(Offset a, Offset b, Rect obstacle) {
+    for (var i = 1; i < 8; i++) {
+      if (obstacle.contains(Offset.lerp(a, b, i / 8)!)) return true;
+    }
+    return false;
   }
 }
 
-/// Trace les filets fins (tether lines) reliant chaque point d'étiquette à sa bulle flottante,
-/// pour une lecture instantanée et digne d'un viseur AR haut de gamme.
-class LignesAncrageRayonPainter extends CustomPainter {
-  final List<PlacementBulle> placements;
-  final String? idFocalise;
+/// Les étiquettes flottantes d'un rayon et leurs filets : chacune se mesure, puis se pose sur sa bouteille.
+class BullesDuRayon extends StatefulWidget {
+  final List<({String id, Offset ancre, double hauteurBouteille, bool miseEnAvant, Widget bulle})> bulles;
+  final double margeHaut;
+  final double margeBas;
+  final double largeurMax;
 
-  const LignesAncrageRayonPainter({
-    required this.placements,
-    this.idFocalise,
+  /// Le rayon bouge sous les bulles : elles glissent d'une place à l'autre au lieu de sauter.
+  final bool enDirect;
+
+  const BullesDuRayon({
+    super.key,
+    required this.bulles,
+    this.margeHaut = 14,
+    this.margeBas = 14,
+    this.largeurMax = 168,
+    this.enDirect = false,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
+  State<BullesDuRayon> createState() => _BullesDuRayonState();
+}
+
+class _BullesDuRayonState extends State<BullesDuRayon> {
+  final _Pose _pose = _Pose();
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _FiletsPainter(_pose),
+        child: CustomMultiChildLayout(
+          delegate: _PoseDesBulles(widget, _pose),
+          children: [
+            for (final b in {for (final b in widget.bulles) b.id: b}.values) LayoutId(id: b.id, child: b.bulle),
+          ],
+        ),
+      );
+}
+
+class _Pose {
+  Map<String, PlacementBulle> placements = const {};
+}
+
+class _PoseDesBulles extends MultiChildLayoutDelegate {
+  final BullesDuRayon demande;
+  final _Pose pose;
+
+  _PoseDesBulles(this.demande, this.pose);
+
+  @override
+  void performLayout(Size size) {
+    final cibles = [
+      for (final b in demande.bulles)
+        if (hasChild(b.id))
+          b,
+    ];
+    final tailles = {
+      for (final id in {for (final b in cibles) b.id})
+        id: layoutChild(id, BoxConstraints(maxWidth: math.max(0, math.min(demande.largeurMax, size.width - 12)))),
+    };
+    final placements = SolveurBullesRayon.resoudre(
+      cibles: [
+        for (final b in {for (final b in cibles) b.id: b}.values)
+          CibleBulleRayon(
+            id: b.id,
+            ancre: b.ancre,
+            taille: tailles[b.id]!,
+            hauteurBouteille: b.hauteurBouteille,
+            miseEnAvant: b.miseEnAvant,
+          ),
+      ],
+      largeur: size.width,
+      hauteur: size.height,
+      margeHaut: demande.margeHaut,
+      margeBas: demande.margeBas,
+      precedents: demande.enDirect ? pose.placements : const {},
+    );
+    pose.placements = {for (final p in placements) p.id: p};
     for (final p in placements) {
-      final estFocus = idFocalise != null && p.id == idFocalise;
-      final bordX = p.ancre.dx <= p.rect.left
-          ? p.rect.left
-          : (p.ancre.dx >= p.rect.right ? p.rect.right : p.rect.center.dx);
-      final cible = Offset(bordX, p.rect.center.dy);
+      positionChild(p.id, p.rect.topLeft);
+    }
+  }
 
-      final couleur = (p.miseEnAvant || estFocus)
-          ? const Color(0xFFC9A84C)
-          : Colors.white.withValues(alpha: 0.78);
+  @override
+  bool shouldRelayout(_PoseDesBulles old) => true;
+}
 
-      // Ombre discrète sous le filet pour rester net même sur une étiquette claire.
-      canvas.drawLine(
-        p.ancre,
-        cible,
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.55)
-          ..strokeWidth = estFocus ? 3.2 : 2.6
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawLine(
-        p.ancre,
-        cible,
-        Paint()
-          ..color = couleur
-          ..strokeWidth = estFocus ? 1.8 : 1.3
-          ..strokeCap = StrokeCap.round,
-      );
+/// Les filets fins qui relient chaque bouteille à sa bulle.
+class _FiletsPainter extends CustomPainter {
+  final _Pose pose;
 
-      // Halo lumineux autour du point d'ancrage sur les pépites / envies / bouteille focalisée.
-      if (p.miseEnAvant || estFocus) {
+  const _FiletsPainter(this.pose);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final p in pose.placements.values) {
+      if (p.miseEnAvant) {
         canvas.drawCircle(
           p.ancre,
-          estFocus ? 13.0 : 9.0,
-          Paint()..color = const Color(0xFFC9A84C).withValues(alpha: estFocus ? 0.34 : 0.22),
+          11,
+          Paint()
+            ..color = const Color(0xFFC9A84C).withValues(alpha: 0.4)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3,
+        );
+      }
+      final v = p.attache - p.ancre;
+      if (v.distance < 12) continue;
+      // Le filet part du bord de la pastille, pour ne pas la barrer.
+      final depart = p.ancre + v / v.distance * 9;
+      for (final (couleur, epaisseur) in [
+        (Colors.black.withValues(alpha: 0.55), 2.6),
+        (p.miseEnAvant ? const Color(0xFFC9A84C) : Colors.white.withValues(alpha: 0.78), 1.3),
+      ]) {
+        canvas.drawLine(
+          depart,
+          p.attache,
+          Paint()
+            ..color = couleur
+            ..strokeWidth = epaisseur
+            ..strokeCap = StrokeCap.round,
         );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant LignesAncrageRayonPainter old) =>
-      old.placements != placements || old.idFocalise != idFocalise;
+  bool shouldRepaint(_FiletsPainter old) => true;
+
+  /// Les filets ne se touchent pas : le doigt vise la bouteille dessous.
+  @override
+  bool? hitTest(Offset position) => false;
 }

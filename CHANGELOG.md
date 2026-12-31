@@ -2,6 +2,27 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.42.0+136] — 2026-12-31 — Loupe AR : la photo lit, la carte tient, le direct montre
+
+### 🍷 Ce qui change pour vous
+- **La Loupe AR prend de vraies photos** (essais privés) : pendant que vous parcourez le rayon, le téléphone photographie en haute définition, sans quitter le direct. Les étiquettes se lisent enfin ; les bulles arrivent derrière vous pendant que vous avancez.
+- **Chaque bulle est sur sa bouteille, avec son prix** : l'étiquette flottante surplombe le vin qu'elle décrit, jamais le voisin. Le prix vient de l'étiquette de rail placée dessous.
+- **Plus de « Malbec » tout court** : un vin dont on ne sait lire que le cépage n'est pas affiché comme une réponse. Un petit cercle dit « à regarder de plus près ».
+- **« Figer »** montre la vraie photo, nette, avec tous les vins déjà lus.
+- **Les fiches, le duel et le rayon gardent l'image du vin** prise sur le rayon.
+
+### 🔧 Sous le capot
+- **Le principe** : une photo de 12 Mpx donne 22 points à un nom d'étiquette, la vidéo 4 à 10, et le lecteur de texte en demande 16. `LecteurRayonAr` prend une photo quand la main se pose (`AppareilPhotoRayon`), la situe sur la carte (`CarteRayon.situer`), la lit par morceaux sur le téléphone (`LecteurDeTuiles`, natif), range le texte en étiquettes, prix et rangées (`AgencementRayon`), reconnaît ce qu'il connaît déjà, puis demande le reste à l'IA : en texte d'abord, en planche d'étiquettes découpées ensuite. Une photo coûte 2 à 4 appels, tous dans des modes que le serveur connaît déjà : rien à déployer.
+- **Android** : photo, flux et aperçu ensemble (`CameraAndroidRayon`), sans son ni arrêt de l'image. **iPhone** : une copie corrigée de `camera_avfoundation` (`app/packages/`), photo à la plus grande taille, sans son ; si le son ne peut pas être coupé, on garde l'image du viseur. Hors de la Loupe, rien ne change.
+- **La carte ne se trompe plus de bouteille.** Devant des bouteilles identiques, une photo, un trou dans les images ou un retour pouvaient se caler une bouteille à côté. Toutes les places possibles sont maintenant essayées, et la carte se tait quand deux se valent. Au banc, sur deux vraies visites : 98,7 % et 97,9 % de bulles justes, aucune fausse ; 98,9 % et 97,4 % en coupant l'image 1,5 seconde après chaque photo.
+- **Téléphone lent** : le lecteur de texte est chargé dès l'ouverture de la Loupe (`prechauffer`) ; sans la moindre étiquette au bout de 4 secondes, l'IA lit la photo à sa place. Un prix au symbole mal lu prend la devise du rayon.
+- **Identités** : un nom sans producteur n'est jamais montré comme une identité (`IdentiteBouteilleAr.estFiable`). Au banc de précision, 20 noms faux sur 34 étiquettes avant, 0 après.
+- **Étiquettes flottantes** (`BullesDuRayon`) : chacune se mesure puis se pose au-dessus de sa bouteille, et y reste ; elles ne clignotent plus quand l'ordre des vins change ou que la main tremble au bord de l'écran. Une bouteille cachée sous le bandeau garde sa pastille, sans étiquette.
+- **« Rec » enregistre de quoi tout rejouer** (format 4) : photos, étapes de lecture, planches envoyées, accéléromètre, retard de l'image.
+- **Un faux rayon pour l'émulateur** (`tool/ar_bench/emulateur/`) : toute la chaîne s'essaie sans magasin, sans compte et sans appel payant.
+- Retirés : `banque_images_cles_ar.dart` et `suiveur_boites_bouteilles_ar.dart`, que la carte remplace, et l'ancienne lecture de la Loupe.
+- **Jamais encore essayé sur un vrai téléphone** ; l'iPhone n'est vérifié que par la compilation.
+
 ## [v1.41.0+135] — 2026-12-31 — Déguster à plusieurs, le Carnet Terroir à portée de main
 
 ### 🍷 Ce qui change pour vous

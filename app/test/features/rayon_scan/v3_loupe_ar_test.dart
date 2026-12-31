@@ -136,7 +136,7 @@ void main() {
   });
 
   group('V3 Loupe AR — Widgets Overlay & Capture', () {
-    testWidgets('LoupeArRayonOverlay affiche INTERNE, bulles, mini-carte et bascule réseau lent', (tester) async {
+    testWidgets('LoupeArRayonOverlay affiche INTERNE, bulles, mini-carte et ce qui attend le réseau', (tester) async {
       final ancre = AncreBouteilleAr(
         bouteille: _vinAr('g1', 'Gigondas Roc des Dentelles', 0.25, 0.25, 0.40, 0.58),
         ymin: 0.25,
@@ -146,7 +146,6 @@ void main() {
         zoneId: 1,
       );
       AncreBouteilleAr? cliquee;
-      var basculePhoto = false;
 
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('fr'),
@@ -165,10 +164,6 @@ void main() {
               ancres: [ancre],
             ),
             ancresFiltrees: [ancre],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: true,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: ancre,
             onFermer: () {},
@@ -176,7 +171,8 @@ void main() {
             onSelectionner: (a) => cliquee = a,
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () => basculePhoto = true,
+            sansReseau: true,
+            nbEnAttente: 3,
           ),
         ),
       ));
@@ -193,8 +189,7 @@ void main() {
       await tester.tap(find.byKey(const Key('ar_pastille_g1')));
       expect(cliquee, ancre);
 
-      await tester.tap(find.byKey(const Key('ar_bascule_photo')));
-      expect(basculePhoto, isTrue);
+      expect(find.text('Pas de réseau · étiquettes en attente : 3'), findsOneWidget);
     });
 
     testWidgets('RayonCaptureScreen bascule sur Loupe AR et affiche Lire ici / Figer l\'écran', (tester) async {
@@ -224,7 +219,7 @@ void main() {
           CibleBulleRayon(
             id: 'b$i',
             ancre: Offset(180.0 + (i % 2) * 14, 160.0 + i * 16.0),
-            deuxLignes: i == 0,
+            taille: Size(152, i == 0 ? 46 : 32),
             miseEnAvant: i == 0,
           ),
       ];
@@ -258,7 +253,7 @@ void main() {
       expect(enrichi.bouteilles.single.vin.foodPairings, isNotEmpty);
     });
 
-    testWidgets('LoupeArRayonOverlay expose le filtre Promos et le cadre radar en cours de lecture', (tester) async {
+    testWidgets('LoupeArRayonOverlay expose le filtre Promos et ne demande de l’immobilité que pendant la photo', (tester) async {
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('fr'),
         localizationsDelegates: kAppLocalizationsDelegates,
@@ -276,10 +271,7 @@ void main() {
               ancres: [],
             ),
             ancresFiltrees: const [],
-            analyseEnCours: true,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 0,
+            photoEnCours: true,
             filtre: FiltreLoupeAr.promos,
             selection: null,
             onFermer: () {},
@@ -287,15 +279,71 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
           ),
         ),
       ));
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byKey(const Key('ar_filtre_promos')), findsOneWidget);
-      expect(find.textContaining('Lecture en direct'), findsOneWidget);
+      expect(find.text('Ne bougez plus…'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('la photo prise, l’application dit d’avancer ou de s’approcher selon ce qui se lit', (tester) async {
+      AncreMasqueeAr marque(double x, {bool enLecture = false}) =>
+          AncreMasqueeAr(ymin: 0.4, xmin: x, ymax: 0.6, xmax: x + 0.08, zoneId: 1, enLecture: enLecture);
+      Future<String?> dit({List<String> lus = const [], List<AncreMasqueeAr> marques = const [], bool lit = false}) async {
+        final ancres = [
+          for (final (i, n) in lus.indexed)
+            AncreBouteilleAr(
+              bouteille: _vinAr('s$i', n, 0.2 + i * 0.2, 0.25, 0.28 + i * 0.2, 0.58),
+              ymin: 0.25,
+              xmin: 0.2 + i * 0.2,
+              ymax: 0.58,
+              xmax: 0.28 + i * 0.2,
+              zoneId: 1,
+            ),
+        ];
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: kAppLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LoupeArRayonOverlay(
+              etat: EtatSuiviAr(
+                suiviValide: true,
+                inliers: 9,
+                zoneCouranteCouverte: true,
+                estStable: true,
+                progressionStabilite: 1,
+                nettete: 25,
+                ancres: ancres,
+                aLire: marques,
+              ),
+              ancresFiltrees: ancres,
+              lit: lit,
+              filtre: FiltreLoupeAr.tout,
+              selection: null,
+              onFermer: () {},
+              onChangerFiltre: (_) {},
+              onSelectionner: (_) {},
+              onOuvrirFiche: (_) {},
+              onFermerSelection: () {},
+            ),
+          ),
+        ));
+        await tester.pump(const Duration(milliseconds: 200));
+        final f = find.byKey(const Key('ar_suite'));
+        return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+      }
+
+      expect(await dit(), isNull);
+      expect(await dit(lit: true), 'Lecture… vous pouvez avancer →');
+      expect(await dit(marques: [marque(0.3, enLecture: true), marque(0.5)]), '→ Avancez pour lire la suite');
+      expect(await dit(lus: ['Gigondas']), '→ Avancez pour lire la suite');
+      expect(await dit(lus: ['Gigondas'], marques: [marque(0.4), marque(0.6)]), 'Approchez-vous pour lire le reste');
+      // Hors de l'écran, une étiquette illisible ne compte pas.
+      expect(await dit(lus: ['Gigondas'], marques: [marque(1.2), marque(1.4)]), '→ Avancez pour lire la suite');
     });
   });
 }

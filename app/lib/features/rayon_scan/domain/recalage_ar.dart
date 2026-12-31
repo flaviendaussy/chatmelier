@@ -340,6 +340,39 @@ class CaleurAr {
     return (h: Homographie.translation(mx, my) * depart, ressemblance: ressemblance);
   }
 
+  /// Les décalages où l'image pourrait être, du plus ressemblant au moins : une rangée de bouteilles identiques en a un
+  /// par bouteille, et seul un calage complet les départage.
+  List<({Homographie h, double ressemblance})> decalagesPossibles(
+    ReferenceAr ref,
+    PyramideAr cur,
+    Homographie depart,
+    double portee, {
+    int nombre = 6,
+  }) {
+    const niv = 2;
+    final pas = 2.0 / cur.w[niv];
+    final n = (portee / pas).ceil().clamp(1, 20), cote = 2 * n + 1;
+    final z = Float64List(cote * cote);
+    for (var i = 0; i < z.length; i++) {
+      z[i] = _ressemblance(ref, cur, niv, depart, (i % cote - n) * pas, (i ~/ cote - n) * pas, 2);
+    }
+    bool sommet(int i) {
+      final x = i % cote, y = i ~/ cote;
+      for (var v = math.max(0, y - 1); v <= math.min(cote - 1, y + 1); v++) {
+        for (var u = math.max(0, x - 1); u <= math.min(cote - 1, x + 1); u++) {
+          if (z[v * cote + u] > z[i]) return false;
+        }
+      }
+      return true;
+    }
+
+    final sommets = [for (var i = 0; i < z.length; i++) if (z[i] > 0 && sommet(i)) i]..sort((a, b) => z[b].compareTo(z[a]));
+    return [
+      for (final i in sommets.take(nombre))
+        (h: Homographie.translation((i % cote - n) * pas, (i ~/ cote - n) * pas) * depart, ressemblance: z[i]),
+    ];
+  }
+
   /// Corrélation des points de référence avec l'image, pour une pose donnée (un point sur [saut]).
   double _ressemblance(ReferenceAr ref, PyramideAr cur, int niv, Homographie h, double dx, double dy, int saut) {
     final w = cur.w[niv], hh = cur.h[niv], s = cur.px[niv];

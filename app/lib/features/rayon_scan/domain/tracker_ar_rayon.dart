@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 
@@ -10,7 +10,6 @@ import 'empreinte_etiquette.dart';
 import 'identite_bouteille_ar.dart';
 import 'rayon_scanne.dart';
 import 'recalage_ar.dart';
-import 'suiveur_boites_bouteilles_ar.dart';
 import 'tuileur_photo_rayon.dart';
 
 export 'ancre_ar.dart';
@@ -29,16 +28,35 @@ class _VinPose {
   _VinPose(this.bouteille, this.repere, this.gauche, this.haut, this.droite, this.bas, this.zoneId, this.depuisCache);
 }
 
-/// Une bouteille vue mais pas lue.
+/// Une bouteille vue, pas encore lue : la réponse est en route, ou l'étiquette était illisible de si loin.
 class _Marque {
   final Repere repere;
   final double demiL, demiH;
   final int zoneId;
+  bool enLecture;
 
-  _Marque(this.repere, this.demiL, this.demiH, this.zoneId);
+  /// Demi-largeur de l'étiquette sur la photo qui l'a vue.
+  final double _demiLVue;
+
+  _Marque(this.repere, this.demiL, this.demiH, this.zoneId, this._demiLVue, {this.enLecture = false});
+
+  /// De combien on s'en est approché depuis.
+  double get grossissement => repere.echelle * repere.demiL / _demiLVue;
 }
 
 typedef _Vue = ({int cle, Homographie depuisCle});
+
+/// Une photo prise : d'où, et la part du rayon qu'elle montre (repère de la vue ; une photo 4:3 en déborde).
+class _Prise {
+  _Vue? vue;
+  Rect cadre;
+  bool lue = false;
+
+  /// La photo est elle-même une image de la carte : ce qui s'y lit y est placé sans aucune erreur.
+  bool surLaCarte = false;
+
+  _Prise(this.vue, this.cadre);
+}
 
 /// Ce que la Loupe a lu, et où c'est.
 ///
@@ -73,7 +91,9 @@ class TrackerArRayon {
 
   /// Vitesse à l'écran (largeurs par seconde) d'une main posée.
   static const double seuilVitesseStable = 0.15;
-  static const double seuilNetteteAr = 5.5;
+
+  /// Sous ce contraste entre points voisins, l'image est floue, ou il n'y a rien à lire. Un rayon net donne de 12 à 40.
+  static const double seuilNetteteAr = 4.5;
 
   /// Attente après un scan sans aucun vin : courte la première fois (l'autofocus, un passant), longue
   /// ensuite, pour ne pas brûler la limite du jour devant un rayon qui n'a rien à lire.
@@ -87,7 +107,6 @@ class TrackerArRayon {
   DateTime? _derniereFinCapture;
   int _cooldownCaptureMs = 850;
   int _scansVidesDeSuite = 0;
-  bool _prochainScanEnPhoto = false;
   int _tramesInstables = 0;
   int _compteur = 0;
   int _tMs = 0;
@@ -95,25 +114,20 @@ class TrackerArRayon {
   int _nbRetours = 0;
   double _dernierDx = 0, _dernierDy = 0;
 
-  final Map<int, _Vue> _capturesEnVol = {};
-  final Set<int> _capturesComptees = {};
+  /// Les photos prises, la plus récente en dernier. Les lues restent : ce qu'elles montrent n'est plus à lire.
+  final Map<int, _Prise> _prises = {};
   int _prochaineCaptureId = 1;
   int _zonesAnalysees = 0;
 
   final List<_VinPose> _vins = [];
   final List<_Marque> _marques = [];
-  final List<({_Vue vue, double x0, double y0, double x1, double y1})> _zonesLues = [];
 
   // Les mêmes, dans les coordonnées de l'image affichée.
   List<AncreBouteilleAr> _ancres = const [];
   List<AncreMasqueeAr> _masques = const [];
-  List<({double x0, double y0, double x1, double y1})> _zonesCouvertes = const [];
+  List<Rect> _zonesCouvertes = const [];
 
-  final SuiveurBoitesBouteillesAr _suiveurBoites = SuiveurBoitesBouteillesAr();
-  DateTime? _derniereDetectionNeurale;
-  List<ContourBouteilleDetecte> _derniersContours = const [];
   int _tramesSansContour = 0;
-  int _nbBouteillesNonAncrees = 0;
 
   /// Diagnostic (boîte noire, banc) : une bulle retirée, et pourquoi.
   void Function(String nom, String raison, int? echecs)? onEvictionAncre;
@@ -121,13 +135,8 @@ class TrackerArRayon {
   int get zonesAnalysees => _zonesAnalysees;
   bool get plafondAtteint => _zonesAnalysees >= (maxZonesParSession ?? double.infinity);
 
-  /// Vrai après une lecture par texte incomplète : le scan suivant doit être une photo. C'est ce qui
-  /// empêche une étiquette relue en boucle de relancer des requêtes sans fin, avec ou sans plafond.
-  bool get prochainScanEnPhoto => _prochainScanEnPhoto;
   List<AncreBouteilleAr> get ancres => List.unmodifiable(_ancres);
   List<AncreMasqueeAr> get masques => List.unmodifiable(_masques);
-  List<ContourBouteilleDetecte> get derniersContours => _derniersContours;
-  int get nbBouteillesNonAncrees => _nbBouteillesNonAncrees;
   double get dernierDxOptique => _dernierDx;
   double get dernierDyOptique => _dernierDy;
   double get fovHorizontalEstime => 2 * math.atan(1 / _carte.focale);
@@ -135,8 +144,10 @@ class TrackerArRayon {
   int get nbImagesClesSlam => _carte.imagesCles.length;
   int get nbRelocSlam => _nbRetours;
 
-  /// Le retard de l'image appris sur ce téléphone, à redonner à la session suivante.
+  /// Le retard de l'image sur le gyroscope. Appris sur ce téléphone, il se redonne à la visite suivante.
   int get retardImageMs => _carte.retardImageMs.round();
+  bool get retardAppris => _carte.retardAppris;
+  void partirDuRetard(int ms) => _carte.partirDuRetard(ms);
 
   /// Remet des vins déjà lus à leur place sur la vue courante (rejeu d'une session enregistrée en cours de route).
   @visibleForTesting
@@ -145,7 +156,7 @@ class TrackerArRayon {
     final vue = _vueCourante();
     if (vue == null) return;
     for (final a in ancres) {
-      _poser(a.zoneId, vue, a.bouteille.copyWith(boite: a.boiteBornee), depuisCache: a.depuisCache);
+      _poser(a.zoneId, _Prise(vue, _cadreParDefaut), a.bouteille.copyWith(boite: a.boiteBornee), depuisCache: a.depuisCache);
     }
     _rafraichir(_tMs);
   }
@@ -155,30 +166,7 @@ class TrackerArRayon {
     if (!ratioZoom.isFinite || ratioZoom <= 0.25 || ratioZoom >= 4.0) return;
     if ((ratioZoom - 1.0).abs() < 0.01) return;
     _carte.zoomer(ratioZoom);
-    _suiveurBoites.predireMouvement(0, 0, echelle: ratioZoom, rotationRad: 0);
     _rafraichir(_tMs);
-  }
-
-  /// Des bouteilles vues par le détecteur du téléphone : elles priment sur l'heuristique de la grille.
-  void injecterContoursNeuraux(List<ContourBouteilleDetecte> contours, DateTime maintenant) {
-    _derniereDetectionNeurale = maintenant;
-    _suiveurBoites.fusionnerDetections(contours, sourceNeurale: true);
-    _noterContours();
-    _compterNonAncrees();
-  }
-
-  void _noterContours() {
-    _derniersContours = _suiveurBoites.contoursConfirmes;
-    _tramesSansContour =
-        _derniersContours.any((c) => c.confiance >= 0.42) ? 0 : (_tramesSansContour + 1).clamp(0, 60);
-  }
-
-  void _compterNonAncrees() {
-    _nbBouteillesNonAncrees = DetecteurContoursBouteilles.compterNonAncrees(
-      _derniersContours,
-      [for (final a in _ancres) if (!a.horsCarte) a.centre],
-      zonesCouvertes: _zonesCouvertes,
-    );
   }
 
   void _majBouteille(int i, BouteilleEnRayon b) {
@@ -186,10 +174,11 @@ class TrackerArRayon {
     _ancres = [for (final a in _ancres) identical(a, _ancres[i]) ? a.avec(bouteille: b) : a];
   }
 
-  /// Une bouteille corrigée à la main garde sa place.
-  bool remplacerBouteilleAncre(String ancienVinId, BouteilleEnRayon corrigee) {
+  /// Une bouteille corrigée, à la main ou par l'IA, garde sa place.
+  bool remplacerBouteilleAncre(String ancienVinId, BouteilleEnRayon corrigee, {bool? depuisCache}) {
     final i = _vins.indexWhere((v) => v.bouteille.vin.id == ancienVinId);
     if (i < 0) return false;
+    _vins[i].depuisCache = depuisCache ?? _vins[i].depuisCache;
     _majBouteille(i, corrigee);
     return true;
   }
@@ -229,26 +218,20 @@ class TrackerArRayon {
     if (meilleure == null) return null;
     return (ancre: meilleure, aGauche: meilleure.centre.dx < 0.02);
   }
+
   void reinitialiser() {
     _carte.vider();
     _vins.clear();
     _marques.clear();
-    _zonesLues.clear();
     _ancres = const [];
     _masques = const [];
     _zonesCouvertes = const [];
-    _capturesEnVol.clear();
-    _capturesComptees.clear();
-    _suiveurBoites.reinitialiser();
-    _derniereDetectionNeurale = null;
-    _derniersContours = const [];
+    _prises.clear();
     _tramesSansContour = 0;
-    _nbBouteillesNonAncrees = 0;
     _debutStabilite = null;
     _derniereFinCapture = null;
     _cooldownCaptureMs = 850;
     _scansVidesDeSuite = 0;
-    _prochainScanEnPhoto = false;
     _tramesInstables = 0;
     _compteur = 0;
     _suiviAvant = true;
@@ -257,11 +240,12 @@ class TrackerArRayon {
     _dernierDx = _dernierDy = 0;
   }
 
-  /// Échantillonne un plan caméra brut (`YUV420` ou `BGRA8888`) en grille portrait `120×160`
-  /// en appliquant la rotation capteur ([rotationDegres] : 0, 90, 180 ou 270° horaire).
+  /// Réduit un plan caméra brut (`YUV420` ou `BGRA8888`) à la grille portrait `120×160`, en le remettant droit
+  /// ([rotationDegres] : 0, 90, 180 ou 270° horaire). Sans cette rotation, sur Android, les axes de l'image seraient à
+  /// 90° de ceux du gyroscope.
   ///
-  /// Sans cette rotation sur Android (`sensorOrientation = 90°`), les axes X/Y du flux optique
-  /// sont tournés à 90° par rapport au gyroscope et font dériver les ancres.
+  /// Chaque point est la moyenne de 3 × 3 points pris dans sa case. Un seul porterait tout le bruit du capteur : les
+  /// bulles tiennent deux fois mieux ainsi (0,25 → 0,14 % de la largeur, sur les photos des séances).
   static Uint8List echantillonnerGrille(
     Uint8List plan, {
     required int largeur,
@@ -276,27 +260,40 @@ class TrackerArRayon {
     final len = plan.length;
     final rot = ((rotationDegres % 360) + 360) % 360;
 
+    // Où lire dans le plan : une part ne dépend que de la colonne de la grille, l'autre que de sa ligne.
+    const n = 3;
+    final parX = Int32List(grilleW * n), parY = Int32List(grilleH * n);
+    int en(int i, int combien, int taille) => (2 * i + 1) * taille ~/ (2 * combien);
+    for (var i = 0; i < parX.length; i++) {
+      parX[i] = switch (rot) {
+        90 => (hauteur - 1 - en(i, parX.length, hauteur)) * bytesPerRow,
+        180 => (largeur - 1 - en(i, parX.length, largeur)) * pixelStride,
+        270 => en(i, parX.length, hauteur) * bytesPerRow,
+        _ => en(i, parX.length, largeur) * pixelStride,
+      };
+    }
+    for (var i = 0; i < parY.length; i++) {
+      parY[i] = offsetCanal +
+          switch (rot) {
+            90 => en(i, parY.length, largeur) * pixelStride,
+            180 => (hauteur - 1 - en(i, parY.length, hauteur)) * bytesPerRow,
+            270 => (largeur - 1 - en(i, parY.length, largeur)) * pixelStride,
+            _ => en(i, parY.length, hauteur) * bytesPerRow,
+          };
+    }
+
+    var o = 0;
     for (var gy = 0; gy < grilleH; gy++) {
-      final dstBase = gy * grilleW;
-      for (var gx = 0; gx < grilleW; gx++) {
-        late final int sx;
-        late final int sy;
-        switch (rot) {
-          case 90:
-            sx = (gy * largeur) ~/ grilleH;
-            sy = hauteur - 1 - ((gx * hauteur) ~/ grilleW);
-          case 180:
-            sx = largeur - 1 - ((gx * largeur) ~/ grilleW);
-            sy = hauteur - 1 - ((gy * hauteur) ~/ grilleH);
-          case 270:
-            sx = largeur - 1 - ((gy * largeur) ~/ grilleH);
-            sy = (gx * hauteur) ~/ grilleW;
-          default:
-            sx = (gx * largeur) ~/ grilleW;
-            sy = (gy * hauteur) ~/ grilleH;
+      final y0 = parY[gy * n], y1 = parY[gy * n + 1], y2 = parY[gy * n + 2];
+      for (var x = 0; x < parX.length; x += n) {
+        var somme = 0;
+        for (var i = x; i < x + n; i++) {
+          final c = parX[i];
+          if (y0 + c < len) somme += plan[y0 + c];
+          if (y1 + c < len) somme += plan[y1 + c];
+          if (y2 + c < len) somme += plan[y2 + c];
         }
-        final idx = sy * bytesPerRow + sx * pixelStride + offsetCanal;
-        if (idx >= 0 && idx < len) out[dstBase + gx] = plan[idx];
+        out[o++] = somme ~/ (n * n);
       }
     }
     return out;
@@ -357,31 +354,33 @@ class TrackerArRayon {
         xmax: _x01(x + m.demiL * m.repere.echelle),
         ymax: _y01(y + m.demiH * m.repere.echelle),
         zoneId: m.zoneId,
+        enLecture: m.enLecture,
         horsCarte: horsCarte,
+        grossissement: m.grossissement,
       );
 
-  /// Les zones lues, là où elles sont dans l'image courante.
+  /// Ce que les photos montrent déjà, là où c'est dans l'image courante.
   void _replacerZones() {
-    final out = <({double x0, double y0, double x1, double y1})>[];
-    for (final z in _zonesLues) {
-      final k = _carte.depuisCle(z.vue.cle);
+    final out = <Rect>[];
+    for (final p in _prises.values) {
+      final vue = p.vue;
+      final k = vue == null ? null : _carte.depuisCle(vue.cle);
       if (k == null) continue;
-      final h = k * z.vue.depuisCle.inverse();
-      var x0 = double.infinity, y0 = double.infinity, x1 = -double.infinity, y1 = -double.infinity;
+      final h = k * vue!.depuisCle.inverse();
+      // Prise de bien plus loin : elle a pu laisser passer des étiquettes entières.
+      if (h.profondeur(0, 0) <= 0.2 || h.echelleEn(0, 0) >= _approcheUtile * 1.2) continue;
+      Rect? r;
       var devant = true;
-      for (final (x, y) in [(z.x0, z.y0), (z.x1, z.y0), (z.x0, z.y1), (z.x1, z.y1)]) {
-        final cx = x * 2 - 1, cy = (y * 2 - 1) * ratio;
+      for (final c in [p.cadre.topLeft, p.cadre.topRight, p.cadre.bottomLeft, p.cadre.bottomRight]) {
+        final cx = c.dx * 2 - 1, cy = (c.dy * 2 - 1) * ratio;
         if (h.profondeur(cx, cy) <= 0.2) {
           devant = false;
           break;
         }
-        final px = _x01(h.px(cx, cy)), py = _y01(h.py(cx, cy));
-        x0 = math.min(x0, px);
-        x1 = math.max(x1, px);
-        y0 = math.min(y0, py);
-        y1 = math.max(y1, py);
+        final q = Offset(_x01(h.px(cx, cy)), _y01(h.py(cx, cy)));
+        r = r == null ? Rect.fromPoints(q, q) : r.expandToInclude(Rect.fromPoints(q, q));
       }
-      if (devant) out.add((x0: x0, y0: y0, x1: x1, y1: y1));
+      if (devant && r != null) out.add(r);
     }
     _zonesCouvertes = out;
   }
@@ -400,25 +399,18 @@ class TrackerArRayon {
       final pas = _carte.pose * avant.inverse();
       _dernierDx = pas.px(0, 0) / 2;
       _dernierDy = pas.py(0, 0) / (2 * ratio);
-      _suiveurBoites.predireMouvement(_dernierDx, _dernierDy, echelle: pas.echelleEn(0, 0), rotationRad: 0);
     } else {
       _dernierDx = _dernierDy = 0;
     }
     _rafraichir(t);
     _replacerZones();
 
-    if (_compteur++ % 2 == 0 || _derniersContours.isEmpty) {
-      final neurale = _derniereDetectionNeurale;
-      if (neurale == null || maintenant.difference(neurale).inMilliseconds >= 1200) {
-        _suiveurBoites.fusionnerDetections(
-          DetecteurContoursBouteilles.detecter(grille, largeur: grilleW, hauteur: grilleH),
-          sourceNeurale: false,
-        );
-      }
-      _noterContours();
+    // Y a-t-il des bouteilles devant nous ? Une question grossière, qui évite de photographier le carrelage.
+    if (_compteur++ % 2 == 0) {
+      final contours = DetecteurContoursBouteilles.detecter(grille, largeur: grilleW, hauteur: grilleH);
+      _tramesSansContour = contours.any((c) => c.confiance >= 0.42) ? 0 : (_tramesSansContour + 1).clamp(0, 60);
     }
     if (suivi) _retirerAbsentes(t);
-    _compterNonAncrees();
 
     final progression = _evaluerPause(maintenant, nettete, suivi);
     _suiviAvant = suivi;
@@ -431,9 +423,7 @@ class TrackerArRayon {
       nettete: nettete,
       ancres: ancres,
       aLire: masques,
-      contoursDetectes: _derniersContours,
-      nbBouteillesNonAncrees: _nbBouteillesNonAncrees,
-      sceneContientBouteilles: _ancres.any((a) => a.estVisible) || _tramesSansContour < 6 || nettete >= 14.0,
+      sceneContientBouteilles: _ancres.any((a) => a.estVisible) || _tramesSansContour < 6 || nettete >= 12.0,
       perdu: !suivi,
     );
   }
@@ -487,31 +477,74 @@ class TrackerArRayon {
     return _carte.ancrage;
   }
 
-  /// Une lecture part maintenant : on retient la vue, pour poser les réponses au bon endroit quel que soit le
-  /// mouvement fait entre-temps.
-  int demarrerCaptureZone() {
+  static const Rect _cadreParDefaut = Rect.fromLTRB(0.12, 0.12, 0.88, 0.88);
+
+  /// Une photo part maintenant : on retient d'où, pour poser les réponses au bon endroit quel que soit le mouvement
+  /// fait entre-temps. [cadre] : ce que la photo montre, dans le repère de la vue.
+  int demarrerCaptureZone({Rect cadre = _cadreParDefaut}) {
     final id = _prochaineCaptureId++;
-    final vue = _vueCourante();
-    if (vue != null) _capturesEnVol[id] = vue;
+    _prises[id] = _Prise(_vueCourante(), cadre);
+    while (_prises.length > 40) {
+      _prises.remove(_prises.keys.first);
+    }
     _debutStabilite = null;
+    _replacerZones();
     return id;
   }
 
-  /// La lecture n'aboutira pas (réseau, annulation).
-  void annulerCaptureZone(int captureId) {
-    _capturesEnVol.remove(captureId);
-    _capturesComptees.remove(captureId);
+  /// Ce que la photo montre vraiment, une fois connue sa forme.
+  void cadrerCapture(int captureId, Rect cadre) {
+    _prises[captureId]?.cadre = cadre;
+    _replacerZones();
   }
 
-  /// Une bouteille de la lecture [captureId], dès qu'elle arrive.
-  void integrerVinEnFlux(int captureId, BouteilleEnRayon bouteille) {
-    final vue = _capturesEnVol[captureId];
-    if (vue == null) return;
-    _poser(captureId, vue, bouteille, depuisCache: false);
+  /// La photo elle-même dit d'où elle a été prise : la main bouge entre le geste et le déclenchement.
+  ///
+  /// [grille] est la photo ramenée à l'image du suivi. Rend `false` si elle ne ressemble à rien de connu : la place
+  /// notée au départ reste la meilleure estimation.
+  bool situerCapture(int captureId, Uint8List grille, {required DateTime depuis, required DateTime jusqua}) {
+    final p = _prises[captureId];
+    if (p == null) return false;
+    final s = _carte.situer(
+      grille,
+      grilleW,
+      grilleH,
+      depuisMs: depuis.millisecondsSinceEpoch,
+      jusquaMs: jusqua.millisecondsSinceEpoch,
+    );
+    if (s == null) return false;
+    p
+      ..vue = (cle: s.cle, depuisCle: Homographie.identite())
+      ..surLaCarte = true;
+    _replacerZones();
+    return true;
+  }
+
+  /// La lecture n'aboutira pas (réseau, annulation) : la zone reste à lire.
+  void annulerCaptureZone(int captureId) {
+    _prises.remove(captureId);
+    _oublierMarques((m) => m.zoneId == captureId);
+    _replacerZones();
+  }
+
+  /// Attendre avant la prochaine photo.
+  void patienter(int ms, {DateTime? maintenant}) {
+    _derniereFinCapture = maintenant ?? DateTime.now();
+    _cooldownCaptureMs = ms;
+    _debutStabilite = null;
+  }
+
+  /// Une bouteille de la lecture [captureId], dès qu'elle arrive. [etiquette] : le centre exact de son étiquette dans
+  /// la vue de la photo, quand on le connaît.
+  void integrerVinEnFlux(int captureId, BouteilleEnRayon bouteille, {Offset? etiquette, bool depuisCache = false}) {
+    final prise = _prises[captureId];
+    if (prise?.vue == null) return;
+    _poser(captureId, prise!, bouteille, etiquette: etiquette, depuisCache: depuisCache);
     _rafraichir(_tMs);
   }
 
   /// Toutes les bouteilles d'une lecture d'un coup.
+  @visibleForTesting
   void integrerResultatCapture(
     int captureId,
     List<BouteilleEnRayon> nouvelles, {
@@ -523,71 +556,132 @@ class TrackerArRayon {
     finaliserCaptureFlux(captureId, masques: masques);
   }
 
-  /// Clôt une lecture : la zone est lue, sauf si rien n'en est sorti.
+  /// Clôt une lecture : ce que la photo montre est lu, sauf si rien n'en est sorti.
   ///
-  /// Si [nbVinsRecus] vaut `0` et [masques] est vide (autofocus qui pompe, passant devant la caméra), on réessaie
-  /// vite une fois, puis plus doucement, car chaque scan compte dans la limite du jour.
-  /// [bande] : les étagères réellement envoyées sur un rayon large ; seules celles-ci comptent comme lues.
-  /// [lectureParTexte] : la voie texte ne lit que les étiquettes que le téléphone a su déchiffrer. S'il reste des
-  /// bouteilles autour, la zone n'est pas marquée comme lue : le scan suivant les photographie.
-  /// [maintenant] : l'heure de la session (le rejeu hors ligne) ; par défaut, l'heure réelle.
+  /// Rien du tout (l'autofocus, un passant), et l'on réessaie vite une fois, puis plus doucement : chaque lecture
+  /// compte dans la limite du jour. [maintenant] : l'heure de la session (rejeu) ; par défaut, l'heure réelle.
   void finaliserCaptureFlux(
     int captureId, {
     List<BoiteBouteille> masques = const [],
     int? nbVinsRecus,
-    ({double y0, double y1})? bande,
-    bool lectureParTexte = false,
     DateTime? maintenant,
   }) {
-    final vue = _capturesEnVol.remove(captureId);
-    _derniereFinCapture = maintenant ?? DateTime.now();
-    if (nbVinsRecus == 0 && masques.isEmpty) {
-      _capturesComptees.remove(captureId);
+    final p = _prises[captureId];
+    if (p == null) return;
+    marquerALire(captureId, [for (final b in masques) (boite: b, etiquette: null)], enLecture: false);
+    for (final m in _marques) {
+      if (m.zoneId == captureId) m.enLecture = false;
+    }
+    if (nbVinsRecus == 0 && !_marques.any((m) => m.zoneId == captureId)) {
+      _prises.remove(captureId);
       _scansVidesDeSuite++;
-      _cooldownCaptureMs = _scansVidesDeSuite == 1 ? cooldownPremierScanVideMs : cooldownScansVidesMs;
-      return;
+      patienter(_scansVidesDeSuite == 1 ? cooldownPremierScanVideMs : cooldownScansVidesMs, maintenant: maintenant);
+    } else {
+      _scansVidesDeSuite = 0;
+      if (!p.lue) _zonesAnalysees++;
+      p.lue = true;
     }
-    _scansVidesDeSuite = 0;
-    _cooldownCaptureMs = 850;
-    _compterNonAncrees();
-    final resteALire = lectureParTexte && _nbBouteillesNonAncrees >= 4;
-    // Après une lecture par texte incomplète, le scan suivant sera une photo : elle, couvre sa zone.
-    _prochainScanEnPhoto = resteALire;
-    if (_capturesComptees.add(captureId)) {
-      _zonesAnalysees++;
-      if (!resteALire && vue != null) {
-        // La photo de deux étagères va d'un bord à l'autre, en pleine définition : les bouteilles des côtés
-        // sont lues aussi, il ne faut pas reprendre la même photo pour elles.
-        final marge = bande == null ? 0.12 : 0.03;
-        _zonesLues.add((vue: vue, x0: marge, y0: bande?.y0 ?? 0.12, x1: 1 - marge, y1: bande?.y1 ?? 0.88));
-      }
-    }
-    if (vue != null) _marquer(captureId, vue, masques);
     _rafraichir(_tMs);
     _replacerZones();
-    _compterNonAncrees();
   }
 
-  /// Une bouteille reconnue par le téléphone seul (cave, journal, mémoire collective), sur l'image courante.
-  bool integrerAncreCacheLocal(BouteilleEnRayon bouteille) {
-    final vue = _vueCourante();
-    if (bouteille.boite == null || vue == null) return false;
-    final avant = _vins.length;
-    _poser(0, vue, bouteille, depuisCache: true);
-    _rafraichir(_tMs);
-    _compterNonAncrees();
-    return _vins.length > avant;
+  /// Le vin déjà connu à cet endroit de la photo [captureId], s'il y en a un.
+  AncreBouteilleAr? vinA(int captureId, Offset etiquette) {
+    AncreBouteilleAr? best;
+    for (final v in _vinsSur(captureId)) {
+      final d = v.centreEtiquette - etiquette;
+      if (d.dx.abs() > 0.035 || d.dy.abs() > 0.04) continue;
+      if (best == null || d.distanceSquared < (best.centreEtiquette - etiquette).distanceSquared) best = v;
+    }
+    return best;
   }
+
+  /// Une étiquette déjà vue à cet endroit, mais pas lue : une autre photo est en train de la lire, ou n'a pas su.
+  /// [plusPres] : de combien cette photo-ci en est plus proche.
+  ({bool enLecture, double plusPres})? marqueA(int captureId, Offset etiquette, double largeur) {
+    final prise = _prises[captureId]?.vue;
+    final vue = prise == null ? null : _carte.vueDepuis(prise.cle, prise.depuisCle);
+    if (vue == null) return null;
+    for (final m in _marques) {
+      final p = _carte.projeter(m.repere, vue.vue, vue.ile);
+      if (p == null || (_x01(p.x) - etiquette.dx).abs() > 0.035 || (_y01(p.y) - etiquette.dy).abs() > 0.04) continue;
+      return (enLecture: m.enLecture, plusPres: largeur / m._demiLVue);
+    }
+    return null;
+  }
+
+  /// Un prix, un millésime ou un nombre de bouteilles trouvés après coup pour un vin déjà posé.
+  void completer(String vinId, BouteilleEnRayon Function(BouteilleEnRayon) maj) {
+    final i = _vins.indexWhere((v) => v.bouteille.vin.id == vinId);
+    if (i >= 0) _majBouteille(i, maj(_vins[i].bouteille));
+  }
+
+  /// Où se trouve maintenant à l'écran un point de la photo [captureId] (`null` s'il est sur un autre rayon).
+  Offset? aLEcran(int captureId, Offset point) {
+    final vue = _prises[captureId]?.vue;
+    final k = vue == null ? null : _carte.depuisCle(vue.cle);
+    if (k == null) return null;
+    final h = k * vue!.depuisCle.inverse();
+    final x = point.dx * 2 - 1, y = (point.dy * 2 - 1) * ratio;
+    return h.profondeur(x, y) <= 0.2 ? null : Offset(_x01(h.px(x, y)), _y01(h.py(x, y)));
+  }
+
+  /// Tous les vins connus, placés dans la vue de la photo [captureId] : ils peuvent en déborder.
+  List<AncreBouteilleAr> vinsSur(int captureId) => _vinsSur(captureId).toList();
+
+  Iterable<AncreBouteilleAr> _vinsSur(int captureId) sync* {
+    final prise = _prises[captureId]?.vue;
+    final vue = prise == null ? null : _carte.vueDepuis(prise.cle, prise.depuisCle);
+    if (vue == null) return;
+    for (final v in _vins) {
+      if (_surVue(v, vue.vue, vue.ile) case final a?) yield a;
+    }
+  }
+
+  /// Des étiquettes vues, dont on ne sait pas encore le vin. Chacune prend la place d'une marque plus ancienne au même
+  /// endroit : la nouvelle photo est la référence.
+  void marquerALire(
+    int captureId,
+    List<({BoiteBouteille boite, Offset? etiquette})> vues, {
+    bool enLecture = true,
+  }) {
+    final prise = _prises[captureId];
+    final v0 = prise?.vue;
+    final vue = v0 == null ? null : _carte.vueDepuis(v0.cle, v0.depuisCle);
+    if (vue == null) return;
+    for (final (:boite, :etiquette) in vues) {
+      final c = etiquette ?? Offset((boite.xmin + boite.xmax) / 2, (boite.ymin + boite.ymax) / 2);
+      bool pres(Repere r) {
+        final p = _carte.projeter(r, vue.vue, vue.ile);
+        return p != null && (_x01(p.x) - c.dx).abs() < 0.05 && (_y01(p.y) - c.dy).abs() < 0.06;
+      }
+
+      if (_vins.any((v) => pres(v.repere))) continue;
+      _oublierMarques((m) => pres(m.repere));
+      final r = _carte.poser(c.dx * 2 - 1, (c.dy * 2 - 1) * ratio, vue.vue,
+          ile: vue.ile, cle: prise!.surLaCarte ? v0!.cle : null, demiL: boite.largeur, demiH: boite.hauteur * ratio);
+      if (r != null) _marques.add(_Marque(r, r.demiL, r.demiH, captureId, boite.largeur, enLecture: enLecture));
+    }
+    _rafraichir(_tMs);
+  }
+
+  void _oublierMarques(bool Function(_Marque) lesquelles) => _marques.removeWhere((m) {
+        final oui = lesquelles(m);
+        if (oui) _carte.oublier(m.repere);
+        return oui;
+      });
 
   AncreBouteilleAr? _surVue(_VinPose v, Homographie vue, int ile) {
     final p = _carte.projeter(v.repere, vue, ile);
     return p == null ? null : _ancre(v, p.x, p.y, p.echelle);
   }
 
-  void _poser(int captureId, _Vue prise, BouteilleEnRayon b, {required bool depuisCache}) {
+  void _poser(int captureId, _Prise prise, BouteilleEnRayon b, {Offset? etiquette, required bool depuisCache}) {
     final brute = b.boite;
-    final vue = _carte.vueDepuis(prise.cle, prise.depuisCle);
+    final v0 = prise.vue;
+    final vue = v0 == null ? null : _carte.vueDepuis(v0.cle, v0.depuisCle);
     if (brute == null || vue == null) return;
+    final cle = prise.surLaCarte ? v0!.cle : null;
     final boite = TuileurPhotoRayon.serrerBoiteUneBouteille(brute);
     final neuf = b.copyWith(boite: boite);
     final cand = AncreBouteilleAr(
@@ -597,14 +691,14 @@ class TrackerArRayon {
       ymax: boite.ymax,
       xmax: boite.xmax,
       zoneId: captureId,
+      etiquette: etiquette,
       depuisCache: depuisCache,
     );
-    _marques.removeWhere((m) {
+    _oublierMarques((m) {
       final p = _carte.projeter(m.repere, vue.vue, vue.ile);
       if (p == null) return false;
-      final lue = (_x01(p.x) - cand.centreEtiquette.dx).abs() < 0.08 && (_y01(p.y) - cand.centreEtiquette.dy).abs() < 0.10;
-      if (lue) _carte.oublier(m.repere);
-      return lue;
+      final d = Offset(_x01(p.x), _y01(p.y)) - cand.centreEtiquette;
+      return etiquette != null ? d.dx.abs() < 0.03 && d.dy.abs() < 0.04 : d.dx.abs() < 0.08 && d.dy.abs() < 0.10;
     });
 
     // Les vins connus, vus depuis cette lecture : même endroit d'abord, même vin juste à côté ensuite.
@@ -633,7 +727,7 @@ class TrackerArRayon {
     }
     final v = hote?.vin;
     if (v == null) {
-      final neufPose = _poserSur(cand, vue);
+      final neufPose = _poserSur(cand, vue, cle);
       if (neufPose != null) _vins.add(neufPose);
       return;
     }
@@ -650,7 +744,7 @@ class TrackerArRayon {
         ? (a.centre.dx - 0.5).abs() <= (cand.centre.dx - 0.5).abs()
         : v.repere.ressemblance >= 0.62 && v.repere.absences == 0 && a.estVisible;
     if (!garderPlace) {
-      if (_poserSur(cand, vue) case final p?) {
+      if (_poserSur(cand, vue, cle) case final p?) {
         _carte.oublier(v.repere);
         v
           ..repere = p.repere
@@ -661,7 +755,8 @@ class TrackerArRayon {
       }
     }
     v
-      ..bouteille = garde
+      // Sa boîte est celle de la photo qu'il nomme.
+      ..bouteille = captureId != 0 ? garde.copyWith(boite: boite) : garde
       ..zoneId = captureId != 0 ? captureId : v.zoneId
       ..depuisCache = depuisCache && v.depuisCache;
 
@@ -680,11 +775,11 @@ class TrackerArRayon {
   }
 
   /// Pose la bouteille sur la carte, par son étiquette.
-  _VinPose? _poserSur(AncreBouteilleAr c, ({Homographie vue, int ile}) vue) {
+  _VinPose? _poserSur(AncreBouteilleAr c, ({Homographie vue, int ile}) vue, int? cle) {
     final e = c.centreEtiquette;
     final x = e.dx * 2 - 1, y = (e.dy * 2 - 1) * ratio;
     final demiL = (c.largeur * 0.8).clamp(0.05, 0.16);
-    final r = _carte.poser(x, y, vue.vue, ile: vue.ile, demiL: demiL, demiH: demiL * 1.1);
+    final r = _carte.poser(x, y, vue.vue, ile: vue.ile, cle: cle, demiL: demiL, demiH: demiL * 1.1);
     if (r == null) return null;
     final k = r.demiL / demiL;
     return _VinPose(
@@ -697,20 +792,6 @@ class TrackerArRayon {
       c.zoneId,
       c.depuisCache,
     );
-  }
-
-  void _marquer(int captureId, _Vue prise, List<BoiteBouteille> boites) {
-    final vue = _carte.vueDepuis(prise.cle, prise.depuisCle);
-    if (vue == null) return;
-    for (final b in boites) {
-      final cx = (b.xmin + b.xmax) / 2, cy = (b.ymin + b.ymax) / 2;
-      bool pres(({double x, double y, double echelle})? p) =>
-          p != null && (_x01(p.x) - cx).abs() < 0.08 && (_y01(p.y) - cy).abs() < 0.10;
-      if (_vins.any((v) => pres(_carte.projeter(v.repere, vue.vue, vue.ile)))) continue;
-      if (_marques.any((m) => pres(_carte.projeter(m.repere, vue.vue, vue.ile)))) continue;
-      final r = _carte.poser(cx * 2 - 1, (cy * 2 - 1) * ratio, vue.vue, ile: vue.ile, demiL: b.largeur, demiH: b.hauteur * ratio);
-      if (r != null) _marques.add(_Marque(r, r.demiL, r.demiH, captureId));
-    }
   }
 
   /// Met à jour les métadonnées collectives (prix médian constaté ailleurs, nb d'observations…)
@@ -755,55 +836,27 @@ class TrackerArRayon {
     }
   }
 
-  /// Vrai devant un rayon de magasin pris de loin (≥ 14 petites bouteilles sur ≥ 3 étagères).
-  bool get rayonLarge => DetecteurContoursBouteilles.estRayonLarge(_derniersContours);
+  /// De combien il faut s'approcher d'une étiquette restée illisible pour qu'une autre photo vaille la peine.
+  static const double _approcheUtile = 1.5;
 
-  /// Les deux étagères à photographier maintenant sur un rayon large, ou `null` pour le cadre entier
-  /// (rayon serré, tout est lu, ou premier essai resté vide : on change alors de cadrage).
-  ({double y0, double y1})? bandeRayonLargeALire() => _etageresALire()?.bande;
-
-  ({bool paireLisible, ({double y0, double y1})? bande})? _etageresALire() {
-    if (!rayonLarge || _scansVidesDeSuite == 1) return null;
-    return DetecteurContoursBouteilles.choisirEtageres(
-      _derniersContours,
-      aLire: (c) =>
-          DetecteurContoursBouteilles.compterNonAncrees(
-            [c],
-            [for (final a in _ancres) if (!a.horsCarte) a.centre],
-            zonesCouvertes: _zonesCouvertes,
-          ) >
-          0,
-    );
-  }
-
-  /// Vrai si au moins 72 % de la fenêtre active `[0.12..0.88] × [0.15..0.85]` est déjà couverte
-  /// par une zone lue **ET** qu'il n'y a pas au moins 2 bouteilles physiques non ancrées en vue
-  /// (ainsi, dès qu'on se décale vers 2 nouvelles bouteilles à gauche/droite, le scan repart !).
-  /// Sur un rayon large, la question est plus simple : reste-t-il deux étagères qui valent une photo ?
+  /// Vrai si une photo de plus n'apprendrait rien : ce que l'écran montre est déjà lu, ou en cours de lecture.
   bool zoneCentraleDejaCouverte() {
-    if (_zonesCouvertes.isNotEmpty || _ancres.isNotEmpty) {
-      final etageres = _etageresALire();
-      if (etageres != null && etageres.paireLisible) return etageres.bande == null;
-    }
-    if (_zonesCouvertes.isEmpty) {
-      // Si toutes les bouteilles physiques visibles ont déjà été reconnues via le cache collectif,
-      // inutile de lancer un appel IA !
-      if (_ancres.isNotEmpty && _derniersContours.isNotEmpty && _nbBouteillesNonAncrees == 0) {
-        return true;
-      }
+    bool auMilieu(Offset c) => c.dx > 0.15 && c.dx < 0.85 && c.dy > 0.15 && c.dy < 0.85;
+    if (_masques.any((m) => !m.enLecture && !m.horsCarte && m.grossissement >= _approcheUtile && auMilieu(m.centre))) {
       return false;
     }
-    if (_nbBouteillesNonAncrees >= 2) return false;
-    // Part de la fenêtre active couverte par l'ENSEMBLE des zones lues : sur un rayon large, deux lectures
-    // de deux étagères valent une lecture entière.
-    const rx0 = 0.12, ry0 = 0.15, rx1 = 0.88, ry1 = 0.85;
+    if (_zonesCouvertes.isEmpty) return false;
+    // La part du milieu de l'écran que montre l'ENSEMBLE des photos déjà prises.
+    const fenetre = Rect.fromLTRB(0.12, 0.15, 0.88, 0.85);
     const pas = 16;
     var couverts = 0;
     for (var iy = 0; iy < pas; iy++) {
-      final y = ry0 + (iy + 0.5) / pas * (ry1 - ry0);
       for (var ix = 0; ix < pas; ix++) {
-        final x = rx0 + (ix + 0.5) / pas * (rx1 - rx0);
-        if (_zonesCouvertes.any((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) couverts++;
+        final p = Offset(
+          fenetre.left + (ix + 0.5) / pas * fenetre.width,
+          fenetre.top + (iy + 0.5) / pas * fenetre.height,
+        );
+        if (_zonesCouvertes.any((z) => z.contains(p))) couverts++;
       }
     }
     return couverts >= 0.72 * pas * pas;

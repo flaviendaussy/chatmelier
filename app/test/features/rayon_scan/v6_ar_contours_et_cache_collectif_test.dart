@@ -6,12 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/scene_ar.dart';
 import 'package:image/image.dart' as img;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
-import 'package:chatmelier/features/rayon_scan/data/cache_collectif_rayon.dart';
-import 'package:chatmelier/features/rayon_scan/domain/boite_noire_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/detecteur_balayage_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
 import 'package:chatmelier/features/rayon_scan/domain/empreinte_etiquette.dart';
@@ -22,7 +19,6 @@ import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tuileur_photo_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/presentation/loupe_ar_rayon_overlay.dart';
 import 'package:chatmelier/features/rayon_scan/presentation/meuble_virtuel_rayon_sheet.dart';
-import 'package:chatmelier/features/rayon_scan/presentation/placement_bulles_rayon.dart';
 import 'package:chatmelier/l10n/app_localizations.dart';
 import 'package:chatmelier/shared/l10n/fallback_localizations_delegates.dart';
 
@@ -123,7 +119,6 @@ void main() {
       }
 
       // 0 ancre -> toutes les bouteilles détectées sont comptées non ancrées
-      expect(DetecteurContoursBouteilles.compterNonAncrees(contours, const []), greaterThanOrEqualTo(3));
     });
   });
 
@@ -161,43 +156,6 @@ void main() {
       expect(ancre.centreEtiquette.dx, closeTo(68 / 120, 0.04));
       expect(ancre.centreEtiquette.dy, closeTo((95 - 6) / 160, 0.05));
     });
-
-    test('integrerAncreCacheLocal ancre en < 1 ms puis laisse Gemini raffiner sans doublon', () {
-      final tracker = TrackerArRayon();
-      final g0 = _grilleRayonRealiste();
-      tracker.traiterTrameOptique(g0, DateTime(2026, 12, 26, 22, 5, 0));
-
-      final ajout = tracker.integrerAncreCacheLocal(
-        const BouteilleEnRayon(
-          vin: MenuWine(id: 'cache_1', name: 'QM Alvarinho', producer: 'Quintas de Melgaço', wineType: 'white'),
-          boite: BoiteBouteille(ymin: 0.35, xmin: 0.25, ymax: 0.78, xmax: 0.38),
-          cleVin: 'quintas de melgaco|qm alvarinho|2024|white',
-        ),
-      );
-      expect(ajout, isTrue);
-      expect(tracker.ancres.length, 1);
-      expect(tracker.ancres.first.depuisCache, isTrue);
-      expect(tracker.zonesAnalysees, 0); // 0 quota IA consommé !
-
-      // Puis Gemini passe et lit le prix exact en magasin -> remplace proprement sans doublon
-      final cid = tracker.demarrerCaptureZone();
-      tracker.integrerResultatCapture(cid, [
-        const BouteilleEnRayon(
-          vin: MenuWine(
-            id: 'ia_1',
-            name: 'QM Alvarinho',
-            producer: 'Quintas de Melgaço',
-            wineType: 'white',
-            bottlePrice: 12.90,
-          ),
-          boite: BoiteBouteille(ymin: 0.36, xmin: 0.26, ymax: 0.77, xmax: 0.37),
-          cleVin: 'quintas de melgaco|qm alvarinho|2024|white',
-        ),
-      ]);
-      expect(tracker.ancres.length, 1);
-      expect(tracker.ancres.first.depuisCache, isFalse);
-      expect(tracker.ancres.first.bouteille.vin.bottlePrice, 12.90);
-    });
   });
 
   group('V6 EmpreinteEtiquette v2 & CacheCollectifRayon — Shazam cross-utilisateurs', () {
@@ -226,82 +184,7 @@ void main() {
       expect(norm, closeTo(1.0, 0.01));
     });
 
-    test('reconnaît instantanément une bouteille déjà scannée par un autre utilisateur et rejette les ambiguës', () async {
-      SharedPreferences.setMockInitialValues({});
-      const box = BoiteBouteille(ymin: 0.20, xmin: 0.20, ymax: 0.85, xmax: 0.45);
-      final trameTurquoise = _trameCouleurEtiquette(
-        w: 160,
-        h: 220,
-        boite: box,
-        rgbFond: [52, 168, 162],
-        rgbAccent: [220, 145, 42],
-      );
-      final trameRouge = _trameCouleurEtiquette(
-        w: 160,
-        h: 220,
-        boite: box,
-        rgbFond: [175, 40, 60],
-        rgbAccent: [240, 230, 210],
-      );
-      final empTurquoise = EmpreinteEtiquette.extraireDepuisTrameCamera(trameTurquoise, box)!;
-      final empRouge = EmpreinteEtiquette.extraireDepuisTrameCamera(trameRouge, box)!;
-
-      final cache = CacheCollectifRayon();
-      cache.chargerEntreesEnMemoire([
-        EntreeCacheVisuelRayon(
-          cleVin: 'quintas de melgaco|qm alvarinho|2024|white',
-          nom: 'QM Alvarinho',
-          producteur: 'Quintas de Melgaço',
-          millesime: 2024,
-          typeVin: 'white',
-          prixMedian: 11.90,
-          devise: 'EUR',
-          nbObservations: 5,
-          empreinte: empTurquoise,
-        ),
-        EntreeCacheVisuelRayon(
-          cleVin: 'domaine rouge|cuvee rubis|2022|red',
-          nom: 'Cuvée Rubis',
-          producteur: 'Domaine Rouge',
-          millesime: 2022,
-          typeVin: 'red',
-          prixMedian: 16.50,
-          devise: 'EUR',
-          nbObservations: 3,
-          empreinte: empRouge,
-        ),
-      ]);
-
-      final contours = [
-        const ContourBouteilleDetecte(
-          xmin: 0.20,
-          ymin: 0.20,
-          xmax: 0.45,
-          ymax: 0.85,
-          labelYmin: 0.42,
-          labelYmax: 0.78,
-          confiance: 0.85,
-        ),
-      ];
-
-      final reconnues = cache.reconnaitreDepuisTrame(trameTurquoise, contours, const []);
-      expect(reconnues.length, 1);
-      expect(reconnues.first.vin.name, 'QM Alvarinho');
-      expect(reconnues.first.prixConstateMedian, 11.90);
-
-      // Si deux entrées quasi identiques coexistent (marge < 0,04) -> la barrière anti-hallucination refuse !
-      cache.chargerEntreesEnMemoire([
-        EntreeCacheVisuelRayon(
-          cleVin: 'clone|etiquette beige sosie|2023|white',
-          nom: 'Sosie',
-          typeVin: 'white',
-          empreinte: empTurquoise,
-        ),
-      ]);
-      expect(cache.reconnaitreDepuisTrame(trameTurquoise, contours, const []), isEmpty);
-    });
-
-    testWidgets('LoupeArRayonOverlay affiche le pré-verrouillage contour et l\'éclair cache collectif', (tester) async {
+    testWidgets('LoupeArRayonOverlay marque d\'un éclair le vin reconnu par le téléphone seul', (tester) async {
       const ancreCache = AncreBouteilleAr(
         bouteille: BouteilleEnRayon(
           vin: MenuWine(
@@ -335,24 +218,8 @@ void main() {
               progressionStabilite: 0,
               nettete: 20,
               ancres: [ancreCache],
-              contoursDetectes: [
-                ContourBouteilleDetecte(
-                  xmin: 0.55,
-                  ymin: 0.35,
-                  xmax: 0.70,
-                  ymax: 0.78,
-                  labelYmin: 0.50,
-                  labelYmax: 0.72,
-                  confiance: 0.80,
-                ),
-              ],
-              nbBouteillesNonAncrees: 1,
             ),
             ancresFiltrees: const [ancreCache],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 0,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             onFermer: () {},
@@ -360,7 +227,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
           ),
         ),
       ));
@@ -429,71 +295,6 @@ void main() {
       expect(boussole.ancre.bouteille.vin.id, 'g1');
     });
 
-    test('calculerRecadrageVerticalActif recadre autour d\'une rangée unique et conserve 100 % sur 4 étagères', () {
-      const uneRangee = [
-        ContourBouteilleDetecte(xmin: 0.15, ymin: 0.42, xmax: 0.28, ymax: 0.74, labelYmin: 0.55, labelYmax: 0.70, confiance: 0.8),
-        ContourBouteilleDetecte(xmin: 0.32, ymin: 0.44, xmax: 0.45, ymax: 0.76, labelYmin: 0.56, labelYmax: 0.71, confiance: 0.85),
-      ];
-      final crop = DetecteurContoursBouteilles.calculerRecadrageVerticalActif(uneRangee);
-      expect(crop, isNotNull);
-      expect(crop!.y0, greaterThan(0.20));
-      expect(crop.y1, lessThan(0.96));
-
-      // Encodeur avec recadrage actif produit un JPEG plus compact verticalement
-      final trame = _trameCouleurEtiquette(
-        w: 200,
-        h: 360,
-        boite: const BoiteBouteille(ymin: 0.42, xmin: 0.15, ymax: 0.76, xmax: 0.45),
-        rgbFond: [52, 168, 162],
-        rgbAccent: [220, 145, 42],
-      );
-      final trameCrop = TrameCameraBrute(
-        largeur: trame.largeur,
-        hauteur: trame.hauteur,
-        estBgra: trame.estBgra,
-        plan0: trame.plan0,
-        bytesPerRow0: trame.bytesPerRow0,
-        cropY0: crop.y0,
-        cropY1: crop.y1,
-      );
-      final jpgFull = img.decodeImage(EncodeurTrameCamera.encoderJpegSynchrone(trame)!)!;
-      final jpgCrop = img.decodeImage(EncodeurTrameCamera.encoderJpegSynchrone(trameCrop)!)!;
-      expect(jpgCrop.height, lessThan(jpgFull.height));
-
-      // Sur flux 1920×1080 capteur 90°, le recadrage vertical augmente nettement la largeur utile
-      // tout en restant dans le budget 1 tuile Vision Gemini (≤ 760 px).
-      final planHd = Uint8List(1920 * 1080);
-      final hdFull = img.decodeImage(EncodeurTrameCamera.encoderJpegSynchrone(TrameCameraBrute(
-        largeur: 1920,
-        hauteur: 1080,
-        estBgra: false,
-        rotationDegres: 90,
-        plan0: planHd,
-        bytesPerRow0: 1920,
-      ))!)!;
-      final hdCrop = img.decodeImage(EncodeurTrameCamera.encoderJpegSynchrone(TrameCameraBrute(
-        largeur: 1920,
-        hauteur: 1080,
-        estBgra: false,
-        rotationDegres: 90,
-        plan0: planHd,
-        bytesPerRow0: 1920,
-        cropY0: 0.25,
-        cropY1: 0.75,
-      ))!)!;
-      expect(hdFull.width, lessThan(650));
-      expect(hdFull.height, equals(EncodeurTrameCamera.dimensionMaxAr));
-      expect(hdCrop.width, equals(EncodeurTrameCamera.dimensionMaxAr));
-      expect(hdCrop.height, lessThanOrEqualTo(EncodeurTrameCamera.dimensionMaxAr));
-
-      // 4 étagères remplissant tout l'écran -> pas de recadrage (null)
-      const quatreEtageres = [
-        ContourBouteilleDetecte(xmin: 0.15, ymin: 0.08, xmax: 0.28, ymax: 0.28, labelYmin: 0.15, labelYmax: 0.25, confiance: 0.8),
-        ContourBouteilleDetecte(xmin: 0.15, ymin: 0.72, xmax: 0.28, ymax: 0.94, labelYmin: 0.80, labelYmax: 0.90, confiance: 0.8),
-      ];
-      expect(DetecteurContoursBouteilles.calculerRecadrageVerticalActif(quatreEtageres), isNull);
-    });
-
     testWidgets('LoupeArRayonOverlay affiche boussole hors-champ, bouton Reset et conseil torche', (tester) async {
       var resetClique = false;
       var torcheClique = false;
@@ -525,10 +326,6 @@ void main() {
               ancres: [pepiteHorsChamp],
             ),
             ancresFiltrees: const [pepiteHorsChamp],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             ancreHorsChamp: (ancre: pepiteHorsChamp, aGauche: true),
@@ -538,7 +335,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
             onReinitialiserRayon: () => resetClique = true,
             onActiverTorche: () => torcheClique = true,
           ),
@@ -559,37 +355,6 @@ void main() {
   });
 
   group('V8 Fluidité 60 fps, hystérésis, auto-récupération & WOW AR/Meuble', () {
-    test('SolveurBullesRayon applique l\'hystérésis gauche/droite autour du centre', () {
-      const w = 400.0;
-      const h = 800.0;
-      // Ancre à 48 % -> côté droit par défaut (< 54 %)
-      final p0 = SolveurBullesRayon.resoudre(
-        cibles: const [CibleBulleRayon(id: 'b1', ancre: Offset(w * 0.48, 360), deuxLignes: true)],
-        largeur: w,
-        hauteur: h,
-      );
-      final prev = {for (final p in p0) p.id: p.rect};
-      expect(prev['b1']!.center.dx, greaterThan(w * 0.48));
-
-      // Décalage à 60 % (dans la bande d'hystérésis <= 64 %) -> reste à droite sans téléportation !
-      final p1 = SolveurBullesRayon.resoudre(
-        cibles: const [CibleBulleRayon(id: 'b1', ancre: Offset(w * 0.60, 360), deuxLignes: true)],
-        largeur: w,
-        hauteur: h,
-        precedents: prev,
-      );
-      expect(p1.first.rect.center.dx, greaterThan(w * 0.60));
-
-      // Décalage franchement à droite (70 % > 64 %) -> bascule proprement à gauche !
-      final p2 = SolveurBullesRayon.resoudre(
-        cibles: const [CibleBulleRayon(id: 'b1', ancre: Offset(w * 0.70, 360), deuxLignes: true)],
-        largeur: w,
-        hauteur: h,
-        precedents: {for (final p in p1) p.id: p.rect},
-      );
-      expect(p2.first.rect.center.dx, lessThan(w * 0.70));
-    });
-
     test('TrackerArRayon.calculerLuminanceMoyenne distingue scène sombre et surexposée', () {
       const total = TrackerArRayon.grilleW * TrackerArRayon.grilleH;
       final sombre = Uint8List(total)..fillRange(0, total, 30);
@@ -646,56 +411,6 @@ void main() {
       expect(maj.vin.devise, 'GBP');
     });
 
-    test('CacheCollectifRayon reconnait une étiquette décalée horizontalement (±4 %) et rejette le sosie', () {
-      const refBox = BoiteBouteille(ymin: 0.30, xmin: 0.25, ymax: 0.80, xmax: 0.55);
-      const decBox = BoiteBouteille(ymin: 0.30, xmin: 0.262, ymax: 0.80, xmax: 0.562); // +4 % de largeur
-      final trameRef = _trameCouleurEtiquette(
-        w: 240,
-        h: 320,
-        boite: refBox,
-        rgbFond: [44, 152, 168],
-        rgbAccent: [228, 178, 52],
-      );
-      final trameAutre = _trameCouleurEtiquette(
-        w: 240,
-        h: 320,
-        boite: refBox,
-        rgbFond: [176, 48, 62],
-        rgbAccent: [236, 226, 200],
-      );
-      final empRef = EmpreinteEtiquette.extraireDepuisTrameCamera(trameRef, refBox)!;
-      final empAutre = EmpreinteEtiquette.extraireDepuisTrameCamera(trameAutre, refBox)!;
-
-      final cache = CacheCollectifRayon();
-      cache.chargerEntreesEnMemoire([
-        EntreeCacheVisuelRayon(cleVin: 'ref|1', nom: 'Turquoise', typeVin: 'white', empreinte: empRef),
-        EntreeCacheVisuelRayon(cleVin: 'autre|1', nom: 'Rubis', typeVin: 'red', empreinte: empAutre),
-      ]);
-
-      final contours = [
-        ContourBouteilleDetecte(
-          xmin: decBox.xmin,
-          ymin: decBox.ymin,
-          xmax: decBox.xmax,
-          ymax: decBox.ymax,
-          labelYmin: 0.48,
-          labelYmax: 0.74,
-          confiance: 0.9,
-        ),
-      ];
-      final hits = cache.reconnaitreDepuisTrame(trameRef, contours, const []);
-      expect(hits.length, 1);
-      expect(hits.first.cleVin, 'ref|1');
-
-      // Deux entrées quasi identiques -> rejet strict (marge insuffisante)
-      final cacheAmbigu = CacheCollectifRayon();
-      cacheAmbigu.chargerEntreesEnMemoire([
-        EntreeCacheVisuelRayon(cleVin: 'a|1', nom: 'A', typeVin: 'white', empreinte: empRef),
-        EntreeCacheVisuelRayon(cleVin: 'b|1', nom: 'B', typeVin: 'white', empreinte: empRef),
-      ]);
-      expect(cacheAmbigu.reconnaitreDepuisTrame(trameRef, contours, const []), isEmpty);
-    });
-
     testWidgets('LoupeArRayonOverlay affiche budget max, bannière Duel + vs #1 et action Duel', (tester) async {
       var budgetClique = false;
       var vsTopClique = false;
@@ -738,10 +453,6 @@ void main() {
               ancres: [a1, a2],
             ),
             ancresFiltrees: const [a1, a2],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             budgetMax: 20,
@@ -752,7 +463,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
             onChangerBudget: () => budgetClique = true,
             onLancerDuel: () {},
             onAnnulerDuel: () {},
@@ -975,10 +685,6 @@ void main() {
               ancres: [decevant, champion],
             ),
             ancresFiltrees: const [decevant, champion],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             onFermer: () {},
@@ -986,7 +692,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () => selectionFermee = true,
-            onBasculerPhoto: () {},
           ),
         ),
       ));
@@ -1014,10 +719,6 @@ void main() {
               ancres: [decevant, champion],
             ),
             ancresFiltrees: const [decevant, champion],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 1,
             filtre: FiltreLoupeAr.tout,
             selection: champion,
             onFermer: () {},
@@ -1025,7 +726,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () => selectionFermee = true,
-            onBasculerPhoto: () {},
           ),
         ),
       ));
@@ -1141,17 +841,6 @@ void main() {
       expect(etat.sceneContientBouteilles, isFalse);
     });
 
-    test('BoiteNoireAr accepte jpegEnvoye, bande, zoom et cache_hit sans erreur', () {
-      final bn = BoiteNoireAr();
-      bn.demarrer(screenW: 400, screenH: 850, sensorOrientation: 90);
-      bn.noterOptique(dx: 0, dy: 0, inliers: 9, nettete: 18, stable: true, couverte: false, nbAncres: 2, fovH: 0.78, nbContours: 5, zoom: 1.5);
-      bn.noterCacheHit(nbHits: 2, noms: const ['Fixin', 'Bandol']);
-      bn.noterScanIa(captureId: 1, phase: 'envoi', bytesEnvoyes: 42, jpegEnvoye: Uint8List.fromList([1, 2, 3]), bande: (y0: 0.2, y1: 0.8), zoom: 1.5);
-      expect(bn.estActive, isTrue);
-      bn.annuler();
-      expect(bn.estActive, isFalse);
-    });
-
     testWidgets('LoupeArRayonOverlay affiche Domaines indépendants et 👥 +2', (tester) async {
       var indepClique = false;
       var convivesClique = false;
@@ -1171,10 +860,6 @@ void main() {
               ancres: [],
             ),
             ancresFiltrees: const [],
-            analyseEnCours: false,
-            plafondAtteint: false,
-            reseauLent: false,
-            zonesAnalysees: 0,
             filtre: FiltreLoupeAr.tout,
             selection: null,
             nbConvives: 2,
@@ -1183,7 +868,6 @@ void main() {
             onSelectionner: (_) {},
             onOuvrirFiche: (_) {},
             onFermerSelection: () {},
-            onBasculerPhoto: () {},
             onBasculerDomainesIndependants: () => indepClique = true,
             onChoisirConvives: () => convivesClique = true,
           ),

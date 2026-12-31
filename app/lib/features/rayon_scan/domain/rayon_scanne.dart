@@ -288,6 +288,7 @@ class BouteilleEnRayon {
     MenuWine? vin,
     int? photoIndex,
     BoiteBouteille? boite,
+    bool effacerBoite = false,
     double? prixBarre,
     String? mentionPromo,
     String? promoLot,
@@ -312,7 +313,7 @@ class BouteilleEnRayon {
       BouteilleEnRayon(
         vin: vin ?? this.vin,
         photoIndex: photoIndex ?? this.photoIndex,
-        boite: boite ?? this.boite,
+        boite: effacerBoite ? null : (boite ?? this.boite),
         prixBarre: prixBarre ?? this.prixBarre,
         mentionPromo: mentionPromo ?? this.mentionPromo,
         promoLot: promoLot ?? this.promoLot,

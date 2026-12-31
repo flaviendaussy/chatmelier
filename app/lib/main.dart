@@ -22,6 +22,8 @@ import 'features/monetization/domain/reglages_de_la_pub.dart';
 import 'features/monetization/mesure_des_pubs.dart';
 import 'shared/utils/app_logger.dart';
 import 'features/offline/data/coupure_reseau.dart';
+import 'features/rayon_scan/data/camera_android_rayon_absente.dart'
+    if (dart.library.io) 'features/rayon_scan/data/camera_android_rayon.dart';
 import 'shared/services/client_qui_rejoue.dart';
 import 'shared/services/nettoyage_de_session.dart';
 import 'features/offline/data/offline_storage_service.dart';
@@ -32,6 +34,7 @@ AppLifecycleListener? _auPremierPlan;
 
 void main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  installerCameraAndroidRayon();
 
   // Inter et Playfair Display sont dans l'app (assets/google_fonts) : plus de téléchargement
   // chez Google au lancement. Hors ligne, il échouait (« Failed to load font », journaux de

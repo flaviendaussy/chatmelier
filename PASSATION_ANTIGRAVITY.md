@@ -138,11 +138,23 @@ en la retirant (l'essai doit alors échouer).
   Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
 - `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
 
-### `1.41.0+135` (31/12/2026), publiée sur la piste interne Android (accord de Flavien le 31/12) ; ni TestFlight, ni site officiel
+### `1.42.0+136` (31/12/2026) : Loupe AR, la photo lit, la carte tient, le direct montre
+- **Piste interne Android et TestFlight interne seulement** (accord de Flavien, 31/12). Rien à déployer sur Supabase, ni testeurs externes, ni site officiel.
+- **Le chemin d'une lecture** : `LecteurRayonAr` (quand photographier, dans quel ordre lire, quoi demander à l'IA) → `AppareilPhotoRayon` →
+  `CarteRayon.situer` → `LecteurDeTuiles` (natif) → `AgencementRayon` → `PlancheEtiquettes`. L'écran ne fait que l'écouter.
+- **Ne jamais montrer un nom sans producteur comme une identité** (`IdentiteBouteilleAr.estFiable`), et ne jamais poser une bulle quand
+  deux places se valent : Flavien préfère une bulle absente à une bulle fausse.
+- **Avant et après toute retouche du suivi** : les trois mesures de `test/_bench/banc_ar_verite_test.dart`, une à la fois (`--plain-name`).
+- **Essayer la vraie application sans magasin** : `tool/ar_bench/emulateur/LISEZMOI.md`. Il a trouvé des défauts qu'aucun essai ne montrait.
+- **`app/packages/camera_avfoundation`** est une copie corrigée de la 0.10.2 (photo en pleine définition, sans son ni arrêt du flux) : la
+  reporter à la main si on monte `camera`. Elle n'agit que dans la Loupe (qualité JPEG sous 100).
+- **À partir d'avril 2027, Apple demande le SDK iOS 27** (Xcode 27) ; `ios.yml` construit avec iOS 26.5.
+
+### `1.41.0+135` (31/12/2026), publiée sur la piste interne Android et TestFlight interne (accords de Flavien le 31/12) ; pas le site officiel
 - **Loupe AR : le suivi est neuf** (`carte_rayon.dart`, `recalage_ar.dart`, `tracker_ar_rayon.dart` réécrit dessus). Ne pas remettre de
   correction au cas par cas (motifs, aimantage, recalage de zone) : tout passe par la carte. Avant de toucher au suivi, puis après :
   `flutter test --run-skipped --tags bench test/_bench/banc_ar_verite_test.dart`. La lecture (photo haute définition, tuiles, planche
-  d'étiquettes) est la suite du chantier ; `banque_images_cles_ar.dart` ne sert plus à rien.
+  d'étiquettes) est venue avec la 1.42.0.
 - Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase. **Le site officiel compte cette fois** : les invités sans l'app
   ouvrent `https://chatmelier.github.io/table/`, et une page d'avant leur montrerait les notes avant la révélation.
 - **Dégustation à plusieurs** = le comptoir (`ComptoirScreen`) avec `ScannedMenu.notesCachees`. L'hôte seul révèle (`GuestProfile.revele`,

@@ -1,0 +1,1171 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:uuid/uuid.dart';
+
+import '../../../shared/services/accord_ia.dart';
+import '../../../shared/services/fonctions_ia.dart' show LimiteIaAtteinte;
+import '../../../shared/utils/app_logger.dart';
+import '../../../shared/utils/message_derreur.dart' show ErreurDite;
+import '../data/ocr_ar_service.dart';
+import '../data/rayon_scan_service.dart';
+import 'agencement_rayon.dart';
+import 'identite_bouteille_ar.dart';
+import 'moteur_reconnaissance_locale_ar.dart';
+import 'nom_sur_etiquette.dart';
+import 'photo_rayon_ar.dart';
+import 'planche_etiquettes.dart';
+import 'rayon_scanne.dart';
+import 'tracker_ar_rayon.dart';
+
+/// Ce que le lecteur emprunte : l'appareil photo, le lecteur de texte, les vins connus, l'IA.
+class MoyensDeLecture {
+  /// Le fichier d'une vraie photo, prise sans arrêter le viseur ; `null` si l'appareil n'a pas pu.
+  final Future<String?> Function() photographier;
+
+  /// À défaut, une image du viseur, et l'heure où elle a été vue.
+  final Future<({String chemin, DateTime vueLe})?> Function() imageDuViseur;
+  final Future<List<LigneOcrAr>> Function(String chemin, ui.Rect tuile) lireTuile;
+
+  /// Un vin de la cave, du journal ou de la mémoire collective, si son nom est écrit sur l'étiquette.
+  final BouteilleEnRayon? Function(ColonneOcrBouteille) reconnaitre;
+
+  /// Ce que l'application sait à elle seule, quand l'IA ne peut pas répondre.
+  final BouteilleEnRayon? Function(ColonneOcrBouteille) reconnaitreSansReseau;
+  final BouteilleEnRayon Function(BouteilleEnRayon, List<LigneOcrAr>) corriger;
+
+  /// La note, l'apogée, l'envie, l'accord avec le plat.
+  final BouteilleEnRayon Function(BouteilleEnRayon) enrichir;
+  final Future<LectureParTexte> Function(List<({int index, ColonneOcrBouteille colonne})>) lireTextes;
+  final Stream<EvenementZoneAr> Function(Uint8List jpeg) lireImage;
+  final Future<ui.Size> Function(String chemin) taille;
+  final Future<ui.Image> Function(PhotoRayonAr photo, {int? largeurCible}) ouvrir;
+
+  const MoyensDeLecture({
+    required this.photographier,
+    required this.imageDuViseur,
+    required this.lireTuile,
+    required this.reconnaitre,
+    required this.reconnaitreSansReseau,
+    required this.corriger,
+    required this.enrichir,
+    required this.lireTextes,
+    required this.lireImage,
+    this.taille = _taille,
+    this.ouvrir = ouvrirPhotoRayon,
+  });
+
+  static Future<ui.Size> _taille(String chemin) => taillePhotoRayon(chemin: chemin);
+}
+
+/// Lit le rayon pendant qu'on le regarde : la photo lit, la carte tient, le direct montre.
+///
+/// Quand la main se pose, une vraie photo part. Elle est placée sur la carte du rayon, et le téléphone en lit le texte
+/// par morceaux, le centre de l'écran d'abord. Une étiquette connue a sa bulle aussitôt ; les autres vont à l'IA par
+/// petits lots : leur texte s'il nomme quelqu'un, sinon leur image. Rien n'est affiché que l'étiquette contredit.
+class LecteurRayonAr extends ChangeNotifier {
+  final TrackerArRayon tracker;
+  final MoyensDeLecture moyens;
+
+  /// Une bulle vient de se poser. [premier] : la première de cette photo.
+  final void Function(BouteilleEnRayon vin, {required bool premier})? surVin;
+  final void Function(String devise)? surDevise;
+
+  /// L'IA ne répondra plus aujourd'hui (limite du jour, ou accord refusé).
+  final void Function(Object raison)? surArret;
+
+  /// Tout ce qu'une photo a appris de sûr, à mémoriser.
+  final void Function(List<BouteilleEnRayon> vins)? surPhotoLue;
+
+  /// Pour l'enregistreur de séance : ce qui se passe, et l'image envoyée s'il y en a une.
+  void Function(String quoi, Map<String, Object?> details, {Uint8List? jpeg, String? fichier})? surEvenement;
+
+  final DateTime Function() _maintenant;
+  final Directory? _dossierImpose;
+
+  LecteurRayonAr({
+    required this.tracker,
+    required this.moyens,
+    this.surVin,
+    this.surDevise,
+    this.patienceTexte = const Duration(seconds: 4),
+    this.surArret,
+    this.surPhotoLue,
+    this.surEvenement,
+    DateTime Function()? maintenant,
+    Directory? dossier,
+    this.attentesReseauMs = const [1500, 3000, 6000, 12000, 15000],
+  })  : _maintenant = maintenant ?? DateTime.now,
+        _dossierImpose = dossier;
+
+  final List<int> attentesReseauMs;
+
+  /// Deux morceaux de photo lus à la fois : au-delà, le téléphone chauffe sans aller plus vite.
+  static const int _lecteurs = 2;
+  static const int _requetesMax = 2;
+  static const int _photosEnCoursMax = 2;
+
+  /// Une requête part pleine, ou quand la plus ancienne étiquette attend depuis ce temps.
+  static const int _attenteLotMs = 350;
+
+  /// Une planche attend les textes encore chez l'IA, le temps d'y joindre ceux qu'elle ne saura pas nommer.
+  static const int _attentePlancheMs = 800;
+
+  /// Moins large, une bouteille n'est lisible par personne.
+  static const double _largeurLisiblePx = 60;
+
+  /// De combien une nouvelle photo doit être plus proche pour retenter une étiquette restée illisible.
+  static const double _nettementPlusPres = 1.3;
+  static const int _etiquettesEnAttenteMax = 96;
+  static const int _photosGardees = 24;
+  static const List<double> _recadragesPossibles = [1.12, 1.25];
+
+  static const _uuid = Uuid();
+
+  int _session = 1;
+  bool _fini = false;
+
+  bool _photoEnCours = false;
+  bool _photosSures = true;
+  double _recadrage = 1;
+  int _photosMalPlacees = 0;
+  ui.Rect _cadre = const ui.Rect.fromLTRB(0, 0, 1, 1);
+  final List<_Lecture> _lectures = [];
+  final Map<int, PhotoRayonAr> _photos = {};
+  final Map<int, DateTime> _prisesLe = {};
+
+  int _tuilesEnVol = 0;
+  bool _texteDejaLu = false;
+
+  /// La première lecture de texte d'un téléphone est parfois longue, et certains sont lents : passé ce délai sans la
+  /// moindre étiquette, l'IA regarde la photo à sa place.
+  final Duration patienceTexte;
+  static const _patienceTelephoneLent = Duration(milliseconds: 1500);
+  bool _telephoneLent = false;
+
+  /// La devise du rayon : un prix au symbole mal imprimé ou mal lu est dans celle des autres.
+  String? _devise;
+  int _photosSansVin = 0;
+  final List<_Etiquette> _aReconnaitre = [];
+  bool _reconnait = false;
+  final List<_Etiquette> _fileTexte = [], _fileImage = [];
+  final Set<_Etiquette> _textesEnVol = {};
+  final List<({MotsDuVin mots, String texte, Set<String> grands, BouteilleEnRayon vin})> _lues = [];
+
+  int _requetes = 0;
+  int _echecsReseau = 0;
+  DateTime? _prochainEssai;
+  Object? _arret;
+  bool _reseauLent = false;
+  Timer? _reveil;
+
+  Future<void> _composition = Future.value();
+  ({int id, int largeur, ui.Image image})? _ouverte;
+
+  bool get photoEnCours => _photoEnCours;
+
+  /// On peut prendre une photo : la précédente est faite, et le téléphone n'a pas trop de retard de lecture.
+  bool get pret => !_fini && !_photoEnCours && _lectures.where((l) => !l.texteLu).length < _photosEnCoursMax;
+
+  /// Quelque chose est en train d'être lu.
+  bool get lit =>
+      _photoEnCours ||
+      _requetes > 0 ||
+      _aReconnaitre.isNotEmpty ||
+      _lectures.any((l) => !l.texteLu) ||
+      !sansReseau && (_fileTexte.isNotEmpty || _fileImage.isNotEmpty);
+
+  /// Le téléphone lit une photo, l'IA n'a encore rien reçu.
+  bool get litLeTexte => _lectures.any((l) => !l.texteLu);
+  bool get sansReseau => _echecsReseau > 0;
+  bool get reseauLent => _reseauLent;
+
+  /// Étiquettes qui attendent le retour du réseau.
+  int get nbEnAttente => sansReseau ? _fileTexte.length + _fileImage.length : 0;
+
+  /// Pourquoi l'IA ne répondra plus (limite du jour, accord refusé), ou `null`.
+  Object? get arret => _arret;
+
+  /// La photo sur laquelle un vin a été lu.
+  PhotoRayonAr? photoDe(int zoneId) => _photos[zoneId];
+
+  /// Repart de zéro, pour un autre rayon.
+  void reinitialiser() {
+    _session++;
+    _photoEnCours = false;
+    for (final l in _lectures) {
+      l.patience?.cancel();
+    }
+    _lectures.clear();
+    _devise = null;
+    _aReconnaitre.clear();
+    _fileTexte.clear();
+    _fileImage.clear();
+    _textesEnVol.clear();
+    _lues.clear();
+    _requetes = 0;
+    _photosSansVin = 0;
+    _echecsReseau = 0;
+    _prochainEssai = null;
+    _arret = null;
+    _reveil?.cancel();
+    _fermerImage(null);
+    _photos.clear();
+    _prisesLe.clear();
+    unawaited(_viderDossier());
+  }
+
+  @override
+  void dispose() {
+    reinitialiser();
+    _fini = true;
+    super.dispose();
+  }
+
+  void _prevenir() {
+    if (!_fini) notifyListeners();
+  }
+
+  // ── Prendre une photo ─────────────────────────────────────────────────────────
+
+  /// Prend une photo de ce que montre l'écran, et la lit. [manuelle] : la personne l'a demandé, on retente même ce qui
+  /// était resté illisible.
+  Future<bool> photographier({bool manuelle = false}) async => await _photographier(manuelle: manuelle) != null;
+
+  Future<_Lecture?> _photographier({bool manuelle = false, bool toutDeSuite = false}) async {
+    if (!pret && !(toutDeSuite && !_fini && !_photoEnCours)) return null;
+    final s = _session;
+    _photoEnCours = true;
+    _prevenir();
+    final id = tracker.demarrerCaptureZone(cadre: _cadre);
+    var depuis = _maintenant(), jusqua = depuis;
+    String? chemin;
+    var hd = _photosSures;
+    try {
+      if (hd) {
+        chemin = await moyens.photographier();
+        jusqua = _maintenant();
+      }
+      if (chemin == null && s == _session) {
+        hd = false;
+        final v = await moyens.imageDuViseur();
+        chemin = v?.chemin;
+        depuis = jusqua = v?.vueLe ?? depuis;
+      }
+      if (chemin == null || s != _session) {
+        tracker
+          ..annulerCaptureZone(id)
+          ..patienter(800, maintenant: _maintenant());
+        return null;
+      }
+      final t = await moyens.taille(chemin);
+      final fichier = await _garder(chemin, id);
+      if (s != _session) return null;
+      final photo = PhotoRayonAr(
+        id: id,
+        chemin: fichier,
+        largeur: t.width.round(),
+        hauteur: t.height.round(),
+        ratioVue: tracker.ratio,
+        hauteDefinition: hd,
+      );
+      _cadre = photo.cadreDansLaVue;
+      tracker
+        ..cadrerCapture(id, _cadre)
+        ..patienter(250, maintenant: _maintenant());
+      _photos[id] = photo;
+      _prisesLe[id] = jusqua;
+      _oublierVieillesPhotos();
+      final l = _Lecture(photo, manuelle, depuis, jusqua, _session);
+      _lectures.add(l);
+      l.placee = _placer(l);
+      unawaited(l.placee.then((ok) => ok ? null : _abandonner(l)));
+      l.patience = Timer(_telephoneLent ? _patienceTelephoneLent : patienceTexte, () => unawaited(_impatienter(l)));
+      _pomperTuiles();
+      return l;
+    } catch (e) {
+      AppLogger.info('RAYON_AR', 'Photo non lue : $e');
+      tracker.annulerCaptureZone(id);
+      return null;
+    } finally {
+      if (s == _session) {
+        _photoEnCours = false;
+        _prevenir();
+      }
+    }
+  }
+
+  /// Où, exactement, la photo a été prise : la main bouge entre le geste et le déclenchement.
+  Future<bool> _placer(_Lecture l) async {
+    final t0 = Stopwatch()..start();
+    var ok = false;
+    final photo = l.photo;
+    try {
+      final im = await moyens.ouvrir(l.photo, largeurCible: math.max(360, l.photo.largeur ~/ 8));
+      final w = im.width, h = im.height;
+      final o = await im.toByteData();
+      im.dispose();
+      if (o == null || _perimee(l) || w > h) return false;
+      final rgba = o.buffer.asUint8List();
+      // Le viseur de certains téléphones montre un peu moins que leur photo : on le découvre à la première.
+      for (final r in {if (photo.hauteDefinition) _recadrage, 1.0, if (photo.hauteDefinition) ..._recadragesPossibles}) {
+        final p = photo.recadree(r);
+        if (!tracker.situerCapture(l.id, p.grilleDeLaVue(rgba, w, h), depuis: l.depuis, jusqua: l.jusqua)) continue;
+        ok = true;
+        l.photo = _photos[l.id] = p;
+        if (r != 1) tracker.cadrerCapture(l.id, p.cadreDansLaVue);
+        if (photo.hauteDefinition) _recadrage = r;
+        break;
+      }
+    } catch (e) {
+      AppLogger.info('RAYON_AR', 'Photo impossible à placer : $e');
+    }
+    surEvenement?.call('photo', {
+      'id': l.id,
+      'hd': l.photo.hauteDefinition,
+      'l': l.photo.largeur,
+      'h': l.photo.hauteur,
+      'depuis': l.depuis.millisecondsSinceEpoch,
+      'jusqua': l.jusqua.millisecondsSinceEpoch,
+      'placee': ok,
+      'recadrage': l.photo.recadrageVue,
+      'ms': t0.elapsedMilliseconds,
+    }, fichier: l.photo.chemin);
+    return ok;
+  }
+
+  /// Une photo qu'on ne sait pas placer poserait ses bulles sur les bouteilles d'à côté.
+  void _abandonner(_Lecture l) {
+    if (_perimee(l)) return;
+    // Deux fois de suite, c'est que les photos de cet appareil ne montrent pas ce que montre son viseur.
+    if (l.photo.hauteDefinition && ++_photosMalPlacees >= 2) {
+      _photosSures = false;
+      AppLogger.info('RAYON_AR', 'Photos introuvables dans le viseur : la Loupe lira le viseur');
+    }
+    l.fermee = true;
+    l.patience?.cancel();
+    _lectures.remove(l);
+    _supprimer(l.id);
+    tracker
+      ..annulerCaptureZone(l.id)
+      ..patienter(500, maintenant: _maintenant());
+    _prevenir();
+  }
+
+  bool _perimee(_Lecture l) => _fini || l.session != _session || l.fermee;
+
+  // ── Le texte, par morceaux ────────────────────────────────────────────────────
+
+  void _pomperTuiles() {
+    while (_tuilesEnVol < _lecteurs) {
+      final t = _prochaineTuile();
+      if (t == null) return;
+      _tuilesEnVol++;
+      t.$1.demandees.add(t.$2);
+      unawaited(_lireTuile(t.$1, t.$2).whenComplete(() {
+        _tuilesEnVol--;
+        _pomperTuiles();
+      }));
+    }
+  }
+
+  /// Le morceau le plus proche de ce que la personne regarde en ce moment, toutes photos confondues.
+  (_Lecture, int)? _prochaineTuile() {
+    (_Lecture, int)? best;
+    var loin = double.infinity;
+    for (final l in _lectures.reversed) {
+      for (var i = 0; i < l.tuiles.length; i++) {
+        if (l.confiee || l.demandees.contains(i)) continue;
+        final d = _distance(l.id, l.photo.versVue(l.tuiles[i].center), sinon: 4 + i / 100);
+        if (d < loin - 1e-6) {
+          loin = d;
+          best = (l, i);
+        }
+      }
+    }
+    return best;
+  }
+
+  double _distance(int photo, ui.Offset dansLaVue, {double sinon = 9}) {
+    final p = tracker.aLEcran(photo, dansLaVue);
+    return p == null ? sinon : math.sqrt(math.pow(p.dx - 0.5, 2) + math.pow((p.dy - 0.5) * tracker.ratio, 2));
+  }
+
+  Future<void> _lireTuile(_Lecture l, int i) async {
+    final t = Stopwatch()..start();
+    var lignes = const <LigneOcrAr>[];
+    try {
+      lignes = await moyens.lireTuile(l.photo.chemin!, l.tuiles[i]);
+    } catch (e) {
+      AppLogger.info('RAYON_AR', 'Morceau de photo illisible : $e');
+    }
+    if (t.elapsed < _patienceTelephoneLent) _telephoneLent = false;
+    if (_perimee(l)) return;
+    _texteDejaLu = _texteDejaLu || lignes.isNotEmpty;
+    surEvenement?.call('texte', {
+      'id': l.id,
+      'tuile': i,
+      'ms': t.elapsedMilliseconds,
+      'lignes': [
+        for (final x in lignes) [x.texte, _r(x.xmin), _r(x.ymin), _r(x.xmax), _r(x.ymax)],
+      ],
+    });
+    if (!await l.placee || _perimee(l) || l.confiee) return;
+    l.faites.add(i);
+    l.lignes.addAll(lignes);
+    _ranger(l);
+  }
+
+  static double _r(double v) => (v * 10000).round() / 10000;
+
+  /// Les étiquettes entières d'une photo, à mesure que ses morceaux arrivent.
+  void _ranger(_Lecture l) {
+    final fini = l.faites.length == l.tuiles.length;
+    for (final v in AgencementRayon.ranger(l.lignes, l.photo)) {
+      if (!fini && (v.muette || !_entiere(l, v)) || _coupee(v)) continue;
+      final deja = l.etiquettes.where((e) => e.memeQue(v)).firstOrNull;
+      if (deja != null) {
+        if (fini) _preciser(deja, v);
+        continue;
+      }
+      final e = _Etiquette(l, v);
+      _apprendreDevise(e.colonne.deviseLue);
+      l.etiquettes.add(e);
+      _aReconnaitre.add(e);
+    }
+    if (fini) {
+      l
+        ..toutesTrouvees = true
+        ..texteMs = _maintenant().difference(l.jusqua).inMilliseconds;
+    }
+    unawaited(_reconnaitreSuite());
+  }
+
+  void _apprendreDevise(String? d) {
+    if (d == null || _devise != null) return;
+    _devise = d;
+    surDevise?.call(d);
+  }
+
+  /// Le téléphone met trop longtemps : l'IA regarde la photo à sa place, et il passe à la suivante.
+  Future<void> _impatienter(_Lecture l) async {
+    bool inutile() =>
+        _perimee(l) || l.toutesTrouvees || l.etiquettes.isNotEmpty || sansReseau || _arret != null || _photosSansVin >= 2;
+    if (inutile() || !await l.placee || inutile()) return;
+    _telephoneLent = true;
+    l
+      ..confiee = true
+      ..toutesTrouvees = true
+      ..texteLu = true;
+    unawaited(_lirePhotoEntiere(l));
+  }
+
+  /// Une étiquette coupée par le bord d'un morceau pas encore lu serait mal comprise.
+  static bool _entiere(_Lecture l, EtiquetteVue v) {
+    final k = l.photo.largeur / l.photo.hauteur, w = v.cadre.width;
+    final z = ui.Rect.fromLTRB(
+      math.max(0, v.cadre.left - 0.15 * w),
+      math.max(0, v.cadre.top - 0.3 * w * k),
+      math.min(1, v.cadre.right + 0.15 * w),
+      math.min(1, v.cadre.bottom + 1.2 * w * k),
+    );
+    bool dedans(ui.Rect t) => t.left <= z.left && t.top <= z.top && t.right >= z.right && t.bottom >= z.bottom;
+    return l.faites.any((i) => dedans(l.tuiles[i])) ||
+        l.tuiles.indexed.every((t) => l.faites.contains(t.$1) || !t.$2.overlaps(z));
+  }
+
+  /// Au bord de la photo, il manque la moitié du nom : la photo suivante la montrera entière.
+  static bool _coupee(EtiquetteVue v) => v.cadre.width < 0.6 && (v.cadre.left < 0.006 || v.cadre.right > 0.994);
+
+  /// Un prix, ou une bouteille de plus, trouvés après coup.
+  void _preciser(_Etiquette e, EtiquetteVue v) {
+    e.revoir(v);
+    _apprendreDevise(e.colonne.deviseLue);
+    if (e.vinId case final id?) tracker.completer(id, (b) => _surLEtiquette(b, e, seulementCeQuiManque: true));
+  }
+
+  // ── Une étiquette ─────────────────────────────────────────────────────────────
+
+  /// Une à la fois, en laissant l'écran respirer entre deux.
+  Future<void> _reconnaitreSuite() async {
+    if (_reconnait) return;
+    _reconnait = true;
+    try {
+      while (_aReconnaitre.isNotEmpty && !_fini) {
+        final e = _laPlusProche(_aReconnaitre);
+        _aReconnaitre.remove(e);
+        if (!_perimee(e.lecture)) _aiguiller(e);
+        await Future<void>.delayed(Duration.zero);
+      }
+    } finally {
+      _reconnait = false;
+    }
+    for (final l in [..._lectures]) {
+      if (l.toutesTrouvees && !l.texteLu) {
+        l.texteLu = true;
+        // Un téléphone qui n'a encore lu aucun mot ne sait peut-être pas lire : l'IA regarde à sa place. Si elle non
+        // plus n'a rien vu sur deux photos, c'est un mur, et rien ne sert d'en envoyer d'autres.
+        final muet = l.lignes.isEmpty && !_texteDejaLu && _photosSansVin < 2;
+        if (l.etiquettes.isEmpty && (l.manuelle || muet)) unawaited(_lirePhotoEntiere(l));
+      }
+      _fermer(l);
+    }
+    _pomperLots();
+    _pomperTuiles();
+    _prevenir();
+  }
+
+  _Etiquette _laPlusProche(List<_Etiquette> l) => _parDistance(l).first;
+
+  List<_Etiquette> _parDistance(Iterable<_Etiquette> l) {
+    final d = {for (final e in l) e: _distance(e.lecture.id, e.centre)};
+    return d.keys.toList()..sort((a, b) => d[a]!.compareTo(d[b]!));
+  }
+
+  void _aiguiller(_Etiquette e) {
+    final l = e.lecture;
+    if (tracker.vinA(l.id, e.centre) case final connu?) {
+      l.connues++;
+      e.vinId = connu.bouteille.vin.id;
+      tracker.completer(e.vinId!, (b) => _surLEtiquette(b, e, seulementCeQuiManque: true));
+      return;
+    }
+    final m = tracker.marqueA(l.id, e.centre, e.boite.largeur);
+    if (m != null && (m.enLecture || m.plusPres < _nettementPlusPres && !l.manuelle)) {
+      l.connues++;
+      return;
+    }
+    if (!e.vue.muette) {
+      final b = moyens.reconnaitre(e.colonne) ?? _dejaLue(e);
+      if (b != null) {
+        l.reconnues++;
+        _poser(e, b, parLeTelephone: true);
+        return;
+      }
+    }
+    if (e.vue.bouteille.width * l.photo.largeur < _largeurLisiblePx) {
+      _sansReponse(e);
+      return;
+    }
+    tracker.marquerALire(l.id, [(boite: e.boite, etiquette: e.centre)]);
+    l.enAttente++;
+    e.enFileDepuis = _maintenant();
+    (!e.vue.muette && MoteurReconnaissanceLocaleAr.texteAssezRiche(e.vue.texte) ? _fileTexte : _fileImage).add(e);
+    if (_arret != null || sansReseau) _enAttendant(e);
+  }
+
+  /// Le même vin, déjà lu plus loin dans ce rayon : inutile de le redemander.
+  BouteilleEnRayon? _dejaLue(_Etiquette e) {
+    final n = NomSurEtiquette(e.vue.texte, lignes: e.vue.lignes);
+    if (n.mots.propres.length < 2 || n.grands.isEmpty) return null;
+    bool memes(Set<String> a, Set<String> b) =>
+        a.every((x) => b.any((y) => x == y || x.length >= 5 && IdentiteBouteilleAr.distanceEditionAuPlus1(x, y)));
+    for (final x in _lues) {
+      if (x.mots.rapport(n.mots) != RapportDeNoms.semblables) continue;
+      if (!memes(x.grands, n.grands) || !memes(n.grands, x.grands)) continue;
+      if (MoteurReconnaissanceLocaleAr.similariteTrigrammes(x.texte, n.texte) < 0.72) continue;
+      return x.vin.copyWith(vin: x.vin.vin.copyWith(id: _uuid.v4()));
+    }
+    return null;
+  }
+
+  /// Ce que dit cette étiquette-ci : son année, son prix, le nombre de bouteilles. Le prix du rail est lu juste sous
+  /// la bouteille ; l'IA, elle, a pu voir celui d'à côté.
+  BouteilleEnRayon _surLEtiquette(BouteilleEnRayon b, _Etiquette e, {bool seulementCeQuiManque = false}) {
+    final c = e.colonne;
+    final ancien = b.vin.bottlePrice, lu = c.prixLu;
+    final incroyable = ancien != null && lu != null && (ancien / lu > 5 || lu / ancien > 5);
+    final prix = lu == null || incroyable || seulementCeQuiManque && ancien != null ? ancien : lu;
+    return b.copyWith(
+      vin: b.vin.copyWith(
+        bottlePrice: prix,
+        vintage: seulementCeQuiManque ? b.vin.vintage ?? c.millesime : c.millesime ?? b.vin.vintage,
+        devise: b.vin.devise ?? c.deviseLue ?? _devise,
+      ),
+      boite: seulementCeQuiManque ? null : e.boite,
+      prixBarre: b.prixBarre ?? (prix == lu ? c.prixBarreLu : null),
+      mentionPromo: b.mentionPromo ?? c.mentionPromoLue,
+      promoLot: b.promoLot ?? c.promoLotLu,
+      nbFacings: math.max(b.nbFacings, e.vue.nbFacings),
+    );
+  }
+
+  void _poser(_Etiquette e, BouteilleEnRayon brut, {required bool parLeTelephone, bool provisoire = false}) {
+    final l = e.lecture;
+    final b = moyens.enrichir(_surLEtiquette(brut, e));
+    final premier = l.vins == 0;
+    provisoire ? l.provisoires++ : l.vins++;
+    l.premiereMs ??= _maintenant().difference(l.depuis).inMilliseconds;
+    // La réponse de l'IA prend la place de ce que l'application savait seule.
+    final secours = e.vinId;
+    e.vinId = b.vin.id;
+    if (secours == null || !tracker.remplacerBouteilleAncre(secours, b, depuisCache: parLeTelephone)) {
+      tracker.integrerVinEnFlux(l.id, b, etiquette: e.centre, depuisCache: parLeTelephone);
+    }
+    if (!parLeTelephone) l.sus.add(b);
+    surVin?.call(b, premier: premier);
+    surEvenement?.call('vin', {
+      'id': l.id,
+      'n': b.vin.name,
+      'p': b.vin.producer,
+      'pr': b.vin.bottlePrice,
+      'm': b.vin.vintage,
+      'c': [_r(e.centre.dx), _r(e.centre.dy)],
+      'par': provisoire ? 'secours' : parLeTelephone ? 'telephone' : 'ia',
+      'ms': _maintenant().difference(l.depuis).inMilliseconds,
+    });
+    _prevenir();
+  }
+
+  /// Personne n'a su la lire : une marque creuse, à regarder de plus près.
+  void _sansReponse(_Etiquette e) {
+    e.lecture.creuses++;
+    tracker.marquerALire(e.lecture.id, [(boite: e.boite, etiquette: e.centre)], enLecture: false);
+  }
+
+  /// L'IA ne peut pas répondre maintenant : ce que l'application sait seule, en attendant.
+  void _enAttendant(_Etiquette e) {
+    if (e.vinId != null || e.vue.muette) return;
+    final b = moyens.reconnaitreSansReseau(e.colonne);
+    if (b != null) _poser(e, b, parLeTelephone: true, provisoire: true);
+  }
+
+  // ── Demander à l'IA ───────────────────────────────────────────────────────────
+
+  void _pomperLots() {
+    if (_fini) return;
+    if (_arret != null) {
+      for (final e in [..._fileTexte, ..._fileImage]) {
+        _enAttendant(e);
+        if (e.vinId == null) _sansReponse(e);
+        _repondu(e);
+      }
+      _fileTexte.clear();
+      _fileImage.clear();
+      return;
+    }
+    while (_fileTexte.length + _fileImage.length > _etiquettesEnAttenteMax) {
+      final e = (_fileImage.isEmpty ? _fileTexte : _fileImage).removeAt(0);
+      if (e.vinId == null) _sansReponse(e);
+      _repondu(e);
+    }
+    while (_requetes < (sansReseau ? 1 : _requetesMax)) {
+      final t = _maintenant();
+      if (_prochainEssai case final quand? when t.isBefore(quand)) {
+        _reveiller(quand.difference(t));
+        return;
+      }
+      final texte = _lot(_fileTexte, RayonScanService.maxEtiquettesParTexte, t);
+      if (texte != null) {
+        unawaited(_demander(texte, _demanderTexte));
+        continue;
+      }
+      final image = _lotImage(t);
+      if (image == null) return;
+      unawaited(_demander(image, _demanderImage));
+    }
+  }
+
+  void _reveiller(Duration d) {
+    _reveil?.cancel();
+    _reveil = Timer(d + const Duration(milliseconds: 5), _pomperLots);
+  }
+
+  /// Les [max] étiquettes les plus proches de ce qu'on regarde, dès que le lot est plein ou n'a plus rien à attendre.
+  List<_Etiquette>? _lot(List<_Etiquette> file, int max, DateTime t) {
+    if (file.isEmpty) return null;
+    if (file.length < max && (_aReconnaitre.isNotEmpty || _lectures.any((l) => !l.texteLu))) {
+      final attend = t.difference(file.map((e) => e.enFileDepuis).reduce((a, b) => a.isBefore(b) ? a : b)).inMilliseconds;
+      if (attend < _attenteLotMs) {
+        _reveiller(Duration(milliseconds: _attenteLotMs - attend));
+        return null;
+      }
+    }
+    final lot = _parDistance(file).take(max).toList();
+    file.removeWhere(lot.contains);
+    return lot;
+  }
+
+  /// Une planche se découpe dans une seule photo.
+  List<_Etiquette>? _lotImage(DateTime t) {
+    if (_fileImage.isEmpty) return null;
+    final l = _laPlusProche(_fileImage).lecture;
+    final deLaPhoto = [for (final e in _fileImage) if (e.lecture == l) e];
+    final max = _reseauLent ? PlancheEtiquettes.maxEtiquettesReseauLent : PlancheEtiquettes.maxEtiquettes;
+    if (deLaPhoto.length < max && _textesEnVol.any((e) => e.lecture == l)) {
+      final attend = t.difference(deLaPhoto.map((e) => e.enFileDepuis).reduce((a, b) => a.isAfter(b) ? a : b));
+      final reste = _attentePlancheMs - attend.inMilliseconds;
+      if (reste > 0) {
+        _reveiller(Duration(milliseconds: reste));
+        return null;
+      }
+    }
+    final lot = _lot(deLaPhoto, max, t);
+    if (lot != null) _fileImage.removeWhere(lot.contains);
+    return lot;
+  }
+
+  Future<void> _demander(List<_Etiquette> lot, Future<void> Function(List<_Etiquette>) comment) async {
+    final s = _session;
+    _requetes++;
+    _prevenir();
+    try {
+      await comment(lot);
+      if (s != _session || _fini) return;
+      _echecsReseau = 0;
+      _prochainEssai = null;
+    } catch (e) {
+      if (s != _session || _fini) return;
+      final restent = [for (final x in lot) if (!x.repondue) x];
+      if (e is LimiteIaAtteinte || e is ErreurDite && e.phrase == AccordIa.refus) {
+        AppLogger.warning('RAYON_AR', 'L’IA ne répondra plus aujourd’hui : $e');
+        _fileImage.addAll(restent);
+        if (_arret == null) {
+          _arret = e;
+          surArret?.call(e);
+        }
+      } else {
+        _reseauAbsent(restent, e);
+      }
+    } finally {
+      if (s == _session) {
+        _requetes--;
+        for (final l in {for (final e in lot) e.lecture}) {
+          _fermer(l);
+        }
+        _pomperLots();
+        _prevenir();
+      }
+    }
+  }
+
+  /// Pas de réponse : les étiquettes gardent leur place dans la file, et on réessaie de moins en moins souvent.
+  void _reseauAbsent(List<_Etiquette> restent, Object e) {
+    AppLogger.info('RAYON_AR', 'Lecture remise à plus tard (${restent.length} étiquettes) : $e');
+    surEvenement?.call('reseau', {'erreur': '$e', 'n': restent.length});
+    final attente = attentesReseauMs[math.min(_echecsReseau, attentesReseauMs.length - 1)];
+    _echecsReseau++;
+    _reseauLent = true;
+    _prochainEssai = _maintenant().add(Duration(milliseconds: attente));
+    for (final x in restent) {
+      // Une même demande qui échoue sans cesse, c'est elle qui ne va pas : elle ne bloquera pas les suivantes.
+      if (++x.echecs >= 5) {
+        if (x.vinId == null) _sansReponse(x);
+        _repondu(x);
+        continue;
+      }
+      (x.parImage ? _fileImage : _fileTexte).add(x);
+      _enAttendant(x);
+    }
+  }
+
+  void _duree(int ms) => _reseauLent = ms >= 5500 || _reseauLent && ms >= 4500;
+
+  void _repondu(_Etiquette e) {
+    if (e.repondue) return;
+    e.repondue = true;
+    e.lecture.enAttente--;
+    _fermer(e.lecture);
+  }
+
+  Future<void> _demanderTexte(List<_Etiquette> lot) async {
+    surEvenement?.call('demande', {'voie': 'texte', 'ids': [for (final e in lot) e.lecture.id], 'n': lot.length});
+    _textesEnVol.addAll(lot);
+    final LectureParTexte r;
+    try {
+      r = await moyens.lireTextes([for (final (i, e) in lot.indexed) (index: i, colonne: e.colonne)]);
+    } finally {
+      _textesEnVol.removeAll(lot);
+    }
+    if (lot.every((e) => _perimee(e.lecture))) return;
+    _duree(r.dureeMs);
+    _apprendreDevise(r.devise);
+    for (final (i, e) in lot.indexed) {
+      if (_perimee(e.lecture)) continue;
+      final b = r.parIndice[i];
+      if (b != null && IdentiteBouteilleAr.estFiable(b)) {
+        _reponse(e, b);
+      } else {
+        // Le texte ne suffisait pas : l'image tranchera.
+        e
+          ..parImage = true
+          ..enFileDepuis = _maintenant();
+        _fileImage.add(e);
+      }
+    }
+    surEvenement?.call('reponse', {'voie': 'texte', 'ms': r.dureeMs, 'vins': r.parIndice.length, 'n': lot.length});
+  }
+
+  void _reponse(_Etiquette e, BouteilleEnRayon b) {
+    final juste = moyens.corriger(b, e.vue.lignes);
+    if (!e.vue.muette) {
+      final n = NomSurEtiquette(e.vue.texte, lignes: e.vue.lignes);
+      _lues.add((mots: n.mots, texte: n.texte, grands: n.grands, vin: juste));
+      if (_lues.length > 200) _lues.removeAt(0);
+    }
+    _poser(e, juste, parLeTelephone: false);
+    _repondu(e);
+  }
+
+  Future<void> _demanderImage(List<_Etiquette> lot) async {
+    final planche = await _composer(lot);
+    if (_perimee(lot.first.lecture)) return;
+    if (planche == null) {
+      for (final e in lot) {
+        if (e.vinId == null) _sansReponse(e);
+        _repondu(e);
+      }
+      return;
+    }
+    surEvenement?.call(
+      'demande',
+      {'voie': 'image', 'ids': [lot.first.lecture.id], 'n': lot.length, 'octets': planche.jpeg.length},
+      jpeg: planche.jpeg,
+    );
+    final confirmees = <int>{};
+    var ecartees = 0, dureeMs = 0;
+    await for (final evt in moyens.lireImage(planche.jpeg)) {
+      if (_perimee(lot.first.lecture)) return;
+      dureeMs = evt.dureeMs;
+      _apprendreDevise(evt.devise);
+      if (evt.enrichissementCollectif case final c?) tracker.appliquerEnrichissementCollectif(c);
+      final b = evt.bouteille;
+      if (b == null) continue;
+      final i = _etiquetteDe(b, lot, planche, confirmees);
+      if (i == null) {
+        ecartees++;
+        continue;
+      }
+      if (_ecrit(lot[i], b)) confirmees.add(i);
+      _reponse(lot[i], b);
+    }
+    _duree(dureeMs);
+    surEvenement?.call('reponse', {
+      'voie': 'image',
+      'ms': dureeMs,
+      'vins': lot.where((e) => e.repondue).length,
+      'n': lot.length,
+      'ecartees': ecartees,
+    });
+    for (final e in lot) {
+      if (e.repondue) continue;
+      if (e.vinId == null) _sansReponse(e);
+      _repondu(e);
+    }
+  }
+
+  bool _ecrit(_Etiquette e, BouteilleEnRayon b) =>
+      !e.vue.muette &&
+      MoteurReconnaissanceLocaleAr.texteConfirme(e.colonne,
+          nom: b.vin.name, producteur: b.vin.producer, couleur: b.vin.wineType);
+
+  /// De quelle étiquette de la planche parle cette réponse ? Celle où tombe son cadre, sauf si ce qui est écrit dessus
+  /// la dément ; alors celle dont le texte la confirme, ou aucune.
+  int? _etiquetteDe(BouteilleEnRayon b, List<_Etiquette> lot, PlancheEtiquettes planche, Set<int> confirmees) {
+    if (!IdentiteBouteilleAr.estFiable(b)) return null;
+    final i = planche.caseDe(b.boite);
+    if (i != null &&
+        !confirmees.contains(i) &&
+        (!lot[i].repondue || _ecrit(lot[i], b)) &&
+        !MoteurReconnaissanceLocaleAr.texteDement(lot[i].colonne, nom: b.vin.name, producteur: b.vin.producer)) {
+      return i;
+    }
+    for (var j = 0; j < lot.length; j++) {
+      if (j != i && !confirmees.contains(j) && _ecrit(lot[j], b)) return j;
+    }
+    return null;
+  }
+
+  /// Rien de lisible pour le téléphone : l'IA regarde la photo entière, comme on regarderait le rayon.
+  Future<void> _lirePhotoEntiere(_Lecture l) async {
+    final s = _session;
+    l.enAttente++;
+    _requetes++;
+    _prevenir();
+    var masques = const <BoiteBouteille>[];
+    try {
+      final im = await moyens.ouvrir(l.photo, largeurCible: math.min(l.photo.largeur, 1600));
+      final Uint8List? jpeg;
+      try {
+        jpeg = await PlancheEtiquettes.reduire(im, cadre: l.photo.cadreDeLaVue);
+      } finally {
+        im.dispose();
+      }
+      if (jpeg == null || _perimee(l)) return;
+      surEvenement?.call('demande', {'voie': 'entiere', 'ids': [l.id], 'octets': jpeg.length}, jpeg: jpeg);
+      await for (final evt in moyens.lireImage(jpeg)) {
+        if (_perimee(l)) return;
+        if (evt.termine) masques = evt.masques;
+        _apprendreDevise(evt.devise);
+        final b = evt.bouteille;
+        if (b?.boite == null || !IdentiteBouteilleAr.estFiable(b!)) continue;
+        final complet = moyens.enrichir(b);
+        final premier = l.vins++ == 0;
+        l.premiereMs ??= _maintenant().difference(l.depuis).inMilliseconds;
+        l.sus.add(complet);
+        tracker.integrerVinEnFlux(l.id, complet);
+        surVin?.call(complet, premier: premier);
+        _prevenir();
+      }
+      _echecsReseau = 0;
+      _photosSansVin = l.vins == 0 && masques.isEmpty ? _photosSansVin + 1 : 0;
+    } catch (e) {
+      if (_perimee(l)) return;
+      if (e is LimiteIaAtteinte || e is ErreurDite && e.phrase == AccordIa.refus) {
+        if (_arret == null) {
+          _arret = e;
+          surArret?.call(e);
+        }
+      } else {
+        AppLogger.info('RAYON_AR', 'Photo entière non lue : $e');
+      }
+    } finally {
+      if (s == _session) _requetes--;
+      if (!_perimee(l)) {
+        l
+          ..masques = masques
+          ..creuses = masques.length
+          ..enAttente = l.enAttente - 1;
+        _fermer(l);
+        _pomperLots();
+      }
+      _prevenir();
+    }
+  }
+
+  // ── La photo en pleine définition ─────────────────────────────────────────────
+
+  Future<PlancheEtiquettes?> _composer(List<_Etiquette> lot) {
+    final photo = lot.first.lecture.photo;
+    final p = _composition.then((_) async {
+      if (_perimee(lot.first.lecture)) return null;
+      try {
+        return await PlancheEtiquettes.composer(
+          await _image(photo, [for (final e in lot) e.vue.bouteille.width * photo.largeur].reduce(math.min)),
+          [for (final e in lot) e.vue.aMontrer(photo.largeur / photo.hauteur)],
+          qualite: _reseauLent ? 65 : 76,
+        );
+      } catch (e) {
+        AppLogger.info('RAYON_AR', 'Planche d’étiquettes impossible : $e');
+        return null;
+      }
+    });
+    _composition = p.then((_) {});
+    return p;
+  }
+
+  /// Douze millions de points tiennent 50 Mo : une seule photo ouverte à la fois, et réduite quand les étiquettes sont
+  /// assez grandes.
+  Future<ui.Image> _image(PhotoRayonAr photo, double bouteillePx) async {
+    final largeur = bouteillePx >= 800 ? photo.largeur ~/ 2 : photo.largeur;
+    final o = _ouverte;
+    if (o != null && o.id == photo.id && o.largeur >= largeur) return o.image;
+    o?.image.dispose();
+    _ouverte = null;
+    final im = await moyens.ouvrir(photo, largeurCible: largeur);
+    _ouverte = (id: photo.id, largeur: largeur, image: im);
+    return im;
+  }
+
+  void _fermerImage(int? id) {
+    _composition = _composition.then((_) {
+      if (_ouverte != null && (id == null || _ouverte!.id == id)) {
+        _ouverte!.image.dispose();
+        _ouverte = null;
+      }
+    });
+  }
+
+  // ── Fin d'une photo ───────────────────────────────────────────────────────────
+
+  void _fermer(_Lecture l) {
+    if (l.fermee || !l.texteLu || l.enAttente > 0 || _perimee(l)) return;
+    l.fermee = true;
+    l.patience?.cancel();
+    _lectures.remove(l);
+    if (l.photo.hauteDefinition && l.etiquettes.isNotEmpty) _photosMalPlacees = 0;
+    tracker.finaliserCaptureFlux(
+      l.id,
+      masques: l.masques,
+      nbVinsRecus: l.vins + l.connues + l.creuses + l.provisoires,
+      maintenant: _maintenant(),
+    );
+    _fermerImage(l.id);
+    AppLogger.info(
+      'RAYON_AR',
+      'Photo ${l.id} (${l.photo.largeur}×${l.photo.hauteur}${l.photo.hauteDefinition ? '' : ', viseur'}, '
+          '${l.jusqua.difference(l.depuis).inMilliseconds} ms) : ${l.lignes.length} lignes en ${l.texteMs} ms, '
+          '${l.etiquettes.length} étiquettes, ${l.connues} déjà vues, ${l.reconnues} reconnues sur le téléphone, '
+          '${l.vins - l.reconnues} par l’IA, ${l.creuses} illisibles • 1re bulle ${l.premiereMs ?? '-'} ms • '
+          'tout en ${_maintenant().difference(l.depuis).inMilliseconds} ms',
+    );
+    surEvenement?.call('lue', {
+      'id': l.id,
+      'lignes': l.lignes.length,
+      'texteMs': l.texteMs,
+      'etiquettes': l.etiquettes.length,
+      'connues': l.connues,
+      'reconnues': l.reconnues,
+      'ia': l.vins - l.reconnues,
+      'creuses': l.creuses,
+      'premiereMs': l.premiereMs,
+      'ms': _maintenant().difference(l.depuis).inMilliseconds,
+    });
+    if (l.sus.isNotEmpty) surPhotoLue?.call(l.sus);
+  }
+
+  /// Attend que ce qui est en train d'être lu le soit, au plus [max].
+  Future<void> attendre(Duration max) async {
+    if (!lit) return;
+    final fini = Completer<void>();
+    void voir() {
+      if (!lit && !fini.isCompleted) fini.complete();
+    }
+
+    addListener(voir);
+    final t = Timer(max, () {
+      if (!fini.isCompleted) fini.complete();
+    });
+    await fini.future;
+    t.cancel();
+    if (!_fini) removeListener(voir);
+  }
+
+  /// Ce qu'on garde en figeant [photo] : les vins qu'elle montre, chacun à sa place dessus, puis ceux lus ailleurs dans
+  /// le rayon, sans place.
+  List<BouteilleEnRayon> vinsFiges(PhotoRayonAr? photo) {
+    final dessus = <String, BouteilleEnRayon>{};
+    for (final a in photo == null ? const <AncreBouteilleAr>[] : tracker.vinsSur(photo.id)) {
+      final c = photo!.versPhoto(a.centreEtiquette);
+      if (c.dx < 0.01 || c.dx > 0.99 || c.dy < 0.01 || c.dy > 0.99) continue;
+      final boite = photo.boiteVersPhoto(BoiteBouteille(ymin: a.ymin, xmin: a.xmin, ymax: a.ymax, xmax: a.xmax));
+      dessus[a.bouteille.vin.id] = a.bouteille.copyWith(photoIndex: 0, boite: boite);
+    }
+    return [
+      ...dessus.values,
+      for (final a in tracker.ancres)
+        if (!dessus.containsKey(a.bouteille.vin.id)) a.bouteille.copyWith(photoIndex: 0, effacerBoite: true),
+    ];
+  }
+
+  /// La photo à figer : la dernière si elle montre encore ce que montre l'écran, sinon une nouvelle.
+  Future<PhotoRayonAr?> photoAFiger() async {
+    for (var i = 0; _photoEnCours && i < 40; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    for (final id in _photos.keys.toList().reversed) {
+      final age = _maintenant().difference(_prisesLe[id]!).inMilliseconds;
+      final p = tracker.aLEcran(id, const ui.Offset(0.5, 0.5));
+      final l = _lectures.where((l) => l.id == id).firstOrNull;
+      if (age > 4000 || p == null || (p.dx - 0.5).abs() > 0.08 || (p.dy - 0.5).abs() > 0.06) continue;
+      if (l == null || await l.placee) return _photos[id];
+    }
+    final l = await _photographier(toutDeSuite: true);
+    if (l != null && await l.placee) return l.photo;
+    // Mieux vaut la dernière photo de ce rayon que pas de photo.
+    for (final id in _photos.keys.toList().reversed) {
+      final l = _lectures.where((l) => l.id == id).firstOrNull;
+      if (l == null || await l.placee) return _photos[id];
+    }
+    return null;
+  }
+
+  // ── Les fichiers ──────────────────────────────────────────────────────────────
+
+  Directory get _dossier => _dossierImpose ?? Directory('${Directory.systemTemp.path}/chatmelier_ar');
+
+  Future<String> _garder(String chemin, int id) async {
+    try {
+      final d = await _dossier.create(recursive: true);
+      final cible = '${d.path}/${_session}_$id.jpg';
+      return (await File(chemin).rename(cible)).path;
+    } catch (_) {
+      return chemin;
+    }
+  }
+
+  void _oublierVieillesPhotos() {
+    if (_photos.length <= _photosGardees) return;
+    final utiles = {for (final a in tracker.ancres) a.zoneId, for (final l in _lectures) l.id};
+    _supprimer(_photos.keys.firstWhere((i) => !utiles.contains(i), orElse: () => _photos.keys.first));
+  }
+
+  void _supprimer(int id) {
+    final p = _photos.remove(id);
+    _prisesLe.remove(id);
+    if (p?.chemin case final c?) unawaited(File(c).delete().then((_) {}, onError: (_) {}));
+  }
+
+  Future<void> _viderDossier() async {
+    try {
+      if (await _dossier.exists()) await _dossier.delete(recursive: true);
+    } catch (_) {
+      // Le système videra ce dossier temporaire lui-même.
+    }
+  }
+}
+
+/// Une photo en train d'être lue.
+class _Lecture {
+  PhotoRayonAr photo;
+  final bool manuelle;
+  final DateTime depuis, jusqua;
+  final int session;
+  final List<ui.Rect> tuiles;
+  late Future<bool> placee;
+
+  final Set<int> demandees = {}, faites = {};
+  final List<LigneOcrAr> lignes = [];
+  final List<_Etiquette> etiquettes = [];
+  final List<BouteilleEnRayon> sus = [];
+  List<BoiteBouteille> masques = const [];
+  bool toutesTrouvees = false, texteLu = false, fermee = false;
+
+  /// Le téléphone était trop lent : l'IA lit la photo entière.
+  bool confiee = false;
+  Timer? patience;
+  int enAttente = 0, vins = 0, connues = 0, reconnues = 0, creuses = 0, provisoires = 0;
+  int? texteMs, premiereMs;
+
+  _Lecture(this.photo, this.manuelle, this.depuis, this.jusqua, this.session) : tuiles = photo.tuiles();
+
+  int get id => photo.id;
+}
+
+class _Etiquette {
+  final _Lecture lecture;
+  EtiquetteVue vue;
+  ColonneOcrBouteille colonne;
+
+  /// Sa place dans la vue de la photo.
+  final ui.Offset centre;
+  final BoiteBouteille boite;
+
+  /// La bulle posée pour elle.
+  String? vinId;
+  bool parImage;
+  bool repondue = false;
+  int echecs = 0;
+  DateTime enFileDepuis = DateTime.fromMillisecondsSinceEpoch(0);
+
+  _Etiquette(this.lecture, this.vue)
+      : colonne = vue.versColonne(lecture.photo),
+        centre = vue.centreDansLaVue(lecture.photo),
+        boite = vue.boiteDansLaVue(lecture.photo),
+        parImage = vue.muette || !MoteurReconnaissanceLocaleAr.texteAssezRiche(vue.texte);
+
+  void revoir(EtiquetteVue v) {
+    vue = v;
+    colonne = v.versColonne(lecture.photo);
+  }
+
+  bool memeQue(EtiquetteVue v) {
+    final w = math.max(vue.cadre.width, v.cadre.width), k = lecture.photo.largeur / lecture.photo.hauteur;
+    final d = vue.cadre.center - v.cadre.center;
+    return d.dx.abs() < 0.4 * w && d.dy.abs() < 0.6 * w * k;
+  }
+}

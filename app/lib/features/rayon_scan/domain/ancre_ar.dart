@@ -1,6 +1,5 @@
 import 'dart:ui' show Offset, Rect;
 
-import 'detecteur_contours_bouteilles.dart';
 import 'rayon_scanne.dart';
 
 /// Projection géométrique exacte entre les coordonnées normalisées `[0..1]` de l'image caméra
@@ -61,9 +60,12 @@ class ProjectionPreviewAr {
         offsetY + ymax * hauteurRendue,
       );
 
-  bool pointVisible(Offset norm, double largeurEcran, double hauteurEcran) {
+  bool pointVisible(Offset norm, double largeurEcran, double hauteurEcran, {double marge = 0}) {
     final p = point(norm);
-    return p.dx >= 8 && p.dx <= largeurEcran - 8 && p.dy >= 24 && p.dy <= hauteurEcran - 24;
+    return p.dx >= 8 - marge &&
+        p.dx <= largeurEcran - 8 + marge &&
+        p.dy >= 24 - marge &&
+        p.dy <= hauteurEcran - 24 + marge;
   }
 }
 
@@ -81,6 +83,9 @@ class AncreMasqueeAr {
   /// Sur un autre morceau de rayon : comptée dans le meuble, jamais dessinée.
   final bool horsCarte;
 
+  /// De combien on s'en est approché depuis la photo qui n'a pas su la lire.
+  final double grossissement;
+
   const AncreMasqueeAr({
     required this.ymin,
     required this.xmin,
@@ -89,6 +94,7 @@ class AncreMasqueeAr {
     required this.zoneId,
     this.enLecture = false,
     this.horsCarte = false,
+    this.grossissement = 1,
   });
 
   Offset get centre => Offset((xmin + xmax) / 2, (ymin + ymax) / 2);
@@ -171,8 +177,6 @@ class EtatSuiviAr {
   final double nettete;
   final List<AncreBouteilleAr> ancres;
   final List<AncreMasqueeAr> aLire;
-  final List<ContourBouteilleDetecte> contoursDetectes;
-  final int nbBouteillesNonAncrees;
   final bool sceneContientBouteilles;
 
   /// On a quitté le rayon connu, ou on bouge trop vite : les bulles se cachent au lieu de dériver.
@@ -187,8 +191,6 @@ class EtatSuiviAr {
     required this.nettete,
     required this.ancres,
     this.aLire = const [],
-    this.contoursDetectes = const [],
-    this.nbBouteillesNonAncrees = 0,
     this.sceneContientBouteilles = true,
     this.perdu = false,
   });
@@ -213,8 +215,6 @@ class EtatSuiviAr {
         nettete: nettete,
         ancres: ancres,
         aLire: aLire ?? this.aLire,
-        contoursDetectes: contoursDetectes,
-        nbBouteillesNonAncrees: nbBouteillesNonAncrees,
         sceneContientBouteilles: sceneContientBouteilles,
         perdu: perdu,
       );

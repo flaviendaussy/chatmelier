@@ -25,21 +25,92 @@ import 'package:flutter_test/flutter_test.dart';
 ///   flutter test --run-skipped --tags bench test/_bench/banc_ar_verite_test.dart
 void main() {
   test('tenue des bulles face à la vérité terrain', () {
-    final home = Platform.environment['HOME'] ?? '';
-    final racine = Platform.environment['CHATMELIER_AR_SESSIONS_DIR'] ?? '$home/Documents/Chatmelier/ar_sessions';
-    final dossier = Directory('$racine/_verite');
-    if (!dossier.existsSync()) return markTestSkipped('Pas de vérité terrain dans ${dossier.path}.');
-    final fichiers = dossier.listSync().whereType<File>().where((f) => f.path.endsWith('.json') && !f.path.endsWith('.oeil.json')).toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
-    for (final f in fichiers) {
-      final v = _Verite.lire(f);
-      final session = _Session.lire(File('$racine/${v.session}.zip'));
+    for (final (session, v) in _seances()) {
       for (final moteur in [_MoteurAppli(), _MoteurCarte()]) {
         final r = _jouer(moteur, session, v);
         print('[${v.session.split('_').last}] ${moteur.nom.padRight(6)} $r${moteur is _MoteurCarte ? ' · $moteur' : ''}');
       }
     }
   });
+
+  // Prendre une photo peut priver le suivi d'images pendant une fraction de seconde, pendant que la main continue.
+  test('un trou dans les images après chaque photo', essaiDesTrous);
+
+  // Le téléphone baissé, ou une main devant, puis relevé ailleurs : la carte doit dire où elle est, ou se taire.
+  test('le retour après une perte', () {
+    for (final (session, v) in _seances()) {
+      final m = _MoteurAppli();
+      _jouer(m, session, v);
+      print('[${v.session.split('_').last}] ${_retours(m, session, v)}');
+    }
+  });
+}
+
+void essaiDesTrous() {
+  for (final (session, v) in _seances()) {
+    for (final trou in const [500, 1000, 1500]) {
+      final m = _MoteurAppli();
+      print('[${v.session.split('_').last}] trou de $trou ms : ${_jouer(m, session, v, trouMs: trou)}');
+    }
+  }
+}
+
+/// Les séances dont on connaît la vérité ; aucune sur ce PC, et l'essai est sauté.
+Iterable<(_Session, _Verite)> _seances() {
+  final home = Platform.environment['HOME'] ?? '';
+  final racine = Platform.environment['CHATMELIER_AR_SESSIONS_DIR'] ?? '$home/Documents/Chatmelier/ar_sessions';
+  final dossier = Directory('$racine/_verite');
+  if (!dossier.existsSync()) {
+    markTestSkipped('Pas de vérité terrain dans ${dossier.path}.');
+    return const [];
+  }
+  final fichiers = [
+    for (final f in dossier.listSync().whereType<File>())
+      if (f.path.endsWith('.json') && !f.path.endsWith('.oeil.json')) f,
+  ]..sort((a, b) => a.path.compareTo(b.path));
+  return [
+    for (final v in fichiers.map(_Verite.lire)) (_Session.lire(File('$racine/${v.session}.zip')), v),
+  ];
+}
+
+/// Après toute la séance, coupe l'image et la reprend à 40 endroits : où sont les bulles une demi-seconde plus tard ?
+String _retours(_Moteur m, _Session s, _Verite v) {
+  final vues = [for (final (i, g) in s.grilles.indexed) if ((v.parInstant[g.t]?.length ?? 0) >= 4 && i + 10 < s.grilles.length) i];
+  var t = s.grilles.last.t, justes = 0, faux = 0, rien = 0;
+  final durees = <int>[], ou = <String>[];
+  DateTime a(int t) => DateTime.utc(2026).add(Duration(milliseconds: t));
+  final noir = Uint8List(s.grilles.first.g.length)..fillRange(0, s.grilles.first.g.length, 60);
+  for (var k = 0; k < 40; k++) {
+    final i0 = vues[(k * 17 % 40) * (vues.length - 1) ~/ 39];
+    for (var n = 0; n < 8; n++) {
+      m.trame(noir, a(t += 66));
+    }
+    final erreurs = <double>[];
+    for (var i = i0; i < i0 + 10; i++) {
+      t += math.max(20, s.grilles[i].t - s.grilles[i - (i > 0 ? 1 : 0)].t);
+      final c = Stopwatch()..start();
+      m.trame(s.grilles[i].g, a(t));
+      durees.add(c.elapsedMicroseconds);
+      final vrai = v.parInstant[s.grilles[i].t];
+      if (i < i0 + 7 || vrai == null) continue;
+      for (final b in m.bulles().entries) {
+        final p = vrai[int.parse(b.key)];
+        if (p != null) erreurs.add((b.value - p.c).distance);
+      }
+    }
+    erreurs.sort();
+    if (erreurs.isEmpty) {
+      rien++;
+    } else if (erreurs[erreurs.length ~/ 2] < 0.03) {
+      justes++;
+    } else {
+      faux++;
+      ou.add('${s.grilles[i0].t} ms : ${(erreurs[erreurs.length ~/ 2] * 100).toStringAsFixed(0)} %');
+    }
+  }
+  durees.sort();
+  return 'retours justes $justes, faux $faux, sans bulle $rien · calcul méd ${durees[durees.length ~/ 2]} µs '
+      'p95 ${durees[(durees.length * .95).floor()]} µs · faux à $ou';
 }
 
 /// Ce que tout moteur de suivi doit savoir faire pour passer au banc.
@@ -74,9 +145,17 @@ class _MoteurAppli extends _Moteur {
   void gyro(double wx, double wy, double wz, DateTime t) =>
       _t.integrerGyroscope(omegaX: wx, omegaY: wy, omegaZ: wz, maintenant: t);
   @override
-  void trame(Uint8List grille, DateTime t) => _etat = _t.traiterTrameOptique(grille, t);
+  void trame(Uint8List grille, DateTime t) => _etat = _t.traiterTrameOptique(_derniere = grille, _heure = t);
+  Uint8List? _derniere;
+  DateTime _heure = DateTime.utc(2026);
+
+  /// Comme l'app : la photo, ramenée à l'image du suivi, dit elle-même d'où elle a été prise.
   @override
-  int photo() => _t.demarrerCaptureZone();
+  int photo() {
+    final id = _t.demarrerCaptureZone();
+    _t.situerCapture(id, _derniere!, depuis: _heure.subtract(const Duration(milliseconds: 100)), jusqua: _heure);
+    return id;
+  }
   @override
   void lu(int photo, String id, BoiteBouteille boite) =>
       _t.integrerVinEnFlux(photo, BouteilleEnRayon(vin: _vin(id), boite: boite));
@@ -238,7 +317,7 @@ class _Resultat {
   static String _pct(int a, int b) => b == 0 ? '—' : '${(100 * a / b).toStringAsFixed(1)} %';
 }
 
-_Resultat _jouer(_Moteur m, _Session s, _Verite v) {
+_Resultat _jouer(_Moteur m, _Session s, _Verite v, {int trouMs = 0}) {
   final r = _Resultat();
   final origine = DateTime.utc(2026);
   DateTime a(int t) => origine.add(Duration(milliseconds: t));
@@ -262,6 +341,7 @@ _Resultat _jouer(_Moteur m, _Session s, _Verite v) {
   final lues = <int>{};
   var ig = 0, ia = 0;
   final chrono = Stopwatch();
+  var finDuTrou = 0;
   for (final g in s.grilles) {
     while (ig < s.gyro.length && s.gyro[ig].t <= g.t) {
       final w = s.gyro[ig++];
@@ -271,6 +351,7 @@ _Resultat _jouer(_Moteur m, _Session s, _Verite v) {
       final w = s.accel[ia++];
       m.accel(w.x, w.y, w.z);
     }
+    if (g.t < finDuTrou) continue;
     chrono
       ..reset()
       ..start();
@@ -280,6 +361,7 @@ _Resultat _jouer(_Moteur m, _Session s, _Verite v) {
     final vrai = v.parInstant[g.t];
     if (instants.contains(g.t) && vrai != null) {
       final photo = m.photo();
+      finDuTrou = g.t + trouMs;
       final cibles = vrai.entries
           .where((e) => e.value.c.dx > .06 && e.value.c.dx < .94 && e.value.c.dy > .08 && e.value.c.dy < .92)
           .toList()

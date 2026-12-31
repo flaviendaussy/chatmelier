@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +25,7 @@ import '../../menu_scan/presentation/pastille_du_vin.dart';
 import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
+import 'image_du_rayon.dart';
 import 'panier_rayon_sheet.dart';
 import '../domain/enrichisseur_rayon.dart';
 import '../domain/moteur_accords_plats.dart';
@@ -339,8 +338,8 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
         ? enrichi.photos[_photoCourante.clamp(0, enrichi.photos.length - 1)]
         : null;
     final modePanorama = enrichi.photos.length >= 2 &&
-        enrichi.photos.where((p) => _providerPhoto(p) != null).length >= 2;
-    final aUnePhotoAffichable = modePanorama || _providerPhoto(photo) != null;
+        enrichi.photos.where((p) => imageDuRayon(p) != null).length >= 2;
+    final aUnePhotoAffichable = modePanorama || imageDuRayon(photo) != null;
     final afficherListe = _modeListe || !aUnePhotoAffichable;
 
     final bulles = photo == null
@@ -373,7 +372,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                       photos: enrichi.photos,
                       providers: {
                         for (final p in enrichi.photos)
-                          if (_providerPhoto(p) case final prov?) p.index: prov,
+                          if (imageDuRayon(p) case final prov?) p.index: prov,
                       },
                       bouteilles: filtrees,
                       zoomController: _zoomCtrl,
@@ -398,7 +397,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                     )
                   : _VuePhotoAugmentee(
                       photo: photo!,
-                      provider: _providerPhoto(photo)!,
+                      provider: imageDuRayon(photo)!,
                       bulles: bulles,
                       bouteillesDeLaPhoto: [
                         for (final b in filtrees)
@@ -594,7 +593,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, idx) {
                   final ph = enrichi.photos[idx];
-                  final prov = _providerPhoto(ph);
+                  final prov = imageDuRayon(ph);
                   final actives = _photoCourante == idx;
                   final vinsSection = enrichi.bouteilles.where((b) => b.photoIndex == ph.index).toList();
                   final aVedette = vinsSection.any((b) => b.envie != null || top3Ids.contains(b.vin.id));
@@ -1143,7 +1142,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                 enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null,
               ),
               onLongPress: () => _demarrerDuelAvec(filtrees[i], enrichi),
-              onLocaliser: filtrees[i].boite != null && _providerPhoto(
+              onLocaliser: filtrees[i].boite != null && imageDuRayon(
                       enrichi.photos.length > filtrees[i].photoIndex ? enrichi.photos[filtrees[i].photoIndex] : null) != null
                   ? () => _localiserSurLaPhoto(filtrees[i], enrichi.photos.length)
                   : null,
@@ -1177,7 +1176,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
       else if (repere == null && b.apogee?.statut == StatutApogeeRayon.aEncaver)
         tr('À encaver', 'Cellar'),
     ];
-    final prov = _providerPhoto(photo);
+    final prov = imageDuRayon(photo);
     final box = b.boite;
 
     return InkWell(
@@ -1583,16 +1582,6 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
         _ => '€',
       };
 
-  static ImageProvider? _providerPhoto(PhotoDuRayon? photo) {
-    if (photo == null || photo.cheminLocal.isEmpty) return null;
-    if (photo.cheminLocal.startsWith('mem://')) {
-      final bytes = RayonScanService.apercuEnMemoire(photo.cheminLocal);
-      return bytes != null ? MemoryImage(bytes) : null;
-    }
-    if (kIsWeb) return null;
-    final f = File(photo.cheminLocal);
-    return f.existsSync() ? FileImage(f) : null;
-  }
 }
 
 /// Canvas interactif photo + voile projecteur / ✨ Halo continu + pastilles rondes cliquables + étiquettes sobres.
@@ -1659,25 +1648,6 @@ class _VuePhotoAugmentee extends StatelessWidget {
                   : (idFocalise == null
                       ? bulles
                       : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b]);
-              final placements = SolveurBullesRayon.resoudre(
-                cibles: [
-                  for (final b in bullesVisibles)
-                    if (b.bouteille.boite != null)
-                      CibleBulleRayon(
-                        id: b.bouteille.vin.id,
-                        ancre: Offset(b.bouteille.boite!.centre.dx * w, b.bouteille.boite!.centre.dy * h),
-                        deuxLignes: true,
-                        miseEnAvant: b.rang == 1 || b.bouteille.envie != null || b.bouteille.vin.id == idFocalise,
-                      ),
-                ],
-                largeur: w,
-                hauteur: h,
-                margeHaut: 14,
-                margeBas: 14,
-                largeurBulle: 164,
-              );
-              final parId = {for (final p in placements) p.id: p};
-
               return GestureDetector(
                 onTapUp: (details) => _gererTapPhoto(details.localPosition, w, h),
                 child: Stack(
@@ -1722,18 +1692,6 @@ class _VuePhotoAugmentee extends StatelessWidget {
                           ),
                         ),
                       ),
-                    // Filets de liaison fins vers chaque bulle (0 chevauchement)
-                    if (placements.isNotEmpty)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: LignesAncrageRayonPainter(
-                              placements: placements,
-                              idFocalise: idFocalise,
-                            ),
-                          ),
-                        ),
-                      ),
                     // Pastilles rondes couleur directement cliquables (36×36, zéro IgnorePointer !) sur TOUTES les bouteilles
                     for (final b in bouteillesDeLaPhoto)
                       if (b.boite != null)
@@ -1743,10 +1701,24 @@ class _VuePhotoAugmentee extends StatelessWidget {
                           estVedette: idsBulles.contains(b.vin.id),
                           estFocus: b.vin.id == idFocalise,
                         ),
-                    // Étiquettes flottantes sobres anti-collision (entrée fluide)
-                    for (final bulle in bullesVisibles)
-                      if (parId[bulle.bouteille.vin.id] case final pl?)
-                        _positionnerBulle(context, bulle, pl),
+                    // Étiquettes flottantes sobres et leurs filets, chacune sur sa bouteille (entrée fluide)
+                    Positioned.fill(
+                      child: BullesDuRayon(
+                        bulles: [
+                          for (final bulle in bullesVisibles)
+                            if (bulle.bouteille.boite case final boite?)
+                              (
+                                id: bulle.bouteille.vin.id,
+                                ancre: Offset(boite.centre.dx * w, boite.centre.dy * h),
+                                hauteurBouteille: boite.versRect(w, h).height,
+                                miseEnAvant: bulle.rang == 1 ||
+                                    bulle.bouteille.envie != null ||
+                                    bulle.bouteille.vin.id == idFocalise,
+                                bulle: _bulle(bulle),
+                              ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -1824,24 +1796,18 @@ class _VuePhotoAugmentee extends StatelessWidget {
     );
   }
 
-  Widget _positionnerBulle(BuildContext context, BulleRayon bulle, PlacementBulle placement) {
+  Widget _bulle(BulleRayon bulle) {
     final b = bulle.bouteille;
-    final estFocus = b.vin.id == idFocalise;
-
-    return Positioned(
-      left: placement.rect.left,
-      top: placement.rect.top,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.88, end: 1.0),
-        duration: Duration(milliseconds: 200 + (bulle.rang * 40).clamp(0, 220)),
-        curve: Curves.easeOutBack,
-        builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
-        child: GestureDetector(
-          key: Key('rayon_bulle_${b.vin.id}'),
-          onTap: () => onTapBouteille(b),
-          onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
-          child: _PiluleBulleRayon(bulle: bulle, estFocalisee: estFocus),
-        ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.88, end: 1.0),
+      duration: Duration(milliseconds: 200 + (bulle.rang * 40).clamp(0, 220)),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: GestureDetector(
+        key: Key('rayon_bulle_${b.vin.id}'),
+        onTap: () => onTapBouteille(b),
+        onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(b) : null,
+        child: _PiluleBulleRayon(bulle: bulle, estFocalisee: b.vin.id == idFocalise),
       ),
     );
   }
@@ -1965,24 +1931,6 @@ class _VuePanoramaAssemblee extends StatelessWidget {
         : (idFocalise == null
             ? bulles
             : [for (final b in bulles) if (b.bouteille.vin.id == idFocalise) b]);
-    final placements = SolveurBullesRayon.resoudre(
-      cibles: [
-        for (final b in bullesVisibles)
-          if (b.bouteille.boite != null)
-            CibleBulleRayon(
-              id: b.bouteille.vin.id,
-              ancre: Offset(b.bouteille.boite!.centre.dx * w, b.bouteille.boite!.centre.dy * h),
-              deuxLignes: true,
-              miseEnAvant: b.rang == 1 || b.bouteille.envie != null || b.bouteille.vin.id == idFocalise,
-            ),
-      ],
-      largeur: w,
-      hauteur: h,
-      margeHaut: 14,
-      margeBas: 14,
-      largeurBulle: 158,
-    );
-    final parId = {for (final p in placements) p.id: p};
 
     return GestureDetector(
       onTapUp: (details) {
@@ -2047,17 +1995,6 @@ class _VuePanoramaAssemblee extends StatelessWidget {
                 ),
               ),
             ),
-          if (placements.isNotEmpty)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: LignesAncrageRayonPainter(
-                    placements: placements,
-                    idFocalise: idFocalise,
-                  ),
-                ),
-              ),
-            ),
           for (final b in bouteillesTile)
             if (b.boite != null)
               Positioned(
@@ -2091,18 +2028,28 @@ class _VuePanoramaAssemblee extends StatelessWidget {
                   ),
                 ),
               ),
-          for (final bulle in bullesVisibles)
-            if (parId[bulle.bouteille.vin.id] case final pl?)
-              Positioned(
-                left: pl.rect.left,
-                top: pl.rect.top,
-                child: GestureDetector(
-                  key: Key('rayon_bulle_${bulle.bouteille.vin.id}'),
-                  onTap: () => onTapBouteille(bulle.bouteille),
-                  onLongPress: onLongPressBouteille != null ? () => onLongPressBouteille!(bulle.bouteille) : null,
-                  child: _PiluleBulleRayon(bulle: bulle, estFocalisee: bulle.bouteille.vin.id == idFocalise),
-                ),
-              ),
+          Positioned.fill(
+            child: BullesDuRayon(
+              bulles: [
+                for (final bulle in bullesVisibles)
+                  if (bulle.bouteille.boite case final boite?)
+                    (
+                      id: bulle.bouteille.vin.id,
+                      ancre: Offset(boite.centre.dx * w, boite.centre.dy * h),
+                      hauteurBouteille: boite.versRect(w, h).height,
+                      miseEnAvant:
+                          bulle.rang == 1 || bulle.bouteille.envie != null || bulle.bouteille.vin.id == idFocalise,
+                      bulle: GestureDetector(
+                        key: Key('rayon_bulle_${bulle.bouteille.vin.id}'),
+                        onTap: () => onTapBouteille(bulle.bouteille),
+                        onLongPress:
+                            onLongPressBouteille != null ? () => onLongPressBouteille!(bulle.bouteille) : null,
+                        child: _PiluleBulleRayon(bulle: bulle, estFocalisee: bulle.bouteille.vin.id == idFocalise),
+                      ),
+                    ),
+              ],
+            ),
+          ),
           // Repère discret S1 / S2 / ... en haut à gauche de chaque photo assemblée
           Positioned(
             left: 8,

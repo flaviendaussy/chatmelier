@@ -1,12 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/cache_collectif_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
-import 'package:chatmelier/features/rayon_scan/domain/boite_noire_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
 import 'package:chatmelier/features/rayon_scan/domain/empreinte_etiquette.dart';
 import 'package:chatmelier/features/rayon_scan/domain/encodeur_trame_camera.dart';
@@ -124,6 +122,50 @@ void main() {
     });
   });
 
+  test('un vin lu une fois est reconnu seul la fois suivante, même après avoir fermé l’application', () async {
+    SharedPreferences.setMockInitialValues({});
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final cache = CacheCollectifRayon();
+    cache.memoriserLecture([
+      const BouteilleEnRayon(
+        vin: MenuWine(
+          id: 'ia',
+          name: 'La Tourtine',
+          producer: 'Domaine Tempier',
+          vintage: 2020,
+          wineType: 'red',
+          appellation: 'Bandol',
+          bottlePrice: 46,
+        ),
+      ),
+      // Personne ne sait de qui il est : il ne servira jamais de réponse.
+      const BouteilleEnRayon(vin: MenuWine(id: 'x', name: 'Malbec', producer: '', wineType: 'red')),
+    ]);
+    expect(cache.taille, 1);
+
+    ColonneOcrBouteille etiquette(List<String> lignes) => MoteurReconnaissanceLocaleAr.colonneDepuisEtiquette(
+          boite: const BoiteBouteille(ymin: 0.3, xmin: 0.38, ymax: 0.6, xmax: 0.62),
+          lignesPrix: const [],
+          lignes: [
+            for (final (i, l) in lignes.indexed)
+              LigneOcrAr(texte: l, ymin: 0.4 + i * 0.03, ymax: 0.42 + i * 0.03, xmin: 0.4, xmax: 0.6),
+          ],
+        );
+    BouteilleEnRayon? lue(CacheCollectifRayon c, List<String> l) => MoteurReconnaissanceLocaleAr.reconnaitreColonne(
+          etiquette(l),
+          contexteCave: const ContexteDeCave(),
+          entreesCache: c.entreesFiables,
+        );
+    expect(lue(cache, ['DOMAINE TEMPIER', 'LA TOURTINE', 'BANDOL', '2021'])?.vin.producer, 'Domaine Tempier');
+    expect(lue(cache, ['DOMAINE TEMPIER', 'LA MIGOUA', 'BANDOL', '2021']), isNull, reason: 'une autre cuvée');
+    expect(lue(cache, ['TRIVENTO', 'MALBEC', 'MENDOZA', '2023']), isNull);
+
+    await Future<void>.delayed(const Duration(milliseconds: 2300));
+    final demain = CacheCollectifRayon();
+    await demain.chargerDisqueSiBesoin();
+    expect(lue(demain, ['DOMAINE TEMPIER', 'LA TOURTINE', 'BANDOL', '2021'])?.vin.name, 'La Tourtine');
+  });
+
   group('V11 Empreinte visuelle v3 — Texture/Gradients 64 floats', () {
     test('extraireTextureDepuisImage correspond à extraireTextureDepuisTrameCamera et sépare 2 étiquettes crème', () {
       const box = BoiteBouteille(ymin: 0.15, xmin: 0.25, ymax: 0.85, xmax: 0.65);
@@ -225,21 +267,18 @@ void main() {
       expect(resCache.first.vin.name, 'QM Alvarinho');
       expect(resCache.first.vin.vintage, 2024);
 
-      // Niveau 3 : Domaine embarqué vérifié (Château Pradeaux Bandol)
-      final resDom = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
-        lignes: const [
+      // Niveau 3 : Domaine embarqué vérifié (Château Pradeaux Bandol), quand l'IA ne peut pas répondre.
+      final colonne = MoteurReconnaissanceLocaleAr.regrouperLignesParBouteille(
+        const [
           LigneOcrAr(texte: 'CHATEAU PRADEAUX', ymin: 0.42, xmin: 0.33, ymax: 0.46, xmax: 0.49),
           LigneOcrAr(texte: 'BANDOL ROUGE 2020', ymin: 0.48, xmin: 0.34, ymax: 0.52, xmax: 0.48),
         ],
-        contours: const [contour],
-        ancresExistantes: const [],
-        contexteCave: const ContexteDeCave(),
-        entreesCache: const [],
-      );
-      expect(resDom.length, 1);
-      expect(resDom.first.vin.producer, 'Château Pradeaux');
-      expect(resDom.first.vin.wineType, 'red');
-      expect(resDom.first.vin.vintage, 2020);
+        const [contour],
+      ).single;
+      final resDom = MoteurReconnaissanceLocaleAr.reconnaitreSansReseau(colonne);
+      expect(resDom?.vin.producer, 'Château Pradeaux');
+      expect(resDom?.vin.wineType, 'red');
+      expect(resDom?.vin.vintage, 2020);
 
       // Garde anti-faux-positif : "BANDOL" seul ne doit jamais matcher un domaine !
       final resVide = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
@@ -412,33 +451,5 @@ void main() {
       expect(tracker.ancres, isEmpty);
     });
 
-    test('BoiteNoireAr.noterOcrLocal est sérialisé dans le zip V2 (type == ocr_local)', () {
-      final bn = BoiteNoireAr();
-      bn.demarrer(screenW: 450, screenH: 1000);
-      bn.noterOcrLocal(
-        nbLignes: 3,
-        dureeMs: 28,
-        nbMatchs: 1,
-        extraits: const ['CHATEAU LA ROUVIERE', 'BANDOL 2024', '£24.00'],
-        tMs: 500,
-      );
-      final archive = ZipDecoder().decodeBytes(bn.encoderArchiveBytes());
-      final telFile = archive.files.firstWhere((f) => f.name == 'telemetry.json');
-      final tel = jsonDecode(utf8.decode(telFile.content as List<int>)) as Map<String, dynamic>;
-      final evts = (tel['evenements'] as List).cast<Map>();
-      final ocrEvt = evts.firstWhere((e) => e['type'] == 'ocr_local');
-      expect(ocrEvt['nb_lignes'], 3);
-      expect(ocrEvt['duree_ms'], 28);
-      expect(ocrEvt['nb_matchs'], 1);
-      expect(ocrEvt['extraits'], ['CHATEAU LA ROUVIERE', 'BANDOL 2024', '£24.00']);
-      bn.annuler();
-    });
-
-    test('résolution adaptative 4G : 800 px nominal et 640 px réseau lent', () {
-      expect(EncodeurTrameCamera.dimensionMaxAr, 800);
-      expect(EncodeurTrameCamera.qualiteJpegAr, 72);
-      expect(EncodeurTrameCamera.dimensionMaxArReseauLent, 640);
-      expect(EncodeurTrameCamera.qualiteJpegArReseauLent, 66);
-    });
   });
 }

@@ -11,7 +11,6 @@ import 'package:archive/archive.dart';
 import 'package:chatmelier/features/menu_scan/domain/cellar_bridge.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
-import 'package:chatmelier/features/rayon_scan/domain/detecteur_contours_bouteilles.dart';
 import 'package:chatmelier/features/rayon_scan/domain/empreinte_etiquette.dart';
 import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_locale_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
@@ -119,8 +118,8 @@ class _ResultatRejeu {
 const int _reponseSimuleeMs = 3000;
 
 /// Avec [scansSimules], les scans et les réponses enregistrés sont ignorés : le banc déclenche lui-même,
-/// aux conditions de l'écran, et note quand et quelles étagères partiraient. Il suppose que chaque photo
-/// rend au moins un vin ; il ne dit rien de ce que l'IA lirait.
+/// aux conditions de l'écran, et note quand une photo partirait. Il suppose que chaque photo rend au moins un vin ;
+/// il ne dit rien de ce que l'IA lirait.
 _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dynamic>>? scansSimules}) {
   final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
   final parNom = <String, ArchiveFile>{
@@ -285,9 +284,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
 
   final origine = DateTime.utc(2026, 1, 1);
   final mapCaptures = <int, int>{};
-  final bandesLarges = <int, ({double y0, double y1})>{};
 
-  ({int cid, int finMs, ({double y0, double y1})? bande})? scanSimule;
+  ({int cid, int finMs})? scanSimule;
 
   // Accumulateurs KPI
   final rescanErrorsPct = <double>[];
@@ -297,13 +295,11 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
   final rescanFiablesPct = <double>[];
   final jitterPct = <double>[];
   final inliersList = <int>[];
-  final contoursList = <int>[];
   final fovList = <double>[];
 
   var nbTramesOptiques = 0;
   var nbTramesSuiviValide = 0;
   var nbTramesStables = 0;
-  var nbTramesRayonLarge = 0;
   var nbTramesDup = 0;
   var nbTramesDupRangee = 0;
   var nbAncresVisibles = 0;
@@ -404,30 +400,17 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
 
   void enregistrerTraceFrame(int tMs, Map<String, dynamic> frameEvt, EtatSuiviAr? etat) {
     final ancresCourantes = tracker.ancres;
-    final bandeLarge = tracker.bandeRayonLargeALire();
     traceFrames.add({
       't_ms': tMs,
       'file': frameEvt['file'],
       'live_ancres': ((frameEvt['ancres'] as List?) ?? const []).whereType<Map>().toList(),
       'replay_ancres': [for (final a in ancresCourantes) _serialiserAncreTrace(a)],
-      'contours': [
-        if (etat != null)
-          for (final c in etat.contoursDetectes)
-            [
-              _r(c.boite.ymin, 3),
-              _r(c.boite.xmin, 3),
-              _r(c.boite.ymax, 3),
-              _r(c.boite.xmax, 3),
-            ],
-      ],
       'inliers': etat?.inliers ?? 0,
       'nettete': _r(etat?.nettete ?? 0.0, 1),
       'stable': etat?.estStable ?? false,
       'suivi_valide': etat?.suiviValide ?? true,
       'fov_h': _r(tracker.fovHorizontalEstime, 3),
       'nb_ancres': ancresCourantes.length,
-      if (tracker.rayonLarge) 'rayon_large': true,
-      if (bandeLarge != null) 'bande_large': [_r(bandeLarge.y0, 3), _r(bandeLarge.y1, 3)],
     });
   }
 
@@ -447,31 +430,6 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
         break; // La carte voit le roulis dans l'image : l'accéléromètre ne sert plus au suivi.
       case 'ocr_local':
         final e = ev.payload as Map<String, dynamic>;
-        final boitesRaw = (e['boites_neurales'] as List?) ?? const [];
-        final boitesNeurales = <ContourBouteilleDetecte>[];
-        for (final br in boitesRaw) {
-          if (br is List && br.length >= 4) {
-            final y0 = (br[0] as num).toDouble();
-            final x0 = (br[1] as num).toDouble();
-            final y1 = (br[2] as num).toDouble();
-            final x1 = (br[3] as num).toDouble();
-            final s = br.length >= 5 ? (br[4] as num).toDouble() : 0.6;
-            final h = (y1 - y0).clamp(0.01, 1.0);
-            boitesNeurales.add(ContourBouteilleDetecte(
-              xmin: x0,
-              ymin: y0,
-              xmax: x1,
-              ymax: y1,
-              labelYmin: y0 + h * 0.28,
-              labelYmax: y0 + h * 0.80,
-              confiance: s,
-              estNeural: true,
-            ));
-          }
-        }
-        if (e.containsKey('boites_neurales') || boitesNeurales.isNotEmpty) {
-          tracker.injecterContoursNeuraux(boitesNeurales, maintenant);
-        }
         final lignesRaw = (e['lignes'] as List?) ?? const [];
         if (lignesRaw.isNotEmpty) {
           final lignes = <LigneOcrAr>[];
@@ -491,7 +449,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
           if (lignes.isNotEmpty) {
             final hits = MoteurReconnaissanceLocaleAr.reconnaitreBouteilles(
               lignes: lignes,
-              contours: tracker.derniersContours,
+              contours: const [],
               ancresExistantes: tracker.ancres,
               contexteCave: const ContexteDeCave(),
               entreesCache: const [],
@@ -515,28 +473,20 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
         if (scansSimules != null) {
           final enVol = scanSimule;
           if (enVol != null && ev.tMs >= enVol.finMs) {
-            tracker.finaliserCaptureFlux(enVol.cid, nbVinsRecus: 1, bande: enVol.bande, maintenant: maintenant);
+            tracker.finaliserCaptureFlux(enVol.cid, nbVinsRecus: 1, maintenant: maintenant);
             scanSimule = null;
           } else if (enVol == null &&
               etat.estStable &&
               etat.sceneContientBouteilles &&
               !etat.zoneCouranteCouverte &&
               !tracker.plafondAtteint) {
-            final bande = tracker.bandeRayonLargeALire();
-            scansSimules.add({
-              't_ms': ev.tMs,
-              'fin_ms': ev.tMs + _reponseSimuleeMs,
-              'rayon_large': tracker.rayonLarge,
-              if (bande != null) 'bande': [_r(bande.y0, 3), _r(bande.y1, 3)],
-            });
-            scanSimule = (cid: tracker.demarrerCaptureZone(), finMs: ev.tMs + _reponseSimuleeMs, bande: bande);
+            scansSimules.add({'t_ms': ev.tMs, 'fin_ms': ev.tMs + _reponseSimuleeMs});
+            scanSimule = (cid: tracker.demarrerCaptureZone(), finMs: ev.tMs + _reponseSimuleeMs);
           }
         }
         if (etat.suiviValide) nbTramesSuiviValide++;
         if (etat.estStable) nbTramesStables++;
-        if (tracker.rayonLarge) nbTramesRayonLarge++;
         inliersList.add(etat.inliers);
-        contoursList.add(etat.contoursDetectes.length);
         fovList.add(tracker.fovHorizontalEstime);
 
         final vus = <String>{};
@@ -617,10 +567,6 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
         final phase = (e['phase'] as String?) ?? '';
         final rawCid = (e['capture_id'] as num?)?.toInt() ?? 0;
         if (phase == 'envoi') {
-          final bd = e['bande'];
-          if (e['rayon_large'] == true && bd is List && bd.length == 2) {
-            bandesLarges[rawCid] = (y0: (bd[0] as num).toDouble(), y1: (bd[1] as num).toDouble());
-          }
           if (!mapCaptures.containsKey(rawCid)) {
             nbScansIa++;
             mapCaptures[rawCid] = tracker.demarrerCaptureZone();
@@ -645,8 +591,6 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
             trackerCid,
             masques: masques,
             nbVinsRecus: vins.length,
-            bande: bandesLarges.remove(rawCid),
-            lectureParTexte: e['voie'] == 'ocr_texte',
             maintenant: maintenant,
           );
           if (vins.isEmpty && masques.isEmpty) finScanVideMs ??= ev.tMs;
@@ -693,10 +637,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
     'offscreen_leak_rate': _r(_pct(nbTramesOffscreen, nbTramesOptiques), 2),
     'anchor_jitter_pct': _r(_percentile(jitterPct, 0.5), 3),
     'inliers_median': _r(_percentile(inliersList.map((e) => e.toDouble()).toList(), 0.5), 1),
-    'contours_median': _r(_percentile(contoursList.map((e) => e.toDouble()).toList(), 0.5), 1),
     'suivi_valide_pct': _r(_pct(nbTramesSuiviValide, nbTramesOptiques), 1),
     'stable_pct': _r(_pct(nbTramesStables, nbTramesOptiques), 1),
-    'rayon_large_pct': _r(_pct(nbTramesRayonLarge, nbTramesOptiques), 1),
     'fov_min': _r(fovMin, 3),
     'fov_max': _r(fovMax, 3),
     'fov_span': _r(fovMax - fovMin, 3),

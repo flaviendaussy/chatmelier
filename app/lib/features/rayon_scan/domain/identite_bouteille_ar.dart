@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../../shared/utils/sans_accents.dart';
 import 'ancre_ar.dart';
 import 'empreinte_etiquette.dart';
+import 'nom_sur_etiquette.dart';
 import 'rayon_scanne.dart';
 
 /// Deux lectures parlent-elles de la même bouteille ? Et laquelle garder ?
@@ -101,12 +102,18 @@ class IdentiteBouteilleAr {
     'de', 'du', 'des', 'la', 'le', 'les',
   };
 
+  static final Expando<MotsDuVin> _motsParVin = Expando();
+  static MotsDuVin _mots(BouteilleEnRayon b) =>
+      _motsParVin[b.vin] ??= MotsDuVin(MotsDuVin.normaliser('${b.vin.producer} ${b.vin.name}'));
+
   static bool memeIdentiteVin(BouteilleEnRayon a, BouteilleEnRayon b, {bool ignorerMillesime = false}) {
     if (!_memeCouleurEtAnnee(a, b, ignorerMillesime: ignorerMillesime)) return false;
     Set<String> tokens(BouteilleEnRayon x) => {
           for (final t in _norm('${x.vin.producer} ${x.vin.name}').split(' '))
             if (t.length >= 3 && !_vides.contains(t) && int.tryParse(t) == null) t,
         };
+    final ma = _mots(a), mb = _mots(b);
+    if (!ma.memeCuvee(mb) || ma.rapport(mb) == RapportDeNoms.differents) return false;
     final ta = tokens(a);
     final tb = tokens(b);
     if (ta.isEmpty || tb.isEmpty) return false;
@@ -156,6 +163,7 @@ class IdentiteBouteilleAr {
     final vNew = nouveau.vin;
     final vOld = ancien.vin;
     return nouveau.copyWith(
+      nbFacings: math.max(ancien.nbFacings, nouveau.nbFacings),
       vin: vNew.copyWith(
         bottlePrice: vNew.bottlePrice ?? vOld.bottlePrice,
         devise: vNew.devise ?? vOld.devise,

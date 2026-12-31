@@ -17,6 +17,7 @@ import '../../features/prise_en_main/presentation/le_saviez_vous.dart';
 import '../../features/auth/presentation/nettoyage_des_aversions.dart';
 import '../../features/badges/data/badge_unlock_tracker.dart';
 import '../../features/config/page_web_a_jour.dart';
+import '../../features/rayon_scan/presentation/annonce_rayon_lu.dart';
 import '../../features/scan/presentation/etiquettes_en_attente_sheet.dart';
 import '../../features/envies/presentation/liste_envies_sheet.dart';
 import '../../features/notifications/presentation/active_aeration_timer_banner.dart';
@@ -48,6 +49,7 @@ class AdaptiveAppShell extends ConsumerWidget {
     BadgeUnlockTracker.ecouter(context, ref);
     // Les étiquettes photographiées sans réseau, lues à son retour (31/12).
     EtiquettesEnAttenteSheet.ecouter(context, ref);
+    AnnonceRayonLu.ecouter(context, ref);
     final formFactor = Responsive.formFactor(context);
     final onglets = ongletsDeLApp(grandEcran: formFactor != FormFactor.mobile);
     final currentIndex = indexDeLOnglet(GoRouterState.of(context).matchedLocation, onglets);

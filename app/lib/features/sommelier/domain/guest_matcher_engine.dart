@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../menu_scan/domain/menu_wine.dart';
 import '../../auth/domain/aversion.dart';
 import '../../auth/domain/palais.dart';
 import 'profil_du_vin.dart';
@@ -65,6 +66,16 @@ class GuestProfile {
   /// n'a rien dit, seul son palais compte.
   final String? plat;
 
+  /// Ce que son propre téléphone donne à chaque vin de la carte (31/12), de 0 à 100, sous [cleAccord].
+  ///
+  /// La carte et la table comptaient chacune à leur façon : un Fleurie que quelqu'un avait noté 5 valait 28 sur sa
+  /// carte et 70 à table. L'app envoie maintenant les accords que son journal lui fait calculer ; à table, c'est la
+  /// même note. Vide pour un invité sans compte, ou une version d'avant : la table estime comme elle le faisait.
+  final Map<String, int> accords;
+
+  /// L'hôte d'une dégustation à plusieurs a révélé les notes (31/12). Porté par sa place : chacun la relit déjà.
+  final bool revele;
+
   const GuestProfile({
     required this.id,
     required this.name,
@@ -83,7 +94,22 @@ class GuestProfile {
     this.verres = const {},
     this.confianceParAxe,
     this.plat,
+    this.accords = const {},
+    this.revele = false,
   });
+
+  /// La clé courte d'un vin dans [accords] : toute la table relit ces profils toutes les six secondes, les noms
+  /// entiers y pèseraient dix fois plus. Le même calcul sur téléphone et sur le web (30 bits).
+  static String cleAccord(String cacheKey) {
+    var h = 7;
+    for (final c in cacheKey.codeUnits) {
+      h = (h * 31 + c) & 0x3FFFFFFF;
+    }
+    return h.toRadixString(36);
+  }
+
+  /// La note que son téléphone donne à ce vin, si elle est venue avec lui.
+  double? accordAvec(MenuWine vin) => accords.isEmpty ? null : accords[cleAccord(vin.cacheKey)]?.toDouble();
 
   /// Le poids d'un axe dans les accords : un axe deviné pèse un tiers, un axe bien observé
   /// pèse plein. Relevé le 02/10 : un palais connu à 6 % voyait trois rouges puissants
@@ -196,6 +222,8 @@ class GuestProfile {
     Map<String, double>? verres,
     String? plat,
     bool sansPlat = false,
+    Map<String, int>? accords,
+    bool? revele,
   }) =>
       GuestProfile(
         id: id ?? this.id,
@@ -215,12 +243,14 @@ class GuestProfile {
         verres: verres ?? this.verres,
         confianceParAxe: confianceParAxe,
         plat: sansPlat ? null : (plat ?? this.plat),
+        accords: accords ?? this.accords,
+        revele: revele ?? this.revele,
       );
 
   /// Ce qu'un convive emporte avec lui en rejoignant une table.
   ///
   /// Volontairement maigre : un nom, des préférences déclarées, huit nombres et, pour un
-  /// vrai palais, à quel point chacun est connu (au dixième près). Pas
+  /// vrai palais, à quel point chacun est connu (au dixième près) et sa note pour les vins de cette carte. Pas
   /// l'historique de dégustations, pas la cave, pas l'identifiant de compte — rien de ce
   /// que les autres convives n'ont pas besoin de savoir pour choisir une bouteille.
   Map<String, dynamic> toJson() => {
@@ -235,6 +265,8 @@ class GuestProfile {
         if (avis.isNotEmpty) 'avis': avis,
         if (verres.isNotEmpty) 'verres': verres,
         if (plat != null) 'plat': plat,
+        if (accords.isNotEmpty) 'accords': accords,
+        if (revele) 'revele': true,
         'radar': {
           'tannin': radar.tannin,
           'body': radar.body,
@@ -279,6 +311,14 @@ class GuestProfile {
           ? {
               for (final e in (json['verres'] as Map).entries)
                 if (double.tryParse(e.value.toString()) case final note?) e.key.toString(): note,
+            }
+          : const {},
+      revele: json['revele'] == true,
+      accords: json['accords'] is Map
+          ? {
+              for (final e in (json['accords'] as Map).entries)
+                if (double.tryParse(e.value.toString()) case final n? when n.isFinite)
+                  e.key.toString(): n.round().clamp(0, 100),
             }
           : const {},
       confianceParAxe: json['confiance'] is Map

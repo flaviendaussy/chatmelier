@@ -138,7 +138,30 @@ en la retirant (l'essai doit alors échouer).
   Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
 - `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
 
-### `1.40.0+134` (31/12/2026), prête, à publier sur accord de Flavien
+### `1.41.0+135` (31/12/2026), publiée sur la piste interne Android (accord de Flavien le 31/12) ; ni TestFlight, ni site officiel
+- **Loupe AR : le suivi est neuf** (`carte_rayon.dart`, `recalage_ar.dart`, `tracker_ar_rayon.dart` réécrit dessus). Ne pas remettre de
+  correction au cas par cas (motifs, aimantage, recalage de zone) : tout passe par la carte. Avant de toucher au suivi, puis après :
+  `flutter test --run-skipped --tags bench test/_bench/banc_ar_verite_test.dart`. La lecture (photo haute définition, tuiles, planche
+  d'étiquettes) est la suite du chantier ; `banque_images_cles_ar.dart` ne sert plus à rien.
+- Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase. **Le site officiel compte cette fois** : les invités sans l'app
+  ouvrent `https://chatmelier.github.io/table/`, et une page d'avant leur montrerait les notes avant la révélation.
+- **Dégustation à plusieurs** = le comptoir (`ComptoirScreen`) avec `ScannedMenu.notesCachees`. L'hôte seul révèle (`GuestProfile.revele`,
+  porté par sa place). Les règles sont écrites deux fois, dans `BilanDuComptoir` et dans `web/table/table.js` : changer l'une, c'est
+  changer l'autre (`degustation_a_plusieurs_test.dart`).
+- **`/checkout` finit à l'accueil, sauf `?retour=1`** : il rend alors `true` à l'écran qui l'a ouvert. `context.go('/')` ferme tout écran
+  ouvert au-dessus d'un onglet.
+- **`GuestProfile.accords`** : la note V3 de chaque vin, calculée par le téléphone de chacun. Ne pas recalculer un accord à table pour
+  quelqu'un qui les a envoyés. Les invités sans compte restent estimés par `MenuTableMatcherEngine`.
+- `AccrocheTerroir` est la seule entrée vers le Carnet Terroir hors du Carnet : un fait tiré des fiches, rien si aucune ne parle du vin.
+- Le questionnaire de dégustation ne connaît pas le pays du vin : il le laisse vide, la région suffit à `WineWorld`.
+- **Noter un vin = `NoteSurDix`, afficher une note = `surDix`** (`shared/widgets/note_sur_dix.dart`). Flavien, 31/12 : « je veux juste des
+  notes sur 10, oublie complètement les emojis », puis « les notes doivent être un slider, comme dans le reste ». Un curseur de 1 à 10 au
+  demi-point, pâle tant que personne n'y a touché ; ne jamais poser une note d'avance. La page des invités a le même (`curseurDeNote`).
+- **Renoter corrige la même dégustation** (`DegustationRapide.renoter`, `NoteDonnee`) ; la page des invités fait un `PATCH` de sa ligne.
+- La consigne de `supabase/functions/taches-ia` demande encore `emoji_impression` : jamais montré, lu par les anciennes versions. À retirer
+  au prochain déploiement voulu par Flavien, pas avant.
+
+### `1.40.0+134` (31/12/2026), publiée (Android interne, TestFlight, site miroir)
 - Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase.
 - **`FunctionException` de statut 0 = réseau coupé** (`FonctionsIa` rend `reseau`, `estUneCoupureReseau` rend vrai). Avant, l'écran
   accusait la photo. Tout nouvel appel à une fonction du serveur doit faire la différence.

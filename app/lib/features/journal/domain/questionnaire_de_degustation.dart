@@ -9,9 +9,9 @@ import 'meme_verre.dart';
 // Ce que le questionnaire de dégustation décide, hors de l'écran (V2.3 · I4).
 //
 // `tasting_questionnaire_sheet.dart` mêlait l'affichage et les règles : quelles questions
-// selon la couleur du vin, ce que vaut un visage, ce qu'un toucher de bouche suppose de la
-// structure, qui peut répondre, ce qui part au journal et ce que devient la bouteille. Les
-// règles vivent ici, testées ; l'écran n'en garde que l'affichage.
+// selon la couleur du vin, ce qu'un toucher de bouche suppose de la structure, qui peut
+// répondre, ce qui part au journal et ce que devient la bouteille. Les règles vivent ici,
+// testées ; l'écran n'en garde que l'affichage.
 
 /// La couleur du vin telle que le questionnaire l'entend : `red`, `white`, `rose`,
 /// `sparkling`, `dessert`, ou le type reçu (en minuscules) s'il n'est pas reconnu.
@@ -57,8 +57,9 @@ class QuestionnaireDuVin {
 /// Mutable, comme le formulaire qu'elles remplissent : l'écran les modifie geste après
 /// geste, et en prend de neuves au convive suivant.
 class ReponsesDuConvive {
-  int visage = 3; // 😊
-  double note = 7.0;
+  /// Sur 10, et nulle tant que la personne ne l'a pas donnée : un 7 attendait d'avance, et partait tel quel quand
+  /// personne n'y touchait (31/12).
+  double? note;
   Set<String> aromes = {};
   final List<String> aromesLibres = [];
   double intensiteAromatique = 0.5;
@@ -156,18 +157,6 @@ class ReponsesDuConvive {
     }
   }
 
-  /// Un visage choisi donne la note de sa tranche.
-  void choisirLeVisage(int i) {
-    visage = i;
-    note = TastingQuestionnaireResult.notesDesVisages[i];
-  }
-
-  /// Une note réglée au curseur emmène son visage.
-  void reglerLaNote(double valeur) {
-    note = valeur;
-    visage = TastingQuestionnaireResult.emojiIndexForRating(valeur);
-  }
-
   /// Le toucher de bouche dit aussi quelque chose de la structure : un vin soyeux a des
   /// tanins fondus, un vin qui fait saliver une acidité vive, un vin dense du corps.
   /// Les valeurs servent de position initiale aux curseurs sans polluer [decrits] : la puce
@@ -229,8 +218,7 @@ class ReponsesDuConvive {
   /// ni de minéralité à un vin qui ne la demande pas.
   void appliquerLaDictee({
     required QuestionnaireDuVin vin,
-    required double note,
-    required int visage,
+    required double? note,
     required Set<String> aromes,
     double? acidite,
     double? tanins,
@@ -238,8 +226,7 @@ class ReponsesDuConvive {
     double? corps,
     double? longueur,
   }) {
-    this.note = note;
-    this.visage = visage;
+    if (note != null) this.note = note;
     this.aromes = aromes;
     if (acidite != null) decrire('acidity', acidite);
     if (tanins != null && vin.demandeLesTanins) decrire('tannin', tanins);
@@ -263,8 +250,8 @@ class ReponsesDuConvive {
   }) {
     final avecPlat = avecUnPlat == true;
     return TastingQuestionnaireResult(
-      emojiImpression: visage,
-      noteOutOf10: note,
+      // Sans note : une bouteille défectueuse seulement, dont la note ne s'écrit nulle part.
+      noteOutOf10: note ?? 7,
       perceivedAromas: Set<String>.from(aromes),
       customAromas: List<String>.from(aromesLibres),
       foodPairingSynergy: avecPlat ? accordAvecLePlat : null,

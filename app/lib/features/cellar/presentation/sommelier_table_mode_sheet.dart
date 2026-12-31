@@ -13,6 +13,7 @@ import '../../journal/presentation/journal_screen.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../notifications/data/active_aeration_timer.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/accent_lisible.dart';
@@ -50,12 +51,9 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
   final Set<String> _selectedAromas = {};
   String? _selectedStructure;
   int _caudalies = 6;
-  double _userRating = 8.5;
-  // Plus de note inventée (V2.1 · 1.4, étendu ici le 08/10) : le curseur part de 8,5 pour
-  // la main, mais tant qu'on n'y a pas touché la dégustation part sans note et n'apprend
-  // rien au palais.
-  bool _noteTouchee = false;
-  double? get _noteSaisie => _noteTouchee ? _userRating : null;
+  /// Nulle tant que la personne n'a pas noté : la dégustation part alors sans note, et n'apprend rien au palais
+  /// (V2.1 · 1.4, étendu ici le 08/10).
+  double? _note;
   final _commentController = TextEditingController();
   bool _isSaving = false;
 
@@ -257,7 +255,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
             'wine_id': wine.id,
             'bottle_id': widget.bottle.id,
             'user_id': userId,
-            'rating': _noteSaisie,
+            'rating': _note,
             'rating_scale': 10,
             'tasting_notes': notesSummary.toString(),
             'occasion': tr('Dégustation Sommelier à Table', 'Sommelier tasting at the table'),
@@ -286,7 +284,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
             'region': wine.region,
             'country': wine.country,
             'appellation': wine.appellation,
-            'rating': _noteSaisie,
+            'rating': _note,
             'rating_scale': 10,
             'tasting_notes': notesSummary.toString(),
             'occasion': tr('Dégustation Sommelier à Table', 'Sommelier tasting at the table'),
@@ -299,7 +297,7 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
       conteneur.invalidate(tastingLogProvider);
 
       // Une dégustation sans note n'apprend rien au palais.
-      final note = _noteSaisie;
+      final note = _note;
       if (note != null) {
         try {
           final tasteService = conteneur.read(tasteProfileServiceProvider);
@@ -671,41 +669,12 @@ class _SommelierTableModeSheetState extends ConsumerState<SommelierTableModeShee
 
                       const SizedBox(height: 12),
 
-                      // Note Globale sur 10
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(trSi(isFr, 'Note globale :', 'Overall rating:'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD4AF37),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              _noteTouchee ? '${aUneDecimale(_userRating)} / 10' : '— / 10',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Slider(
-                        value: _userRating,
-                        min: 1.0,
-                        max: 10.0,
-                        divisions: 18,
-                        activeColor: const Color(0xFFD4AF37),
-                        label: '${aUneDecimale(_userRating)} / 10',
-                        onChanged: (val) {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            _userRating = val;
-                            _noteTouchee = true;
-                          });
-                        },
-                      ),
+                      // Note globale sur 10
+                      Text(trSi(isFr, 'Note globale :', 'Overall rating:'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      NoteSurDix(note: _note, onNote: (n) => setState(() => _note = n)),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
 
                       // Commentaire libre
                       TextField(

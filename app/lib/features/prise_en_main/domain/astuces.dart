@@ -33,6 +33,15 @@ class Astuces {
       destination: Destination.cave,
     ),
     Astuce(
+      id: 'carnet_terroir',
+      emoji: '📖',
+      titre: Phrase('L\'histoire derrière la bouteille', 'The story behind the bottle'),
+      texte: Phrase(
+          'Ouvrez une bouteille de votre cave : son sol, son domaine, la météo de son millésime. Touchez le cadre doré pour lire le Carnet Terroir.',
+          'Open a bottle in your cellar: its soil, its estate, the weather of its vintage. Tap the golden box to read the Terroir Notebook.'),
+      destination: Destination.cave,
+    ),
+    Astuce(
       id: 'a_prix_egal',
       emoji: '⚖️',
       titre: Phrase('À prix égal, le sommelier choisit', 'Same price? The sommelier picks'),

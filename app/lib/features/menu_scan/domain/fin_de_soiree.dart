@@ -1,4 +1,3 @@
-import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import 'menu_table_matcher_engine.dart';
 import 'menu_wine.dart';
@@ -79,13 +78,6 @@ class EtatDeTable {
         resultat: r['resultat'] is Map ? Map<String, dynamic>.from(r['resultat'] as Map) : null,
         publieLe: DateTime.tryParse(r['resultat_publie_le']?.toString() ?? ''),
       );
-}
-
-/// Noter d'un geste : cinq visages, et ce que chacun vaut sur dix — les mêmes que le
-/// questionnaire : relue par le journal, une note donnée d'un geste retombe sur son visage.
-class NoteDUnGeste {
-  static const visages = TastingQuestionnaireResult.emojiLabels;
-  static const notes = TastingQuestionnaireResult.notesDesVisages;
 }
 
 /// Le résultat de la table, publié par l'hôte pour la page invité (V2.3 · F1).

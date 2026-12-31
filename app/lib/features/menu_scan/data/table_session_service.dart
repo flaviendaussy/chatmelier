@@ -207,6 +207,7 @@ class TableSessionService {
     return profil.copie(
       verres: {...place.verres, ...profil.verres},
       neBoitPas: place.neBoitPas || profil.neBoitPas,
+      revele: place.revele || profil.revele,
       plat: profil.plat ?? place.plat,
     );
   }

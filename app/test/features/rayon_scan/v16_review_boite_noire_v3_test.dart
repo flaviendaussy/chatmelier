@@ -152,8 +152,8 @@ void main() {
     });
   });
 
-  group('TrackerArRayon éviction callback & anti-doublon SLAM', () {
-    test('notifie onEvictionAncre lors d un élagage hors champ et garde les ancres non superposées', () {
+  group('TrackerArRayon — sortie du champ', () {
+    test('un grand déplacement cache la bulle sans l’oublier', () {
       final tracker = TrackerArRayon();
       final evictions = <(String, String)>[];
       tracker.onEvictionAncre = (nom, raison, _) => evictions.add((nom, raison));
@@ -170,7 +170,7 @@ void main() {
         ),
       ]);
 
-      // Déplacement massif hors-champ via gyro (trame floue sans contre-correction NCC) → onEvictionAncre('hors_champ').
+      // On tourne le dos au rayon, images floues : rien à dessiner, mais le vin reste connu.
       final gFlou = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH)
         ..fillRange(0, TrackerArRayon.grilleW * TrackerArRayon.grilleH, 120);
       tracker.integrerGyroscope(omegaX: 0, omegaY: 0, omegaZ: 0, maintenant: t0.add(const Duration(milliseconds: 20)));
@@ -183,7 +183,9 @@ void main() {
         );
         tracker.traiterTrameOptique(gFlou, t0.add(Duration(milliseconds: 25 + i * 50)));
       }
-      expect(evictions.any((e) => e.$2 == 'hors_champ'), isTrue);
+      expect(evictions, isEmpty);
+      expect(tracker.ancres.single.bouteille.vin.name, 'Pibarnon');
+      expect(tracker.traiterTrameOptique(gFlou, t0.add(const Duration(seconds: 2))).ancresVisibles, isEmpty);
     });
   });
 }

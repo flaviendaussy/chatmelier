@@ -3,8 +3,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,10 +39,12 @@ import '../../scan/presentation/viseur_dore.dart';
 import '../data/cache_collectif_rayon.dart';
 import '../data/detecteur_bouteilles_ar_service.dart';
 import '../data/file_attente_photos_rayon.dart';
+import '../data/reprise_rayon.dart';
 import '../data/ocr_ar_service.dart';
 import '../data/panier_rayon_provider.dart';
 import '../data/rayon_scan_service.dart';
 import '../data/rayons_recents_store.dart';
+import '../domain/horloge_capteur.dart';
 import '../domain/boite_noire_ar.dart';
 import '../domain/detecteur_balayage_rayon.dart';
 import '../domain/detecteur_contours_bouteilles.dart';
@@ -91,7 +94,13 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   final ImagePicker _picker = ImagePicker();
   final List<({String? chemin, Uint8List octets})> _photos = [];
   final DetecteurBalayageRayon _detecteur = DetecteurBalayageRayon();
-  final TrackerArRayon _trackerAr = TrackerArRayon();
+  // Retards mesurés sur de vrais téléphones, avant que la carte n'apprenne celui-ci : l'image arrive 45 ms après
+  // la réalité sur iPhone, 145 ms sur Android ; l'aperçu à l'écran, lui, en a moins.
+  final TrackerArRayon _trackerAr = defaultTargetPlatform == TargetPlatform.iOS
+      ? TrackerArRayon(retardImageMs: 45, retardApercuMs: 45)
+      : TrackerArRayon(retardImageMs: 145, retardApercuMs: 70);
+  final HorlogeCapteur _horlogeGyro = HorlogeCapteur();
+  late final Ticker _affichageAr = Ticker((_) => _suivreLApercu());
 
   late ModeCaptureRayon _mode = widget.modeInitial;
 
@@ -265,6 +274,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _timerFocus?.cancel();
     _timerFlash?.cancel();
     _gyroSub?.cancel();
+    _affichageAr.dispose();
     _accelSub?.cancel();
     _fluxZoneArSub?.cancel();
     _chronoRec?.cancel();
@@ -449,7 +459,6 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       _gyroSub = gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval).listen(
         (event) {
           if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
-          final maintenantGyro = DateTime.now();
           if (_boiteNoire.estActive) {
             _boiteNoire.noterGyroscope(
               omegaX: event.x,
@@ -457,51 +466,23 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               omegaZ: event.z,
             );
           }
-          final aBouge = _trackerAr.integrerGyroscope(
+          _trackerAr.integrerGyroscope(
             omegaX: event.x,
             omegaY: event.y,
             omegaZ: event.z,
-            maintenant: maintenantGyro,
+            maintenant: _horlogeGyro.heure(event.timestamp, DateTime.now()),
           );
-          if (aBouge && _trackerAr.ancres.isNotEmpty) {
-            _etatAr = EtatSuiviAr(
-              suiviValide: _etatAr.suiviValide,
-              inliers: _etatAr.inliers,
-              zoneCouranteCouverte: _trackerAr.zoneCentraleDejaCouverte(),
-              estStable: _etatAr.estStable,
-              progressionStabilite: _etatAr.progressionStabilite,
-              nettete: _etatAr.nettete,
-              ancres: _trackerAr.ancres,
-              contoursDetectes: _etatAr.contoursDetectes,
-              nbBouteillesNonAncrees: _etatAr.nbBouteillesNonAncrees,
-            );
-          }
         },
         onError: (_) {},
       );
     } catch (_) {}
 
-    // 1b. Horizon gravitaire doux (accéléromètre) pour garder les étiquettes alignées sur la vraie horizontale.
+    // 1b. L'accéléromètre ne sert qu'à la boîte noire : la carte voit déjà le roulis dans l'image.
     _accelSub?.cancel();
     try {
       _accelSub = accelerometerEventStream(samplingPeriod: SensorInterval.normalInterval).listen(
         (event) {
-          if (!mounted || _mode != ModeCaptureRayon.loupeAr) return;
-          if (_boiteNoire.estActive) {
-            _boiteNoire.noterAccelerometre(
-              ax: event.x,
-              ay: event.y,
-              az: event.z,
-            );
-          }
-          final aCorrige = _trackerAr.integrerAccelerometre(
-            ax: event.x,
-            ay: event.y,
-            az: event.z,
-          );
-          if (aCorrige && _trackerAr.ancres.isNotEmpty) {
-            _etatAr = _etatAr.copierAvecAncres(List.unmodifiable(_trackerAr.ancres));
-          }
+          if (_boiteNoire.estActive) _boiteNoire.noterAccelerometre(ax: event.x, ay: event.y, az: event.z);
         },
         onError: (_) {},
       );
@@ -509,9 +490,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
     // 2. Flux optique 15 Hz pour recalage NCC + détection micro-pause 0,4 s
     await _lancerFluxOptiqueAr();
+    if (mounted && _fluxActif && !_affichageAr.isActive) unawaited(_affichageAr.start());
+  }
+
+  /// À chaque image de l'écran, les bulles prennent la place que le gyroscope et l'élan leur donnent : elles
+  /// n'attendent pas l'image suivante de la caméra pour bouger avec elle.
+  void _suivreLApercu() {
+    if (!mounted || _mode != ModeCaptureRayon.loupeAr || !_etatAr.suiviValide || _trackerAr.ancres.isEmpty) return;
+    _trackerAr.afficherA(DateTime.now());
+    _etatAr = _etatAr.copierAvecAncres(_trackerAr.ancres, aLire: _trackerAr.masques);
   }
 
   Future<void> _arreterLoupeAr() async {
+    if (_affichageAr.isActive) _affichageAr.stop();
     _gyroSub?.cancel();
     _gyroSub = null;
     _accelSub?.cancel();
@@ -577,7 +568,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         etatActuel.nettete >= TrackerArRayon.seuilNetteteAr &&
         !_ocrEnCours &&
         !_detecteurEnCours &&
-        maintenant.difference(_dernierEssaiOcrAr).inMilliseconds >= 450) {
+        maintenant.difference(_dernierEssaiOcrAr).inMilliseconds >= 900) {
       final trameOcr = _copierTrameCamera(image, dimensionMax: 640, qualiteJpeg: 70);
       if (trameOcr != null) {
         _ocrEnCours = true;
@@ -2421,8 +2412,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
           content: Text(
             estReseau && !kIsWeb
                 ? tr(
-                    'Réseau indisponible : photo(s) sauvegardée(s) localement. Analysez dès que le réseau revient.',
-                    'Offline: photo(s) saved locally. Analyze when connection returns.',
+                    'Réseau indisponible : vos photos sont gardées. Le rayon sera lu dès que le réseau revient.',
+                    'No connection: your photos are saved. The shelf will be read as soon as you are back online.',
                   )
                 : msg,
           ),
@@ -2757,6 +2748,15 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                                           unawaited(qRef.read(fileAttentePhotosRayonProvider.notifier).retirer(lot.id));
                                           return;
                                         }
+                                        // Une seule lecture pour ces photos : celle-ci, ou celle du retour du réseau.
+                                        final reprise = qRef.read(repriseRayonProvider.notifier);
+                                        if (reprise.lit(lot.id)) {
+                                          ScaffoldMessenger.maybeOf(this.context)?.showSnackBar(SnackBar(
+                                              content: Text(tr('Ce rayon est déjà en cours de lecture.',
+                                                  'This shelf is already being read.'))));
+                                          return;
+                                        }
+                                        reprise.reserver(lot.id);
                                         setState(() {
                                           _photos
                                             ..clear()
@@ -2765,7 +2765,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                                           _budgetMax = lot.budgetMaxInitial ?? _budgetMax;
                                           _lotFileAttenteEnCoursId = lot.id;
                                         });
-                                        unawaited(_analyser(estBalayage: lot.estBalayage));
+                                        unawaited(_analyser(estBalayage: lot.estBalayage)
+                                            .whenComplete(() => reprise.reserver(null)));
                                       },
                                 child: Text(tr('Analyser', 'Analyze'), style: const TextStyle(fontWeight: FontWeight.w800)),
                               ),

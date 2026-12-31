@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
@@ -10,6 +9,8 @@ import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_loca
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/features/rayon_scan/domain/tracker_ar_rayon.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/scene_ar.dart';
 import 'package:image/image.dart' as img;
 
 BouteilleEnRayon _vin(
@@ -47,28 +48,6 @@ List<ContourBouteilleDetecte> _etagere(double y, {int n = 7, double h = 0.16}) =
           estNeural: true,
         ),
     ];
-
-/// Une scène texturée et lissée comme une vraie photo, sans motif répété : chaque étiquette y est unique.
-Uint8List _scene({int graine = 7, int decalageX = 0}) {
-  final alea = math.Random(graine);
-  const pas = 6;
-  const lw = 80;
-  final noeuds = List<double>.generate(lw * lw, (_) => 30.0 + alea.nextInt(200));
-  final g = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
-  for (var y = 0; y < TrackerArRayon.grilleH; y++) {
-    final iy = y ~/ pas;
-    final v = (y % pas) / pas;
-    for (var x = 0; x < TrackerArRayon.grilleW; x++) {
-      final sx = x - decalageX + 60;
-      final ix = sx ~/ pas;
-      final u = (sx % pas) / pas;
-      final haut = noeuds[iy * lw + ix] * (1 - u) + noeuds[iy * lw + ix + 1] * u;
-      final bas = noeuds[(iy + 1) * lw + ix] * (1 - u) + noeuds[(iy + 1) * lw + ix + 1] * u;
-      g[y * TrackerArRayon.grilleW + x] = (haut * (1 - v) + bas * v).round();
-    }
-  }
-  return g;
-}
 
 void main() {
   group('V22 — Un nom générique ne vaut que sur sa rangée', () {
@@ -145,12 +124,11 @@ void main() {
     });
 
     test('le scan suivant ne la cite pas : elle reste, son étiquette est toujours là', () {
-      trames(3, (_) => _scene());
+      trames(3, (_) => sceneAr());
       final c1 = tracker.demarrerCaptureZone();
       tracker.integrerVinEnFlux(c1, _vin('Valpolicella', producteur: 'Bolla', x: 0.30, y: 0.30));
       tracker.finaliserCaptureFlux(c1, nbVinsRecus: 1, maintenant: t);
-      trames(4, (_) => _scene());
-      expect(tracker.ancres.single.etiquetteVue, isTrue);
+      trames(4, (_) => sceneAr());
 
       final c2 = tracker.demarrerCaptureZone();
       tracker.integrerVinEnFlux(c2, _vin('Juanico', producteur: 'Establecimiento Juanico', x: 0.45, y: 0.30));
@@ -160,33 +138,33 @@ void main() {
     });
 
     test('une bouteille au bord de l\'écran n\'est pas une étiquette perdue', () {
-      trames(3, (_) => _scene());
+      trames(3, (_) => sceneAr());
       final c = tracker.demarrerCaptureZone();
       tracker.integrerVinEnFlux(c, _vin('Chianti', producteur: 'Ruffino', x: 0.20, y: 0.30));
       tracker.finaliserCaptureFlux(c, nbVinsRecus: 1, maintenant: t);
       // La caméra glisse vers la droite : l'étiquette arrive au bord gauche, coupée par le cadre.
-      trames(26, (i) => _scene(decalageX: -(i + 1)));
-      trames(30, (_) => _scene(decalageX: -26));
+      trames(26, (i) => sceneAr(decalageX: -(i + 1)));
+      trames(30, (_) => sceneAr(decalageX: -26));
       expect(tracker.ancres.single.centre.dx, closeTo(0.03, 0.02));
       expect(evictions, isEmpty);
       expect(tracker.ancres, hasLength(1));
     });
 
     test('une étiquette vraiment partie est toujours effacée', () {
-      trames(3, (_) => _scene());
+      trames(3, (_) => sceneAr());
       final c = tracker.demarrerCaptureZone();
       tracker.integrerVinEnFlux(c, _vin('Chianti', producteur: 'Ruffino', x: 0.40, y: 0.30));
       tracker.finaliserCaptureFlux(c, nbVinsRecus: 1, maintenant: t);
-      trames(3, (_) => _scene());
-      trames(30, (_) => _scene(graine: 99));
-      expect(evictions, ['Chianti:template_perdu']);
+      trames(3, (_) => sceneAr());
+      trames(50, (_) => sceneAr(prise: true));
+      expect(evictions, ['Chianti:zone_vide']);
     });
   });
 
   group('V22 — Amorçage', () {
     int msAvantPret(TrackerArRayon tracker, DateTime depart) {
       for (var ms = 66; ms < 6000; ms += 66) {
-        if (tracker.traiterTrameOptique(_scene(), depart.add(Duration(milliseconds: ms))).estStable) return ms;
+        if (tracker.traiterTrameOptique(sceneAr(), depart.add(Duration(milliseconds: ms))).estStable) return ms;
       }
       return -1;
     }
@@ -194,7 +172,7 @@ void main() {
     test('un premier scan vide se retente en ~1 s, les suivants attendent 2,2 s', () {
       final tracker = TrackerArRayon();
       var t = DateTime.utc(2026);
-      tracker.traiterTrameOptique(_scene(), t);
+      tracker.traiterTrameOptique(sceneAr(), t);
       final delais = <int>[];
       for (var i = 0; i < 3; i++) {
         final cid = tracker.demarrerCaptureZone();

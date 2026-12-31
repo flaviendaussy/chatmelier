@@ -202,18 +202,16 @@ class CarteBouteilleIsolee extends StatelessWidget {
                   const SizedBox(width: 6),
                   _badgeDiscret(bouteille.promoLot!.trim(), const Color(0xFFFFB74D)),
                 ],
-                if (v.pontDeCave?.type == TypeDeLien.dejaGoute && v.pontDeCave?.noteSur10 != null) ...[
+                // La couleur dit s'il avait plu ou déçu ; la note, elle, se lit telle quelle (31/12).
+                if (v.pontDeCave case final pont?
+                    when pont.type == TypeDeLien.dejaGoute &&
+                        pont.noteSur10 != null &&
+                        (pont.etaitDecevant || pont.etaitAime)) ...[
                   const SizedBox(width: 6),
-                  if (v.pontDeCave!.etaitDecevant)
-                    _badgeDiscret(
-                      '⚠ ${tr('Déjà noté', 'Rated')} ${_fmtNote(v.pontDeCave!.noteSur10!)}/10',
-                      const Color(0xFFFF9800),
-                    )
-                  else if (v.pontDeCave!.etaitAime)
-                    _badgeDiscret(
-                      '♥ ${_fmtNote(v.pontDeCave!.noteSur10!)}/10',
-                      _emeraude,
-                    ),
+                  _badgeDiscret(
+                    tr('Noté {n}/10', 'Rated {n}/10', {'n': _fmtNote(pont.noteSur10!)}),
+                    pont.etaitDecevant ? const Color(0xFFFF9800) : _emeraude,
+                  ),
                 ],
                 const Spacer(),
                 if (onAjouterPanier != null) ...[

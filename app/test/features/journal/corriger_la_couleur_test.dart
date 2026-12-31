@@ -42,7 +42,6 @@ const _rouge = Wine(
 );
 
 TastingQuestionnaireResult _dit(String id, String nom) => TastingQuestionnaireResult(
-      emojiImpression: 3,
       noteOutOf10: 8,
       perceivedAromas: const {'peche'},
       aromaIntensity: 0.5,

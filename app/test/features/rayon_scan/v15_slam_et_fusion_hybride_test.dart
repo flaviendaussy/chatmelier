@@ -99,8 +99,8 @@ void main() {
     });
   });
 
-  group('TrackerArRayon (SLAM + Horizon gravitaire)', () {
-    test('re-verrouille via la banque SLAM après perte de suivi', () {
+  group('TrackerArRayon — retour sur la carte', () {
+    test('retrouve le rayon après une perte de suivi', () {
       final tracker = TrackerArRayon();
       final gRef = _genererGrilleTexturee();
       final t0 = DateTime(2026, 12, 30, 12, 0, 0);
@@ -127,23 +127,6 @@ void main() {
       expect(tracker.nbRelocSlam, greaterThanOrEqualTo(1));
     });
 
-    test('integrerAccelerometre ignore une secousse et filtre doucement un léger roulis', () {
-      final tracker = TrackerArRayon();
-      final cap = tracker.demarrerCaptureZone();
-      tracker.integrerResultatCapture(cap, const [
-        BouteilleEnRayon(
-          vin: MenuWine(id: 'v_h', name: 'Bandol', producer: 'Tempier', wineType: 'red'),
-          boite: BoiteBouteille(ymin: 0.25, xmin: 0.40, ymax: 0.75, xmax: 0.55),
-        ),
-      ]);
-      // Initialisation horizon vertical propre.
-      expect(tracker.integrerAccelerometre(ax: 0.0, ay: 9.81, az: 0.0), isFalse);
-      // Secousse de marche (|g| = 14 m/s²) → ignorée.
-      expect(tracker.integrerAccelerometre(ax: 2.0, ay: 13.8, az: 1.0), isFalse);
-      // Léger roulis stable (~0,15 rad) → correction douce appliquée.
-      final corrige = tracker.integrerAccelerometre(ax: 1.5, ay: 9.69, az: 0.0);
-      expect(corrige, isTrue);
-    });
   });
 
   group('RayonScanService.construirePayloadOcrAr', () {

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/scene_ar.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,8 +127,8 @@ void main() {
     });
   });
 
-  group('V6 TrackerArRayon — templates 15×19, re-localisation après regard détourné & cache local', () {
-    test('extrait un template 15×19 et re-localise instantanément après coupure gyro + décalage', () {
+  group('V6 TrackerArRayon — retour après un regard détourné & cache local', () {
+    test('après une coupure et un décalage, la bulle revient sur la même bouteille', () {
       final tracker = TrackerArRayon();
       final g0 = _grilleRayonRealiste(shiftX: 0, shiftY: 0);
       var t = DateTime(2026, 12, 26, 22, 0, 0);
@@ -140,7 +142,6 @@ void main() {
           boite: BoiteBouteille(ymin: 0.35, xmin: 0.40, ymax: 0.78, xmax: 0.53),
         ),
       ]);
-      expect(tracker.ancres.first.templateLabel, isNotNull);
 
       // Simule un regard détourné brusque (rotation > 2.6 rad/s -> coupure de suivi)
       t = t.add(const Duration(milliseconds: 80));
@@ -151,9 +152,7 @@ void main() {
       // Retour sur le rayon décalé de +12 px en X et -6 px en Y (sans passer par des trames intermédiaires)
       final gDecalee = _grilleRayonRealiste(shiftX: 12, shiftY: -6);
       t = t.add(const Duration(milliseconds: 120));
-      // 1re trame après retour (établit la nouvelle référence optique)
       tracker.traiterTrameOptique(gDecalee, t);
-      // 2e trame nette stable -> déclenche `_relocaliserDepuisTemplates` !
       t = t.add(const Duration(milliseconds: 80));
       tracker.traiterTrameOptique(gDecalee, t);
 
@@ -409,6 +408,8 @@ void main() {
 
     test('meilleureAncreHorsChamp indique la direction gauche/droite vers une pépite sortie de l\'écran', () {
       final tracker = TrackerArRayon();
+      var t = DateTime(2026, 12, 26, 22, 30, 0);
+      tracker.traiterTrameOptique(sceneAr(), t);
       final cid = tracker.demarrerCaptureZone();
       tracker.integrerResultatCapture(cid, [
         const BouteilleEnRayon(
@@ -419,8 +420,9 @@ void main() {
       // Visible -> pas de boussole
       expect(tracker.meilleureAncreHorsChamp(), isNull);
       // Panoramique vers la droite -> la pépite sort à gauche (< 0.02)
-      tracker.integrerGyroscope(omegaX: 0, omegaY: 0, maintenant: DateTime(2026, 12, 26, 22, 30, 0));
-      tracker.integrerGyroscope(omegaX: 0, omegaY: -1.8, maintenant: DateTime(2026, 12, 26, 22, 30, 0, 200));
+      for (var i = 1; i <= 8; i++) {
+        tracker.traiterTrameOptique(sceneAr(decalageX: -3 * i), t = t.add(const Duration(milliseconds: 66)));
+      }
       final boussole = tracker.meilleureAncreHorsChamp();
       expect(boussole, isNotNull);
       expect(boussole!.aGauche, isTrue);
@@ -917,7 +919,7 @@ void main() {
       expect(tracker.meilleureAncreHorsChamp(), isNull);
     });
 
-    testWidgets('LoupeArRayonOverlay affiche pilule Champion #1, badge ⚠ 4/10 et ferme au tap sur le fond', (tester) async {
+    testWidgets('LoupeArRayonOverlay affiche pilule Champion #1, badge 4/10 et ferme au tap sur le fond', (tester) async {
       var selectionFermee = false;
       const decevant = AncreBouteilleAr(
         bouteille: BouteilleEnRayon(
@@ -992,8 +994,8 @@ void main() {
 
       expect(find.byKey(const Key('ar_champion_pill')), findsOneWidget);
       expect(find.textContaining('#1 · Bandol Tempier'), findsOneWidget);
-      expect(find.textContaining('⚠ 4/10'), findsOneWidget);
-      expect(find.textContaining('♥ 9/10'), findsOneWidget);
+      expect(find.textContaining('4/10'), findsOneWidget);
+      expect(find.textContaining('9/10'), findsOneWidget);
 
       // Quand une bouteille est sélectionnée, taper le fond ferme la carte.
       await tester.pumpWidget(MaterialApp(
@@ -1033,7 +1035,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('MeubleVirtuelRayonSheet affiche chip Bulles, badge ⚠ 4/10 et trie par plat actif', (tester) async {
+    testWidgets('MeubleVirtuelRayonSheet affiche chip Bulles, badge 4/10 et trie par plat actif', (tester) async {
       const a1 = AncreBouteilleAr(
         bouteille: BouteilleEnRayon(
           vin: MenuWine(
@@ -1090,7 +1092,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Bulles'), findsOneWidget);
-      expect(find.text('⚠ 4/10'), findsOneWidget);
+      expect(find.text('4/10'), findsOneWidget);
       await tester.ensureVisible(find.text('Bulles'));
       await tester.tap(find.text('Bulles'));
       await tester.pumpAndSettle();
@@ -1101,54 +1103,9 @@ void main() {
   });
 
   group('V10 FOV auto-calibré, roulis 4-DOF, anti-vide, Boîte noire USB & Domaines indépendants AR', () {
-    test('TrackerArRayon auto-calibre le FOV horizontal selon le ratio gyro/optique', () {
+    test('le roulis (omegaZ) déplace une bulle excentrée sans déformer sa taille', () {
       final tracker = TrackerArRayon();
-      final fovInitial = tracker.fovHorizontalEstime;
-      const w = TrackerArRayon.grilleW;
-      const h = TrackerArRayon.grilleH;
-      // Texture lissée multi-blocs (non périodique, autocorrélation ~4 px comme de vraies étiquettes).
-      int cellVal(int gx, int gy) {
-        var hash = ((gx + 500) * 374761393 + (gy + 500) * 668265263) & 0x7FFFFFFF;
-        hash = ((hash ^ (hash >> 13)) * 1274126177) & 0x7FFFFFFF;
-        return (hash >> 16) & 0xFF;
-      }
-
-      Uint8List scene(int shiftX) {
-        final out = Uint8List(w * h);
-        const step = 4;
-        for (var r = 0; r < h; r++) {
-          final gy = r ~/ step;
-          final fy = (r % step) / step;
-          for (var c = 0; c < w; c++) {
-            final sx = c - shiftX + 400;
-            final gx = sx ~/ step;
-            final fx = (sx % step) / step;
-            final v00 = cellVal(gx, gy);
-            final v10 = cellVal(gx + 1, gy);
-            final v01 = cellVal(gx, gy + 1);
-            final v11 = cellVal(gx + 1, gy + 1);
-            final top = v00 * (1 - fx) + v10 * fx;
-            final bot = v01 * (1 - fx) + v11 * fx;
-            out[r * w + c] = (top * (1 - fy) + bot * fy).round().clamp(0, 255);
-          }
-        }
-        return out;
-      }
-
-      var t = DateTime(2026, 12, 27, 9, 40, 0);
-      tracker.traiterTrameOptique(scene(0), t);
-      // Simule 5 trames où 10 % de décalage optique (-12 px) correspond à un angle plus petit (FOV ~0.62 < 0.86)
-      for (var i = 1; i <= 5; i++) {
-        tracker.integrerGyroscope(omegaX: 0, omegaY: 0, maintenant: t);
-        t = t.add(const Duration(milliseconds: 100));
-        tracker.integrerGyroscope(omegaX: 0, omegaY: -0.62, maintenant: t);
-        tracker.traiterTrameOptique(scene(-12 * i), t);
-      }
-      expect(tracker.fovHorizontalEstime, lessThan(fovInitial - 0.02));
-    });
-
-    test('roulis 4-DOF (omegaZ) déplace une ancre excentrée sans déformer sa taille', () {
-      final tracker = TrackerArRayon();
+      tracker.traiterTrameOptique(sceneAr(), DateTime(2026, 12, 27, 9, 42, 0));
       final cid = tracker.demarrerCaptureZone();
       tracker.integrerResultatCapture(cid, [
         const BouteilleEnRayon(

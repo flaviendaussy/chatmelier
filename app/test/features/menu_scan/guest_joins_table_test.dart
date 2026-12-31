@@ -17,6 +17,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
+import '../../helpers/noter.dart';
+
 final _carte = ScannedMenu(
   id: 'carte',
   restaurantName: 'The Kitchin',
@@ -79,6 +81,10 @@ class _PalaisDeLAppareil extends Fake implements TasteProfileService {
 /// La dégustation rapide, sans base : on garde ce qui aurait été enregistré.
 class _FausseDegustation extends Fake implements DegustationRapide {
   VinBuDehors? recu;
+  final corrigees = <(String, double?)>[];
+
+  @override
+  Future<void> renoter(String tastingId, VinBuDehors v) async => corrigees.add((tastingId, v.note));
 
   @override
   Future<({String id, String wineId, bool enLigne})> enregistrer(VinBuDehors v) async {
@@ -323,7 +329,7 @@ void main() {
     await tester.ensureVisible(noter);
     await tester.tap(noter);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('😊'));
+    await noterAuCurseur(tester, 8);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -336,6 +342,16 @@ void main() {
     expect(recu.convives, ['Flavien'], reason: 'les autres convives, pas soi-même');
     expect(recu.convivesApprennent, isFalse, reason: 'chacun note sur son propre téléphone');
     expect(find.text('Rated 8/10'), findsOneWidget);
+
+    // Le même bouton change la note : la même dégustation, pas une seconde (31/12).
+    await tester.tap(find.text('Rated 8/10'));
+    await tester.pumpAndSettle();
+    await noterAuCurseur(tester, 7.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(degustation.corrigees, [('degustation', 7.5)]);
+    expect(find.text('Rated 7.5/10'), findsOneWidget);
   });
 
   testWidgets('« Oui, j\'ai un compte » : le palais Chatmelier de l\'appareil part à table', (tester) async {
@@ -486,8 +502,8 @@ void main() {
       expect(find.text('Barolo 2019'), findsOneWidget);
       expect(find.text('87% match'), findsOneWidget, reason: 'le chiffre publié, pas un recalcul');
       expect(find.text('The host\'s reason'), findsOneWidget, reason: 'la raison, dans la langue de l\'invité');
-      expect(find.text('😊 Flavien 91'), findsOneWidget);
-      expect(find.text('🙂 Paul 72'), findsOneWidget);
+      expect(find.text('Flavien 91'), findsOneWidget);
+      expect(find.text('Paul 72'), findsOneWidget);
       expect(find.text('Other choices (1)'), findsOneWidget);
       expect(find.byKey(const ValueKey('prendre-le-choix')), findsNothing);
       expect(find.textContaining('The host confirms the bottle'), findsOneWidget);

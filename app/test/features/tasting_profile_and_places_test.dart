@@ -10,7 +10,6 @@ void main() {
   group('Tasting Questionnaire Domain & Static Options', () {
     test('Questionnaire result model serializes and matches fields', () {
       const result = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 9.0,
         perceivedAromas: {'fruits_rouges', 'mineral', 'epices_vives'},
         aromaIntensity: 0.8,
@@ -29,14 +28,13 @@ void main() {
 
       final json = result.toJson();
       expect(json['note'], 9.0);
-      expect(json['emoji_impression'], 4);
+      expect(json['emoji_impression'], 4, reason: 'une app d\'avant le 31/12 le lit encore');
       expect(json['would_buy_again'], 'yes');
       expect((json['aromas'] as List).contains('mineral'), isTrue);
       expect((json['liked_most'] as List).contains('elegance'), isTrue);
     });
 
     test('Static options contain emojis and proper IDs', () {
-      expect(TastingQuestionnaireResult.emojiLabels.length, 5);
       expect(TastingQuestionnaireResult.aromaOptions.any((a) => a.id == 'fruits_rouges'), isTrue);
       expect(TastingQuestionnaireResult.aromaOptions.any((a) => a.id == 'mineral' && a.emoji == '⛰️'), isTrue);
       expect(TastingQuestionnaireResult.dislikedOptions.any((d) => d.id == 'rien'), isTrue);
@@ -58,7 +56,6 @@ void main() {
 
       // Submit questionnaire with high score (9.0) on a Jura Poulsard
       final result = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 9.0,
         perceivedAromas: const {'fruits_rouges', 'epices_douces'},
         aromaIntensity: 0.8,
@@ -100,7 +97,6 @@ void main() {
       for (int i = 0; i < 2; i++) {
         await service.applyQuestionnaireResult(
           result: TastingQuestionnaireResult(
-            emojiImpression: 1,
             noteOutOf10: 4.0,
             perceivedAromas: const {'boise'},
             aromaIntensity: 0.9,
@@ -125,7 +121,6 @@ void main() {
       // 3rd time
       await service.applyQuestionnaireResult(
         result: TastingQuestionnaireResult(
-          emojiImpression: 0,
           noteOutOf10: 3.0,
           perceivedAromas: const {'boise'},
           aromaIntensity: 0.9,

@@ -33,7 +33,6 @@ void main() {
     double? acidite,
   }) =>
       TastingQuestionnaireResult(
-        emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
         noteOutOf10: note,
         perceivedAromas: const {},
         aromaIntensity: 0.5,

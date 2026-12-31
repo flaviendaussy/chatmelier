@@ -3,33 +3,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 import '../../auth/data/taste_profile_service.dart';
 import '../../journal/data/degustation_rapide.dart';
 import '../../journal/presentation/journal_screen.dart';
 import '../domain/fin_de_soiree.dart';
 
+/// La note donnée, et la dégustation qui la porte au journal (nulle quand elle n'y entre pas encore).
+typedef NoteDonnee = ({double note, String? idDegustation});
+
 /// « Notez-le d'un geste » (V2.3 · E2) : la bouteille choisie par la table, notée par
-/// chacun sur son téléphone. Un visage suffit ; « vous en reprendriez ? » est facultatif.
+/// chacun sur son téléphone. Une note sur 10 suffit ; « vous en reprendriez ? » est facultatif.
 ///
-/// Rend la note donnée, ou `null` si la personne referme sans noter.
+/// Rend `null` si la personne referme sans noter.
 class NoteDUnGesteSheet extends ConsumerStatefulWidget {
   final VinChoisi vin;
   final String restaurant;
   final List<String> convives;
 
-  const NoteDUnGesteSheet({super.key, required this.vin, required this.restaurant, this.convives = const []});
+  /// Faux pour l'hôte d'une dégustation à plusieurs : sa bouteille entre à son journal quand il la sort de sa cave,
+  /// avec cette note. L'écrire ici la compterait deux fois.
+  final bool auJournal;
 
-  static Future<double?> show(
+  /// Sa note d'avant, et la dégustation qu'elle a déjà au journal : changer d'avis corrige cette ligne-là.
+  final double? note;
+  final String? idDegustation;
+
+  const NoteDUnGesteSheet({
+    super.key,
+    required this.vin,
+    required this.restaurant,
+    this.convives = const [],
+    this.auJournal = true,
+    this.note,
+    this.idDegustation,
+  });
+
+  static Future<NoteDonnee?> show(
     BuildContext context, {
     required VinChoisi vin,
     required String restaurant,
     List<String> convives = const [],
+    bool auJournal = true,
+    double? note,
+    String? idDegustation,
   }) {
-    return showModalBottomSheet<double>(
+    return showModalBottomSheet<NoteDonnee>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => NoteDUnGesteSheet(vin: vin, restaurant: restaurant, convives: convives),
+      builder: (_) => NoteDUnGesteSheet(
+        vin: vin,
+        restaurant: restaurant,
+        convives: convives,
+        auJournal: auJournal,
+        note: note,
+        idDegustation: idDegustation,
+      ),
     );
   }
 
@@ -39,32 +69,36 @@ class NoteDUnGesteSheet extends ConsumerStatefulWidget {
 
 class _NoteDUnGesteSheetState extends ConsumerState<NoteDUnGesteSheet> {
   static const _or = Color(0xFFD4AF37);
-  int? _visage;
+  late double? _note = widget.note;
   String? _racheter;
   bool _enCours = false;
 
   Future<void> _enregistrer() async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
-    final i = _visage;
-    if (i == null || _enCours) return;
+    final note = _note;
+    if (note == null || _enCours) return;
+    if (!widget.auJournal) return Navigator.pop(context, (note: note, idDegustation: null));
     setState(() => _enCours = true);
-    final note = NoteDUnGeste.notes[i];
     final v = widget.vin;
+    final degustation = VinBuDehors(
+      nom: v.nom,
+      producteur: v.producteur,
+      millesime: v.millesime,
+      couleur: v.couleur,
+      note: note,
+      lieu: widget.restaurant,
+      convives: widget.convives,
+      convivesApprennent: false,
+      racheter: _racheter,
+    );
     try {
-      await conteneur.read(degustationRapideProvider).enregistrer(VinBuDehors(
-            nom: v.nom,
-            producteur: v.producteur,
-            millesime: v.millesime,
-            couleur: v.couleur,
-            note: note,
-            lieu: widget.restaurant,
-            convives: widget.convives,
-            convivesApprennent: false,
-            racheter: _racheter,
-          ));
+      final service = conteneur.read(degustationRapideProvider);
+      final deja = widget.idDegustation;
+      if (deja != null) await service.renoter(deja, degustation);
+      final id = deja ?? (await service.enregistrer(degustation)).id;
       conteneur.invalidate(tastingLogProvider);
       conteneur.invalidate(tasteProfilesListProvider);
-      if (mounted) Navigator.pop(context, note);
+      if (mounted) Navigator.pop(context, (note: note, idDegustation: id));
     } catch (e, pile) {
       AppLogger.error('TABLE', 'Note d\'un geste non enregistrée', e, pile);
       if (!mounted) return;
@@ -107,36 +141,16 @@ class _NoteDUnGesteSheetState extends ConsumerState<NoteDUnGesteSheet> {
           ),
           const SizedBox(height: 4),
           Text(
-            tr('Un geste suffit : votre palais en tiendra compte.', 'One tap is enough: your palate will learn from it.'),
+            widget.auJournal
+                ? tr('Un geste suffit : votre palais en tiendra compte.', 'One tap is enough: your palate will learn from it.')
+                : tr('Votre note entrera au journal quand vous sortirez la bouteille de votre cave.',
+                    'Your rating goes into your journal when you take the bottle out of your cellar.'),
             style: const TextStyle(color: Colors.white60, fontSize: 12.5),
           ),
           const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var i = 0; i < NoteDUnGeste.visages.length; i++)
-                Semantics(
-                  button: true,
-                  selected: _visage == i,
-                  label: tr('{n} sur 10', '{n} out of 10', {'n': NoteDUnGeste.notes[i]}),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(30),
-                    onTap: () => setState(() => _visage = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _visage == i ? _or.withValues(alpha: 0.25) : Colors.transparent,
-                        border: Border.all(color: _visage == i ? _or : Colors.white12, width: 1.5),
-                      ),
-                      child: Text(NoteDUnGeste.visages[i], style: const TextStyle(fontSize: 30)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (_visage != null) ...[
+          NoteSurDix(note: _note, onNote: (n) => setState(() => _note = n), surFondSombre: true),
+          // Là d'emblée : si elle n'arrivait qu'avec la note, la feuille grandirait et le curseur remonterait sous le doigt.
+          if (widget.auJournal) ...[
             const SizedBox(height: 18),
             Text(
               tr('Vous en reprendriez ?', 'Would you have it again?'),
@@ -163,92 +177,18 @@ class _NoteDUnGesteSheetState extends ConsumerState<NoteDUnGesteSheet> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF8B1E3F),
                 foregroundColor: Colors.white,
+                // Lisible aussi tant que rien n'est noté : la feuille est sombre même en thème clair.
+                disabledBackgroundColor: const Color(0xFF8B1E3F).withValues(alpha: 0.35),
+                disabledForegroundColor: Colors.white60,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: _visage == null || _enCours ? null : _enregistrer,
+              onPressed: _note == null || _enCours ? null : _enregistrer,
               icon: _enCours
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.check_rounded),
               label: Text(tr('Enregistrer', 'Save')),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Ce que la table a choisi, et pour chaque vin : le noter d'un geste, ou la note donnée.
-class CarteDuChoixDeLaTable extends StatelessWidget {
-  final List<VinChoisi> choix;
-
-  /// Clé du vin → note donnée ce soir sur ce téléphone.
-  final Map<String, double> notes;
-  final ValueChanged<VinChoisi> onNoter;
-
-  /// Ce que fait le bouton, quand ce n'est pas « Le noter d'un geste » : dans sa cave, l'hôte
-  /// débouche la bouteille.
-  final String? libelleDeLAction;
-
-  const CarteDuChoixDeLaTable({
-    super.key,
-    required this.choix,
-    required this.notes,
-    required this.onNoter,
-    this.libelleDeLAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const or = Color(0xFFD4AF37);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF2A1A22),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: or),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.local_bar_rounded, color: or, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr('Ce soir, la table a choisi', 'Tonight, the table chose'),
-                  style: const TextStyle(color: or, fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final v in choix)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(v.libelle,
-                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
-                  ),
-                  if (notes[v.cle] case final note?)
-                    Text(
-                      '${NoteDUnGeste.visages[NoteDUnGeste.notes.indexOf(note).clamp(0, 4)]} ${tr('noté', 'rated')}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
-                    )
-                  else
-                    TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: or),
-                      onPressed: () => onNoter(v),
-                      icon: Icon(libelleDeLAction == null ? Icons.touch_app_outlined : Icons.wine_bar_rounded, size: 16),
-                      label: Text(libelleDeLAction ?? tr('Le noter d\'un geste', 'Rate it in one tap')),
-                    ),
-                ],
-              ),
-            ),
         ],
       ),
     );

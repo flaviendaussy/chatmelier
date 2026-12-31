@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/noter.dart';
+
 const _bandol = Wine(
   id: 'w',
   name: 'Bandol',
@@ -64,7 +66,6 @@ void main() {
     final moi = await s.getPrimaryProfile();
     await s.applyQuestionnaireResult(
       result: TastingQuestionnaireResult(
-        emojiImpression: 3,
         noteOutOf10: 8,
         perceivedAromas: const {},
         aromaIntensity: 0.5,
@@ -124,8 +125,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('ouvrir'));
     await t.pumpAndSettle();
-    t.widget<Slider>(find.byKey(const Key('modifier_ma_note_curseur'))).onChanged!(9);
+    await noterAuCurseur(t, 9);
     await t.pump();
+    expect(find.text('9 / 10'), findsOneWidget);
     await t.tap(find.byKey(const Key('modifier_ma_note_valider')));
     await t.pumpAndSettle();
     expect(rendues, [null, 9.0]);

@@ -12,6 +12,7 @@ import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../data/table_session_service.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../data/accords_de_la_carte.dart';
 import '../../auth/domain/palais.dart';
 import '../../auth/domain/taste_profile.dart';
 import '../../auth/domain/user_profile.dart';
@@ -114,7 +115,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// Ce que la table a commandé, indiqué par l'hôte (E2), et les notes données ce soir sur
   /// ce téléphone.
   List<VinChoisi> _choixDeLaTable = const [];
-  final Map<String, double> _notesDuSoir = {};
+  final Map<String, NoteDonnee> _notesDuSoir = {};
 
   /// Le résultat que l'hôte a calculé et publié : l'invité affiche ce chiffre-là, le même pour toute la
   /// table (maquette du 02/12). Tant qu'il n'est pas là, le calcul local prend le relais.
@@ -423,6 +424,8 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
           dislikedCharacteristics: base.dislikedCharacteristics,
           archetype: base.archetype,
         ));
+    _notesApportees = false;
+    unawaited(_apporterMesNotes());
     _fermerLaFeuille();
   }
 
@@ -860,7 +863,31 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         ..addAll(dejaListe ? const <GuestProfile>[] : moi);
     });
     _recalculateConsensus();
+    unawaited(_apporterMesNotes());
     return true;
+  }
+
+  bool _notesApportees = false;
+
+  /// La note que mon palais donne à chaque vin de cette carte rejoint ma place : la table compte alors comme ma
+  /// carte (31/12). Une fois assis, avec mon palais ; un invité sans compte n'en a pas.
+  Future<void> _apporterMesNotes() async {
+    final menu = _menu;
+    // Au comptoir on note des verres, on ne choisit pas : rien à y apporter.
+    if (_notesApportees || !_connecte || !_avecMonPalais || !_hasJoined || menu == null || menu.ardoise) return;
+    int maPlace() => _guests.indexWhere((g) =>
+        g.id == 'guest_me' || (_monNomAssis != null && g.name.trim().toLowerCase() == _monNomAssis!.toLowerCase()));
+    if (maPlace() < 0) return;
+    _notesApportees = true;
+    final accords = await AccordsDeLaCarte.lire(ProviderScope.containerOf(context, listen: false), menu.wines);
+    // Ses goûts ont pu changer entre-temps : ceux qu'il a dits à la main l'emportent.
+    if (accords.isEmpty || !mounted || !_avecMonPalais) return;
+    final i = maPlace();
+    if (i < 0 || _guests[i].neBoitPas || _guests[i].sansPreferences) return;
+    final avec = _guests[i].copie(accords: accords);
+    setState(() => _guests[i] = avec);
+    _recalculateConsensus();
+    if (_code != null) await _rejoindreLaTable(avec.name, avec);
   }
 
   /// Le store de la personne, et non le site lui-même (où l'invité se trouvait déjà) : le
@@ -1132,7 +1159,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         ] else if (_choixDeLaTable.isNotEmpty) ...[
           CeSoirOnBoit(
             vins: _choixDeLaTable,
-            notes: _notesDuSoir,
+            notes: {for (final e in _notesDuSoir.entries) e.key: e.value.note},
             isFr: isFr,
             cave: _cave,
             onNoter: (vin) => _noter(vin, menu),
@@ -1504,7 +1531,7 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
   /// à garder : réclamer une adresse pour sauvegarder le vide ne sert à rien.
   Future<void> _noter(VinChoisi vin, ScannedMenu menu) async {
     final moi = _monNomAssis?.toLowerCase();
-    final note = await NoteDUnGesteSheet.show(
+    final donnee = await NoteDUnGesteSheet.show(
       context,
       vin: vin,
       restaurant: menu.restaurantName,
@@ -1512,8 +1539,10 @@ class _MenuTableConsensusGuestScreenState extends ConsumerState<MenuTableConsens
         for (final g in _guests)
           if (g.id != 'guest_me' && g.name.trim().toLowerCase() != moi) g.name,
       ],
+      note: _notesDuSoir[vin.cle]?.note,
+      idDegustation: _notesDuSoir[vin.cle]?.idDegustation,
     );
-    if (note != null && mounted) setState(() => _notesDuSoir[vin.cle] = note);
+    if (donnee != null && mounted) setState(() => _notesDuSoir[vin.cle] = donnee);
   }
 
   Widget _carteGarderLaSoiree(bool isFr, ScannedMenu menu) {

@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../shared/services/sondage_espace.dart';
 import '../../../shared/utils/app_logger.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 import '../../../shared/widgets/stylized_chatmelier_qr.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
+import '../data/degustation_en_cours.dart';
 import '../data/menu_table_session_manager.dart';
 import '../data/table_session_service.dart';
 import '../domain/comptoir.dart';
@@ -35,7 +38,10 @@ class ComptoirScreen extends ConsumerStatefulWidget {
   /// Le prénom sous lequel on est déjà assis à ce comptoir (« Rejoindre une table »).
   final String? nomAssis;
 
-  const ComptoirScreen({super.key, required this.ardoise, this.codeExistant, this.nomAssis});
+  /// La dégustation que l'hôte reprend : même code, même place, mêmes notes.
+  final DegustationEnCours? reprise;
+
+  const ComptoirScreen({super.key, required this.ardoise, this.codeExistant, this.nomAssis, this.reprise});
 
   @override
   ConsumerState<ComptoirScreen> createState() => _ComptoirScreenState();
@@ -53,6 +59,24 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
   SondageEspace? _sondage;
   bool _connexionPerdue = false;
 
+  /// Une dégustation à plusieurs, chez soi (31/12) : les notes se cachent jusqu'à la révélation.
+  bool get _degustation => widget.ardoise.notesCachees;
+  bool get _hote => widget.codeExistant == null;
+
+  /// L'hôte note ses propres bouteilles : elles entrent à son journal en sortant de sa cave.
+  bool get _mesBouteilles => _hote && widget.ardoise.cave;
+  late final Set<String> _sorties = {...?widget.reprise?.sorties};
+  bool _revelation = false;
+
+  /// La table ouverte : réessayer après une coupure n'en ouvre pas une seconde.
+  TableOuverte? _table;
+
+  /// Une note partie pendant une coupure (une cave capte mal) repart dès que la table répond.
+  bool _aRenvoyer = false;
+
+  /// Le verre → sa dégustation au journal : changer de note corrige celle-là.
+  final _auJournal = <String, String>{};
+
   @override
   void initState() {
     super.initState();
@@ -69,7 +93,9 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
   Future<void> _ouvrir() async {
     final service = ref.read(tableSessionServiceProvider);
     try {
-      final code = widget.codeExistant ?? (await service.ouvrir(restaurantName: widget.ardoise.restaurantName, menu: widget.ardoise)).code;
+      final code = widget.codeExistant ??
+          widget.reprise?.code ??
+          (_table ??= await service.ouvrir(restaurantName: widget.ardoise.restaurantName, menu: widget.ardoise)).code;
       final moi = await _sAsseoir(code);
       if (!mounted) return;
       setState(() {
@@ -77,6 +103,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
         _moi = moi;
         _ouverture = false;
       });
+      _garder();
       _sondage = SondageEspace(
         etiquette: 'Comptoir $code',
         tache: _rafraichir,
@@ -90,6 +117,15 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
     }
   }
 
+  /// L'hôte pourra revenir à cette dégustation si l'app se ferme.
+  void _garder() {
+    final code = _code;
+    final moi = _moi;
+    final fin = _table?.expireLe ?? widget.reprise?.expireLe;
+    if (!_degustation || !_hote || code == null || moi == null || fin == null) return;
+    unawaited(DegustationEnCours(code: code, nom: moi.name, carte: widget.ardoise, expireLe: fin, sorties: {..._sorties}).garder());
+  }
+
   /// L'hôte s'assoit sous son prénom et avec son vrai palais, comme à table.
   Future<GuestProfile> _sAsseoir(String code) async {
     final conteneur = ProviderScope.containerOf(context, listen: false);
@@ -97,7 +133,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
     final principal = profils.firstWhere((p) => p.isPrimary, orElse: () => profils.first);
     final userId = conteneur.read(currentUserProvider)?.id;
     final compte = userId == null ? null : await conteneur.read(authRepositoryProvider).getProfile(userId);
-    final dejaAssis = widget.nomAssis?.trim();
+    final dejaAssis = (widget.reprise?.nom ?? widget.nomAssis)?.trim();
     final prenom = dejaAssis != null && dejaAssis.isNotEmpty
         ? dejaAssis
         : (compte?.displayName.trim().isNotEmpty ?? false)
@@ -109,6 +145,8 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
     // Déjà assis (« Rejoindre une table », un lien) : on reprend sa place telle quelle, sans se rasseoir
     // une seconde fois par-dessus.
     if (place != null && dejaAssis != null && dejaAssis.isNotEmpty) return place;
+    // Reprise sans retrouver sa place : le réseau manque, ou la table est finie. S'y rasseoir effacerait ses notes.
+    if (widget.reprise != null) throw const TableSessionException(EchecDeTable.introuvable, 'place non retrouvée');
     final moi = TableSessionService.avecLaPlace(GuestProfile.fromTasteProfile(principal).copie(name: prenom), place)!;
     await service.rejoindre(code: code, nom: prenom, profil: moi);
     return moi;
@@ -120,6 +158,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
     final lus = await ref.read(tableSessionServiceProvider).lireConvives(code);
     if (lus == null) return false;
     if (mounted) setState(() => _convives = lus);
+    if (_aRenvoyer) await _envoyerMaPlace();
     return true;
   }
 
@@ -137,38 +176,193 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
 
   Future<void> _noter(MenuWine vin) async {
     final moi = _moi;
-    final code = _code;
-    final note = await NoteDUnGesteSheet.show(
+    final donnee = await NoteDUnGesteSheet.show(
       context,
       vin: VinChoisi.depuisLaCarte(vin),
       restaurant: widget.ardoise.restaurantName,
-      convives: [for (final c in _autour) if (c.name != moi?.name) c.name],
+      convives: _lesAutres,
+      auJournal: !_mesBouteilles,
+      note: moi?.verres[vin.cacheKey],
+      idDegustation: _auJournal[vin.cacheKey],
     );
-    if (note == null || moi == null || !mounted) return;
-    final avecLaNote = moi.copie(verres: {...moi.verres, vin.cacheKey: note});
+    if (donnee == null || moi == null || !mounted) return;
+    if (donnee.idDegustation case final id?) _auJournal[vin.cacheKey] = id;
+    final avecLaNote = moi.copie(verres: {...moi.verres, vin.cacheKey: donnee.note});
     setState(() => _moi = avecLaNote);
-    if (code == null) return;
+    if (await _envoyerMaPlace()) _sondage?.relancer();
+  }
+
+  Future<bool> _envoyerMaPlace() async {
+    final moi = _moi;
+    final code = _code;
+    if (moi == null || code == null || !mounted) return false;
     try {
-      await ref.read(tableSessionServiceProvider).rejoindre(code: code, nom: avecLaNote.name, profil: avecLaNote);
-      _sondage?.relancer();
+      await ref.read(tableSessionServiceProvider).rejoindre(code: code, nom: moi.name, profil: moi);
+      _aRenvoyer = false;
+      return true;
     } catch (e) {
-      AppLogger.warning('COMPTOIR', 'Note non transmise au comptoir $code : $e');
+      _aRenvoyer = true;
+      AppLogger.warning('COMPTOIR', 'Notes non transmises au comptoir $code : $e');
+      return false;
     }
   }
 
+  List<String> get _lesAutres => [for (final c in _autour) if (c.name != _moi?.name) c.name];
+
+  /// Tout se révèle ensemble, chez chacun, au prochain passage du sondage (six secondes au plus).
+  Future<void> _reveler(List<String> enRetard) async {
+    final moi = _moi;
+    final code = _code;
+    if (moi == null || code == null || _revelation) return;
+    if (enRetard.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Révéler maintenant ?', 'Reveal now?')),
+          content: Text(tr('Il manque encore des notes de {noms}.', 'Some ratings are still missing from {noms}.', {'noms': enRetard.join(', ')})),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Attendre', 'Wait'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Révéler', 'Reveal'))),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _revelation = true);
+    try {
+      final revelee = (_moi ?? moi).copie(revele: true);
+      await ref.read(tableSessionServiceProvider).rejoindre(code: code, nom: revelee.name, profil: revelee);
+      Usage.trace('degustation_revelee');
+      if (mounted) setState(() => _moi = revelee.copie(verres: _moi?.verres));
+      _sondage?.relancer();
+    } catch (e) {
+      AppLogger.warning('COMPTOIR', 'Révélation non transmise ($code) : $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Les notes n\'ont pas pu être révélées : vérifiez la connexion et réessayez.',
+              'The ratings could not be revealed: check your connection and try again.')),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _revelation = false);
+    }
+  }
+
+  /// La bouteille de l'hôte sort de sa cave et entre à son journal, avec sa note et ses convives déjà mis.
+  Future<void> _sortirDeLaCave(MenuWine vin) async {
+    final note = _moi?.verres[vin.cacheKey];
+    final sortie = await context.push<bool>('/checkout?bottleId=${vin.id}&retour=1${note == null ? '' : '&note=$note'}', extra: _lesAutres);
+    if (sortie != true || !mounted) return;
+    setState(() => _sorties.add(vin.id));
+    _garder();
+  }
+
+  /// Notées ce soir, et pas encore sorties de la cave : leur note n'est pas au journal.
+  List<MenuWine> get _aSortir => !_mesBouteilles
+      ? const []
+      : [for (final v in widget.ardoise.wines) if ((_moi?.verres.containsKey(v.cacheKey) ?? false) && !_sorties.contains(v.id)) v];
+
+  Future<void> _quitter() async {
+    final n = _aSortir.length;
+    final partir = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Quitter la dégustation ?', 'Leave the tasting?')),
+        content: Text(n > 1
+            ? tr('{n} bouteilles notées ne sont pas encore sorties de votre cave : vos notes ne seront pas au journal.',
+                '{n} rated bottles are still in your cellar: your ratings will not be in your journal.', {'n': n})
+            : tr('Une bouteille notée n\'est pas encore sortie de votre cave : votre note ne sera pas au journal.',
+                'One rated bottle is still in your cellar: your rating will not be in your journal.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Quitter', 'Leave'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Rester', 'Stay'))),
+        ],
+      ),
+    );
+    if (partir == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) => FondDeTable(builder: _ecran);
+  Widget build(BuildContext context) => PopScope(
+        canPop: _aSortir.isEmpty,
+        onPopInvokedWithResult: (parti, _) {
+          if (!parti) unawaited(_quitter());
+        },
+        child: FondDeTable(builder: _ecran),
+      );
+
+  /// Où en sont les notes, tant qu'elles sont cachées ; l'hôte les révèle d'ici.
+  Widget _attente(BilanDuComptoir bilan) {
+    final a = BilanDuComptoir.avancement(bilan, _autour);
+    final enRetard = [
+      for (final c in _autour)
+        if (!c.neBoitPas && bilan.verres.any((v) => !v.notes.containsKey(c.name))) c.name,
+    ];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2A1A22),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _or.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Icon(Icons.visibility_off_outlined, color: _or, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tr('{n} notes sur {total}', '{n} of {total} ratings', {'n': a.donnees, 'total': a.attendues}),
+                style: const TextStyle(color: _or, fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(
+            _hote
+                ? tr('Personne ne voit les notes des autres. Révélez-les quand tout le monde a goûté.',
+                    'Nobody sees the others\' ratings. Reveal them once everyone has tasted.')
+                : tr('Personne ne voit les notes des autres. L\'hôte les révèle à la fin.',
+                    'Nobody sees the others\' ratings. The host reveals them at the end.'),
+            style: const TextStyle(color: Colors.white70, height: 1.35),
+          ),
+          if (_hote) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              key: const ValueKey('reveler-les-notes'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _or,
+                foregroundColor: const Color(0xFF2B1D0E),
+                disabledBackgroundColor: Colors.white12,
+                disabledForegroundColor: Colors.white54,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: _revelation || !bilan.verres.any((v) => v.notes.length >= 2) ? null : () => unawaited(_reveler(enRetard)),
+              icon: const Icon(Icons.visibility_outlined),
+              label: Text(tr('Révéler les notes', 'Reveal the ratings')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _ecran(BuildContext context) {
     final bilan = BilanDuComptoir.dresser(widget.ardoise.wines, _autour);
-    final phrases = bilan.phrases;
+    final visibles = BilanDuComptoir.notesVisibles(widget.ardoise, _autour);
+    final phrases = visibles ? bilan.enPhrases(degustation: _degustation) : const <String>[];
     final code = _code;
+    final lien = code == null ? '' : MenuTableSessionManager.buildQrUrl(sessionId: code, menu: widget.ardoise, code: code);
     return Scaffold(
       backgroundColor: const Color(0xFF140F1A),
       appBar: AppBar(
         backgroundColor: const Color(0xFF140F1A),
         foregroundColor: Colors.white,
-        title: Text(tr('Le comptoir · {bar}', 'The bar · {bar}', {'bar': widget.ardoise.restaurantName})),
+        title: Text(_degustation
+            ? widget.ardoise.restaurantName
+            : tr('Le comptoir · {bar}', 'The bar · {bar}', {'bar': widget.ardoise.restaurantName})),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -179,7 +373,10 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(tr('Connexion perdue avec le comptoir.', 'Lost the connection to the bar.'),
+                    child: Text(
+                        _degustation
+                            ? tr('Connexion perdue avec la dégustation.', 'Lost the connection to the tasting.')
+                            : tr('Connexion perdue avec le comptoir.', 'Lost the connection to the bar.'),
                         style: const TextStyle(color: Colors.orangeAccent)),
                   ),
                   TextButton(onPressed: () => _sondage?.relancer(), child: Text(tr('Réessayer', 'Try again'))),
@@ -188,25 +385,46 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
             ),
           if (_ouverture)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else if (code == null)
+          else if (code == null) ...[
             Text(
-              tr('Le comptoir n\'a pas pu s\'ouvrir : vérifiez la connexion et réessayez.',
-                  'The bar could not be opened: check your connection and try again.'),
+              _degustation
+                  ? tr('La dégustation n\'a pas pu s\'ouvrir : vérifiez la connexion et réessayez.',
+                      'The tasting could not be opened: check your connection and try again.')
+                  : tr('Le comptoir n\'a pas pu s\'ouvrir : vérifiez la connexion et réessayez.',
+                      'The bar could not be opened: check your connection and try again.'),
               style: const TextStyle(color: Colors.white70),
-            )
-          else ...[
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: _or),
+                onPressed: () {
+                  setState(() => _ouverture = true);
+                  unawaited(_ouvrir());
+                },
+                icon: const Icon(Icons.refresh),
+                label: Text(tr('Réessayer', 'Try again')),
+              ),
+            ),
+          ]
+          // Révélées, les notes prennent la place du QR : plus personne n'a à rejoindre.
+          else if (!_degustation || !visibles) ...[
             Center(
               child: StylizedChatmelierQr(
                 sessionId: code,
-                title: tr('LE COMPTOIR CHATMELIER', 'CHATMELIER BAR'),
-                icon: Icons.local_bar_rounded,
-                customUrl: MenuTableSessionManager.buildQrUrl(sessionId: code, menu: widget.ardoise, code: code),
-                shareMessage: tr('Rejoins le comptoir sur Chatmelier pour noter les verres avec nous ! Code : {code} — {lien}',
-                    'Join the bar on Chatmelier and rate the glasses with us! Code: {code} — {lien}', {
-                  'code': code,
-                  'lien': MenuTableSessionManager.buildQrUrl(sessionId: code, menu: widget.ardoise, code: code),
-                }),
-                shareSubject: tr('Comptoir Chatmelier — code {code}', 'Chatmelier bar — code {code}', {'code': code}),
+                title: _degustation
+                    ? tr('DÉGUSTATION À PLUSIEURS', 'GROUP TASTING')
+                    : tr('LE COMPTOIR CHATMELIER', 'CHATMELIER BAR'),
+                icon: _degustation ? Icons.wine_bar_rounded : Icons.local_bar_rounded,
+                customUrl: lien,
+                shareMessage: _degustation
+                    ? tr('Rejoins la dégustation sur Chatmelier et note les vins avec nous ! Code : {code} — {lien}',
+                        'Join the tasting on Chatmelier and rate the wines with us! Code: {code} — {lien}', {'code': code, 'lien': lien})
+                    : tr('Rejoins le comptoir sur Chatmelier pour noter les verres avec nous ! Code : {code} — {lien}',
+                        'Join the bar on Chatmelier and rate the glasses with us! Code: {code} — {lien}', {'code': code, 'lien': lien}),
+                shareSubject: _degustation
+                    ? tr('Dégustation Chatmelier — code {code}', 'Chatmelier tasting — code {code}', {'code': code})
+                    : tr('Comptoir Chatmelier — code {code}', 'Chatmelier bar — code {code}', {'code': code}),
                 size: 200,
               ),
             ),
@@ -241,13 +459,14 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
                 ],
               ),
             ),
-          for (final v in bilan.verres) _carteDuVerre(v),
+          if (!visibles && code != null) _attente(bilan),
+          for (final v in bilan.verres) _carteDuVerre(v, visibles),
         ],
       ),
     );
   }
 
-  Widget _carteDuVerre(VerreDuComptoir v) {
+  Widget _carteDuVerre(VerreDuComptoir v, bool visibles) {
     final moi = _moi;
     final maNote = moi?.verres[v.vin.cacheKey];
     final autres = {
@@ -291,7 +510,7 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: const Color(0xFF2A1E33), borderRadius: BorderRadius.circular(20)),
-                    child: Text('${VerreDuComptoir.visage(e.value)} ${e.key}',
+                    child: Text(visibles ? VerreDuComptoir.noteDe(e.key, e.value) : '✓ ${e.key}',
                         style: const TextStyle(color: Colors.white70, fontSize: 12)),
                   ),
               ],
@@ -302,9 +521,13 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
             alignment: Alignment.centerLeft,
             child: maNote != null
                 ? TextButton(
-                    onPressed: () => _noter(v.vin),
-                    child: Text(tr('{visage} noté · changer', '{visage} rated · change', {'visage': VerreDuComptoir.visage(maNote)}),
-                        style: const TextStyle(color: _or)),
+                    // Sortie de la cave, sa note est au journal : c'est là qu'elle se change.
+                    onPressed: _sorties.contains(v.vin.id) ? null : () => _noter(v.vin),
+                    child: Text(
+                        _sorties.contains(v.vin.id)
+                            ? surDix(maNote)
+                            : tr('{note} · changer', '{note} · change', {'note': surDix(maNote)}),
+                        style: const TextStyle(color: _or, fontWeight: FontWeight.bold)),
                   )
                 : OutlinedButton(
                     style: OutlinedButton.styleFrom(
@@ -315,6 +538,23 @@ class _ComptoirScreenState extends ConsumerState<ComptoirScreen> {
                     child: Text(tr('Le noter d\'un geste', 'Rate it in one tap')),
                   ),
           ),
+          if (_mesBouteilles && maNote != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _sorties.contains(v.vin.id)
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Text(tr('✓ Sortie de votre cave', '✓ Out of your cellar'),
+                          style: const TextStyle(color: Colors.white60, fontSize: 13)),
+                    )
+                  : TextButton.icon(
+                      key: ValueKey('sortir-${v.vin.id}'),
+                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                      onPressed: () => unawaited(_sortirDeLaCave(v.vin)),
+                      icon: const Icon(Icons.outbox_outlined, size: 18),
+                      label: Text(tr('Sortir de ma cave', 'Take out of my cellar')),
+                    ),
+            ),
         ],
       ),
     );

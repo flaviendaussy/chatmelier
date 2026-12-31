@@ -105,7 +105,6 @@ const TEXTES = {
     deuxBouteilles: 'À deux bouteilles',
     choixTitre: 'Ce soir, la table a choisi',
     noter: 'Le noter d\'un geste',
-    note: 'noté',
     noterTitre: '{vin}, ce soir',
     noterAide: 'Un geste suffit : votre palais en tiendra compte.',
     noterAideSansCompte: 'Un geste suffit : la note reste sur ce téléphone.',
@@ -126,11 +125,19 @@ const TEXTES = {
     versionComplete: 'Vous avez un compte Chatmelier ? Ouvrir la version complète',
     comptoirTitre: 'Les verres de l\'ardoise',
     comptoirAide: 'Notez chaque verre d\'un geste : à la fin, on saura qui a aimé quoi.',
+    aLaDegustation: 'À la dégustation',
+    rejoindreDegustation: 'Rejoindre la dégustation avec mes goûts',
+    degustationTitre: 'Les vins à déguster',
+    notesCacheesAide: 'Notez chaque vin d\'un geste. Personne ne voit les notes des autres : l\'hôte les révèle à la fin.',
+    prefereDegustation: 'Le préféré de la table : {vin} ({notes}).',
+    daccord: 'Celui qui met tout le monde d\'accord : {vin} ({notes}).',
     quiAimeQuoi: 'Qui a aimé quoi',
-    prefere: 'Le préféré du comptoir : {vin} ({visages}).',
-    divise: 'Celui qui divise : {vin} ({visages}).',
+    prefere: 'Le préféré du comptoir : {vin} ({notes}).',
+    divise: 'Celui qui divise : {vin} ({notes}).',
     chacun: 'Le préféré de chacun : {liste}.',
     changer: 'changer',
+    sur10: '{n} sur 10',
+    glissezPourNoter: 'Touchez le curseur pour noter',
     couleursNoms: { Rouge: 'Rouge', Blanc: 'Blanc', 'Rosé': 'Rosé', Bulles: 'Bulles' },
     aversionsNoms: { tanin: 'Tanins durs', 'boisé': 'Boisé marqué', acide: 'Acidité vive', 'sucré': 'Vins sucrés' },
     // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
@@ -204,7 +211,6 @@ const TEXTES = {
     deuxBouteilles: 'With two bottles',
     choixTitre: 'Tonight, the table chose',
     noter: 'Rate it in one tap',
-    note: 'rated',
     noterTitre: '{vin}, tonight',
     noterAide: 'One tap is enough: your palate will learn from it.',
     noterAideSansCompte: 'One tap is enough: the rating stays on this phone.',
@@ -225,11 +231,19 @@ const TEXTES = {
     versionComplete: 'Have a Chatmelier account? Open the full version',
     comptoirTitre: 'The glasses on the board',
     comptoirAide: 'Rate each glass in one tap: at the end, we\'ll know who liked what.',
+    aLaDegustation: 'At the tasting',
+    rejoindreDegustation: 'Join the tasting with my taste',
+    degustationTitre: 'The wines to taste',
+    notesCacheesAide: 'Rate each wine in one tap. Nobody sees the others\' ratings: the host reveals them at the end.',
+    prefereDegustation: 'The table\'s favourite: {vin} ({notes}).',
+    daccord: 'The one everyone agrees on: {vin} ({notes}).',
     quiAimeQuoi: 'Who liked what',
-    prefere: 'The bar\'s favourite: {vin} ({visages}).',
-    divise: 'The one that divides: {vin} ({visages}).',
+    prefere: 'The bar\'s favourite: {vin} ({notes}).',
+    divise: 'The one that divides: {vin} ({notes}).',
     chacun: 'Everyone\'s favourite: {liste}.',
     changer: 'change',
+    sur10: '{n} out of 10',
+    glissezPourNoter: 'Move the slider to rate',
     couleursNoms: { Rouge: 'Red', Blanc: 'White', 'Rosé': 'Rosé', Bulles: 'Sparkling' },
     aversionsNoms: { tanin: 'Firm tannins', 'boisé': 'Heavy oak', acide: 'Sharp acidity', 'sucré': 'Sweet wines' },
     // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
@@ -303,7 +317,6 @@ const TEXTES = {
     deuxBouteilles: 'Con dos botellas',
     choixTitre: 'Esta noche, la mesa eligió',
     noter: 'Anotarlo con un gesto',
-    note: 'anotado',
     noterTitre: '{vin}, esta noche',
     noterAide: 'Un gesto basta: tu paladar lo tendrá en cuenta.',
     noterAideSansCompte: 'Un gesto basta: la nota se queda en este teléfono.',
@@ -324,11 +337,19 @@ const TEXTES = {
     versionComplete: '¿Tienes una cuenta de Chatmelier? Abrir la versión completa',
     comptoirTitre: 'Las copas de la pizarra',
     comptoirAide: 'Puntúa cada copa con un gesto: al final sabremos a quién le gustó qué.',
+    aLaDegustation: 'En la cata',
+    rejoindreDegustation: 'Unirme a la cata con mis gustos',
+    degustationTitre: 'Los vinos de la cata',
+    notesCacheesAide: 'Puntúa cada vino con un gesto. Nadie ve las notas de los demás: el anfitrión las revela al final.',
+    prefereDegustation: 'El favorito de la mesa: {vin} ({notes}).',
+    daccord: 'El que pone a todos de acuerdo: {vin} ({notes}).',
     quiAimeQuoi: 'A quién le gustó qué',
-    prefere: 'El favorito de la barra: {vin} ({visages}).',
-    divise: 'El que divide: {vin} ({visages}).',
+    prefere: 'El favorito de la barra: {vin} ({notes}).',
+    divise: 'El que divide: {vin} ({notes}).',
     chacun: 'El favorito de cada uno: {liste}.',
     changer: 'cambiar',
+    sur10: '{n} sobre 10',
+    glissezPourNoter: 'Toca el cursor para puntuar',
     couleursNoms: { Rouge: 'Tinto', Blanc: 'Blanco', 'Rosé': 'Rosado', Bulles: 'Espumoso' },
     aversionsNoms: { tanin: 'Taninos duros', 'boisé': 'Madera marcada', acide: 'Acidez viva', 'sucré': 'Vinos dulces' },
     // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
@@ -402,7 +423,6 @@ const TEXTES = {
     deuxBouteilles: 'Con due bottiglie',
     choixTitre: 'Stasera il tavolo ha scelto',
     noter: 'Votalo con un gesto',
-    note: 'votato',
     noterTitre: '{vin}, stasera',
     noterAide: 'Basta un gesto: il tuo palato ne terrà conto.',
     noterAideSansCompte: 'Basta un gesto: il voto resta su questo telefono.',
@@ -423,11 +443,19 @@ const TEXTES = {
     versionComplete: 'Hai un account Chatmelier? Apri la versione completa',
     comptoirTitre: 'I calici della lavagna',
     comptoirAide: 'Vota ogni calice con un gesto: alla fine sapremo a chi è piaciuto cosa.',
+    aLaDegustation: 'Alla degustazione',
+    rejoindreDegustation: 'Unisciti alla degustazione con i miei gusti',
+    degustationTitre: 'I vini da degustare',
+    notesCacheesAide: 'Vota ogni vino con un gesto. Nessuno vede i voti degli altri: chi ospita li rivela alla fine.',
+    prefereDegustation: 'Il preferito della tavola: {vin} ({notes}).',
+    daccord: 'Quello che mette tutti d\'accordo: {vin} ({notes}).',
     quiAimeQuoi: 'A chi è piaciuto cosa',
-    prefere: 'Il preferito del bancone: {vin} ({visages}).',
-    divise: 'Quello che divide: {vin} ({visages}).',
+    prefere: 'Il preferito del bancone: {vin} ({notes}).',
+    divise: 'Quello che divide: {vin} ({notes}).',
     chacun: 'Il preferito di ciascuno: {liste}.',
     changer: 'cambia',
+    sur10: '{n} su 10',
+    glissezPourNoter: 'Tocca il cursore per votare',
     couleursNoms: { Rouge: 'Rosso', Blanc: 'Bianco', 'Rosé': 'Rosato', Bulles: 'Bollicine' },
     aversionsNoms: { tanin: 'Tannini duri', 'boisé': 'Legno marcato', acide: 'Acidità spiccata', 'sucré': 'Vini dolci' },
     // Les cinq curseurs de l'app (V2.6), chacun entre ses deux bouts.
@@ -623,6 +651,23 @@ async function inserer(table, ligne) {
   if (!res.ok) throw new ErreurServeur(res.status, await res.text());
 }
 
+/** Faux quand la ligne n'est pas à cette session (son compte anonyme a changé) : il faut alors l'écrire. */
+async function renoterAuJournal(id, note) {
+  const s = await session();
+  const res = await fetch(`${API}/rest/v1/tasting_log?id=eq.${encodeURIComponent(id)}&select=id`, {
+    method: 'PATCH',
+    headers: {
+      apikey: CLE,
+      Authorization: `Bearer ${s.access_token}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify({ rating: note, rating_scale: 10 }),
+  });
+  if (!res.ok) throw new ErreurServeur(res.status, await res.text());
+  return (await res.json()).length > 0;
+}
+
 /** Ce qui mène un invité web jusqu'à l'app (J6), sans donnée personnelle. */
 function noterEvenement(type) {
   if (sessionsRefusees()) return;
@@ -655,6 +700,10 @@ const etat = {
   // Ce qu'il mange ce soir (R4) : une seule catégorie, ou rien.
   plat: null,
   noteEnCours: null,
+  // Au comptoir : la note réglée et pas encore enregistrée, par vin ; et la dernière fois qu'un curseur a bougé.
+  notesEnCours: {},
+  curseurTouche: 0,
+  curseurTenu: false,
   codeReprise: null,
   connexionPerdue: false,
   sansCarte: false,
@@ -706,7 +755,7 @@ async function avecAttente(bouton, action, groupe = null) {
   if (groupe && etat.enCours.has(groupe)) return undefined;
   if (groupe) {
     etat.enCours.add(groupe);
-    // Tout le groupe se verrouille (les cinq visages d'un verre, les trois façons de s'asseoir) ; seul le
+    // Tout le groupe se verrouille (« Enregistrer » d'un verre, les trois façons de s'asseoir) ; seul le
     // bouton touché porte l'anneau.
     document.querySelectorAll('[data-groupe]').forEach((b) => { if (b.dataset.groupe === groupe) b.disabled = true; });
   }
@@ -777,7 +826,6 @@ function ecranErreur() {
 // La table en quatre temps (maquette validée par Flavien le 02/12) : le même écran que l'app.
 // Le choix de la table en haut, « À table (n) », puis « Ce soir, on boit » une fois la bouteille prise.
 // ---------------------------------------------------------------------------
-const visageDuScore = (s) => (s >= 80 ? '😊' : s >= 65 ? '🙂' : s >= 50 ? '😐' : '😕');
 const COULEURS_DU_JOURNAL = { red: 'Rouge', white: 'Blanc', rose: 'Rosé', sparkling: 'Bulles', dessert: 'Liquoreux' };
 
 function blocAnnonce() {
@@ -808,7 +856,7 @@ function blocATable() {
   const moi = (lire(CLE_NOM(), '') || '').toLowerCase();
   const maintenant = Date.now();
   return el('section', { class: 'carte', id: 'convives' },
-    el('h2', {}, `${t(estUnComptoir() ? 'auComptoir' : 'aTable')} (${etat.convives.length})`),
+    el('h2', {}, `${t(estUnComptoir() ? motDuComptoir('auComptoir', 'aLaDegustation') : 'aTable')} (${etat.convives.length})`),
     etat.convives.length === 0
       ? el('p', { class: 'discret' }, t('personne'))
       : el('div', { class: 'lignes' }, etat.convives.map((c) => {
@@ -863,7 +911,7 @@ function blocLeChoix() {
     el('p', {}, v.raisons?.[LANGUE] || v.raison || ''),
     el('div', { class: 'scores' }, Object.entries(v.scores || {}).map(([nom, s]) => el('span', {
       class: `score${nom === moi ? ' moi' : ''}`,
-    }, `${visageDuScore(s)} ${nom} `, el('b', {}, `${s}`)))),
+    }, `${nom} `, el('b', {}, `${s}`)))),
   ];
   const n = autres.length + (paire ? 1 : 0);
   const budget = typeof etat.resultat?.budget === 'string' && etat.resultat.budget.trim() ? etat.resultat.budget.trim() : null;
@@ -1064,11 +1112,51 @@ function blocProfil() {
         if (etat.plat) e.currentTarget.setAttribute('aria-pressed', 'true');
       },
     }, libelle))),
-    el('button', { class: 'principal', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({}), 'profil') }, t(estUnComptoir() ? 'rejoindreComptoir' : 'rejoindre')),
+    el('button', { class: 'principal', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({}), 'profil') }, t(estUnComptoir() ? motDuComptoir('rejoindreComptoir', 'rejoindreDegustation') : 'rejoindre')),
     assis ? null : el('button', { class: 'lien', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true }), 'profil') }, t('justeMonPrenom')),
     lire(CLE_MODE(), '') === 'sans_boire' ? null
       : el('button', { class: 'lien', 'data-groupe': 'profil', disabled: occupe('profil'), onclick: (e) => avecAttente(e.currentTarget, () => rejoindre({ sansPreferences: true, neBoitPas: true }), 'profil') }, t('jeNeBoisPas')),
   );
+}
+
+// Une note se donne au curseur et se lit sur 10 (31/12) : le même que `NoteSurDix` dans l'app.
+const chiffre = (n) => new Intl.NumberFormat(LANGUE, { maximumFractionDigits: 1 }).format(n);
+const surDix = (n) => `${n === null ? '—' : chiffre(n)} / 10`;
+
+/** Pâle et « — / 10 » tant que personne n'y a touché ; le toucher suffit, même sans le déplacer. */
+function curseurDeNote({ vin, note, onNote }) {
+  const valeur = el('output', {}, surDix(note));
+  const aide = el('span', { hidden: note !== null }, t('glissezPourNoter'));
+  const boite = el('div', { class: `curseur note-sur-dix${note === null ? ' sans-note' : ''}` });
+  let bouge = false;
+  const prendre = (champ) => {
+    etat.curseurTouche = Date.now();
+    const n = Number(champ.value);
+    champ.setAttribute('aria-valuetext', t('sur10', { n: chiffre(n) }));
+    valeur.textContent = surDix(n);
+    aide.hidden = true;
+    boite.classList.remove('sans-note');
+    onNote(n);
+  };
+  boite.append(valeur,
+    el('input', {
+      type: 'range', min: 1, max: 10, step: 0.5, value: note ?? 5.5,
+      'aria-label': vin, 'aria-valuetext': note === null ? t('glissezPourNoter') : t('sur10', { n: chiffre(note) }),
+      onpointerdown: () => { bouge = false; etat.curseurTenu = true; etat.curseurTouche = Date.now(); },
+      oninput: (e) => { bouge = true; prendre(e.target); },
+      onclick: (e) => {
+        if (bouge) return;
+        // Sur iPhone, toucher la barre ne déplace pas toujours le curseur : on le pose sous le doigt (8 px, son rayon).
+        const r = e.target.getBoundingClientRect();
+        if (e.detail !== 0 && r.width > 16) e.target.value = 1 + 9 * (e.clientX - r.left - 8) / (r.width - 16);
+        prendre(e.target);
+      },
+    }),
+    el('div', { class: 'ligne' }, el('small', {}, '1'), el('small', {}, aide), el('small', {}, '10')));
+  return boite;
+}
+for (const fin of ['pointerup', 'pointercancel']) {
+  window.addEventListener(fin, () => { if (etat.curseurTenu) { etat.curseurTenu = false; etat.curseurTouche = Date.now(); } });
 }
 
 function blocChoix({ lectureSeule = false } = {}) {
@@ -1077,33 +1165,33 @@ function blocChoix({ lectureSeule = false } = {}) {
   if (!etat.choix.length) return lectureSeule ? el('div', { id: 'choix', hidden: true }) : null;
   const sansBoire = lire(CLE_MODE(), '') === 'sans_boire';
   const notes = lire(CLE_NOTES(), {});
-  const visages = ['😖', '😕', '😐', '😊', '😍'];
-  const valeurs = [2.5, 4.5, 6.5, 8, 9.5];
   return el('section', { class: 'carte or ce-soir', id: lectureSeule ? 'choix' : null },
     el('p', { class: 'surtitre' }, t(etat.menu?.cave === true ? 'ceSoirOnOuvre' : 'ceSoirOnBoit')),
     etat.choix.map((v, i) => {
       const libelle = `${v.nom}${v.millesime && !String(v.nom).includes(String(v.millesime)) ? ` ${v.millesime}` : ''}`;
       if (sansBoire || lectureSeule) return el('p', { class: i === 0 ? 'nom grand' : 'nom' }, libelle);
       if (notes[v.cle] !== undefined) {
-        return el('p', { class: 'nom' }, `${libelle} — ${visages[valeurs.indexOf(notes[v.cle])] || '✓'} ${t('note')}`);
+        return el('p', { class: 'nom' }, `${libelle} — ${surDix(notes[v.cle])}`);
       }
       if (etat.noteEnCours?.cle !== v.cle) {
         return el('div', { class: 'vin' }, el('span', { class: i === 0 ? 'nom grand' : 'nom' }, libelle),
-          el('button', { class: i === 0 ? 'principal' : 'secondaire', onclick: () => { etat.noteEnCours = { cle: v.cle, visage: null, racheter: null }; rendre(); } }, t('noterCeVin')));
+          el('button', { class: i === 0 ? 'principal' : 'secondaire', onclick: () => { etat.noteEnCours = { cle: v.cle, note: null, racheter: null }; rendre(); } }, t('noterCeVin')));
       }
       const n = etat.noteEnCours;
+      const enregistrer = el('button', {
+        class: 'principal', disabled: n.note === null || n.envoi === true, 'aria-busy': n.envoi ? 'true' : null,
+        onclick: (e) => avecAttente(e.currentTarget, () => enregistrerLaNote(v, n.note, n.racheter)),
+      }, t('enregistrer'));
+      const reprendriez = el('div', { class: 'pile-serree' }, el('label', {}, t('reprendriez')),
+        el('div', { class: 'puces' }, [['yes', t('oui')], ['maybe', t('peutEtre')], ['no', t('non')]].map(([cle, lib]) => el('button', {
+          class: 'puce', 'aria-pressed': n.racheter === cle ? 'true' : 'false', onclick: () => { n.racheter = n.racheter === cle ? null : cle; rendre(); },
+        }, lib))));
       return el('div', { class: 'vin' },
         el('span', { class: 'nom' }, t('noterTitre', { vin: libelle })),
         el('p', { class: 'discret' }, t(sessionsRefusees() ? 'noterAideSansCompte' : 'noterAide')),
-        el('div', { class: 'visages' }, visages.map((f, i) => el('button', {
-          class: 'visage', 'aria-pressed': n.visage === i ? 'true' : 'false', 'aria-label': `${valeurs[i]} / 10`,
-          onclick: () => { n.visage = i; rendre(); },
-        }, f))),
-        n.visage === null ? null : el('label', {}, t('reprendriez')),
-        n.visage === null ? null : el('div', { class: 'puces' }, [['yes', t('oui')], ['maybe', t('peutEtre')], ['no', t('non')]].map(([cle, lib]) => el('button', {
-          class: 'puce', 'aria-pressed': n.racheter === cle ? 'true' : 'false', onclick: () => { n.racheter = n.racheter === cle ? null : cle; rendre(); },
-        }, lib))),
-        el('button', { class: 'principal', disabled: n.visage === null || n.envoi === true, 'aria-busy': n.envoi ? 'true' : null, onclick: (e) => avecAttente(e.currentTarget, () => enregistrerLaNote(v, valeurs[n.visage], n.racheter)) }, t('enregistrer')),
+        curseurDeNote({ vin: libelle, note: n.note, onNote: (note) => { n.note = note; enregistrer.disabled = false; } }),
+        reprendriez,
+        enregistrer,
       );
     }),
   );
@@ -1112,23 +1200,29 @@ function blocChoix({ lectureSeule = false } = {}) {
 /**
  * La bouteille notée entre au journal de l'invité, comme une dégustation hors cave.
  * « Vous en reprendriez ? » n'a pas de colonne : la réponse devient la note de dégustation,
- * que l'invité relira dans son journal s'il garde sa soirée.
+ * que l'invité relira dans son journal s'il garde sa soirée. Un verre renoté (`cle`) corrige sa ligne : en écrire
+ * une autre mettait le vin deux fois au journal.
  */
-async function enregistrerAuJournal(vin, note, racheter) {
+const CLE_JOURNAL = () => `chatmelier.table.${etat.code}.journal`;
+async function enregistrerAuJournal(vin, note, racheter, cle = null) {
   const s = await session();
+  const deja = cle === null ? null : lire(CLE_JOURNAL(), {})[cle];
+  if (deja && await renoterAuJournal(deja, note)) return;
   const wineId = crypto.randomUUID();
+  const id = crypto.randomUUID();
   await inserer('wines', {
     id: wineId, name: vin.nom, producer: vin.producteur || null, vintage: vin.millesime || null,
     wine_type: vin.couleur || 'red', region: 'Autre',
   });
   const moi = lire(CLE_NOM(), '');
   await inserer('tasting_log', {
-    id: crypto.randomUUID(), wine_id: wineId, user_id: s.user_id, rating: note,
+    id, wine_id: wineId, user_id: s.user_id, rating: note,
     occasion: etat.restaurant || 'Restaurant', location_name: etat.restaurant || null,
     co_tasters: etat.convives.map((c) => c.nom).filter((n) => n !== moi),
     tasting_notes: racheter ? T.racheter[racheter] : null,
     is_external: true, rating_scale: 10, consumed_at: new Date().toISOString(),
   });
+  if (cle !== null) ecrire(CLE_JOURNAL(), { ...lire(CLE_JOURNAL(), {}), [cle]: id });
 }
 
 async function enregistrerLaNote(vin, note, racheter) {
@@ -1209,10 +1303,11 @@ async function obtenirUnCode() {
 // Le comptoir à plusieurs (V2.3 · J4) : autour d'une ardoise, chacun note chaque verre.
 // ---------------------------------------------------------------------------
 const estUnComptoir = () => etat.menu?.ardoise === true;
-const VISAGES = ['😖', '😕', '😐', '😊', '😍'];
-const NOTES_DES_VISAGES = [2.5, 4.5, 6.5, 8, 9.5];
-// Les seuils de `TastingQuestionnaireResult.emojiIndexForRating`.
-const visageDe = (n) => VISAGES[n >= 9 ? 4 : n >= 7.5 ? 3 : n >= 5.5 ? 2 : n >= 3.5 ? 1 : 0];
+// Une dégustation à plusieurs (31/12) : le comptoir, chez l'hôte. Les notes des autres se cachent jusqu'à ce qu'il
+// les révèle (`GuestProfile.revele`, porté par sa place).
+const estUneDegustation = () => etat.menu?.notes_cachees === true;
+const notesVisibles = () => !estUneDegustation() || etat.convives.some((c) => c.revele);
+const motDuComptoir = (comptoir, degustation) => (estUneDegustation() ? degustation : comptoir);
 // La clé de `MenuWine.cacheKey` : la même chez l'hôte et chez chaque invité.
 const cleDuVin = (w) => `${String(w.name || '').trim().toLowerCase()}__${String(w.producer || '').trim().toLowerCase()}__${w.vintage ?? 0}__${String(w.wine_type || '').trim().toLowerCase()}`;
 // Un nom qui porte déjà son millésime (« Morgon 2022 ») ne le répète pas (03/12).
@@ -1251,7 +1346,9 @@ function bilanDuComptoir(parVin) {
     .filter((v) => Object.keys(v.notes).length > 0);
   const moyenne = (v) => { const n = Object.values(v.notes); return n.reduce((a, b) => a + b, 0) / n.length; };
   const ecart = (v) => { const n = Object.values(v.notes); return n.length < 2 ? 0 : Math.max(...n) - Math.min(...n); };
-  const visages = (v) => Object.entries(v.notes).sort((a, b) => b[1] - a[1]).map(([nom, n]) => `${visageDe(n)} ${nom}`).join(', ');
+  const detail = (v) => Object.entries(v.notes).sort((a, b) => b[1] - a[1]).map(([nom, n]) => `${nom} ${chiffre(n)}`).join(' · ');
+  // Comme `BilanDuComptoir._reconcilie` : aimé de chacun, sans grand écart.
+  const reconcilie = (v) => Object.values(v.notes).length >= 2 && ecart(v) <= 1.5 && Object.values(v.notes).every((n) => n >= 7.5);
   let prefere = null;
   for (const v of vins) {
     if (Object.keys(v.notes).length < 2) continue;
@@ -1262,8 +1359,8 @@ function bilanDuComptoir(parVin) {
   const chacun = {};
   for (const v of vins) for (const [nom, n] of Object.entries(v.notes)) if (!chacun[nom] || n > chacun[nom].n) chacun[nom] = { v, n };
   return [
-    prefere ? t('prefere', { vin: nomDuVin(prefere.w), visages: visages(prefere) }) : null,
-    divise && divise !== prefere ? t('divise', { vin: nomDuVin(divise.w), visages: visages(divise) }) : null,
+    prefere ? t(motDuComptoir('prefere', reconcilie(prefere) ? 'daccord' : 'prefereDegustation'), { vin: nomDuVin(prefere.w), notes: detail(prefere) }) : null,
+    divise && divise !== prefere ? t('divise', { vin: nomDuVin(divise.w), notes: detail(divise) }) : null,
     Object.keys(chacun).length >= 2
       ? t('chacun', { liste: Object.entries(chacun).map(([nom, { v }]) => `${nom}, ${nomDuVin(v.w)}`).join(' · ') })
       : null,
@@ -1273,29 +1370,32 @@ function bilanDuComptoir(parVin) {
 function blocComptoir() {
   const parVin = notesDuComptoir();
   const moi = lire(CLE_NOM(), '');
-  const bilan = bilanDuComptoir(parVin);
+  const visibles = notesVisibles();
+  const bilan = visibles ? bilanDuComptoir(parVin) : [];
   return [
     bilan.length ? el('section', { class: 'carte or' }, el('h2', {}, t('quiAimeQuoi')), bilan.map((p) => el('p', {}, p))) : null,
     el('section', { class: 'carte' },
-      el('h2', {}, t('comptoirTitre')),
-      el('p', { class: 'discret' }, t('comptoirAide')),
+      el('h2', {}, t(motDuComptoir('comptoirTitre', 'degustationTitre'))),
+      el('p', { class: 'discret' }, t(visibles ? 'comptoirAide' : 'notesCacheesAide')),
       (etat.menu?.wines || []).map((w) => {
         const cle = cleDuVin(w);
         const notes = parVin[cle] || {};
         const miens = notes[moi];
         const autres = Object.entries(notes).filter(([nom]) => nom !== moi);
         const enCours = etat.verreEnCours === cle;
+        const essai = etat.notesEnCours[cle] ?? miens ?? null;
+        const groupe = `verre:${cle}`;
+        const enregistrer = el('button', {
+          class: 'principal', 'data-groupe': groupe, hidden: essai === null, disabled: occupe(groupe),
+          onclick: (e) => avecAttente(e.currentTarget, () => noterUnVerre(w, etat.notesEnCours[cle] ?? miens), groupe),
+        }, t('enregistrer'));
         return el('article', { class: 'vin' },
           el('div', { class: 'titre' }, el('span', { class: 'nom' }, nomDuVin(w)), el('span', { class: 'prix' }, prixDuVerre(w))),
           w.producer ? el('span', { class: 'discret' }, w.producer) : null,
-          autres.length ? el('div', { class: 'scores' }, autres.map(([nom, n]) => el('span', { class: 'score' }, `${visageDe(n)} ${nom}`))) : null,
+          autres.length ? el('div', { class: 'scores' }, autres.map(([nom, n]) => el('span', { class: 'score' }, visibles ? `${nom} ${chiffre(n)}` : `✓ ${nom}`))) : null,
           miens !== undefined && !enCours
-            ? el('button', { class: 'lien', onclick: () => { etat.verreEnCours = cle; rendre(); } }, `${visageDe(miens)} ${t('note')} · ${t('changer')}`)
-            : el('div', { class: 'visages' }, VISAGES.map((f, i) => el('button', {
-                class: 'visage', 'aria-label': `${NOTES_DES_VISAGES[i]} / 10`,
-                'data-groupe': `verre:${cle}`, disabled: occupe(`verre:${cle}`),
-                onclick: (e) => avecAttente(e.currentTarget, () => noterUnVerre(w, NOTES_DES_VISAGES[i]), `verre:${cle}`),
-              }, f))),
+            ? el('button', { class: 'lien', onclick: () => { etat.verreEnCours = cle; rendre(); } }, `${surDix(miens)} · ${t('changer')}`)
+            : [curseurDeNote({ vin: nomDuVin(w), note: essai, onNote: (n) => { etat.notesEnCours[cle] = n; enregistrer.hidden = false; } }), enregistrer],
         );
       }),
     ),
@@ -1306,7 +1406,7 @@ function blocComptoir() {
 async function noterUnVerre(w, note) {
   try {
     try {
-      await enregistrerAuJournal({ nom: w.name, producteur: w.producer, millesime: w.vintage, couleur: w.wine_type || 'red' }, note, null);
+      await enregistrerAuJournal({ nom: w.name, producteur: w.producer, millesime: w.vintage, couleur: w.wine_type || 'red' }, note, null, cleDuVin(w));
     } catch (e) {
       // Sans compte possible, pas de journal : la note part quand même à la table.
       if (!(e instanceof SansSession)) throw e;
@@ -1316,6 +1416,7 @@ async function noterUnVerre(w, note) {
     await rpc('join_table_session', { p_code: etat.code, p_guest_name: lire(CLE_NOM(), ''), p_profile: avecLaNote }, { connecte: true });
     ecrire(CLE_PROFIL(), avecLaNote);
     etat.verreEnCours = null;
+    delete etat.notesEnCours[cleDuVin(w)];
     noterEvenement('invite_web_note');
     rendre();
     await rafraichir().catch(() => {});
@@ -1398,6 +1499,7 @@ async function rafraichir() {
     nom: g.guest_name,
     archetype: g.profile?.archetype || '',
     neBoitPas: g.profile?.ne_boit_pas === true,
+    revele: g.profile?.revele === true,
     plat: typeof g.profile?.plat === 'string' ? g.profile.plat : null,
     verres: g.profile?.verres && typeof g.profile.verres === 'object' ? g.profile.verres : {},
   }));
@@ -1417,6 +1519,8 @@ async function rafraichir() {
 
   const empreinte = JSON.stringify([etat.restaurant, etat.convives, etat.resultat, etat.choix, Boolean(etat.menu)]);
   if (empreinte === etat.empreinte) return;
+  // Un curseur est sous le doigt : redessiner le lui arracherait. Le sondage suivant s'en charge.
+  if (Date.now() - etat.curseurTouche < (etat.curseurTenu ? 20000 : 1500)) return;
   // Seuls les convives ont changé (une arrivée, un plat) : le bandeau et « À table », pas tout l'écran (03/12).
   const empreinteDuChoix = JSON.stringify([etat.restaurant, etat.resultat, etat.choix, Boolean(etat.menu)]);
   // Pas au comptoir (03/12) : les notes des autres et « Qui a aimé quoi » vivent dans les convives, et

@@ -11,7 +11,6 @@ void main() {
   group('TastingQuestionnaireResult & Tannins Logic', () {
     test('TastingQuestionnaireResult supports null tannins for non-red wines', () {
       const whiteResult = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 9.0,
         perceivedAromas: {'fleurs_blanches', 'agrumes', 'mineral'},
         aromaIntensity: 0.7,
@@ -41,7 +40,6 @@ void main() {
 
       // Submit white wine tasting
       final whiteResult = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 8.5,
         perceivedAromas: const {'agrumes', 'fleurs_blanches'},
         aromaIntensity: 0.6,
@@ -76,7 +74,6 @@ void main() {
       final primary = await service.getPrimaryProfile();
 
       final redResult = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 9.0,
         perceivedAromas: const {'fruits_rouges', 'epices_douces'},
         aromaIntensity: 0.8,

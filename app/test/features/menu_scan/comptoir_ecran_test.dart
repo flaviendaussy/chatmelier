@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/noter.dart';
+
 const _morgon = MenuWine(
   id: 'm',
   name: 'Morgon',
@@ -72,6 +74,10 @@ class _FauxComptoir extends Fake implements TableSessionService {
 
 class _FausseDegustation extends Fake implements DegustationRapide {
   VinBuDehors? recu;
+  final corrigees = <(String, double?)>[];
+
+  @override
+  Future<void> renoter(String tastingId, VinBuDehors v) async => corrigees.add((tastingId, v.note));
 
   @override
   Future<({String id, String wineId, bool enLigne})> enregistrer(VinBuDehors v) async {
@@ -113,12 +119,12 @@ void main() {
     // Le comptoir est ouvert, l'hôte s'y est assis sous son prénom.
     expect(find.textContaining('BAR123'), findsWidgets);
     expect(comptoir.profils.single?.name, 'Léa');
-    expect(find.text('😍 Paul'), findsOneWidget, reason: 'la note de Paul est visible sur le Morgon');
+    expect(find.text('Paul 9,5'), findsOneWidget, reason: 'la note de Paul est visible sur le Morgon');
 
     // Noter le Morgon d'un geste.
     await tester.tap(find.text('Le noter d\'un geste').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('😊').last);
+    await noterAuCurseur(tester, 8);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
@@ -127,7 +133,21 @@ void main() {
     expect(degustation.recu?.lieu, 'Le Bar à Vins');
     expect(comptoir.profils.last?.verres, {_morgon.cacheKey: 8.0}, reason: 'et part au comptoir avec le profil');
     expect(find.text('Qui a aimé quoi'), findsOneWidget);
-    expect(find.textContaining('Le préféré du comptoir : Morgon 2022'), findsOneWidget);
+    expect(find.text('Le préféré du comptoir : Morgon 2022 (Paul 9,5 · Léa 8).'), findsOneWidget);
+
+    // Changer d'avis corrige la même dégustation : le Morgon n'est pas deux fois au journal (31/12).
+    degustation.recu = null;
+    await tester.tap(find.text('8 / 10 · changer'));
+    await tester.pumpAndSettle();
+    expect(find.text('8 / 10'), findsOneWidget, reason: 'la feuille part de la note donnée');
+    await noterAuCurseur(tester, 6);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(degustation.recu, isNull);
+    expect(degustation.corrigees, [('degustation', 6.0)]);
+    expect(comptoir.profils.last?.verres, {_morgon.cacheKey: 6.0});
+    expect(find.text('6 / 10 · changer'), findsOneWidget);
   });
 
   testWidgets('rejoindre le comptoir d\'un ami : on s\'y assoit sous son prénom, sans en ouvrir un autre', (tester) async {
@@ -153,7 +173,7 @@ void main() {
     expect(comptoir.ouvertures, 0, reason: 'le comptoir existe déjà');
     expect(comptoir.profils.single?.name, 'Caro');
     expect(find.textContaining('KYZ3YZ'), findsWidgets);
-    expect(find.text('😍 Paul'), findsOneWidget);
+    expect(find.text('Paul 9,5'), findsOneWidget);
   });
 
   Future<_FauxComptoir> monterLeComptoir(WidgetTester tester, {required _FauxComptoir comptoir, String? nomAssis}) async {

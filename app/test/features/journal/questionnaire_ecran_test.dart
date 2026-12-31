@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../helpers/noter.dart';
+
 /// Le questionnaire de dégustation, parcouru comme à l'écran (V2.3 · I4) : ce que le palais
 /// reçoit à la fin. Garde-fou du passage de sa logique dans le domaine.
 class _Palais extends Fake implements TasteProfileService {
@@ -74,7 +76,7 @@ class _Partage extends Fake implements DegustationsPartagees {
 }
 
 const _moi = TasteProfile(id: 'moi', name: 'Moi', isPrimary: true);
-const _caro = TasteProfile(id: 'caro', name: 'Caro');
+const _camille = TasteProfile(id: 'camille', name: 'Camille');
 
 Future<_Palais> _ouvrir(
   WidgetTester tester, {
@@ -85,6 +87,7 @@ Future<_Palais> _ouvrir(
   DegustationsPartagees? partage,
   String nom = 'Chablis',
   Future<List<String>>? cepagesAVenir,
+  double? noteDeja,
 }) async {
   SharedPreferences.setMockInitialValues({});
   // Large : la police des essais (Ahem) est bien plus large qu'une vraie, et l'écran de
@@ -113,6 +116,7 @@ Future<_Palais> _ouvrir(
           initialIsExpress: express,
           preselectedTasters: convives,
           cepagesAVenir: cepagesAVenir,
+          noteDeja: noteDeja,
         ),
       ),
     ),
@@ -125,6 +129,11 @@ Future<void> _toucher(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
   await tester.pumpAndSettle();
   await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _noter(WidgetTester tester, double note) async {
+  await noterAuCurseur(tester, note);
   await tester.pumpAndSettle();
 }
 
@@ -148,13 +157,14 @@ void main() {
     await _toucher(tester, find.text('Juste').first);
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
-    // La note, en dernier : le visage le plus heureux.
-    await _toucher(tester, find.text('😍').first);
+    // La note, en dernier : un curseur, au demi-point.
+    expect(find.text('— / 10'), findsOneWidget, reason: 'rien n\'est posé d\'avance');
+    await _noter(tester, 9.5);
+    expect(find.text('9,5 / 10'), findsOneWidget);
     await _toucher(tester, find.text('Valider & Terminer'));
 
     final r = palais.recus.single;
     expect(r.profileId, 'moi');
-    expect(r.emojiImpression, 4);
     expect(r.noteOutOf10, 9.5);
     expect(r.perceivedAromas, {'agrumes'});
     expect(r.tannins, isNull, reason: 'un blanc n\'a pas de tanins à juger');
@@ -168,7 +178,7 @@ void main() {
 
   // Flavien : « je viens d'avoir une acuité sensorielle 100 % mais je n'ai pas eu le dab » (28/12), puis
   // « le dab ne doit pas sortir sur le 10/10 de note donné à un vin » (30/12).
-  Future<void> blancDecrit(WidgetTester tester, {required List<String> aromes, required bool curseurs, required String visage}) async {
+  Future<void> blancDecrit(WidgetTester tester, {required List<String> aromes, required bool curseurs, required double note}) async {
     await _ouvrir(tester, type: 'white');
     await _toucher(tester, find.text('Commencer (1)'));
     for (final a in aromes) {
@@ -184,7 +194,7 @@ void main() {
     }
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
-    await _toucher(tester, find.text(visage).first);
+    await _noter(tester, note);
     await tester.ensureVisible(find.text('Valider & Terminer'));
     await tester.tap(find.text('Valider & Terminer'));
     for (var i = 0; i < 30; i++) {
@@ -194,7 +204,7 @@ void main() {
 
   testWidgets('100 % d\'acuité : le dab sort, même sur un vin peu aimé', (tester) async {
     await blancDecrit(tester,
-        aromes: const ['Agrumes', 'Fruits blancs', 'Floral', 'Minéral'], curseurs: true, visage: '😕');
+        aromes: const ['Agrumes', 'Fruits blancs', 'Floral', 'Minéral'], curseurs: true, note: 4);
     expect(find.text('100 %'), findsOneWidget);
     expect(find.byType(PerfectTastingDabDialog), findsOneWidget);
     await tester.tap(find.text('Santé !'));
@@ -204,7 +214,7 @@ void main() {
   });
 
   testWidgets('la meilleure note, sans 100 % d\'acuité : pas de dab', (tester) async {
-    await blancDecrit(tester, aromes: const ['Agrumes'], curseurs: false, visage: '😍');
+    await blancDecrit(tester, aromes: const ['Agrumes'], curseurs: false, note: 10);
     expect(find.text('100 %'), findsNothing);
     expect(find.byType(PerfectTastingDabDialog), findsNothing);
   });
@@ -214,8 +224,8 @@ void main() {
 
     // Le départ (22/10) : qui goûte et comment, puis les questions seules.
     await _toucher(tester, find.text('Commencer (1)'));
-    // Le visage d'abord : la liste ne garde pas construit ce qui sort de l'écran.
-    await _toucher(tester, find.text('😐').first);
+    // La note d'abord : la liste ne garde pas construit ce qui sort de l'écran.
+    await _noter(tester, 6);
     // Ni toucher de bouche ni éclat du fruit : une seule question, trop · juste · pas assez.
     expect(find.textContaining(TastingQuestionnaireResult.textureOptions.first.emoji), findsNothing);
     final trop = find.descendant(of: find.byType(PourVous), matching: find.byType(InkWell)).at(2);
@@ -229,12 +239,36 @@ void main() {
     expect(r.jugements.values, ['trop']);
     expect(QuestionPourVous.axes('rouge'), contains(r.jugements.keys.single));
     expect(r.idealMoment, '', reason: 'l\'express ne demande pas le moment');
-    expect(r.emojiImpression, 2);
-    expect(TastingQuestionnaireResult.emojiIndexForRating(r.noteOutOf10), 2);
+    expect(r.noteOutOf10, 6);
+  });
+
+  testWidgets('terminer sans avoir noté : la note se demande, elle ne se suppose pas (31/12)', (tester) async {
+    final palais = await _ouvrir(tester, type: 'red', express: true);
+    await _toucher(tester, find.text('Commencer (1)'));
+    await _toucher(tester, find.text('Valider & Terminer'));
+    expect(find.text('Donnez votre note sur 10 pour terminer.'), findsOneWidget);
+    expect(palais.recus, isEmpty, reason: 'un 7 posé d\'avance partait au journal sans que personne l\'ait donné');
+    await _noter(tester, 7);
+    expect(find.text('Donnez votre note sur 10 pour terminer.'), findsNothing);
+    await _toucher(tester, find.text('Valider & Terminer'));
+    expect(palais.recus.single.noteOutOf10, 7);
+  });
+
+  testWidgets('la note déjà donnée à la sortie de cave est là, pour soi seulement (31/12)', (tester) async {
+    final palais = await _ouvrir(tester, type: 'red', express: true, profils: const [_moi, _camille], convives: ['camille'], noteDeja: 8.5);
+    await _toucher(tester, find.text('Commencer (2)'));
+    expect(find.text('8,5 / 10'), findsOneWidget);
+    await _jusquA(tester, find.text('Valider → Dégustateur suivant'));
+    await _toucher(tester, find.text('Valider → Dégustateur suivant'));
+    await _toucher(tester, find.text('C\'est parti, Camille !'));
+    expect(find.text('— / 10'), findsOneWidget, reason: 'la note de Camille, c\'est Camille qui la donne');
+    await _noter(tester, 6);
+    await _toucher(tester, find.text('Valider & Terminer'));
+    expect(palais.recus.map((r) => (r.profileId, r.noteOutOf10)), [('moi', 8.5), ('camille', 6.0)]);
   });
 
   testWidgets('express à deux (03/12) : pas de fausse page, un retour, le défaut, et le bon bouton', (tester) async {
-    final palais = await _ouvrir(tester, type: 'red', express: true, profils: const [_moi, _caro], convives: ['caro']);
+    final palais = await _ouvrir(tester, type: 'red', express: true, profils: const [_moi, _camille], convives: ['camille']);
 
     await _toucher(tester, find.text('Commencer (2)'));
     expect(find.textContaining('Passez le téléphone'), findsNothing, reason: 'personne n\'a encore répondu');
@@ -244,15 +278,15 @@ void main() {
     await _toucher(tester, find.byKey(const ValueKey('express-defaut')));
     await _jusquA(tester, find.text('Valider → Dégustateur suivant'));
     await _toucher(tester, find.text('Valider → Dégustateur suivant'));
-    // Le tour de Caro : le téléphone passe, ses réponses sont les siennes, et c'est la fin.
-    expect(find.textContaining('Passez le téléphone à Caro'), findsOneWidget);
-    await _toucher(tester, find.text('C\'est parti, Caro !'));
+    // Le tour de Camille : le téléphone passe, ses réponses sont les siennes, et c'est la fin.
+    expect(find.textContaining('Passez le téléphone à Camille'), findsOneWidget);
+    await _toucher(tester, find.text('C\'est parti, Camille !'));
     expect(find.byKey(const ValueKey('express-retour')), findsNothing, reason: 'le retour ne rouvre pas le choix des dégustateurs');
-    await _toucher(tester, find.text('😕').first);
+    await _noter(tester, 4);
     await _toucher(tester, find.text('Valider & Terminer'));
 
     expect(palais.recus, isEmpty, reason: 'bouchonnée pour toute la table : personne n\'en apprend rien');
-    expect(find.text('C\'est parti, Caro !'), findsNothing);
+    expect(find.text('C\'est parti, Camille !'), findsNothing);
   });
 
   testWidgets('un ami qui a l\'app note lui-même : on le lui demande, on ne répond plus pour lui (#59)', (tester) async {
@@ -273,7 +307,7 @@ void main() {
   });
 
   testWidgets('à deux : chacun son tour, chacun ses réponses', (tester) async {
-    final palais = await _ouvrir(tester, type: 'red', profils: const [_moi, _caro], convives: ['caro']);
+    final palais = await _ouvrir(tester, type: 'red', profils: const [_moi, _camille], convives: ['camille']);
 
     await _toucher(tester, find.text('Commencer (2)'));
     // Avant le premier tour, plus de « Passez le téléphone à Moi — vos réponses ont bien été enregistrées »
@@ -283,38 +317,38 @@ void main() {
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
-    await _toucher(tester, find.text('😍').first);
+    await _noter(tester, 9);
     await _toucher(tester, find.text('Valider → Dégustateur suivant'));
-    await _toucher(tester, find.text('C\'est parti, Caro !'));
+    await _toucher(tester, find.text('C\'est parti, Camille !'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
-    await _toucher(tester, find.text('😕').first);
+    await _noter(tester, 4);
     await _toucher(tester, find.text('Valider & Terminer'));
 
-    expect(palais.recus.map((r) => (r.profileId, r.emojiImpression)), [('moi', 4), ('caro', 1)]);
+    expect(palais.recus.map((r) => (r.profileId, r.noteOutOf10)), [('moi', 9.0), ('camille', 4.0)]);
   });
 
   testWidgets('à deux, le retour ne fait plus tout refaire : il ne rouvre pas le choix des dégustateurs', (tester) async {
-    await _ouvrir(tester, type: 'red', profils: const [_moi, _caro], convives: ['caro']);
+    await _ouvrir(tester, type: 'red', profils: const [_moi, _camille], convives: ['camille']);
 
     await _toucher(tester, find.text('Commencer (2)'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
-    await _toucher(tester, find.text('😍').first);
+    await _noter(tester, 9);
     await _toucher(tester, find.text('Valider → Dégustateur suivant'));
-    await _toucher(tester, find.text('C\'est parti, Caro !'));
+    await _toucher(tester, find.text('C\'est parti, Camille !'));
 
-    // Au premier écran de Caro, plus de « Retour » vers le choix des dégustateurs : c'est de
+    // Au premier écran de Camille, plus de « Retour » vers le choix des dégustateurs : c'est de
     // là que tout repartait de zéro.
     expect(find.text('Retour'), findsNothing);
     await _toucher(tester, find.text('Suivant'));
-    expect(find.text('Retour'), findsOneWidget, reason: 'entre ses propres étapes, Caro peut revenir');
+    expect(find.text('Retour'), findsOneWidget, reason: 'entre ses propres étapes, Camille peut revenir');
   });
 
   testWidgets('une bouteille bouchonnée l\'est pour toute la table : personne n\'en apprend rien', (tester) async {
-    final palais = await _ouvrir(tester, type: 'red', profils: const [_moi, _caro], convives: ['caro']);
+    final palais = await _ouvrir(tester, type: 'red', profils: const [_moi, _camille], convives: ['camille']);
     final bouchon = find.widgetWithText(FilterChip, '📦 Carton mouillé, cave humide');
 
     await _toucher(tester, find.text('Commencer (2)'));
@@ -324,7 +358,7 @@ void main() {
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Suivant'));
     await _toucher(tester, find.text('Valider → Dégustateur suivant'));
-    await _toucher(tester, find.text('C\'est parti, Caro !'));
+    await _toucher(tester, find.text('C\'est parti, Camille !'));
 
     await _jusquA(tester, bouchon);
     expect(tester.widget<FilterChip>(bouchon).selected, isTrue, reason: 'le défaut reste signalé au convive suivant');
@@ -377,7 +411,7 @@ void main() {
     final palais = await _ouvrir(tester, type: 'red', express: true, nom: 'Ungrafted Cinsault',
         cepagesAVenir: Future.value(const ['Cinsault']));
     await _toucher(tester, find.text('Commencer (1)'));
-    await _toucher(tester, find.text('😊').first);
+    await _noter(tester, 8);
     await _toucher(tester, find.text('Valider & Terminer'));
     expect(palais.cepagesRecus.single, ['Cinsault']);
     expect(palais.vins.single!.grapes.single.name, 'Cinsault',
@@ -388,7 +422,7 @@ void main() {
     final jamais = Completer<List<String>>();
     final palais = await _ouvrir(tester, type: 'red', express: true, cepagesAVenir: jamais.future);
     await _toucher(tester, find.text('Commencer (1)'));
-    await _toucher(tester, find.text('😊').first);
+    await _noter(tester, 8);
     await tester.tap(find.text('Valider & Terminer'));
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();

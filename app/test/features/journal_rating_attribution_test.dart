@@ -9,7 +9,6 @@ import 'package:chatmelier/features/journal/domain/tasting_questionnaire_result.
 /// de cave, puisque c'est son journal. Le code prenait « le premier qui a répondu ».
 void main() {
   TastingQuestionnaireResult note(double n) => TastingQuestionnaireResult(
-        emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(n),
         noteOutOf10: n,
         perceivedAromas: const {},
         aromaIntensity: 0.5,

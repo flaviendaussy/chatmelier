@@ -39,7 +39,6 @@ final granReserva = carte('Rioja Gran Reserva', 'red', t: 5.5, a: 6, b: 6.5, o: 
 final crianza = carte('Rioja Crianza', 'red', t: 5.5, a: 6, b: 6.5, o: 5, millesime: 2024, cepages: ['Tempranillo']);
 
 TastingQuestionnaireResult avis(double note, {Map<String, String> jugements = const {}}) => TastingQuestionnaireResult(
-      emojiImpression: 3,
       noteOutOf10: note,
       perceivedAromas: const {},
       aromaIntensity: 0.5,

@@ -29,6 +29,8 @@ import '../domain/questionnaire_de_degustation.dart';
 import '../domain/signaux_de_degustation.dart';
 import '../domain/tasting_questionnaire_result.dart';
 import '../../cellar/domain/wine.dart';
+import '../../terroir/presentation/widgets/accroche_terroir.dart';
+import 'lequel_prefere_card.dart';
 import '../../menu_scan/domain/explication_du_score.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import 'widgets/ce_que_ce_verre_a_appris.dart';
@@ -48,6 +50,7 @@ import '../../envies/data/envies_repository.dart';
 import '../../sommelier/domain/profil_du_vin_de_cave.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 
 /// A 4-step paginated bottom sheet for structured post-tasting feedback.
 ///
@@ -86,6 +89,10 @@ class TastingQuestionnaireSheet extends ConsumerStatefulWidget {
 
   /// Le « pour vous » que la Gorgée a déjà demandé (V2.6).
   final Map<String, String>? jugementsDeja;
+
+  /// La note que la personne principale a déjà donnée (à la sortie de cave, pendant une dégustation à plusieurs) :
+  /// le questionnaire part d'elle.
+  final double? noteDeja;
 
   /// La ligne de journal déjà écrite (vin bu dehors, verre de la carte, invitation) : le
   /// questionnaire la complète à la fin — note, défaut, arômes — et ses traces de palais
@@ -137,6 +144,7 @@ class TastingQuestionnaireSheet extends ConsumerStatefulWidget {
     this.textureDeja,
     this.fruitDeja,
     this.jugementsDeja,
+    this.noteDeja,
     this.tastingLogId,
     this.notesDeja,
     this.lieu,
@@ -169,6 +177,7 @@ class TastingQuestionnaireSheet extends ConsumerStatefulWidget {
     String? textureDeja,
     String? fruitDeja,
     Map<String, String>? jugementsDeja,
+    double? noteDeja,
     String? tastingLogId,
     String? notesDeja,
     String? lieu,
@@ -204,6 +213,7 @@ class TastingQuestionnaireSheet extends ConsumerStatefulWidget {
         textureDeja: textureDeja,
         fruitDeja: fruitDeja,
         jugementsDeja: jugementsDeja,
+        noteDeja: noteDeja,
         tastingLogId: tastingLogId,
         notesDeja: notesDeja,
         lieu: lieu,
@@ -484,7 +494,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     if (_selectedProfiles.isEmpty) return;
     final aFaire = _selectedProfiles.indexWhere((p) => !_completedResults.containsKey(p.id));
     final suivant = aFaire < 0 ? 0 : aFaire;
-    if (_reponsesDe != _selectedProfiles[suivant].id) _resetAnswers();
+    if (_reponsesDe != _selectedProfiles[suivant].id) _resetAnswers(_selectedProfiles[suivant]);
     _reponsesDe = _selectedProfiles[suivant].id;
     if (widget.initialIsExpress == null) unawaited(FormatDuQuestionnaire.retenir(express: _isExpressMode));
     _pageController.dispose();
@@ -505,7 +515,39 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     HapticFeedback.selectionClick();
   }
 
-  void _resetAnswers() => _r = ReponsesDuConvive();
+  void _resetAnswers(TasteProfile profil) {
+    _r = ReponsesDuConvive();
+    if (profil.isPrimary) _r.note = widget.noteDeja;
+    _noteManque = false;
+  }
+
+  /// « Terminer » sans avoir noté : la note se demande, elle ne se suppose pas (un vin défectueux n'en a pas).
+  bool _noteManque = false;
+  final _cleDeLaNote = GlobalKey();
+
+  /// La note sur 10, la même en Express et en Sommelier.
+  Widget _saNote(ThemeData theme) => Column(
+        key: _cleDeLaNote,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NoteSurDix(
+            note: _r.note,
+            onNote: (n) => setState(() {
+              _r.note = n;
+              _noteManque = false;
+            }),
+          ),
+          if (_noteManque)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                tr('Donnez votre note sur 10 pour terminer.', 'Give your rating out of 10 to finish.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
+      );
 
   /// La personne principale répond en ce moment, et la « Gorgée » lui a déjà demandé si elle
   /// en reprendrait : la question ne revient pas.
@@ -585,6 +627,16 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     final profile = _selectedProfiles.isNotEmpty
         ? _selectedProfiles[_currentProfileIndex]
         : (_allProfiles.firstOrNull ?? TasteProfile(id: 'me', name: tr('Moi', 'Me'), isPrimary: true));
+    if (_r.note == null && _defaut == null) {
+      setState(() => _noteManque = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final note = _cleDeLaNote.currentContext;
+        if (note != null && note.mounted) {
+          unawaited(Scrollable.ensureVisible(note, alignment: 0.3, duration: const Duration(milliseconds: 250)));
+        }
+      });
+      return;
+    }
     _reprendreLaGorgee(profile);
     final result = _r.resultat(
       profileId: profile.id,
@@ -1586,12 +1638,11 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
   }
 
   // ===========================================================================
-  // Step 4: Note Finale & Impression 🎯
+  // Step 4: Note finale
   // ===========================================================================
   Widget _buildStep1Impression() {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final emojiDescriptions = TastingQuestionnaireResult.getEmojiDescriptions(l10n);
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -1611,92 +1662,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         ],
         const SizedBox(height: 20),
 
-        // Emoji selector
-        Text(
-          l10n.tastingOverallFeeling,
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(5, (i) {
-            final isSelected = _r.visage == i;
-            return GestureDetector(
-              onTap: () {
-                setState(() => _r.choisirLeVisage(i));
-                HapticFeedback.selectionClick();
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? const Color(0xFF8B1E3F).withValues(alpha: 0.15)
-                      : Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected ? const Color(0xFF8B1E3F) : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      TastingQuestionnaireResult.emojiLabels[i],
-                      style: TextStyle(fontSize: isSelected ? 36 : 28),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      emojiDescriptions[i],
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? const Color(0xFF8B1E3F) : Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-        ),
-
-        const SizedBox(height: 32),
-
-        // Note slider
-        Text(
-          l10n.tastingScoreOutOf10,
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const Text('😖', style: TextStyle(fontSize: 20)),
-            Expanded(
-              child: Slider(
-                value: _r.note,
-                min: 1,
-                max: 10,
-                divisions: 18,
-                activeColor: const Color(0xFF8B1E3F),
-                label: _r.note.toStringAsFixed(1),
-                onChanged: (v) => setState(() {
-                  _r.reglerLaNote(v);
-                }),
-              ),
-            ),
-            const Text('😍', style: TextStyle(fontSize: 20)),
-          ],
-        ),
-        Center(
-          child: Text(
-            '${aUneDecimale(_r.note)} / 10',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF8B1E3F),
-            ),
-          ),
-        ),
+        _saNote(theme),
       ],
     );
   }
@@ -2319,7 +2285,8 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
         vintage: widget.vintage,
         producer: widget.producer,
         region: widget.region ?? '',
-        country: 'France',
+        // Le questionnaire ne connaît pas le pays : le dire « France » faisait d'un Malbec de Mendoza un Cahors (31/12).
+        country: '',
         type: widget.wineType ?? 'red',
         grapes: (widget.wineGrapes ?? []).map((g) => Grape(name: g, pct: null)).toList(),
       );
@@ -2525,8 +2492,6 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   ? l10n.tastingProfileTag(profile.favoriteTypes.first + (profile.favoriteRegions.isNotEmpty ? ' • ${profile.favoriteRegions.first}' : ''))
                   : l10n.tastingGuestTaster);
 
-          final emojiDescs = TastingQuestionnaireResult.getEmojiDescriptions(l10n);
-
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
@@ -2563,22 +2528,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                             ),
                             if (res != null && _defaut == null) ...[
                               const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Text(
-                                    emojiDescs[res.emojiImpression],
-                                    style: const TextStyle(fontSize: 16),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${aUneDecimale(res.noteOutOf10)} / 10',
-                                    style: const TextStyle(
-                                      color: Color(0xFFD4AF37),
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                surDix(res.noteOutOf10),
+                                style: TextStyle(
+                                  color: accentLisible(context, const Color(0xFFD4AF37)),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
                               ),
                             ],
                           ],
@@ -2694,6 +2650,13 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
             ),
           );
         }),
+
+        // Deux vins notés presque pareil : lequel a plu davantage ? (31/12)
+        if (_resultatDuMaitreDeCave() case final moi? when _defaut == null)
+          LequelPrefereCard(vin: _vinDeLaDegustation, note: moi.noteOutOf10, idDegustation: _tastingId),
+
+        // On vient de le goûter : un fait sur ce vin, et son Carnet Terroir (31/12).
+        AccrocheTerroir(vin: _vinDeLaDegustation, lieu: 'fin_degustation', marge: const EdgeInsets.only(top: 4, bottom: 8)),
 
         // D'où viennent ses goûts : sur demande, replié (Flavien, 22/10 : « ça peut être
         // folded, seulement affiché sur requête »).
@@ -3041,7 +3004,7 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                   _isTransitioningToNextTaster = false;
                   _currentStep = 1;
                   _pageController = PageController(initialPage: 1);
-                  if (_reponsesDe != nextProfile.id) _resetAnswers();
+                  if (_reponsesDe != nextProfile.id) _resetAnswers(nextProfile);
                   _reponsesDe = nextProfile.id;
                 });
               },
@@ -3452,7 +3415,6 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                                 setState(() => _r.appliquerLaDictee(
                                       vin: _vin,
                                       note: parsed.noteOutOf10,
-                                      visage: parsed.emojiImpression,
                                       aromes: parsed.perceivedAromas,
                                       acidite: parsed.acidity,
                                       tanins: parsed.tannins,
@@ -3468,7 +3430,9 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
                                   SnackBar(
                                     content: Text(parsed == null
                                         ? tr('Rien de reconnu dans ce texte.', 'Nothing recognised in this text.')
-                                        : '${l10n.tastingAromaAppliedByAI} (${aUneDecimale(parsed.noteOutOf10)}/10) !'),
+                                        : parsed.noteOutOf10 == null
+                                            ? '${l10n.tastingAromaAppliedByAI} !'
+                                            : '${l10n.tastingAromaAppliedByAI} (${auPlusUneDecimale(parsed.noteOutOf10!)}/10) !'),
                                     backgroundColor: const Color(0xFF8B1E3F),
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -3700,7 +3664,6 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final aromaList = TastingQuestionnaireResult.getAromaOptions(l10n);
-    final emojiDescs = TastingQuestionnaireResult.getEmojiDescriptions(l10n);
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -3818,71 +3781,12 @@ class _TastingQuestionnaireSheetState extends ConsumerState<TastingQuestionnaire
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${_famille == null ? 2 : 3}. ${l10n.tastingStepRatingNav}',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B1E3F),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${aUneDecimale(_r.note)} / 10',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                  ),
-                ],
+              Text(
+                '${_famille == null ? 2 : 3}. ${l10n.tastingStepRatingNav}',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 10),
-              // Emojis row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: List.generate(5, (i) {
-                  final isSelected = i == _r.visage;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() => _r.choisirLeVisage(i));
-                      HapticFeedback.selectionClick();
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF8B1E3F).withValues(alpha: 0.15) : Colors.transparent,
-                        shape: BoxShape.circle,
-                        border: isSelected ? Border.all(color: const Color(0xFF8B1E3F), width: 2) : null,
-                      ),
-                      child: Text(
-                        TastingQuestionnaireResult.emojiLabels[i],
-                        style: TextStyle(fontSize: isSelected ? 26 : 22),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: Text(
-                  emojiDescs[_r.visage],
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFF8B1E3F))),
-                ),
-              ),
-              Slider(
-                value: _r.note,
-                min: 1,
-                max: 10,
-                divisions: 18,
-                activeColor: const Color(0xFF8B1E3F),
-                label: _r.note.toStringAsFixed(1),
-                onChanged: (v) => setState(() {
-                  _r.reglerLaNote(v);
-                }),
-              ),
+              const SizedBox(height: 6),
+              _saNote(theme),
               const Divider(height: 24),
               _blocDuPlat(theme, l10n, compact: true),
               // « En rachèteriez-vous ? » : pas une seconde fois quand la « Gorgée » l'a déjà demandé (03/12).

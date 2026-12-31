@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -64,6 +65,7 @@ class FileAttentePhotosRayonNotifier extends StateNotifier<List<LotPhotosRayonEn
       final brut = prefs.getString(clePrefs);
       if (brut == null || brut.isEmpty) {
         state = const [];
+        unawaited(_balayer(const []));
         return;
       }
       final liste = jsonDecode(brut);
@@ -75,9 +77,25 @@ class FileAttentePhotosRayonNotifier extends StateNotifier<List<LotPhotosRayonEn
         if (lot.id.isNotEmpty && lot.chemins.isNotEmpty) lots.add(lot);
       }
       state = lots;
+      unawaited(_balayer(lots));
     } catch (e) {
       AppLogger.warning('RAYON_QUEUE', 'Impossible de charger la file hors-ligne : $e');
     }
+  }
+
+  /// Les photos qu'aucun lot ne réclame (le compte a changé) ne restent pas sur le téléphone.
+  Future<void> _balayer(List<LotPhotosRayonEnAttente> lots) async {
+    if (kIsWeb) return;
+    try {
+      final dossier = Directory('${(await getTemporaryDirectory()).path}/chatmelier_rayon_queue');
+      if (!await dossier.exists()) return;
+      final gardees = {for (final l in lots) ...l.chemins, for (final l in state) ...l.chemins};
+      final vieux = DateTime.now().subtract(const Duration(minutes: 5));
+      await for (final f in dossier.list()) {
+        // Une photo de moins de cinq minutes peut être en train d'être rangée.
+        if (f is File && !gardees.contains(f.path) && (await f.lastModified()).isBefore(vieux)) await f.delete();
+      }
+    } catch (_) {}
   }
 
   Future<LotPhotosRayonEnAttente?> ajouter({

@@ -41,6 +41,12 @@ class NettoyageDeSession {
     'chatmelier_consultations_recentes_v1',
     // Les étiquettes photographiées sans réseau (31/12).
     'chatmelier_etiquettes_en_attente_v1',
+    // Les rayons photographiés sans réseau, ceux déjà lus, et les paires de vins déjà demandées (31/12).
+    'chatmelier_rayon_photos_en_attente_v1',
+    'chatmelier_rayons_recents_v1',
+    'chatmelier_preferences_demandees_v1',
+    // La dégustation à plusieurs qu'on peut reprendre (31/12).
+    'chatmelier_degustation_en_cours_v1',
     'chatmelier_rappel_deguster_v1',
     'chatmelier_friends_cache_v2',
     'chatmelier_dismissed_notification_ids_v1',

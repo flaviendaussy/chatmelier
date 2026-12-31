@@ -42,6 +42,7 @@ import '../../../shared/utils/usage.dart';
 import '../../../shared/utils/message_derreur.dart';
 import '../../../shared/utils/toutes_les_lignes.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   final String? bottleId;
@@ -49,7 +50,14 @@ class CheckoutScreen extends ConsumerStatefulWidget {
   /// Les convives d'une table « Choisir ensemble » : cochés d'office s'ils sont un profil ou
   /// un ami, proposés d'un geste sinon.
   final List<String> convives;
-  const CheckoutScreen({super.key, this.bottleId, this.convives = const []});
+
+  /// La note déjà donnée, d'un geste, à une dégustation à plusieurs ; elle se corrige ici.
+  final double? note;
+
+  /// Une dégustation à plusieurs attend derrière : la sortie faite, on y revient (`true`) au lieu de finir à l'accueil,
+  /// qui fermerait la dégustation.
+  final bool retour;
+  const CheckoutScreen({super.key, this.bottleId, this.convives = const [], this.note, this.retour = false});
 
   @override
   ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -68,13 +76,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   // Dégustation form fields
   int _consumeCount = 1;
-  double _rating = 8.5;
 
-  /// Vrai dès que la personne a touché le curseur. Tant qu'il est faux, aucune note
-  /// n'est enregistrée : 8,5 n'était que la position de départ du curseur, et une sortie
-  /// rapide l'écrivait comme une vraie note — la « fausse dégustation » du Penfolds.
-  bool _noteTouchee = false;
-  double? get _noteSaisie => _noteTouchee ? _rating : null;
+  /// Nulle tant que la personne n'a pas noté, et rien n'est alors enregistré : une position de départ s'écrivait
+  /// comme une vraie note — la « fausse dégustation » du Penfolds.
+  double? _note;
   final _foodController = TextEditingController();
   final _notesController = TextEditingController();
   bool _isSubmitting = false;
@@ -83,6 +88,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void initState() {
     super.initState();
     Usage.trace('deboucher');
+    if (widget.note case final n? when n >= 1 && n <= 10) _note = n;
     _loadData();
   }
 
@@ -424,6 +430,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final rawOwnerId = _selectedBottle!['owner_id']?.toString() ?? user?.id;
     final ownerId = _isValidUuid(rawOwnerId) ? rawOwnerId : (_isValidUuid(user?.id) ? user!.id : null);
 
+    var fini = false;
     await TastingQuestionnaireSheet.show(
       context,
       wineName: wineName,
@@ -440,12 +447,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       bottleOwnerId: ownerId,
       bottleOwnerName: ownerName,
       initialIsExpress: isExpress,
+      noteDeja: _note,
       onFinished: () {
-        if (mounted) {
-          context.go('/');
-        }
+        fini = true;
+        // La feuille se ferme juste après : le retour à la dégustation l'attend.
+        if (mounted && !widget.retour) _finir();
       },
     );
+    if (fini && widget.retour && mounted) _finir();
+  }
+
+  /// La bouteille est sortie.
+  void _finir() {
+    if (widget.retour && context.canPop()) {
+      context.pop(true);
+    } else {
+      context.go('/');
+    }
   }
 
   Future<void> _submitCheckout() async {
@@ -513,7 +531,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
         'user_id': user?.id,
         if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-        'rating': _noteSaisie,
+        'rating': _note,
         'rating_scale': 10,
         'food_paired': _foodController.text.trim(),
         'tasting_notes': _notesController.text.trim(),
@@ -542,7 +560,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
           'user_id': user.id,
           if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-          'rating': _noteSaisie,
+          'rating': _note,
           'rating_scale': 10,
           'food_paired': _foodController.text.trim(),
           'tasting_notes': _notesController.text.trim(),
@@ -561,7 +579,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
           'user_id': user.id,
           if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-          'rating': _noteSaisie,
+          'rating': _note,
           'food_paired': _foodController.text.trim(),
           'tasting_notes': _notesController.text.trim(),
           'consumed_at': payload['consumed_at'],
@@ -573,7 +591,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           corePayload,
           {
             ...corePayload,
-            if (_noteSaisie != null) 'rating': (_noteSaisie! / 2.0).clamp(0.0, 5.0),
+            if (_note != null) 'rating': (_note! / 2.0).clamp(0.0, 5.0),
           },
         ];
         for (var i = 0; i < essais.length && !tastingSavedOnline; i++) {
@@ -584,8 +602,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 .select('*, wines(*)')
                 .maybeSingle();
             if (inserted != null) {
-              if (i == essais.length - 1 && _noteSaisie != null) {
-                inserted['rating'] = _noteSaisie;
+              if (i == essais.length - 1 && _note != null) {
+                inserted['rating'] = _note;
               }
               await offlineStorage.addCachedTasting(inserted);
             } else {
@@ -651,7 +669,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             'region': wineMap?['region'] as String?,
             'country': wineMap?['country'] as String?,
             'appellation': wineMap?['appellation'] as String?,
-            'rating': _noteSaisie,
+            'rating': _note,
             'rating_scale': 10,
             'food_paired': _foodController.text.trim(),
             'tasting_notes': _notesController.text.trim(),
@@ -673,7 +691,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
       // Reinforce taste profile for primary user only (never copy own rating into co-tasters' profiles).
       // Sans note, rien à apprendre : une sortie sans noter ne touche pas au profil.
-      final note = _noteSaisie;
+      final note = _note;
       try {
         if (wineObj != null && note != null) {
           final tasteService = conteneur.read(tasteProfileServiceProvider);
@@ -791,7 +809,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             persist: false,
           ),
         );
-        context.go('/');
+        _finir();
       }
     } catch (e) {
       if (mounted) {
@@ -855,7 +873,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
         'user_id': user?.id,
         if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-        'rating': _noteSaisie,
+        'rating': _note,
         'food_paired': _foodController.text.trim(),
         'tasting_notes': deferredNotes,
         'co_tasters': _selectedCoTasters.toList(),
@@ -879,7 +897,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
           'user_id': user.id,
           if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-          'rating': _noteSaisie,
+          'rating': _note,
           'food_paired': _foodController.text.trim(),
           'tasting_notes': deferredNotes,
           'co_tasters': _selectedCoTasters.toList(),
@@ -909,7 +927,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             if (_isValidUuid(bottleId)) 'bottle_id': bottleId,
             'user_id': user.id,
             if (_isValidUuid(effectiveCellarId)) 'cellar_id': effectiveCellarId,
-            'rating': _noteSaisie,
+            'rating': _note,
             'food_paired': _foodController.text.trim(),
             'tasting_notes': deferredNotes,
             'consumed_at': payload['consumed_at'],
@@ -977,7 +995,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             'wine_name': wineName,
             'vintage': vintage,
             'region': region,
-            'rating': _noteSaisie,
+            'rating': _note,
             'tasting_notes': deferredNotes,
             'co_tasters': _selectedCoTasters.toList(),
             if (ownerId != null) 'bottle_owner_id': ownerId,
@@ -1059,7 +1077,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
         );
-        context.go('/');
+        _finir();
       }
     } catch (e) {
       if (mounted) {
@@ -1372,7 +1390,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
         );
-        context.go('/');
+        _finir();
       }
     } catch (e) {
       if (mounted) {
@@ -1975,79 +1993,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n?.checkoutRating ?? tr('Note de dégustation', 'Rating'),
-                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            l10n?.checkoutRatingSubtitle ?? tr('Attribuez votre note globale après dégustation', 'Give your overall rating after tasting'),
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Du brun foncé sur l'or (03/12) : le blanc n'y avait que 2 de contraste.
-                            const Icon(Icons.star, size: 16, color: Color(0xFF2B1D0E)),
-                            const SizedBox(width: 4),
-                            Text(
-                              _noteTouchee ? '${aUneDecimale(_rating)} / 10' : '— / 10',
-                              style: const TextStyle(color: Color(0xFF2B1D0E), fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  Text(
+                    l10n?.checkoutRating ?? tr('Note de dégustation', 'Rating'),
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    l10n?.checkoutRatingSubtitle ?? tr('Attribuez votre note globale après dégustation', 'Give your overall rating after tasting'),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
-                  Slider(
-                    value: _rating,
-                    min: 1.0,
-                    max: 10.0,
-                    divisions: 18,
-                    activeColor: const Color(0xFFD4AF37),
-                    label: '${aUneDecimale(_rating)} / 10',
-                    onChanged: (val) {
-                      setState(() {
-                        _rating = val;
-                        _noteTouchee = true;
-                      });
-                    },
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('1.0', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                      Text(
-                        !_noteTouchee
-                            ? tr('Touchez le curseur pour noter', 'Move the slider to rate')
-                            : _rating >= 9.5
-                            ? (l10n?.ratingExceptional ?? tr('🏆 Exceptionnel', '🏆 Exceptional'))
-                            : (_rating >= 8.5
-                                ? (l10n?.ratingRemarkable ?? tr('✨ Remarquable', '✨ Remarkable'))
-                                : (_rating >= 7.5
-                                    ? (l10n?.ratingVeryGood ?? tr('🍷 Très bon', '🍷 Very good'))
-                                    : (_rating >= 6.0
-                                        ? (l10n?.ratingPleasant ?? tr('👍 Agréable', '👍 Pleasant'))
-                                        : (l10n?.ratingPassable ?? tr('Passable', 'Fair'))))),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentLisible(context, const Color(0xFFD4AF37))),
-                      ),
-                      Text('10.0', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
+                  NoteSurDix(note: _note, onNote: (n) => setState(() => _note = n)),
                 ],
               ),
             ),
@@ -2116,7 +2071,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     label: Text(
                       _isSubmitting
                           ? (l10n?.checkoutFastExitSubmitting ?? tr('Sortie en cours...', 'Taking out...'))
-                          : !_noteTouchee
+                          : _note == null
                               ? tr('Sortir sans noter ⚡', 'Exit without rating ⚡')
                               : (l10n?.checkoutFastExit ?? tr('Sortie rapide sans questionnaire ⚡', 'Quick take-out, no questionnaire ⚡')),
                       style: TextStyle(

@@ -5,7 +5,6 @@ import '../../../shared/utils/langue.dart';
 /// Result of a structured post-tasting questionnaire for one person.
 class TastingQuestionnaireResult {
   // — Step 1: Impression Générale —
-  final int emojiImpression; // 0=😖, 1=😕, 2=😐, 3=😊, 4=😍
   final double noteOutOf10; // 1.0 → 10.0
 
   // — Step 2: Le Nez (Arômes) —
@@ -60,7 +59,6 @@ class TastingQuestionnaireResult {
   final String profileName;
 
   const TastingQuestionnaireResult({
-    required this.emojiImpression,
     required this.noteOutOf10,
     required this.perceivedAromas,
     required this.aromaIntensity,
@@ -87,7 +85,8 @@ class TastingQuestionnaireResult {
   });
 
   Map<String, dynamic> toJson() => {
-    'emoji_impression': emojiImpression,
+    // Pour les versions d'avant le 31/12, qui y lisent encore un visage : ici, une note est un nombre sur 10.
+    'emoji_impression': _ancienVisage(noteOutOf10),
     'note': noteOutOf10,
     'aromas': perceivedAromas.toList(),
     'custom_aromas': customAromas,
@@ -120,7 +119,6 @@ class TastingQuestionnaireResult {
     final rawCustom = json['custom_aromas'];
 
     return TastingQuestionnaireResult(
-      emojiImpression: (json['emoji_impression'] as num?)?.toInt() ?? 2,
       noteOutOf10: (json['note'] ?? json['note_out_of_10'] as num?)?.toDouble() ?? 5.0,
       perceivedAromas: rawAromas != null
           ? Set<String>.from((rawAromas as List).map((e) => e.toString()))
@@ -164,15 +162,6 @@ class TastingQuestionnaireResult {
   // Static reference data for the questionnaire UI
   // =========================================================================
 
-  static const List<String> emojiLabels = ['😖', '😕', '😐', '😊', '😍'];
-  static const List<String> emojiDescriptions = [
-    'Pas aimé',
-    'Bof',
-    'Correct',
-    'Très bien',
-    'Coup de cœur',
-  ];
-
   static const List<TextureOption> textureOptions = [
     TextureOption(id: 'silky_lacy', label: 'Soyeux & Dentelle', emoji: '🪶'),
     TextureOption(id: 'crisp_salivating', label: 'Vif & Salivant', emoji: '⚡'),
@@ -184,17 +173,6 @@ class TastingQuestionnaireResult {
     FruitProfileOption(id: 'deep_ripe', label: 'Profond & Mûr', emoji: '🫐'),
     FruitProfileOption(id: 'spicy_herbal', label: 'Épicé & Végétal noble', emoji: '🌿'),
   ];
-
-  static List<String> getEmojiDescriptions(AppLocalizations? l10n) {
-    if (l10n == null) return emojiDescriptions;
-    return [
-      l10n.emojiDisliked,
-      l10n.emojiMeh,
-      l10n.emojiDecent,
-      l10n.emojiVeryGood,
-      l10n.emojiLoved,
-    ];
-  }
 
   static const List<AromaOption> aromaOptions = [
     AromaOption(id: 'fruits_rouges', label: 'Fruits rouges', emoji: '🍒'),
@@ -252,7 +230,7 @@ class TastingQuestionnaireResult {
     LikeOption(id: 'minerale', label: 'La minéralité'),
     LikeOption(id: 'longueur', label: 'La longueur en bouche'),
     LikeOption(id: 'rien_de_particulier', label: 'Rien de particulier'),
-    LikeOption(id: 'rien_decevant', label: 'Rien / Décevant 😕'),
+    LikeOption(id: 'rien_decevant', label: 'Rien / Décevant'),
   ];
 
   static List<LikeOption> getLikedOptions(AppLocalizations? l10n) {
@@ -273,18 +251,15 @@ class TastingQuestionnaireResult {
     ];
   }
 
-  /// La note que donne chaque visage : le questionnaire guidé, le mode express et le geste
-  /// de fin de soirée donnent la même au même visage (le mode express donnait 7 au 😐,
-  /// le guidé 6,5). Chacune retombe sur son visage par [emojiIndexForRating].
-  static const List<double> notesDesVisages = [2.5, 4.5, 6.5, 8.0, 9.5];
-
-  static int emojiIndexForRating(double rating) {
-    if (rating >= 9.0) return 4; // 😍
-    if (rating >= 7.5) return 3; // 😊
-    if (rating >= 5.5) return 2; // 😐
-    if (rating >= 3.5) return 1; // 😕
-    return 0; // 😖
-  }
+  static int _ancienVisage(double note) => note >= 9
+      ? 4
+      : note >= 7.5
+          ? 3
+          : note >= 5.5
+              ? 2
+              : note >= 3.5
+                  ? 1
+                  : 0;
 
   static const List<LikeOption> dislikedOptions = [
     LikeOption(id: 'trop_acide', label: 'Trop acide'),

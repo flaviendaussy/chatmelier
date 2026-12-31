@@ -177,7 +177,6 @@ class BoiteNoireAr {
       'bb': [_r(a.ymin, 3), _r(a.xmin, 3), _r(a.ymax, 3), _r(a.xmax, 3)],
       'z': a.zoneId,
       if (a.depuisCache) 'c': true,
-      if (a.echecsTemplate > 0) 'ec': a.echecsTemplate,
     };
   }
 

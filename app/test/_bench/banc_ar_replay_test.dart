@@ -281,13 +281,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
     final ancre = _ancreDepuisJson(raw.cast<String, dynamic>(), idGen++);
     if (ancre != null) ancresInitiales.add(ancre);
   }
-  if (ancresInitiales.isNotEmpty || meta['fov_h_initial'] != null || meta['fov_v_initial'] != null) {
-    tracker.restaurerEtatInitialPourRejeu(
-      ancres: ancresInitiales,
-      fovH: (meta['fov_h_initial'] as num?)?.toDouble(),
-      fovV: (meta['fov_v_initial'] as num?)?.toDouble(),
-    );
-  }
+  if (ancresInitiales.isNotEmpty) tracker.restaurerEtatInitialPourRejeu(ancres: ancresInitiales);
 
   final origine = DateTime.utc(2026, 1, 1);
   final mapCaptures = <int, int>{};
@@ -450,8 +444,7 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
           maintenant: maintenant,
         );
       case 'accel':
-        final a = ev.payload as ({double ax, double ay, double az});
-        tracker.integrerAccelerometre(ax: a.ax, ay: a.ay, az: a.az);
+        break; // La carte voit le roulis dans l'image : l'accéléromètre ne sert plus au suivi.
       case 'ocr_local':
         final e = ev.payload as Map<String, dynamic>;
         final boitesRaw = (e['boites_neurales'] as List?) ?? const [];
@@ -666,8 +659,8 @@ _ResultatRejeu _rejouerArchive(File zipFile, String stem, {List<Map<String, dyna
   }
 
   nbAncresFinal = tracker.ancres.length;
-  final fovMin = fovList.isEmpty ? TrackerArRayon.fovHorizontalRad : fovList.reduce(math.min);
-  final fovMax = fovList.isEmpty ? TrackerArRayon.fovHorizontalRad : fovList.reduce(math.max);
+  final fovMin = fovList.isEmpty ? tracker.fovHorizontalEstime : fovList.reduce(math.min);
+  final fovMax = fovList.isEmpty ? tracker.fovHorizontalEstime : fovList.reduce(math.max);
 
   final kpis = <String, dynamic>{
     'nb_trames_optiques': nbTramesOptiques,
@@ -901,7 +894,6 @@ AncreBouteilleAr? _ancreDepuisJson(Map<String, dynamic> j, int idNum) {
     xmax: bb.xmax,
     zoneId: (j['z'] as num?)?.toInt() ?? 0,
     depuisCache: j['c'] == true,
-    echecsTemplate: (j['ec'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -915,7 +907,6 @@ Map<String, dynamic> _serialiserAncreTrace(AncreBouteilleAr a) => {
       'bb': [_r(a.ymin, 3), _r(a.xmin, 3), _r(a.ymax, 3), _r(a.xmax, 3)],
       'z': a.zoneId,
       if (a.depuisCache) 'c': true,
-      if (a.echecsTemplate > 0) 'ec': a.echecsTemplate,
     };
 
 String _normCle(String s) =>
@@ -945,21 +936,9 @@ bool _doublonDeRangee(List<AncreBouteilleAr> ancres) {
   return false;
 }
 
-/// L'ancre est-elle encore sur son étiquette dans [grille] ? `null` quand on ne peut pas le dire.
-bool? _ancreCalee(Uint8List grille, AncreBouteilleAr a) {
-  final tpl = a.templateLabel;
-  if (tpl == null) return null;
-  final c = a.centreEtiquette;
-  final x = (c.dx * TrackerArRayon.grilleW).round();
-  final y = (c.dy * TrackerArRayon.grilleH).round();
-  if (x < TrackerArRayon.tplHalfW + 1 ||
-      x >= TrackerArRayon.grilleW - TrackerArRayon.tplHalfW - 1 ||
-      y < TrackerArRayon.tplHalfH + 1 ||
-      y >= TrackerArRayon.grilleH - TrackerArRayon.tplHalfH - 1) {
-    return null;
-  }
-  return TrackerArRayon.chercherTemplateLabel(grille, tpl, predX: x, predY: y, rx: 3, ry: 3).zncc >= 0.72;
-}
+/// La tenue des bulles ne se juge plus ici, avec les motifs du suivi lui-même : `banc_ar_verite_test.dart` la compare
+/// à une vérité relevée à part.
+bool? _ancreCalee(Uint8List grille, AncreBouteilleAr a) => null;
 
 double _pct(int num, int den) => den <= 0 ? 0.0 : (num * 100.0) / den;
 

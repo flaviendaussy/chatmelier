@@ -396,6 +396,29 @@ class DegustationRapide {
     }
   }
 
+  /// La même dégustation, notée autrement (« changer », au comptoir) : sa ligne et le palais suivent. L'enregistrer
+  /// de nouveau mettait le vin deux fois au journal.
+  Future<void> renoter(String tastingId, VinBuDehors v) async {
+    final note = v.note;
+    if (note == null) return;
+    final signaux = SignauxDeDegustation.depuisGorgee(
+      texture: v.texture,
+      fruit: v.fruit,
+      racheter: v.racheter,
+      jugements: v.jugements,
+    );
+    await completer(tastingId, {'rating': note, 'rating_scale': 10, if (signaux != null) 'sensory_signals': signaux});
+    await _gout.corrigerLaNote(
+      tastingId: tastingId,
+      vin: _vinDe(v,
+          wineId: tastingId,
+          region: (v.region ?? '').trim(),
+          pays: (v.pays ?? '').trim(),
+          producteur: (v.producteur ?? '').trim()),
+      note: note,
+    );
+  }
+
   static Wine _vinDe(
     VinBuDehors v, {
     required String wineId,
@@ -456,7 +479,6 @@ class DegustationRapide {
         }
         return _gout.applyQuestionnaireResult(
           result: TastingQuestionnaireResult(
-            emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
             noteOutOf10: note,
             // La gorgée ne mesure ni les arômes ni la bouche : on ne prétend pas le
             // contraire. Les champs restent nuls ou vides plutôt que neutres.

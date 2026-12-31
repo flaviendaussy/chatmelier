@@ -11,7 +11,6 @@ void main() {
       r.appliquerLaDictee(
         vin: rouge,
         note: 8.0,
-        visage: 3,
         aromes: const {'fruits_rouges'},
         acidite: 0.8,
         tanins: null,
@@ -38,7 +37,6 @@ void main() {
       r.appliquerLaDictee(
         vin: blanc,
         note: 8.5,
-        visage: 3,
         aromes: const {'mineral'},
         mineralite: 0.85,
       );
@@ -93,11 +91,20 @@ void main() {
       expect(resultat.fruitProfile, isNull);
     });
 
+    test('une dictée sans note n\'en invente pas, et garde celle déjà donnée', () {
+      final r = ReponsesDuConvive();
+      final rouge = QuestionnaireDuVin('red');
+      r.appliquerLaDictee(vin: rouge, note: null, aromes: const {'fruits_noirs'});
+      expect(r.note, isNull);
+      r.note = 7.5;
+      r.appliquerLaDictee(vin: rouge, note: null, aromes: const {'fruits_noirs'});
+      expect(r.note, 7.5);
+    });
+
     test('TastingParsedProfile garde null pour les axes non cités en dictée', () {
       const parsed = TastingParsedProfile(
         profileName: 'Moi',
         noteOutOf10: 8.0,
-        emojiImpression: 3,
         perceivedAromas: {'fruits_noirs'},
         tannins: 0.8,
         rawComment: 'Tanins marqués et cassis',

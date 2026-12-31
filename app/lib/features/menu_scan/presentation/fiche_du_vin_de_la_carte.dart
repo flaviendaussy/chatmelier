@@ -25,6 +25,8 @@ import '../data/prix_communautaire_service.dart';
 import '../data/verres_de_la_soiree_store.dart';
 import '../domain/explication_du_score.dart';
 import '../domain/indice_prix_marge.dart';
+import '../../cellar/domain/wine.dart';
+import '../../terroir/presentation/widgets/accroche_terroir.dart';
 import '../domain/menu_wine.dart';
 
 /// La fiche d'un vin de la carte (V2.5 · F1) : pourquoi il vous va ou non, son profil face
@@ -90,6 +92,18 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
 
   MenuWine get _vin => widget.vin;
 
+  /// Ce que le Carnet Terroir a besoin de savoir du vin de la carte.
+  Wine get _pourLeTerroir => Wine(
+        id: _vin.id,
+        name: _vin.name,
+        producer: _vin.producer,
+        vintage: _vin.vintage,
+        type: _vin.wineType,
+        appellation: _vin.appellation,
+        region: _vin.region ?? '',
+        country: _vin.country ?? '',
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -135,6 +149,7 @@ class _FicheDuVinDeLaCarteState extends ConsumerState<FicheDuVinDeLaCarte> {
                     _pourVous(theme, isDark, palais, enCours: profils.isLoading),
                     const SizedBox(height: 20),
                     _profil(theme, isDark, palais),
+                    AccrocheTerroir(vin: _pourLeTerroir, lieu: 'carte', marge: const EdgeInsets.only(top: 20)),
                     const SizedBox(height: 20),
                     _details(theme, isDark),
                   ],

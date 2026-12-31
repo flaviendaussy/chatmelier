@@ -21,6 +21,8 @@ import 'package:chatmelier/shared/l10n/fallback_localizations_delegates.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/scene_ar.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -49,17 +51,6 @@ BouteilleEnRayon _vin({
       boite: BoiteBouteille(ymin: ymin, xmin: xmin, ymax: ymax, xmax: xmax),
     );
 
-Uint8List _grilleTexturee({int seed = 1}) {
-  final g = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
-  for (var y = 0; y < TrackerArRayon.grilleH; y++) {
-    for (var x = 0; x < TrackerArRayon.grilleW; x++) {
-      // Motif riche non périodique selon `seed`
-      g[y * TrackerArRayon.grilleW + x] = ((x * (17 + seed * 3) + y * (31 + seed * 5) + (x * y) ~/ (5 + seed)) % 256);
-    }
-  }
-  return g;
-}
-
 Uint8List _jpegSynthetique(int w, int h) {
   final im = img.Image(width: w, height: h);
   for (var y = 0; y < h; y++) {
@@ -72,30 +63,6 @@ Uint8List _jpegSynthetique(int w, int h) {
 
 void main() {
   group('TrackerArRayon — anti-dérive (27/12)', () {
-    test('les boîtes ne peuvent ni exploser ni disparaître sous échelles radiales répétées', () {
-      const a = AncreBouteilleAr(
-        bouteille: BouteilleEnRayon(
-          vin: MenuWine(id: '1', name: 'Test', producer: 'Domaine', wineType: 'red'),
-          photoIndex: 0,
-        ),
-        ymin: 0.25,
-        xmin: 0.30,
-        ymax: 0.65,
-        xmax: 0.45,
-        zoneId: 1,
-      );
-      var agrandie = a;
-      var retrecie = a;
-      for (var i = 0; i < 40; i++) {
-        agrandie = agrandie.translater(0, 0, echelle: 1.08);
-        retrecie = retrecie.translater(0, 0, echelle: 0.92);
-      }
-      expect(agrandie.largeur, lessThanOrEqualTo(0.4201));
-      expect(agrandie.hauteur, lessThanOrEqualTo(0.7801));
-      expect(retrecie.largeur, greaterThanOrEqualTo(0.0299));
-      expect(retrecie.hauteur, greaterThanOrEqualTo(0.0599));
-    });
-
     test('déduplication floue : Menuda et Menude fusionnent en une seule ancre', () {
       final tracker = TrackerArRayon();
       final c1 = tracker.demarrerCaptureZone();
@@ -109,7 +76,7 @@ void main() {
       expect(tracker.ancres.length, 1);
     });
 
-    test('un nouveau scan balaie les anciennes ancres obsolètes recouvertes ou hors bande', () {
+    test('un nouveau scan remplace ce qu’il relit au même endroit, et garde les autres étagères', () {
       final tracker = TrackerArRayon();
       final c1 = tracker.demarrerCaptureZone();
       tracker.integrerResultatCapture(c1, [
@@ -121,13 +88,14 @@ void main() {
       tracker.integrerResultatCapture(c2, [
         _vin(id: 'fresh', nom: 'Nouveau Vin', xmin: 0.20, xmax: 0.45, ymin: 0.28, ymax: 0.66),
       ]);
-      expect(tracker.ancres.map((a) => a.bouteille.vin.id).toList(), ['fresh']);
+      // La carte ne dérive plus : l’étagère du dessus est toujours à sa place, hors de l’écran.
+      expect(tracker.ancres.map((a) => a.bouteille.vin.id).toList(), ['fresh', 'old_far']);
     });
 
-    test('évince une ancre obsolète après 6 échecs consécutifs de template sur une scène nette différente', () {
+    test('devant un tout autre rayon, la bulle ne se dessine plus sur les bouteilles d’à côté', () {
       final tracker = TrackerArRayon();
-      final g1 = _grilleTexturee(seed: 1);
-      final g2 = _grilleTexturee(seed: 19);
+      final g1 = sceneAr(graine: 1);
+      final g2 = sceneAr(graine: 19);
       final t0 = DateTime(2026, 12, 27, 23, 40, 0);
       tracker.traiterTrameOptique(g1, t0);
       final c1 = tracker.demarrerCaptureZone();
@@ -135,13 +103,12 @@ void main() {
         _vin(id: 'stale', nom: 'Bandol', xmin: 0.30, xmax: 0.48, ymin: 0.25, ymax: 0.65),
       ]);
       expect(tracker.ancres.length, 1);
-      expect(tracker.ancres.first.templateLabel, isNotNull);
 
-      // Passe la scène à g2 et alimente des trames stables jusqu'à éviction.
+      // La scène devient g2 : la carte est perdue, puis commence un autre morceau de rayon.
       for (var i = 1; i <= 16; i++) {
         tracker.traiterTrameOptique(g2, t0.add(Duration(milliseconds: i * 120)));
       }
-      expect(tracker.ancres, isEmpty);
+      expect(tracker.ancres.where((a) => a.estVisible), isEmpty);
     });
 
     test('une lecture IA fraîche sans prix remplace une ancienne ancre obsolète d’un autre vin', () {
@@ -187,7 +154,7 @@ void main() {
 
     test('translation latérale pure : correction optique intégrale (alpha = 1.0) sans retard', () {
       final tracker = TrackerArRayon();
-      final g1 = _grilleTexturee(seed: 3);
+      final g1 = sceneAr(graine: 3);
       // Crée g2 décalée de -6 px horizontalement par rapport à g1 (la caméra a glissé à droite).
       const shiftX = -6;
       final g2 = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
@@ -209,9 +176,9 @@ void main() {
       expect(xApres - xAvant, closeTo(shiftX / TrackerArRayon.grilleW, 0.015));
     });
 
-    test('snap template immédiat sur la grille capturée au départ d’une requête IA en vol', () {
+    test('la réponse se pose là où l’étiquette est maintenant, pas là où elle était au départ de la requête', () {
       final tracker = TrackerArRayon();
-      final g1 = _grilleTexturee(seed: 7);
+      final g1 = sceneAr(graine: 7);
       // Glisse g2 de +8 px horizontalement et -4 px verticalement pendant la latence IA.
       const shiftX = 8;
       const shiftY = -4;
@@ -226,7 +193,7 @@ void main() {
       final t0 = DateTime(2026, 12, 29, 13, 1, 0);
       tracker.traiterTrameOptique(g1, t0);
       final c1 = tracker.demarrerCaptureZone();
-      // La trame courante avance à g2 (le template de g1 reste mémorisé dans _grillesCapture[c1]).
+      // La caméra avance à g2 pendant que l’IA lit g1.
       tracker.traiterTrameOptique(g2, t0.add(const Duration(milliseconds: 100)));
       // La réponse IA renvoie la boîte dans le repère de g1.
       tracker.integrerResultatCapture(c1, [
@@ -234,7 +201,6 @@ void main() {
       ]);
       expect(tracker.ancres.length, 1);
       final a = tracker.ancres.first;
-      expect(a.templateLabel, isNotNull);
       // La position finale doit suivre le glissement réel de g1 vers g2.
       expect(a.centre.dx, closeTo(0.44 + shiftX / TrackerArRayon.grilleW, 0.02));
       expect(a.centre.dy, closeTo(0.25 + 0.40 * 0.45 + shiftY / TrackerArRayon.grilleH, 0.025));
@@ -384,8 +350,8 @@ void main() {
       bn.noterGyroscope(omegaX: 0.125, omegaY: -0.25, omegaZ: 0.5, tMs: 10);
       bn.noterGyroscope(omegaX: 0.0, omegaY: 0.75, omegaZ: -0.125, tMs: 30);
 
-      final g1 = _grilleTexturee(seed: 2);
-      final g2 = _grilleTexturee(seed: 5);
+      final g1 = sceneAr(graine: 2);
+      final g2 = sceneAr(graine: 5);
       bn.noterGrilleOptique(g1, tMs: 15);
       bn.noterGrilleOptique(g2, tMs: 80);
 

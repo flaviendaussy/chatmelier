@@ -12,6 +12,7 @@ import '../data/cache_collectif_rayon.dart';
 import '../data/ocr_ar_service.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
+import 'identite_bouteille_ar.dart';
 import 'rayon_scanne.dart';
 import 'tracker_ar_rayon.dart';
 
@@ -193,7 +194,7 @@ class MoteurReconnaissanceLocaleAr {
         for (final mot in _norm(texte).split(' '))
           if (!_motsDePromo.contains(mot) &&
               !(mot.length >= 5 &&
-                  _motsDePromo.any((p) => p.length >= 5 && TrackerArRayon.distanceEditionAuPlus1(mot, p))))
+                  _motsDePromo.any((p) => p.length >= 5 && IdentiteBouteilleAr.distanceEditionAuPlus1(mot, p))))
             mot,
       ].join(' ');
 

@@ -9,7 +9,6 @@ void main() {
   group('SignauxDeDegustation (Cycle 1 · W3)', () {
     test('depuisQuestionnaire sérialise uniquement les axes mesurés et trie les listes', () {
       const r = TastingQuestionnaireResult(
-        emojiImpression: 4,
         noteOutOf10: 9.0,
         perceivedAromas: {'floral', 'agrumes'},
         customAromas: ['pierre à fusil'],
@@ -103,7 +102,6 @@ void main() {
 
     test('LigneDuQuestionnaire et TastingEntry font un roundtrip complet des 4 colonnes Cycle 1', () {
       const r = TastingQuestionnaireResult(
-        emojiImpression: 3,
         noteOutOf10: 8.5,
         perceivedAromas: {'fruits_rouges'},
         aromaIntensity: 0.6,

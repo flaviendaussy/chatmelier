@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/langue.dart';
-import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../../shared/widgets/gaussian_drinking_curve.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import 'demonstration_apogee.dart';
@@ -37,6 +36,9 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
   /// Ce qui a été touché à l'étape en cours (une bouteille, un vin, une note).
   int? _choix;
 
+  /// À l'étape « Noter un vin » : la note d'essai.
+  double? _note;
+
   /// À l'étape du « + » : son petit menu est ouvert.
   bool _menuDuPlus = false;
 
@@ -56,6 +58,7 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
       _etape++;
       _reponse = null;
       _choix = null;
+      _note = null;
       _menuDuPlus = false;
     });
   }
@@ -250,58 +253,28 @@ class _GuideDePriseEnMainState extends State<GuideDePriseEnMain> {
               ],
             ),
           ),
-        // Fidèle à l'app (03/12) : on note un vin en ouvrant une bouteille de sa cave, ou par « Une bouteille »
-        // pour un vin bu ailleurs ; la dégustation demande un visage (les mêmes cinq, les mêmes mots), puis
-        // une note sur 10 que le visage préremplit.
+        // Fidèle à l'app : on note un vin en ouvrant une bouteille de sa cave, ou par « Une bouteille » pour un vin
+        // bu ailleurs, toujours au curseur, sur 10 (31/12).
         4 => _page(
             theme,
             emoji: '📓',
             titre: tr('Noter un vin', 'Rate a wine'),
             texte: tr(
-                'Après une bouteille de votre cave, ou un vin bu ailleurs (« Une bouteille », dans Ce soir), Chatmelier demande votre ressenti : un visage, puis une note sur 10. Votre palais apprend, et les conseils vous ressemblent de plus en plus.',
-                'After a bottle from your cellar, or a wine had elsewhere (“A bottle”, in Tonight), Chatmelier asks how you felt: a face, then a score out of 10. Your palate learns, and the advice fits you better and better.'),
-            enfant: Builder(builder: (context) {
-              final mots = TastingQuestionnaireResult.getEmojiDescriptions(AppLocalizations.of(context));
-              return Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 4,
-                runSpacing: 10,
-                children: [
-                  for (final (i, emoji) in TastingQuestionnaireResult.emojiLabels.indexed)
-                    _cible(
-                      actif: _choix == null,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(40),
-                        onTap: () => _repondre(
-                            i,
-                            tr('{visage} : {note} / 10. Dans l\'app, le curseur l\'affine au demi-point ; ici, rien n\'est écrit dans votre journal.',
-                                '{visage}: {note} / 10. In the app, the slider fine-tunes it by half a point; here, nothing is written to your journal.',
-                                {'visage': mots[i], 'note': aUneDecimale(TastingQuestionnaireResult.notesDesVisages[i])})),
-                        child: SizedBox(
-                          width: 58,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _choix == i ? _or.withValues(alpha: 0.3) : theme.colorScheme.surfaceContainerHighest,
-                                ),
-                                child: Text(emoji, style: const TextStyle(fontSize: 26)),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(mots[i], textAlign: TextAlign.center, style: theme.textTheme.labelSmall),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            }),
+                'Après une bouteille de votre cave, ou un vin bu ailleurs (« Une bouteille », dans Ce soir), faites glisser le curseur : une note sur 10, au demi-point près. Votre palais apprend, et les conseils vous ressemblent de plus en plus.',
+                'After a bottle from your cellar, or a wine had elsewhere (“A bottle”, in Tonight), move the slider: a rating out of 10, to the nearest half point. Your palate learns, and the advice fits you better and better.'),
+            enfant: _cible(
+              actif: _note == null,
+              child: NoteSurDix(
+                note: _note,
+                onNote: (n) {
+                  _note = n;
+                  _repondre(
+                      n.round(),
+                      tr('Vous donneriez {note} / 10. Ici, rien n\'est écrit dans votre journal.',
+                          'You would give {note} / 10. Nothing is written to your journal here.', {'note': auPlusUneDecimale(n)}));
+                },
+              ),
+            ),
           ),
         5 => _page(
             theme,

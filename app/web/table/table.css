@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -146,23 +147,12 @@ input[type="range"] { width: 100%; accent-color: var(--or); }
 .score.devine b { color: var(--discret); }
 .score.moi { outline: 1px solid var(--or); }
 
-.visages { display: flex; justify-content: space-between; gap: 6px; }
-.visage {
-  font-size: 1.9rem;
-  line-height: 1;
-  background: transparent;
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
-  border-radius: 50%;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-}
-.visage[aria-pressed="true"] { border-color: var(--or); background: rgba(212, 175, 55, 0.25); }
-/* Un visage qui envoie sa note (03/12) : l'anneau tourne AUTOUR du visage, sans le pousser hors du cercle ;
-   les autres visages du même verre attendent, pâlis. */
-.visage[aria-busy="true"] { position: relative; display: inline-block; gap: 0; }
-.visage[aria-busy="true"]::before { position: absolute; inset: 0; margin: auto; width: 50px; height: 50px; }
-.visage:disabled:not([aria-busy="true"]) { opacity: 0.45; }
+/* La note d'un vin : le nombre, puis le curseur ; pâles tant qu'on n'y a pas touché. */
+.note-sur-dix output { text-align: center; color: var(--or); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.note-sur-dix input[type="range"] { height: 32px; margin: 0; }
+.note-sur-dix.sans-note output { color: var(--discret); }
+.note-sur-dix.sans-note input[type="range"] { opacity: 0.5; }
+.pile-serree { display: flex; flex-direction: column; gap: 8px; }
 
 .code-reprise {
   font-size: 1.8rem;

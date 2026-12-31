@@ -32,8 +32,6 @@ import '../features/scan/presentation/degustation_differee_screen.dart';
 import '../features/scan/domain/mode_de_scan.dart';
 import '../features/scan/domain/scan_result.dart';
 import '../features/checkout/presentation/checkout_screen.dart';
-import '../features/checkout/presentation/match_confirm_screen.dart';
-import '../features/checkout/presentation/consumption_review_screen.dart';
 import '../features/chat/domain/sujet_de_chat.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/journal/presentation/journal_screen.dart';
@@ -509,15 +507,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           bottleId: state.uri.queryParameters['bottleId'],
           // Les convives d'une table « Choisir ensemble » : des prénoms, jamais dans l'adresse.
           convives: textesDepuisExtra(state.extra),
+          note: double.tryParse(state.uri.queryParameters['note'] ?? ''),
+          retour: state.uri.queryParameters['retour'] == '1',
         ),
-      ),
-      GoRoute(
-        path: '/checkout/confirm',
-        builder: (context, state) => const MatchConfirmScreen(),
-      ),
-      GoRoute(
-        path: '/checkout/review',
-        builder: (context, state) => const ConsumptionReviewScreen(),
       ),
       GoRoute(
         path: '/sharing/:cellarId',

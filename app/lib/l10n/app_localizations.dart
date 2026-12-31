@@ -1254,36 +1254,6 @@ abstract class AppLocalizations {
   /// **'{warning}\n\nDo you still want to checkout this bottle from the cellar \"{cellar}\"?'**
   String distantCellarCheckoutConfirm(String warning, String cellar);
 
-  /// No description provided for @ratingExceptional.
-  ///
-  /// In en, this message translates to:
-  /// **'🏆 Exceptional'**
-  String get ratingExceptional;
-
-  /// No description provided for @ratingRemarkable.
-  ///
-  /// In en, this message translates to:
-  /// **'✨ Remarkable'**
-  String get ratingRemarkable;
-
-  /// No description provided for @ratingVeryGood.
-  ///
-  /// In en, this message translates to:
-  /// **'🍷 Very good'**
-  String get ratingVeryGood;
-
-  /// No description provided for @ratingPleasant.
-  ///
-  /// In en, this message translates to:
-  /// **'👍 Pleasant'**
-  String get ratingPleasant;
-
-  /// No description provided for @ratingPassable.
-  ///
-  /// In en, this message translates to:
-  /// **'Fair'**
-  String get ratingPassable;
-
   /// No description provided for @checkoutWhoTasted.
   ///
   /// In en, this message translates to:
@@ -2607,19 +2577,19 @@ abstract class AppLocalizations {
   /// No description provided for @tastingBuyAgainYes.
   ///
   /// In en, this message translates to:
-  /// **'🤩 Absolutely!'**
+  /// **'Absolutely!'**
   String get tastingBuyAgainYes;
 
   /// No description provided for @tastingBuyAgainMaybe.
   ///
   /// In en, this message translates to:
-  /// **'🤔 Maybe'**
+  /// **'Maybe'**
   String get tastingBuyAgainMaybe;
 
   /// No description provided for @tastingBuyAgainNo.
   ///
   /// In en, this message translates to:
-  /// **'👎 No thanks'**
+  /// **'No thanks'**
   String get tastingBuyAgainNo;
 
   /// No description provided for @tastingIdealMoment.
@@ -2697,7 +2667,7 @@ abstract class AppLocalizations {
   /// No description provided for @tastingStepImpressionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Final Rating & Impression'**
+  /// **'Final rating'**
   String get tastingStepImpressionTitle;
 
   /// No description provided for @tastingStepImpressionSubtitle.
@@ -2705,18 +2675,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After savoring the nose and palate, assign your overall rating.'**
   String get tastingStepImpressionSubtitle;
-
-  /// No description provided for @tastingOverallFeeling.
-  ///
-  /// In en, this message translates to:
-  /// **'Your overall impression:'**
-  String get tastingOverallFeeling;
-
-  /// No description provided for @tastingScoreOutOf10.
-  ///
-  /// In en, this message translates to:
-  /// **'Rating out of 10:'**
-  String get tastingScoreOutOf10;
 
   /// No description provided for @tastingCompletedTitle.
   ///
@@ -3006,36 +2964,6 @@ abstract class AppLocalizations {
   /// **'Smoke / Toasted'**
   String get aromaFumee;
 
-  /// No description provided for @emojiDisliked.
-  ///
-  /// In en, this message translates to:
-  /// **'Disliked'**
-  String get emojiDisliked;
-
-  /// No description provided for @emojiMeh.
-  ///
-  /// In en, this message translates to:
-  /// **'Meh'**
-  String get emojiMeh;
-
-  /// No description provided for @emojiDecent.
-  ///
-  /// In en, this message translates to:
-  /// **'Decent'**
-  String get emojiDecent;
-
-  /// No description provided for @emojiVeryGood.
-  ///
-  /// In en, this message translates to:
-  /// **'Very good'**
-  String get emojiVeryGood;
-
-  /// No description provided for @emojiLoved.
-  ///
-  /// In en, this message translates to:
-  /// **'Loved it'**
-  String get emojiLoved;
-
   /// No description provided for @likedFreshness.
   ///
   /// In en, this message translates to:
@@ -3105,7 +3033,7 @@ abstract class AppLocalizations {
   /// No description provided for @likedDisappointing.
   ///
   /// In en, this message translates to:
-  /// **'Nothing / Disappointing 😕'**
+  /// **'Nothing / Disappointing'**
   String get likedDisappointing;
 
   /// No description provided for @dislikedTooAcidic.
@@ -3447,25 +3375,25 @@ abstract class AppLocalizations {
   /// No description provided for @tastingSynergySublime.
   ///
   /// In en, this message translates to:
-  /// **'🤩 Elevated'**
+  /// **'Elevated'**
   String get tastingSynergySublime;
 
   /// No description provided for @tastingSynergyHarmonious.
   ///
   /// In en, this message translates to:
-  /// **'👍 Balanced'**
+  /// **'Balanced'**
   String get tastingSynergyHarmonious;
 
   /// No description provided for @tastingSynergyNeutral.
   ///
   /// In en, this message translates to:
-  /// **'😐 Neutral'**
+  /// **'Neutral'**
   String get tastingSynergyNeutral;
 
   /// No description provided for @tastingSynergyClashing.
   ///
   /// In en, this message translates to:
-  /// **'⚡ Clashing'**
+  /// **'Clashing'**
   String get tastingSynergyClashing;
 
   /// No description provided for @checkoutFastRatingTitle.

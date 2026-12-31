@@ -53,7 +53,6 @@ void main() {
     final moi = (await service.getProfiles()).first;
 
     TastingQuestionnaireResult reponse(Set<String> aime, Set<String> aimePas) => TastingQuestionnaireResult(
-          emojiImpression: 2,
           noteOutOf10: 6.5,
           perceivedAromas: const {'agrumes'},
           aromaIntensity: 0.5,

@@ -356,7 +356,7 @@ void main() {
   });
 
   group('V12 Correctif M&S — élagage hors-champ, éviction sans template, télémétrie OCR et résolution adaptative', () {
-    test('traiterTrameOptique élague immédiatement une ancre partie loin hors-champ (y = -0.65)', () {
+    test('une bouteille sortie du champ reste sur la carte, sans être dessinée', () {
       final tracker = TrackerArRayon();
       tracker.restaurerEtatInitialPourRejeu(
         ancres: const [
@@ -375,10 +375,10 @@ void main() {
       expect(tracker.ancres.length, 1);
       final grille = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);
       tracker.traiterTrameOptique(grille, DateTime(2026, 12, 29, 14, 35, 0));
-      expect(tracker.ancres, isEmpty);
+      expect(tracker.ancres.single.estVisible, isFalse);
     });
 
-    test('une ancre visible sans templateLabel sur scène vide (sans contour) est évincée après 6 vérifications', () {
+    test('une bulle posée sur une zone vide est retirée', () {
       final tracker = TrackerArRayon();
       tracker.restaurerEtatInitialPourRejeu(
         ancres: const [
@@ -395,7 +395,7 @@ void main() {
         ],
       );
       // Scène nette avec texture non périodique sur les deux colonnes latérales (col 32 et col 88 → 6 inliers NCC)
-      // et zone centrale totalement vide (x = 44..74 = 0.37..0.62) autour de l'ancre sans template.
+      // et zone centrale totalement vide (x = 44..74 = 0.37..0.62) autour de la bulle.
       final g = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH)..fillRange(0, TrackerArRayon.grilleW * TrackerArRayon.grilleH, 120);
       for (var y = 10; y < TrackerArRayon.grilleH - 10; y++) {
         for (var x = 6; x < TrackerArRayon.grilleW - 6; x++) {
@@ -406,7 +406,7 @@ void main() {
       final t0 = DateTime(2026, 12, 29, 14, 36, 0);
       tracker.traiterTrameOptique(g, t0);
       expect(tracker.ancres.length, 1);
-      for (var i = 1; i <= 14; i++) {
+      for (var i = 1; i <= 40; i++) {
         tracker.traiterTrameOptique(g, t0.add(Duration(milliseconds: i * 100)));
       }
       expect(tracker.ancres, isEmpty);

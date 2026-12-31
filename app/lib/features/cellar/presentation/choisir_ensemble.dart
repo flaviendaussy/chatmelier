@@ -26,7 +26,7 @@ class ChoisirEnsemble {
     required String nomDeLaCave,
   }) async {
     final messager = ScaffoldMessenger.of(context);
-    final carte = CarteDeLaCave.depuis(bouteilles, nom: await _nomDeLaTable(ref, nomDeLaCave));
+    final carte = CarteDeLaCave.depuis(bouteilles, nom: await nomDeLaTable(ref, nomDeLaCave));
     if (!context.mounted) return;
     if (carte.wines.isEmpty) {
       messager.showSnackBar(SnackBar(
@@ -39,7 +39,7 @@ class ChoisirEnsemble {
 
   /// Ce que les invités liront en tête de la table : « La cave de Flavien », plutôt que le
   /// nom que l'hôte donne à sa cave (« Ma cave », qui se lirait chez eux comme la leur).
-  static Future<String> _nomDeLaTable(WidgetRef ref, String nomDeLaCave) async {
+  static Future<String> nomDeLaTable(WidgetRef ref, String nomDeLaCave) async {
     String? prenom;
     try {
       final compte = ref.read(currentUserProvider);

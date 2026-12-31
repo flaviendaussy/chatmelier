@@ -219,7 +219,6 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     TastingQuestionnaireResult avis(double note, {Map<String, String> jugements = const {}}) => TastingQuestionnaireResult(
-          emojiImpression: 3,
           noteOutOf10: note,
           perceivedAromas: const {},
           aromaIntensity: 0.5,

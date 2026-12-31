@@ -37,6 +37,7 @@ import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../../sommelier/domain/profil_du_vin.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
+import '../../terroir/presentation/widgets/accroche_terroir.dart';
 import '../../terroir/presentation/widgets/terroir_resume_card.dart';
 import '../../journal/domain/tasting_entry.dart';
 import '../../journal/presentation/journal_screen.dart';
@@ -564,6 +565,7 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
         if (unVin) _Verdict(vin: vin),
         _Memoire(nom: l.name, domaine: l.producer, millesime: l.vintage, cuvee: l.cuveeParcel, type: l.wineType),
         if (unVin) _BandeauEnvie(vin: vin, onAjouterEnCave: _lAjouter),
+        AccrocheTerroir(vin: vin, lieu: 'consulter', marge: const EdgeInsets.only(top: 8)),
         const SizedBox(height: 8),
         // La garde.
         GaussianDrinkingCurve(
@@ -574,24 +576,6 @@ class _ConsultationVinScreenState extends ConsumerState<ConsultationVinScreen> {
         ),
         if (_apogeeVerifiee?['suggestions_google'] != null)
           GoogleSearchSuggestionsBar(suggestionsGoogle: _apogeeVerifiee!['suggestions_google']),
-        if (carnet != null && carnet.aDonneesAppellation) ...[
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PiluleCarnetTerroir(
-              sousLibelle: [
-                carnet.titreAppellation,
-                if ((carnet.solDetail ?? '').isNotEmpty) carnet.solDetail!,
-              ].join(' · '),
-              onTap: () => CarnetTerroirSheet.montrer(
-                context,
-                vin: vin,
-                fiche: carnet,
-                ongletInitial: OngletCarnetTerroir.appellation,
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 16),
         // Le profil et le service.
         if (l.grapes.isNotEmpty) GrapeChart(grapes: l.grapes, wine: vin),

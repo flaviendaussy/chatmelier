@@ -11,6 +11,7 @@ import '../../cellar/domain/wine.dart';
 import '../../cellar/domain/wine_image_service.dart';
 import '../../cellar/domain/wine_service_advisor.dart';
 import '../../cellar/presentation/terroir_map_view.dart';
+import '../../terroir/presentation/widgets/accroche_terroir.dart';
 import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/providers/supabase_provider.dart';
 import '../../../shared/utils/message_derreur.dart';
@@ -31,6 +32,7 @@ import '../../../config/router.dart';
 import '../../../shared/utils/langue.dart';
 import '../../../shared/utils/usage.dart';
 import '../../../shared/widgets/libere_a_la_fermeture.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 import '../../../shared/utils/accent_lisible.dart';
 
 class TastingEntryDetailScreen extends ConsumerStatefulWidget {
@@ -299,23 +301,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     }
   }
 
-  /// [note] est déjà sur 10 (`TastingEntry.displayRating`, qui lit `rating_scale`). La
-  /// fiche doublait encore toute note ≤ 5 : un 3,5/10 décevant s'y lisait 7/10 (V2 · S2).
-  String _formatRatingScore(double? note) {
-    if (note == null) return '-';
-    return '${note % 1 == 0 ? note.toInt() : aUneDecimale(note)} / 10';
-  }
-
-  String _getSommelierVerdict(double? note, {bool isFr = true}) {
-    if (note == null) return trSi(isFr, 'Dégusté', 'Tasted');
-    final val = note;
-    if (val >= 9.5) return trSi(isFr, 'Exceptionnel 🏆', 'Exceptional 🏆');
-    if (val >= 8.5) return trSi(isFr, 'Remarquable ✨', 'Remarkable ✨');
-    if (val >= 7.5) return trSi(isFr, 'Très bon vin 🍷', 'Very good wine 🍷');
-    if (val >= 6.0) return trSi(isFr, 'Agréable 👍', 'Pleasant 👍');
-    return trSi(isFr, 'Passable / Correct', 'Fair / Decent');
-  }
-
   void _shareTasting({bool isFr = true}) {
     final entry = _entree;
     final parts = <String>[
@@ -350,8 +335,9 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
     final wineType = _couleur ?? entry.wineType ?? wine?.type ?? 'red';
     // Bu ensemble, et pas encore noté par moi : ni la note de l'autre, ni ses mots (`NoteMasquee`).
     final masquee = ref.watch(noteMasqueeProvider)(_entree);
-    final ratingStr = masquee ? '🙈' : _formatRatingScore(_noteAffichee);
-    final verdict = masquee ? tr('après la vôtre', 'after yours') : _getSommelierVerdict(_noteAffichee, isFr: isFr);
+    // Déjà sur 10 (`TastingEntry.displayRating` lit `rating_scale`) : la fiche doublait encore toute note ≤ 5, et un
+    // 3,5/10 décevant s'y lisait 7/10 (V2 · S2).
+    final ratingStr = surDix(masquee ? null : _noteAffichee);
     final dateFormatted = DateFormat(
       trSi(isFr, 'EEEE d MMMM yyyy à HH:mm', 'EEEE, MMMM d, yyyy at h:mm a'),
       trSi(isFr, 'fr_FR', 'en_US'),
@@ -650,31 +636,6 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                           ],
                         ),
 
-                        const SizedBox(height: 14),
-                        // Sommelier Verdict
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(trSi(isFr, 'Appréciation : ', 'Rating: '), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                              Text(
-                                verdict,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: accentLisible(context, const Color(0xFFB45309)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
                         const SizedBox(height: 16),
                         const Divider(height: 1),
                         const SizedBox(height: 16),
@@ -816,6 +777,8 @@ class _TastingEntryDetailScreenState extends ConsumerState<TastingEntryDetailScr
                       ),
                     ),
                   ),
+
+                  AccrocheTerroir(vin: wine ?? entry.enVin, lieu: 'degustation', marge: const EdgeInsets.only(top: 12)),
 
                   const SizedBox(height: 16),
 

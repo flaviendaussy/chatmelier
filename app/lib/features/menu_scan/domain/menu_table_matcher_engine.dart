@@ -148,7 +148,9 @@ class MenuTableMatcherEngine {
       alertesParVin[wine.id] = alerts;
 
       if (jury.length < 2) {
-        final consensusScore = (scoresList.first - aversionPenalty).clamp(10.0, 100.0);
+        // Seul à choisir, avec sa propre note : ses aversions y sont déjà comptées.
+        final malus = jury.first.accordAvec(wine) != null ? 0.0 : aversionPenalty;
+        final consensusScore = (scoresList.first - malus).clamp(10.0, 100.0);
         results.add(MenuTableMatchResult(
           menuWine: wine,
           harmonyScore: double.parse(consensusScore.toStringAsFixed(1)),
@@ -345,7 +347,10 @@ class MenuTableMatcherEngine {
 
     // Son avis au matchmaker de table pèse plus que ce que le moteur devine.
     final avis = AvisDeTable.depuis(guest.avis[wine.cacheKey]);
-    return TableMatchmaker.avecAvis(score.clamp(10.0, 100.0), avis).clamp(10.0, 100.0);
+    // Sa propre note pour ce vin, si son téléphone l'a envoyée : la même que sur sa carte (31/12). Ce qui précède
+    // sert alors aux alertes, et reste l'estimation de ceux dont on n'a que les préférences.
+    final sienne = guest.accordAvec(wine) ?? score;
+    return TableMatchmaker.avecAvis(sienne.clamp(10.0, 100.0), avis).clamp(10.0, 100.0);
   }
 }
 

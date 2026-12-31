@@ -207,7 +207,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                         for (final a in visibles)
                           CibleBulleRayon(
                             id: a.bouteille.vin.id,
-                            ancre: proj.point(a.centre),
+                            ancre: proj.point(a.centreEtiquette),
                             deuxLignes: true,
                             miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
                           ),
@@ -246,7 +246,8 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                     ),
                   AnimatedOpacity(
                     duration: const Duration(milliseconds: 160),
-                    opacity: etat.suiviValide ? 1.0 : 0.25,
+                    // Perdu, une bulle désignerait la mauvaise bouteille : mieux vaut l'éteindre.
+                    opacity: etat.suiviValide ? 1.0 : 0.0,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -306,7 +307,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                           _zoneBouteilleCliquable(ancre, proj),
                           _pastilleRondeCliquable(
                             ancre,
-                            proj.point(ancre.centre),
+                            proj.point(ancre.centreEtiquette),
                             estVedette: ancre.bouteille.vin.id == meilleurId || ancre.bouteille.envie != null,
                             estSelectionne: ancre.bouteille.vin.id == selId,
                           ),
@@ -953,10 +954,8 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
         '-${v.formaterPrix(b.prixBarre! - v.bottlePrice!)}'
       else if (b.badgePromoCourt case final p?)
         p,
-      if (estDecevant)
-        '⚠ ${_fmtNote(pont!.noteSur10!)}/10'
-      else if (estAime)
-        '♥ ${_fmtNote(pont!.noteSur10!)}/10'
+      if (estDecevant || estAime)
+        '${_fmtNote(pont!.noteSur10!)}/10'
       else if (estEnCave)
         tr('En cave', 'In cellar'),
     ];
@@ -1114,7 +1113,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
   }) {
     final visibles = [
       for (final a in toutes)
-        if (proj.pointVisible(a.centre, largeurEcran, hauteurEcran)) a,
+        if (!a.horsCarte && proj.pointVisible(a.centreEtiquette, largeurEcran, hauteurEcran)) a,
     ]..sort((a, b) {
         if (a.bouteille.vin.id == selectionId) return -1;
         if (b.bouteille.vin.id == selectionId) return 1;
@@ -1124,9 +1123,9 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final retenues = <AncreBouteilleAr>[];
     for (final cand in visibles) {
       if (retenues.length >= 6) break;
-      final pCand = proj.point(cand.centre);
+      final pCand = proj.point(cand.centreEtiquette);
       final tropProche = retenues.any((r) {
-        final pR = proj.point(r.centre);
+        final pR = proj.point(r.centreEtiquette);
         return (pCand.dx - pR.dx).abs() < largeurEcran * 0.12 &&
             (pCand.dy - pR.dy).abs() < hauteurEcran * 0.07;
       });

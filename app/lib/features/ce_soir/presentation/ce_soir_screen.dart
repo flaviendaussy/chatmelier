@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../cellar/domain/bottle.dart';
 import '../../cellar/domain/bouteille_ouverte.dart';
 import '../../cellar/presentation/choisir_ensemble.dart';
+import '../../cellar/presentation/deguster_a_plusieurs.dart';
 import '../../../shared/providers/cellar_provider.dart';
 import '../../../shared/utils/accent_lisible.dart';
 import '../../../shared/utils/langue.dart';
@@ -288,6 +289,20 @@ class CeSoirScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (!caveVide) ...[
+                  const SizedBox(height: 10),
+                  _Bouton(
+                    key: const ValueKey('deguster-a-plusieurs'),
+                    icone: Icons.wine_bar_outlined,
+                    titre: tr('Déguster à plusieurs', 'Taste together'),
+                    explication: tr('Chacun note en secret sur son téléphone, puis tout se révèle',
+                        'Everyone rates in secret on their phone, then it all comes out'),
+                    onTap: () async {
+                      final (bouteilles, nom) = _maCave(ref);
+                      await DegusterAPlusieurs.ouvrir(context, ref, bouteilles: bouteilles, nomDeLaCave: nom);
+                    },
+                  ),
+                ],
               ],
             ),
           ),

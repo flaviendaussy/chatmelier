@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// dégustation doit partir dans la file, s'afficher tout de suite, et apprendre au palais.
 class _Palais extends Fake implements TasteProfileService {
   final appris = <String>[];
+  final corriges = <String>[];
   final vinsAppris = <Wine>[];
   final parQuestionnaire = <String>[];
   final vinsQuestionnaire = <Wine?>[];
@@ -40,6 +41,10 @@ class _Palais extends Fake implements TasteProfileService {
     appris.add('$nameOrId:${wine.name}:$rating');
     vinsAppris.add(wine);
   }
+
+  @override
+  Future<void> corrigerLaNote({required String tastingId, required Wine vin, required double note}) async =>
+      corriges.add('$tastingId:${vin.name}:$note');
 
   @override
   Future<void> applyQuestionnaireResult({
@@ -149,6 +154,20 @@ void main() {
     expect(palais.appris, isEmpty, reason: 'jamais les deux chemins : le compteur doublerait');
   });
 
+  test('changer sa note corrige la même dégustation : une seule au journal, et le palais la réapprend (31/12)', () async {
+    const verre = VinBuDehors(nom: 'Morgon', producteur: 'Foillard', couleur: 'red', note: 8, lieu: 'Le Bar à Vins');
+    final id = (await service.enregistrer(verre)).id;
+    await service.renoter(
+        id, const VinBuDehors(nom: 'Morgon', producteur: 'Foillard', couleur: 'red', note: 5.5, lieu: 'Le Bar à Vins', racheter: 'no'));
+
+    expect(horsLigne.getCachedTastings().single['rating'], 5.5);
+    final file = horsLigne.getQueue().single;
+    expect((file.data['rating'], file.data['wine_name']), (5.5, 'Morgon'), reason: 'la ligne qui attend le réseau prend la nouvelle note');
+    expect(file.data['sensory_signals'], isNotNull, reason: '« vous en reprendriez ? », répondu cette fois');
+    expect(palais.appris, ['moi:Morgon:8.0']);
+    expect(palais.corriges, ['$id:Morgon:5.5']);
+  });
+
   test('sans note, rien n\'est appris : on n\'invente pas un avis', () async {
     await service.enregistrer(const VinBuDehors(nom: 'Bandol', texture: 'silky'));
     expect(palais.appris, isEmpty);
@@ -158,7 +177,6 @@ void main() {
 
   group('la note arrive après la ligne (22/10 : vingt et une dégustations « Non noté »)', () {
     TastingQuestionnaireResult resultat(double note, {Set<String> aromes = const {}}) => TastingQuestionnaireResult(
-          emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
           noteOutOf10: note,
           perceivedAromas: aromes,
           aromaIntensity: 0.5,

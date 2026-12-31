@@ -86,7 +86,7 @@ void main() {
   });
 
   group('TrackerArRayon.injecterContoursNeuraux', () {
-    test('prend la priorité sur heuristique et recale doucement une ancre existante', () {
+    test('prend la priorité sur l’heuristique, sans déplacer une bulle déjà posée', () {
       final tracker = TrackerArRayon();
       final t0 = DateTime(2026, 12, 30, 12, 0, 0);
       // Place une ancre légèrement décalée à gauche de la boîte neurale réelle.
@@ -104,7 +104,7 @@ void main() {
       tracker.integrerResultatCapture(cap, const [ancreInit]);
       final cxAvant = tracker.ancres.first.centre.dx;
 
-      // Injecte une boîte neurale centrée à +0.04 à droite → recalage doux (~25 %).
+      // Une boîte neurale à +0,04 à droite : c'est la carte qui tient la place, pas le détecteur.
       const detNeurale = ContourBouteilleDetecte(
         xmin: 0.24,
         ymin: 0.22,
@@ -117,8 +117,7 @@ void main() {
       );
       tracker.injecterContoursNeuraux(const [detNeurale], t0);
       final cxApres = tracker.ancres.first.centre.dx;
-      expect(cxApres, greaterThan(cxAvant));
-      expect(cxApres, lessThan(detNeurale.centre.dx));
+      expect(cxApres, cxAvant);
 
       // Une trame optique uniforme < 1200 ms après ne doit pas écraser la piste neurale.
       final grilleVide = Uint8List(TrackerArRayon.grilleW * TrackerArRayon.grilleH);

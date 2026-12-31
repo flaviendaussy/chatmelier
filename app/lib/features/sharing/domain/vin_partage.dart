@@ -208,7 +208,7 @@ class VinPartage {
     b.writeln('🍷 $ligneVin');
     if (origine.isNotEmpty) b.writeln('📍 $origine');
     if (note != null) {
-      b.writeln(tr('⭐ Note : {n}/10', '⭐ Rating: {n}/10', {'n': aUneDecimale(note!)}));
+      b.writeln(tr('Note : {n}/10', 'Rating: {n}/10', {'n': aUneDecimale(note!)}));
     }
     if (message != null && message!.isNotEmpty) {
       b.writeln('💬 ${guillemets(message!)}');

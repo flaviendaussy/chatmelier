@@ -112,7 +112,7 @@ void main() {
   group('TastingAiAssistantService - Fallback & Heuristic Parsing', () {
     final service = TastingAiAssistantService();
 
-    test('parseNaturalLanguageNotes extracts score, emojis, and tags offline', () async {
+    test('parseNaturalLanguageNotes extracts score and tags offline', () async {
       const naturalSpeech = "Franchement un régal ! Je lui mets un bon 8.5 sur 10. Au nez c'est très cerise, vanille, boisé, et en bouche belle acidité et tanins.";
 
       final result = await service.parseNaturalLanguageNotes(
@@ -125,7 +125,6 @@ void main() {
       expect(result.profiles.isNotEmpty, isTrue);
       final profile = result.profiles['Caro'] ?? result.profiles.values.first;
       expect(profile.noteOutOf10, closeTo(8.5, 0.5));
-      expect(profile.emojiImpression, greaterThanOrEqualTo(3));
       expect(profile.perceivedAromas.isNotEmpty, isTrue);
       expect(result.summary.isNotEmpty, isTrue);
     });
@@ -152,7 +151,6 @@ void main() {
           profileId: '1',
           profileName: 'Caro',
           noteOutOf10: 9.0,
-          emojiImpression: 4,
           perceivedAromas: {'Cerise', 'Framboise'},
           aromaIntensity: 0.8,
           acidity: 0.5,
@@ -168,7 +166,6 @@ void main() {
           profileId: '2',
           profileName: 'Marc',
           noteOutOf10: 7.0,
-          emojiImpression: 2,
           perceivedAromas: {'Boisé', 'Épices'},
           aromaIntensity: 0.6,
           acidity: 0.4,
@@ -221,7 +218,6 @@ void main() {
         profileId: 'taster-expert',
         profileName: 'Jean-Luc (Sommelier)',
         noteOutOf10: 9.5,
-        emojiImpression: 4,
         perceivedAromas: {'🫐 Fruits noirs', '🌶️ Poivre / Épices'},
         customAromas: ['Garrigue', 'Sous-bois'],
         foodPairingSynergy: 'sublime',

@@ -668,6 +668,10 @@ class ScannedMenu {
   /// de prix, et l'on ouvre une bouteille plutôt qu'on ne la commande.
   final bool cave;
 
+  /// Une dégustation à plusieurs (31/12) : les notes des autres restent cachées jusqu'à ce que l'hôte les révèle
+  /// ([GuestProfile.revele]).
+  final bool notesCachees;
+
   const ScannedMenu({
     required this.id,
     required this.restaurantName,
@@ -678,6 +682,7 @@ class ScannedMenu {
     this.pagesNonLues = 0,
     this.ardoise = false,
     this.cave = false,
+    this.notesCachees = false,
   });
 
   static const _symboles = {'€': 'EUR', '£': 'GBP', r'$': 'USD', 'CHF': 'CHF', '¥': 'JPY'};
@@ -710,6 +715,7 @@ class ScannedMenu {
         pagesNonLues: pagesNonLues,
         ardoise: ardoise ?? this.ardoise,
         cave: cave,
+        notesCachees: notesCachees,
       );
 
   /// Un prix de cette carte, dans sa devise (voir [MenuWine.formaterPrix]).
@@ -731,6 +737,7 @@ class ScannedMenu {
         if (pagesNonLues > 0) 'pages_non_lues': pagesNonLues,
         if (ardoise) 'ardoise': true,
         if (cave) 'cave': true,
+        if (notesCachees) 'notes_cachees': true,
       };
 
   factory ScannedMenu.fromJson(Map<String, dynamic> json) {
@@ -751,6 +758,7 @@ class ScannedMenu {
       pagesNonLues: (json['pages_non_lues'] as num?)?.toInt() ?? 0,
       ardoise: json['ardoise'] == true,
       cave: json['cave'] == true,
+      notesCachees: json['notes_cachees'] == true,
     );
   }
 }

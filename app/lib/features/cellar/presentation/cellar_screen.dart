@@ -23,6 +23,7 @@ import 'cellar_filter_sheet.dart';
 import 'cellar_switcher_sheet.dart';
 import 'cellar_food_pairing_sheet.dart';
 import 'choisir_ensemble.dart';
+import 'deguster_a_plusieurs.dart';
 import 'create_cellar_dialog.dart';
 import 'shelf_grid_view_sheet.dart';
 import '../../../shared/theme/saison_festive.dart';
@@ -1289,6 +1290,24 @@ class _CellarScreenState extends ConsumerState<CellarScreen>
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 ChoisirEnsemble.ouvrir(context, ref, bouteilles: displayedBottles, nomDeLaCave: currentDisplayName);
+              },
+            ),
+            const SizedBox(width: 8),
+
+            // Déguster à plusieurs (31/12) : chacun note en secret, puis tout se révèle.
+            ActionChip(
+              avatar: const Text('🍷', style: TextStyle(fontSize: 14)),
+              label: Text(
+                trSi(isFr, 'Déguster à plusieurs', 'Taste together'),
+                style: TextStyle(fontWeight: FontWeight.bold, color: accentLisible(context, const Color(0xFF8B1E3F))),
+              ),
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF2B1E22)
+                : const Color(0xFFFBF0F2),
+              side: const BorderSide(color: Color(0xFF8B1E3F), width: 1.2),
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                DegusterAPlusieurs.ouvrir(context, ref, bouteilles: displayedBottles, nomDeLaCave: currentDisplayName);
               },
             ),
             const SizedBox(width: 8),

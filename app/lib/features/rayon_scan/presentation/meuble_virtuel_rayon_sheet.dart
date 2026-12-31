@@ -634,7 +634,7 @@ class _MeubleVirtuelRayonSheetState extends State<MeubleVirtuelRayonSheet> {
                   ),
                 ),
                 child: Text(
-                  '${estDecevant ? '⚠' : '♥'} ${_fmtNote(pont!.noteSur10!)}/10',
+                  '${_fmtNote(pont!.noteSur10!)}/10',
                   style: TextStyle(
                     color: estDecevant ? const Color(0xFFFFB74D) : _emeraude,
                     fontSize: 9,

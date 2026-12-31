@@ -1,4 +1,3 @@
-import 'package:chatmelier/features/journal/domain/tasting_questionnaire_result.dart';
 import 'package:chatmelier/features/menu_scan/domain/fin_de_soiree.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_table_matcher_engine.dart';
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
@@ -26,13 +25,6 @@ void main() {
     expect(c('White'), 'white');
     expect(c('Sweet'), 'dessert');
     expect(c('Red'), 'red');
-  });
-
-  test('chaque visage vaut la note qui le redonne', () {
-    for (var i = 0; i < NoteDUnGeste.visages.length; i++) {
-      expect(TastingQuestionnaireResult.emojiIndexForRating(NoteDUnGeste.notes[i]), i);
-      expect(TastingQuestionnaireResult.emojiLabels[i], NoteDUnGeste.visages[i]);
-    }
   });
 
   test('l\'état de la table se relit tel que le serveur le rend', () {

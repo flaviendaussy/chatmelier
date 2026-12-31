@@ -14,24 +14,10 @@ import 'package:chatmelier/shared/services/fonctions_ia.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/scene_ar.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
-
-/// Fabrique une grille texturée 120×160 décalée de `(dx, dy)` pixels (scène rayon riche).
-Uint8List _grilleTexturee(int dx, int dy) {
-  const w = TrackerArRayon.grilleW;
-  const h = TrackerArRayon.grilleH;
-  final out = Uint8List(w * h);
-  for (var r = 0; r < h; r++) {
-    for (var c = 0; c < w; c++) {
-      final sx = c - dx;
-      final sy = r - dy;
-      final val = ((sx * 29 + sy * 17) ^ ((sx ~/ 5) * 67 + (sy ~/ 7) * 53)) & 0xFF;
-      out[r * w + c] = val;
-    }
-  }
-  return out;
-}
 
 BouteilleEnRayon _vinAr(String id, String nom, double xmin, double ymin, double xmax, double ymax) =>
     BouteilleEnRayon(
@@ -50,25 +36,16 @@ BouteilleEnRayon _vinAr(String id, String nom, double xmin, double ymin, double 
     );
 
 void main() {
-  group('V3 Loupe AR — TrackerArRayon (Gyro + NCC + compensation latence)', () {
-    test('estimerDecalageNcc retrouve un décalage 2D exact avec forte majorité d\'inliers', () {
-      final g1 = _grilleTexturee(0, 0);
-      final g2 = _grilleTexturee(-8, 4);
-      final m = TrackerArRayon.estimerDecalageNcc(g1, g2);
-      expect(m.inliers, greaterThanOrEqualTo(7));
-      expect(m.dxPx, closeTo(-8.0, 1.0));
-      expect(m.dyPx, closeTo(4.0, 1.0));
-    });
-
+  group('V3 Loupe AR — TrackerArRayon (gyroscope, image et compensation de la latence)', () {
     test('compense exactement le mouvement survenu entre t_capture et t_reponse', () {
       final tracker = TrackerArRayon();
       final t0 = DateTime(2026, 12, 26, 10, 0, 0);
-      tracker.traiterTrameOptique(_grilleTexturee(0, 0), t0);
+      tracker.traiterTrameOptique(sceneAr(), t0);
 
       // Démarre une capture IA à t0 ; pendant les 3 s de réseau, la scène glisse de -12 px (= -10 % largeur).
       final captureId = tracker.demarrerCaptureZone();
-      tracker.traiterTrameOptique(_grilleTexturee(-6, 0), t0.add(const Duration(milliseconds: 100)));
-      tracker.traiterTrameOptique(_grilleTexturee(-12, 0), t0.add(const Duration(milliseconds: 200)));
+      tracker.traiterTrameOptique(sceneAr(decalageX: -6, decalageY: 0), t0.add(const Duration(milliseconds: 100)));
+      tracker.traiterTrameOptique(sceneAr(decalageX: -12, decalageY: 0), t0.add(const Duration(milliseconds: 200)));
 
       // L'IA répond avec la boîte vue à t0 : xmin=0.40..0.52 -> doit atterrir à 0.30..0.42 !
       tracker.integrerResultatCapture(captureId, [_vinAr('v1', 'Gigondas', 0.40, 0.25, 0.52, 0.55)]);
@@ -78,9 +55,10 @@ void main() {
       expect(tracker.zoneCentraleDejaCouverte(), isTrue);
     });
 
-    test('gyroscope 50 Hz déplace les ancres et détecte les mouvements brusques', () {
+    test('le gyroscope déplace les bulles entre deux images, et un geste brusque ne perd pas le rayon', () {
       final tracker = TrackerArRayon();
       final t0 = DateTime(2026, 12, 26, 10, 0, 0);
+      tracker.traiterTrameOptique(sceneAr(), t0);
       final id = tracker.demarrerCaptureZone();
       tracker.integrerResultatCapture(id, [_vinAr('v1', 'Gigondas', 0.45, 0.30, 0.55, 0.60)]);
       final xAvant = tracker.ancres.single.xmin;
@@ -94,14 +72,15 @@ void main() {
       expect(bouge, isTrue);
       expect(tracker.ancres.single.xmin, lessThan(xAvant));
 
-      // Mouvement brutal (> 2.6 rad/s) -> invalidation propre du suivi
+      // Geste brutal, puis la même image : elle est reconnue, la bulle est toujours sur sa bouteille.
       tracker.integrerGyroscope(
         omegaX: 3.5,
         omegaY: 0,
         maintenant: t0.add(const Duration(milliseconds: 150)),
       );
-      final etat = tracker.traiterTrameOptique(_grilleTexturee(0, 0), t0.add(const Duration(milliseconds: 200)));
-      expect(etat.suiviValide, isFalse);
+      final etat = tracker.traiterTrameOptique(sceneAr(), t0.add(const Duration(milliseconds: 200)));
+      expect(etat.suiviValide, isTrue);
+      expect(tracker.ancres.single.xmin, closeTo(xAvant, 0.01));
     });
 
     test('sans plafond par défaut ; avec un plafond, il coupe au bon scan', () {

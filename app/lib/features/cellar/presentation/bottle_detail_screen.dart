@@ -47,6 +47,7 @@ import '../../sharing/domain/vin_partage.dart';
 import '../../sharing/presentation/partager_vin_sheet.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/presentation/carnet_terroir_sheet.dart';
+import '../../terroir/presentation/widgets/accroche_terroir.dart';
 import '../../terroir/presentation/widgets/terroir_resume_card.dart';
 import 'terroir_map_view.dart';
 import 'delete_bottle_dialog.dart';
@@ -1862,6 +1863,9 @@ class _BottleDetailScreenState extends ConsumerState<BottleDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // Un fait sur ce vin, un autre chaque jour : le Carnet Terroir n'était que tout en bas (31/12).
+                  AccrocheTerroir(vin: wine, lieu: 'cave', tourne: true, marge: const EdgeInsets.only(bottom: 16)),
 
                   // ================= QUICK SOMMAIRE NAVIGATION =================
                   _buildQuickNavBar(context, wine, isFr),

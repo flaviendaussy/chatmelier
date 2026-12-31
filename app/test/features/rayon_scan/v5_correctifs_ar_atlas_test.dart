@@ -146,7 +146,7 @@ void main() {
       expect(tracker.zoneCentraleDejaCouverte(), isFalse);
     });
 
-    test('supprime les doublons après dérive verticale (+0,42) et recale toute la zone précédente', () {
+    test('le même vin relu plus haut ne fait pas de doublon, et la carte garde sa voisine à sa place', () {
       final tracker = TrackerArRayon();
       final id1 = tracker.demarrerCaptureZone();
       tracker.integrerResultatCapture(id1, [
@@ -181,9 +181,11 @@ void main() {
 
       // 1. Zéro doublon de Perles d'Or
       expect(tracker.ancres.length, 2);
-      // 2. QM Alvarinho de la zone 1 a été recalé automatiquement vers le haut avec la vraie rangée !
+      // 2. La carte ne dérive plus : relire un vin ailleurs ne déplace pas les autres.
       final qm = tracker.ancres.firstWhere((a) => a.bouteille.vin.name == 'QM Alvarinho');
-      expect(qm.ymin, closeTo(0.42, 0.03));
+      expect(qm.ymin, closeTo(0.84, 0.01));
+      final perles = tracker.ancres.firstWhere((a) => a.bouteille.vin.name == "Perles d'Or");
+      expect(perles.ymin, closeTo(0.44, 0.01));
     });
 
     test('ne fusionne pas deux couleurs différentes de la même cuvée côte à côte', () {

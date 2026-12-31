@@ -22,9 +22,6 @@ const _fondHeros = LinearGradient(
   end: Alignment.bottomRight,
 );
 
-/// Un visage pour un score sur 100 : se lit d'un coup d'œil, sans chiffre à comparer.
-String visageDuScore(num score) => score >= 80 ? '😊' : score >= 65 ? '🙂' : score >= 50 ? '😐' : '😕';
-
 /// Le nom d'un vin, millésime compris quand le nom ne le porte pas déjà.
 String nomDuVin(MenuWine w) => w.vintage != null && !w.name.contains('${w.vintage}') ? '${w.name} ${w.vintage}' : w.name;
 
@@ -150,7 +147,7 @@ class PastilleDeTable extends StatelessWidget {
 }
 
 /// La bouteille mise en avant : nom et prix (le nom se replie, le prix reste), couleur et appellation,
-/// « 71 % d'accord », la raison en une phrase, un visage par convive. [action] : le bouton de l'hôte.
+/// « 71 % d'accord », la raison en une phrase, l'accord de chaque convive. [action] : le bouton de l'hôte.
 class CarteHerosDuChoix extends StatelessWidget {
   final ChoixAffiche choix;
   final bool isFr;
@@ -211,7 +208,7 @@ class CarteHerosDuChoix extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                     decoration: BoxDecoration(color: const Color(0xFF2A2232), borderRadius: BorderRadius.circular(999)),
-                    child: Text('${visageDuScore(score)} $nom $score', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    child: Text('$nom $score', style: const TextStyle(color: Colors.white, fontSize: 12)),
                   ),
               ],
             ),
@@ -319,7 +316,7 @@ class AutresChoixDeLaTable extends StatelessWidget {
   }
 }
 
-/// Une autre bouteille, en petit : nom, prix, accord, la raison, un visage par convive. [action] : celui de l'hôte.
+/// Une autre bouteille, en petit : nom, prix, accord, la raison, l'accord de chaque convive. [action] : celui de l'hôte.
 class CarteAutreChoix extends StatelessWidget {
   final ChoixAffiche choix;
   final bool isFr;
@@ -374,7 +371,7 @@ class CarteAutreChoix extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   for (final (nom, score) in choix.scores)
-                    Text('${visageDuScore(score)} $nom $score', style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                    Text('$nom $score', style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                 ],
               ),
             ),

@@ -342,7 +342,6 @@ void main() {
       String? fruit,
     }) =>
         TastingQuestionnaireResult(
-          emojiImpression: 3,
           noteOutOf10: note,
           perceivedAromas: const {},
           aromaIntensity: 0.5,

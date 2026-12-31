@@ -23,18 +23,18 @@ void main() {
   test('qui a aimé quoi : le préféré, celui qui divise, le préféré de chacun', () {
     final bilan = BilanDuComptoir.dresser(ardoise, [
       convive('Paul', {morgon: 9.5, muscadet: 6.5, madiran: 9.5}),
-      convive('Caro', {morgon: 8.0, muscadet: 9.5, madiran: 4.5}),
+      convive('Camille', {morgon: 8.0, muscadet: 9.5, madiran: 4.5}),
       convive('Léa', {morgon: 9.5}),
     ]);
 
     expect(bilan.prefere?.vin.name, 'Morgon');
-    expect(bilan.quiDivise?.vin.name, 'Madiran', reason: '😍 pour Paul, 😕 pour Caro');
+    expect(bilan.quiDivise?.vin.name, 'Madiran', reason: '9,5 pour Paul, 4,5 pour Camille');
     expect(bilan.prefereDeChacun.map((k, v) => MapEntry(k, v.vin.name)),
-        {'Paul': 'Morgon', 'Caro': 'Muscadet', 'Léa': 'Morgon'});
+        {'Paul': 'Morgon', 'Camille': 'Muscadet', 'Léa': 'Morgon'});
     expect(bilan.phrases, [
-      'Le préféré du comptoir : Morgon 2022 (😍 Paul, 😍 Léa, 😊 Caro).',
-      'Celui qui divise : Madiran 2018 (😍 Paul, 😕 Caro).',
-      'Le préféré de chacun : Paul, Morgon 2022 · Caro, Muscadet 2023 · Léa, Morgon 2022.',
+      'Le préféré du comptoir : Morgon 2022 (Paul 9,5 · Léa 9,5 · Camille 8).',
+      'Celui qui divise : Madiran 2018 (Paul 9,5 · Camille 4,5).',
+      'Le préféré de chacun : Paul, Morgon 2022 · Camille, Muscadet 2023 · Léa, Morgon 2022.',
     ]);
   });
 

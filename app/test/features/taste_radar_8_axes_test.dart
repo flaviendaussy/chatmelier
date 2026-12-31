@@ -123,7 +123,6 @@ void main() {
       await service.saveProfiles([initialProfile]);
 
       const expressResult = TastingQuestionnaireResult(
-        emojiImpression: 4, // 😍
         noteOutOf10: 9.0,
         perceivedAromas: {'agrumes', 'mineral'},
         aromaIntensity: 0.8,
@@ -195,7 +194,6 @@ void main() {
       await service.saveProfiles([depart]);
 
       const chablis = TastingQuestionnaireResult(
-        emojiImpression: 3,
         noteOutOf10: 8.5,
         perceivedAromas: {'agrumes'},
         aromaIntensity: 0.5,
@@ -230,7 +228,6 @@ void main() {
       await service.saveProfiles([initial]);
 
       const badResult = TastingQuestionnaireResult(
-        emojiImpression: 0, // 😖
         noteOutOf10: 2.5,
         perceivedAromas: {},
         aromaIntensity: 0.9,

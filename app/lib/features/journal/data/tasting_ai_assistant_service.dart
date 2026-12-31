@@ -11,8 +11,9 @@ final tastingAiAssistantServiceProvider = Provider<TastingAiAssistantService>((r
 
 class TastingParsedProfile {
   final String profileName;
-  final double noteOutOf10;
-  final int emojiImpression;
+
+  /// Nulle quand rien, dans ce qui a été dit, ne donne une note : elle ne s'invente pas.
+  final double? noteOutOf10;
   final Set<String> perceivedAromas;
   final double? acidity;
   final double? tannins;
@@ -23,8 +24,7 @@ class TastingParsedProfile {
 
   const TastingParsedProfile({
     required this.profileName,
-    required this.noteOutOf10,
-    required this.emojiImpression,
+    this.noteOutOf10,
     required this.perceivedAromas,
     this.acidity,
     this.tannins,
@@ -156,14 +156,7 @@ class TastingAiAssistantService {
         for (final item in jsonResponse['tasters']) {
           if (item is Map<String, dynamic>) {
             final name = item['profile_name']?.toString() ?? (tasterNames.isNotEmpty ? tasterNames.first : 'Moi');
-            final note = (item['note'] as num?)?.toDouble().clamp(1.0, 10.0) ?? 7.0;
-            // Même correspondance que le curseur du questionnaire. Il en existait une
-            // seconde ici, avec d'autres seuils (7,0 au lieu de 7,5 pour 😊), si bien que
-            // deux personnes ayant mis 7,0/10 se voyaient attribuer des émojis différents
-            // selon qu'elles avaient bougé le curseur ou dicté leur commentaire.
-            // Remonté par un utilisateur le 2026-09-08.
-            final emoji = (item['emoji_impression'] as num?)?.toInt().clamp(0, 4) ??
-                TastingQuestionnaireResult.emojiIndexForRating(note);
+            final note = (item['note'] as num?)?.toDouble().clamp(1.0, 10.0);
             final rawAromas = item['aromas'] as List?;
             final Set<String> aromas = {};
             if (rawAromas != null) {
@@ -178,7 +171,6 @@ class TastingAiAssistantService {
             profiles[name] = TastingParsedProfile(
               profileName: name,
               noteOutOf10: note,
-              emojiImpression: emoji,
               perceivedAromas: aromas,
               acidity: (item['acidity'] as num?)?.toDouble().clamp(0.0, 1.0),
               tannins: isRed ? (item['tannins'] as num?)?.toDouble().clamp(0.0, 1.0) : null,
@@ -251,12 +243,12 @@ class TastingAiAssistantService {
     if (results.isEmpty) return 'Dégustation terminée avec succès.';
     if (results.length == 1) {
       final r = results.first;
-      return '${r.profileName} lui attribue la note de ${aUneDecimale(r.noteOutOf10)}/10 (${TastingQuestionnaireResult.emojiLabels[r.emojiImpression]}).';
+      return '${r.profileName} lui attribue la note de ${aUneDecimale(r.noteOutOf10)}/10.';
     }
 
     final avis = results.map((r) {
       final aromas = r.perceivedAromas.join(', ');
-      return '${r.profileName}: ${r.noteOutOf10}/10, émoji: ${TastingQuestionnaireResult.emojiLabels[r.emojiImpression]}, arômes: [$aromas], avis: ${r.wouldBuyAgain}';
+      return '${r.profileName}: ${r.noteOutOf10}/10, arômes: [$aromas], avis: ${r.wouldBuyAgain}';
     }).toList();
 
     try {
@@ -275,9 +267,9 @@ class TastingAiAssistantService {
     final lowest = results.reduce((a, b) => a.noteOutOf10 <= b.noteOutOf10 ? a : b);
 
     if ((highest.noteOutOf10 - lowest.noteOutOf10) <= 1.0) {
-      return 'Ce vin a fait l\'unanimité autour de la table avec une note moyenne harmonieuse de ${aUneDecimale(avg)}/10 ✨';
+      return 'Ce vin a fait l\'unanimité autour de la table avec une note moyenne harmonieuse de ${aUneDecimale(avg)}/10.';
     } else {
-      return 'Ce vin a suscité un beau débat à table : plébiscité par ${highest.profileName} (${aUneDecimale(highest.noteOutOf10)}/10), tandis que ${lowest.profileName} l\'a trouvé plus réservé (${aUneDecimale(lowest.noteOutOf10)}/10). Moyenne : ${aUneDecimale(avg)}/10 🍷';
+      return 'Ce vin a suscité un beau débat à table : plébiscité par ${highest.profileName} (${aUneDecimale(highest.noteOutOf10)}/10), tandis que ${lowest.profileName} l\'a trouvé plus réservé (${aUneDecimale(lowest.noteOutOf10)}/10). Moyenne : ${aUneDecimale(avg)}/10.';
     }
   }
 
@@ -393,7 +385,7 @@ class TastingAiAssistantService {
     final lower = text.toLowerCase();
     final primaryName = tasterNames.isNotEmpty ? tasterNames.first : 'Moi';
 
-    double note = 7.0;
+    double? note;
     final scoreMatch = RegExp(r'(\d+(?:[.,]\d+)?)\s*(?:/|sur)\s*10', caseSensitive: false).firstMatch(lower);
     if (scoreMatch != null) {
       final parsed = double.tryParse(scoreMatch.group(1)!.replaceAll(',', '.'));
@@ -423,8 +415,6 @@ class TastingAiAssistantService {
     final profile = TastingParsedProfile(
       profileName: primaryName,
       noteOutOf10: note,
-      // Voir plus haut : une seule correspondance note → émoji dans toute l'app.
-      emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
       perceivedAromas: detectedAromas,
       acidity: lower.contains('acide') || lower.contains('vif')
           ? 0.75
@@ -446,7 +436,7 @@ class TastingAiAssistantService {
 
     return TastingNaturalParsedResult(
       profiles: {primaryName: profile},
-      summary: 'Commentaire analysé : note de ${aUneDecimale(note)}/10.',
+      summary: note == null ? 'Commentaire analysé.' : 'Commentaire analysé : note de ${aUneDecimale(note)}/10.',
     );
   }
 }

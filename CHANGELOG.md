@@ -2,6 +2,37 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.41.0+135] — 2026-12-31 — Déguster à plusieurs, le Carnet Terroir à portée de main
+
+### 🍷 Ce qui change pour vous
+- **Déguster à plusieurs** (« Ce soir » → « À plusieurs », ou en haut de la cave) : choisissez jusqu'à huit de vos bouteilles, vos amis scannent le code, chacun note sur son téléphone, sans compte. Personne ne voit les notes des autres. Vous les révélez à la fin : le vin qui met tout le monde d'accord, celui qui divise, le préféré de chacun. Vos bouteilles se sortent de la cave depuis cet écran, avec votre note et vos convives. Si le réseau coupe ou si l'app se ferme en route, vous reprenez où vous en étiez.
+- **Le Carnet Terroir se montre** : un vrai fait sur le vin (son millésime, son domaine, l'histoire du lieu) s'affiche dans un cadre doré sur la fiche d'une bouteille, un vin scanné, un vin de la carte et une dégustation. Un toucher ouvre le Carnet au bon endroit.
+- **« Lequel avez-vous préféré ? »** : après une dégustation, l'app demande parfois de choisir entre deux vins notés presque pareil. Un geste, facultatif, et seulement si la réponse précise votre palais.
+- **Le bilan d'une dégustation reconnaît les vins étrangers** : un Malbec d'Argentine ou un Riesling de Moselle n'y est plus jugé comme un vin français.
+- **La même note à table que sur la carte** : à plusieurs, l'app estimait vos goûts à part, et presque tous les vins se valaient. Elle reprend maintenant la note que votre propre palais donne à chaque vin.
+- **Noter un vin : un curseur, une note sur 10**, au demi-point. Le même partout, aussi pour vos amis sans l'app ; plus de visages ni de pouces. Tant que vous n'y avez pas touché, il dit « — / 10 » : l'app demande la note au lieu d'enregistrer un 7 à votre place.
+- **Changer une note corrige la dégustation** : au comptoir et à table, le vin entrait une deuxième fois au journal.
+- **La note donnée en sortant une bouteille vous suit** dans le questionnaire : plus besoin de la redonner.
+
+### 🔧 Sous le capot
+- **Loupe AR (essais privés) : le suivi est refait sur une carte du rayon.** Chaque image de la caméra se cale directement sur les
+  images clés déjà vues (`CarteRayon`, `recalage_ar.dart`), jamais sur la seule image précédente : l'erreur ne s'additionne plus, et
+  revenir sur ses pas retrouve la même bouteille. Une bulle est posée une fois, par son étiquette. Au banc, sur deux vraies visites en
+  magasin : 98,7 % et 97,9 % de bulles justes, aucun fantôme. **Jamais encore essayé sur un téléphone.** La lecture des étiquettes ne
+  change pas dans cette version.
+- Loupe AR : les bulles suivent l'aperçu à chaque image de l'écran (`avanceAffichage`), le gyroscope est lu à l'heure du capteur
+  (`HorlogeCapteur`), et le suivi perdu éteint les bulles au lieu de désigner la mauvaise bouteille. Une bulle posée sur une zone vide
+  est retirée après 2,5 s. Les règles « même vin ou pas » sont à part (`IdentiteBouteilleAr`).
+- `banc_ar_verite_test.dart` : la tenue des bulles face à une vérité relevée à part. Les enregistrements restent hors du dépôt.
+- `GuestProfile.accords` : chaque convive qui a l'app emporte à table la note V3 de chaque vin de la carte, sous une clé de six caractères (la table se relit toutes les six secondes). Une version d'avant l'ignore ; un invité sans compte reste estimé comme avant.
+- Dégustation à plusieurs : le comptoir (`ComptoirScreen`) avec `ScannedMenu.notesCachees`, et `GuestProfile.revele` porté par la place de l'hôte. Aucune migration. `DegustationEnCours` garde la table de l'hôte sur son téléphone (quatre heures), lui seul pouvant révéler ; `/checkout?retour=1` y revient au lieu de finir à l'accueil ; une note partie pendant une coupure repart au sondage suivant. La page des invités (`web/table/table.js`) suit la même règle ; une page d'avant montrerait les notes tout de suite.
+- Labo Rayon (essais privés) : un rayon photographié sans réseau se lit tout seul quand la connexion revient. `RepriseRayon` : un rayon à la fois, une passe par minute, trois essais, moins de quatre heures ; jamais en même temps que « Analyser ».
+- `NoteSurDix` et `surDix` (`shared/widgets/note_sur_dix.dart`) ; `curseurDeNote` fait pareil dans `web/table/table.js`. `note_sur_dix_test.dart` refuse un visage ou un pouce ailleurs. `TastingQuestionnaireResult` n'en porte plus ; la clé `emoji_impression` s'écrit encore, déduite de la note, pour les versions d'avant.
+- `DegustationRapide.renoter` et `NoteDonnee` (la note et sa ligne de journal) : renoter corrige au lieu d'ajouter.
+- Retirés : `match_confirm_screen.dart` et `consumption_review_screen.dart`, deux écrans d'essai que rien n'ouvrait.
+- `QuestionDePreference` : douze vins notés au plus dans la couleur, un point d'écart au plus, moins de soixante jours, deux vins vraiment différents ; jamais deux fois la même paire.
+- Les rayons en attente, les rayons récents et les paires demandées s'effacent avec le compte ; les photos qu'aucun lot ne réclame aussi.
+
 ## [v1.40.0+134] — 2026-12-31 — Scanner sans réseau, corriger une couleur, « À découvrir » sans attente
 
 ### 🍷 Ce qui change pour vous

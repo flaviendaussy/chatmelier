@@ -637,21 +637,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get ratingExceptional => '🏆 Eccezionale';
-
-  @override
-  String get ratingRemarkable => '✨ Notevole';
-
-  @override
-  String get ratingVeryGood => '🍷 Ottimo';
-
-  @override
-  String get ratingPleasant => '👍 Piacevole';
-
-  @override
-  String get ratingPassable => 'Discreto';
-
-  @override
   String get checkoutWhoTasted => 'Chi ha degustato questo vino con te?';
 
   @override
@@ -1424,13 +1409,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tastingBuyAgain => 'Ricompreresti questa bottiglia?';
 
   @override
-  String get tastingBuyAgainYes => '🤩 Assolutamente sì!';
+  String get tastingBuyAgainYes => 'Assolutamente sì!';
 
   @override
-  String get tastingBuyAgainMaybe => '🤔 Forse';
+  String get tastingBuyAgainMaybe => 'Forse';
 
   @override
-  String get tastingBuyAgainNo => '👎 No, grazie';
+  String get tastingBuyAgainNo => 'No, grazie';
 
   @override
   String get tastingIdealMoment => 'Occasione ideale per questo vino?';
@@ -1471,17 +1456,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tastingPhotoSaved => 'Foto ricordo salvata';
 
   @override
-  String get tastingStepImpressionTitle => 'Voto finale & Impressione';
+  String get tastingStepImpressionTitle => 'Voto finale';
 
   @override
   String get tastingStepImpressionSubtitle =>
       'Dopo aver gustato profumi e sapore, assegna il tuo punteggio globale.';
-
-  @override
-  String get tastingOverallFeeling => 'La tua impressione generale:';
-
-  @override
-  String get tastingScoreOutOf10 => 'Voto su 10:';
 
   @override
   String get tastingCompletedTitle => 'Degustazione completata & registrata!';
@@ -1647,21 +1626,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get aromaFumee => 'Affumicato & Fumé';
 
   @override
-  String get emojiDisliked => 'Non piaciuto';
-
-  @override
-  String get emojiMeh => 'Così così';
-
-  @override
-  String get emojiDecent => 'Discreto';
-
-  @override
-  String get emojiVeryGood => 'Molto buono';
-
-  @override
-  String get emojiLoved => 'Entusiasta!';
-
-  @override
   String get likedFreshness => 'Freschezza e beva';
 
   @override
@@ -1695,7 +1659,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get nothingInParticular => 'Niente di particolare';
 
   @override
-  String get likedDisappointing => 'Nulla / Deludente 😕';
+  String get likedDisappointing => 'Nulla / Deludente';
 
   @override
   String get dislikedTooAcidic => 'Troppo acido';
@@ -1898,16 +1862,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tastingFoodSynergyTitle => 'Sinergia con il cibo';
 
   @override
-  String get tastingSynergySublime => '🤩 Sublime';
+  String get tastingSynergySublime => 'Sublime';
 
   @override
-  String get tastingSynergyHarmonious => '👍 Armonico';
+  String get tastingSynergyHarmonious => 'Armonico';
 
   @override
-  String get tastingSynergyNeutral => '😐 Neutro';
+  String get tastingSynergyNeutral => 'Neutro';
 
   @override
-  String get tastingSynergyClashing => '⚡ Contrastante';
+  String get tastingSynergyClashing => 'Contrastante';
 
   @override
   String get checkoutFastRatingTitle => 'Voto rapido in 1 tocco (opzionale):';

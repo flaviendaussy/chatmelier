@@ -95,7 +95,6 @@ class SignauxDeDegustation {
           _ => null,
         };
     return TastingQuestionnaireResult(
-      emojiImpression: 2,
       noteOutOf10: note,
       perceivedAromas: ensemble('aromes'),
       aromaIntensity: 0.5,

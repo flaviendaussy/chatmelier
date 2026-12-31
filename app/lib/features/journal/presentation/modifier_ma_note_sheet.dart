@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/langue.dart';
-import '../domain/tasting_questionnaire_result.dart';
+import '../../../shared/widgets/note_sur_dix.dart';
 
-/// Changer sa note après coup (Flavien, 21/11) : le curseur, les visages, et rien d'autre. Rend
-/// la nouvelle note sur 10, ou nul si on renonce.
+/// Changer sa note après coup (Flavien, 21/11) : la note sur 10, et rien d'autre. Rend la nouvelle, ou nul si
+/// on renonce.
 class ModifierMaNoteSheet extends StatefulWidget {
   final String vin;
   final double? note;
@@ -24,7 +24,7 @@ class ModifierMaNoteSheet extends StatefulWidget {
 
 class _ModifierMaNoteSheetState extends State<ModifierMaNoteSheet> {
   static const _bordeaux = Color(0xFF8B1E3F);
-  late double _note = (widget.note ?? 7).clamp(1, 10).toDouble();
+  late double? _note = widget.note?.clamp(1, 10).toDouble();
 
   @override
   Widget build(BuildContext context) {
@@ -40,29 +40,7 @@ class _ModifierMaNoteSheetState extends State<ModifierMaNoteSheet> {
             const SizedBox(height: 2),
             Text(widget.vin, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 18),
-            Text('${aUneDecimale(_note)} / 10',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: _bordeaux)),
-            Slider(
-              key: const Key('modifier_ma_note_curseur'),
-              value: _note,
-              min: 1,
-              max: 10,
-              divisions: 18,
-              activeColor: _bordeaux,
-              label: aUneDecimale(_note),
-              onChanged: (v) => setState(() => _note = v),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var i = 0; i < TastingQuestionnaireResult.emojiLabels.length; i++)
-                  Opacity(
-                    opacity: TastingQuestionnaireResult.emojiIndexForRating(_note) == i ? 1 : 0.35,
-                    child: Text(TastingQuestionnaireResult.emojiLabels[i], style: const TextStyle(fontSize: 26)),
-                  ),
-              ],
-            ),
+            NoteSurDix(note: _note, onNote: (n) => setState(() => _note = n)),
             const SizedBox(height: 10),
             Text(
               tr('Votre palais se met à jour : ce que vous aviez dit du vin reste, seule la note change.',
@@ -74,7 +52,7 @@ class _ModifierMaNoteSheetState extends State<ModifierMaNoteSheet> {
               key: const Key('modifier_ma_note_valider'),
               style: FilledButton.styleFrom(
                   backgroundColor: _bordeaux, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
-              onPressed: () => Navigator.pop(context, _note),
+              onPressed: _note == null ? null : () => Navigator.pop(context, _note),
               child: Text(tr('Enregistrer', 'Save')),
             ),
             TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler', 'Cancel'))),

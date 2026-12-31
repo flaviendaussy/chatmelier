@@ -39,7 +39,7 @@ void main() {
       amiId: 'a',
       nomDuVin: 'Muscat',
       resultat: const TastingQuestionnaireResult(
-          emojiImpression: 3, noteOutOf10: 8, perceivedAromas: {}, aromaIntensity: 0.5, length: 0.5, wouldBuyAgain: 'yes',
+          noteOutOf10: 8, perceivedAromas: {}, aromaIntensity: 0.5, length: 0.5, wouldBuyAgain: 'yes',
           idealMoment: '', whatLikedMost: {}, whatDislikedMost: {}, profileId: 'p', profileName: 'Flavien'),
       convives: const ['Moi', 'Caro'],
     );

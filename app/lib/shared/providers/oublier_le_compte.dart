@@ -1,3 +1,6 @@
+import '../../features/rayon_scan/data/file_attente_photos_rayon.dart';
+import '../../features/rayon_scan/data/rayons_recents_store.dart';
+import '../../features/rayon_scan/data/reprise_rayon.dart';
 import '../../features/scan/data/etiquettes_en_attente.dart';
 import '../../features/scan/data/historique_consultations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +73,9 @@ void oublierLeCompte(ProviderContainer c) {
     // Les vins consultés au scan (05/12) : jamais ceux du compte d'avant.
     historiqueConsultationsProvider,
     etiquettesEnAttenteProvider,
+    fileAttentePhotosRayonProvider,
+    rayonsRecentsProvider,
+    repriseRayonProvider,
     verresDeLaSoireeStoreProvider,
     verresDeLaSoireeProvider,
     invitationsNoteesProvider,

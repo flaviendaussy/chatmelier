@@ -33,17 +33,8 @@ void main() {
   });
 
   group('les réponses d\'un convive', () {
-    test('un visage donne sa note, une note emmène son visage', () {
-      final r = ReponsesDuConvive();
-      for (var i = 0; i < 5; i++) {
-        r.choisirLeVisage(i);
-        expect(r.note, TastingQuestionnaireResult.notesDesVisages[i]);
-        expect(TastingQuestionnaireResult.emojiIndexForRating(r.note), i, reason: 'la note retombe sur son visage');
-      }
-      r.reglerLaNote(3.0);
-      expect(r.visage, 0);
-      r.reglerLaNote(9.2);
-      expect(r.visage, 4);
+    test('aucune note n\'est posée d\'avance', () {
+      expect(ReponsesDuConvive().note, isNull, reason: 'un 7 posé d\'avance partait au journal sans que personne l\'ait donné');
     });
 
     test('le toucher soyeux suppose des tanins fondus ; le retoucher retire le choix', () {
@@ -69,7 +60,6 @@ void main() {
       void dicter(ReponsesDuConvive r, String type) => r.appliquerLaDictee(
             vin: QuestionnaireDuVin(type),
             note: 8.5,
-            visage: 3,
             aromes: {'agrumes'},
             acidite: 0.8,
             tanins: 0.9,
@@ -88,7 +78,7 @@ void main() {
     test('le résultat : rien que ce qui a été demandé', () {
       // V2.6 : seul ce qui a été décrit part (`decrire`) ; un curseur resté à 0,5 ne dit rien.
       final r = ReponsesDuConvive()
-        ..choisirLeVisage(3)
+        ..note = 8
         ..aromes = {'agrumes'}
         ..accordAvecLePlat = 'sublime'
         ..decrire('tannin', 0.9)
@@ -163,7 +153,6 @@ void main() {
     final quand = DateTime.utc(2026, 10, 2, 20);
 
     TastingQuestionnaireResult resultat({double note = 7.5, String? plat}) => TastingQuestionnaireResult(
-          emojiImpression: TastingQuestionnaireResult.emojiIndexForRating(note),
           noteOutOf10: note,
           perceivedAromas: const {'agrumes'},
           aromaIntensity: 0.5,

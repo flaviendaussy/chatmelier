@@ -1,5 +1,4 @@
 import '../../../shared/utils/langue.dart';
-import '../../journal/domain/tasting_questionnaire_result.dart';
 import '../../sommelier/domain/guest_matcher_engine.dart';
 import 'menu_wine.dart';
 
@@ -21,14 +20,13 @@ class VerreDuComptoir {
     return v.reduce((a, b) => a > b ? a : b) - v.reduce((a, b) => a < b ? a : b);
   }
 
-  /// « 😍 Paul, 😊 Léa » : chacun avec son visage, du plus content au moins content.
-  String get visages {
+  /// « Paul 9,5 · Léa 8 » : la note de chacun sur 10, du plus content au moins content.
+  String get detail {
     final parNote = notes.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return parNote.map((e) => '${visage(e.value)} ${e.key}').join(', ');
+    return parNote.map((e) => noteDe(e.key, e.value)).join(' · ');
   }
 
-  static String visage(double note) =>
-      TastingQuestionnaireResult.emojiLabels[TastingQuestionnaireResult.emojiIndexForRating(note)];
+  static String noteDe(String prenom, double note) => '$prenom ${auPlusUneDecimale(note)}';
 }
 
 /// Le comptoir à plusieurs (V2.3 · J4) : autour d'une ardoise, chacun note chaque verre
@@ -50,6 +48,19 @@ class BilanDuComptoir {
           }),
       ]);
 
+  /// Dans une dégustation à plusieurs, les notes des autres se lisent-elles ? Une fois révélées par l'hôte.
+  static bool notesVisibles(ScannedMenu carte, Iterable<GuestProfile> convives) =>
+      !carte.notesCachees || convives.any((c) => c.revele);
+
+  /// Les notes données, sur celles attendues : un verre par personne qui boit.
+  static ({int donnees, int attendues}) avancement(BilanDuComptoir bilan, Iterable<GuestProfile> convives) => (
+        donnees: bilan.verres.fold(0, (n, v) => n + v.notes.length),
+        attendues: bilan.verres.length * convives.where((c) => !c.neBoitPas).length,
+      );
+
+  /// Le vin qui met tout le monde d'accord : aimé de chacun, sans grand écart, par deux personnes au moins.
+  bool _reconcilie(VerreDuComptoir v) => v.notes.length >= 2 && v.ecart <= 1.5 && v.notes.values.every((n) => n >= 7.5);
+
   List<VerreDuComptoir> get goutes => [for (final v in verres) if (v.notes.isNotEmpty) v];
 
   /// Le préféré du comptoir : la meilleure moyenne parmi les verres que deux personnes au
@@ -68,7 +79,7 @@ class BilanDuComptoir {
   }
 
   /// Le verre qui divise : le plus grand écart, s'il sépare franchement deux personnes
-  /// (au moins quatre points : un 😍 contre un 😕).
+  /// (au moins quatre points).
   VerreDuComptoir? get quiDivise {
     VerreDuComptoir? pire;
     for (final v in goutes) {
@@ -91,17 +102,26 @@ class BilanDuComptoir {
   }
 
   /// Le bilan en phrases, dans la langue de l'écran ; vide tant que personne n'a noté.
-  List<String> get phrases {
+  List<String> get phrases => enPhrases();
+
+  /// [degustation] : entre amis, il n'y a pas de comptoir, et le vin qui met tout le monde d'accord se dit.
+  List<String> enPhrases({bool degustation = false}) {
     final p = prefere;
     final d = quiDivise;
     final chacun = prefereDeChacun;
     return [
-      if (p != null)
-        tr('Le préféré du comptoir : {vin} ({visages}).', 'The bar\'s favourite: {vin} ({visages}).',
-            {'vin': _nom(p.vin), 'visages': p.visages}),
+      if (p != null && degustation)
+        _reconcilie(p)
+            ? tr('Celui qui met tout le monde d\'accord : {vin} ({notes}).', 'The one everyone agrees on: {vin} ({notes}).',
+                {'vin': _nom(p.vin), 'notes': p.detail})
+            : tr('Le préféré de la table : {vin} ({notes}).', 'The table\'s favourite: {vin} ({notes}).',
+                {'vin': _nom(p.vin), 'notes': p.detail}),
+      if (p != null && !degustation)
+        tr('Le préféré du comptoir : {vin} ({notes}).', 'The bar\'s favourite: {vin} ({notes}).',
+            {'vin': _nom(p.vin), 'notes': p.detail}),
       if (d != null && d != p)
-        tr('Celui qui divise : {vin} ({visages}).', 'The one that divides: {vin} ({visages}).',
-            {'vin': _nom(d.vin), 'visages': d.visages}),
+        tr('Celui qui divise : {vin} ({notes}).', 'The one that divides: {vin} ({notes}).',
+            {'vin': _nom(d.vin), 'notes': d.detail}),
       if (chacun.length >= 2)
         tr('Le préféré de chacun : {liste}.', 'Everyone\'s favourite: {liste}.',
             {'liste': chacun.entries.map((e) => '${e.key}, ${_nom(e.value.vin)}').join(' · ')}),

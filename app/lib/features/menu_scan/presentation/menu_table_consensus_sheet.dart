@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../auth/data/taste_profile_service.dart';
+import '../data/accords_de_la_carte.dart';
 import '../../friends/data/friends_repository.dart';
 import '../../friends/data/groupes_convives_store.dart';
 import '../../friends/presentation/dialog_nom_groupe_convives.dart';
@@ -100,7 +101,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   /// Ce que la table a commandé (E2), et les notes données ce soir sur ce téléphone.
   final List<VinChoisi> _choix = [];
-  final Map<String, double> _notesDuSoir = {};
+  final Map<String, NoteDonnee> _notesDuSoir = {};
 
   /// Le dernier résultat publié pour la page invité (F1) : on ne republie que s'il change.
   String? _dernierResultatPublie;
@@ -275,6 +276,19 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
     });
     _calculateConsensus();
     await _envoyerLaPlaceDeLHote(avecAvis);
+  }
+
+  /// La note que mon palais donne à chaque vin de cette carte rejoint ma place : la table compte alors comme ma
+  /// carte (31/12). Après coup, pour ne pas retarder l'ouverture.
+  Future<void> _apporterMesNotes(String idHote) async {
+    final accords = await AccordsDeLaCarte.lire(ProviderScope.containerOf(context, listen: false), widget.menu.wines);
+    if (accords.isEmpty || !mounted) return;
+    final i = _tableGuests.indexWhere((g) => g.id == idHote);
+    if (i < 0) return;
+    final avec = _tableGuests[i].copie(accords: accords);
+    setState(() => _tableGuests[i] = avec);
+    _calculateConsensus();
+    await _envoyerLaPlaceDeLHote(avec);
   }
 
   /// La place de l'hôte à sa table, avec ses avis et son plat : elle pèse chez chaque invité.
@@ -480,6 +494,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
             _tableGuests.add(host);
           }
         });
+        unawaited(_apporterMesNotes(host.id));
       }
     } catch (_) {
       if (mounted) {
@@ -609,13 +624,15 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
 
   Future<void> _noter(VinChoisi vin) async {
     if (_cave) return _deboucher(vin);
-    final note = await NoteDUnGesteSheet.show(
+    final donnee = await NoteDUnGesteSheet.show(
       context,
       vin: vin,
       restaurant: widget.menu.restaurantName,
       convives: [for (final g in _tableGuests) if (g.id != _idHote) g.name],
+      note: _notesDuSoir[vin.cle]?.note,
+      idDegustation: _notesDuSoir[vin.cle]?.idDegustation,
     );
-    if (note != null && mounted) setState(() => _notesDuSoir[vin.cle] = note);
+    if (donnee != null && mounted) setState(() => _notesDuSoir[vin.cle] = donnee);
   }
 
   /// Dans sa cave, l'hôte ne note pas d'un geste un vin « bu dehors » : il ouvre SA
@@ -1234,7 +1251,7 @@ class _MenuTableConsensusSheetState extends ConsumerState<MenuTableConsensusShee
   /// Le temps 4 : « Ce soir, on boit » et un gros bouton pour noter ; l'hôte seul peut changer d'avis.
   Widget _ceSoirOnBoit() => CeSoirOnBoit(
         vins: _choix,
-        notes: _notesDuSoir,
+        notes: {for (final e in _notesDuSoir.entries) e.key: e.value.note},
         isFr: _isFr,
         cave: _cave,
         deboucher: _cave,

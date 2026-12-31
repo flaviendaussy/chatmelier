@@ -88,7 +88,9 @@ jobs:
             sleep $(( t - ${precedent:-0} )); precedent=$t
             xcrun simctl io "$UDID" screenshot "captures/lancement_${t}s.png"
           done
-          if xcrun simctl spawn "$UDID" launchctl list | grep -q "com.chatmelier.chatmelier"; then
+          # Pas de tuyau vers « grep -q » : il se ferme dès qu'il a trouvé, et « pipefail » y voit un échec.
+          EN_COURS=$(xcrun simctl spawn "$UDID" launchctl list)
+          if grep -q "com.chatmelier.chatmelier" <<< "$EN_COURS"; then
             echo "✓ L'app tourne toujours après 45 secondes."
           else
             echo "❌ L'app s'est fermée au lancement."

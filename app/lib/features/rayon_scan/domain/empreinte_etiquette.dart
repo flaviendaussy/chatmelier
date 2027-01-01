@@ -68,6 +68,17 @@ class EmpreinteEtiquette {
     return true;
   }
 
+  /// Un nom qu'on peut montrer, même quand trois vins du rayon le portent : « Cabernet Sauvignon », mais pas « Vin rouge »
+  /// ni « Château ». Jamais gardé en mémoire : pour cela, voir [estIdentiteFiable].
+  static bool estNomme({required String nom, String? producteur}) =>
+      estIdentiteFiable(nom: nom, producteur: producteur) || _nomsGeneriques.contains(_normaliserIdentite(nom)) && !_neNommentRien.contains(_normaliserIdentite(nom));
+
+  static const Set<String> _neNommentRien = {
+    'chateau', 'domaine', 'clos', 'maison', 'cuvee', 'rouge', 'blanc', 'rose', 'wine', 'vin', 'red', 'white',
+    'white wine', 'red wine', 'rose wine', 'vin rouge', 'vin blanc', 'vin rose', 'chilean red', 'french red',
+    'grand cru', 'premier cru', 'appellation controlee',
+  };
+
   /// Clé canonique partagée entre client et serveur (`producteur|nom|millesime|type`).
   static String cleVin({
     required String nom,

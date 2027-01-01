@@ -1486,6 +1486,12 @@ class RayonScanService {
     return Uint8List.fromList(img.encodeJpg(im, quality: 74));
   }
 
+  /// « 202 » est un « 2023 » à moitié lu, pas une année.
+  static int? _annee(Object? v) {
+    final an = (v as num?)?.toInt();
+    return an == null || an < 1900 || an > DateTime.now().year ? null : an;
+  }
+
   /// Transforme la liste JSON renvoyée par `scan-menu` (`mode: 'rayon'`) en [BouteilleEnRayon].
   @visibleForTesting
   static List<BouteilleEnRayon> parserBouteillesServeur(List<dynamic> rawWines, {String? devise}) {
@@ -1503,7 +1509,7 @@ class RayonScanService {
         id: uuid.v4(),
         name: nom,
         producer: (map['producer'] ?? '').toString().trim(),
-        vintage: (map['vintage'] as num?)?.toInt(),
+        vintage: _annee(map['vintage']),
         wineType: (map['wine_type'] ?? 'red').toString(),
         appellation: _nonVide(map['appellation']?.toString()),
         region: _nonVide(map['region']?.toString()),

@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.media.ExifInterface
+import android.os.SystemClock
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -44,10 +45,11 @@ class LecteurDeTuiles {
         }
     }
 
-    fun lire(chemin: String, zone: DoubleArray, fini: (List<Map<String, Any>>) -> Unit) {
+    /** [echelle] : 1 à pleine finesse, 0,5 pour lire quatre fois moins de points. */
+    fun lire(chemin: String, zone: DoubleArray, echelle: Double, fini: (List<Map<String, Any>>) -> Unit) {
         fils.execute {
             val lignes = try {
-                lireTuile(chemin, zone)
+                lireTuile(chemin, zone, echelle)
             } catch (_: Throwable) {
                 emptyList()
             }
@@ -63,16 +65,20 @@ class LecteurDeTuiles {
         }
     }
 
-    private fun lireTuile(chemin: String, zone: DoubleArray): List<Map<String, Any>> {
-        val tuile = ouvrir(chemin, zone) ?: return emptyList()
+    private fun lireTuile(chemin: String, zone: DoubleArray, echelle: Double): List<Map<String, Any>> {
+        val debut = SystemClock.elapsedRealtime()
+        val tuile = ouvrir(chemin, zone, echelle) ?: return emptyList()
         try {
+            val ouverte = SystemClock.elapsedRealtime()
             val texte = Tasks.await(lecteur.process(InputImage.fromBitmap(tuile, 0)))
+            // Le temps d'ouvrir la photo, puis celui de la lire : pour savoir lequel des deux ralentit un téléphone.
+            val mesure = mapOf("mesure" to listOf(ouverte - debut, SystemClock.elapsedRealtime() - ouverte))
             val (x0, y0, x1, y1) = zone
             val l = tuile.width.toDouble()
             val h = tuile.height.toDouble()
             fun x(px: Int) = (x0 + px / l * (x1 - x0)).coerceIn(0.0, 1.0)
             fun y(px: Int) = (y0 + px / h * (y1 - y0)).coerceIn(0.0, 1.0)
-            return texte.textBlocks.flatMap { it.lines }.mapNotNull { ligne ->
+            return listOf(mesure) + texte.textBlocks.flatMap { it.lines }.mapNotNull { ligne ->
                 val boite = ligne.boundingBox ?: return@mapNotNull null
                 mapOf(
                     "t" to ligne.text,
@@ -90,7 +96,7 @@ class LecteurDeTuiles {
         }
     }
 
-    private fun ouvrir(chemin: String, zone: DoubleArray): Bitmap? {
+    private fun ouvrir(chemin: String, zone: DoubleArray, echelle: Double): Bitmap? {
         // L'appareil photo enregistre dans le sens du capteur, et note à côté de combien tourner.
         val degres = when (
             ExifInterface(chemin).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
@@ -108,6 +114,10 @@ class LecteurDeTuiles {
             else -> zone
         }
 
+        // À moitié de la finesse ou moins, le décodeur saute lui-même les points en trop : c'est gratuit.
+        val saut = if (echelle <= 0.5) 2 else 1
+        val reste = (echelle * saut).toFloat()
+
         @Suppress("DEPRECATION")
         val decodeur = BitmapRegionDecoder.newInstance(chemin, false) ?: return null
         val morceau = try {
@@ -119,14 +129,18 @@ class LecteurDeTuiles {
                 Math.round(brut[2] * l).toInt().coerceIn(1, l),
                 Math.round(brut[3] * h).toInt().coerceIn(1, h),
             )
-            decodeur.decodeRegion(r, BitmapFactory.Options()) ?: return null
+            decodeur.decodeRegion(r, BitmapFactory.Options().apply { inSampleSize = saut }) ?: return null
         } finally {
             decodeur.recycle()
         }
-        if (degres == 0) return morceau
+        if (degres == 0 && reste == 1f) return morceau
         val droit = Bitmap.createBitmap(
             morceau, 0, 0, morceau.width, morceau.height,
-            Matrix().apply { postRotate(degres.toFloat()) }, true,
+            Matrix().apply {
+                postScale(reste, reste)
+                postRotate(degres.toFloat())
+            },
+            true,
         )
         if (droit !== morceau) morceau.recycle()
         return droit

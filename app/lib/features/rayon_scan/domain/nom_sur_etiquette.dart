@@ -87,6 +87,27 @@ class MotsDuVin {
         x == y || x.length >= 5 && y.length >= 5 && IdentiteBouteilleAr.distanceEditionAuPlus1(x, y)));
   }
 
+  /// Le mot du vin qu'on a voulu écrire, à une lettre près : « Saavignon ». `null` pour un nom propre.
+  static String? leMotConnu(String mot) {
+    if (_vocabulaire.contains(mot)) return mot;
+    if (mot.length < 6) return null;
+    String? trouve;
+    for (final v in _vocabulaire) {
+      if (v.length < 6 || !IdentiteBouteilleAr.distanceEditionAuPlus1(v, mot)) continue;
+      if (trouve != null) return null;
+      trouve = v;
+    }
+    return trouve;
+  }
+
+  static final Set<String> _vocabulaire = {
+    for (final p in _composes.keys) ...p.split(' ').where((m) => m.length >= 3),
+    ..._canonsCepages, ..._canonsNiveaux, ..._couleurs.keys, ..._lieux, 'usa',
+  };
+
+  /// Un pays, « vin », « 75cl » : ce que dit toute étiquette.
+  static bool neDitRien(String mot) => mot.length < 3 || _vides.contains(mot) || _couleurs.containsKey(mot);
+
   static final RegExp _horsMots = RegExp(r'[^a-z0-9]+');
 
   static String normaliser(String? s) =>
@@ -502,6 +523,20 @@ class NomSurEtiquette {
       force += vu ? m.length + 2 : _lu(m, tolerant: true) ? m.length : -2;
     }
     return math.max(0.1, force);
+  }
+
+  /// Un vin sans maison, « Merlot USA » ou « Primitivo Puglia » : les grandes surfaces en vendent beaucoup. Tout son nom
+  /// est écrit là, et rien d'écrit en grand ne lui échappe.
+  bool nommeSansMaison(VinAChercher v) {
+    final n = v._duNom;
+    if (v._duProducteur.propres.isNotEmpty || n.cepages.isEmpty && n.propres.isEmpty && n.lieuxPrecis.length < 2) return false;
+    final attendus = {...n.propres, ...n.lieux, ...n.communs, ...n.nombres};
+    if (!attendus.every((m) => _lu(m, tolerant: true))) return false;
+    if (n.cepages.length != mots.cepages.length || !n.cepages.containsAll(mots.cepages) || !_accordNiveaux(n)) return false;
+    final c = n.couleur ?? (v.couleur.isEmpty ? null : v.couleur);
+    if (couleur != null && c != null && couleur != c) return false;
+    return grands.every((g) => attendus.any((a) =>
+        a == g || a.length >= 5 && g.length >= 5 && IdentiteBouteilleAr.distanceEditionAuPlus1(a, g)));
   }
 
   /// L'IA a vu l'image, et lit parfois ce que le téléphone n'a pas su lire. Mais elle parle d'une autre bouteille si

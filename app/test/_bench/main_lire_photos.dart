@@ -1,5 +1,6 @@
 // Fait lire par le téléphone lui-même les photos d'un dossier, tuile par tuile, comme la Loupe AR : à côté de chaque
-// `photos/x.jpg` du dossier de l'application apparaît `photos/x.json`, avec les lignes de texte trouvées.
+// `photos/x.jpg` du dossier de l'application apparaissent `photos/x@100.json` (pleine finesse, comme la Loupe de près) et
+// `photos/x@50.json` (moitié, comme son premier coup d'œil), avec les lignes de texte trouvées.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -27,17 +28,19 @@ Future<void> main() async {
   while (true) {
     for (final f in dossier.listSync().whereType<File>().where((f) => f.path.endsWith('.jpg')).toList()
       ..sort((a, b) => a.path.compareTo(b.path))) {
-      final sortie = File(f.path.replaceFirst(RegExp(r'\.jpg$'), '.json'));
-      if (sortie.existsSync()) continue;
-      etat.value = f.uri.pathSegments.last;
-      await sortie.writeAsString(jsonEncode(await _lire(f.path)), flush: true);
-      etat.value = '${f.uri.pathSegments.last} : lue';
+      for (final e in const [0.5, 1.0]) {
+        final sortie = File(f.path.replaceFirst(RegExp(r'\.jpg$'), '@${(e * 100).round()}.json'));
+        if (sortie.existsSync()) continue;
+        etat.value = '${f.uri.pathSegments.last} à $e';
+        await sortie.writeAsString(jsonEncode(await _lire(f.path, e)), flush: true);
+        etat.value = '${f.uri.pathSegments.last} à $e : lue';
+      }
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
 }
 
-Future<Map<String, Object?>> _lire(String chemin) async {
+Future<Map<String, Object?>> _lire(String chemin, double echelle) async {
   final ui.Size t;
   try {
     t = await taillePhotoRayon(chemin: chemin);
@@ -45,7 +48,7 @@ Future<Map<String, Object?>> _lire(String chemin) async {
     return {'erreur': '$e'};
   }
   final photo = PhotoRayonAr(id: 1, chemin: chemin, largeur: t.width.round(), hauteur: t.height.round());
-  final tuiles = photo.tuiles();
+  final tuiles = photo.tuiles(cote: 1280 ~/ echelle, recouvrement: 200 ~/ echelle);
   final total = Stopwatch()..start();
   final lues = List<Map<String, Object?>?>.filled(tuiles.length, null);
   var suivante = 0;
@@ -53,10 +56,13 @@ Future<Map<String, Object?>> _lire(String chemin) async {
     while (suivante < tuiles.length) {
       final i = suivante++, r = tuiles[i];
       final c = Stopwatch()..start();
-      final lignes = await _lecteur.lireTuile(chemin, r);
+      final lignes = await _lecteur.lireTuile(chemin, r, echelle: echelle);
+      final m = OcrArService.mesures.lastOrNull;
       lues[i] = {
         'zone': [r.left, r.top, r.right, r.bottom],
         'ms': c.elapsedMilliseconds,
+        'ouvrir': m?.ouvrir,
+        'lire': m?.lire,
         'lignes': [
           for (final l in lignes)
             {

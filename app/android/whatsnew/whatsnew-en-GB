@@ -1,5 +1,5 @@
-• AR Loupe (private trial): it reads as you walk, no need to stop at every shelf.
-• Far fewer duplicates, and two estates from the same appellation are no longer mixed up.
-• Both shelves on screen now show their names, not just the top one.
-• A price that is hard to read shows as "~£14" instead of a wrong exact price.
-• Bubbles no longer vanish for no reason, or take the name of the bottle next to them.
+• AR Loupe (private trial): the first names show up much sooner, and fewer bottles are missed.
+• The name printed on the price label gives a bubble without waiting for the AI, even offline.
+• It understands shops that hang their prices above the bottles: far fewer wrong prices.
+• Wines with no producer ("Primitivo Puglia") now get their bubble.
+• No more impossible vintages.

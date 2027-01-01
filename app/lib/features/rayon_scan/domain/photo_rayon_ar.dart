@@ -100,6 +100,16 @@ class PhotoRayonAr {
     return out..sort((a, b) => loin(a).compareTo(loin(b)));
   }
 
+  /// Le premier coup d'œil, lu à moitié de la finesse : deux morceaux au lieu de douze. Chacun coûte à certains
+  /// téléphones plus de deux secondes, quoi qu'il contienne. Vide si la photo est déjà petite.
+  List<Rect> survol() => !hauteDefinition || largeur < 2400
+      ? const []
+      : tuiles(cote: 2 * coteTuile, recouvrement: 2 * recouvrementTuile);
+
+  /// À moitié de la finesse, une étiquette se lit encore si la bouteille a cette largeur, en points de la photo. Mesuré :
+  /// à 205 et au-delà presque toutes, à 150 une sur trois.
+  static const double largeurDuSurvol = 170;
+
   static List<(int, int)> _bornes(int taille, int cote, int recouvrement) {
     if (taille <= cote * 1.25) return [(0, taille)];
     final n = ((taille - recouvrement) / (cote - recouvrement)).ceil();

@@ -42,7 +42,8 @@ import Vision
           result([])
           return
         }
-        lecteurDeTuiles.lire(chemin, CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)) { result($0) }
+        let echelle = args["echelle"] as? Double ?? 1
+        lecteurDeTuiles.lire(chemin, CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), echelle) { result($0) }
       }
     }
 
@@ -190,20 +191,41 @@ final class LecteurDeTuiles {
     }
   }
 
-  func lire(_ chemin: String, _ zone: CGRect, fini: @escaping ([[String: Any]]) -> Void) {
+  /// [echelle] : 0,5 lit la zone deux fois plus petite, pour un premier coup d'œil. Le premier élément rendu dit le temps
+  /// passé à ouvrir, puis à lire.
+  func lire(_ chemin: String, _ zone: CGRect, _ echelle: Double, fini: @escaping ([[String: Any]]) -> Void) {
     lecture.addOperation {
       let lignes = autoreleasepool { () -> [[String: Any]] in
+        let debut = DispatchTime.now()
         guard let image = self.ouvrir(chemin) else { return [] }
         let entiere = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         let cadre = CGRect(
           x: zone.minX * entiere.width, y: zone.minY * entiere.height,
           width: zone.width * entiere.width, height: zone.height * entiere.height
         ).integral.intersection(entiere)
-        guard !cadre.isEmpty, let tuile = image.cropping(to: cadre) else { return [] }
-        return Self.lignes(de: tuile, cadre: cadre, dans: entiere.size)
+        guard !cadre.isEmpty, let entier = image.cropping(to: cadre) else { return [] }
+        let tuile = echelle < 1 ? Self.reduire(entier, echelle) ?? entier : entier
+        let ouverte = DispatchTime.now()
+        let lues = Self.lignes(de: tuile, cadre: cadre, dans: entiere.size)
+        return [["mesure": [Self.ms(debut, ouverte), Self.ms(ouverte, DispatchTime.now())]]] + lues
       }
       DispatchQueue.main.async { fini(lignes) }
     }
+  }
+
+  private static func ms(_ a: DispatchTime, _ b: DispatchTime) -> Int {
+    Int((b.uptimeNanoseconds - a.uptimeNanoseconds) / 1_000_000)
+  }
+
+  private static func reduire(_ image: CGImage, _ echelle: Double) -> CGImage? {
+    let l = Int(Double(image.width) * echelle), h = Int(Double(image.height) * echelle)
+    guard l > 0, h > 0, let toile = CGContext(
+      data: nil, width: l, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else { return nil }
+    toile.interpolationQuality = .medium
+    toile.draw(image, in: CGRect(x: 0, y: 0, width: l, height: h))
+    return toile.makeImage()
   }
 
   private func ouvrir(_ chemin: String) -> CGImage? {

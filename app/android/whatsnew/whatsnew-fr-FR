@@ -1,5 +1,5 @@
-• Loupe AR (essais privés) : elle lit pendant que vous avancez, plus besoin de s'arrêter devant chaque étagère.
-• Bien moins de doublons, et deux maisons de la même appellation ne se confondent plus.
-• Les deux étagères à l'écran ont leurs noms, plus seulement celle du haut.
-• Un prix mal lu s'affiche « ~£14 » au lieu d'un faux prix exact.
-• Les bulles ne s'effacent plus à tort, et ne prennent plus le nom de la bouteille d'à côté.
+• Loupe AR (essais privés) : les premiers noms arrivent bien plus tôt, et moins de bouteilles sont oubliées.
+• Le nom imprimé sur l'étiquette de prix donne une bulle sans attendre l'IA, même sans réseau.
+• Elle comprend les magasins qui accrochent leurs prix au-dessus des bouteilles : bien moins de faux prix.
+• Les vins sans producteur (« Primitivo Puglia ») ont enfin leur bulle.
+• Plus de millésime impossible.

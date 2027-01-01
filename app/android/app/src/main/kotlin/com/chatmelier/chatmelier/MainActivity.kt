@@ -44,7 +44,8 @@ class MainActivity : FlutterActivity() {
                 } else if (chemin == null || zone.size != 4) {
                     result.success(emptyList<Map<String, Any>>())
                 } else {
-                    lecteurDeTuiles.lire(chemin, zone) { lignes -> runOnUiThread { result.success(lignes) } }
+                    val echelle = (call.argument<Double>("echelle") ?: 1.0).coerceIn(0.25, 1.0)
+                    lecteurDeTuiles.lire(chemin, zone, echelle) { lignes -> runOnUiThread { result.success(lignes) } }
                 }
             }
 

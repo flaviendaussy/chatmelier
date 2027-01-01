@@ -97,12 +97,21 @@ class Montant {
   static final RegExp _apresRemise = RegExp(r'(?:\b(?:s?a?ve|save\s?up\s?to|remise|économisez|economisez)|-|−)\s*$', caseSensitive: false);
   static final RegExp _apresAncien = RegExp(r'\b(?:was|avant|au lieu de|antes|prima)\s*$', caseSensitive: false);
   static final RegExp _apresLot = RegExp(r'\b(?:\d|two|three|deux|trois)\s*(?:for|pour|por|per)\s*$', caseSensitive: false);
+
+  /// « 1L = £6.65 », tel qu'il est vraiment lu : « 1L-£652 », « IL=£ 6.65 », « 1kg = ».
+  static final RegExp _apresUnLitre =
+      RegExp(r'(?:^|\s)[1IlT|]\s?(?:[lL]|kg|litre|[I|1](?=\s?[-=~:]))\s?[-=~:—–*]{0,2}\s*[£€$§EFCB]?\s*$');
+
+  /// Un prix tout seul sur sa ligne, sans symbole : « 4.99 ». C'est ainsi que l'écrivent Lidl et bien d'autres.
+  static final RegExp _nu = RegExp(r'^\W*(\d{1,3})\s?[.,]\s?(\d{2})\W*$');
+  static bool estNu(String ligne) => _nu.hasMatch(ligne) && !ligne.contains('%');
   static final RegExp _auLitre =
       RegExp(r'^\s*(?:/|\bper|\ble|\bau|\bpar|\bal)\s*(?:l\b|lt\b|lit|75\s*cl|70\s*cl|10\s*cl|100\s*ml)', caseSensitive: false);
 
   /// Tous les montants d'une ligne, de gauche à droite. [surLeRail] : deux décimales y sont un prix, même sans symbole.
   static List<Montant> dans(String ligne, {bool surLeRail = false}) {
-    final t = _daplomb(ligne);
+    // « .6,99 » : une poussière devant le prix.
+    final t = _daplomb(estNu(ligne) ? ligne.replaceFirstMapped(RegExp(r"^[.,:;'\s-]+"), (m) => ' ' * m[0]!.length) : ligne);
     final pris = List<bool>.filled(t.length + 1, false);
     final out = <Montant>[];
     void ajouter(RegExpMatch m, String entier, String centimes, String? symbole, bool net) {
@@ -114,7 +123,7 @@ class Montant {
         m.end,
         '$entier$centimes',
         net,
-        _auLitre.hasMatch(apres)
+        _auLitre.hasMatch(apres) || _apresUnLitre.hasMatch(avant)
             ? RoleDuMontant.auLitre
             : _apresRemise.hasMatch(avant)
                 ? RoleDuMontant.remise
@@ -227,7 +236,9 @@ class PrixDuRail {
         }
       }
     }
-    final avecSymbole = prix.where((p) => p.m.symbole).toList();
+    // « £9.99 » en petit, c'est ce qui reste du prix au litre quand la ligne est coupée : le grand « 4.99 » est le prix.
+    final haut = prix.fold(0.0, (h, p) => math.max(h, p.h));
+    final avecSymbole = prix.where((p) => p.m.symbole && p.h >= 0.6 * haut).toList();
     final v = _lePrix(avecSymbole.isEmpty ? prix : avecSymbole, niveau);
     if (v == null) return PrixDuRail(mention: pourcent ?? carte, lot: lot, devise: devise);
     // Un montant plus petit d'écriture, mais plus cher : l'ancien prix.

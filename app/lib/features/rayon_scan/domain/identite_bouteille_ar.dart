@@ -100,6 +100,9 @@ class IdentiteBouteilleAr {
   static bool estFiable(BouteilleEnRayon b) =>
       EmpreinteEtiquette.estIdentiteFiable(nom: b.vin.name, producteur: b.vin.producer);
 
+  /// Assez pour une bulle, pas pour la mémoire commune.
+  static bool estNommee(BouteilleEnRayon b) => EmpreinteEtiquette.estNomme(nom: b.vin.name, producteur: b.vin.producer);
+
   /// Le même vin répété côte à côte (les façades d'un supermarché) : la même étagère, et le même prix quand
   /// le nom est générique. Un « Malbec » à 8 £ en haut et un « Malbec » à 10 £ au milieu sont deux vins.
   static bool memeVinSurLaRangee(AncreBouteilleAr a, AncreBouteilleAr b, {required bool memeCapture}) {

@@ -14,6 +14,7 @@ import 'package:chatmelier/shared/services/fonctions_ia.dart' show LimiteIaAttei
 import 'package:chatmelier/shared/utils/message_derreur.dart' show ErreurDite;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/rayon_synthetique.dart' show VinDuFauxRayon;
 import '../../helpers/rayon_vivant.dart';
 
 const _v = RayonVivant.vin;
@@ -48,7 +49,7 @@ void main() {
   final appris = <BouteilleEnRayon>[];
   final evenements = <(String, Map<String, Object?>)>[];
 
-  void preparer([RayonVivant? r, Duration patience = const Duration(seconds: 4)]) {
+  void preparer([RayonVivant? r, Duration patience = const Duration(seconds: 4), bool unMorceauALaFois = false]) {
     rayon = r ?? RayonVivant(_etageres());
     arrets.clear();
     appris.clear();
@@ -63,6 +64,7 @@ void main() {
       surDevise: rayon.tracker.appliquerDeviseManquante,
       attentesReseauMs: const [200, 400],
       patienceTexte: patience,
+      unMorceauALaFois: unMorceauALaFois,
     )..surEvenement = (quoi, details, {jpeg, fichier}) => evenements.add((quoi, details));
     rayon.viser();
   }
@@ -80,7 +82,7 @@ void main() {
         photographier: m.photographier,
         imageDuViseur: m.imageDuViseur,
         lireTuile: lireTuile,
-        ranger: ranger,
+        ranger: (lignes, photo, _) async => (etiquettes: await ranger(lignes, photo), sens: null),
         reconnaitre: m.reconnaitre,
         reconnaitreSansReseau: m.reconnaitreSansReseau,
         corriger: m.corriger,
@@ -359,6 +361,204 @@ void main() {
       expect(rayon.tracker.marqueA(1, photo.versVue(const ui.Offset(0.49, 0.62)), 0.1), isNull);
       expect(lecteur.lit, isFalse, reason: 'aucune réponse attendue pour rien');
       toutesJustes();
+    });
+  });
+
+  group('Un premier coup d’œil, avant les détails', () {
+    /// Une vraie photo : assez fine pour être regardée deux fois. [cm] : ce qu'elle couvre.
+    RayonVivant grand(List<List<VinDuFauxRayon>> etageres, {double cm = 100}) =>
+        RayonVivant(etageres, largeur: 3072, hauteur: 4096, largeurCm: cm)..survolPerdSous = 20;
+    late int morceaux;
+    void compter() {
+      morceaux = 0;
+      final avant = rayon.dureeTexte;
+      rayon.dureeTexte = (t) {
+        morceaux++;
+        return avant(t);
+      };
+    }
+
+    Map<String, Object?> lue([int n = 0]) => [for (final (q, d) in evenements) if (q == 'lue') d][n];
+
+    test('de près, il suffit presque : trois morceaux relus au plus, et tout est juste', () async {
+      preparer(grand(_etageres()));
+      compter();
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(rayon.survols, 2);
+      expect(morceaux - rayon.survols, lessThanOrEqualTo(3));
+      expect(lue()['dePres'], isTrue);
+      expect(noms(), containsAll(['CATENA', 'CAMPO VIEJO', 'ROUVIERE', 'TELEGRAPHE']));
+      toutesJustes();
+      final prix = {for (final a in rayon.tracker.ancres) a.bouteille.vin.producer: a.bouteille.vin.bottlePrice};
+      expect((prix['Catena'], prix['Rouviere'], prix['Telegraphe']), (13.0, 24.0, 52.0));
+    });
+
+    test('les étiquettes entières du premier morceau n’attendent pas le second', () async {
+      preparer(grand(_etageres()));
+      rayon.connus = {for (final e in rayon.etageres) for (final v in e) v.etiquette.first};
+      var n = 0;
+      rayon.dureeTexte = (_) => Duration(milliseconds: ++n == 2 ? 1200 : 5);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 600);
+      expect(n, 2, reason: 'le second morceau n’est pas encore lu');
+      final tot = noms();
+      expect(tot, isNotEmpty);
+      toutesJustes();
+      await rayon.laisserLire(lecteur);
+      expect(noms(), containsAll({...tot, 'CATENA', 'CAMPO VIEJO', 'ROUVIERE', 'TELEGRAPHE'}));
+      toutesJustes();
+    });
+
+    test('un téléphone qui ne lit qu’un morceau à la fois : aucun détail ne part d’avance', () async {
+      for (final un in [false, true]) {
+        preparer(grand(_etageres(), cm: 170), const Duration(seconds: 4), un);
+        final depuis = Stopwatch()..start();
+        var fin = 0, enAvance = 0;
+        rayon.dureeTexte = (t) {
+          // Un morceau de détail ne couvre que la moitié de la photo.
+          if (t.width < 0.6 && depuis.elapsedMilliseconds < fin) enAvance++;
+          fin = depuis.elapsedMilliseconds + 15;
+          return const Duration(milliseconds: 15);
+        };
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+        expect(enAvance, un ? 0 : greaterThan(3));
+        toutesJustes();
+      }
+    });
+
+    test('une bouteille dont on n’a lu qu’un mot est relue de près ; un vin déjà su ne l’est plus', () async {
+      // Le premier coup d'œil n'y voit que la première ligne de chaque étiquette.
+      preparer(grand([
+        [_v(['CATENA', 'HIGH MOUNTAIN VINES'], prix: '£13.00', facings: 3), _v(['ROUVIERE', 'BANDOL'], prix: '£24.00', facings: 3)],
+        [_v(['GAJA', 'CA MARCANDA'], facings: 5), _v(['HUGEL', 'GENTIL ALSACE'], facings: 5)],
+      ])
+        ..survolPerdSous = 24);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(noms(), containsAll(['CATENA', 'ROUVIERE', 'GAJA', 'HUGEL']));
+      toutesJustes();
+
+      // La même vue, deux fois de plus : ceux qui n'ont pas de prix ne sont pas relus sans fin.
+      compter();
+      for (var i = 0; i < 4; i++) {
+        rayon.viser(1500);
+        await lecteur.photographier(manuelle: true);
+        await rayon.laisserLire(lecteur);
+      }
+      final avant = morceaux;
+      rayon.viser(1500);
+      await lecteur.photographier(manuelle: true);
+      await rayon.laisserLire(lecteur);
+      expect(morceaux - avant, 2, reason: 'le premier coup d’œil, et rien de plus');
+    });
+
+    test('de loin, tout est relu ; la photo suivante ne perd pas de temps à un premier coup d’œil', () async {
+      preparer(grand(_etageres(), cm: 170));
+      compter();
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(lue()['dePres'], isFalse);
+      expect(rayon.survols, 2);
+      expect(morceaux - rayon.survols, greaterThan(6));
+      toutesJustes();
+
+      rayon.glisser(40);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(rayon.survols, 2);
+      toutesJustes();
+    });
+
+    test('un mot que le bord d’un morceau coupe ne remplace pas le mot entier', () async {
+      // « PENFOLDS » est à cheval sur le bord d'un morceau : relu, il n'en reste que « PENF ».
+      preparer(grand([
+        [_v(['GAJA', 'CA MARCANDA'], prix: '£43.99', facings: 2), _v(['PENFOLDS', 'KOONUNGA HILL'], facings: 2), _v(['MIRAVAL', 'STUDIO ROSE'], facings: 2)],
+        [_v(['HUGEL', 'GENTIL ALSACE'], facings: 3), _v(['LAROCHE', 'CHABLIS PREMIER CRU'], facings: 3), _v(['ANTINORI', 'PEPPOLI CHIANTI'], facings: 3)],
+        [_v(['BROCARD', 'CHABLIS SAINTE CLAIRE']), _v(['GUIGAL', 'COTES DU RHONE']), _v(['CATENA', 'HIGH MOUNTAIN VINES'])],
+      ]));
+      for (var glisse = 0; glisse < 40; glisse += 5) {
+        rayon.glisser(glisse);
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+      }
+      toutesJustes();
+      final debuts = [for (final e in rayon.etageres) for (final v in e) v.etiquette.first];
+      for (final t in rayon.textesDemandes.expand((t) => t)) {
+        expect(debuts.any(t.startsWith), isTrue, reason: '« $t » n’est le début d’aucune étiquette entière');
+      }
+    });
+
+    test('trop lent même pour cela : l’IA regarde la photo sans l’attendre', () async {
+      preparer(grand(_etageres()), const Duration(milliseconds: 100));
+      rayon.dureeTexte = (_) => const Duration(milliseconds: 900);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(rayon.planchesDemandees, isNotEmpty);
+      expect(noms(), isNotEmpty);
+      toutesJustes();
+    });
+  });
+
+  group('Un rayon où le texte ne nomme presque personne', () {
+    test('les photos suivantes partent tout de suite en images', () async {
+      const maisons = [
+        'TRIVENTO', 'CATENA', 'CAMPO VIEJO', 'BAROSSA INK', 'GAJA', 'MIRAVAL', 'HUGEL', 'PALACIOS', 'LAROCHE', 'ANTINORI',
+        'CASILLERO', 'ROUVIERE', 'PORTA SEIS', 'PENFOLDS', 'JADOT', 'DROUHIN', 'RUFFINO', 'TRIMBACH', 'OVERNOY', 'MARQUES',
+      ];
+      preparer(RayonVivant([
+        [for (final (i, m) in maisons.indexed) _v([m, 'VENTOUX', 'TERRASSES'], prix: '£${8 + i}.50')],
+      ]));
+      rayon.lisiblesParTexte = {};
+      for (final ou in [0, 25]) {
+        rayon.glisser(ou);
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+      }
+      final textes = rayon.textesDemandes.expand((t) => t).length;
+      expect(textes, greaterThanOrEqualTo(10));
+      final images = rayon.planchesDemandees.length;
+      rayon.glisser(65);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(rayon.planchesDemandees.length, greaterThan(images));
+      expect(rayon.textesDemandes.expand((t) => t).length, textes);
+      toutesJustes();
+    });
+  });
+
+  group('Le nom que le magasin a imprimé', () {
+    List<List<VinDuFauxRayon>> sansMaison() => [
+          [
+            _v(['PORTA SEIS', 'LISBOA'], prix: '£10.00', facings: 3),
+            _v(['CORTE AURELIO', 'NERO D AVOLA'], rail: ["Nero d'Avola Sicilia"], prix: '£5.99', facings: 2),
+            _v(['ROUVIERE', 'BANDOL', '2019'], prix: '£24.00'),
+          ],
+        ];
+
+    test('donne une bulle sans attendre l’IA, qui la complète ensuite', () async {
+      preparer(RayonVivant(sansMaison()));
+      final reponse = Completer<void>();
+      rayon.avantReponse = (_) => reponse.future;
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 1500);
+      final avant = rayon.tracker.ancres.single.bouteille.vin;
+      expect((avant.name, avant.producer, avant.bottlePrice), ("Nero d'Avola Sicilia", '', 5.99));
+
+      reponse.complete();
+      await rayon.laisserLire(lecteur);
+      expect(noms(), {'PORTA SEIS', 'CORTE AURELIO', 'ROUVIERE'});
+      toutesJustes();
+    });
+
+    test('reste quand il n’y a pas de réseau, et ne se retient pas', () async {
+      preparer(RayonVivant(sansMaison()));
+      rayon.avantReponse = (_) => throw const SocketException('hors ligne');
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 3000);
+      expect(rayon.tracker.ancres.map((a) => a.bouteille.vin.name), contains("Nero d'Avola Sicilia"));
+      expect(appris, isEmpty);
     });
   });
 

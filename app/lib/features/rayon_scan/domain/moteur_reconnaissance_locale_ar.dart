@@ -6,6 +6,8 @@ import '../../../shared/utils/sans_accents.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../cellar/domain/vins_connus/vins_connus.dart';
+import '../../cellar/domain/wine.dart';
+import '../../sommelier/domain/profil_du_vin_de_cave.dart';
 import '../../terroir/domain/carnet_terroir_resolver.dart';
 import '../../terroir/domain/fiche_terroir_models.dart';
 import '../../terroir/domain/fiches_cuvees_resolver.dart';
@@ -15,6 +17,7 @@ import '../data/ocr_ar_service.dart';
 import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
 import 'identite_bouteille_ar.dart';
+import 'nom_du_rail.dart';
 import 'nom_sur_etiquette.dart';
 import 'prix_de_rail.dart';
 import 'rayon_scanne.dart';
@@ -32,6 +35,9 @@ class ColonneOcrBouteille {
   final String? couleurIndice;
   final PrixDuRail prix;
 
+  /// Le nom que le magasin a imprimé sur l'étiquette de prix.
+  final NomDuRail? duRail;
+
   const ColonneOcrBouteille({
     required this.boite,
     required this.lignes,
@@ -40,6 +46,7 @@ class ColonneOcrBouteille {
     this.millesime,
     this.couleurIndice,
     this.prix = const PrixDuRail(),
+    this.duRail,
   });
 }
 
@@ -210,12 +217,14 @@ class MoteurReconnaissanceLocaleAr {
     };
   }
 
-  static int? _extraireMillesime(String texte, {int minAnnee = 1950}) {
+  /// [jusqua] : on ne vend pas encore le vin de l'an prochain, et « 2029 » est un « 2023 » mal lu.
+  static int? _extraireMillesime(String texte, {int minAnnee = 1950, int? jusqua}) {
+    final derniere = jusqua ?? DateTime.now().year;
     final matches = _regexMillesime.allMatches(texte);
     final trouves = <int>{};
     for (final m in matches) {
       final an = int.tryParse(m.group(1) ?? '');
-      if (an != null && an >= minAnnee && an <= 2029) {
+      if (an != null && an >= minAnnee && an <= derniere) {
         trouves.add(an);
       }
     }
@@ -283,7 +292,9 @@ class MoteurReconnaissanceLocaleAr {
   }) {
     final texte = [for (final l in lignes) l.texte].join(' ');
     // Le nom imprimé sur le rail complète l'étiquette, sans les prix ni les mots de promotion.
-    final rail = autreVin ? '' : _sansPromo([for (final l in lignesPrix) PrixDuRail.sansMontants(l.texte)].join(' '));
+    final rail = autreVin
+        ? ''
+        : _sansPromo([for (final l in NomDuRail.lignesDuNom(lignesPrix)) PrixDuRail.sansMontants(l.texte)].join(' '));
     final p = prix ?? PrixDuRail.lire([for (final l in lignesPrix) (texte: l.texte, hauteur: l.hauteur)]);
     return ColonneOcrBouteille(
       boite: boite,
@@ -293,6 +304,7 @@ class MoteurReconnaissanceLocaleAr {
       millesime: _extraireMillesime(texte) ?? _extraireMillesime(rail),
       couleurIndice: NomSurEtiquette('$texte $rail').couleur,
       prix: autreVin ? p.douteux : p,
+      duRail: autreVin || lignesPrix.isEmpty ? null : NomDuRail(lignesPrix, etiquette: texte),
     );
   }
 
@@ -555,7 +567,6 @@ class MoteurReconnaissanceLocaleAr {
     // 2. Correction du millésime si l'OCR a lu une année unique nette différente (ou si Gemini a halluciné 1961…).
     if (millesimeOcr != null &&
         millesimeOcr >= 1980 &&
-        millesimeOcr <= 2029 &&
         majVin.vintage != millesimeOcr) {
       majVin = majVin.copyWith(vintage: millesimeOcr);
       change = true;
@@ -622,11 +633,57 @@ class MoteurReconnaissanceLocaleAr {
   }
 
   /// Un vin donné par le serveur ou l'IA d'après le seul texte : ce texte le dit-il vraiment ?
-  static bool texteConfirme(ColonneOcrBouteille col, {required String nom, String? producteur, String? couleur}) =>
-      EmpreinteEtiquette.estIdentiteFiable(nom: nom, producteur: producteur) &&
-      NomSurEtiquette(col.texte, lignes: col.lignesEtiquette, motConnu: _connu)
-              .preuve(VinAChercher(nom: nom, producteur: producteur, couleur: couleur)) !=
-          null;
+  static bool texteConfirme(ColonneOcrBouteille col, {required String nom, String? producteur, String? couleur}) {
+    if (!EmpreinteEtiquette.estNomme(nom: nom, producteur: producteur)) return false;
+    final e = NomSurEtiquette(col.texte, lignes: col.lignesEtiquette, motConnu: _connu);
+    final v = VinAChercher(nom: nom, producteur: producteur, couleur: couleur);
+    return EmpreinteEtiquette.estIdentiteFiable(nom: nom, producteur: producteur) && e.preuve(v) != null || e.nommeSansMaison(v);
+  }
+
+  /// Le nom et le prix que le magasin a imprimés, avec le goût qu'a d'ordinaire un tel vin : de quoi montrer une bulle
+  /// tout de suite, avant l'IA ou sans elle. `null` si l'étiquette de prix ne nomme rien de sûr.
+  static BouteilleEnRayon? depuisLeRail(ColonneOcrBouteille col) {
+    final r = col.duRail;
+    final couleur = r?.couleur ?? col.couleurIndice;
+    if (r == null || r.nom.isEmpty || couleur == null) return null;
+    final lieu = CarnetTerroirResolver.trouverFiche(nom: r.nom);
+    final cepages = [for (final c in r.mots.cepages) MotsDuVin.nomDuCepage(c)];
+    final b = _bouteille(
+      col,
+      _CorrespondanceLocale(
+        nom: r.nom,
+        producteur: '',
+        millesime: col.millesime,
+        typeVin: couleur,
+        appellation: lieu?.nomOfficiel,
+        region: lieu?.region,
+        pays: r.pays ?? lieu?.pays,
+        cepages: cepages,
+        niveau: 3,
+      ),
+    )!;
+    final profil = ProfilDuVinDeCave.estimer(Wine(
+      id: b.vin.id,
+      name: r.nom,
+      type: couleur,
+      country: r.pays ?? lieu?.pays ?? '',
+      region: lieu?.region ?? '',
+      appellation: lieu?.nomOfficiel,
+      grapes: [for (final c in cepages) Grape(name: c)],
+    ));
+    return b.copyWith(
+      vin: b.vin.copyWith(
+        metrics: MenuWineRadarMetrics(
+          tannins: couleur == 'red' ? profil.tannin : 0,
+          acidity: profil.acidity,
+          body: profil.body,
+          fruit: profil.fruit,
+          oak: profil.oak,
+          minerality: profil.minerality,
+        ),
+      ),
+    );
+  }
 
   /// Une réponse donnée d'après l'image, que l'étiquette lue par le téléphone contredit franchement.
   static bool texteDement(ColonneOcrBouteille col, {required String nom, String? producteur}) =>

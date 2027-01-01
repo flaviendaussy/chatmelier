@@ -403,10 +403,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     String langue() => mounted ? Localizations.localeOf(context).languageCode : 'fr';
     return LecteurRayonAr(
       tracker: _trackerAr,
+      unMorceauALaFois: defaultTargetPlatform == TargetPlatform.android,
       moyens: MoyensDeLecture(
         photographier: () async => await _appareilAr?.photographier(),
         imageDuViseur: _imageDuViseurAr,
         lireTuile: (chemin, tuile) => ref.read(ocrArServiceProvider).lireTuile(chemin, tuile),
+        survoler: (chemin, tuile) => ref.read(ocrArServiceProvider).lireTuile(chemin, tuile, echelle: 0.5),
         reconnaitre: (c) => MoteurReconnaissanceLocaleAr.reconnaitreColonne(
           c,
           contexteCave: cave(),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
@@ -193,6 +194,151 @@ void main() {
     });
   });
 
+  group('Un magasin qui accroche ses prix au-dessus des bouteilles', () {
+    // Une seule étiquette par rangée, deux fois plus large qu'une bouteille, pendue à l'étagère supérieure. Sous la
+    // dernière rangée, celles de vins qu'on ne voit pas.
+    const rangees = [
+      [('CORTE AURELIO', 'NERO D AVOLA', "Nero d'Avola Sicilia", '5.99'), ('VILLA ROSSA', 'PRIMITIVO', 'Primitivo Puglia', '6.59')],
+      [('BONOT', 'PINOT NOIR', 'Pinot Noir France', '5.49'), ('CIMAROSA', 'MERLOT', 'Merlot Chile', '4.99')],
+      [('CEPA LEBREL', 'RIOJA', 'Rioja Crianza', '5.79'), ('SPIOY', 'PINOTAGE', 'Pinotage', '4.09')],
+    ];
+    FauxRayon rayon({double hautDuNom = 0.9}) {
+      final r = FauxRayon([
+        for (final e in rangees) [for (final v in e) _v([v.$1, v.$2], const [], n: 4)],
+      ]);
+      void rail(int etagere, int i, String nom, String prix) {
+        final x = 5.0 + i * (4 * 8.2 + 0.6) + 12.3, y = 32.0 + (etagere - 1) * 40 + 1.2;
+        r.ecrire(nom, x - 4, y, hautDuNom, w: 9);
+        r.ecrire('75cl 1L = £9.99', x - 4, y + 1.3, 0.5, w: 5);
+        r.ecrire(prix, x + 5, y + 0.6, 1.8, w: 4.5);
+      }
+
+      for (final (e, l) in rangees.indexed) {
+        for (final (i, v) in l.indexed) {
+          if (e > 0) rail(e, i, v.$3, v.$4);
+        }
+      }
+      rail(3, 0, 'Chardonnay Australia', '3.99');
+      rail(3, 1, 'Malbec Argentina', '7.99');
+      return r;
+    }
+
+    String? prixDe(List<EtiquetteVue> vues, String nom) {
+      final v = vues.where((v) => v.texte.startsWith(nom));
+      expect(v, hasLength(1), reason: '$nom parmi ${[for (final x in vues) x.texte]}');
+      return v.single.cadrePrix == null ? null : v.single.textePrix;
+    }
+
+    test('les noms, écrits des deux côtés, disent lequel est le sien', () {
+      final r = rayon();
+      final (:etiquettes, :sens) = AgencementRayon.lire(r.lignes, r.photo);
+      expect(sens, SensDesPrix.dessus);
+      for (final v in rangees.skip(1).expand((l) => l)) {
+        expect(prixDe(etiquettes, v.$1), allOf(contains(v.$3), contains(v.$4)), reason: v.$1);
+      }
+      for (final v in etiquettes.where((v) => v.cadrePrix != null)) {
+        expect(v.textePrix, isNot(anyOf(contains('3.99'), contains('7.99'))), reason: v.texte);
+      }
+    });
+
+    test('un nom écrit presque aussi gros que le prix reste celui de l’étiquette de prix', () {
+      for (final h in [0.5, 0.9, 1.1]) {
+        final r = rayon(hautDuNom: h);
+        final (:etiquettes, :sens) = AgencementRayon.lire(r.lignes, r.photo);
+        expect(sens, SensDesPrix.dessus, reason: '$h cm');
+        expect(etiquettes, hasLength(6), reason: '$h cm : ${[for (final v in etiquettes) v.texte]}');
+      }
+    });
+
+    test('un prix dont plusieurs morceaux n’ont vu que la fin est celui qu’un autre a vu entier', () {
+      final r = rayon();
+      final entier = r.lignes.singleWhere((l) => l.texte == '5.49'), large = (entier.xmax - entier.xmin) * 0.7;
+      LigneOcrAr lu(String t, double xmin) => LigneOcrAr(texte: t, ymin: entier.ymin, ymax: entier.ymax, xmin: xmin, xmax: entier.xmax);
+      r.lignes
+        ..remove(entier)
+        ..addAll([lu('15.49', entier.xmin), lu('5.49', entier.xmax - large), lu('5.49', entier.xmax - large)]);
+      final vues = AgencementRayon.lire(r.lignes, r.photo).etiquettes;
+      expect(vues.singleWhere((v) => v.texte.startsWith('BONOT')).prix?.prix, 15.49);
+    });
+
+    test('le bandeau « Red Wine », même mal lu, n’est pas une ligne de la bouteille au-dessus', () {
+      final r = rayon();
+      for (final (e, t) in const ['Red Wine', 'Red WVine', 'Rosé Wine'].indexed) {
+        // Juste au-dessus des prix, sous la première bouteille de chaque rangée.
+        r.ecrire(t, 9.1, 32.0 + e * 40 - 2.8, 1.3, w: 7);
+      }
+      final vues = AgencementRayon.lire(r.lignes, r.photo).etiquettes;
+      expect(vues, hasLength(6));
+      for (final v in vues) {
+        expect(v.texte, isNot(contains('ine')), reason: 'le bandeau s’est collé à l’étiquette');
+      }
+    });
+
+    test('un nom d’un seul mot, à la hauteur des étiquettes : la bulle reste sur lui', () {
+      final r = rayon();
+      final merlot = [for (final l in r.lignes) if (l.texte == 'MERLOT') l];
+      r.lignes.removeWhere((l) => l.texte == 'CIMAROSA');
+      final v = AgencementRayon.lire(r.lignes, r.photo).etiquettes.singleWhere((v) => v.texte.startsWith('MERLOT'));
+      expect(merlot.any((l) => (l.centreY - v.cadre.center.dy).abs() < 0.01), isTrue, reason: '${v.cadre}');
+    });
+
+    test('des panneaux au mur, bien plus grands : ils nomment la rangée du haut, et rien n’y est une fiche', () {
+      final r = rayon();
+      // Accrochés derrière les bouteilles du haut, leur prix s'arrête à leurs goulots.
+      for (final (i, v) in rangees.first.indexed) {
+        final x = 5.0 + i * (4 * 8.2 + 0.6) + 8;
+        r
+          ..ecrire(v.$3, x, 2, 1.6, w: 12)
+          ..ecrire(v.$4, x + 3, 8, 3.6, w: 8);
+      }
+      final vues = AgencementRayon.lire(r.lignes, r.photo).etiquettes;
+      expect(vues, hasLength(6));
+      for (final v in rangees.expand((l) => l)) {
+        expect(prixDe(vues, v.$1), allOf(contains(v.$3), contains(v.$4)), reason: v.$1);
+      }
+    });
+
+    test('la même étiquette lue de travers deux fois : une seule bulle ; deux cuvées d’une maison : deux', () {
+      for (final (gauche, droite, n) in const [
+        (['SAUVIGNON BLANC BLUSH', 'coLCHAGUA coSTA ZUL'], ['SAUVIGNON BANC BLUSH', 'oAGUA COSTA'], 6),
+        (['CEPA LEBREL', 'CRIANZA'], ['CEPA LEBREL', 'RESERVA'], 7),
+      ]) {
+        final r = rayon();
+        final bonot = [for (final l in r.lignes) if (l.texte == 'BONOT') l]..sort((a, b) => a.xmin.compareTo(b.xmin));
+        final pinot = [for (final l in r.lignes) if (l.texte == 'PINOT NOIR') l]..sort((a, b) => a.xmin.compareTo(b.xmin));
+        LigneOcrAr dire(LigneOcrAr l, String t) => LigneOcrAr(texte: t, ymin: l.ymin, xmin: l.xmin, ymax: l.ymax, xmax: l.xmax);
+        r.lignes.removeWhere((l) => bonot.contains(l) || pinot.contains(l));
+        for (final (i, t) in [gauche, gauche, droite, droite].indexed) {
+          r.lignes.addAll([dire(bonot[i], t[0]), dire(pinot[i], t[1])]);
+        }
+        final vues = AgencementRayon.lire(r.lignes, r.photo, sens: SensDesPrix.dessus).etiquettes;
+        expect(vues, hasLength(n), reason: '${[for (final v in vues) (v.texte, v.nbFacings)]}');
+      }
+    });
+
+    test('sans aucun nom en commun, pas de prix : une étiquette pour toute une rangée peut être celle du voisin', () {
+      final r = rayon();
+      r.lignes.removeWhere((l) => rangees.expand((e) => e).any((v) => l.texte == v.$3));
+      for (final v in AgencementRayon.lire(r.lignes, r.photo, sens: SensDesPrix.dessus).etiquettes) {
+        expect(v.cadrePrix, isNull, reason: v.texte);
+      }
+    });
+
+    test('une photo qui ne dit pas le sens suit celles d’avant', () {
+      // Le prix sous chaque bouteille est celui de la rangée d'en dessous, et il n'y a pas de nom.
+      const prix = [['£5.49', '£4.99'], ['£5.79', '£4.09'], ['£3.99', '£7.99']];
+      final r = FauxRayon([
+        for (final (e, l) in rangees.indexed) [for (final (i, v) in l.indexed) _v([v.$1, v.$2], ['75cl', prix[e][i]], n: 4)],
+      ]);
+      final seule = AgencementRayon.lire(r.lignes, r.photo);
+      expect(seule.sens, isNull);
+      expect(prixDe(seule.etiquettes, 'BONOT'), contains('5.79'));
+      final suivante = AgencementRayon.lire(r.lignes, r.photo, sens: SensDesPrix.dessus).etiquettes;
+      expect(prixDe(suivante, 'BONOT'), contains('5.49'));
+      expect(prixDe(suivante, 'SPIOY'), contains('4.09'));
+    });
+  });
+
   test('une étiquette de prix pas lue : ses bouteilles restent sans prix, même une longue rangée', () {
     for (var n = 1; n <= 5; n++) {
       final rayon = FauxRayon([
@@ -220,6 +366,22 @@ void main() {
       expect(vues, hasLength(noms.length));
       expect(vues.first.bouteille.width, closeTo(0.08, 0.013));
     }
+  });
+
+  test('« 27.99 » coupé par le bord de la photo ne devient pas « 7.99 »', () {
+    final r = FauxRayon([
+      [_v(['PORTA SEIS', 'LISBOA'], ['27.99'], n: 3), _v(['CATENA', 'HIGH MOUNTAIN VINES'], ['£13.00'], n: 3)],
+      [_v(['ROUVIERE', 'BANDOL'], ['£24.00'], n: 3), _v(['GUIGAL', 'COTES DU RHONE'], ['£12.50'], n: 3)],
+    ]);
+    final bord = r.lignes.firstWhere((l) => l.texte == '27.99');
+    final d = bord.xmin + 0.2 * (bord.xmax - bord.xmin);
+    final lignes = [
+      for (final l in r.lignes)
+        if (l.xmax - d > 0.01)
+          LigneOcrAr(texte: l == bord ? '7.99' : l.texte, ymin: l.ymin, ymax: l.ymax, xmin: math.max(0, l.xmin - d), xmax: l.xmax - d),
+    ];
+    final vues = AgencementRayon.lire(lignes, r.photo).etiquettes;
+    expect([for (final v in vues) v.prix?.prix], allOf(isNot(contains(7.99)), containsAll([13.0, 12.5])));
   });
 
   test('un nom court : on montre quand même toute l’étiquette, sans rien d’écrit chez la voisine', () {

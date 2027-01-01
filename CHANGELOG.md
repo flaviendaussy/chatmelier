@@ -2,6 +2,31 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.44.0+138] — 2027-01-01 — Loupe AR : les premiers noms bien plus tôt
+
+### 🍷 Ce qui change pour vous
+- **Les premiers noms arrivent bien plus tôt** (essais privés) : certains téléphones mettaient vingt à trente secondes à lire une photo. La Loupe y jette maintenant un premier coup d'œil, et ne relit de près que ce qui manque.
+- **Une bulle sans attendre l'IA** : quand le magasin imprime le nom du vin sur l'étiquette de prix (« Nero d'Avola Sicilia »), la Loupe le montre tout de suite, avec son prix et son goût habituel, même sans réseau. L'IA ajoute ensuite la maison.
+- **Les magasins qui accrochent leurs prix au-dessus des bouteilles** : la Loupe le comprend d'après les noms, et ne donne plus à un vin le prix de celui d'en dessous. Une seule grande étiquette pour toute une rangée, un prix sans « £ » ni « € » : elle les lit aussi.
+- **Les vins sans maison** (« Primitivo Puglia », « Merlot Chile ») ont leur bulle : ils étaient refusés.
+- **Bien moins d'erreurs dans ces magasins-là** : un nom écrit gros sur l'étiquette de prix, un bandeau « Red Wine », un panneau accroché au mur ou un prix coupé par le bord de la photo ne donnent plus de fausse bouteille ni de faux prix. Le petit prix au litre ne passe plus pour le prix.
+- **Des bouteilles jamais lues** : celles dont la Loupe ne voyait qu'un mot restaient sans bulle, quel que soit le nombre de photos. Elle les relit maintenant de près.
+- **Plus d'année impossible** : « 202 » ou un millésime de l'an prochain ne s'affichent plus, et « Spicy » n'est plus pris pour un producteur.
+
+### 🔧 Sous le capot
+- **D'où ça vient** : deux vraies séances dans un supermarché. Lire une photo de près demandait douze morceaux, et chacun coûte 1,2 à 2 secondes à un Pixel 7, quoi qu'il contienne. Ouvrir la photo, lui, ne coûte presque rien.
+- **Un morceau à la fois sur Android** (`unMorceauALaFois`) : ML Kit n'en lit qu'un, même si on lui en donne deux, et le second retenait la photo suivante. Seul le premier coup d'œil part d'avance ; de près, ses étiquettes entières s'affichent dès sa première moitié.
+- **Le premier coup d'œil** (`PhotoRayonAr.survol`, `_Lecture`) : deux morceaux à moitié de la finesse. Si une bouteille fait au moins 170 points de large, il suffit, et trois morceaux au plus sont relus, là où il manque le plus de prix et de noms ; une nouvelle photo les annule. De loin, tout est relu comme avant, et la photo suivante saute ce premier coup d'œil. Un mot coupé par le bord d'un morceau relu ne remplace pas le mot entier. Android et iPhone (`lireTuile`, `echelle`).
+- **Que relire de près** (`_aRelire`) : aussi les mots seuls, qu'aucune étiquette n'explique ; plus les vins déjà nommés avec leur prix, et deux fois au plus ceux qui n'en ont pas.
+- **Le rangement des prix accrochés au-dessus** (`AgencementRayon`) : le nom peut faire jusqu'aux deux tiers de la hauteur du prix (mesuré : 0,62 au plus) ; panneaux au mur (`_Etagere.auMur`) ; bandeaux mal lus (« Red WVine ») ; voisines lues de travers réunies par leur allure (`ressembleALOeil`) ; une bulle reste sur le mot lu.
+- **Un prix** (`PrixDuRail`, `_moitieDePrix`) : un « £ » écrit petit ne passe plus devant un grand prix nu, et « 7.99 » au bord de la photo n'est plus cru s'il peut être la fin de « 27.99 ».
+- **Le nom imprimé par le magasin** (`NomDuRail`) : sans le pays, la contenance, le goût ni les prix ; un mot inconnu doit aussi être sur la bouteille. Une telle bulle est provisoire.
+- **Le sens des prix** (`SensDesPrix`) : les noms écrits des deux côtés le disent, et les photos suivantes s'en souviennent jusqu'au changement de rayon. Une étiquette pour toute une rangée n'est donnée qu'aux bouteilles qui portent son nom.
+- **Un vin sans maison se montre mais ne se retient pas** (`EmpreinteEtiquette.estNomme`) : « Merlot USA » en mémoire passerait ailleurs pour un autre.
+- **Quand le texte ne nomme presque personne** (moins d'une étiquette sur quatre, après dix), les suivantes partent directement en images.
+- **« Rec »** dit ce que coûte chaque morceau à ce téléphone (`mesures`).
+- **Essais** : trente-cinq de plus. Le singe connaît le premier coup d'œil (`SURVOL=20`) et les prix accrochés au-dessus (`LARGES=1`), vérifie les prix, et peut ne faire que ranger (`RANGER=1`, 200 rayons en dix secondes). Sur ce genre de rayon, il est passé de 47 bulles mal placées et 21 prix faux sur 120 rayons à quelques-unes.
+
 ## [v1.43.0+137] — 2027-01-01 — Loupe AR : lire en marchant, et des prix auxquels se fier
 
 ### 🍷 Ce qui change pour vous

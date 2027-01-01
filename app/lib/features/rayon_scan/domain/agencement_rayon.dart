@@ -17,7 +17,7 @@ class EtiquetteVue {
   final Rect cadre;
   final List<LigneOcrAr> lignes;
 
-  /// L'étiquette de prix du rail, en dessous. Elle porte souvent le nom complet du vin, imprimé net.
+  /// L'étiquette de prix du rail, d'ordinaire en dessous. Elle porte souvent le nom complet du vin, imprimé net.
   final Rect? cadrePrix;
   final List<LigneOcrAr> lignesPrix;
 
@@ -58,7 +58,8 @@ class EtiquetteVue {
     // Le téléphone n'a parfois lu que le bas de l'étiquette : la maison est écrite au-dessus.
     final haut = math.min(cadre.top - 0.3 * h, cadre.bottom - 1.1 * h);
     final bas = math.max(cadre.bottom + a * k, cadre.top + h);
-    final prix = cadrePrix;
+    // Un prix accroché au-dessus est loin de l'étiquette : tout le goulot serait entre les deux.
+    final prix = cadrePrix != null && cadrePrix!.top > cadre.center.dy ? cadrePrix : null;
     final r = Rect.fromLTRB(
       math.min(cadre.left - a, b.left - 0.07 * b.width),
       haut,
@@ -69,6 +70,15 @@ class EtiquetteVue {
         .intersect(const Rect.fromLTRB(0, 0, 1, 1));
   }
 }
+
+/// Où un magasin accroche-t-il ses étiquettes de prix ?
+///
+/// Presque partout sous la bouteille. Chez Lidl, au-dessus : elles pendent de l'étagère supérieure, et celle qu'on lit
+/// sous une bouteille est celle du vin d'en bas. Rien ne le dit que les noms, écrits des deux côtés.
+enum SensDesPrix { dessous, dessus }
+
+/// Les étiquettes d'une photo, et où ce magasin accroche ses prix si elle le dit.
+typedef RayonRange = ({List<EtiquetteVue> etiquettes, SensDesPrix? sens});
 
 /// Range le texte lu sur une photo de rayon : quelles lignes forment une étiquette, quel prix va sous quelle bouteille.
 ///
@@ -156,7 +166,14 @@ class AgencementRayon {
   // ── Ranger ────────────────────────────────────────────────────────────────────
 
   /// Les étiquettes de la photo, de haut en bas puis de gauche à droite.
-  static List<EtiquetteVue> ranger(List<LigneOcrAr> brutes, PhotoRayonAr photo) {
+  static List<EtiquetteVue> ranger(List<LigneOcrAr> brutes, PhotoRayonAr photo) => lire(brutes, photo).etiquettes;
+
+  /// Les mêmes, et où ce magasin accroche ses prix si la photo le dit. [sens] : ce qu'ont dit les photos d'avant.
+  static RayonRange lire(
+    List<LigneOcrAr> brutes,
+    PhotoRayonAr photo, {
+    SensDesPrix? sens,
+  }) {
     // Tout se mesure en largeurs de photo, pour que les distances valent la même chose dans les deux sens.
     final k = photo.hauteur / photo.largeur;
     final morceaux = [
@@ -169,16 +186,17 @@ class AgencementRayon {
       for (final l in fusionnerTuiles(morceaux))
         if (_L(l, k) case final x when !_estUnDecor(x)) x,
     ];
-    if (toutes.isEmpty) return const [];
+    if (toutes.isEmpty) return (etiquettes: const [], sens: null);
 
     final p = _pas(toutes);
-    final rails = _etiquettesDePrix(toutes, p);
+    final (:rails, :larges) = _etiquettesDePrix(toutes, p);
     for (final l in morceaux) {
       if (_L(l, k) case final x when x.montants.isNotEmpty) {
         rails.where((r) => r.cadre.inflate(0.02 * p).contains(x.cadre.center)).firstOrNull?.lectures.add(x);
       }
     }
-    return _Rangement(toutes, rails, p, k).etiquettes();
+    final r = _Rangement(toutes, rails, p, k, larges);
+    return (etiquettes: r.etiquettes(sens), sens: r.sensLu);
   }
 
   /// L'antivol, l'onglet « France » écrit debout.
@@ -275,7 +293,9 @@ class AgencementRayon {
 
   /// Un prix ou un « Save £3 », et ce qui l'accompagne : une étiquette de rail fait à peu près la largeur d'une
   /// bouteille, et ses lignes sont serrées.
-  static List<_Rail> _etiquettesDePrix(List<_L> lignes, double p) {
+  ///
+  /// [larges] : une seule étiquette pour toute une rangée du même vin, deux fois plus large qu'une bouteille.
+  static ({List<_Rail> rails, bool larges}) _etiquettesDePrix(List<_L> lignes, double p) {
     final rails = <_Rail>[];
     final prix = lignes.where((l) => l.estUnPrix).toList()..sort((a, b) => b.h.compareTo(a.h));
     for (final l in prix) {
@@ -291,21 +311,29 @@ class AgencementRayon {
       pres == null ? rails.add(_Rail(l)) : pres.ajouter(l);
     }
     final reste = lignes.where((l) => !l.estUnPrix && !l.estUnePromo).toList();
-    for (var ajoutes = true; ajoutes;) {
-      ajoutes = false;
-      for (final l in reste) {
-        if (l.prise) continue;
-        _Rail? pres;
-        for (final r in rails) {
-          if (r.accompagne(l, p) && (pres == null || r.distance(l) < pres.distance(l))) pres = r;
+    void rattacher(bool Function(_Rail, _L) va) {
+      for (var ajoutes = true; ajoutes;) {
+        ajoutes = false;
+        for (final l in reste) {
+          if (l.prise) continue;
+          _Rail? pres;
+          for (final r in rails) {
+            if (va(r, l) && (pres == null || r.distance(l) < pres.distance(l))) pres = r;
+          }
+          if (pres == null) continue;
+          pres.ajouter(l);
+          l.prise = true;
+          ajoutes = true;
         }
-        if (pres == null) continue;
-        pres.ajouter(l);
-        l.prise = true;
-        ajoutes = true;
       }
     }
-    return rails;
+
+    rattacher((r, l) => r.accompagne(l, p));
+    // Des prix presque tous sans nom : une étiquette pour trois bouteilles, deux fois plus large, le nom loin à gauche.
+    final avant = rails.where((r) => r.nomme).length;
+    if (rails.length < 2 || avant * 3 > rails.length) return (rails: rails, larges: false);
+    rattacher((r, l) => r.accompagneDeLoin(l, p));
+    return (rails: rails, larges: rails.where((r) => r.nomme).length >= avant + 2);
   }
 }
 
@@ -362,6 +390,9 @@ class _Rail {
       for (final m in _Bouteille.enLettres(l.norme).split(' '))
         if (m.length >= 4 && !RegExp(r'\d').hasMatch(m) && !_duRail.contains(m)) m,
   };
+  late final MotsDuVin nom = MotsDuVin([
+    for (final l in [...lignes, if (titre case final t?) t]) if (l.montants.isEmpty) l.norme,
+  ].join(' '));
   late final Set<String> propres = MotsDuVin(mots.join(' ')).propres;
   static const Set<String> _duRail = {'save', 'only', 'bodied', 'medium', 'full', 'light', 'litre', '75cl', 'price'};
 
@@ -374,6 +405,17 @@ class _Rail {
     if (u.width < 1.1 * p && (l.promo || lignes.any((m) => m.promo || m.montants.any((a) => l.montants.any((b) => a.chiffres == b.chiffres))))) return true;
     final commun = math.min(l.x1, cadre.right) - math.max(l.x0, cadre.left);
     return commun > 0.3 * math.min(l.w, cadre.width);
+  }
+
+  /// Le nom du vin est écrit sur l'étiquette.
+  bool get nomme => lignes.any((l) => l.montants.isEmpty && RegExp('[A-Za-zÀ-ÿ]{4}').hasMatch(l.l.texte));
+
+  /// Le nom, en petit, sur une étiquette large : à gauche du prix et à sa hauteur. Mesuré : de 0,1 à 0,62 fois la hauteur
+  /// du prix ; rien d'autre avant 0,81.
+  bool accompagneDeLoin(_L l, double p) {
+    final c = prix;
+    if (c == null || l.h > 0.66 * c.height || l.x1 > c.left + 0.1 * p || cadre.right - l.x0 > 2.9 * p) return false;
+    return (l.cy - c.center.dy).abs() < 0.95 * c.height && c.left - l.x1 < 1.15 * p;
   }
 
   /// Une ligne de texte de cette étiquette : le nom du vin, sa description, le prix au litre.
@@ -425,6 +467,10 @@ class _Etagere {
   /// De gauche à droite.
   final List<_Rail> rails;
   final double a, b, p;
+
+  /// Des panneaux accrochés au mur, derrière la rangée du haut : bien plus grands que des étiquettes de rail, et les
+  /// bouteilles commencent juste dessous.
+  bool auMur = false;
   _Etagere(this.rails, this.a, this.b, this.p);
 
   void accueillir(List<_Rail> s) => rails
@@ -446,30 +492,61 @@ class _Rangement {
   final List<_L> toutes;
   final List<_Rail> rails;
   final double p, k;
-  _Rangement(this.toutes, this.rails, this.p, this.k);
+
+  /// Une étiquette de prix pour plusieurs bouteilles : seul le nom dit lesquelles.
+  final bool larges;
+  _Rangement(this.toutes, this.rails, this.p, this.k, this.larges);
 
   late final List<_Etagere> etageres;
 
-  List<EtiquetteVue> etiquettes() {
+  /// Ce que cette photo dit, à elle seule, de la place des prix dans ce magasin.
+  SensDesPrix? sensLu;
+  SensDesPrix _sens = SensDesPrix.dessous;
+
+  List<EtiquetteVue> etiquettes(SensDesPrix? dAvant) {
     etageres = _etageres();
     final lignes = _etiquettesDeBouteille();
     final bandes = <int, List<_L>>{};
     for (final l in lignes) {
       (bandes[_bande(l)] ??= []).add(l);
     }
-    final bouteilles = <_Bouteille>[], vins = <List<_Bouteille>>[];
-    for (final b in bandes.entries) {
-      final bande = [for (final c in _colonnes(b.value)) ..._bouteillesDe(c)];
-      if (b.key < etageres.length) _donnerLesPrix(bande, etageres[b.key]);
-      vins.addAll(_facings(bande));
-      bouteilles.addAll(bande);
+    final parBande = {
+      for (final b in bandes.entries) b.key: [for (final c in _colonnes(b.value)) ..._bouteillesDe(c)],
+    };
+    final bouteilles = [for (final b in parBande.values) ...b];
+    for (final b in parBande.entries) {
+      if (b.key >= etageres.length) continue;
+      for (final x in b.value) {
+        x.etagere = etageres[b.key];
+      }
     }
+    final dessous = _prixSelon(SensDesPrix.dessous, parBande), dessus = _prixSelon(SensDesPrix.dessus, parBande);
+    final ecart = _nomsRetrouves(dessus) - _nomsRetrouves(dessous);
+    sensLu = ecart >= 1 ? SensDesPrix.dessus : ecart <= -1 ? SensDesPrix.dessous : null;
+    _sens = sensLu ?? dAvant ?? SensDesPrix.dessous;
+    (_sens == SensDesPrix.dessus ? dessus : dessous).forEach((b, r) => b.rail = r);
+    _hauteurs = _hauteursDesEtiquettes(bouteilles);
+    final vins = [for (final b in parBande.values) ..._facings(b)];
     final niveau = _niveau();
     return [
       for (final v in vins)
         if (_compte(v)) _vue(v, niveau),
       ..._muettes(bouteilles, niveau),
     ]..sort((a, b) => a.cadre.top.compareTo(b.cadre.top));
+  }
+
+  Map<_Bouteille, _Rail> _prixSelon(SensDesPrix sens, Map<int, List<_Bouteille>> parBande) => {
+        for (final MapEntry(key: i, value: bande) in parBande.entries)
+          if (sens == SensDesPrix.dessus ? i - 1 : i case final e when e >= 0 && e < etageres.length)
+            ..._donnerLesPrix(bande, etageres[e], sens),
+      };
+
+  /// Combien de bouteilles portent le nom écrit sur l'étiquette de prix qu'on leur donne. Un vin compte une fois, quel
+  /// que soit son nombre de bouteilles.
+  static double _nomsRetrouves(Map<_Bouteille, _Rail> prix) {
+    final par = <_Rail, double>{};
+    prix.forEach((b, r) => par.update(r, (x) => math.max(x, b.accord(r)), ifAbsent: () => b.accord(r)));
+    return par.values.fold(0, (s, x) => s + (x >= 0.35 ? x : 0));
   }
 
   /// Une étiquette dont on n'a lu qu'un mot ou une année ne vaut qu'avec son étiquette de prix.
@@ -518,7 +595,13 @@ class _Rangement {
       final meme = out.where((e) => s.every((r) => (r.cadre.top - e.haut(r.cadre.center.dx)).abs() < 1.5 * p)).firstOrNull;
       meme == null ? out.add(_Etagere(s, a, b, p)) : meme.accueillir(s);
     }
-    return out..sort((x, y) => x.haut(0.5).compareTo(y.haut(0.5)));
+    out.sort((x, y) => x.haut(0.5).compareTo(y.haut(0.5)));
+    if (larges && out.length >= 2) {
+      final hauteurs = [for (final e in out.skip(1)) for (final r in e.rails) if (r.prix != null) r.h];
+      final premiers = [for (final r in out.first.rails) if (r.prix != null) r.h];
+      if (hauteurs.isNotEmpty && premiers.isNotEmpty) out.first.auMur = mediane(premiers) > 1.3 * mediane(hauteurs);
+    }
+    return out;
   }
 
   /// Le numéro de l'étagère où se trouve la bouteille qui porte [l] : celle du premier rail au-dessous.
@@ -531,6 +614,7 @@ class _Rangement {
     final prises = {for (final r in rails) ...r.lignes};
     var libres = [for (final l in toutes) if (!prises.contains(l)) l];
 
+    if (larges) libres = _leLongDesEtageres(libres);
     final ecartees = <_L>{}, fiches = <_L>{};
     for (final l in libres) {
       // Les petites lignes de l'étiquette de prix : un code, « Medium bodied », le prix au litre.
@@ -544,6 +628,7 @@ class _Rangement {
       // Sous une étiquette de prix vient le bois de l'étagère, puis le haut des bouteilles d'en dessous. Une étiquette
       // de bouteille commence bien plus bas (mesuré : jamais à moins de 1,9 largeur de bouteille).
       for (final e in etageres) {
+        if (e.auMur) continue;
         final dy = (l.y0 - e.haut(l.cx)) / p;
         if (dy > 0.35 && dy < 1.85 && e.couvre(l.cx)) {
           fiches.add(l);
@@ -589,6 +674,56 @@ class _Rangement {
     }
     libres = [for (final l in libres) if (reste.contains(l)) l];
     return libres;
+  }
+
+  /// « Red Wine » : le bandeau de l'étagère, pas une bouteille. Le lecteur de texte écrit aussi « Red WVine ».
+  static final RegExp _bandeau = RegExp(
+    r'^(?:(?:red|white|rose|sparkling|fine)\s?w(?:i(?:ne?s?)?)?|(?:red|white|rose|sparkling)\s[wv]{1,2}in[ae]|'
+    r'vins?\s(?:rouges?|blancs?|roses?)|[wv]ine)$',
+  );
+
+  /// Entre deux rangées de bouteilles, tout ce qui est écrit à la hauteur des étiquettes de prix en est une, même quand
+  /// son prix n'a pas été lu. Rend ce qui reste.
+  List<_L> _leLongDesEtageres(List<_L> libres) {
+    final reste = <_L>[];
+    final orphelines = <_Etagere, List<_L>>{};
+    for (final l in libres) {
+      // Le bandeau court tout le long de l'étagère : au bas de la photo, on le voit parfois sans ses prix.
+      if (_bandeau.hasMatch(l.norme)) continue;
+      _Etagere? ici;
+      for (final (i, e) in etageres.indexed) {
+        final y = e.haut(l.cx), dy = (l.cy - y) / p;
+        if (e.auMur) {
+          // Un grand panneau : le nom en haut, le prix en bas.
+          if (dy > -3 && dy < 0.7) ici ??= e;
+          continue;
+        }
+        // Tout en haut de la photo, il n'y a pas de bouteille entière au-dessus du prix : c'est un grand panneau.
+        final haut = i == 0 && y < 1.6 * p ? -1.3 : -0.25;
+        if (dy > haut && dy < 0.7 && l.h < 0.8 * e.rails.map((r) => r.h).reduce(math.max)) ici ??= e;
+      }
+      ici == null ? reste.add(l) : (orphelines[ici] ??= []).add(l);
+    }
+    for (final MapEntry(key: e, value: lignes) in orphelines.entries) {
+      final neuves = <_Rail>[];
+      for (final l in lignes..sort((a, b) => a.x0.compareTo(b.x0))) {
+        final r = neuves.where((r) => r.cadre.expandToInclude(l.cadre).width < 2.6 * p && l.x0 - r.cadre.right < 1.2 * p).lastOrNull;
+        r == null ? neuves.add(_Rail(l)) : r.ajouter(l);
+      }
+      // Le début du nom d'une étiquette dont le prix est déjà trouvé, un peu plus à droite.
+      neuves.removeWhere((n) {
+        final siennes = [
+          for (final r in e.rails)
+            if (r.prix case final prix? when n.cadre.left < prix.left && r.cadre.expandToInclude(n.cadre).width < 2.5 * p) r,
+        ]..sort((a, b) => a.cadre.left.compareTo(b.cadre.left));
+        if (siennes.isEmpty) return n.mots.isEmpty;
+        n.lignes.forEach(siennes.first.ajouter);
+        return true;
+      });
+      e.accueillir(neuves);
+      rails.addAll(neuves);
+    }
+    return reste;
   }
 
   /// Combien de lignes sont écrites au-dessus des étiquettes de prix, et combien à leur hauteur.
@@ -749,15 +884,19 @@ class _Rangement {
   // ── Le prix de chaque bouteille ───────────────────────────────────────────────
 
   /// Toutes les bouteilles d'une étagère et toutes ses étiquettes de prix à la fois, de gauche à droite : chaque
-  /// étiquette est sous sa première bouteille (ou, d'un rayon à l'autre, un peu à côté), les suivantes lui
+  /// étiquette est sous sa première bouteille, ou au-dessus d'elle (ou, d'un rayon à l'autre, un peu à côté), les suivantes lui
   /// appartiennent tant que rien ne dit le contraire. Une bouteille sans étiquette sûre reste sans prix.
-  void _donnerLesPrix(List<_Bouteille> bande, _Etagere e) {
+  Map<_Bouteille, _Rail> _donnerLesPrix(List<_Bouteille> bande, _Etagere e, SensDesPrix sens) {
     final b = [
       for (final x in bande)
-        if ((e.haut(x.axe) - x.corps.bottom) / p case final dy when dy < (x.haute ? 3.2 : 1.9)) x,
+        if (sens == SensDesPrix.dessus
+            ? (x.corps.top - e.haut(x.axe)) / p < 4.5
+            : (e.haut(x.axe) - x.corps.bottom) / p < (x.haute ? 3.2 : 1.9))
+          x,
     ]..sort((a, b) => a.axe.compareTo(b.axe));
+    if (larges) return _prixParLeNom(b, e);
     final n = b.length, r = e.rails, m = r.length;
-    if (n == 0 || m == 0) return;
+    if (n == 0 || m == 0) return const {};
     final liens = [for (var i = 1; i < n; i++) b[i - 1].rapport(b[i])];
     final accords = [for (final x in b) [for (final t in r) x.accord(t)]];
 
@@ -808,9 +947,34 @@ class _Rangement {
         }
       }
     }
-    for (var i = 0; i < n; i++) {
-      if (choix![i] > 0) b[i].rail = r[choix[i] - 1];
+    return {
+      for (var i = 0; i < n; i++)
+        if (choix![i] > 0) b[i]: r[choix[i] - 1],
+    };
+  }
+
+  /// Une étiquette pour toute une rangée n'est au-dessus, ou au-dessous, que d'une de ses bouteilles, et parfois de la
+  /// rangée voisine : c'est le nom qui décide, puis les jumelles suivent. Sans nom en commun, pas de prix.
+  Map<_Bouteille, _Rail> _prixParLeNom(List<_Bouteille> b, _Etagere e) {
+    final out = <_Bouteille, _Rail>{};
+    for (final x in b) {
+      var mieux = 0.0;
+      for (final r in e.rails) {
+        final d = (x.axe - r.cadre.center.dx).abs() / p, a = x.contredit(r) ? 0.0 : x.accord(r);
+        if (a < 0.35 || d > 3.2 || a - 0.15 * d + 0.5 <= mieux) continue;
+        mieux = a - 0.15 * d + 0.5;
+        out[x] = r;
+      }
     }
+    for (final ordre in [b, b.reversed.toList()]) {
+      for (var i = 1; i < ordre.length; i++) {
+        final x = ordre[i], v = ordre[i - 1];
+        if (out[x] != null || out[v] == null || (x.axe - v.axe).abs() > 1.7 * p) continue;
+        final entreDeux = i + 1 < ordre.length && out[ordre[i + 1]] == out[v] && x.rapport(v) != RapportDeNoms.differents;
+        if (entreDeux || x.rapport(v) == RapportDeNoms.semblables || x.seRessemblent(v)) out[x] = out[v]!;
+      }
+    }
+    return out;
   }
 
   // ── Les bouteilles identiques ─────────────────────────────────────────────────
@@ -830,7 +994,10 @@ class _Rangement {
         // Deux moitiés d'un même nom n'ont rien en commun entre elles, mais toutes deux avec l'étiquette de prix.
         final leDisent = memeRail && b.accord(rail) >= 0.35 && s.membres.any((m) => m.accord(rail) >= 0.35);
         final autreRail = rail != null && s.membres.any((m) => m.rail != null && m.rail != rail);
-        if (!autreRail && (r == RapportDeNoms.semblables || memeRail && r == RapportDeNoms.incertains || leDisent)) suite ??= s;
+        // Une étiquette par rangée : les voisines sont le même vin plus souvent qu'à leur tour.
+        final enRangee = larges && b.axe - d.axe < 1.5 * p && (memeRail && r != RapportDeNoms.differents || s.membres.any((m) => m.seRessemblent(b)) ||
+            (d.corps.center.dy - b.corps.center.dy).abs() < 0.8 * p && d.ressembleALOeil(b));
+        if (!autreRail && (r == RapportDeNoms.semblables || memeRail && r == RapportDeNoms.incertains || leDisent || enRangee)) suite ??= s;
         if (r != RapportDeNoms.differents || leDisent) s.fin.add(b.axe);
       }
       suite == null ? suites.add((membres: [b], fin: [b.axe])) : suite.membres.add(b);
@@ -872,10 +1039,39 @@ class _Rangement {
         (r.bottom / k).clamp(0.0, 1.0),
       );
 
+  /// À quelle hauteur sont les étiquettes de chaque étagère, au-dessus de ses prix.
+  late final Map<_Etagere, double> _hauteurs;
+
+  Map<_Etagere, double> _hauteursDesEtiquettes(List<_Bouteille> bouteilles) {
+    final par = <_Etagere, List<double>>{};
+    for (final b in bouteilles) {
+      if (b.etagere case final e? when !b.haute) (par[e] ??= []).add(e.haut(b.axe) - b.corps.center.dy);
+    }
+    return {
+      for (final x in par.entries)
+        if (x.value.length >= 2) x.key: (x.value..sort())[x.value.length ~/ 2],
+    };
+  }
+
   /// L'étiquette d'une bouteille. Quand seule la collerette est lue, elle est plus bas, là où sont celles de l'étagère.
-  Rect _etiquetteDe(_Bouteille b, _Rail? rail) => b.haute && rail != null && rail.cadre.top - b.corps.bottom > 1.2 * p
-      ? Rect.fromLTRB(b.axe - 0.42 * p, rail.cadre.top - 1.25 * p, b.axe + 0.42 * p, rail.cadre.top - 0.2 * p)
-      : b.corps;
+  /// Un « MERLOT » tout seul, à leur hauteur ou dessous, n'est pas une collerette.
+  Rect _etiquetteDe(_Bouteille b, _Rail? rail) {
+    if (_hauteurs[b.etagere] case final h?) {
+      final y = b.etagere!.haut(b.axe) - h, plusHaut = (y - b.corps.center.dy) / p;
+      final collerette = b.haute ? plusHaut > 0.9 : b.corps.height < 0.45 * p && plusHaut > 1.3 && plusHaut < 3.2;
+      return collerette ? Rect.fromLTRB(b.axe - 0.42 * p, y - 0.5 * p, b.axe + 0.42 * p, y + 0.5 * p) : b.corps;
+    }
+    if (!b.haute) return b.corps;
+    final bas = _bas(b, rail);
+    return bas.isFinite && bas - b.corps.bottom > 1.2 * p
+        ? Rect.fromLTRB(b.axe - 0.42 * p, bas - 1.25 * p, b.axe + 0.42 * p, bas - 0.2 * p)
+        : b.corps;
+  }
+
+  /// Là où la bouteille est posée : le haut de l'étiquette de prix accrochée à son étagère.
+  double _bas(_Bouteille b, _Rail? rail) => _sens == SensDesPrix.dessus
+      ? b.etagere?.haut(b.axe) ?? double.infinity
+      : rail?.cadre.top ?? double.infinity;
 
   EtiquetteVue _vue(List<_Bouteille> suite, double? niveau) {
     final lisibles = suite.where((b) => !b.haute).toList();
@@ -883,7 +1079,7 @@ class _Rangement {
     final rail = suite.map((x) => x.rail).nonNulls.firstOrNull;
     final corps = _etiquetteDe(b, rail);
     final haut = corps.center.dy - 2.15 * p;
-    final bas = math.min(corps.center.dy + 1.45 * p, rail == null ? double.infinity : math.max(rail.cadre.top, corps.bottom));
+    final bas = math.min(corps.center.dy + 1.45 * p, math.max(_bas(b, rail), corps.bottom));
     // Un reflet cache l'année d'une bouteille, pas celle de sa jumelle.
     final annee = b.lignes.any(_Bouteille.porteUneAnnee)
         ? null
@@ -912,17 +1108,32 @@ class _Rangement {
   static PrixDuRail? _prixDe(_Rail? r, double? niveau) => r == null
       ? null
       : PrixDuRail.lire([
-          for (final l in {...r.lignes, ...r.lectures}) (texte: l.l.texte, hauteur: l.h),
+          for (final l in {...r.lignes, ...r.lectures})
+            if (!_moitieDePrix(l, r)) (texte: l.l.texte, hauteur: l.h),
         ], niveau: niveau);
+
+  /// « 27.99 » coupé par le bord de la photo, ou d'un morceau qu'un autre complète : il en reste « 7.99 ».
+  static bool _moitieDePrix(_L l, _Rail r) {
+    if (l.montants.isEmpty) return false;
+    final chiffres = l.montants.first.chiffres;
+    return l.x0 < 0.003 && !l.montants.first.symbole ||
+        l.x1 > 0.997 && !l.montants.first.net ||
+        r.lectures.any((m) =>
+            m.w > 1.12 * l.w &&
+            m.cadre.contains(l.cadre.center) &&
+            m.montants.any((x) => x.chiffres.length > chiffres.length && (x.chiffres.endsWith(chiffres) || x.chiffres.startsWith(chiffres))));
+  }
 
   /// Un prix sans étiquette lisible au-dessus : une écriture trop ornée, ou une place vide. On ne le croit que dans un
   /// vrai rayon.
   Iterable<EtiquetteVue> _muettes(List<_Bouteille> bouteilles, double? niveau) sync* {
-    if (bouteilles.where((b) => b.lignes.length >= 2).length < 3) return;
+    // Accrochée au-dessus, l'étiquette ne dit pas où sont les bouteilles.
+    if (larges || _sens == SensDesPrix.dessus || bouteilles.where((b) => b.lignes.length >= 2).length < 3) return;
     for (final r in rails) {
       final c = r.cadre;
       if (bouteilles.any((b) =>
-          b.rail == r || (b.axe - c.center.dx).abs() < 0.9 * p && b.corps.top < c.top && c.top - b.corps.bottom < 2.4 * p)) {
+          b.rail == r ||
+          (b.axe - c.center.dx).abs() < 0.9 * p && b.corps.top < c.top && c.top - b.corps.bottom < 2.4 * p)) {
         continue;
       }
       if (c.top < 2.2 * p) continue;
@@ -947,6 +1158,9 @@ class _Bouteille {
   final Rect corps;
   final double axe;
   _Rail? rail;
+
+  /// Celle où elle est posée.
+  _Etagere? etagere;
 
   /// On n'a lu que sa collerette ou sa capsule : trop peu de texte pour une étiquette.
   final bool haute;
@@ -1004,8 +1218,31 @@ class _Bouteille {
         MoteurReconnaissanceLocaleAr.similariteDesTrigrammes(_trigrammes, b._trigrammes) >= 0.6) {
       return v;
     }
-    return part >= 0.15 || math.min(_longueurDesNoms, b._longueurDesNoms) < 7 ? RapportDeNoms.incertains : RapportDeNoms.differents;
+    return part >= 0.15 || math.min(_longueurDesNoms, b._longueurDesNoms) < 6 ? RapportDeNoms.incertains : RapportDeNoms.differents;
   }
+
+  /// Assez de mots en commun, et aucun qui les oppose : plus encore s'il manque à l'une un cépage ou un « Crianza ».
+  bool seRessemblent(_Bouteille b) {
+    if (noms.isEmpty || b.noms.isEmpty) return false;
+    final v = _mots.rapport(b._mots);
+    return v != RapportDeNoms.differents &&
+        _enCommun(noms, _mots.propres, b.noms, b._mots.propres) >= (v == RapportDeNoms.semblables ? 0.4 : 0.7);
+  }
+
+  /// Lettres collées, et celles que l'œil confond réunies : « CHEVAI TER DFAUVERI » et « CHEVALIER DeRAUV ERT ». Pour
+  /// deux voisines seulement, et si aucun mot ne les oppose.
+  bool ressembleALOeil(_Bouteille b) {
+    final court = math.min(_allure.length, b._allure.length);
+    return court >= 2 && _mots.rapport(b._mots) != RapportDeNoms.differents && _allure.where(b._allure.contains).length >= 0.5 * court;
+  }
+
+  late final Set<String> _allure = () {
+    var t = MotsDuVin.normaliser(texte).split(' ').where((m) => !RegExp(r'^\d+$').hasMatch(m)).join();
+    for (final (a, b) in const [('0', 'o'), ('1', 'i'), ('5', 's'), ('8', 'b'), ('l', 'i'), ('m', 'ni'), ('w', 'vv'), ('rn', 'ni')]) {
+      t = t.replaceAll(a, b);
+    }
+    return {for (var i = 0; i + 3 <= t.length; i++) t.substring(i, i + 3)};
+  }();
 
   /// La part de mots communs à deux textes. Le nom du producteur compte bien plus que « Rhône » ou « Merlot », que tout
   /// le rayon partage.
@@ -1041,6 +1278,11 @@ class _Bouteille {
     }
     return avant.last <= permis;
   }
+
+  /// « Pinot Noir » sur l'une et « Merlot » sur l'autre, ou rien d'autre en commun que « France ».
+  bool contredit(_Rail r) =>
+      _mots.rapport(r.nom) == RapportDeNoms.differents ||
+      !noms.any((n) => r.mots.any((m) => _memeMot(n, m) && !MotsDuVin.neDitRien(m)));
 
   /// Ce qui est écrit sur la bouteille et sur l'étiquette de prix : de 0 (rien en commun, mais rien de sûr) à 1 ;
   /// négatif quand les deux nomment clairement deux vins.
@@ -1096,10 +1338,10 @@ class _L {
 
   late final String norme = MotsDuVin.normaliser(l.texte);
 
-  /// Les montants écrits avec leur symbole. « 12,50 % » et « 0,75 L » n'en sont pas.
+  /// Les montants écrits avec leur symbole, ou seuls sur leur ligne. « 12,50 % » et « 0,75 L » n'en sont pas.
   late final List<Montant> montants = [
-    for (final m in Montant.dans(l.texte))
-      if (m.symbole && m.role != RoleDuMontant.auLitre) m,
+    for (final m in Montant.dans(l.texte, surLeRail: Montant.estNu(l.texte)))
+      if (m.symbole && m.role != RoleDuMontant.auLitre || Montant.estNu(l.texte) && m.valeur()!.entier >= 2) m,
   ];
 
   late final bool estUnPrix = montants.any((m) => m.role == RoleDuMontant.prix || m.role == RoleDuMontant.lot);

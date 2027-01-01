@@ -138,6 +138,20 @@ en la retirant (l'essai doit alors échouer).
   Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
 - `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
 
+### `1.44.0+138` (01/01/2027) : Loupe AR, les premiers noms bien plus tôt
+- Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase.
+- **L'émulateur ne dit rien de la vitesse d'un vrai téléphone** : ML Kit y est rapide. Sur un Pixel 7, compter 1,2 à 2 s par morceau, **un à la
+  fois** : sa file est unique pour toute l'application (`TextRecognizerTaskWithResource`), et une lecture occupe déjà quatre cœurs. Ni un second
+  client ni un second processus n'iraient plus vite. Juger toute nouvelle lecture à ce rythme, puis dans les `mesures` d'un « Rec ».
+- **`PhotoRayonAr.largeurDuSurvol` (170 points)** est mesuré sur de vraies photos : à 205 et plus, presque toutes les étiquettes se lisent à moitié
+  de la finesse ; à 150, une sur trois.
+- **Une étiquette de prix au-dessus des bouteilles** (`SensDesPrix.dessus`) : ne jamais le décider sur la position, qui est ambiguë, mais sur les
+  noms. Une photo qui n'en dit rien garde le sens des précédentes.
+- **Le singe** se lance aussi avec `SURVOL=20` (le premier coup d'œil perd les lettres de moins de 20 points), et **toujours avec `LARGES=1`** : sans
+  lui il ne voyait que des magasins aux prix accrochés dessous, et en laissait passer 47 bulles mal placées sur 120 rayons. Après toute retouche du
+  rangement, `RANGER=1 LARGES=1 FORMES=1 BRUIT=3 N=200` répond en dix secondes.
+- **`AppDelegate.swift`** ne se compile que sur GitHub (`gh workflow run ios.yml`) : le lancer sans envoi d'abord.
+
 ### `1.43.0+137` (01/01/2027) : Loupe AR, lire en marchant, et des prix auxquels se fier
 - Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase. **La 1.42.0 n'avait été essayée que sur un faux rayon trop propre** :
   de vraies photos et une vraie vidéo de rayon étaient déjà sur le PC (hors dépôt, à y laisser). S'en servir avant toute livraison de la Loupe.

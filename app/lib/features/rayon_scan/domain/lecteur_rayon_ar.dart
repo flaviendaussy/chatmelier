@@ -17,6 +17,7 @@ import '../data/rayon_scan_service.dart';
 import 'agencement_rayon.dart';
 import 'identite_bouteille_ar.dart';
 import 'moteur_reconnaissance_locale_ar.dart';
+import 'nom_du_rail.dart';
 import 'nom_sur_etiquette.dart';
 import 'photo_rayon_ar.dart';
 import 'planche_etiquettes.dart';
@@ -31,13 +32,21 @@ class MoyensDeLecture {
   /// À défaut, une image du viseur, et l'heure où elle a été vue.
   final Future<({String chemin, DateTime vueLe})?> Function() imageDuViseur;
   final Future<List<LigneOcrAr>> Function(String chemin, ui.Rect tuile) lireTuile;
-  final Future<List<EtiquetteVue>> Function(List<LigneOcrAr> lignes, PhotoRayonAr photo) ranger;
+
+  /// La même chose à moitié de la finesse, pour le premier coup d'œil ; `null` : pas de premier coup d'œil.
+  final Future<List<LigneOcrAr>> Function(String chemin, ui.Rect tuile)? survoler;
+
+  /// Les étiquettes de la photo, et où ce magasin accroche ses prix. [sens] : ce qu'ont dit les photos d'avant.
+  final Future<RayonRange> Function(List<LigneOcrAr> lignes, PhotoRayonAr photo, SensDesPrix? sens) ranger;
 
   /// Un vin de la cave, du journal ou de la mémoire collective, si son nom est écrit sur l'étiquette.
   final BouteilleEnRayon? Function(ColonneOcrBouteille) reconnaitre;
 
   /// Ce que l'application sait à elle seule, quand l'IA ne peut pas répondre.
   final BouteilleEnRayon? Function(ColonneOcrBouteille) reconnaitreSansReseau;
+
+  /// Le nom que le magasin a imprimé sur l'étiquette de prix, à montrer en attendant l'IA.
+  final BouteilleEnRayon? Function(ColonneOcrBouteille) nommerDuRail;
   final BouteilleEnRayon Function(BouteilleEnRayon, List<LigneOcrAr>) corriger;
 
   /// La note, l'apogée, l'envie, l'accord avec le plat.
@@ -52,9 +61,11 @@ class MoyensDeLecture {
     required this.photographier,
     required this.imageDuViseur,
     required this.lireTuile,
+    this.survoler,
     this.ranger = _rangerAPart,
     required this.reconnaitre,
     required this.reconnaitreSansReseau,
+    this.nommerDuRail = MoteurReconnaissanceLocaleAr.depuisLeRail,
     required this.corriger,
     required this.enrichir,
     required this.lireTextes,
@@ -67,16 +78,18 @@ class MoyensDeLecture {
   static Future<ui.Size> _taille(String chemin) => taillePhotoRayon(chemin: chemin);
 
   /// Ranger un rayon entier prend un dixième de seconde : fait à part, les bulles suivent la main sans à-coups.
-  static Future<List<EtiquetteVue>> _rangerAPart(List<LigneOcrAr> lignes, PhotoRayonAr photo) =>
-      compute(_ranger, (lignes, photo));
-  static List<EtiquetteVue> _ranger((List<LigneOcrAr>, PhotoRayonAr) x) => AgencementRayon.ranger(x.$1, x.$2);
+  static Future<RayonRange> _rangerAPart(List<LigneOcrAr> lignes, PhotoRayonAr photo, SensDesPrix? sens) =>
+      compute(_ranger, (lignes, photo, sens));
+  static RayonRange _ranger((List<LigneOcrAr>, PhotoRayonAr, SensDesPrix?) x) =>
+      AgencementRayon.lire(x.$1, x.$2, sens: x.$3);
 }
 
 /// Lit le rayon pendant qu'on le regarde : la photo lit, la carte tient, le direct montre.
 ///
-/// Quand la main se pose, une vraie photo part. Elle est placée sur la carte du rayon, et le téléphone en lit le texte
-/// par morceaux, le centre de l'écran d'abord. Une étiquette connue a sa bulle aussitôt ; les autres vont à l'IA par
-/// petits lots : leur texte s'il nomme quelqu'un, sinon leur image. Rien n'est affiché que l'étiquette contredit.
+/// Quand la main se pose, une vraie photo part. Elle est placée sur la carte du rayon, et le téléphone en lit le texte :
+/// d'un premier coup d'œil, qui suffit de près, puis par morceaux, le centre de l'écran d'abord. Une étiquette connue a
+/// sa bulle aussitôt, et celle dont l'étiquette de prix dit le nom aussi ; toutes les inconnues vont à l'IA par petits
+/// lots : leur texte s'il nomme quelqu'un, sinon leur image. Rien n'est affiché que l'étiquette contredit.
 class LecteurRayonAr extends ChangeNotifier {
   final TrackerArRayon tracker;
   final MoyensDeLecture moyens;
@@ -106,6 +119,7 @@ class LecteurRayonAr extends ChangeNotifier {
     this.surVin,
     this.surDevise,
     this.patienceTexte = const Duration(seconds: 4),
+    this.unMorceauALaFois = false,
     this.surArret,
     this.surPose,
     this.surPhotoLue,
@@ -120,6 +134,10 @@ class LecteurRayonAr extends ChangeNotifier {
 
   /// Deux morceaux de photo lus à la fois : au-delà, le téléphone chauffe sans aller plus vite.
   static const int _lecteurs = 2;
+
+  /// Le lecteur de texte d'Android n'en lit qu'un, même si on lui en donne deux : le second attend, et avec lui la photo
+  /// suivante (mesuré sur un Pixel 7 : 1,2 à 1,9 s par morceau). Seul le premier coup d'œil part d'avance.
+  final bool unMorceauALaFois;
 
   /// Un texte répond en une ou deux secondes, une planche en cinq ou plus : elle ne prend jamais toutes les places.
   static const int _requetesMax = 4;
@@ -173,6 +191,25 @@ class LecteurRayonAr extends ChangeNotifier {
   static const _patienceTelephoneLent = Duration(milliseconds: 1500);
   bool _telephoneLent = false;
 
+  /// Même le premier coup d'œil a duré plus que [_patienceSurvol].
+  bool _survolTropLent = false;
+  Duration get _patienceSurvol => patienceTexte * 2;
+
+  /// La dernière photo montrait tout le rayon de loin : le premier coup d'œil de la suivante n'y lirait pas grand-chose.
+  bool _deLoin = false;
+
+  /// Combien d'étiquettes sont parties par leur texte, et combien en sont revenues avec un nom. Des vins sans maison, des
+  /// écritures ornées : dans certains rayons le texte ne suffit presque jamais, et le demander d'abord fait perdre du temps.
+  int _parTexte = 0, _nommeesParTexte = 0;
+  bool get _texteInutile => _parTexte >= 10 && _nommeesParTexte * 4 < _parTexte;
+
+  /// Où ce magasin accroche ses prix, d'après la dernière photo qui l'a dit.
+  SensDesPrix? _sens;
+
+  /// Combien de photos ont voulu relire de près le même texte, ou un vin déjà nommé mais sans prix : au-delà de deux, il
+  /// n'y a rien de plus à y lire.
+  final Map<String, int> _relus = {};
+
   /// La devise du rayon : un prix au symbole mal imprimé ou mal lu est dans celle des autres.
   String? _devise;
   int _photosSansVin = 0;
@@ -195,7 +232,8 @@ class LecteurRayonAr extends ChangeNotifier {
   bool get photoEnCours => _photoEnCours;
 
   /// On peut prendre une photo : la précédente est faite, et le téléphone n'a pas trop de retard de lecture.
-  bool get pret => !_fini && !_photoEnCours && _lectures.where((l) => !l.texteLu).length < _photosEnCoursMax;
+  bool get pret =>
+      !_fini && !_photoEnCours && _lectures.where((l) => !l.texteLu && !l.dePres).length < _photosEnCoursMax;
 
   /// Quelque chose est en train d'être lu.
   bool get lit =>
@@ -228,6 +266,10 @@ class LecteurRayonAr extends ChangeNotifier {
     }
     _lectures.clear();
     _devise = null;
+    _sens = null;
+    _relus.clear();
+    _deLoin = false;
+    _parTexte = _nommeesParTexte = 0;
     _aReconnaitre.clear();
     _fileTexte.clear();
     _fileImage.clear();
@@ -306,12 +348,16 @@ class LecteurRayonAr extends ChangeNotifier {
       _photos[id] = photo;
       _prisesLe[id] = jusqua;
       _oublierVieillesPhotos();
-      final l = _Lecture(photo, manuelle, depuis, jusqua, _session);
+      final l = _Lecture(photo, manuelle, depuis, jusqua, _session, avecSurvol: moyens.survoler != null && !_deLoin);
       if (hd) unawaited(_lirePose(l));
+      _alleger();
       _lectures.add(l);
       l.placee = _placer(l);
       unawaited(l.placee.then((ok) => ok ? null : _abandonner(l)));
-      l.patience = Timer(_telephoneLent ? _patienceTelephoneLent : patienceTexte, () => unawaited(_impatienter(l)));
+      final patience = l.enSurvol
+          ? (_survolTropLent ? _patienceTelephoneLent : _patienceSurvol)
+          : (_telephoneLent ? _patienceTelephoneLent : patienceTexte);
+      l.patience = Timer(patience, () => unawaited(_impatienter(l)));
       _pomperTuiles();
       return l;
     } catch (e) {
@@ -414,7 +460,7 @@ class LecteurRayonAr extends ChangeNotifier {
   void _pomperTuiles() {
     while (_tuilesEnVol < _lecteurs) {
       final t = _prochaineTuile();
-      if (t == null) return;
+      if (t == null || unMorceauALaFois && _tuilesEnVol > 0 && t.$2 >= t.$1.nbSurvol) return;
       _tuilesEnVol++;
       t.$1.demandees.add(t.$2);
       unawaited(_lireTuile(t.$1, t.$2).whenComplete(() {
@@ -424,13 +470,15 @@ class LecteurRayonAr extends ChangeNotifier {
     }
   }
 
-  /// Le morceau le plus proche de ce que la personne regarde en ce moment, toutes photos confondues.
+  /// Le premier coup d'œil de la dernière photo d'abord, puis le morceau le plus proche de ce que la personne regarde en
+  /// ce moment, toutes photos confondues.
   (_Lecture, int)? _prochaineTuile() {
     (_Lecture, int)? best;
     var loin = double.infinity;
     for (final l in _lectures.reversed) {
-      for (var i = 0; i < l.tuiles.length; i++) {
+      for (final i in l.aLire) {
         if (l.confiee || l.demandees.contains(i)) continue;
+        if (i < l.nbSurvol) return (l, i);
         final d = _distance(l.id, l.photo.versVue(l.tuiles[i].center), sinon: 4 + i / 100);
         if (d < loin - 1e-6) {
           loin = d;
@@ -448,18 +496,24 @@ class LecteurRayonAr extends ChangeNotifier {
 
   Future<void> _lireTuile(_Lecture l, int i) async {
     final t = Stopwatch()..start();
+    final survol = i < l.nbSurvol;
     var lignes = const <LigneOcrAr>[];
     try {
-      lignes = await moyens.lireTuile(l.photo.chemin!, l.tuiles[i]);
+      lignes = await (survol ? moyens.survoler! : moyens.lireTuile)(l.photo.chemin!, l.tuiles[i]);
     } catch (e) {
       AppLogger.info('RAYON_AR', 'Morceau de photo illisible : $e');
     }
-    if (t.elapsed < _patienceTelephoneLent) _telephoneLent = false;
+    if (survol) {
+      _survolTropLent = t.elapsed >= _patienceSurvol;
+    } else if (t.elapsed < _patienceTelephoneLent) {
+      _telephoneLent = false;
+    }
     if (_perimee(l)) return;
     _texteDejaLu = _texteDejaLu || lignes.isNotEmpty;
     surEvenement?.call('texte', {
       'id': l.id,
       'tuile': i,
+      if (survol) 'survol': true,
       'ms': t.elapsedMilliseconds,
       'lignes': [
         for (final x in lignes) [x.texte, _r(x.xmin), _r(x.ymin), _r(x.xmax), _r(x.ymax)],
@@ -467,7 +521,7 @@ class LecteurRayonAr extends ChangeNotifier {
     });
     if (!await l.placee || _perimee(l) || l.confiee) return;
     l.faites.add(i);
-    l.lignes.addAll(lignes);
+    l.parTuile[i] = lignes;
     _ranger(l);
   }
 
@@ -484,28 +538,118 @@ class LecteurRayonAr extends ChangeNotifier {
         l.aRanger = false;
         final faites = {...l.faites};
         try {
-          final vues = await moyens.ranger([...l.lignes], l.photo);
-          if (!l.confiee && !_perimee(l)) _trouver(l, vues, faites);
+          final r = await moyens.ranger(l.lignes, l.photo, _sens);
+          if (l.confiee || _perimee(l)) continue;
+          // De loin, la moitié d'un premier coup d'œil ne vaut rien ; de près, elle montre déjà des étiquettes entières.
+          final ebauche = l.enSurvol && !l.survole(faites);
+          if (ebauche && !_prisDePres(l, r.etiquettes)) continue;
+          _sens = r.sens ?? _sens;
+          if (l.enSurvol && !ebauche) _choisirLaSuite(l, r.etiquettes);
+          _trouver(l, r.etiquettes, faites);
         } catch (e, pile) {
           AppLogger.error('RAYON_AR', 'Étiquettes impossibles à ranger', e, pile);
           // On garde celles qu'on avait. Deux photos qui ne se ferment pas, et la Loupe n'en prendrait plus d'autre.
-          if (!l.confiee && !_perimee(l) && faites.length == l.tuiles.length) _toutTrouve(l);
+          if (l.confiee || _perimee(l)) continue;
+          if (l.enSurvol && l.survole(faites)) _choisirLaSuite(l, const []);
+          if (l.toutLu(faites)) _toutTrouve(l);
         }
       }
       l.enRangement = false;
     }());
   }
 
+  /// Le premier coup d'œil est fait. De près, il a tout montré, ou presque : on ne relit en détail que là où il manque
+  /// le plus de prix et de noms. De loin, il faut toute la finesse de la photo.
+  void _choisirLaSuite(_Lecture l, List<EtiquetteVue> vues) {
+    l
+      ..dePres = _prisDePres(l, vues)
+      ..utiles = l.dePres
+          ? _aRelire(l, vues)
+          // Pas un mot : un mur, une photo floue. Le milieu de l'écran le confirmera.
+          : l.fines.take(l.lignes.isEmpty ? 2 : l.tuiles.length).toSet();
+    _pomperTuiles();
+    // Un téléphone à qui il faut vingt secondes pour tout relire : l'IA le fera en cinq.
+    if (!l.dePres && l.utiles!.length > 2 && _telephoneLent) unawaited(_impatienter(l));
+  }
+
+  static bool _prisDePres(_Lecture l, List<EtiquetteVue> vues) =>
+      vues.isNotEmpty &&
+      vues.map((v) => v.bouteille.width).reduce(math.max) * l.photo.largeur >= PhotoRayonAr.largeurDuSurvol;
+
+  static const int _relecturesMax = 3;
+
+  /// Les morceaux à relire de plus près : ceux qui montrent le plus d'étiquettes sans prix sûr, ou sans nom. Et ceux où
+  /// le premier coup d'œil n'a lu qu'un mot par bouteille : sans cela, aucune photo ne les montrerait jamais.
+  Set<int> _aRelire(_Lecture l, List<EtiquetteVue> vues) {
+    final cles = <String>{};
+    bool assezRelu(String cle) {
+      cles.add(cle);
+      return (_relus[cle] ?? 0) >= 2;
+    }
+
+    bool dejaSu(EtiquetteVue v) {
+      final b = v.places.map((c) => tracker.vinA(l.id, c)).nonNulls.firstOrNull?.bouteille;
+      if (b == null) return assezRelu(v.muette ? v.textePrix : v.texte);
+      return b.vin.producer.isNotEmpty && b.vin.bottlePrice != null || assezRelu(b.vin.id);
+    }
+
+    bool dansUneEtiquette(LigneOcrAr x) => vues.any((v) {
+          final b = v.bouteille, k = l.photo.largeur / l.photo.hauteur;
+          return v.lignesPrix.contains(x) ||
+              v.cadrePrix != null && v.cadrePrix!.inflate(0.1 * b.width).contains(ui.Offset(x.centreX, x.centreY)) ||
+              v.places.any((c) => (c.dx - x.centreX).abs() < 0.6 * b.width && (c.dy - x.centreY).abs() < 1.1 * b.width * k);
+        });
+    final manquent = [
+      for (final v in vues)
+        if ((v.prix?.prix == null || !v.prix!.sur || !MoteurReconnaissanceLocaleAr.texteAssezRiche(v.texte)) && !dejaSu(v)) v.cadre,
+      for (final x in l.lignes)
+        if (MotsDuVin(x.texte).propres.isNotEmpty && !dansUneEtiquette(x) && !assezRelu(x.texte.toUpperCase()))
+          ui.Rect.fromLTRB(x.xmin, x.ymin, x.xmax, x.ymax),
+    ];
+    for (final c in cles) {
+      _relus.update(c, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final out = <int>{};
+    while (out.length < _relecturesMax) {
+      Iterable<ui.Rect> dans(int i) =>
+          manquent.where((c) => l.tuiles[i].contains(c.topLeft) && l.tuiles[i].contains(c.bottomRight));
+      int? best;
+      var n = 1;
+      for (final i in l.fines) {
+        if (dans(i).length > n) {
+          best = i;
+          n = dans(i).length;
+        }
+      }
+      if (best == null) break;
+      out.add(best);
+      dans(best).toList().forEach(manquent.remove);
+    }
+    return out;
+  }
+
+  /// Une nouvelle photo part : ce que les précédentes voulaient relire en détail attendra qu'on y revienne.
+  void _alleger() {
+    for (final l in _lectures) {
+      if (!l.dePres || l.toutesTrouvees) continue;
+      l.utiles!.removeWhere((i) => !l.demandees.contains(i));
+      if (l.toutLu(l.faites)) _ranger(l);
+    }
+  }
+
   /// Les étiquettes entières d'une photo. [faites] : les morceaux dont elles viennent.
   void _trouver(_Lecture l, List<EtiquetteVue> vues, Set<int> faites) {
-    final fini = faites.length == l.tuiles.length;
+    final fini = l.toutLu(faites);
+    // Pendant le premier coup d'œil, ses propres morceaux ; ensuite, ceux à pleine finesse.
+    final de = l.enSurvol ? 0 : l.nbSurvol;
+    final detail = l.tuiles.sublist(de, l.enSurvol ? l.nbSurvol : null), detailLu = {for (final i in faites) if (i >= de) i - de};
     final revues = <_Etiquette>{};
     final pour = <EtiquetteVue, _Etiquette>{};
     final neuves = <EtiquetteVue>[];
     // Entre deux étiquettes d'une même rangée, celle qui a déjà sa bulle la garde.
     _Etiquette? choisir(Iterable<_Etiquette> es) => es.where((e) => e.vinId != null).firstOrNull ?? es.firstOrNull;
     for (final v in vues) {
-      if (!fini && (v.muette || !entiere(v, l.photo, l.tuiles, faites))) continue;
+      if (!fini && (v.muette || !l.dePres && !entiere(v, l.photo, detail, detailLu))) continue;
       final deja = choisir([
         for (final e in l.etiquettes)
           // Une ligne qui déborde sur la voisine n'en fait pas la même bouteille.
@@ -536,6 +680,7 @@ class LecteurRayonAr extends ChangeNotifier {
       _aReconnaitre.add(e);
     }
     if (fini) {
+      if (vues.isNotEmpty) _deLoin = !_prisDePres(l, vues);
       for (final e in [...l.etiquettes]) {
         if (revues.contains(e)) continue;
         // D'abord prise pour un vin à part, c'est une bouteille de plus d'une rangée : elle y ferait une deuxième bulle.
@@ -604,15 +749,20 @@ class LecteurRayonAr extends ChangeNotifier {
 
   /// Une étiquette coupée par le bord d'un morceau pas encore lu serait mal comprise. Il faut aussi ses voisines et leurs
   /// étiquettes de prix : à moitié lu, le rayon donnerait à une bouteille le prix, ou le nom, d'à côté. Sans prix dessous,
-  /// c'est peut-être une fiche de dégustation : celui qui le dira est au-dessus.
+  /// c'est peut-être une fiche de dégustation : celui qui le dira est au-dessus. Et quand le magasin accroche ses prix
+  /// au-dessus, celui qu'on a trouvé là suffit.
   @visibleForTesting
   static bool entiere(EtiquetteVue v, PhotoRayonAr photo, List<ui.Rect> tuiles, Set<int> faites) {
     final k = photo.largeur / photo.hauteur, p = v.bouteille.width;
     final z = ui.Rect.fromLTRB(
       math.max(0, math.min(v.cadre.left, v.bouteille.left) - 0.85 * p),
-      math.max(0, v.cadre.top - (v.cadrePrix == null ? 1.9 : 0.3) * p * k),
+      math.max(0, math.min(v.cadrePrix?.top ?? 1, v.cadre.top - (v.cadrePrix == null ? 1.9 : 0.3) * p * k)),
       math.min(1, math.max(v.cadre.right, v.bouteille.right) + 0.85 * p),
-      math.min(1, v.cadrePrix?.bottom ?? v.cadre.bottom + 1.9 * p * k),
+      math.min(1, switch (v.cadrePrix) {
+        final c? when c.bottom > v.cadre.top => c.bottom,
+        final _? => v.cadre.bottom + 0.4 * p * k,
+        null => v.cadre.bottom + 1.9 * p * k,
+      }),
     );
     bool dedans(ui.Rect t) => t.left <= z.left && t.top <= z.top && t.right >= z.right && t.bottom >= z.bottom;
     return faites.any((i) => dedans(tuiles[i])) ||
@@ -707,17 +857,21 @@ class LecteurRayonAr extends ChangeNotifier {
         return;
       }
     }
+    // Le magasin a imprimé son nom : de quoi montrer une bulle tout de suite. L'IA dira la maison, et le goût.
+    final duRail = e.vue.muette ? null : moyens.nommerDuRail(e.colonne);
     if (e.vue.bouteille.width * l.photo.largeur < _largeurLisiblePx) {
-      _sansReponse(e);
+      duRail == null ? _sansReponse(e) : _poser(e, duRail, parLeTelephone: true, provisoire: true);
       return;
     }
     tracker.marquerALire(l.id, [(boite: e.boite, etiquette: e.centre)]);
     l.enAttente++;
+    if (_texteInutile) e.parImage = true;
     e
       ..demandee = true
       ..enFileDepuis = _maintenant();
     (e.parImage ? _fileImage : _fileTexte).add(e);
     if (_arret != null || sansReseau) _enAttendant(e);
+    if (duRail != null && e.vinId == null) _poser(e, duRail, parLeTelephone: true, provisoire: true);
   }
 
   /// Lue de plus près, l'étiquette nomme quelqu'un d'autre que la bulle posée là : on redemande.
@@ -759,7 +913,7 @@ class LecteurRayonAr extends ChangeNotifier {
   void _poser(_Etiquette e, BouteilleEnRayon brut, {required bool parLeTelephone, bool provisoire = false}) {
     final l = e.lecture;
     final b = moyens.enrichir(_surLEtiquette(brut, e));
-    final premier = l.vins == 0;
+    final premier = l.vins + l.provisoires == 0;
     provisoire ? l.provisoires++ : l.vins++;
     l.premiereMs ??= _maintenant().difference(l.depuis).inMilliseconds;
     // La réponse de l'IA prend la place de ce que l'application savait seule.
@@ -770,7 +924,7 @@ class LecteurRayonAr extends ChangeNotifier {
     if (secours == null || !tracker.remplacerBouteilleAncre(secours, b, depuisCache: parLeTelephone)) {
       tracker.integrerVinEnFlux(l.id, b, etiquette: e.centre, depuisCache: parLeTelephone);
     }
-    if (!parLeTelephone) l.sus.add(b);
+    if (!parLeTelephone && _aRetenir(b)) l.sus.add(b);
     surVin?.call(b, premier: premier);
     surEvenement?.call('vin', {
       'id': l.id,
@@ -784,6 +938,10 @@ class LecteurRayonAr extends ChangeNotifier {
     });
     _prevenir();
   }
+
+  /// « Merlot USA » sans maison, c'est cent vins : gardé en mémoire, il passerait ailleurs pour un autre.
+  static bool _aRetenir(BouteilleEnRayon b) =>
+      b.vin.producer.trim().isNotEmpty || MotsDuVin(MotsDuVin.normaliser(b.vin.name)).propres.isNotEmpty;
 
   /// Personne n'a su la lire : une marque creuse, à regarder de plus près.
   void _sansReponse(_Etiquette e) {
@@ -966,7 +1124,9 @@ class LecteurRayonAr extends ChangeNotifier {
     for (final (i, e) in lot.indexed) {
       if (_perimee(e.lecture) || e.retiree) continue;
       final b = r.parIndice[i];
-      if (b != null && IdentiteBouteilleAr.estFiable(b)) {
+      _parTexte++;
+      if (b != null && IdentiteBouteilleAr.estNommee(b)) {
+        _nommeesParTexte++;
         _reponse(e, b);
       } else {
         // Le texte ne suffisait pas : l'image tranchera.
@@ -989,13 +1149,24 @@ class LecteurRayonAr extends ChangeNotifier {
     // l'image, exactement les mêmes que le téléphone.
     final prix = b.vin.bottlePrice, duRail = e.colonne.prix;
     final confirme = e.parImage && duRail.centimes && prix != null && prix == duRail.prix;
-    final juste = moyens.corriger(b.copyWith(prixApproche: prix != null && !confirme), e.vue.lignes);
+    final juste = _sansMaison(moyens.corriger(b.copyWith(prixApproche: prix != null && !confirme), e.vue.lignes), e);
     if (!e.vue.muette) {
       final n = NomSurEtiquette(e.vue.texte, lignes: e.vue.lignes);
       _lues.add((mots: n.mots, texte: n.texte, grands: n.grands, vin: juste));
       if (_lues.length > 200) _lues.removeAt(0);
     }
     _poser(e, juste, parLeTelephone: false);
+  }
+
+  /// L'IA n'a pas vu de maison, ou a pris un mot du goût pour une maison : le nom imprimé par le magasin est alors souvent
+  /// plus complet que le sien (« Merlot Pays d'Oc » pour « Merlot »).
+  static BouteilleEnRayon _sansMaison(BouteilleEnRayon b, _Etiquette e) {
+    final gout = NomDuRail.nEstQueDuGout(b.vin.producer);
+    if (b.vin.producer.trim().isNotEmpty && !gout) return b;
+    final rail = e.colonne.duRail?.nom ?? '';
+    Set<String> mots(String t) => MotsDuVin.normaliser(t).split(' ').toSet();
+    final plusComplet = mots(rail).length > mots(b.vin.name).length && mots(rail).containsAll(mots(b.vin.name));
+    return b.copyWith(vin: b.vin.copyWith(producer: '', name: plusComplet ? rail : b.vin.name));
   }
 
   Future<void> _demanderImage(List<_Etiquette> lot) async {
@@ -1053,7 +1224,7 @@ class LecteurRayonAr extends ChangeNotifier {
   /// De quelle étiquette de la planche parle cette réponse ? Celle où tombe son cadre, sauf si ce qui est écrit dessus
   /// la dément ; alors celle dont le texte la confirme, ou aucune.
   int? _etiquetteDe(BouteilleEnRayon b, List<_Etiquette> lot, PlancheEtiquettes planche, Set<int> confirmees) {
-    if (!IdentiteBouteilleAr.estFiable(b)) return null;
+    if (!IdentiteBouteilleAr.estNommee(b)) return null;
     final i = planche.caseDe(b.boite);
     if (i != null && lot[i].retiree) return null;
     if (i != null &&
@@ -1090,11 +1261,11 @@ class LecteurRayonAr extends ChangeNotifier {
         if (evt.termine) masques = evt.masques;
         _apprendreDevise(evt.devise);
         final b = evt.bouteille;
-        if (b?.boite == null || !IdentiteBouteilleAr.estFiable(b!)) continue;
+        if (b?.boite == null || !IdentiteBouteilleAr.estNommee(b!)) continue;
         final complet = moyens.enrichir(b.copyWith(prixApproche: b.vin.bottlePrice != null));
         final premier = l.vins++ == 0;
         l.premiereMs ??= _maintenant().difference(l.depuis).inMilliseconds;
-        l.sus.add(complet);
+        if (_aRetenir(complet)) l.sus.add(complet);
         tracker.integrerVinEnFlux(l.id, complet);
         surVin?.call(complet, premier: premier);
         _prevenir();
@@ -1189,7 +1360,8 @@ class LecteurRayonAr extends ChangeNotifier {
           '${l.pose == null ? '' : ', 1/${(1 / l.pose!.secondes).round()} s à ${l.pose!.iso.round()} ISO'}'
           ', main à ${tracker.vitesseDe(l.id).toStringAsFixed(2)}) : ${l.lignes.length} lignes en ${l.texteMs} ms, '
           '${l.etiquettes.length} étiquettes, ${l.connues} déjà vues, ${l.reconnues} reconnues sur le téléphone, '
-          '${l.vins - l.reconnues} par l’IA, ${l.creuses} illisibles • 1re bulle ${l.premiereMs ?? '-'} ms • '
+          '${l.provisoires} nommées par le rail, ${l.vins - l.reconnues} par l’IA, ${l.creuses} illisibles • '
+          '${l.nbSurvol == 0 ? '' : '${l.dePres ? 'de près' : 'de loin'}, ${l.faites.length} morceaux${_mesures()} • '}1re bulle ${l.premiereMs ?? '-'} ms • '
           'tout en ${_maintenant().difference(l.depuis).inMilliseconds} ms',
     );
     surEvenement?.call('lue', {
@@ -1199,12 +1371,24 @@ class LecteurRayonAr extends ChangeNotifier {
       'etiquettes': l.etiquettes.length,
       'connues': l.connues,
       'reconnues': l.reconnues,
+      'rail': l.provisoires,
+      if (l.nbSurvol > 0) 'dePres': l.dePres,
+      'morceaux': l.faites.length,
+      'mesures': [for (final m in OcrArService.mesures) [m.ouvrir, m.lire]],
       'ia': l.vins - l.reconnues,
       'creuses': l.creuses,
       'premiereMs': l.premiereMs,
       'ms': _maintenant().difference(l.depuis).inMilliseconds,
     });
     if (l.sus.isNotEmpty) surPhotoLue?.call(l.sus);
+  }
+
+  /// Ce que coûte un morceau à ce téléphone : ouvrir la photo, puis la lire.
+  static String _mesures() {
+    final m = OcrArService.mesures;
+    if (m.isEmpty) return '';
+    int milieu(Iterable<int> x) => (x.toList()..sort())[x.length ~/ 2];
+    return ' (${milieu(m.map((x) => x.ouvrir))} + ${milieu(m.map((x) => x.lire))} ms chacun)';
   }
 
   /// Attend que ce qui est en train d'être lu le soit : [photo], celle qu'on fige, au plus [max], car après plus personne
@@ -1302,11 +1486,20 @@ class _Lecture {
   final bool manuelle;
   final DateTime depuis, jusqua;
   final int session;
+
+  /// Les morceaux du premier coup d'œil, s'il y en a un, puis ceux à pleine finesse.
   final List<ui.Rect> tuiles;
+  final int nbSurvol;
   late Future<bool> placee;
 
+  /// Les morceaux à lire ; `null` tant que le premier coup d'œil n'a pas dit lesquels.
+  Set<int>? utiles;
+
+  /// Les bouteilles sont assez grandes pour que le premier coup d'œil suffise.
+  bool dePres = false;
+
   final Set<int> demandees = {}, faites = {};
-  final List<LigneOcrAr> lignes = [];
+  final Map<int, List<LigneOcrAr>> parTuile = {};
   final List<_Etiquette> etiquettes = [];
   final List<BouteilleEnRayon> sus = [];
   List<BoiteBouteille> masques = const [];
@@ -1322,9 +1515,51 @@ class _Lecture {
   int enAttente = 0, vins = 0, connues = 0, reconnues = 0, creuses = 0, provisoires = 0;
   int? texteMs, premiereMs;
 
-  _Lecture(this.photo, this.manuelle, this.depuis, this.jusqua, this.session) : tuiles = photo.tuiles();
+  _Lecture._(this.photo, this.manuelle, this.depuis, this.jusqua, this.session, List<ui.Rect> survol)
+      : tuiles = [...survol, ...photo.tuiles()],
+        nbSurvol = survol.length {
+    if (survol.isEmpty) utiles = fines.toSet();
+  }
+
+  factory _Lecture(PhotoRayonAr photo, bool manuelle, DateTime depuis, DateTime jusqua, int session,
+          {required bool avecSurvol}) =>
+      _Lecture._(photo, manuelle, depuis, jusqua, session, avecSurvol ? photo.survol() : const []);
 
   int get id => photo.id;
+
+  Iterable<int> get fines => Iterable.generate(tuiles.length - nbSurvol, (i) => nbSurvol + i);
+  Iterable<int> get aLire => utiles ?? Iterable.generate(nbSurvol);
+  bool get enSurvol => utiles == null;
+  bool survole(Set<int> faites) => faites.length >= nbSurvol;
+  bool toutLu(Set<int> faites) => utiles != null && faites.containsAll(utiles!);
+
+  /// Le texte lu. Ce qu'on a relu de plus près remplace ce qu'avait dit le premier coup d'œil, sauf un mot que le bord du
+  /// morceau a coupé en deux. De loin, le premier coup d'œil ne compte pas.
+  List<LigneOcrAr> get lignes {
+    final detail = [for (final MapEntry(:key, :value) in parTuile.entries) if (key >= nbSurvol) for (final l in value) (l, key)];
+    if (utiles != null && !dePres) return [for (final d in detail) d.$1];
+    final survol = [for (final MapEntry(:key, :value) in parTuile.entries) if (key < nbSurvol) ...value];
+    bool meme(LigneOcrAr a, LigneOcrAr b) =>
+        a.xmin < b.centreX && a.xmax > b.centreX && a.ymin < b.centreY && a.ymax > b.centreY ||
+        b.xmin < a.centreX && b.xmax > a.centreX && b.ymin < a.centreY && b.ymax > a.centreY;
+    final nets = [
+      for (final (l, i) in detail)
+        if (!_auBord(l, tuiles[i]) || !survol.any((a) => meme(a, l))) l,
+    ];
+    return [
+      for (final a in survol)
+        if (!nets.any((l) => meme(a, l))) a,
+      ...nets,
+    ];
+  }
+
+  static bool _auBord(LigneOcrAr l, ui.Rect t) {
+    const d = 0.003;
+    return t.left > 0 && l.xmin < t.left + d ||
+        t.right < 1 && l.xmax > t.right - d ||
+        t.top > 0 && l.ymin < t.top + d ||
+        t.bottom < 1 && l.ymax > t.bottom - d;
+  }
 }
 
 class _Etiquette {

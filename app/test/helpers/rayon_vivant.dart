@@ -31,6 +31,11 @@ class RayonVivant {
 
   /// Ce que chaque morceau met à être lu.
   Duration Function(ui.Rect tuile) dureeTexte = (_) => Duration.zero;
+
+  /// Le premier coup d'œil, à moitié de la finesse, perd les lettres de moins de tant de points ; `null` : pas de premier
+  /// coup d'œil. [survols] : combien de morceaux ont été lus ainsi.
+  double? survolPerdSous;
+  int survols = 0;
   bool appareilEnPanne = false;
   bool photoFloue = false;
 
@@ -151,7 +156,7 @@ class RayonVivant {
   String? vraiSurLaPhoto(ui.Offset p) {
     final q = p + ui.Offset(_decalage, 0);
     for (final v in base.verite) {
-      if ((v.x - q.dx).abs() < 0.03 && (v.y - q.dy).abs() < 0.03) return v.nom;
+      if ((v.x - q.dx).abs() < 0.03 && (v.y - q.dy).abs() < 0.05) return v.nom;
     }
     return null;
   }
@@ -167,9 +172,18 @@ class RayonVivant {
           return (chemin: await _fichier(), vueLe: heure);
         },
         lireTuile: _lireTuile,
-        ranger: (lignes, photo) async => photosImprevues.contains(photo.id)
+        survoler: survolPerdSous == null
+            ? null
+            : (chemin, t) async {
+                survols++;
+                return [
+                  for (final l in await _lireTuile(chemin, t))
+                    if (l.hauteur * hauteur >= survolPerdSous!) l,
+                ];
+              },
+        ranger: (lignes, photo, sens) async => photosImprevues.contains(photo.id)
             ? throw StateError('texte imprévu')
-            : AgencementRayon.ranger(lignes, photo),
+            : AgencementRayon.lire(lignes, photo, sens: sens),
         reconnaitre: (c) =>
             imprevus.any(c.texte.startsWith) ? throw StateError('étiquette imprévue') : _connu(c, connus),
         reconnaitreSansReseau: (c) {
@@ -247,8 +261,14 @@ class RayonVivant {
           .last,
   ];
 
+  /// Les rangées, dans l'ordre : 36 couleurs suffisent à un rayon, pas à ses bouteilles.
+  late final List<int> _rangees = _teintes.toSet().toList();
+
   /// Toutes très bleues : le gris d'un bord flou n'en est jamais une.
-  static ui.Color _couleur(int i) => ui.Color.fromARGB(255, 20 + (i % 6) * 40, 20 + (i ~/ 6 % 6) * 40, 255);
+  ui.Color _couleur(int i) {
+    final k = _rangees.indexOf(i);
+    return ui.Color.fromARGB(255, 20 + (k % 6) * 40, 20 + (k ~/ 6 % 6) * 40, 255);
+  }
 
   /// L'IA ne voit que l'image : elle nomme chaque tache de couleur, avec le cadre où elle la voit.
   Stream<EvenementZoneAr> _lireImage(Uint8List jpeg) async* {
@@ -260,8 +280,9 @@ class RayonVivant {
       for (var x = 0; x < im.width; x += 3) {
         final p = im.getPixel(x, y);
         if (p.b < 236 || p.r + p.g > 440) continue;
-        final i = ((p.r - 20) / 40).round() + 6 * ((p.g - 20) / 40).round();
-        if (i < 0 || i >= base.verite.length) continue;
+        final k = ((p.r - 20) / 40).round() + 6 * ((p.g - 20) / 40).round();
+        if (k < 0 || k >= _rangees.length) continue;
+        final i = _rangees[k];
         final c = _couleur(i);
         if ((c.r * 255 - p.r).abs() > 12 || (c.g * 255 - p.g).abs() > 12) continue;
         final de = taches.putIfAbsent(i, () => []);

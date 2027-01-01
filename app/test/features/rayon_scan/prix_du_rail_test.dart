@@ -5,6 +5,20 @@ import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('un prix nu, sans symbole, avec le prix au litre à côté', () {
+    PrixDuRail lire(List<(String, double)> l) => PrixDuRail.lire([for (final (t, h) in l) (texte: t, hauteur: h)]);
+    expect(lire([('4.99', 0.02)]).prix, 4.99);
+    expect(lire([('.6,99', 0.02)]).prix, 6.99);
+    // « 1L = », tel que le téléphone le lit vraiment.
+    for (final litre in ['75cl 1L = £6.65', '1L-£6.65', 'IL=£ 6.65', '1L = 6.65']) {
+      expect(lire([(litre, 0.008), ('4.99', 0.02)]).prix, 4.99, reason: litre);
+      expect(lire([(litre, 0.008)]).prix, isNull, reason: litre);
+    }
+    // Ce qui reste du prix au litre quand la ligne est coupée : son « £ » ne le fait pas passer devant le grand prix.
+    expect(lire([('£9.99', 0.006), ('4.99', 0.02)]).prix, 4.99);
+    expect(lire([('£9.99', 0.018), ('75.00', 0.02)]).prix, 9.99);
+  });
+
   ColonneOcrBouteille rail(List<(String, double)> lignes) => MoteurReconnaissanceLocaleAr.colonneDepuisEtiquette(
         boite: const BoiteBouteille(ymin: 0.2, xmin: 0.4, ymax: 0.6, xmax: 0.5),
         lignes: const [LigneOcrAr(texte: 'OYSTER BAY', ymin: 0.4, xmin: 0.41, ymax: 0.42, xmax: 0.49)],

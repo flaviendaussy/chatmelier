@@ -37,6 +37,9 @@ class OcrArService {
 
   const OcrArService();
 
+  /// Ce qu'ont pris les derniers morceaux, en millisecondes : ouvrir la photo, puis la lire. Pour les journaux.
+  static final List<({int ouvrir, int lire})> mesures = [];
+
   /// La première lecture charge le modèle, parfois plusieurs secondes : autant le faire avant la première photo.
   Future<void> prechauffer() async {
     if (kIsWeb) return;
@@ -48,8 +51,8 @@ class OcrArService {
   }
 
   /// Lit le texte d'une tuile de la photo [chemin]. [tuile] et les lignes rendues sont dans le repère de la photo
-  /// entière, dans le bon sens, de `0` à `1`.
-  Future<List<LigneOcrAr>> lireTuile(String chemin, Rect tuile) async {
+  /// entière, dans le bon sens, de `0` à `1`. [echelle] : `0.5` lit quatre fois moins de points, donc bien plus vite.
+  Future<List<LigneOcrAr>> lireTuile(String chemin, Rect tuile, {double echelle = 1}) async {
     if (kIsWeb) return const [];
     try {
       final raw = await _channel.invokeListMethod<dynamic>('lireTuile', {
@@ -58,12 +61,16 @@ class OcrArService {
         'y0': tuile.top,
         'x1': tuile.right,
         'y1': tuile.bottom,
+        'echelle': echelle,
       });
-      return [
-        for (final item in raw ?? const [])
-          if (item is Map)
-            if (depuisNatif(item) case final l?) l,
-      ];
+      final out = <LigneOcrAr>[];
+      for (final item in raw ?? const []) {
+        if (item is! Map) continue;
+        if (item['mesure'] case [final num ouvrir, final num lire]) mesures.add((ouvrir: ouvrir.round(), lire: lire.round()));
+        if (depuisNatif(item) case final l?) out.add(l);
+      }
+      if (mesures.length > 60) mesures.removeRange(0, mesures.length - 60);
+      return out;
     } catch (_) {
       // Pas de lecteur de texte sur cet appareil : l'IA lira la photo.
       return const [];

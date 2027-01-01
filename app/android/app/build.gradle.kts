@@ -102,6 +102,11 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.ai.edge.litert:litert:1.4.2")
+    // La pose courte de la Loupe (PoseCourte.kt) : la même version que l'extension camera_android_camerax.
+    implementation("androidx.camera:camera-core:1.6.1")
+    implementation("androidx.camera:camera-camera2:1.6.1")
+    implementation("androidx.camera:camera-lifecycle:1.6.1")
+    implementation("com.google.guava:guava:33.5.0-android")
 }
 
 gradle.taskGraph.whenReady {

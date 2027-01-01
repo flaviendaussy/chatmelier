@@ -79,6 +79,14 @@ class MotsDuVin {
     return pareils(cepages, b.cepages) && pareils(_versions, b._versions) && pareils(nombres, b.nombres);
   }
 
+  /// Un nom propre en commun, à une lettre près. Deux Chablis premier cru de deux maisons sont deux vins, et
+  /// « Bordeaux supérieur » tout court ne dit pas lequel c'est.
+  bool memeMaison(MotsDuVin b) {
+    if (propres.isEmpty || b.propres.isEmpty) return propres.isEmpty && b.propres.isEmpty;
+    return propres.any((x) => b.propres.any((y) =>
+        x == y || x.length >= 5 && y.length >= 5 && IdentiteBouteilleAr.distanceEditionAuPlus1(x, y)));
+  }
+
   static final RegExp _horsMots = RegExp(r'[^a-z0-9]+');
 
   static String normaliser(String? s) =>

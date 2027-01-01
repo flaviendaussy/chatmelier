@@ -379,8 +379,8 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
       else if (_b.estMarqueDistributeur)
         tr('Marque distributeur', 'Store brand'),
     ];
-    final prix = _vin.bottlePrice;
-    final promoBadge = _b.badgePromoCourt;
+    final prix = _b.prixAffiche;
+    final promoBadge = _b.badgePromoCourt ?? _b.economieAffichee;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,7 +422,7 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                     ),
                   ),
                 ),
-              if (prix != null && prix > 0) ...[
+              if (prix != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -430,14 +430,14 @@ class _FicheBouteilleRayonSheetState extends ConsumerState<FicheBouteilleRayonSh
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      _vin.formaterPrix(prix),
+                      prix,
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: isDark ? Colors.white : Colors.black87,
                       ),
                     ),
-                    if (_b.prixBarre != null && _b.prixBarre! > prix)
+                    if (_b.prixBarre != null && _b.prixBarre! > _vin.bottlePrice!)
                       Text(
                         _vin.formaterPrix(_b.prixBarre!),
                         style: TextStyle(
@@ -1070,6 +1070,8 @@ class _DialogCorrectionVinRayonState extends State<_DialogCorrectionVinRayon> {
             final mil = int.tryParse(_milCtrl.text.trim());
             final prix = double.tryParse(_prixCtrl.text.trim().replaceAll(',', '.'));
             final v = widget.bouteille.vin;
+            // Un prix approché que la personne a remplacé devient sûr ; laissé tel quel, il reste approché.
+            final prixCorrige = prix != null && prix > 0 && prix != v.bottlePrice;
             final nouvVin = v.copyWith(
               name: nom,
               producer: _prodCtrl.text.trim(),
@@ -1077,7 +1079,8 @@ class _DialogCorrectionVinRayonState extends State<_DialogCorrectionVinRayon> {
               wineType: _typeVin,
               bottlePrice: (prix != null && prix > 0) ? prix : v.bottlePrice,
             );
-            Navigator.of(context).pop(widget.bouteille.copyWith(vin: nouvVin));
+            Navigator.of(context)
+                .pop(widget.bouteille.copyWith(vin: nouvVin, prixApproche: prixCorrige ? false : null));
           },
           child: Text(tr('Enregistrer', 'Save')),
         ),

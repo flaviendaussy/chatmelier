@@ -182,6 +182,15 @@ class EtatSuiviAr {
   /// On a quitté le rayon connu, ou on bouge trop vite : les bulles se cachent au lieu de dériver.
   final bool perdu;
 
+  /// La main glisse devant des bouteilles pas encore lues, assez lentement pour une photo nette.
+  final bool enPassant;
+
+  /// Elle glisse depuis un moment trop vite pour qu'une photo soit lisible.
+  final bool tropVite;
+
+  /// En largeurs d'écran par seconde.
+  final double vitesse;
+
   const EtatSuiviAr({
     required this.suiviValide,
     required this.inliers,
@@ -193,6 +202,9 @@ class EtatSuiviAr {
     this.aLire = const [],
     this.sceneContientBouteilles = true,
     this.perdu = false,
+    this.enPassant = false,
+    this.tropVite = false,
+    this.vitesse = 0,
   });
 
   static const EtatSuiviAr depart = EtatSuiviAr(
@@ -217,6 +229,9 @@ class EtatSuiviAr {
         aLire: aLire ?? this.aLire,
         sceneContientBouteilles: sceneContientBouteilles,
         perdu: perdu,
+        enPassant: enPassant,
+        tropVite: tropVite,
+        vitesse: vitesse,
       );
 
   List<AncreBouteilleAr> get ancresVisibles => [

@@ -48,6 +48,22 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        val pose = PoseCourte(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.chatmelier/pose")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "regler" -> pose.regler(
+                        call.argument<Number>("ns")?.toLong() ?: 0L,
+                        call.argument<Number>("iso")?.toInt() ?: 0,
+                    ) { result.success(it) }
+                    "automatique" -> {
+                        pose.automatique()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.chatmelier/detecteur_ar")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

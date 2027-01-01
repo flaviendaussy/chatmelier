@@ -50,8 +50,25 @@ void main() {
     const e = ui.Rect.fromLTWH(0.1, 0.1, 0.8, 0.5);
     final p = await PlancheEtiquettes.composer(await _photo([(e, const ui.Color(0xFFD02020))]), [e]);
     final lue = img.decodeJpg(p!.jpeg)!;
-    expect(lue.width, lessThanOrEqualTo(330));
-    expect(lue.height, lessThanOrEqualTo(450));
+    expect(lue.width, lessThanOrEqualTo(340));
+    expect(lue.height, lessThanOrEqualTo(460));
+  });
+
+  test('des étiquettes de toutes les tailles tiennent serrées, sans se toucher', () async {
+    const tailles = [(.10, .25), (.25, .06), (.11, .11), (.18, .12), (.10, .24), (.20, .05), (.11, .12), (.12, .10)];
+    final e = [
+      for (final (i, t) in tailles.indexed) ui.Rect.fromLTWH(0.02 + (i % 4) * 0.25, 0.05 + (i ~/ 4) * 0.4, t.$1, t.$2),
+    ];
+    final p = (await PlancheEtiquettes.composer(await _photo([for (final r in e) (r, const ui.Color(0xFFD02020))]), e))!;
+    for (var i = 0; i < 8; i++) {
+      for (var j = 0; j < i; j++) {
+        expect(p.cases[i].inflate(0.005).overlaps(p.cases[j]), isFalse, reason: '$i et $j');
+      }
+      expect(p.caseDe(BoiteBouteille(
+        ymin: p.cases[i].top, xmin: p.cases[i].left, ymax: p.cases[i].bottom, xmax: p.cases[i].right, //
+      )), i);
+    }
+    expect(p.cases.fold(0.0, (s, c) => s + c.width * c.height), greaterThan(0.4), reason: 'le reste est du blanc');
   });
 
   test('une photo couchée se lit debout : l’appareil Android note à côté de combien la tourner', () async {

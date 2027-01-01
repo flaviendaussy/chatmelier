@@ -743,6 +743,8 @@ final class DefaultCamera: NSObject, Camera {
           return
         }
         settings.isShutterSoundSuppressionEnabled = true
+        // One sharp frame now beats several merged ones later: the hand is moving.
+        settings.photoQualityPrioritization = .speed
       }
     }
 
@@ -769,6 +771,7 @@ final class DefaultCamera: NSObject, Camera {
 
         strongSelf.captureSessionQueue.async { [weak self] in
           self?.inProgressSavePhotoDelegates.removeValue(forKey: settings.uniqueID)
+          self?.capExposureDuration()
         }
 
         if let error = error {
@@ -868,7 +871,35 @@ final class DefaultCamera: NSObject, Camera {
   }
 
   func setJpegImageQuality(_ quality: Int64) {
+    let wasCapped = capsExposure
     self.imageQuality = quality
+    if wasCapped && !capsExposure && (try? captureDevice.lockForConfiguration()) != nil {
+      captureDevice.avDevice.activeMaxExposureDuration = .invalid
+      captureDevice.unlockForConfiguration()
+    }
+    capExposureDuration()
+  }
+
+  // CHATMELIER: 90 caps the exposure, 95 keeps the silent full photo but lifts the cap (a light that flickers draws
+  // bands on a short exposure), 100 is the ordinary camera.
+  private var capsExposure: Bool { imageQuality < 95 }
+
+  // CHATMELIER: left to itself, the camera exposes for about a hundredth of a second, and a hand that glides along a
+  // shelf blurs every small line of text. While the shelf loupe is open, cap that time: auto exposure makes up for it
+  // with the sensitivity. In a dim shop the cap is looser, because grain eats small letters too.
+  private func capExposureDuration() {
+    guard capsExposure else { return }
+    let device = captureDevice.avDevice
+    let format = device.activeFormat
+    var light = device.exposureDuration.seconds * Double(device.iso)
+    if device.iso > 0.9 * format.maxISO { light *= 2 }
+    guard light.isFinite, light > 0 else { return }
+    let wanted = CMTime(
+      seconds: min(max(light / 1200, 1.0 / 600), 1.0 / 60), preferredTimescale: 1_000_000_000)
+    guard (try? captureDevice.lockForConfiguration()) != nil else { return }
+    device.activeMaxExposureDuration = CMTimeMinimum(
+      CMTimeMaximum(wanted, format.minExposureDuration), format.maxExposureDuration)
+    captureDevice.unlockForConfiguration()
   }
 
   func setExposureMode(_ mode: PlatformExposureMode) {

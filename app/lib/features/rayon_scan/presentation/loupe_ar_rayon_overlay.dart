@@ -39,6 +39,9 @@ class LoupeArRayonOverlay extends StatefulWidget {
 
   /// Une photo est en cours de lecture, sur le téléphone ou par l'IA.
   final bool lit;
+
+  /// Les photos déjà prises ne sont pas toutes lues : la suivante attend.
+  final bool enRetard;
   final bool plafondAtteint;
   final bool sansReseau;
 
@@ -90,6 +93,7 @@ class LoupeArRayonOverlay extends StatefulWidget {
     this.ratioPreview,
     this.photoEnCours = false,
     this.lit = false,
+    this.enRetard = false,
     this.plafondAtteint = false,
     this.sansReseau = false,
     this.nbEnAttente = 0,
@@ -141,19 +145,34 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
   static const _margeDejaMontree = 22.0;
   Set<String> _montrees = const {}, _etiquetees = const {};
 
-  /// Sous le bandeau ou les boutons, une bouteille garde sa pastille mais pas d'étiquette : le filet traverserait tout.
-  bool _aSonEtiquette(String id, double y, {required double haut, required double bas}) {
+  /// Une bouteille garde son étiquette flottante tant qu'il en dépasse de quoi la porter, entre le bandeau ([haut]) et les
+  /// boutons ([bas]). Deux étagères à l'écran, et celle du bas a son milieu sous les boutons : elle y perdait ses noms.
+  bool _aSonEtiquette(String id, Rect bouteille, double milieu, {required double haut, required double bas}) {
     final m = _etiquetees.contains(id) ? _margeDejaMontree : 0.0;
-    return y >= haut - m && y <= bas + m;
+    final depasse = math.min(bouteille.bottom, bas) - math.max(bouteille.top, haut);
+    return depasse >= 80 - m || milieu >= haut - m && milieu <= bas + m;
   }
 
   static const _or = Color(0xFFC9A84C);
   static const _emeraude = Color(0xFF26D0A8);
 
 
-  /// Que faire maintenant que la photo d'ici est prise : avancer, ou s'approcher si presque rien ne s'y lit.
+  /// La main est posée. Une fois dite telle, il lui faut un vrai mouvement pour ne plus l'être.
+  bool _posee = true;
+
+  /// Que faire maintenant ? Avancer, s'approcher si presque rien ne se lit d'ici, ralentir ou attendre si l'on va plus
+  /// vite que la lecture. Quand tout va bien et qu'on avance, rien.
   String? _suite() {
     final etat = widget.etat;
+    _posee = etat.vitesse < (_posee ? 0.18 : 0.08);
+    if (!etat.zoneCouranteCouverte) {
+      return etat.tropVite
+          ? tr('Ralentissez un peu pour lire', 'Slow down a little to read')
+          : widget.enRetard
+              ? tr('Un instant, lecture en cours…', 'One moment, still reading…')
+              : null;
+    }
+    if (!_posee) return null;
     bool aLecran(Offset c) => c.dx > 0.08 && c.dx < 0.92 && c.dy > 0.03 && c.dy < 0.97;
     final lus = etat.ancres.where((a) => a.estVisible && aLecran(a.centre)).length;
     final marques = [for (final m in etat.aLire) if (m.estVisible && aLecran(m.centre)) m];
@@ -184,6 +203,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
     final ratioPreview = widget.ratioPreview;
     final photoEnCours = widget.photoEnCours;
     final plafondAtteint = widget.plafondAtteint;
+    final rienEncore = etat.ancres.isEmpty && etat.aLire.isEmpty && (photoEnCours || !widget.lit);
     final modeHalo = widget.modeHalo;
     final selection = widget.selection;
     final palais = widget.palais;
@@ -227,10 +247,12 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                 montrees: _montrees,
               );
               _montrees = {for (final a in visibles) a.bouteille.vin.id};
+              Rect rectDe(AncreBouteilleAr a) => proj.rect(a.xmin, a.ymin, a.xmax, a.ymax);
               final etiquetees = [
                 for (final a in visibles)
                   if (_aSonEtiquette(
                     a.bouteille.vin.id,
+                    rectDe(a),
                     proj.point(a.centreEtiquette).dy,
                     haut: topPad + 100,
                     bas: h - botPad - 150,
@@ -329,7 +351,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
                                   (
                                     id: a.bouteille.vin.id,
                                     ancre: proj.point(a.centreEtiquette),
-                                    hauteurBouteille: proj.rect(a.xmin, a.ymin, a.xmax, a.ymax).height,
+                                    hauteurBouteille: rectDe(a).height,
                                     miseEnAvant: a.bouteille.envie != null || a.bouteille.vin.id == meilleurId,
                                     bulle: _etiquetteFlottante(a, estMeilleur: a.bouteille.vin.id == meilleurId),
                                   ),
@@ -389,8 +411,8 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
           ),
         ),
 
-        // 2. Au centre, seulement tant qu'il y a une photo à prendre : la lecture, elle, se fait toute seule.
-        if (!plafondAtteint && selection == null && (!etat.zoneCouranteCouverte || photoEnCours))
+        // 2. Au centre, pour la toute première photo. Les suivantes partent seules, même en marchant.
+        if (!plafondAtteint && selection == null && rienEncore && (!etat.zoneCouranteCouverte || photoEnCours))
           Center(
             child: IgnorePointer(
               child: _CadreDeVisee(photoEnCours: photoEnCours, progression: etat.progressionStabilite),
@@ -398,7 +420,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
           ),
 
         // 3. La photo est faite : on peut avancer, même si tout n'est pas encore lu.
-        if (etat.zoneCouranteCouverte && !photoEnCours && !plafondAtteint && selection == null)
+        if (!(rienEncore && !etat.zoneCouranteCouverte) && !photoEnCours && !plafondAtteint && selection == null)
           if (_suite() case final suite?)
             Positioned(
               right: 14,
@@ -488,7 +510,7 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
             final parts = <String>[
               '#1 · ${cv.name}',
               if (cScore != null) '${cScore.round()} %',
-              if ((cv.bottlePrice ?? 0) > 0) cv.formaterPrix(cv.bottlePrice!),
+              if (cb.prixAffiche case final p?) p,
             ];
             return Positioned(
               left: 12,
@@ -943,11 +965,8 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
 
     final meta = <String>[
       if (score != null) '${score.round()} %',
-      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
-      if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice!)
-        '-${v.formaterPrix(b.prixBarre! - v.bottlePrice!)}'
-      else if (b.badgePromoCourt case final p?)
-        p,
+      if (b.prixAffiche case final p?) p,
+      if (b.economieAffichee ?? b.badgePromoCourt case final p?) p,
       if (estDecevant || estAime)
         '${_fmtNote(pont!.noteSur10!)}/10'
       else if (estEnCave)
@@ -1119,6 +1138,51 @@ class _LoupeArRayonOverlayState extends State<LoupeArRayonOverlay> {
       if (!tropProche) retenues.add(cand);
     }
     return retenues;
+  }
+}
+
+/// La photo qu'on vient de figer, le temps qu'elle finisse d'être lue.
+class PhotoFigeeAr extends StatelessWidget {
+  static const Color _or = Color(0xFFC9A84C);
+
+  final ImageProvider image;
+
+  const PhotoFigeeAr({super.key, required this.image});
+
+  @override
+  Widget build(BuildContext context) {
+    return AbsorbPointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image(image: image, fit: BoxFit.cover),
+          Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF161218).withValues(alpha: 0.90),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _or.withValues(alpha: 0.55)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _or)),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      tr('Un instant, lecture en cours…', 'One moment, still reading…'),
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

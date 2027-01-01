@@ -139,7 +139,7 @@ void main() {
       tracker.finaliserCaptureFlux(c, nbVinsRecus: 1, maintenant: t);
       trames(3, (_) => sceneAr());
       trames(50, (_) => sceneAr(prise: true));
-      expect(evictions, ['Chianti:zone_vide']);
+      expect(evictions, ['Chianti:etiquette_partie']);
     });
   });
 

@@ -201,10 +201,7 @@ class AnalyseurPhotoRayonLocal {
             texte: col.texte,
             millesime: col.millesime,
             couleurIndice: col.couleurIndice,
-            prixLu: col.prixLu,
-            prixBarreLu: col.prixBarreLu,
-            mentionPromoLue: col.mentionPromoLue,
-            promoLotLu: col.promoLotLu,
+            prix: col.prix,
           ),
           empreinteVisuelle: emp,
         ));

@@ -138,6 +138,35 @@ en la retirant (l'essai doit alors échouer).
   Les chiffres du tableau ci-dessus sont ceux du banc corrigé, ancien suivi contre nouveau ; ceux d'avant (V20, V21) sont faussés.
 - `nb_scans_simules` : le banc déclenche lui-même, comme l'écran, avec 3 s de réponse. Session iPhone : 8 photos en 45 s, jamais deux fois les mêmes étagères.
 
+### `1.43.0+137` (01/01/2027) : Loupe AR, lire en marchant, et des prix auxquels se fier
+- Contenu et raisons : `CHANGELOG.md`. Rien à déployer sur Supabase. **La 1.42.0 n'avait été essayée que sur un faux rayon trop propre** :
+  de vraies photos et une vraie vidéo de rayon étaient déjà sur le PC (hors dépôt, à y laisser). S'en servir avant toute livraison de la Loupe.
+- **La pose courte sur Android** passe par CameraX, hors de l'extension `camera` : dans `build.gradle.kts`, la version de `androidx.camera` doit
+  rester celle qu'embarque `camera_android_camerax` (1.6.1 aujourd'hui).
+- **Une pose imposée survit à la fermeture de la caméra** : CameraX la met de côté, puis la remet à la réouverture, sur n'importe quel écran.
+  `PoseCourte.kt` l'ôte donc tout de suite ET à la réouverture, et `PoseCourte.relacher()` la redemande toujours. « Caméra fermée » n'est que
+  partie remise (`PoseRemise`) ; abandonner à ce moment-là laissait la pose en place pour toute l'application.
+- **L'essayer sur l'émulateur** : avec `-camera-back emulated` seulement (le décor virtuel refuse le réglage manuel), en passant par l'accueil
+  en cours de route.
+- **iPhone** : trois retouches dans `packages/camera_avfoundation` (voir son `README`). Qualité JPEG 90 = photo entière, pose limitée ;
+  95 = photo entière, pose libre ; 100 = caméra ordinaire.
+- **`BouteilleEnRayon.prixApproche`** : les pence sont un doute. Un tel prix s'affiche « ~£14 », ne se compare pas et n'entre pas dans la
+  mémoire commune des prix.
+- **Les boîtes de la Loupe sortent de [0..1]** : la photo montre plus large que l'écran. Ne jamais les y ramener avant de les poser ou de les
+  comparer : la bouteille d'à côté prendrait la bulle de sa voisine, au bord de l'écran.
+- **Avant de livrer la Loupe, la confier au singe** : `BRUIT=3 N=100 flutter test --run-skipped --tags bench test/_bench/singe_de_la_loupe_test.dart`
+  (gestes au hasard, pannes, lettres mal lues ; `FORMES=1`, `MAISON=1`, `DETAIL=1`). Il doit finir sans vin sur un autre ni en double. C'est
+  ainsi que six défauts de cette version ont été trouvés.
+- **La photo montre un tiers de plus que le viseur** : une étiquette lue dans cette marge ne se compare pas à la carte (`CarteRayon._motifDe`).
+- **« Rec » n'envoie plus dès l'arrêt** (ce que dit encore la partie 1.39 plus bas) : une séance de 45 s pèse jusqu'à 50 Mo et prendrait le réseau
+  de la Loupe. Elle attend dans `cache/ar_seances` (dossier temporaire sur iPhone) et part quand on quitte la Loupe (`EnvoiSeancesAr`), quatre
+  gardées au plus. `BoiteNoireAr.maxOctets` la tient sous la limite du bucket : d'abord le suivi et le viseur, puis autant de photos qu'il en
+  tient, réparties sur la marche. Le singe ne touche ni à « Rec » ni aux écrans : ces deux défauts-là, c'est l'émulateur qui les a montrés.
+- **Un essai de la Loupe ne doit pas dépendre de la vitesse de l'ordinateur** : `RayonVivant` fait tourner une horloge seize fois plus rapide
+  que la vraie. Ce qui tourne à part (`compute`) s'y remplace, et on attend la fin de la lecture, pas une durée.
+- **Une marche de 30 s coûte une vingtaine d'appels à l'IA.** Les testeurs « sans limite » n'en voient rien ; avec 150 lectures par jour et par
+  compte, c'est 7 visites. À décider avant d'ouvrir la Loupe à d'autres.
+
 ### `1.42.0+136` (31/12/2026) : Loupe AR, la photo lit, la carte tient, le direct montre
 - **Piste interne Android et TestFlight interne seulement** (accord de Flavien, 31/12). Rien à déployer sur Supabase, ni testeurs externes, ni site officiel.
 - **Le chemin d'une lecture** : `LecteurRayonAr` (quand photographier, dans quel ordre lire, quoi demander à l'IA) → `AppareilPhotoRayon` →

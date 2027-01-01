@@ -2,6 +2,39 @@
 
 Toutes les modifications notables apportées au projet Chatmelier sont consignées dans ce document selon la norme [SemVer](https://semver.org/lang/fr/) et les directives de `VERSIONING_AND_RELEASE_RULES.md`.
 
+## [v1.43.0+137] — 2027-01-01 — Loupe AR : lire en marchant, et des prix auxquels se fier
+
+### 🍷 Ce qui change pour vous
+- **La Loupe lit pendant que vous avancez** (essais privés) : plus besoin de s'arrêter devant chaque étagère. Elle photographie quand votre main ralentit, assez vite pour que la photo soit nette. Si vous allez trop vite, elle vous le dit.
+- **Bien moins de doublons** : cinq fois moins sur de vraies photos. Une rangée dont une bouteille se lit mal n'a qu'une bulle. Deux maisons de la même appellation ne se confondent plus, et un vin présent à deux endroits du rayon a ses deux bulles.
+- **Plus de nom emprunté à la bouteille d'à côté** : au bord de l'écran, un vin hors champ pouvait prendre la bulle de son voisin.
+- **Des prix auxquels se fier** : sur une étiquette électronique, les pence sont minuscules. Quand ils ne sont pas sûrs, la bulle dit « ~£14 » ; un tel prix ne sert à aucune comparaison et n'entre pas dans la mémoire commune des prix. Un vin dont l'étiquette de prix ne se lit pas reste sans prix : il ne prend plus celui du voisin.
+- **Des bulles qui restent** : celles du bord de la photo s'effaçaient à tort. Une étiquette restée illisible a une seconde chance.
+- **Chez vous ou chez un caviste**, devant quelques bouteilles toutes différentes, la Loupe ne les croit plus un tiers trop étroites : elle cadre mieux leurs étiquettes.
+- **Les deux étagères à l'écran ont leurs noms** : celle du bas n'avait que des points, ses noms disparaissaient derrière les boutons.
+- **« Figer » montre sa photo tout de suite**, et lui laisse le temps d'être lue : elle pouvait s'ouvrir sans une seule bulle. Vous pouvez baisser le bras.
+
+### 🔧 Sous le capot
+- **D'où ça vient** : les essais de la 1.42.0 se faisaient sur un faux rayon trop propre. Rejouée sur de vraies photos et une vraie vidéo de rayon, elle ne prenait qu'une photo en vingt secondes de marche, et voyait presque chaque vin deux fois.
+- **La pose courte** (`PoseCourte`, `PoseCourte.kt`) : laissé à lui-même, le téléphone pose un centième de seconde, et la main qui glisse efface les petites lignes. La première photo dit la lumière du rayon ; les suivantes posent jusqu'à 1/600 s, à la même clarté. L'appareil reprend la main si ses photos n'en tiennent pas compte, si l'image reste sombre ou si la lumière clignote (`Clignotement`). Quand la caméra se ferme, CameraX met le réglage de côté, et le lui rend quand elle rouvre : `PoseCourte.kt` l'efface donc aussi à la réouverture, pour que les autres écrans photo n'en héritent pas. Sur iPhone, l'exposition automatique se limite elle-même (`packages/camera_avfoundation`, trois retouches, voir son `README`).
+- **Photographier en marchant** (`TrackerArRayon`, `EtatSuiviAr.enPassant`) : la vitesse lisible se déduit de la pose (2,5 points de flou au plus). Une photo prise en marchant est refaite quand la main se pose.
+- **Ranger le rayon** (`AgencementRayon`, réécrit) : les étiquettes de prix disent où passent les étagères, la distance entre deux bouteilles identiques donne la largeur des colonnes, et toutes les bouteilles d'une étagère reçoivent leur prix d'un coup, dans l'ordre. Fiches de dégustation, écriteaux, antivols et collerettes ne sont plus pris pour des vins. Le rangement se fait à part, sans à-coup pour les bulles.
+- **Lire un prix** (`prix_de_rail.dart`) : « E2860 », « E28 » ou « £28.60 » sont le même prix ; `BouteilleEnRayon.prixApproche` dit quand les pence sont un doute.
+- **Une bulle ne disparaît plus à tort** : une photo montre un tiers de plus que le viseur, et une étiquette lue dans cette marge se comparait à du vide (`CarteRayon._motifDe`). Là où une étiquette a été lue, un fond uni ne suffit plus à conclure qu'il n'y a rien.
+- **Même vin ou pas** : il faut un nom propre en commun (`MotsDuVin.memeMaison`), et la même rangée (`IdentiteBouteilleAr.memeRangee`).
+- **L'IA** : quatre demandes à la fois, dont deux planches au plus ; une planche lente ne retient plus les textes. Une planche montre l'étiquette entière, même quand le téléphone n'en a lu qu'un bout, et perd un cinquième de sa surface : du blanc de moins (`PlancheEtiquettes`, `EtiquetteVue.aMontrer`).
+- **Ce que des gestes au hasard ont trouvé** (un millier de rayons inventés, avec coupures de réseau, photos ratées et lettres mal lues) :
+  - la boîte d'une bouteille hors de l'écran était ramenée dedans, et prenait la bulle de sa voisine (`TrackerArRayon._poser`) ;
+  - une rangée coupée en deux par une bouteille mal lue se réunit, jamais par-dessus un autre vin (`_reunirLesRangees`) ;
+  - l'échelle du rayon, sans deux bouteilles pareilles pour la donner, vient de l'écart entre étiquettes voisines (`AgencementRayon._pasDesEtiquettes`) ;
+  - une étiquette ou une réponse imprévue n'efface plus les autres bulles de la photo ;
+  - « Figer » plantait quand les deux photos en route étaient ratées ;
+  - deux photos ratées de suite condamnaient la Loupe à lire le viseur jusqu'à sa fermeture : elle retente maintenant une vraie photo.
+- **L'étagère du bas** : une étiquette flottante se cachait dès que le milieu de sa bouteille passait sous les boutons. Elle reste maintenant tant qu'il en dépasse de quoi la porter, entre le bandeau et les boutons (`LoupeArRayonOverlay._aSonEtiquette`). Et dans une rangée, la bouteille en plein écran passe avant celle qui touche le bord (`AgencementRayon._laMeilleure`).
+- **« Rec »** garde aussi les photos abandonnées, la pose et la vitesse de la main. Figer ou quitter la Loupe ne jette plus l'enregistrement en cours. L'archive tient toujours sous les 50 Mo que le serveur accepte, et ses photos couvrent toute la marche. Elle part une fois la Loupe quittée (`EnvoiSeancesAr`), pour ne pas lui prendre le réseau ; sans réseau, elle attend la fois d'après.
+- **Le conseil d'allumer la torche** ne sort plus en pleine lumière : une image plate ou floue suffisait à le déclencher.
+- **Essais** : deux essais d'apogée avaient des années écrites en dur et ne passaient plus depuis le 1er janvier ; ceux du lecteur ne dépendent plus de la vitesse de l'ordinateur.
+
 ## [v1.42.0+136] — 2026-12-31 — Loupe AR : la photo lit, la carte tient, le direct montre
 
 ### 🍷 Ce qui change pour vous

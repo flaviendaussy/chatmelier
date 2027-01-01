@@ -16,6 +16,7 @@ import 'detecteur_contours_bouteilles.dart';
 import 'empreinte_etiquette.dart';
 import 'identite_bouteille_ar.dart';
 import 'nom_sur_etiquette.dart';
+import 'prix_de_rail.dart';
 import 'rayon_scanne.dart';
 import 'tracker_ar_rayon.dart';
 
@@ -29,13 +30,7 @@ class ColonneOcrBouteille {
   final String texte;
   final int? millesime;
   final String? couleurIndice;
-  final double? prixLu;
-  final double? prixBarreLu;
-  final String? mentionPromoLue;
-  final String? promoLotLu;
-
-  /// La monnaie écrite sur le rail (« £ »).
-  final String? deviseLue;
+  final PrixDuRail prix;
 
   const ColonneOcrBouteille({
     required this.boite,
@@ -44,11 +39,7 @@ class ColonneOcrBouteille {
     required this.texte,
     this.millesime,
     this.couleurIndice,
-    this.prixLu,
-    this.prixBarreLu,
-    this.mentionPromoLue,
-    this.promoLotLu,
-    this.deviseLue,
+    this.prix = const PrixDuRail(),
   });
 }
 
@@ -140,26 +131,6 @@ class MoteurReconnaissanceLocaleAr {
   static final RegExp _nomDeMaison =
       RegExp(r'^(chateau|domaine|mas|clos|bodegas?|cantina|tenuta|fattoria|castello|weingut|quinta) ');
   static final RegExp _regexMillesime = RegExp(r'\b(19[5-9]\d|20[0-2]\d)\b');
-  static final RegExp _regexPrix = RegExp(
-    r'(?:(€|£|\$|chf)\s*(\d{1,4}(?:[.,]\s?\d{1,2})?)(?!\d))|(?:(?<!\d)(\d{1,4}(?:[.,]\s?\d{1,2})?)\s*(€|£|\$|chf))',
-    caseSensitive: false,
-  );
-
-  /// « 4€50 », « £8 50 » : les centimes écrits à part. « 8€ 75cl » n'en a pas.
-  static final RegExp _centimesAPart = RegExp(
-    r'(\d{1,3})\s*€\s*(\d{2})(?![\d.,]|\s*(?:cl|ml|%))|£\s*(\d{1,3})\s+(\d{2})(?![\d.,]|\s*(?:cl|ml|%))',
-    caseSensitive: false,
-  );
-
-  /// « £850 » : le point d'un prix anglais est si petit que le lecteur de texte le perd.
-  static final RegExp _pointPerdu = RegExp(r'£\s*(\d{1,2})(00|25|49|50|75|79|85|89|90|95|99)(?![\d.,])');
-
-  static final RegExp _nombreADeuxDecimales =
-      RegExp(r'(?<![\d.,])(\d{1,3})[.,]\s?(\d{2})(?![\d.,]|\s*(?:%|°|cl|ml|l\b|kg|g\b))', caseSensitive: false);
-
-  static String _prixEnClair(String t) => t
-      .replaceAllMapped(_centimesAPart, (m) => m[1] != null ? '${m[1]},${m[2]} € ' : '£${m[3]}.${m[4]} ')
-      .replaceAllMapped(_pointPerdu, (m) => int.parse(m[1]!) >= 3 ? '£${m[1]}.${m[2]}' : m[0]!);
 
   // Index inversés paresseux pour une résolution locale < 1 ms même sur un grand catalogue embarqué.
   static Map<String, List<int>>? _indexDomainesParJeton;
@@ -214,26 +185,20 @@ class MoteurReconnaissanceLocaleAr {
 
   /// Similarité de Jaccard par trigrammes de caractères sur chaînes normalisées (`[0..1]`).
   /// Tolère les fautes OCR courantes (`Chatean Pibarnon`, `Dornaine Tempier`…).
-  static double similariteTrigrammes(String a, String b) {
-    final na = _norm(a);
-    final nb = _norm(b);
-    if (na.length < 3 || nb.length < 3) return 0.0;
-    if (na == nb) return 1.0;
-    Set<String> trigs(String s) {
-      final pad = '  $s ';
-      final out = <String>{};
-      for (var i = 0; i <= pad.length - 3; i++) {
-        out.add(pad.substring(i, i + 3));
-      }
-      return out;
-    }
+  static double similariteTrigrammes(String a, String b) => similariteDesTrigrammes(trigrammes(a), trigrammes(b));
 
-    final ta = trigs(na);
-    final tb = trigs(nb);
-    if (ta.isEmpty || tb.isEmpty) return 0.0;
-    final inter = ta.intersection(tb).length;
-    final union = ta.length + tb.length - inter;
-    return union > 0 ? inter / union : 0.0;
+  /// Les trigrammes d'un texte, à garder quand on le compare plusieurs fois.
+  static Set<String> trigrammes(String texte) {
+    final n = _norm(texte);
+    if (n.length < 3) return const {};
+    final pad = '  $n ';
+    return {for (var i = 0; i <= pad.length - 3; i++) pad.substring(i, i + 3)};
+  }
+
+  static double similariteDesTrigrammes(Set<String> a, Set<String> b) {
+    if (a.isEmpty || b.isEmpty) return 0;
+    final inter = a.length < b.length ? a.where(b.contains).length : b.where(a.contains).length;
+    return inter / (a.length + b.length - inter);
   }
 
   static Set<String> _jetonsDistinctifs(String? s) {
@@ -296,134 +261,40 @@ class MoteurReconnaissanceLocaleAr {
     return null;
   }
 
-  static final RegExp _regexPromoLot = RegExp(
-    r'\b(?:\d\s*(?:for|pour)\s*(?:[£€$]|chf)?\s*\d{1,3}(?:[.,]\d{1,2})?(?:\s*(?:€|£|\$|chf))?|buy\s+\d+\s+save\s+\d+%)\b',
-    caseSensitive: false,
-  );
-  static final RegExp _regexPromoMention = RegExp(
-    r'(?:-\s*\d{1,2}\s*%|save\s*(?:[£€$]\s*\d+(?:[.,]\d{1,2})?|\d+%)|clubcard|nectar|sparks|was\s*[£€$]\s*\d)',
-    caseSensitive: false,
-  );
-
-  /// AR V17 : Analyse enrichie du bandeau prix sous la bouteille (`+24 %` en Y, `±6 %` en X)
-  /// capturant prix actuel, prix barré (`Was £14` / `£10`), remise fidélité (Clubcard/Nectar/Sparks)
-  /// et offre par lot (`2 for £18`, `3 pour 2`, `Buy 6 save 25%`).
-  static ({double? prix, double? prixBarre, String? mentionPromo, String? promoLot})
-      _extraireInfosPrixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) => _infosPrix([
-            for (final l in toutesLignes)
-              if (l.centreX >= boite.xmin - 0.06 &&
-                  l.centreX <= boite.xmax + 0.06 &&
-                  l.centreY >= boite.ymin + boite.hauteur * 0.65 &&
-                  l.centreY <= (boite.ymax + 0.24).clamp(0.0, 1.0))
-                l.texte,
-          ]);
-
-  /// « 7,93 €/L », « £10.67 per 75cl » : le prix ramené au litre n'est ni le prix, ni un ancien prix barré.
-  static final RegExp _regexPrixUnitaire = RegExp(
-    r'(?:/|\bper|\ble|\bau|\bpar|\bal)\s*(?:l\b|lt\b|litre|liter|litro|75\s*cl|70\s*cl|10\s*cl|100\s*ml)',
-    caseSensitive: false,
-  );
-
-  /// [surLeRail] : ces lignes sont celles d'une étiquette de prix, la plus grande d'abord ; un nombre à deux décimales
-  /// y est un prix, même sans son symbole.
-  static ({double? prix, double? prixBarre, String? mentionPromo, String? promoLot}) _infosPrix(
-    List<String> brutes, {
-    bool surLeRail = false,
-  }) {
-    final toutes = [for (final t in brutes) _prixEnClair(t)];
-    final entieres = [for (final t in toutes) if (!_regexPrixUnitaire.hasMatch(t)) t];
-    final lignes = entieres.any(_regexPrix.hasMatch) ? entieres : toutes;
-    final prixTrouves = <double>[];
-    String? promoLot;
-    String? mentionPromo;
-
-    for (final brute in lignes) {
-      final txt = brute.trim();
-      if (txt.isEmpty) continue;
-
-      if (promoLot == null) {
-        final mLot = _regexPromoLot.firstMatch(txt);
-        if (mLot != null) promoLot = mLot.group(0)!.trim();
-      }
-      if (mentionPromo == null) {
-        final mPromo = _regexPromoMention.firstMatch(txt);
-        if (mPromo != null) {
-          mentionPromo = txt.length > 40 ? txt.substring(0, 40) : txt;
-        }
-      }
-      final txtSansLot = txt.replaceAll(_regexPromoLot, ' ');
-      for (final m in _regexPrix.allMatches(txtSansLot)) {
-        final brut = (m.group(2) ?? m.group(3) ?? '').replaceAll(',', '.').replaceAll(' ', '');
-        final val = double.tryParse(brut);
-        if (val != null && val >= 2.0 && val <= 5000.0) {
-          if (!prixTrouves.any((p) => (p - val).abs() < 0.01)) {
-            prixTrouves.add(val);
-          }
-        }
-      }
-    }
-
-    if (prixTrouves.isEmpty && surLeRail) {
-      final m = entieres
-          .map((t) => _nombreADeuxDecimales.firstMatch(t.replaceAll(_regexPromoLot, ' ')))
-          .nonNulls
-          .firstOrNull;
-      final val = m == null ? null : double.parse('${m[1]}.${m[2]}');
-      if (val != null && val >= 2) prixTrouves.add(val);
-    }
-    if (prixTrouves.isEmpty) {
-      return (prix: null, prixBarre: null, mentionPromo: mentionPromo, promoLot: promoLot);
-    }
-    if (prixTrouves.length == 1) {
-      return (prix: prixTrouves.first, prixBarre: null, mentionPromo: mentionPromo, promoLot: promoLot);
-    }
-    prixTrouves.sort();
-    return (
-      prix: prixTrouves.first,
-      prixBarre: prixTrouves.last > prixTrouves.first ? prixTrouves.last : null,
-      mentionPromo: mentionPromo,
-      promoLot: promoLot,
-    );
-  }
+  /// L'étiquette de prix sous la bouteille, quand rien ne dit laquelle est la sienne : ce qui est écrit juste dessous.
+  static PrixDuRail _prixSousBoite(BoiteBouteille boite, List<LigneOcrAr> toutesLignes) => PrixDuRail.lire([
+        for (final l in toutesLignes)
+          if (l.centreX >= boite.xmin - 0.06 &&
+              l.centreX <= boite.xmax + 0.06 &&
+              l.centreY >= boite.ymin + boite.hauteur * 0.65 &&
+              l.centreY <= (boite.ymax + 0.24).clamp(0.0, 1.0))
+            (texte: l.texte, hauteur: l.hauteur),
+      ]);
 
   /// Une étiquette déjà séparée de ses voisines, avec l'étiquette de prix qui est la sienne : rien à deviner.
+  ///
+  /// [autreVin] : l'étiquette de prix nomme clairement un autre vin ; son nom ne sert pas, et son prix reste un doute.
   static ColonneOcrBouteille colonneDepuisEtiquette({
     required BoiteBouteille boite,
     required List<LigneOcrAr> lignes,
     required List<LigneOcrAr> lignesPrix,
+    PrixDuRail? prix,
+    bool autreVin = false,
   }) {
     final texte = [for (final l in lignes) l.texte].join(' ');
     // Le nom imprimé sur le rail complète l'étiquette, sans les prix ni les mots de promotion.
-    final rail = _sansPromo([
-      for (final l in lignesPrix)
-        _prixEnClair(l.texte).replaceAll(_regexPrix, ' ').replaceAll(_nombreADeuxDecimales, ' '),
-    ].join(' '));
-    final infos = _infosPrix(
-      [for (final l in [...lignesPrix]..sort((a, b) => b.hauteur.compareTo(a.hauteur))) l.texte],
-      surLeRail: true,
-    );
+    final rail = autreVin ? '' : _sansPromo([for (final l in lignesPrix) PrixDuRail.sansMontants(l.texte)].join(' '));
+    final p = prix ?? PrixDuRail.lire([for (final l in lignesPrix) (texte: l.texte, hauteur: l.hauteur)]);
     return ColonneOcrBouteille(
       boite: boite,
       lignes: [...lignes, ...lignesPrix],
       lignesEtiquette: lignes,
-      texte: rail.length >= 6 ? '$texte $rail' : texte,
+      texte: rail.length >= 6 ? '$texte $rail'.trim() : texte,
       millesime: _extraireMillesime(texte) ?? _extraireMillesime(rail),
       couleurIndice: NomSurEtiquette('$texte $rail').couleur,
-      prixLu: infos.prix,
-      prixBarreLu: infos.prixBarre,
-      mentionPromoLue: infos.mentionPromo,
-      promoLotLu: infos.promoLot,
-      deviseLue: _deviseEcrite([for (final l in lignesPrix) l.texte].join(' ')),
+      prix: autreVin ? p.douteux : p,
     );
   }
-
-  static String? _deviseEcrite(String t) => t.contains('£')
-      ? 'GBP'
-      : t.contains('€')
-          ? 'EUR'
-          : t.toLowerCase().contains('chf')
-              ? 'CHF'
-              : null;
 
   /// Assez de mots distincts pour nommer un vin sans montrer l'image : un cépage ou une région seuls ne suffisent pas.
   static bool texteAssezRiche(String texte) => NomSurEtiquette(texte).assezRiche;
@@ -468,17 +339,13 @@ class MoteurReconnaissanceLocaleAr {
       final texte = [for (final x in ls) x.texte].join(' ');
       final norm = _norm(texte);
       final boite = c.boite;
-      final infosPrix = _extraireInfosPrixSousBoite(boite, lignes);
       resultat.add(ColonneOcrBouteille(
         boite: boite,
         lignes: ls,
         texte: texte,
         millesime: _extraireMillesime(texte),
         couleurIndice: _deduireCouleur(norm),
-        prixLu: infosPrix.prix,
-        prixBarreLu: infosPrix.prixBarre,
-        mentionPromoLue: infosPrix.mentionPromo,
-        promoLotLu: infosPrix.promoLot,
+        prix: _prixSousBoite(boite, lignes),
       ));
     }
 
@@ -521,17 +388,13 @@ class MoteurReconnaissanceLocaleAr {
       );
       final texte = [for (final x in g) x.texte].join(' ');
       final norm = _norm(texte);
-      final infosPrix = _extraireInfosPrixSousBoite(boite, lignes);
       resultat.add(ColonneOcrBouteille(
         boite: boite,
         lignes: g,
         texte: texte,
         millesime: _extraireMillesime(texte),
         couleurIndice: _deduireCouleur(norm),
-        prixLu: infosPrix.prix,
-        prixBarreLu: infosPrix.prixBarre,
-        mentionPromoLue: infosPrix.mentionPromo,
-        promoLotLu: infosPrix.promoLot,
+        prix: _prixSousBoite(boite, lignes),
       ));
     }
 
@@ -581,7 +444,7 @@ class MoteurReconnaissanceLocaleAr {
           col.texte,
           lignes: col.lignesEtiquette,
           millesimeOcr: col.millesime,
-          prixLu: col.prixLu,
+          prixLu: col.prix.prix,
           contexteCave: contexteCave,
           entreesCache: entreesCache,
         ),
@@ -591,7 +454,7 @@ class MoteurReconnaissanceLocaleAr {
   static BouteilleEnRayon? reconnaitreSansReseau(ColonneOcrBouteille col) => _bouteille(
         col,
         _resoudreEmbarque(col.texte,
-            lignes: col.lignesEtiquette, millesimeOcr: col.millesime, prixLu: col.prixLu),
+            lignes: col.lignesEtiquette, millesimeOcr: col.millesime, prixLu: col.prix.prix),
       );
 
   static BouteilleEnRayon? _bouteille(ColonneOcrBouteille col, _CorrespondanceLocale? match) => match == null
@@ -608,14 +471,16 @@ class MoteurReconnaissanceLocaleAr {
             country: match.pays,
             grapes: match.cepages,
             // Le prix de ce rayon-ci, ou rien : celui d'un autre magasin est dans [prixConstateMedian].
-            bottlePrice: col.prixLu,
+            bottlePrice: col.prix.prix,
             metrics: match.metriques,
-            devise: col.deviseLue ?? match.devise,
+            devise: col.prix.devise ?? match.devise,
           ),
           boite: col.boite,
-          prixBarre: col.prixBarreLu,
-          mentionPromo: col.mentionPromoLue,
-          promoLot: col.promoLotLu,
+          prixApproche: col.prix.prix != null && !col.prix.sur,
+          prixBarre: col.prix.ancien,
+          remise: col.prix.remise,
+          mentionPromo: col.prix.mention,
+          promoLot: col.prix.lot,
           cleVin: match.cleVin ??
               EmpreinteEtiquette.cleVin(
                 nom: match.nom,

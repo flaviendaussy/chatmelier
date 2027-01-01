@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:ui' as ui;
 
+import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
+import 'package:chatmelier/features/rayon_scan/domain/agencement_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/domain/lecteur_rayon_ar.dart';
+import 'package:chatmelier/features/rayon_scan/domain/photo_rayon_ar.dart';
+import 'package:chatmelier/features/rayon_scan/domain/prix_de_rail.dart';
 import 'package:chatmelier/features/rayon_scan/domain/rayon_scanne.dart';
 import 'package:chatmelier/shared/services/accord_ia.dart';
 import 'package:chatmelier/shared/services/fonctions_ia.dart' show LimiteIaAtteinte;
@@ -60,6 +65,34 @@ void main() {
       patienceTexte: patience,
     )..surEvenement = (quoi, details, {jpeg, fichier}) => evenements.add((quoi, details));
     rayon.viser();
+  }
+
+  /// Le même, avec un autre lecteur de texte.
+  LecteurRayonAr lecteurAvec(
+    Future<List<LigneOcrAr>> Function(String, ui.Rect) lireTuile, {
+    required Future<List<EtiquetteVue>> Function(List<LigneOcrAr>, PhotoRayonAr) ranger,
+  }) {
+    lecteur.dispose();
+    final m = rayon.moyens;
+    return LecteurRayonAr(
+      tracker: rayon.tracker,
+      moyens: MoyensDeLecture(
+        photographier: m.photographier,
+        imageDuViseur: m.imageDuViseur,
+        lireTuile: lireTuile,
+        ranger: ranger,
+        reconnaitre: m.reconnaitre,
+        reconnaitreSansReseau: m.reconnaitreSansReseau,
+        corriger: m.corriger,
+        enrichir: m.enrichir,
+        lireTextes: m.lireTextes,
+        lireImage: m.lireImage,
+        taille: m.taille,
+        ouvrir: m.ouvrir,
+      ),
+      maintenant: () => rayon.heure,
+      dossier: dossier,
+    );
   }
 
   void toutesJustes() {
@@ -196,6 +229,184 @@ void main() {
     });
   });
 
+  group('Pendant que la photo se lit encore', () {
+    test('les morceaux arrivent dans n’importe quel ordre : les mêmes bulles, et jamais deux demandes pour une bouteille',
+        () async {
+      for (final graine in [1, 2, 3, 4]) {
+        final alea = Random(graine);
+        preparer(RayonVivant(_etageres(), largeur: 3072, hauteur: 4096)
+          ..dureeTexte = (_) => Duration(milliseconds: 5 + alea.nextInt(60)));
+        // Un téléphone lent range le rayon en un quart de seconde.
+        lecteur = lecteurAvec(rayon.moyens.lireTuile, ranger: (lignes, photo) async {
+          final vues = AgencementRayon.ranger(lignes, photo);
+          await Future<void>.delayed(Duration(milliseconds: alea.nextInt(250)));
+          return vues;
+        });
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+        final demandes = rayon.textesDemandes.expand((t) => t).toList();
+        for (final v in _etageres().expand((e) => e)) {
+          expect(demandes.where((t) => t.startsWith(v.etiquette.first)).length, lessThanOrEqualTo(1),
+              reason: '$graine : ${v.etiquette.first} parmi $demandes');
+        }
+        expect(noms(), containsAll(['CATENA', 'CAMPO VIEJO', 'ROUVIERE', 'TELEGRAPHE', 'PORTA SEIS']), reason: '$graine');
+        final prix = {for (final a in rayon.tracker.ancres) a.bouteille.vin.producer: a.bouteille.vin.bottlePrice};
+        expect((prix['Catena'], prix['Rouviere'], prix['Telegraphe']), (13.0, 24.0, 52.0), reason: '$graine');
+        toutesJustes();
+        lecteur.dispose();
+      }
+      preparer();
+    });
+
+    test('un autre prix, une fois tout lu : la bulle le prend', () async {
+      final r = RayonVivant(_etageres());
+      preparer(r);
+      final vrai = rayon.moyens.lireTuile;
+      // Le premier morceau a mal lu les prix ; les suivants, non.
+      var n = 0;
+      lecteur = lecteurAvec((chemin, t) async {
+        final lignes = await vrai(chemin, t);
+        if (n++ > 0) await Future<void>.delayed(const Duration(milliseconds: 250));
+        return lignes;
+      }, ranger: (lignes, photo) async {
+        final vues = AgencementRayon.ranger(lignes, photo);
+        final complet = lignes.where((l) => l.texte.startsWith('£')).length >= 12;
+        return [
+          for (final v in vues)
+            complet || v.prix?.prix == null
+                ? v
+                : EtiquetteVue(
+                    cadre: v.cadre,
+                    lignes: v.lignes,
+                    bouteille: v.bouteille,
+                    cadrePrix: v.cadrePrix,
+                    lignesPrix: v.lignesPrix,
+                    prix: const PrixDuRail(prix: 99, devise: 'GBP'),
+                    places: v.places,
+                  ),
+        ];
+      });
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      final prix = {for (final a in rayon.tracker.ancres) a.bouteille.vin.producer: a.bouteille.vin.bottlePrice};
+      expect(prix['Rouviere'], 24.0);
+      expect(prix['Telegraphe'], 52.0);
+      expect(prix.values, isNot(contains(99.0)));
+    });
+
+    test('une étiquette dont une ligne déborde sur la voisine ne lui prend pas sa bulle', () async {
+      preparer(RayonVivant([
+        [
+          _v(['GUIGAL', 'COTES', 'DU', 'RHONE'], prix: '£12.45'),
+          _v(['DROUHIN', 'POUILLY', 'VINZELLES'], prix: '£28.50'),
+          _v(['JADOT', 'MACON', 'VILLAGES'], prix: '£14.00'),
+          _v(['ANTINORI', 'PEPPOLI', 'CHIANTI'], prix: '£16.00'),
+        ],
+      ]));
+      lecteur = lecteurAvec(rayon.moyens.lireTuile, ranger: (lignes, photo) async {
+        final vues = AgencementRayon.ranger(lignes, photo);
+        final d = vues.where((v) => v.texte.startsWith('DROUHIN')).firstOrNull;
+        final j = vues.where((v) => v.texte.startsWith('JADOT')).firstOrNull;
+        if (d == null || j == null) return vues;
+        return [
+          EtiquetteVue(
+            cadre: d.cadre.expandToInclude(j.cadre),
+            lignes: d.lignes,
+            bouteille: d.bouteille,
+            cadrePrix: d.cadrePrix,
+            lignesPrix: d.lignesPrix,
+            prix: d.prix,
+            places: d.places,
+          ),
+          for (final v in vues)
+            if (v != d) v,
+        ];
+      });
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect({for (final a in rayon.tracker.ancres) a.bouteille.vin.producer}, {'Guigal', 'Drouhin', 'Jadot', 'Antinori'});
+    });
+
+    test('une fiche prise pour une étiquette s’efface, avec sa marque, et sans laisser de demande en route', () async {
+      preparer(RayonVivant(_etageres(), largeur: 3072, hauteur: 4096));
+      final morceaux = const PhotoRayonAr(id: 0, largeur: 3072, hauteur: 4096).tuiles().length;
+      // Entre deux étagères, là où il n'y a pas de bouteille.
+      const fiche = EtiquetteVue(
+        cadre: ui.Rect.fromLTRB(0.45, 0.61, 0.53, 0.63),
+        bouteille: ui.Rect.fromLTRB(0.45, 0.46, 0.53, 0.66),
+        lignes: [LigneOcrAr(texte: 'Maison Lutrand Chardonnay', ymin: 0.61, xmin: 0.45, ymax: 0.63, xmax: 0.53)],
+        places: [ui.Offset(0.49, 0.62)],
+      );
+      final porte = Completer<void>();
+      rayon.avantReponse = (_) => rayon.textesDemandes.last.contains(fiche.texte) ? porte.future : null;
+      var lus = 0, tous = 0;
+      lecteur = lecteurAvec(
+        (chemin, t) async {
+          final dernier = ++tous == morceaux;
+          final lignes = await rayon.moyens.lireTuile(chemin, t);
+          if (dernier) await Future<void>.delayed(const Duration(milliseconds: 900));
+          lus++;
+          return lignes;
+        },
+        ranger: (lignes, photo) async => [...AgencementRayon.ranger(lignes, photo), if (lus < morceaux) fiche],
+      );
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 3000);
+      porte.complete();
+      await rayon.laisserLire(lecteur);
+      final photo = lecteur.photoDe(1)!;
+      expect(rayon.textesDemandes.expand((t) => t), contains(fiche.texte), reason: 'elle était partie à l’IA');
+      expect(rayon.tracker.marqueA(1, photo.versVue(const ui.Offset(0.49, 0.62)), 0.1), isNull);
+      expect(lecteur.lit, isFalse, reason: 'aucune réponse attendue pour rien');
+      toutesJustes();
+    });
+  });
+
+  group('Les demandes', () {
+    test('une image qui n’en finit pas n’arrête pas les textes', () async {
+      // Ceux que le texte suffit à nommer ; les quatre autres attendent une image.
+      const parTexte = {'Trivento', 'Catena', 'Porta Seis', 'Pesquie', 'Guigal', 'Telegraphe'};
+      preparer(RayonVivant(_etageres(), largeur: 3072, hauteur: 4096)
+        ..lisiblesParTexte = {for (final n in parTexte) n.toUpperCase()}
+        ..dureeTexte = (t) => Duration(milliseconds: t.top > 0.4 ? 900 : 10));
+      Set<String> poses() => {for (final a in rayon.tracker.ancres) a.bouteille.vin.producer};
+      final images = Completer<void>();
+      rayon.avantReponse = (voie) => voie == 'image' ? images.future : null;
+      await lecteur.photographier();
+      for (var i = 0; i < 400 && poses().length < parTexte.length; i++) {
+        rayon.viser(66);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(evenements.where((e) => e.$1 == 'demande' && e.$2['voie'] == 'image'), isNotEmpty);
+      expect(poses(), parTexte);
+      images.complete();
+      await rayon.laisserLire(lecteur);
+      expect(poses(), containsAll(['Campo Viejo', 'Casillero', 'Rouviere', 'Barossa Ink']));
+      toutesJustes();
+    });
+  });
+
+  group('Un prix qu’on n’a pas lu en entier', () {
+    List<List<({List<String> etiquette, List<String> rail, int facings})>> rayonFlou() => [
+          [
+            _v(['CATENA', 'HIGH MOUNTAIN VINES'], prix: '£13.00'),
+            _v(['ROUVIERE', 'BANDOL', '2019']),
+            _v(['PORTA SEIS', 'LISBOA'], prix: '£10.00'),
+          ],
+        ];
+
+    test('celui que l’IA devine reste approché, celui du téléphone est sûr', () async {
+      preparer(RayonVivant(rayonFlou())..prixDeLIa = 23.7);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      final b = {for (final a in rayon.tracker.ancres) a.bouteille.vin.producer: a.bouteille};
+      expect(b['Rouviere']!.prixAffiche, '~£24');
+      expect(b['Rouviere']!.prixSur, isNull);
+      expect(b['Porta Seis']!.prixAffiche, '£10');
+      expect(b['Porta Seis']!.prixSur, 10.0);
+    });
+  });
+
   group('Jamais un nom que l’étiquette contredit', () {
     test('l’IA qui prend une bouteille pour une autre n’est pas crue', () async {
       preparer(RayonVivant(_etageres())
@@ -278,6 +489,50 @@ void main() {
     });
   });
 
+  test('un nom court, lu morceau par morceau : une rangée du même vin n’a qu’une bulle', () async {
+    for (final glisse in [0, 20, 35]) {
+      preparer(RayonVivant([
+        [
+          _v(['TRIVENTO', 'RESERVE', 'MALBEC'], prix: '£8.50'),
+          _v(['PALACIOS', 'LA', 'MONTESA'], prix: '£19.00', facings: 2),
+          _v(['ANTINORI', 'PEPPOLI', 'CHIANTI'], prix: '£16.00', facings: 2),
+        ],
+        [
+          _v(['CASILLERO', 'DEL', 'DIABLO', 'MERLOT'], prix: '£7.25'),
+          _v(['CHAPOUTIER', 'BILA', 'HAUT'], prix: '£11.00', facings: 2),
+          _v(['DROUHIN', 'POUILLY', 'VINZELLES'], prix: '£28.50'),
+          _v(['KANONKOP', 'KADETTE', 'PINOTAGE'], prix: '£13.00'),
+          _v(['GAJA', 'CA', 'MARCANDA'], prix: '£30.00', facings: 3),
+        ],
+      ], largeur: 3072, hauteur: 4096)
+        ..glisse = glisse
+        ..dureeTexte = (t) => Duration(milliseconds: 10 + (t.left * 70 + t.top * 30).round()));
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      final noms = [for (final a in rayon.tracker.ancres) a.bouteille.vin.producer]..sort();
+      expect(noms, noms.toSet().toList(), reason: 'glissé de $glisse');
+      toutesJustes();
+    }
+  });
+
+  test('une bouteille de la rangée mal lue, et que personne ne sait nommer : la rangée n’a qu’une bulle', () async {
+    preparer(RayonVivant([
+      [
+        _v(['GUIGAL', 'COTES', 'DU', 'RHONE'], prix: '£12.45'),
+        _v(['DROUHIN', 'POUILLY', 'VINZELLES'], prix: '£28.50'),
+        _v(['DRQVHJN', 'PXVILZY', 'VJNZFLLFS']),
+        _v(['DROUHIN', 'POUILLY', 'VINZELLES']),
+        _v(['ANTINORI', 'PEPPOLI', 'CHIANTI'], prix: '£16.00'),
+      ],
+    ]));
+    rayon.confusions = {'DRQVHJN': 'GUIGAL'};
+    rayon.lisiblesParTexte = {'GUIGAL', 'DROUHIN', 'ANTINORI'};
+    await lecteur.photographier();
+    await rayon.laisserLire(lecteur);
+    expect([for (final a in rayon.tracker.ancres) a.bouteille.vin.producer]..sort(), ['Antinori', 'Drouhin', 'Guigal']);
+    toutesJustes();
+  });
+
   group('Quand quelque chose manque', () {
     test('une photo qu’on ne retrouve pas dans le viseur ne pose aucune bulle ; à la deuxième, on lit le viseur', () async {
       preparer();
@@ -295,6 +550,48 @@ void main() {
       await rayon.laisserLire(lecteur);
       expect(rayon.photos, 2);
       expect(rayon.imagesDuViseur, 1);
+      expect(rayon.bulles, isNotEmpty);
+      toutesJustes();
+    });
+
+    test('un départ raté ne condamne pas les photos : une vraie est retentée, et la Loupe y revient', () async {
+      preparer();
+      rayon.photoFloue = true;
+      for (var i = 0; i < 2; i++) {
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+        rayon.viser(1200);
+      }
+      rayon.photoFloue = false;
+      for (var i = 0; i < 7; i++) {
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur);
+        rayon.viser(1200);
+      }
+      expect(rayon.imagesDuViseur, 4);
+      expect(rayon.photos, 2 + 3, reason: 'la cinquième, puis toutes les suivantes');
+      toutesJustes();
+    });
+
+    test('des photos ratées à la suite n’y changent rien, quand une autre a déjà été retrouvée', () async {
+      preparer();
+      // L'IA tarde : la première photo, déjà placée, n'est pas finie quand les suivantes ratent.
+      final reponse = Completer<void>();
+      rayon.avantReponse = (_) => reponse.future;
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 1500);
+      rayon.photoFloue = true;
+      for (var i = 0; i < 3; i++) {
+        rayon.viser(1200);
+        await lecteur.photographier();
+        await rayon.laisserLire(lecteur, ms: 1500);
+      }
+      rayon.photoFloue = false;
+      reponse.complete();
+      rayon.viser(1200);
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect((rayon.photos, rayon.imagesDuViseur), (5, 0));
       expect(rayon.bulles, isNotEmpty);
       toutesJustes();
     });
@@ -380,6 +677,36 @@ void main() {
       expect(lecteur.sansReseau, isFalse);
     });
 
+    test('une étiquette, ou une réponse, qui fait planter l’application ne coûte qu’elle', () async {
+      preparer(RayonVivant(_etageres())
+        ..imprevus = {'ROUVIERE'}
+        ..reponsesImprevues = {'TELEGRAPHE'});
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      expect(noms(), containsAll(['CATENA', 'CAMPO VIEJO', 'PORTA SEIS']));
+      expect(noms().intersection({'ROUVIERE', 'TELEGRAPHE'}), isEmpty);
+      toutesJustes();
+      expect(rayon.tracker.masques.where((m) => !m.enLecture), hasLength(2), reason: 'on voit qu’il reste à lire');
+      expect(lecteur.sansReseau, isFalse, reason: 'le réseau n’y est pour rien');
+      final demandes = rayon.textesDemandes.expand((t) => t).toList();
+      expect(demandes.toSet(), hasLength(demandes.length), reason: 'rien n’est redemandé : $demandes');
+      expect((lecteur.pret, lecteur.lit), (true, false));
+    });
+
+    test('des photos entières qui font planter le rangement n’empêchent pas les suivantes', () async {
+      preparer(RayonVivant(_etageres())..photosImprevues = {1, 2, 3});
+      for (var i = 0; i < 3; i++) {
+        expect(await lecteur.photographier(), isTrue);
+        await rayon.laisserLire(lecteur);
+        expect((lecteur.pret, lecteur.lit), (true, false), reason: 'photo ${i + 1}');
+      }
+      expect(rayon.bulles, isEmpty);
+      expect(await lecteur.photographier(), isTrue);
+      await rayon.laisserLire(lecteur);
+      expect(noms(), containsAll(['CATENA', 'CAMPO VIEJO', 'ROUVIERE', 'TELEGRAPHE']));
+      toutesJustes();
+    });
+
     test('un téléphone qui ne sait pas lire : l’IA regarde la photo entière', () async {
       preparer();
       rayon.base.lignes.clear();
@@ -392,11 +719,11 @@ void main() {
 
     test('un téléphone trop lent à lire : l’IA regarde la photo sans l’attendre', () async {
       preparer(null, const Duration(milliseconds: 60));
-      rayon.dureeTexte = (_) => const Duration(seconds: 3);
+      rayon.dureeTexte = (_) => const Duration(minutes: 2);
       final t = Stopwatch()..start();
       await lecteur.photographier();
       await rayon.laisserLire(lecteur);
-      expect(t.elapsedMilliseconds, lessThan(2500));
+      expect(t.elapsed.inMinutes, 0);
       expect(rayon.planchesDemandees, hasLength(1));
       expect(rayon.textesDemandes, isEmpty);
       expect(rayon.bulles.length, greaterThan(5));
@@ -480,6 +807,42 @@ void main() {
         }
         expect(gardes.where((b) => b.photoIndex != 0), isEmpty);
       }
+    });
+
+    test('la photo figée a le temps d’être lue ; le reste du rayon ne retient pas l’écran', () async {
+      preparer();
+      final reponse = Completer<void>();
+      rayon.avantReponse = (_) => reponse.future;
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur, ms: 1500);
+      final photo = lecteur.photoDe(1)!;
+      expect(lecteur.lit, isTrue, reason: 'l’IA n’a pas encore répondu');
+
+      const jamais = Duration(hours: 1);
+      await lecteur.attendre(null, max: jamais, autour: Duration.zero);
+      await lecteur.attendre(photo, max: Duration.zero, autour: Duration.zero);
+      expect(lecteur.vinsFiges(photo), isEmpty);
+
+      final attente = lecteur.attendre(photo, max: jamais, autour: Duration.zero);
+      reponse.complete();
+      await rayon.laisserLire(lecteur);
+      await attente;
+      expect(lecteur.vinsFiges(photo).where((b) => b.boite != null).length, greaterThan(3));
+      toutesJustes();
+    });
+
+    test('deux photos en route, toutes deux ratées : on fige quand même', () async {
+      preparer();
+      await lecteur.photographier();
+      await rayon.laisserLire(lecteur);
+      rayon.photoFloue = true;
+      for (var i = 0; i < 2; i++) {
+        rayon.viser(300);
+        await lecteur.photographier();
+      }
+      final p = await lecteur.photoAFiger();
+      expect(p?.id, 1, reason: 'la seule qu’on sache placer');
+      expect(lecteur.vinsFiges(p).where((b) => b.boite != null), isNotEmpty);
     });
 
     test('la photo rate : la dernière du rayon sert encore ; aucune photo, il reste la liste', () async {

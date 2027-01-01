@@ -406,7 +406,7 @@ class DuelRayonSheet extends ConsumerWidget {
     required bool gagnant,
   }) {
     final v = b.vin;
-    final prix = v.bottlePrice;
+    final prix = b.prixAffiche;
     return Container(
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
@@ -451,9 +451,9 @@ class DuelRayonSheet extends ConsumerWidget {
                           color: accentLisible(context, _bordeaux),
                         ),
                       ),
-                    if (prix != null && prix > 0)
+                    if (prix != null)
                       Text(
-                        v.formaterPrix(prix),
+                        prix,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,

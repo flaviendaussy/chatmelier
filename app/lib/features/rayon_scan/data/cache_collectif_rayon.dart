@@ -337,7 +337,7 @@ class CacheCollectifRayon {
           ? EmpreinteEtiquette.fusionnerTextureL2(ancien.empreinteTexture!, empreinteTexture)
           : empreinteTexture;
     }
-    final prix = v.bottlePrice ?? b.prixConstateMedian ?? ancien?.prixMedian;
+    final prix = b.prixSur ?? b.prixConstateMedian ?? ancien?.prixMedian;
 
     _parCle[cle] = EntreeCacheVisuelRayon(
       cleVin: cle,
@@ -406,7 +406,7 @@ class CacheCollectifRayon {
     }
 
     if (emp != null && emp.length == EmpreinteEtiquette.dimension) {
-      final prix = v.bottlePrice ?? corrigee.prixConstateMedian ?? existant?.prixMedian;
+      final prix = corrigee.prixSur ?? corrigee.prixConstateMedian ?? existant?.prixMedian;
       _parCle[nouvCle] = EntreeCacheVisuelRayon(
         cleVin: nouvCle,
         nom: v.name.trim(),

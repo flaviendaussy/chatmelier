@@ -7,6 +7,7 @@ import '../../envies/domain/envie_vin.dart';
 import '../../menu_scan/domain/cellar_bridge.dart';
 import '../../menu_scan/domain/menu_wine.dart';
 import '../../scan/domain/scan_result.dart';
+import 'prix_de_rail.dart';
 
 /// Position normalisée [0..1] d'une bouteille sur la photo du rayon (et futur ancrage V2/V3 AR).
 class BoiteBouteille {
@@ -149,7 +150,14 @@ class BouteilleEnRayon {
   final MenuWine vin;
   final int photoIndex;
   final BoiteBouteille? boite;
+
+  /// Les livres ont été lues, pas vraiment les pence : une étiquette électronique les écrit minuscules. Un tel prix
+  /// s'affiche « ~£14 », ne se compare à rien et n'entre pas dans la mémoire commune des prix.
+  final bool prixApproche;
   final double? prixBarre;
+
+  /// « Save £3 », écrit sur l'étiquette de prix.
+  final double? remise;
   final String? mentionPromo;
   final String? promoLot;
   final String? certificationBio;
@@ -176,7 +184,9 @@ class BouteilleEnRayon {
     required this.vin,
     this.photoIndex = 0,
     this.boite,
+    this.prixApproche = false,
     this.prixBarre,
+    this.remise,
     this.mentionPromo,
     this.promoLot,
     this.certificationBio,
@@ -196,9 +206,48 @@ class BouteilleEnRayon {
     this.scoresConvives = const {},
   });
 
+  /// Le prix, quand on l'a lu en entier.
+  double? get prixSur => prixApproche ? null : vin.bottlePrice;
+
+  /// « £13.99 », ou « ~£14 » quand les pence ne sont pas sûrs ; `null` sans prix.
+  String? get prixAffiche {
+    final p = vin.bottlePrice ?? 0;
+    if (p <= 0) return null;
+    return prixApproche ? '~${vin.formaterPrix(p.roundToDouble())}' : vin.formaterPrix(p);
+  }
+
+  /// Ce que la promotion fait gagner, en monnaie : « -£3.50 ».
+  String? get economieAffichee {
+    final p = prixSur ?? 0, avant = prixBarre ?? 0;
+    final gain = p > 0 && avant > p + 0.05 ? avant - p : remise ?? 0;
+    return gain > 0 ? '-${vin.formaterPrix(gain)}' : null;
+  }
+
+  /// Le même vin, au prix écrit sur son étiquette de rail. [siMeilleur] : seulement s'il apprend quelque chose, un prix
+  /// qui manquait ou les pence dont on doutait.
+  BouteilleEnRayon auPrixDe(PrixDuRail rail, {bool siMeilleur = false}) {
+    final avant = vin.bottlePrice, lu = rail.prix;
+    final pareils = avant != null && lu != null && (avant - lu).abs() < 0.005;
+    // Cinq fois plus ou moins cher : l'une des deux lectures est fausse, et on ne sait pas laquelle.
+    final sansRapport = avant != null && lu != null && (avant / lu > 5 || lu / avant > 5);
+    final prendre = lu != null && !sansRapport && (!siMeilleur || avant == null || prixApproche && rail.sur);
+    return copyWith(
+      vin: prendre ? vin.copyWith(bottlePrice: lu) : vin,
+      prixApproche: pareils
+          ? prixApproche && !rail.sur
+          : prendre
+              ? !rail.sur
+              : prixApproche || sansRapport && !siMeilleur,
+      prixBarre: prixBarre ?? (prendre ? rail.ancien : null),
+      remise: remise ?? (sansRapport ? null : rail.remise),
+      mentionPromo: mentionPromo ?? rail.mention,
+      promoLot: promoLot ?? rail.lot,
+    );
+  }
+
   bool get aUnePromo {
     if ((mentionPromo ?? '').trim().isNotEmpty) return true;
-    if ((promoLot ?? '').trim().isNotEmpty) return true;
+    if ((promoLot ?? '').trim().isNotEmpty || (remise ?? 0) > 0) return true;
     final p = vin.bottlePrice;
     final ob = prixBarre;
     return p != null && ob != null && ob > p;
@@ -206,7 +255,7 @@ class BouteilleEnRayon {
 
   /// Pourcentage de réduction calculé si prix barré et prix promo sont tous deux lus.
   int? get pourcentagePromo {
-    final p = vin.bottlePrice;
+    final p = prixSur;
     final ob = prixBarre;
     if (p == null || ob == null || ob <= p || ob <= 0) return null;
     return ((ob - p) / ob * 100).round().clamp(1, 95);
@@ -237,7 +286,7 @@ class BouteilleEnRayon {
     if (pont == null || pont.type != TypeDeLien.enCave) return null;
     final pCave = pont.prixAchat;
     final devCave = pont.deviseAchat;
-    final pRayon = vin.bottlePrice;
+    final pRayon = prixSur;
     if (pCave == null || pCave <= 0 || pRayon == null || pRayon <= 0) return null;
     if (vin.contenanceAffichee != null) return null;
     if (vin.devise != null && devCave != null && vin.devise != devCave) return null;
@@ -247,7 +296,7 @@ class BouteilleEnRayon {
 
   /// Écart en % par rapport au prix médian constaté ailleurs par la communauté (> 0 = moins cher ici).
   int? get ecartPrixConstatePct {
-    final p = vin.bottlePrice;
+    final p = prixSur;
     final med = prixConstateMedian;
     if (p == null || med == null || p <= 0 || med <= 0) return null;
     return ((med - p) / med * 100).round();
@@ -289,7 +338,10 @@ class BouteilleEnRayon {
     int? photoIndex,
     BoiteBouteille? boite,
     bool effacerBoite = false,
+    bool sansPrix = false,
+    bool? prixApproche,
     double? prixBarre,
+    double? remise,
     String? mentionPromo,
     String? promoLot,
     String? certificationBio,
@@ -311,12 +363,14 @@ class BouteilleEnRayon {
     Map<String, double>? scoresConvives,
   }) =>
       BouteilleEnRayon(
-        vin: vin ?? this.vin,
+        vin: sansPrix ? (vin ?? this.vin).copyWith(sansPrix: true) : vin ?? this.vin,
         photoIndex: photoIndex ?? this.photoIndex,
         boite: effacerBoite ? null : (boite ?? this.boite),
-        prixBarre: prixBarre ?? this.prixBarre,
-        mentionPromo: mentionPromo ?? this.mentionPromo,
-        promoLot: promoLot ?? this.promoLot,
+        prixApproche: !sansPrix && (prixApproche ?? this.prixApproche),
+        prixBarre: sansPrix ? null : (prixBarre ?? this.prixBarre),
+        remise: sansPrix ? null : (remise ?? this.remise),
+        mentionPromo: sansPrix ? null : (mentionPromo ?? this.mentionPromo),
+        promoLot: sansPrix ? null : (promoLot ?? this.promoLot),
         certificationBio: certificationBio ?? this.certificationBio,
         nbFacings: nbFacings ?? this.nbFacings,
         estMarqueDistributeur: estMarqueDistributeur ?? this.estMarqueDistributeur,
@@ -358,7 +412,9 @@ class BouteilleEnRayon {
         'vin': vin.toJson(),
         'photoIndex': photoIndex,
         if (boite != null) 'boite': boite!.toJson(),
+        if (prixApproche) 'prixApproche': true,
         if (prixBarre != null) 'prixBarre': prixBarre,
+        if (remise != null) 'remise': remise,
         if (mentionPromo != null) 'mentionPromo': mentionPromo,
         if (promoLot != null) 'promoLot': promoLot,
         if (certificationBio != null) 'certificationBio': certificationBio,
@@ -374,7 +430,9 @@ class BouteilleEnRayon {
         vin: MenuWine.fromJson(Map<String, dynamic>.from(json['vin'] as Map)),
         photoIndex: (json['photoIndex'] as num?)?.toInt() ?? 0,
         boite: BoiteBouteille.fromJson(json['boite']),
+        prixApproche: json['prixApproche'] == true,
         prixBarre: (json['prixBarre'] as num?)?.toDouble(),
+        remise: (json['remise'] as num?)?.toDouble(),
         mentionPromo: json['mentionPromo']?.toString(),
         promoLot: json['promoLot']?.toString(),
         certificationBio: json['certificationBio']?.toString(),

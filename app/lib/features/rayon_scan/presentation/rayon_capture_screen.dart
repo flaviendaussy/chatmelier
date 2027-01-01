@@ -39,7 +39,9 @@ import '../../offline/data/coupure_reseau.dart';
 import '../../scan/presentation/viseur_dore.dart';
 import '../data/appareil_photo_rayon.dart';
 import '../data/cache_collectif_rayon.dart';
+import '../data/envoi_seances_ar.dart';
 import '../data/file_attente_photos_rayon.dart';
+import '../data/pose_rayon.dart';
 import '../data/reprise_rayon.dart';
 import '../data/ocr_ar_service.dart';
 import '../data/panier_rayon_provider.dart';
@@ -58,6 +60,7 @@ import '../domain/tracker_ar_rayon.dart';
 import 'duel_rayon_sheet.dart';
 import 'feuille_choix_plat_rayon.dart';
 import 'fiche_bouteille_rayon_sheet.dart';
+import 'image_du_rayon.dart';
 import 'loupe_ar_rayon_overlay.dart';
 import 'meuble_virtuel_rayon_sheet.dart';
 import 'panier_rayon_sheet.dart';
@@ -138,9 +141,15 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   StreamSubscription<AccelerometerEvent>? _accelSub;
   late final LecteurRayonAr _lecteurAr = _creerLecteurAr();
   AppareilPhotoRayon? _appareilAr;
+  late final PoseCourte _poseAr = PoseCourte(
+    surPose: (p) => _lecteurAr.annoncerPose(p),
+    oterLaLimite: defaultTargetPlatform == TargetPlatform.iOS ? () async => _appareilAr?.poserLibrement() : null,
+    surAbandon: (raison) => _boiteNoire.noterLecture('pose', {'abandon': raison}),
+  );
   Completer<({String chemin, DateTime vueLe})?>? _imageDemandeeAr;
   bool _photoEnCoursAr = false;
   bool _figeAr = false;
+  ImageProvider? _photoFigeeAr;
   int _dernierNbRelocSlamLog = 0;
   bool _modeHaloAr = false;
   FiltreLoupeAr _filtreAr = FiltreLoupeAr.tout;
@@ -154,11 +163,17 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   DateTime _derniereMajEvAr = DateTime.fromMillisecondsSinceEpoch(0);
   int _tramesBasseLumiereAr = 0;
   bool _conseillerTorcheAr = false;
+  Pose? _poseDeLaPhotoAr;
   String? _deviseAr;
   final BoiteNoireAr _boiteNoire = BoiteNoireAr();
   bool _snapshotRecEnCours = false;
   Timer? _chronoRec;
   int _secondesRec = 0;
+
+  Future<void> _ecritureRec = Future.value();
+
+  /// De quoi envoyer les enregistrements quand l'écran n'est plus là.
+  ({ProviderContainer fournisseurs, ScaffoldMessengerState messages})? _horsEcranRec;
   final ValueNotifier<EtatSuiviAr> _etatArNotifier = ValueNotifier<EtatSuiviAr>(EtatSuiviAr.depart);
   EtatSuiviAr get _etatAr => _etatArNotifier.value;
   set _etatAr(EtatSuiviAr v) => _etatArNotifier.value = v;
@@ -251,6 +266,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
   @override
   void dispose() {
+    unawaited(_envoyerRecsAr());
     _chronoBalayage?.cancel();
     _secoursCapture?.cancel();
     _timerFocus?.cancel();
@@ -258,8 +274,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _gyroSub?.cancel();
     _affichageAr.dispose();
     _accelSub?.cancel();
-    _chronoRec?.cancel();
     _lecteurAr.dispose();
+    unawaited(_poseAr.relacher());
+    unawaited(_appareilAr?.relacher());
     _etatArNotifier.dispose();
     _retenirLeRetard();
     if (_fluxActif) {
@@ -423,6 +440,10 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         _trackerAr.appliquerDeviseManquante(_deviseAr!);
       },
       surArret: _direArretAr,
+      surPose: (p) {
+        _poseDeLaPhotoAr = p;
+        unawaited(_poseAr.apresPhoto(p, DateTime.now()));
+      },
       surPhotoLue: (vins) {
         memoire().memoriserLecture(vins);
         final service = ref.read(rayonScanServiceProvider);
@@ -437,8 +458,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
   void _surLecteurAr() {
     if (!mounted) return;
-    // La photo est faite : on peut déjà bouger, la lecture continue toute seule.
-    if (_photoEnCoursAr && !_lecteurAr.photoEnCours) HapticFeedback.selectionClick();
+    // La photo est faite : on peut déjà bouger, la lecture continue toute seule. En marchant, rien à signaler.
+    if (_photoEnCoursAr && !_lecteurAr.photoEnCours && _etatAr.vitesse < 0.1) HapticFeedback.selectionClick();
     _photoEnCoursAr = _lecteurAr.photoEnCours;
     _rafraichirAr();
   }
@@ -476,7 +497,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
   }
 
   Future<void> _demarrerLoupeAr() async {
+    if (!mounted) return;
     Usage.trace('scan_rayon_loupe_ar');
+    _horsEcranRec = (
+      fournisseurs: ProviderScope.containerOf(context, listen: false),
+      messages: ScaffoldMessenger.of(context),
+    );
     try {
       unawaited(ref.read(rayonScanServiceProvider).prechaufferReseauAr());
       unawaited(ref.read(ocrArServiceProvider).prechauffer());
@@ -492,6 +518,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _tramesSurexAr = 0;
     _tramesBasseLumiereAr = 0;
     _conseillerTorcheAr = false;
+    _poseDeLaPhotoAr = null;
     _nouveauRayonAr(raison: 'demarrer_loupe');
     unawaited(SharedPreferences.getInstance().then((p) {
       if (p.getInt(_cleRetard) case final ms?) _trackerAr.partirDuRetard(ms);
@@ -570,10 +597,9 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _gyroSub = null;
     _accelSub?.cancel();
     _accelSub = null;
-    _chronoRec?.cancel();
-    _chronoRec = null;
-    _boiteNoire.annuler();
+    unawaited(_envoyerRecsAr());
     await _arreterFluxAnalyse();
+    await _poseAr.relacher();
     await _appareilAr?.relacher();
   }
 
@@ -625,9 +651,18 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
 
     // Auto-exposition adaptative anti-néon / basse lumière (~0,04 ms)
     final ctrlAr = _controller;
+    final lum = TrackerArRayon.calculerLuminanceMoyenne(grille);
     if (ctrlAr != null && ctrlAr.value.isInitialized) {
-      final lum = TrackerArRayon.calculerLuminanceMoyenne(grille);
-      if (lum < 55) {
+      unawaited(_poseAr.surImage(
+        lum,
+        maintenant,
+        grille: etatActuel.suiviValide ? grille : null,
+        dx: _trackerAr.dernierDxOptique,
+        dy: _trackerAr.dernierDyOptique,
+      ));
+      if (_poseAr.imposee) {
+        _tramesSombresAr = _tramesSurexAr = 0;
+      } else if (lum < 55) {
         _tramesSombresAr = (_tramesSombresAr + 1).clamp(0, 60);
         _tramesSurexAr = 0;
         if (_tramesSombresAr >= 10 &&
@@ -653,8 +688,13 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
       }
     }
 
-    // Suivi basse lumière / flou prolongé pour proposer la torche en 1 tap
-    if (etatActuel.nettete < TrackerArRayon.seuilNetteteAr && etatActuel.ancres.isEmpty && !_torcheActive) {
+    // Trop sombre pour lire, et depuis un moment : la torche se propose en un geste.
+    final sombre = manqueDeLumiere(
+      clarte: lum,
+      plate: etatActuel.nettete < TrackerArRayon.seuilNetteteAr,
+      photo: _poseDeLaPhotoAr,
+    );
+    if (sombre && etatActuel.ancres.isEmpty && !_torcheActive) {
       _tramesBasseLumiereAr = (_tramesBasseLumiereAr + 1).clamp(0, 100);
     } else {
       _tramesBasseLumiereAr = 0;
@@ -670,7 +710,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     // La main se pose devant des bouteilles pas encore lues : une photo part, et le viseur continue.
     final peutLire = _lecteurAr.pret && !_figeAr && !_trackerAr.plafondAtteint;
     final vaLire = peutLire &&
-        etatActuel.estStable &&
+        (etatActuel.estStable || etatActuel.enPassant) &&
         etatActuel.sceneContientBouteilles &&
         !etatActuel.zoneCouranteCouverte;
 
@@ -694,7 +734,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
           _ when etatActuel.nettete < TrackerArRayon.seuilNetteteAr => 'flou',
           _ when !etatActuel.sceneContientBouteilles => 'sans_bouteille',
           _ when etatActuel.zoneCouranteCouverte => 'couverte',
-          _ when !etatActuel.estStable => 'instable',
+          _ when !etatActuel.estStable && !etatActuel.enPassant => etatActuel.tropVite ? 'trop_vite' : 'instable',
           _ => 'pret',
         },
       );
@@ -748,73 +788,73 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     return ps.height / ps.width;
   }
 
-  Future<void> _basculerBoiteNoireAr() async {
-    if (_boiteNoire.estActive) {
-      _chronoRec?.cancel();
-      _chronoRec = null;
-      _lecteurAr.surEvenement = null;
-      final zip = await _boiteNoire.arreterEtExporterZip();
-      if (mounted) setState(() => _secondesRec = 0);
-      if (zip != null && mounted) {
-        var envoye = false;
-        var tailleMo = '0.0';
-        try {
-          final octets = await zip.readAsBytes();
-          tailleMo = (octets.length / (1024 * 1024)).toStringAsFixed(1);
-          final client = ref.read(supabaseProvider);
-          final user = client.auth.currentUser;
-          if (user != null && octets.isNotEmpty && octets.length <= 50 * 1024 * 1024) {
-            final nomFichier = zip.uri.pathSegments.isNotEmpty
-                ? zip.uri.pathSegments.last
-                : 'ar_debug_${DateTime.now().millisecondsSinceEpoch}.zip';
-            final cheminDistant = '${user.id}/$nomFichier';
-            await client.storage
-                .from('ar-debug-sessions')
-                .uploadBinary(
-                  cheminDistant,
-                  octets,
-                  fileOptions: const FileOptions(contentType: 'application/zip', upsert: true),
-                )
-                .timeout(const Duration(minutes: 4));
-            envoye = true;
-          }
-        } catch (e) {
-          AppLogger.info('AR_DEBUG_UPLOAD', 'Envoi Supabase différé, repli partage : $e');
-        }
-        if (!mounted) return;
-        if (envoye) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+  /// Arrête l'enregistrement et le garde : il partira quand on quittera la Loupe.
+  void _finirRecAr() {
+    if (!_boiteNoire.estActive) return;
+    _chronoRec?.cancel();
+    _chronoRec = null;
+    _lecteurAr.surEvenement = null;
+    final messages = _horsEcranRec?.messages;
+    _ecritureRec = _boiteNoire.arreterEtExporterZip().then((_) {}, onError: (Object e) {
+      AppLogger.warning('AR_DEBUG', 'Séance perdue : $e');
+      if (messages?.mounted ?? false) messages!.showSnackBar(SnackBar(content: Text(messageDErreur(e))));
+    });
+  }
+
+  /// La Loupe se ferme, pour figer, changer de mode ou s'en aller : les enregistrements partent, même si l'écran n'est
+  /// déjà plus là.
+  Future<void> _envoyerRecsAr() async {
+    _finirRecAr();
+    final hors = _horsEcranRec;
+    _horsEcranRec = null;
+    if (hors == null) return;
+    await _ecritureRec;
+    final bilan = await EnvoiSeancesAr.envoyer((seance) async {
+      final client = hors.fournisseurs.read(supabaseProvider);
+      await client.storage
+          .from('ar-debug-sessions')
+          .uploadBinary(
+            '${client.auth.currentUser!.id}/${seance.uri.pathSegments.last}',
+            await seance.readAsBytes(),
+            fileOptions: const FileOptions(contentType: 'application/zip', upsert: true),
+          )
+          .timeout(const Duration(minutes: 10));
+    });
+    if (bilan == null || !hors.messages.mounted) return;
+    hors.messages.showSnackBar(
+      bilan.restent.isEmpty
+          ? SnackBar(
               duration: const Duration(seconds: 5),
+              content: Text(tr('Session AR envoyée ({taille} Mo)', 'AR session uploaded ({taille} MB)',
+                  {'taille': (bilan.partis / (1024 * 1024)).toStringAsFixed(1)})),
+            )
+          : SnackBar(
+              duration: const Duration(seconds: 12),
               persist: false,
-              content: Text(tr(
-                'Session AR envoyée ({taille} Mo)',
-                'AR session uploaded ({taille} MB)',
-                {'taille': tailleMo},
-              )),
+              content:
+                  Text(tr('Session AR non envoyée, gardée sur le téléphone.', 'AR session not sent, kept on the phone.')),
               action: SnackBarAction(
                 label: tr('Partager', 'Share'),
-                onPressed: () {
-                  Share.shareXFiles([XFile(zip.path)], subject: 'Chatmelier AR debug');
-                },
+                onPressed: () => Share.shareXFiles(
+                  [for (final f in bilan.restent) XFile(f.path)],
+                  subject: 'Chatmelier AR debug',
+                ),
               ),
             ),
-          );
-        } else {
-          try {
-            await Share.shareXFiles(
-              [XFile(zip.path)],
-              subject: 'Chatmelier AR debug',
-            );
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Export boîte noire : ${zip.path} ($e)')),
-              );
-            }
-          }
-        }
-      }
+    );
+  }
+
+  void _basculerBoiteNoireAr() {
+    if (_boiteNoire.estActive) {
+      _finirRecAr();
+      setState(() => _secondesRec = 0);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 4),
+          content: Text(tr('Enregistrement gardé. Il partira quand vous quitterez la Loupe.',
+              'Recording saved. It will be sent when you leave the Loupe.')),
+        ),
+      );
       return;
     }
 
@@ -842,7 +882,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     _chronoRec = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !_boiteNoire.estActive) return;
       setState(() => _secondesRec = _boiteNoire.dureeSecondes);
-      if (_secondesRec >= 45) unawaited(_basculerBoiteNoireAr());
+      if (_secondesRec >= 45) _basculerBoiteNoireAr();
     });
   }
 
@@ -1082,12 +1122,19 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
     if (_figeAr) return;
     HapticFeedback.mediumImpact();
     setState(() => _figeAr = true);
+    var figee = false;
     try {
       final photo = await _lecteurAr.photoAFiger();
-      // Ce qui est déjà parti revient en général dans les deux secondes : autant l'avoir sur la photo.
-      await _lecteurAr.attendre(const Duration(milliseconds: 2500));
       if (!mounted) return;
-      if (photo == null && _trackerAr.ancres.isEmpty) {
+      if (photo?.chemin case final chemin?) {
+        // Montrée tout de suite : on peut baisser le bras pendant qu'elle finit d'être lue.
+        setState(() => _photoFigeeAr = imageDuRayon(
+              PhotoDuRayon(index: 0, cheminLocal: chemin, largeur: photo!.largeur, hauteur: photo.hauteur),
+            ));
+      }
+      await _lecteurAr.attendre(photo);
+      if (!mounted) return;
+      if (_trackerAr.ancres.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Visez le rayon un instant avant de figer.', 'Aim at the shelf for a moment before freezing.'))),
         );
@@ -1109,8 +1156,14 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         platInitial: _plat,
         budgetMaxInitial: _budgetMax,
       );
+      _boiteNoire.noterLecture('figer', {
+        'id': photo?.id,
+        'vins': rayon.bouteilles.length,
+        'places': rayon.bouteilles.where((b) => b.boite != null).length,
+      });
       await _arreterLoupeAr();
       if (!mounted) return;
+      figee = true;
       context.pushReplacement('/scan/rayon/result', extra: rayon);
     } catch (e) {
       AppLogger.warning('RAYON_AR', 'Rayon impossible à figer : $e');
@@ -1118,7 +1171,12 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(messageDErreur(e))));
       }
     } finally {
-      if (mounted) setState(() => _figeAr = false);
+      if (mounted) {
+        setState(() {
+          _figeAr = false;
+          if (!figee) _photoFigeeAr = null;
+        });
+      }
     }
   }
 
@@ -1752,6 +1810,7 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
                     ratioPreview: _ratioPreviewAr(),
                     photoEnCours: _lecteurAr.photoEnCours,
                     lit: _lecteurAr.lit,
+                    enRetard: !_lecteurAr.pret && !_lecteurAr.photoEnCours,
                     plafondAtteint: _trackerAr.plafondAtteint,
                     sansReseau: _lecteurAr.sansReseau,
                     nbEnAttente: _lecteurAr.nbEnAttente,
@@ -2074,6 +2133,8 @@ class _RayonCaptureScreenState extends ConsumerState<RayonCaptureScreen> {
               ),
             ),
           ),
+
+          if (_photoFigeeAr case final image?) Positioned.fill(child: PhotoFigeeAr(image: image)),
         ],
       ),
     );

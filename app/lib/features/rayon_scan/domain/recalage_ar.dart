@@ -648,7 +648,7 @@ class CaleurAr {
       }
     }
     final c = note(bx.toDouble(), by.toDouble());
-    if (c <= 0) return (dx: 0, dy: 0, score: 0);
+    if (c <= 0) return (dx: 0, dy: 0, score: 0.001); // Rien à voir ; zéro, c'est « rien à comparer ».
     // Sommet de la parabole : au-delà du pixel entier.
     final gx = note(bx - 1.0, by.toDouble()), dx1 = note(bx + 1.0, by.toDouble());
     final gy = note(bx.toDouble(), by - 1.0), dy1 = note(bx.toDouble(), by + 1.0);

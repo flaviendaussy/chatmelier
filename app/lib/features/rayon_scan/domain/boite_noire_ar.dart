@@ -41,7 +41,7 @@ void _ecrireZip(
 /// - `grids.bin` : toutes les images du suivi (`120×160`), sans perte ;
 /// - `gyro.bin`, `accel.bin` : `[int32 t_ms, float32 x, y, z]`, à l'heure exacte donnée au suivi ;
 /// - `frames/` : le viseur en couleur (`270×480`), cinq fois par seconde ;
-/// - `photos/` : les vraies photos, telles que l'appareil les a prises ;
+/// - `photos/` : les vraies photos, telles que l'appareil les a prises, autant qu'il en tient ;
 /// - `scans/` : les images envoyées à l'IA.
 class BoiteNoireAr {
   static const int formatVersion = 4;
@@ -53,8 +53,12 @@ class BoiteNoireAr {
   static const int maxGrillesOptiques = 750;
   static const int intervalleSnapshotMs = 200;
 
-  /// Une séance doit pouvoir partir du magasin : cinquante mégaoctets au plus, photos comprises.
-  static const int maxOctetsPhotos = 32 * 1024 * 1024;
+  /// Le serveur refuse une séance de plus de cinquante mégaoctets ; le texte, compressé, tient dans ce qui reste.
+  static const int maxOctets = 48 * 1024 * 1024;
+
+  /// Ce que les photos prennent sur le disque pendant la séance. L'archive garde ensuite celles qui tiennent, réparties
+  /// sur toute la marche.
+  static const int maxOctetsPhotos = 120 * 1024 * 1024;
 
   bool _active = false;
   DateTime? _debut;
@@ -63,9 +67,12 @@ class BoiteNoireAr {
   final List<Map<String, dynamic>> _evenements = [];
   final List<({String nom, Uint8List octets})> _images = [];
   final List<({String nom, Uint8List octets})> _scans = [];
-  final List<({String nom, String chemin})> _photos = [];
+  final List<({String nom, String chemin, int octets, Map<String, dynamic> evenement})> _photos = [];
   final List<Future<void>> _copies = [];
   int _octetsPhotos = 0;
+
+  /// Un dossier par séance : la suivante peut commencer pendant que celle-ci s'écrit.
+  late Directory _dossierPhotos;
 
   final BytesBuilder _gyroBytes = BytesBuilder(copy: false);
   int _nbSamplesGyro = 0;
@@ -105,6 +112,7 @@ class BoiteNoireAr {
     _liberer();
     _active = true;
     _debut = maintenant ?? DateTime.now();
+    _dossierPhotos = Directory('${Directory.systemTemp.path}/chatmelier_rec/${DateTime.now().microsecondsSinceEpoch}');
     _meta = {
       'format': formatVersion,
       'demarre_le': _debut!.toIso8601String(),
@@ -250,7 +258,7 @@ class BoiteNoireAr {
   /// la photo elle-même, copiée tout de suite.
   void noterLecture(String quoi, Map<String, Object?> details, {Uint8List? jpeg, String? fichier}) {
     if (!_active) return;
-    final d = {...details};
+    final d = <String, dynamic>{'t_ms': _t(null), 'type': quoi, ...details};
     for (final k in ['depuis', 'jusqua']) {
       if (d[k] case final int epoch) d[k] = epoch - _debut!.millisecondsSinceEpoch;
     }
@@ -261,15 +269,25 @@ class BoiteNoireAr {
     }
     if (fichier != null) {
       try {
-        final taille = File(fichier).lengthSync();
-        if (_octetsPhotos + taille <= maxOctetsPhotos) {
+        // Ouverte tout de suite : une photo que la Loupe abandonne est effacée l'instant d'après, et c'est elle qu'il
+        // faudra regarder.
+        final source = File(fichier).openSync();
+        final taille = source.lengthSync();
+        if (_octetsPhotos + taille > maxOctetsPhotos) {
+          source.closeSync();
+        } else {
           _octetsPhotos += taille;
           final nom = 'photos/p${(_photos.length + 1).toString().padLeft(2, '0')}.jpg';
-          final copie = '${_dossierPhotos.path}/${nom.split('/').last}';
-          _photos.add((nom: nom, chemin: copie));
+          final dossier = _dossierPhotos;
+          final copie = '${dossier.path}/${nom.split('/').last}';
+          _photos.add((nom: nom, chemin: copie, octets: taille, evenement: d));
           _copies.add(() async {
-            await _dossierPhotos.create(recursive: true);
-            await File(fichier).copy(copie);
+            try {
+              await dossier.create(recursive: true);
+              await File(copie).writeAsBytes(await source.read(taille));
+            } finally {
+              await source.close();
+            }
           }()
               .catchError((_) {}));
           d['image'] = nom;
@@ -278,10 +296,8 @@ class BoiteNoireAr {
         // La photo vient d'être effacée : la séance s'en passe.
       }
     }
-    _log({'t_ms': _t(null), 'type': quoi, ...d});
+    _log(d);
   }
-
-  Directory get _dossierPhotos => Directory('${Directory.systemTemp.path}/chatmelier_rec');
 
   void noterZoom({required double ratio, required double zoomCourant, DateTime? heure}) {
     if (!_active) return;
@@ -315,12 +331,12 @@ class BoiteNoireAr {
     if (_evenements.length < maxEvenements) _evenements.add(evt);
   }
 
-  Uint8List _telemetrie() => utf8.encode(jsonEncode({
+  Uint8List _telemetrie(int nbPhotos) => utf8.encode(jsonEncode({
         'format': formatVersion,
         'meta': _meta,
         'duree_ms': _t(null),
         'nb_images': _images.length,
-        'nb_photos': _photos.length,
+        'nb_photos': nbPhotos,
         'nb_grilles': _grilles.length,
         'nb_samples_gyro': _nbSamplesGyro,
         'nb_samples_accel': _nbSamplesAccel,
@@ -329,70 +345,92 @@ class BoiteNoireAr {
         'evenements': _evenements,
       }));
 
-  /// Arrête l'enregistrement et écrit la séance dans un fichier `.zip`.
+  /// Arrête l'enregistrement et écrit la séance dans un fichier `.zip`. Tout est pris d'un coup, avant la première
+  /// attente : l'écran peut s'en aller, ou une autre séance commencer, sans rien lui enlever.
   Future<File?> arreterEtExporterZip({Directory? dossier}) async {
     if (!_active) return null;
     _active = false;
-    await Future.wait(_copies);
     final grilles = BytesBuilder(copy: false);
     _grilles.forEach(grilles.add);
     final contenus = [
-      (nom: 'telemetry.json', octets: _telemetrie()),
       if (_nbSamplesGyro > 0) (nom: 'gyro.bin', octets: _gyroBytes.takeBytes()),
       if (_nbSamplesAccel > 0) (nom: 'accel.bin', octets: _accelBytes.takeBytes()),
       if (_grilles.isNotEmpty) (nom: 'grids.bin', octets: grilles.takeBytes()),
       ..._images,
       ..._scans,
     ];
-    final dir = dossier ?? await getTemporaryDirectory();
+    final photos = _photosQuiTiennent(maxOctets - contenus.fold(0, (n, c) => n + c.octets.length));
+    contenus.insert(0, (nom: 'telemetry.json', octets: _telemetrie(photos.length)));
+    final copies = [..._copies], dossierPhotos = _dossierPhotos;
+    _liberer();
+    await Future.wait(copies);
+
+    final dir = dossier ?? await _dossierDAttente();
     await _jeterAnciennes(dir);
     final ts = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-').substring(0, 19);
     final zip = File('${dir.path}/chatmelier_ar_debug_$ts.zip');
-    final travail = (chemin: zip.path, contenus: contenus, fichiers: [..._photos]);
-    _liberer(garderPhotos: true);
+    // Sous un autre nom jusqu'au bout : une archive à moitié écrite ne doit pas partir.
+    final travail = (chemin: '${zip.path}.part', contenus: contenus, fichiers: photos);
     await Isolate.run(() => _ecrireZip(travail));
-    await _effacerPhotos();
-    // Une copie que l'on peut reprendre par câble, sans passer par le réseau.
-    if (dossier == null && Platform.isAndroid) {
-      try {
-        final ext = await getExternalCacheDirectories();
-        if (ext != null && ext.isNotEmpty) {
-          final d = await Directory('${ext.first.path}/ar_debug').create(recursive: true);
-          await _jeterAnciennes(d);
-          await zip.copy('${d.path}/${zip.uri.pathSegments.last}');
-        }
-      } catch (_) {
-        // Pas de mémoire externe : le fichier principal suffit.
-      }
+    await File(travail.chemin).rename(zip.path);
+    try {
+      if (await dossierPhotos.exists()) await dossierPhotos.delete(recursive: true);
+    } catch (_) {
+      // Le système videra ce dossier temporaire lui-même.
     }
     return zip;
   }
 
-  /// Une séance pèse jusqu'à cinquante mégaoctets : le téléphone n'en garde que deux d'avance.
-  static Future<void> _jeterAnciennes(Directory d) async {
-    try {
-      final zips = [
-        await for (final f in d.list())
-          if (f is File && f.path.contains('chatmelier_ar_debug_')) f,
-      ]..sort((a, b) => b.path.compareTo(a.path));
-      for (final f in zips.skip(1)) {
-        await f.delete();
+  /// Les photos qui tiennent dans [place] octets, réparties sur toute la séance ; les autres n'y laissent que leur texte.
+  List<({String nom, String chemin})> _photosQuiTiennent(int place) {
+    var gardees = _photos;
+    for (var n = _photos.length; n >= 0; n--) {
+      gardees = [for (var i = 0; i < n; i++) _photos[i * _photos.length ~/ n]];
+      if (gardees.fold(0, (poids, p) => poids + p.octets) <= place) break;
+    }
+    for (final p in _photos) {
+      if (!gardees.contains(p)) p.evenement.remove('image');
+    }
+    return [for (final p in gardees) (nom: p.nom, chemin: p.chemin)];
+  }
+
+  // ── Les séances qui attendent de partir ──────────────────────────────────────
+
+  static const String _debutDuNom = 'chatmelier_ar_debug_';
+
+  /// Sur Android, là où un câble les retrouve aussi.
+  static Future<Directory> _dossierDAttente() async {
+    if (Platform.isAndroid) {
+      try {
+        final ext = await getExternalCacheDirectories();
+        if (ext != null && ext.isNotEmpty) return await Directory('${ext.first.path}/ar_seances').create(recursive: true);
+      } catch (_) {
+        // Pas de mémoire externe : le dossier temporaire suffit.
       }
-    } catch (_) {
-      // Rien à jeter.
     }
+    return getTemporaryDirectory();
   }
 
-  Future<void> _effacerPhotos() async {
+  /// Les séances écrites et pas encore parties, la plus récente d'abord.
+  static Future<List<File>> enAttente({Directory? dossier}) async {
     try {
-      if (await _dossierPhotos.exists()) await _dossierPhotos.delete(recursive: true);
+      return [
+        await for (final f in (dossier ?? await _dossierDAttente()).list())
+          if (f is File && f.uri.pathSegments.last.startsWith(_debutDuNom) && f.path.endsWith('.zip')) f,
+      ]..sort((a, b) => b.path.compareTo(a.path));
     } catch (_) {
-      // Le système videra ce dossier temporaire lui-même.
+      return const [];
     }
   }
 
-  void _liberer({bool garderPhotos = false}) {
-    if (!garderPhotos && _photos.isNotEmpty) unawaited(_effacerPhotos());
+  /// Une séance pèse jusqu'à cinquante mégaoctets : le téléphone en garde quatre au plus, celle qui vient comprise.
+  static Future<void> _jeterAnciennes(Directory dir) async {
+    for (final f in (await enAttente(dossier: dir)).skip(3)) {
+      await f.delete().then((_) {}, onError: (_) {});
+    }
+  }
+
+  void _liberer() {
     _evenements.clear();
     _images.clear();
     _scans.clear();
@@ -407,10 +445,5 @@ class BoiteNoireAr {
     _nbSamplesAccel = 0;
     _grilles.clear();
     _grillesTMs.clear();
-  }
-
-  void annuler() {
-    _active = false;
-    _liberer();
   }
 }

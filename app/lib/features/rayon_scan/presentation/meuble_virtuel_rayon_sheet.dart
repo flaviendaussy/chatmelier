@@ -548,9 +548,9 @@ class _MeubleVirtuelRayonSheetState extends State<MeubleVirtuelRayonSheet> {
                             style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.12),
                           ),
                         ),
-                        if ((v.bottlePrice ?? 0) > 0)
+                        if (b.prixAffiche case final prix?)
                           Text(
-                            v.formaterPrix(v.bottlePrice!),
+                            prix,
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 10.5, fontWeight: FontWeight.w600),
                           ),
                       ],
@@ -573,10 +573,7 @@ class _MeubleVirtuelRayonSheetState extends State<MeubleVirtuelRayonSheet> {
     final pont = v.pontDeCave;
     final estDecevant = pont?.etaitDecevant == true && pont?.noteSur10 != null;
     final estAime = pont?.etaitAime == true && pont?.noteSur10 != null;
-    final estBonPrixComm = b.prixConstateMedian != null &&
-        v.bottlePrice != null &&
-        v.bottlePrice! > 0 &&
-        v.bottlePrice! <= b.prixConstateMedian! * 0.90;
+    final estBonPrixComm = b.estSousPrixConstate;
 
     return GestureDetector(
       onTap: () {
@@ -680,7 +677,7 @@ class _MeubleVirtuelRayonSheetState extends State<MeubleVirtuelRayonSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    (v.bottlePrice ?? 0) > 0 ? v.formaterPrix(v.bottlePrice!) : (v.appellation ?? ''),
+                    b.prixAffiche ?? v.appellation ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, fontWeight: FontWeight.w600),

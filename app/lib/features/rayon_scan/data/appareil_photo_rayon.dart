@@ -31,10 +31,15 @@ class AppareilPhotoRayon {
   }
 
   /// Rend l'appareil au mode photo ordinaire.
-  Future<void> relacher() async {
+  Future<void> relacher() => _qualite(100);
+
+  /// Toujours la photo entière et silencieuse, mais l'iPhone la pose aussi longtemps qu'il veut.
+  Future<void> poserLibrement() => _qualite(95);
+
+  Future<void> _qualite(int q) async {
     if (!_surIphone || !_camera.value.isInitialized) return;
     try {
-      await CameraPlatform.instance.setJpegImageQuality(_camera.cameraId, 100);
+      await CameraPlatform.instance.setJpegImageQuality(_camera.cameraId, q);
     } catch (_) {
       // La caméra se ferme : rien à rendre.
     }

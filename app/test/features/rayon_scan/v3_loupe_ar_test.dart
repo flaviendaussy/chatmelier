@@ -213,6 +213,84 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('deux étagères à l\'écran : celle du bas garde ses noms, entre le bandeau et les boutons', (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<Finder> bulle(double y, {double haut = 0.28}) async {
+        final a = AncreBouteilleAr(
+          bouteille: _vinAr('bas', 'La Pierrelée', 0.2, y - haut, 0.5, y + 0.15),
+          ymin: y - haut,
+          xmin: 0.2,
+          ymax: y + 0.15,
+          xmax: 0.5,
+          etiquette: Offset(0.35, y),
+          zoneId: 1,
+        );
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          locale: const Locale('fr'),
+          localizationsDelegates: kAppLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LoupeArRayonOverlay(
+              etat: EtatSuiviAr(
+                suiviValide: true,
+                inliers: 9,
+                zoneCouranteCouverte: true,
+                estStable: true,
+                progressionStabilite: 1,
+                nettete: 25,
+                ancres: [a],
+              ),
+              ancresFiltrees: [a],
+              filtre: FiltreLoupeAr.tout,
+              selection: null,
+              onFermer: () {},
+              onChangerFiltre: (_) {},
+              onSelectionner: (_) {},
+              onOuvrirFiche: (_) {},
+              onFermerSelection: () {},
+            ),
+          ),
+        ));
+        await tester.pump(const Duration(milliseconds: 300));
+        return find.byKey(const Key('ar_bulle_bas'));
+      }
+
+      // Le milieu de l'étiquette passe sous les boutons, puis sous le bandeau ; la bouteille, elle, dépasse.
+      for (final y in [0.85, 0.93, 0.10]) {
+        final b = await bulle(y);
+        expect(b, findsOneWidget, reason: 'étiquette à $y');
+        expect(tester.getRect(b).top, greaterThanOrEqualTo(114), reason: 'étiquette à $y');
+        expect(tester.getRect(b).bottom, lessThanOrEqualTo(915 - 158), reason: 'étiquette à $y');
+      }
+      // Il n'en dépasse plus de quoi porter un nom.
+      expect(await bulle(0.95, haut: 0.1), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('la photo figée couvre la Loupe le temps d\'être lue : rien ne se touche derrière', (tester) async {
+      var touches = 0;
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: kAppLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Stack(
+          children: [
+            Positioned.fill(child: GestureDetector(onTap: () => touches++, child: const ColoredBox(color: Colors.black))),
+            Positioned.fill(
+              child: PhotoFigeeAr(image: MemoryImage(img.encodePng(img.Image(width: 30, height: 40)))),
+            ),
+          ],
+        ),
+      ));
+      expect(find.text('Un instant, lecture en cours…'), findsOneWidget);
+      await tester.tapAt(const Offset(40, 40));
+      expect(touches, 0);
+      expect(tester.takeException(), isNull);
+    });
+
     test('SolveurBullesRayon sépare 6 bulles très proches sans aucun chevauchement', () {
       final cibles = [
         for (var i = 0; i < 6; i++)

@@ -99,6 +99,54 @@ void main() {
     expect(dessous, 1);
   });
 
+  testWidgets('trop vite, en retard, ou bien : un seul conseil à la fois', (tester) async {
+    Future<void> montrer({double vitesse = 0.4, bool tropVite = false, bool enRetard = false, bool couverte = false}) =>
+        tester.pumpWidget(MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: kAppLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LoupeArRayonOverlay(
+              etat: EtatSuiviAr(
+                suiviValide: true,
+                inliers: 9,
+                zoneCouranteCouverte: couverte,
+                estStable: false,
+                progressionStabilite: 0,
+                nettete: 20,
+                ancres: const [],
+                vitesse: vitesse,
+                tropVite: tropVite,
+              ),
+              ancresFiltrees: const [],
+              filtre: FiltreLoupeAr.tout,
+              selection: null,
+              lit: true,
+              enRetard: enRetard,
+              onFermer: () {},
+              onChangerFiltre: (_) {},
+              onSelectionner: (_) {},
+              onOuvrirFiche: (_) {},
+              onFermerSelection: () {},
+            ),
+          ),
+        ));
+    final ralentir = find.textContaining('Ralentissez'), attendre = find.textContaining('lecture en cours');
+    await montrer();
+    expect(ralentir, findsNothing);
+    expect(attendre, findsNothing);
+    await montrer(tropVite: true, enRetard: true);
+    expect(ralentir, findsOneWidget);
+    expect(attendre, findsNothing);
+    await montrer(enRetard: true);
+    expect(ralentir, findsNothing);
+    expect(attendre, findsOneWidget);
+    // Ce que montre l'écran est déjà lu : rien ne presse.
+    await montrer(tropVite: true, enRetard: true, couverte: true);
+    expect(ralentir, findsNothing);
+    expect(attendre, findsNothing);
+  });
+
   testWidgets('ni l’ordre des vins ni la main qui tremble au bord ne font clignoter une bulle', (tester) async {
     AncreBouteilleAr ancre(String id, double x, double score, {double y = 0.3}) => AncreBouteilleAr(
           bouteille: BouteilleEnRayon(
@@ -157,7 +205,8 @@ void main() {
     await montrer([ancre('a', -0.05, 60), ancre('b', 0.5, 80)]);
     expect(find.byKey(const Key('ar_bulle_a')), findsNothing);
 
-    // Cachée sous le bandeau du haut : une pastille, pas d'étiquette. Dès qu'elle en sort, son étiquette arrive.
+    // Cachée sous le bandeau du haut : une pastille, pas d'étiquette. Dès qu'il en dépasse de quoi porter son étiquette,
+    // elle arrive, et elle reste.
     final sousLeBandeau = <double>[], dessous = <double>[];
     for (var y = -0.1; y < 0.4; y += 0.01) {
       await montrer([ancre('d', 0.5, 90, y: y)]);
@@ -169,6 +218,6 @@ void main() {
     expect(sousLeBandeau, isNotEmpty);
     expect(sousLeBandeau, everyElement(lessThan(100)));
     expect(dessous, isNotEmpty);
-    expect(dessous, everyElement(greaterThanOrEqualTo(100)));
+    expect(dessous, everyElement(greaterThan(sousLeBandeau.last)));
   });
 }

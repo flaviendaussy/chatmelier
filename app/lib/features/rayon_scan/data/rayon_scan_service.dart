@@ -25,6 +25,7 @@ import '../../menu_scan/domain/menu_wine.dart';
 import '../domain/analyseur_photo_rayon_local.dart';
 import '../domain/empreinte_etiquette.dart';
 import '../domain/moteur_reconnaissance_locale_ar.dart';
+import '../domain/prix_de_rail.dart';
 import '../domain/rayon_scanne.dart';
 import '../domain/tuileur_photo_rayon.dart';
 import 'cache_collectif_rayon.dart';
@@ -928,7 +929,7 @@ class RayonScanService {
         'p_producteur': v.producer.trim().isEmpty ? null : v.producer.trim(),
         'p_millesime': v.vintage,
         'p_type_vin': v.wineType,
-        'p_prix': v.bottlePrice,
+        'p_prix': corrigee.prixSur,
         'p_devise': v.devise,
       });
       return res == true;
@@ -971,7 +972,8 @@ class RayonScanService {
         'p_cepages': v.grapes,
         'p_metriques': v.metrics.toJson(),
         'p_est_mdd': b.estMarqueDistributeur,
-        'p_prix': v.bottlePrice,
+        // Un prix approché fausserait la médiane de tout le monde.
+        'p_prix': b.prixSur,
         'p_devise': v.devise,
         'p_ean13': ean13,
         'p_empreinte': empreinte,
@@ -1144,7 +1146,8 @@ class RayonScanService {
           'i': c.index,
           't': c.colonne.texte.length > 260 ? c.colonne.texte.substring(0, 260) : c.colonne.texte,
           if (c.colonne.millesime != null) 'y': c.colonne.millesime,
-          if (c.colonne.prixLu != null) 'p': c.colonne.prixLu,
+          // Le serveur retient ce prix dans la mémoire commune : seulement s'il est sûr.
+          if (c.colonne.prix case PrixDuRail(sur: true, :final prix?)) 'p': prix,
           if (c.colonne.couleurIndice != null) 'col': c.colonne.couleurIndice,
           if (empreintesVisuelles[c.index] case final vec?
               when vec.length == EmpreinteEtiquette.dimension && vec.every((x) => x.isFinite))
@@ -1238,7 +1241,7 @@ class RayonScanService {
         final b = parserBouteillesServeur([
           // Ce que l'étiquette ne dit pas, la base le complète par le prix d'un autre magasin et l'année d'une autre
           // bouteille : on ne garde que ce qui a été lu ici.
-          deLaBase ? {...raw, 'vintage': col.millesime, 'bottle_price': col.prixLu} : raw,
+          deLaBase ? {...raw, 'vintage': col.millesime, 'bottle_price': col.prix.prix} : raw,
         ], devise: devise).firstOrNull;
         if (b == null) continue;
         if (!MoteurReconnaissanceLocaleAr.texteConfirme(col,
@@ -1247,7 +1250,7 @@ class RayonScanService {
           continue;
         }
         if (deLaBase) nbDbHits++;
-        final complet = b.copyWith(boite: col.boite);
+        final complet = b.copyWith(boite: col.boite).auPrixDe(col.prix);
         parIndice[lot[k].index] = _cacheCollectif?.enrichirLocalementParCle(complet) ?? complet;
       }
       final modeleOcr = donnees['modele']?.toString();

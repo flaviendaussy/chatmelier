@@ -74,6 +74,154 @@ void main() {
     });
   });
 
+  group('Un vrai rayon a plus que des bouteilles', () {
+    /// Une étagère de cinq vins ; [autres] : ce que le magasin y ajoute.
+    List<EtiquetteVue> ranger({
+      List<String> railDuMilieu = const ['Maison Lutrand Chablis', '£14.00'],
+      List<String> duMilieu = const ['MAISON LUTRAND', 'CHABLIS', 'PREMIER CRU', 'MIS EN BOUTEILLE'],
+      void Function(FauxRayon)? autres,
+    }) {
+      final r = FauxRayon([
+        [
+          _v(['TRIVENTO', 'RESERVE', 'MALBEC', 'BODEGA Y VINEDOS'], ['Trivento Reserve Malbec', '£8.50'], n: 2),
+          _v(['CATENA', 'HIGH MOUNTAIN VINES', 'MALBEC', 'BODEGA Y VINEDOS'], ['Catena Malbec', '£13.00'], n: 2),
+          _v(duMilieu, railDuMilieu),
+          _v(['CAMPO VIEJO', 'RIOJA', 'TEMPRANILLO', 'BODEGA Y VINEDOS'], ['Campo Viejo Rioja', '£9.00'], n: 2),
+          _v(['BAROSSA INK', 'SHIRAZ', '2021', 'GRANT BURGE WINES'], ['Barossa Ink Shiraz', '£11.50'], n: 2),
+        ],
+      ]);
+      autres?.call(r);
+      return AgencementRayon.ranger(r.lignes, r.photo);
+    }
+
+    // La bouteille du milieu, le bout vide de l'étagère et sa planche, en centimètres.
+    const milieu = 5 + 4 * 8.2 + 2 * 0.6, bout = 90.0, bois = 32.0;
+
+    Set<String> bouteilles(List<EtiquetteVue> vues) => {for (final v in vues) v.lignes.first.texte};
+    const attendues = {'TRIVENTO', 'CATENA', 'MAISON LUTRAND', 'CAMPO VIEJO', 'BAROSSA INK'};
+
+    test('une bouteille reposée au mauvais endroit : le nom d’en dessous ne sert pas, et son prix est un doute', () {
+      const r = PhotoRayonAr(id: 1, largeur: 3072, hauteur: 4096);
+      final bonne = ranger().singleWhere((v) => v.texte.startsWith('MAISON')).versColonne(r);
+      expect(bonne.prix.prix, 14.0);
+      expect(bonne.prix.sur, isTrue);
+      expect(bonne.texte, endsWith('maison lutrand chablis'), reason: 'le nom de l’étiquette de prix complète');
+      final autre = ranger(railDuMilieu: ['Domaine Perrival Fleurie', '£14.00'])
+          .singleWhere((v) => v.texte.startsWith('MAISON'))
+          .versColonne(r);
+      expect(autre.texte.toLowerCase(), isNot(contains('perrival')));
+      expect(autre.prix.prix, 14.0);
+      expect(autre.prix.sur, isFalse);
+    });
+
+    test('chaque bouteille d’une rangée a sa place', () {
+      for (final v in ranger()) {
+        expect(v.places, hasLength(v.texte.startsWith('MAISON') ? 1 : 2), reason: v.texte);
+        expect(v.places.first, v.cadre.center, reason: 'la bulle est sur la première');
+        if (v.places.length == 2) {
+          expect((v.places[0].dx - v.places[1].dx).abs(), closeTo(0.082, 0.006), reason: v.texte);
+          expect(v.places[0].dy, closeTo(v.places[1].dy, 0.01), reason: v.texte);
+        }
+      }
+    });
+
+    test('une étiquette de prix dont le prix n’est pas lu n’est pas une bouteille', () {
+      final vues = ranger(railDuMilieu: const [], autres: (r) {
+        r
+          ..ecrire('Lutrand Chablis 1er', milieu - 0.4, bois + 1.6, 0.6)
+          ..ecrire('Perrival Fleurie', bout, bois + 1.6, 0.6);
+      });
+      final lues = [for (final v in vues) if (!v.muette) v];
+      expect(bouteilles(lues), attendues);
+      expect(lues, hasLength(5));
+      expect(lues.singleWhere((v) => v.texte.startsWith('MAISON')).cadre.bottom * 133.3, lessThan(bois));
+    });
+
+    test('une fiche de dégustation et les écriteaux du magasin non plus', () {
+      final vues = ranger(autres: (r) {
+        r
+          ..ecrire('Maison Lutrand Chablis', milieu, bois + 8.3, 0.9)
+          ..ecrire('Tasting Notes', milieu, bois + 9.8, 0.5)
+          ..ecrire('Green apple and a long finish', milieu, bois + 10.6, 0.4)
+          ..ecrire('Grape Varieties', milieu, bois + 11.4, 0.5)
+          ..ecrire('Gone for now', bout, bois - 9, 1.2)
+          ..ecrire('Discover exciting new beers, wines', bout, bois - 7, 0.5)
+          ..ecrire('and spirits you won t find in our shops', bout, bois - 6.2, 0.5)
+          ..ecrire('with delivery to your store or door', bout, bois - 5.4, 0.5);
+      });
+      final lues = [for (final v in vues) if (!v.muette) v];
+      expect(bouteilles(lues), attendues);
+      expect(lues, hasLength(5));
+    });
+
+    test('ni un écriteau que le bord de la photo coupe', () {
+      final vues = ranger(autres: (r) {
+        r
+          ..ecrire('R\u2019S CHOICE', 97, bois - 9, 1.1)
+          ..ecrire('Cotes Villages Perrival', 97, bois - 7.6, 0.8);
+      });
+      expect(bouteilles([for (final v in vues) if (!v.muette) v]), attendues);
+    });
+
+    test('ni une ligne que le lecteur de texte a rendue sans largeur', () {
+      final vues = ranger(autres: (r) => r
+        ..ecrire('GRAND RESERVE', bout, bois - 8, 1, w: 0)
+        ..ecrire('Mis en bouteille', bout, bois - 6, 0, w: 4));
+      expect(bouteilles([for (final v in vues) if (!v.muette) v]), attendues);
+      expect(vues.every((v) => v.cadre.isFinite && v.bouteille.isFinite), isTrue);
+    });
+
+    test('ni une fiche dont on ne connaît pas les titres', () {
+      final vues = ranger(autres: (r) {
+        r
+          ..ecrire('Domaine Perrival Fleurie', bout, bois + 7.2, 0.7)
+          ..ecrire('Fruits rouges, finale souple', bout, bois + 8.4, 0.4);
+      });
+      expect(bouteilles([for (final v in vues) if (!v.muette) v]), attendues);
+    });
+
+    test('seule la collerette est lisible : la bulle se pose quand même à la hauteur des étiquettes', () {
+      final vues = ranger(duMilieu: const ['LUTRAND'], autres: (r) {
+        r
+          ..lignes.removeWhere((l) => l.texte == 'LUTRAND')
+          ..ecrire('LUTRAND', milieu, bois - 21, 0.8);
+      });
+      final v = vues.singleWhere((v) => v.texte == 'LUTRAND');
+      // Une étiquette va de 13 à 4 cm au-dessus de la planche ; la photo montre 133 cm de haut.
+      expect(v.cadre.center.dy * 133.3, inInclusiveRange(bois - 13, bois - 4));
+      expect(v.prix?.prix, 14.0);
+    });
+  });
+
+  test('une étiquette de prix pas lue : ses bouteilles restent sans prix, même une longue rangée', () {
+    for (var n = 1; n <= 5; n++) {
+      final rayon = FauxRayon([
+        [
+          _v(['MAISON LUTRAND', 'CHABLIS', 'PREMIER CRU'], ['£18.00'], n: 2),
+          _v(['TRIVENTO', 'RESERVE', 'MALBEC'], [], n: n),
+          _v(['CAMPO VIEJO', 'RIOJA', 'TEMPRANILLO'], ['£9.00']),
+        ],
+      ]);
+      final vues = AgencementRayon.ranger(rayon.lignes, rayon.photo);
+      expect({for (final v in vues) v.lignes.first.texte: (v.prix?.prix, v.nbFacings)},
+          {'MAISON LUTRAND': (18.0, 2), 'TRIVENTO': (null, n), 'CAMPO VIEJO': (9.0, 1)}, reason: '$n bouteilles');
+    }
+  });
+
+  test('chez soi ou chez un caviste, aucune bouteille en double : l’écart entre elles donne leur largeur', () {
+    for (final noms in [
+      [['GAJA', 'CA', 'MARCANDA'], ['VILLA', 'MARIA', '2022'], ['JADOT', 'MACON', 'VILLAGES']],
+      [['HUGEL', 'GENTIL'], ['OYSTER', 'BAY'], ['OVERNOY', 'ARBOIS'], ['MIRAVAL', 'ROSE'], ['LAROCHE', 'CHABLIS']],
+    ]) {
+      final rayon = FauxRayon([
+        [for (final n in noms) _v(n, [])],
+      ]);
+      final vues = AgencementRayon.ranger(rayon.lignes, rayon.photo);
+      expect(vues, hasLength(noms.length));
+      expect(vues.first.bouteille.width, closeTo(0.08, 0.013));
+    }
+  });
+
   test('un nom court : on montre quand même toute l’étiquette, sans rien d’écrit chez la voisine', () {
     final rayon = FauxRayon([
       [
@@ -102,6 +250,20 @@ void main() {
     }
   });
 
+  test('le téléphone n’a lu qu’un bout de l’étiquette : on montre la bouteille, et la maison écrite au-dessus', () {
+    const k = 0.75, bouteille = Rect.fromLTRB(0.40, 0.30, 0.48, 0.50);
+    // « PREMIER CRU », en bas à droite ; l'étiquette commence 6 centièmes plus haut.
+    const lu = Rect.fromLTRB(0.445, 0.425, 0.478, 0.435);
+    for (final prix in [null, const Rect.fromLTRB(0.41, 0.52, 0.47, 0.54)]) {
+      final m = EtiquetteVue(cadre: lu, lignes: const [], bouteille: bouteille, cadrePrix: prix).aMontrer(k);
+      expect(m.left, lessThan(bouteille.left));
+      expect(m.right, greaterThan(bouteille.right));
+      expect(m.top, lessThan(lu.top - 0.05));
+      expect(m.bottom, greaterThan(lu.bottom + 0.04));
+      expect(m.height, lessThan(0.22), reason: 'pas la bouteille entière');
+    }
+  });
+
   test('de près comme de loin, les étiquettes restent séparées', () {
     for (final cm in [45.0, 70.0, 130.0, 180.0]) {
       final n = (cm / 9).floor();
@@ -120,7 +282,7 @@ void main() {
   test('un « £ » lu « E » reste un prix : les étiquettes se rangent pareil', () {
     final bon = FauxRayon(etageres);
     List<(String, double?)> lire(List<LigneOcrAr> lignes) => [
-          for (final v in AgencementRayon.ranger(lignes, bon.photo)) (v.texte, v.versColonne(bon.photo).prixLu),
+          for (final v in AgencementRayon.ranger(lignes, bon.photo)) (v.texte, v.versColonne(bon.photo).prix.prix),
         ];
     for (final lettre in ['E', 'f', 'L']) {
       final malLues = [
@@ -152,8 +314,8 @@ void main() {
     expect(vues, hasLength(1));
     expect(vues.single.texte, 'CHATEAU PESQUIE VENTOUX 13.50% vol');
     final col = vues.single.versColonne(photo);
-    expect(col.prixLu, 5.95);
-    expect(col.prixBarreLu, isNull);
+    expect(col.prix.prix, 5.95);
+    expect(col.prix.ancien, isNull);
   });
 
   test('deux tuiles qui se recouvrent ne doublent pas une ligne, et la moitié coupée s’efface', () {
@@ -212,18 +374,22 @@ void main() {
 
   test('un prix sans étiquette lisible au-dessus donne quand même une bouteille à montrer', () {
     final r = FauxRayon(etageres);
-    final cible = r.verite.first;
-    // L'étiquette de la première bouteille est écrite en lettres trop ornées pour le lecteur de texte.
-    final lues = [
-      for (final l in r.lignes)
-        if ((l.centreX - cible.x).abs() > 0.03 || (l.centreY - cible.y).abs() > 0.05) l,
-    ];
-    final vues = AgencementRayon.ranger(lues, r.photo);
-    final muettes = [for (final v in vues) if (v.muette) v];
+    // L'étiquette est écrite en lettres trop ornées pour le lecteur de texte.
+    List<EtiquetteVue> sansCelleDe(bool Function(({double x, double y, String nom, int etagere})) cible) => AgencementRayon.ranger([
+          for (final l in r.lignes)
+            if (!r.verite.any((c) => cible(c) && (l.centreX - c.x).abs() < 0.03 && (l.centreY - c.y).abs() < 0.05)) l,
+        ], r.photo);
+    final seule = r.verite.firstWhere((v) => v.nom == 'BAROSSA INK');
+    final muettes = [for (final v in sansCelleDe((c) => c == seule)) if (v.muette) v];
     expect(muettes, hasLength(1));
-    expect((muettes.single.cadre.center.dx - cible.x).abs(), lessThan(0.03));
-    expect(muettes.single.cadre.contains(Offset(cible.x, cible.y)), isTrue);
-    expect(muettes.single.textePrix, isNotEmpty);
+    expect((muettes.single.cadre.center.dx - seule.x).abs(), lessThan(0.03));
+    expect(muettes.single.cadre.contains(Offset(seule.x, seule.y)), isTrue);
+    expect(muettes.single.textePrix, contains('Barossa Ink'));
+    // La première de trois : les deux autres portent le nom et le prix, sans place inventée.
+    final trois = sansCelleDe((c) => c == r.verite.first);
+    expect(trois.where((v) => v.muette), isEmpty);
+    final v = trois.singleWhere((v) => v.texte.startsWith('TRIVENTO'));
+    expect((v.nbFacings, v.prix?.prix), (2, 8.5));
     // Toutes les étiquettes lues : aucune place inventée.
     expect(AgencementRayon.ranger(r.lignes, r.photo).where((v) => v.muette), isEmpty);
   });
@@ -241,7 +407,7 @@ void main() {
     expect([for (final e in vues.toList()..sort((a, b) => a.cadre.left.compareTo(b.cadre.left))) e.nbFacings], [2, 3, 1]);
   });
 
-  test('une étiquette dont le cépage n’a pas été lu reste à part, sans couper la suite', () {
+  test('une étiquette dont le cépage n’a pas été lu rejoint ses voisines : elles ont la même étiquette de prix', () {
     final f = FauxRayon([
       [
         (etiquette: ['CASILLERO DEL DIABLO', 'RESERVA', 'MERLOT', 'CONCHA Y TORO', 'CHILE'], rail: ['£8.50'], facings: 5),
@@ -254,6 +420,6 @@ void main() {
         if (l.texte != 'MERLOT' || (l.centreX - milieu).abs() > 0.02) l,
     ];
     final vues = AgencementRayon.ranger(lignes, f.photo);
-    expect([for (final e in vues) e.nbFacings]..sort(), [1, 4]);
+    expect([for (final e in vues) e.nbFacings], [5]);
   });
 }

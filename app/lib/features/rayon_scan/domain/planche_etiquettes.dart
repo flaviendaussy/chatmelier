@@ -22,7 +22,7 @@ class PlancheEtiquettes {
 
   static const int maxEtiquettes = 8;
   static const int maxEtiquettesReseauLent = 4;
-  static const double _caseL = 300, _caseH = 420, _marge = 14;
+  static const double _caseL = 300, _caseH = 420, _marge = 20;
 
   /// L'étiquette dont parle une réponse de l'IA : la case où tombe le centre de son cadre.
   int? caseDe(BoiteBouteille? b) {
@@ -56,22 +56,30 @@ class PlancheEtiquettes {
       for (final s in sources)
         s.size * math.min(1.0, math.min(_caseL / math.max(1.0, s.width), _caseH / math.max(1.0, s.height))),
     ];
-    final cl = tailles.map((t) => t.width).reduce(math.max), ch = tailles.map((t) => t.height).reduce(math.max);
+    // Les plus hautes ensemble, et serrées : du blanc, c'est autant de points que l'IA ne donne pas aux étiquettes.
+    final ordre = [for (var i = 0; i < sources.length; i++) i]
+      ..sort((a, b) => tailles[a].height == tailles[b].height ? a - b : tailles[b].height.compareTo(tailles[a].height));
     final cols = sources.length <= 3 ? sources.length : (sources.length / 2).ceil();
-    final rangs = (sources.length / cols).ceil();
-    final tl = (cols * (cl + _marge) + _marge).ceil(), th = (rangs * (ch + _marge) + _marge).ceil();
+    final places = List.filled(sources.length, ui.Rect.zero);
+    var droite = 0.0, bas = _marge;
+    for (var n = 0; n < ordre.length; n += cols) {
+      var x = _marge;
+      for (final i in ordre.skip(n).take(cols)) {
+        places[i] = ui.Offset(x, bas) & tailles[i];
+        x = places[i].right + _marge;
+      }
+      droite = math.max(droite, x);
+      bas += tailles[ordre[n]].height + _marge;
+    }
+    final tl = droite.ceil(), th = bas.ceil();
 
     final rec = ui.PictureRecorder();
     final canvas = ui.Canvas(rec)..drawColor(const ui.Color(0xFFFFFFFF), ui.BlendMode.src);
     final peinture = ui.Paint()..filterQuality = ui.FilterQuality.medium;
-    final cases = <ui.Rect>[];
-    for (var i = 0; i < sources.length; i++) {
-      final x = _marge + (i % cols) * (cl + _marge) + (cl - tailles[i].width) / 2;
-      final y = _marge + (i ~/ cols) * (ch + _marge) + (ch - tailles[i].height) / 2;
-      final dst = ui.Offset(x, y) & tailles[i];
-      canvas.drawImageRect(photo, sources[i], dst, peinture);
-      cases.add(ui.Rect.fromLTRB(dst.left / tl, dst.top / th, dst.right / tl, dst.bottom / th));
+    for (final (i, p) in places.indexed) {
+      canvas.drawImageRect(photo, sources[i], p, peinture);
     }
+    final cases = [for (final p in places) ui.Rect.fromLTRB(p.left / tl, p.top / th, p.right / tl, p.bottom / th)];
     final jpeg = await _enJpeg(rec.endRecording(), tl, th, qualite);
     return jpeg == null ? null : PlancheEtiquettes(jpeg, cases);
   }

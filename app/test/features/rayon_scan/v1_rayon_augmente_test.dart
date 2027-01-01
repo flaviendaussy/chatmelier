@@ -395,5 +395,43 @@ void main() {
       expect(find.byKey(const Key('rayon_action_cave')), findsOneWidget);
       expect(find.byKey(const Key('rayon_action_deguster')), findsOneWidget);
     });
+
+    testWidgets('« Save £3 » sans l’ancien prix, et des pence mal lus : la promotion se voit quand même', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final avecAncien = _bouteilleTest(id: 'p1', nom: 'Roc Perrival', appellation: 'Gigondas', prix: 14.3, prixBarre: 19.05);
+      final remiseSeule = _bouteilleTest(id: 'p2', nom: 'Clos Montvaillant', appellation: 'Chablis', prix: 13.97)
+          .copyWith(prixApproche: true, remise: 3);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          tasteProfilesListProvider.overrideWith((ref) async => [_palaisAvecDegustations(5)]),
+          cellarContextProvider.overrideWith((ref) async => const ContexteDeCave()),
+          enviesProvider.overrideWith((ref) async => const <EnvieVin>[]),
+        ],
+        child: MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: kAppLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RayonAugmenteScreen(
+            rayon: RayonScanne(
+              id: 'ui2',
+              nomMagasin: 'Essai',
+              scanneLe: DateTime(2027),
+              devise: 'EUR',
+              photos: const [],
+              bouteilles: [avecAncien, remiseSeule],
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('au lieu de 19'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'~14 €.*-3 €')), findsOneWidget);
+
+      await tester.tap(find.textContaining('Clos Montvaillant'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FicheBouteilleRayonSheet), findsOneWidget);
+      expect(find.text('-3 €'), findsOneWidget);
+    });
   });
 }

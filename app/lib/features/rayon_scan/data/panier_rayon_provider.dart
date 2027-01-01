@@ -20,7 +20,12 @@ class ArticlePanierRayon {
     required this.ajouteLe,
   });
 
-  double get sousTotal => (bouteille.vin.bottlePrice ?? 0.0) * quantite;
+  /// Aux pence douteux, le prix affiché est à la livre près : le total additionne ce qui est affiché.
+  double get prix => switch (bouteille.vin.bottlePrice) {
+        final p? => bouteille.prixApproche ? p.roundToDouble() : p,
+        _ => 0,
+      };
+  double get sousTotal => prix * quantite;
 
   ArticlePanierRayon copyWith({
     BouteilleEnRayon? bouteille,
@@ -110,6 +115,9 @@ class PanierRayonNotifier extends StateNotifier<List<ArticlePanierRayon>> {
 
   bool get aDesPrix => state.any((a) => (a.bouteille.vin.bottlePrice ?? 0) > 0);
 
+  /// Un des prix est approché : le total l'est aussi.
+  bool get totalApproche => state.any((a) => a.bouteille.prixApproche && a.prix > 0);
+
   String get devisePrincipale {
     for (final a in state) {
       final d = a.bouteille.vin.devise;
@@ -125,11 +133,11 @@ class PanierRayonNotifier extends StateNotifier<List<ArticlePanierRayon>> {
         _ => '€',
       };
 
-  String formaterMontant(double montant, [String? code]) {
-    final sym = symboleDevise(code);
+  String formaterMontant(double montant, [String? code, bool approche = false]) {
+    final sym = symboleDevise(code), env = approche ? '~' : '';
     final str = montant == montant.roundToDouble() ? '${montant.round()}' : montant.toStringAsFixed(2);
-    if (sym == '£' || sym == '\$') return '$sym$str';
-    return '$str $sym';
+    if (sym == '£' || sym == '\$') return '$env$sym$str';
+    return '$env$str $sym';
   }
 
   String textePartage({required bool isFr}) {
@@ -141,12 +149,12 @@ class PanierRayonNotifier extends StateNotifier<List<ArticlePanierRayon>> {
       final prod = v.producer.trim().isNotEmpty && !v.name.toLowerCase().contains(v.producer.trim().toLowerCase())
           ? ' — ${v.producer.trim()}'
           : '';
-      final prixStr = (v.bottlePrice ?? 0) > 0 ? ' (${formaterMontant(a.sousTotal, v.devise)})' : '';
+      final prixStr = (v.bottlePrice ?? 0) > 0 ? ' (${formaterMontant(a.sousTotal, v.devise, a.bouteille.prixApproche)})' : '';
       lignes.add('• ${a.quantite}× $titre$prod$prixStr');
     }
     if (aDesPrix) {
       lignes.add('');
-      lignes.add('${trSi(isFr, 'Total estimé', 'Estimated total')} : ${formaterMontant(totalPrix)}');
+      lignes.add('${trSi(isFr, 'Total estimé', 'Estimated total')} : ${formaterMontant(totalPrix, null, totalApproche)}');
     }
     return lignes.join('\n');
   }

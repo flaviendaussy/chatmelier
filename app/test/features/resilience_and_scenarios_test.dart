@@ -258,18 +258,19 @@ void main() {
     });
 
     test('Short aging rosé has strict peak window', () {
-      const roseProvence = Wine(
-        id: 'rose-2025',
+      final annee = DateTime.now().year;
+      final roseProvence = Wine(
+        id: 'rose',
         name: 'Côtes de Provence Rosé',
         producer: 'Château Minuty',
-        vintage: 2025,
+        vintage: annee - 1,
         type: 'rosé',
         country: 'France',
         region: 'Provence',
-        drinkStart: 2025,
-        peakStart: 2025,
-        peakEnd: 2026,
-        drinkEnd: 2027,
+        drinkStart: annee - 1,
+        peakStart: annee - 1,
+        peakEnd: annee,
+        drinkEnd: annee + 1,
       );
 
       expect(roseProvence.windowStatus, DrinkWindowStatus.inPeak);

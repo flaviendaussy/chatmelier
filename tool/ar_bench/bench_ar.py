@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_SESSIONS_DIR = Path.home() / "Documents" / "Chatmelier" / "ar_sessions"
-REMOTE_AR_DEBUG_DIR = "/sdcard/Android/data/com.chatmelier.chatmelier/cache/ar_debug"
+# ar_debug jusqu'à la 1.42.0 ; ar_seances depuis, et seulement celles qui n'ont pas pu partir.
+REMOTE_AR_DEBUG_DIR = "/sdcard/Android/data/com.chatmelier.chatmelier/cache/ar_*"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = REPO_ROOT / "app"
 

@@ -44,6 +44,9 @@ class Repere {
   /// Vérifications faites en tout. Beaucoup, et toujours aucune ressemblance : il n'y a rien à cet endroit.
   int verifications = 0;
 
+  /// L'image clé à laquelle la comparer, et sa place dessus : celle où on l'a lue, si elle y est entière.
+  ({int cle, double x, double y, double echelle})? _motif;
+
   /// Place sur l'image courante (`x` de -1 à 1, `y` de -ratio à ratio) et agrandissement depuis l'origine.
   double cx = 0, cy = 0, echelle = 1;
 
@@ -240,19 +243,20 @@ class CarteRayon {
     final nb = math.min(_verifsParImage, visibles.length);
     for (var i = 0; i < nb; i++) {
       final r = visibles[(_tourRepere + i) % visibles.length];
-      final k = _cle(r.cle);
-      if (k == null) continue;
+      final motif = _motifDe(r);
+      if (motif == null) continue;
+      final k = _cle(motif.cle)!;
       final h = _pose * k.monde.inverse();
-      if (h.profondeur(r.x, r.y) <= 0.2) continue;
-      final bx = h.px(r.x, r.y), by = h.py(r.x, r.y);
+      if (h.profondeur(motif.x, motif.y) <= 0.2) continue;
+      final bx = h.px(motif.x, motif.y), by = h.py(motif.x, motif.y);
       ({double dx, double dy, double score}) essayer(double x, double y) => _caleur.chercherMotif(
             k.ref.pyramide,
             cur,
             h,
-            x: r.x,
-            y: r.y,
-            demiL: r.demiL,
-            demiH: r.demiH,
+            x: motif.x,
+            y: motif.y,
+            demiL: r.demiL * motif.echelle,
+            demiH: r.demiH * motif.echelle,
             portee: _portee(r),
             departX: x - bx,
             departY: y - by,
@@ -283,6 +287,30 @@ class CarteRayon {
     _tourRepere += nb;
   }
 
+  /// Où regarder à quoi ressemble [r]. Une photo montre plus que le viseur : une étiquette lue dans sa marge n'est pas
+  /// sur son image clé, et c'est la première qui la montre en entier qui servira. `null` : aucune encore.
+  ({int cle, double x, double y, double echelle})? _motifDe(Repere r) {
+    final connu = r._motif;
+    if (connu != null && _cle(connu.cle)?.ile == _ile) return connu;
+    final k0 = _cle(r.cle);
+    if (k0 == null) return null;
+    // Le bord de l'image compte pour un point et demi.
+    bool entiere(double x, double y, double e) =>
+        x.abs() + r.demiL * e < 1 - 3 / k0.ref.pyramide.w[0] && y.abs() + r.demiH * e < ratio - 3 / k0.ref.pyramide.w[0];
+    if (entiere(r.x, r.y, 1)) return r._motif = (cle: r.cle, x: r.x, y: r.y, echelle: 1);
+    ({int cle, double x, double y, double echelle})? best;
+    for (final k in _cles) {
+      if (k.ile != _ile || k.id == r.cle) continue;
+      final h = k.monde * k0.monde.inverse();
+      if (h.profondeur(r.x, r.y) <= 0.2) continue;
+      final e = h.echelleEn(r.x, r.y), v = r.vues[k.id];
+      final x = v?.x ?? h.px(r.x, r.y), y = v?.y ?? h.py(r.x, r.y);
+      if (e < 0.6 || e > 1.7 || !entiere(x, y, e) || best != null && x.abs() >= best.x.abs()) continue;
+      best = (cle: k.id, x: x, y: y, echelle: e);
+    }
+    return r._motif = best;
+  }
+
   /// Assez pour rattraper une bouteille en avant du plan, pas assez pour sauter sur la voisine.
   static double _portee(Repere r) => (r.demiL * r.echelle * 0.7).clamp(0.018, 0.09);
 
@@ -301,9 +329,11 @@ class CarteRayon {
 
   // ── Une photo prise pendant le suivi ──────────────────────────────────────────
 
+  /// Une photo met parfois deux ou trois secondes à arriver, sur un téléphone lent ou chaud.
+  static const int _memoireMs = 6000;
   final List<({int t, Homographie pose, int ile})> _histoire = [];
 
-  /// Où était le téléphone à l'instant [tMs] ? (les trois dernières secondes)
+  /// Où était le téléphone à l'instant [tMs] ? (les dernières secondes seulement)
   ({Homographie pose, int ile})? poseA(int tMs) {
     ({int t, Homographie pose, int ile})? best;
     for (final h in _histoire) {
@@ -619,7 +649,7 @@ class CarteRayon {
   void _noterMoment(int tMs) {
     if (!_suivi) return;
     _histoire.add((t: tMs, pose: _pose, ile: _ile));
-    while (_histoire.isNotEmpty && tMs - _histoire.first.t > 3000) {
+    while (_histoire.isNotEmpty && tMs - _histoire.first.t > _memoireMs) {
       _histoire.removeAt(0);
     }
   }

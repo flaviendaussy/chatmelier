@@ -57,6 +57,25 @@ class IdentiteBouteilleAr {
     return memeIdentiteVin(a.bouteille, b.bouteille, ignorerMillesime: true) && dx <= 0.35 && dy <= 0.30;
   }
 
+  /// Le même vin, lu sur deux étiquettes : la même rangée de bouteilles qui se touchent, ou deux endroits du rayon ?
+  static bool memeRangee(AncreBouteilleAr a, AncreBouteilleAr b) {
+    final d = a.centreEtiquette - b.centreEtiquette, p = math.max(a.largeur, b.largeur);
+    // L'une au-dessus de l'autre : la bouteille, et son nom écrit sur l'étiquette de prix.
+    if (d.dx.abs() <= 0.8 * p) return d.dy.abs() <= 1.5 * p;
+    final bouteilles = (a.bouteille.nbFacings + b.bouteille.nbFacings) / 2;
+    return d.dy.abs() <= 0.7 * p && d.dx.abs() <= 1.3 * p * bouteilles;
+  }
+
+  /// Une même rangée, lue en deux morceaux : entre ses bouteilles, une s'est mal laissé lire.
+  static bool rangeeCoupee(AncreBouteilleAr a, AncreBouteilleAr b) {
+    final d = a.centreEtiquette - b.centreEtiquette, p = math.max(a.largeur, b.largeur);
+    final bouteilles = (a.bouteille.nbFacings + b.bouteille.nbFacings) / 2 + 1;
+    return d.dy.abs() <= 0.7 * p &&
+        d.dx.abs() <= 1.3 * p * bouteilles &&
+        memeIdentiteVin(a.bouteille, b.bouteille) &&
+        _prixCompatibles(a.bouteille, b.bouteille);
+  }
+
   /// La même bouteille physique, d'après sa seule place.
   static bool memePlace(AncreBouteilleAr a, AncreBouteilleAr b) {
     final seuilDx = math.min(0.055, 0.45 * math.min(a.largeur, b.largeur));
@@ -94,7 +113,14 @@ class IdentiteBouteilleAr {
   static bool _prixCompatibles(BouteilleEnRayon a, BouteilleEnRayon b) {
     final pa = a.vin.bottlePrice;
     final pb = b.vin.bottlePrice;
-    return pa == null || pb == null || (pa - pb).abs() < 0.01;
+    if (pa == null || pb == null) return true;
+    return a.prixApproche || b.prixApproche ? (pa - pb).abs() < 1 : (pa - pb).abs() < 0.01;
+  }
+
+  /// Le prix à garder de deux lectures : celui qu'on a lu en entier, sinon le plus récent.
+  static BouteilleEnRayon _auMeilleurPrix(BouteilleEnRayon b, BouteilleEnRayon ancien, BouteilleEnRayon nouveau) {
+    final de = nouveau.vin.bottlePrice == null || nouveau.prixApproche && ancien.prixSur != null ? ancien : nouveau;
+    return b.copyWith(vin: b.vin.copyWith(bottlePrice: de.vin.bottlePrice), prixApproche: de.prixApproche);
   }
 
   static const Set<String> _vides = {
@@ -113,7 +139,7 @@ class IdentiteBouteilleAr {
             if (t.length >= 3 && !_vides.contains(t) && int.tryParse(t) == null) t,
         };
     final ma = _mots(a), mb = _mots(b);
-    if (!ma.memeCuvee(mb) || ma.rapport(mb) == RapportDeNoms.differents) return false;
+    if (!ma.memeCuvee(mb) || ma.rapport(mb) == RapportDeNoms.differents || !ma.memeMaison(mb)) return false;
     final ta = tokens(a);
     final tb = tokens(b);
     if (ta.isEmpty || tb.isEmpty) return false;
@@ -142,37 +168,31 @@ class IdentiteBouteilleAr {
     required bool ancienDepuisCache,
     required bool nouveauDepuisCache,
   }) {
-    if (nouveauDepuisCache && !ancienDepuisCache) return ancien;
-    if (!ancienDepuisCache && estFiable(ancien) && !estFiable(nouveau)) {
-      // Ne jamais dégrader un nom sûr (« Château La Rouvière ») avec un nom tronqué (« Chateau »).
-      final vNew = nouveau.vin;
-      final vOld = ancien.vin;
-      return ancien.copyWith(
-        vin: vOld.copyWith(
-          bottlePrice: vNew.bottlePrice ?? vOld.bottlePrice,
-          devise: vNew.devise ?? vOld.devise,
-          vintage: vOld.vintage ?? vNew.vintage,
-          pontDeCave: vNew.pontDeCave ?? vOld.pontDeCave,
-        ),
-        prixBarre: nouveau.prixBarre ?? ancien.prixBarre,
-        mentionPromo: nouveau.mentionPromo ?? ancien.mentionPromo,
-        promoLot: nouveau.promoLot ?? ancien.promoLot,
-      );
-    }
-    if (ancienDepuisCache || !memeIdentiteVin(ancien, nouveau)) return nouveau;
-    final vNew = nouveau.vin;
-    final vOld = ancien.vin;
-    return nouveau.copyWith(
-      nbFacings: math.max(ancien.nbFacings, nouveau.nbFacings),
-      vin: vNew.copyWith(
-        bottlePrice: vNew.bottlePrice ?? vOld.bottlePrice,
+    final meme = memeIdentiteVin(ancien, nouveau);
+    if (nouveauDepuisCache && !ancienDepuisCache) return meme ? _auMeilleurPrix(ancien, ancien, nouveau) : ancien;
+    // Ne jamais dégrader un nom sûr (« Château La Rouvière ») avec un nom tronqué (« Chateau »).
+    final tronque = !ancienDepuisCache && estFiable(ancien) && !estFiable(nouveau);
+    if (!tronque && !meme) return nouveau;
+    final b = tronque ? ancien : nouveau, vNew = nouveau.vin, vOld = ancien.vin;
+    final fusion = b.copyWith(
+      vin: b.vin.copyWith(
         devise: vNew.devise ?? vOld.devise,
+        vintage: tronque ? vOld.vintage ?? vNew.vintage : null,
         pontDeCave: vNew.pontDeCave ?? vOld.pontDeCave,
       ),
+      nbFacings: tronque ? null : math.max(ancien.nbFacings, nouveau.nbFacings),
       prixBarre: nouveau.prixBarre ?? ancien.prixBarre,
+      remise: nouveau.remise ?? ancien.remise,
       mentionPromo: nouveau.mentionPromo ?? ancien.mentionPromo,
       promoLot: nouveau.promoLot ?? ancien.promoLot,
     );
+    return _auMeilleurPrix(fusion, ancien, nouveau);
+  }
+
+  /// Les deux bulles d'une même rangée n'en font plus qu'une : [garde] apprend ce que seule [perdue] savait.
+  static BouteilleEnRayon reunir(BouteilleEnRayon garde, BouteilleEnRayon perdue) {
+    final b = fusionner(perdue, garde, ancienDepuisCache: true, nouveauDepuisCache: true);
+    return b.copyWith(vin: b.vin.copyWith(vintage: garde.vin.vintage ?? perdue.vin.vintage));
   }
 
   /// Vrai si les deux mots ne diffèrent que d'une lettre au plus (ajoutée, ôtée ou remplacée).

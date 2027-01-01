@@ -202,36 +202,36 @@ void main() {
       // In current year (e.g. 2026), currentYear <= peakEnd (2026) -> inPeak
       expect(rose2025.windowStatus, DrinkWindowStatus.inPeak);
 
-      // 2. Moillard Bourgogne Hautes Côtes de Nuits 2022 (in 2026: peak 2027-2030)
-      const moillard2022 = Wine(
+      // 2. Moillard Bourgogne Hautes Côtes de Nuits, whose peak only starts next year
+      final moillard = Wine(
         id: 'w_moillard',
         name: 'Moillard Hautes Côtes de Nuits',
         type: 'red',
         country: 'France',
         region: 'Bourgogne',
-        vintage: 2022,
-        drinkStart: 2025,
-        drinkEnd: 2032,
-        peakStart: 2027,
-        peakEnd: 2030,
+        vintage: currentYear - 4,
+        drinkStart: currentYear - 1,
+        drinkEnd: currentYear + 6,
+        peakStart: currentYear + 1,
+        peakEnd: currentYear + 4,
       );
-      // In 2026 (currentYear < peakStart 2027), status must be aging (En garde), NOT inPeak!
-      expect(moillard2022.windowStatus, DrinkWindowStatus.aging);
+      // currentYear < peakStart: status must be aging (En garde), NOT inPeak!
+      expect(moillard.windowStatus, DrinkWindowStatus.aging);
 
       // 3. Grand Cru 30-year aging potential
-      const grandCru = Wine(
+      final grandCru = Wine(
         id: 'w_gc',
         name: 'Château Margaux Grand Vin',
         type: 'red',
         country: 'France',
         region: 'Bordeaux',
-        vintage: 2015,
-        drinkStart: 2023,
-        drinkEnd: 2045,
-        peakStart: 2028,
-        peakEnd: 2038,
+        vintage: currentYear - 11,
+        drinkStart: currentYear - 3,
+        drinkEnd: currentYear + 19,
+        peakStart: currentYear + 2,
+        peakEnd: currentYear + 12,
       );
-      // In 2026: before peakStart (2028), status is aging
+      // Before peakStart, status is aging
       expect(grandCru.windowStatus, DrinkWindowStatus.aging);
 
       // 4. DrinkWindowStatus extension labels & colors

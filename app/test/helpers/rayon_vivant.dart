@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:chatmelier/features/menu_scan/domain/menu_wine.dart';
 import 'package:chatmelier/features/rayon_scan/data/ocr_ar_service.dart';
 import 'package:chatmelier/features/rayon_scan/data/rayon_scan_service.dart';
+import 'package:chatmelier/features/rayon_scan/domain/agencement_rayon.dart';
 import 'package:chatmelier/features/rayon_scan/domain/lecteur_rayon_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/moteur_reconnaissance_locale_ar.dart';
 import 'package:chatmelier/features/rayon_scan/domain/photo_rayon_ar.dart';
@@ -54,9 +55,29 @@ class RayonVivant {
   /// Trompe l'IA : le nom qu'elle donne à la place d'un autre.
   Map<String, String> confusions = {};
 
-  RayonVivant(this.etageres, {this.largeur = 1536, this.hauteur = 2048});
+  /// Les étiquettes dont le texte, ou la réponse de l'IA, fait planter l'application.
+  Set<String> imprevus = {}, reponsesImprevues = {};
 
-  late final FauxRayon base = FauxRayon(etageres, largeur: largeur, hauteur: hauteur);
+  /// Les photos dont le texte fait planter le rangement.
+  Set<int> photosImprevues = {};
+
+  /// Le prix que l'IA dit avoir lu, à tort ou à raison.
+  double? prixDeLIa;
+
+  /// Ce que couvre la photo, et comment les bouteilles y sont rangées, en centimètres.
+  final double largeurCm, ecart, hautEtiquette;
+
+  RayonVivant(
+    this.etageres, {
+    this.largeur = 1536,
+    this.hauteur = 2048,
+    this.largeurCm = 100,
+    this.ecart = 8.2,
+    this.hautEtiquette = 13,
+  });
+
+  late final FauxRayon base = FauxRayon(etageres,
+      largeur: largeur, hauteur: hauteur, largeurCm: largeurCm, ecart: ecart, hautEtiquette: hautEtiquette);
 
   /// La vue couvre les trois quarts de la largeur de la photo : un point de la petite image, en largeurs de photo.
   double get _decalage => glisse / 120 * 0.75 / recadrage;
@@ -72,8 +93,12 @@ class RayonVivant {
   }
 
   /// Le viseur continue de tourner pendant que [lecteur] lit, jusqu'à ce qu'il ait fini ou que [ms] soient passées.
-  Future<void> laisserLire(LecteurRayonAr lecteur, {int ms = 20000}) async {
-    for (var t = 0; t < ms && lecteur.lit; t += 66) {
+  ///
+  /// Sans [ms], un ordinateur lent a le temps de finir : le téléphone vit seize fois plus vite que lui, et une image à
+  /// encoder prend, elle, un vrai temps.
+  Future<void> laisserLire(LecteurRayonAr lecteur, {int? ms}) async {
+    final reel = Stopwatch()..start();
+    for (var t = 0; lecteur.lit && (t < (ms ?? 20000) || ms == null && reel.elapsedMilliseconds < 8000); t += 66) {
       viser(66);
       await Future<void>.delayed(const Duration(milliseconds: 4));
     }
@@ -142,13 +167,18 @@ class RayonVivant {
           return (chemin: await _fichier(), vueLe: heure);
         },
         lireTuile: _lireTuile,
-        reconnaitre: (c) => _connu(c, connus),
+        ranger: (lignes, photo) async => photosImprevues.contains(photo.id)
+            ? throw StateError('texte imprévu')
+            : AgencementRayon.ranger(lignes, photo),
+        reconnaitre: (c) =>
+            imprevus.any(c.texte.startsWith) ? throw StateError('étiquette imprévue') : _connu(c, connus),
         reconnaitreSansReseau: (c) {
           final n = meprises.keys.where((n) => c.texte.startsWith(n)).firstOrNull;
           return n == null ? _connu(c, embarques) : _bouteille(_vinDe(meprises[n]!));
         },
         corriger: (b, _) => b,
-        enrichir: (b) => b,
+        enrichir: (b) =>
+            reponsesImprevues.contains(b.vin.producer.toUpperCase()) ? throw StateError('réponse imprévue') : b,
         lireTextes: _lireTextes,
         lireImage: _lireImage,
         taille: (_) async => ui.Size(largeur.toDouble(), hauteur.toDouble()),
@@ -197,7 +227,7 @@ class RayonVivant {
     final par = <int, BouteilleEnRayon>{};
     for (final c in cols) {
       final v = _vins.where((v) => c.colonne.texte.startsWith(v.first)).firstOrNull;
-      if (v != null && (lisiblesParTexte?.contains(v.first) ?? true)) par[c.index] = _bouteille(v);
+      if (v != null && (lisiblesParTexte?.contains(v.first) ?? true)) par[c.index] = _bouteille(v, prix: prixDeLIa);
     }
     return (
       parIndice: par,

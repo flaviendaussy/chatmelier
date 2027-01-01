@@ -566,7 +566,7 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
                         ),
                         child: Text(
                           n.aDesPrix
-                              ? '🛒 ${n.totalBouteilles} · ${n.formaterMontant(n.totalPrix)}'
+                              ? '🛒 ${n.totalBouteilles} · ${n.formaterMontant(n.totalPrix, null, n.totalApproche)}'
                               : '🛒 ${n.totalBouteilles}',
                           style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 11.5),
                         ),
@@ -1165,9 +1165,11 @@ class _RayonAugmenteScreenState extends ConsumerState<RayonAugmenteScreen>
     final repere = b.repereDansLeRayon(nbSections: nbSections);
     final details = <String>[
       if (v.userMatchScore != null) '${v.userMatchScore!.round()} %',
-      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
-      if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice!)
-        tr('(au lieu de {p})', '(was {p})', {'p': v.formaterPrix(b.prixBarre!)}),
+      if (b.prixAffiche case final p?) p,
+      if (b.prixBarre case final avant? when avant > (v.bottlePrice ?? avant))
+        tr('(au lieu de {p})', '(was {p})', {'p': v.formaterPrix(avant)})
+      else if (b.economieAffichee case final e?)
+        e,
       if (repere != null) repere,
       if (repere == null && b.apogee?.statut == StatutApogeeRayon.apogee)
         tr('Apogée', 'Peak')
@@ -2090,16 +2092,11 @@ class _PiluleBulleRayon extends StatelessWidget {
     final estAccentOr = b.envie != null || estTop1 || estFocalisee;
     final score = b.scoreAccordPlat ?? v.userMatchScore;
 
-    String? ecoMonnaie;
-    if (b.prixBarre != null && (v.bottlePrice ?? 0) > 0 && b.prixBarre! > v.bottlePrice! + 0.05) {
-      ecoMonnaie = '-${v.formaterPrix(b.prixBarre! - v.bottlePrice!)}';
-    } else {
-      ecoMonnaie = b.badgePromoCourt ?? b.badgePrixConstateCourt;
-    }
+    final ecoMonnaie = b.economieAffichee ?? b.badgePromoCourt ?? b.badgePrixConstateCourt;
 
     final meta = <String>[
       if (score != null) '${score.round()} %',
-      if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+      if (b.prixAffiche case final p?) p,
       if (ecoMonnaie != null) ecoMonnaie,
       if (estEnCave) tr('En cave', 'In cellar'),
     ];

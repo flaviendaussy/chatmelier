@@ -204,7 +204,7 @@ class _PanierRayonSheetState extends ConsumerState<PanierRayonSheet> {
                                     '{n} bottle(s) · {total}',
                                     {
                                       'n': notifier.totalBouteilles,
-                                      'total': notifier.formaterMontant(notifier.totalPrix),
+                                      'total': notifier.formaterMontant(notifier.totalPrix, null, notifier.totalApproche),
                                     },
                                   )
                                 : tr(
@@ -290,7 +290,7 @@ class _PanierRayonSheetState extends ConsumerState<PanierRayonSheet> {
                                         !v.name.toLowerCase().contains(v.producer.trim().toLowerCase()))
                                       v.producer.trim(),
                                     if ((v.bottlePrice ?? 0) > 0)
-                                      notifier.formaterMontant(v.bottlePrice!, v.devise),
+                                      notifier.formaterMontant(a.prix, v.devise, a.bouteille.prixApproche),
                                   ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

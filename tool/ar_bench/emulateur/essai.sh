@@ -8,7 +8,7 @@ case "${1:-}" in
   rayon)      python3 "$ICI/rayon.py" "$D" ;;
   serveur)    exec python3 -u "$ICI/serveur.py" "$D" ;;
   emulateur)  exec ~/Android/Sdk/emulator/emulator -avd "${2:-medium_phone}" -read-only -no-snapshot-load -no-snapshot-save \
-                -no-boot-anim -gpu host -camera-back virtualscene -virtualscene-poster wall="$D/rayon.png" ;;
+                -no-boot-anim -gpu host -memory 4096 -camera-back virtualscene -virtualscene-poster wall="$D/rayon.png" ;;
   construire) # Un identifiant à part, retiré aussitôt : la vraie application reste intacte à côté.
     cd "$APP" || exit 1
     cp android/app/build.gradle.kts "$D/build.gradle.kts.avant"
@@ -35,7 +35,8 @@ o.save(f'{d}/{nom}.jpg', quality=85); print(f'{d}/{nom}.jpg')
 PY
     ;;
   seance)     # seance nom : la dernière archive de « Rec », ouverte dans un dossier neuf
-    z=$($A shell run-as $P ls -t cache/ | tr -d '\r' | grep '\.zip$' | head -1); [ -z "$z" ] && { echo "aucune archive"; exit 1; }
-    mkdir "$D/$2" && $A exec-out run-as $P cat "cache/$z" > "$D/$2/s.zip" && cd "$D/$2" && unzip -q s.zip && ls ;;
+    S=/sdcard/Android/data/$P/cache/ar_seances
+    z=$($A shell ls -t $S | tr -d '\r' | grep '\.zip$' | head -1); [ -z "$z" ] && { echo "aucune archive"; exit 1; }
+    mkdir "$D/$2" && $A exec-out cat "$S/$z" > "$D/$2/s.zip" && cd "$D/$2" && unzip -q s.zip && ls ;;
   *) sed -n '2p' "$0"; grep -oE '^  [a-z]+\)' "$0" | tr -d ' )' | tr '\n' ' '; echo; exit 1 ;;
 esac

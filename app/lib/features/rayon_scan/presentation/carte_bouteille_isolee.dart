@@ -95,7 +95,7 @@ class CarteBouteilleIsolee extends StatelessWidget {
                               !v.name.toLowerCase().contains(v.producer.trim().toLowerCase()))
                             v.producer.trim(),
                           if ((v.appellation ?? '').trim().isNotEmpty) v.appellation!.trim(),
-                          if ((v.bottlePrice ?? 0) > 0) v.formaterPrix(v.bottlePrice!),
+                          if (bouteille.prixAffiche case final p?) p,
                           if (ecoMonnaie != null) ecoMonnaie,
                         ].join(' · '),
                         maxLines: 1,
@@ -278,15 +278,7 @@ class CarteBouteilleIsolee extends StatelessWidget {
   static String _fmtNote(double n) => n == n.roundToDouble() ? '${n.round()}' : n.toStringAsFixed(1);
 
   /// Affiche l'économie en monnaie (`-5 £`) plutôt qu'un second pourcentage confus.
-  static String? _economieMonnaie(BouteilleEnRayon b) {
-    final p = b.vin.bottlePrice;
-    final barre = b.prixBarre;
-    if (p != null && barre != null && barre > p + 0.05) {
-      final eco = barre - p;
-      return '-${b.vin.formaterPrix(eco)}';
-    }
-    return b.mentionPromo;
-  }
+  static String? _economieMonnaie(BouteilleEnRayon b) => b.economieAffichee ?? b.mentionPromo;
 }
 
 class _MiniComparaisonPalais extends StatelessWidget {

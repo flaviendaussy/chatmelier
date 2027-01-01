@@ -21,6 +21,10 @@ cd tool/ar_bench/emulateur
 ./essai.sh seance s1                           # l'archive de « Rec », ouverte
 ```
 
+Sur un PC lent, le lecteur de texte d'Android met dix à trente secondes par photo. Au bout de quatre, la Loupe passe la main
+à l'IA : le journal dit « 0 lignes en null ms », et rien du chemin normal n'est vérifié. Pour le voir, allonger `patienceTexte`
+et `_patienceTelephoneLent` (`LecteurRayonAr`) le temps d'une construction, puis les remettre.
+
 Un mouvement est une liste d'étapes `[secondes, x cm, y cm, distance cm, lacet°, tangage°]`. Le rayon va de -100 à
 100 cm ; à 48 cm, l'émulateur (960 × 1280 points) voit les étiquettes comme un vrai téléphone à 85 cm.
 
